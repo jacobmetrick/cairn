@@ -134,6 +134,7 @@ internal sealed class ReplayController
                 + $"other players are the tape; decoded {messages.Count - badMessages}/{messages.Count} teammate messages.");
             foreach (var m in messages.Where(m => !m.Ok).Take(20)) Log.Line($"  #{m.Record.Index} {m.Record.TypeName}: {m.Error}");
         }
+        TurnStartConsole.Reset();
         Active = this;
         Hook();
     }
@@ -168,6 +169,7 @@ internal sealed class ReplayController
     {
         if (_stopped) return;
         _stopped = true;
+        TurnStartConsole.Reset();
         Status = $"Stopped: {reason}";
         Unhook();
         _selectorScope?.Dispose();
@@ -264,6 +266,7 @@ internal sealed class ReplayController
         _combatWon = CaptureNow("combat won");
         _wonRoom = room;
         _wonAt = Time.GetTicksMsec();
+        TurnStartConsole.OnCombatWon();
     }
 
     private void OnCombatEnded(MegaCrit.Sts2.Core.Rooms.CombatRoom room)
@@ -356,6 +359,7 @@ internal sealed class ReplayController
             try
             {
                 CombatReplaySwitch.Apply();
+                await TurnStartConsole.BeforeStepAsync(this, Script.Steps, Cursor);
                 ok = await ExecuteAsync(step);
             }
             catch (Exception ex)
@@ -371,6 +375,7 @@ internal sealed class ReplayController
         CombatReplaySwitch.Restore();
         if (_stopped) return;
         Finished = true;
+        TurnStartConsole.Reset();
         Status = Divergences.Count == 0 ? "Finished with no divergence" : $"Finished with {Divergences.Count} divergence(s)";
         Waiting = null;
         Unhook();
@@ -388,6 +393,9 @@ internal sealed class ReplayController
             return await TeammateInputAsync(step);
         switch (step.Role)
         {
+            case StepRole.Info when step.Record is ConsoleCommandRecord command:
+                Log.Line($"#{step.Record.Index} step {step.Number}: {ConsoleReplay.Skipped(command)}");
+                return true;
             case StepRole.Info:
             case StepRole.Discarded:
             case StepRole.ResumeEcho:
@@ -395,7 +403,7 @@ internal sealed class ReplayController
             case StepRole.Checkpoint:
                 return step.Record switch
                 {
-                    BoundaryRecord b => await CheckBoundaryAsync(step, b),
+                    BoundaryRecord b => await CheckBoundaryAfterConsoleAsync(step, b),
                     AuxRecord { AuxType: AuxRecord.CrystalSphereBoard } board => await UiDriver.CheckCrystalSphereBoardAsync(this, step, board),
                     _ => true,
                 };
@@ -551,9 +559,8 @@ internal sealed class ReplayController
                 return await UiDriver.ClaimRewardAsync(this, step, claim);
             case ShopBuyRecord buy:
                 return await UiDriver.BuyAsync(this, step, buy);
-            case { KindValue: (int)RecordKind.ConsoleCommand }:
-                Diverge(step, "console command", "replaying console commands is not built yet in this Playback (design 11.3 step 5)");
-                return false;
+            case ConsoleCommandRecord command:
+                return await ConsoleReplay.IssueAsync(this, step, command);
             case { KindValue: (int)RecordKind.ModChoice }:
                 Diverge(step, "mod screen choice", "replaying picks on a mod's own screen is not built yet in this Playback (design 11.3 step 5)");
                 return false;
@@ -1202,8 +1209,23 @@ internal sealed class ReplayController
 
     // ---------------------------------------------------------------- helpers
 
+    /// <summary>
+    /// The last console command the game refused in the replay while the tape keeps no result for it (so the replay went
+    /// on), until a boundary passes its checks. A divergence before then names it as the likely cause.
+    /// </summary>
+    internal string? RefusedConsole { get; set; }
+
+    private async Task<bool> CheckBoundaryAfterConsoleAsync(ReplayStep step, BoundaryRecord boundary)
+    {
+        int before = Divergences.Count;
+        bool ok = await CheckBoundaryAsync(step, boundary);
+        if (ok && Divergences.Count == before) RefusedConsole = null;
+        return ok;
+    }
+
     internal void Diverge(ReplayStep step, string where, string what, bool pause = true)
     {
+        if (RefusedConsole != null) what += $" (earlier, {RefusedConsole})";
         var d = new Divergence(step.Record.Index, step.Number, where, what);
         Divergences.Add(d);
         Log.Line((Divergences.Count == 1 ? "FIRST DIVERGENCE " : "Divergence ") + d);

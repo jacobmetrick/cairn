@@ -212,14 +212,21 @@ static class SelfTest
             Rec(15, CborValue.NewMap().Set(0, (ulong)Kind.ShopBuy).Set(2, 0).Set(3, 1).Set(4, "CARD.Y").Set(5, 50).Set(8, 1)),
             Rec(16, CborValue.NewMap().Set(0, (ulong)Kind.RewardClaim).Set(2, 0).Set(3, 1).Set(4, "CARD.Z").Set(9, 1)),
             Rec(17, CborValue.NewMap().Set(0, 22).Set(1, 1).Set(2, 3)),
-            Rec(18, CborValue.NewMap().Set(0, 15).Set(2, "gold").Set(3, CborValue.Arr())),
+            Rec(18, CborValue.NewMap().Set(0, 15).Set(2, "gold").Set(3, CborValue.Arr(CborValue.Str("50"))).Set(4, 1).Set(6, CborValue.Bool(true))),
+            Rec(19, CborValue.NewMap().Set(0, 17).Set(2, CborValue.Bool(true)).Set(4, 12345678901234567890ul)),
+            Rec(20, CborValue.NewMap().Set(0, 15).Set(2, "help").Set(6, CborValue.Bool(false))),
+            Rec(21, CborValue.NewMap().Set(0, 15).Set(2, "fight").Set(5, 9).Set(6, CborValue.Bool(true))),
+            Rec(22, CborValue.NewMap().Set(0, 15).Set(2, "nosuch")),
         };
         var script = ReplayScript.Build(records);
         StepRole Role(int record) => script.Steps.First(s => s.Record.Index == record).Role;
         Check(Role(0) == StepRole.Checkpoint && Role(1) == StepRole.Info && Role(9) == StepRole.Checkpoint, "script: boundaries and checksums are checks, checkpoints info");
         Check(Role(5) == StepRole.Input && Role(6) == StepRole.Choice && Role(7) == StepRole.Input && Role(8) == StepRole.Expected, "script: event option, choice, vote, the game's map move");
         Check(Role(14) == StepRole.Expected && Role(15) == StepRole.Input, "script: a 0-gold purchase on entering a shop is the game's (Lord's Parasol), a paid one an input");
-        Check(Role(16) == StepRole.Expected && Role(17) == StepRole.Info && Role(18) == StepRole.Input, "script: card claim expected, reward set info, console command an input (not replayed yet)");
+        Check(Role(16) == StepRole.Expected && Role(17) == StepRole.Info && Role(18) == StepRole.Input, "script: card claim expected, reward set info, a run-changing console command an input");
+        Check(Role(19) == StepRole.Info && Role(20) == StepRole.Info && Role(21) == StepRole.Info && Role(22) == StepRole.Info, "script: console results, commands that change nothing, a co-op action's command and unknown commands are info");
+        var gold = (ConsoleCommandRecord)records[18];
+        Check(gold.Line == "gold 50" && gold.Issuer == 1 && gold.Succeeded == true && gold.Refused == false && gold.EncounterSeed == 12345678901234567890ul && ((ConsoleCommandRecord)records[20]).Result == null && !((ConsoleCommandRecord)records[22]).Known, "records: a console command, its linked result and seed");
         Check(script.DecisionCount == 5, $"script: 5 decisions ({script.DecisionCount})");
         var from = script.StartingAfter(2);
         Check(from.Steps.Where(s => s.Record.Index <= 2).All(s => s.Role == StepRole.Discarded) && from.DecisionsBefore == 0, "script: steps up to the checkpoint are not replayed");

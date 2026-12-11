@@ -83,6 +83,22 @@ public class RecordsTests
     }
 
     [Fact]
+    public void Console_records()
+    {
+        var c = Records.MakeConsoleCommand("fight", new[] { "LOUSE_PROGENITOR" }, 1, null, true, true);
+        Assert.Equal(15ul, c.GetUInt(0));
+        Assert.Equal(1ul, c.GetUInt(4));
+        Assert.Null(c.Get(5));
+        Assert.True(c.Get(6)!.IsTrue);
+        Assert.Null(Records.MakeConsoleCommand("help", Array.Empty<string>(), null, null, null, null).Get(3));
+        var r = Records.MakeConsoleResult(true, "  " + new string('x', 300) + " ", 12345678901234567890ul, null);
+        Assert.Equal(17ul, r.GetUInt(0));
+        Assert.Equal(Records.ConsoleMessageLimit, r.GetText(3).Length);
+        Assert.Equal(12345678901234567890ul, r.GetUInt(4));
+        Assert.Null(Records.MakeConsoleResult(null, " ", null, "System.Exception").Get(3));
+    }
+
+    [Fact]
     public void Cbor_bridge_drops_nulls_and_keeps_order()
     {
         var m = new CMap { { 0, 14 }, { 2, 1 } }.AddIf(3, null).AddIf(4, new List<object?> { "a", 1L, null, true });

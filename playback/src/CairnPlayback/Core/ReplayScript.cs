@@ -128,6 +128,7 @@ public sealed class ReplayScript
         if (coop && !playerIds!.Contains(recording!.Value))
             throw new ArgumentException("the tape's recording player (header key 142) is not one of the run's players", nameof(recording));
         ulong? local = coop ? recording : null;
+        ConsoleResultRecord.Link(records);
         var roles = records.Select(Classify).ToArray();
         if (local is { } me)
             for (int i = 0; i < roles.Length; i++) roles[i] = ClassifyCoop(records[i], roles[i], me);
@@ -348,9 +349,13 @@ public sealed class ReplayScript
         BoundaryRecord or ChecksumRecord => StepRole.Checkpoint,
         // A teammate's message: information on its own; a co-op script makes it an input (ClassifyCoop).
         NetMessageRecord => StepRole.Info,
-        // A console command or a pick on a mod's own screen: an input this Playback cannot perform yet (design 11.3
-        // step 5). The replay stops there and says so, rather than going on without it.
-        { KindValue: (int)RecordKind.ConsoleCommand or (int)RecordKind.ModChoice } => StepRole.Input,
+        // A console command that changes the run (E14) is an input the replayer issues, unless a co-op
+        // ConsoleCmdGameAction ran it: then that action record is the input. Other commands touch only the recording
+        // machine (progress, settings, UI) and must not be replayed.
+        ConsoleCommandRecord { ChangesRun: true, GameActionId: null } => StepRole.Input,
+        // A pick on a mod's own screen: an input this Playback cannot perform yet (design 11.3 step 5). The replay
+        // stops there and says so, rather than going on without it.
+        { KindValue: (int)RecordKind.ModChoice } => StepRole.Input,
         _ => StepRole.Info,
     };
 }

@@ -447,6 +447,21 @@ internal sealed partial class RecordingSession
         Emit(Records.MakeNetMessage(senderId, type.Name, Serialize(message), message.ToId(), deferred));
     });
 
+    /// <summary>
+    /// A dev console command as the game runs it (E14, kind 15), before its effects. <paramref name="gameActionId"/> is
+    /// set when a co-op <c>ConsoleCmdGameAction</c> runs it; that action has its own action record.
+    /// </summary>
+    public void RecordConsoleCommand(string command, IReadOnlyList<string> args, ulong? issuer, uint? gameActionId,
+        bool? networked, bool? debugOnly) => Guarded("console command", () =>
+        Emit(Records.MakeConsoleCommand(command, args, issuer, gameActionId, networked, debugOnly)));
+
+    /// <summary>
+    /// The game's answer to the console command recorded last (E14 part B, kind 17), when
+    /// <c>DevConsole.ProcessCommand</c> returned or threw.
+    /// </summary>
+    public void RecordConsoleResult(bool? success, string? message, ulong? encounterSeed, string? threw) =>
+        Guarded("console result", () => Emit(Records.MakeConsoleResult(success, message, encounterSeed, threw)));
+
     /// <summary>A teammate's message of a type a mod declares (E1 key 7), found generically (ModNetMessages).</summary>
     public void RecordModNetMessage(INetMessage message, ulong senderId) => Guarded("mod net message", () =>
     {

@@ -186,9 +186,14 @@ internal static class Records
         return m.SetIf(4, issuer).SetIf(5, gameActionId).SetIf(6, networked).SetIf(7, debugOnly);
     }
 
+    /// <summary>Kind 17 key 3 keeps the game's message trimmed and cut to this many characters (as the old Recorder).</summary>
+    public const int ConsoleMessageLimit = 200;
+
     public static CborValue MakeConsoleResult(bool? success, string? message, ulong? encounterSeed, string? threw)
     {
         var m = Start(ConsoleResult).SetIf(2, success);
+        message = message?.Trim();
+        if (message is { Length: > ConsoleMessageLimit }) message = message[..ConsoleMessageLimit];
         if (!string.IsNullOrEmpty(message)) m.Set(3, message);
         return m.SetIf(4, encounterSeed).SetIf(5, threw);
     }
