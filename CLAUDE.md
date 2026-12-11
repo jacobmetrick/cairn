@@ -50,7 +50,7 @@ in `sts2-envs\TESTING.md` (the new world's lane is to be added there, design sec
 
 ## Migration measures
 
-Keep `docs/MIGRATION-MEASURES.md` current: tape size, seek time and replay coverage against the old world's
+Keep `docs/MIGRATION-MEASURES.md` current: tape size, seek time, replay coverage and Back time against the old world's
 baselines (design section 12.1). A change that makes one of them worse says so in its commit message.
 
 ## Data and installs

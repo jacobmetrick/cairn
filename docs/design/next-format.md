@@ -14,7 +14,16 @@ Status: **design only, nothing built.** It answers `HANDOFF-next-format.md`. Gam
 - **Numbering is a convention, not a constraint.** Where the new format records what a `.spgn` tape records today, it
   reuses SPGN's numbers for it; it is free to restructure everything else.
 - **Name:** the format is Cairn; the magic is `CAIRN`, the file extension `.cairn`.
-- **A new repository** (decided 2026-12-10): the new work goes to a new `jacobmetrick/cairn`; this repository becomes `cairn-old-spgn` (section 11.2).
+- **A new repository** (decided 2026-12-10): the new work goes to a new, public `jacobmetrick/cairn`; the old one
+  became `cairn-old-spgn` (section 11.2).
+- **Same mod IDs and names:** the new mods are `CairnRecorder` "Cairn Recorder" and `CairnPlayback` "Cairn Playback",
+  as before. If an env ever has to load an old and a new mod of the same kind together, the *old* ones get new IDs
+  and names (for example `CairnRecorderOldSpgn`, "Cairn Recorder (Old SPGN)"). The bootstrap env of section 12.2 loads
+  the old Playback with the new Recorder, so it needs no rename.
+- **Step back inside a fight is in the first version** (section 11.4). Seeking arbitrarily into the middle of a fight
+  or a floor is still not supported.
+- **Environments:** `sts2-envs` stays the env repository for both worlds (section 12).
+- **A fourth migration measure:** how long Back takes, by case (section 12.1).
 
 ## 1. What changed from the hand-off
 
@@ -53,7 +62,7 @@ moment (no finalizer); a crash loses at most the current record; counters record
 today, dumps included; one reader, shared by the new recorder, the new playback and the tools.
 
 Non-goals: SPGN interop (the exporter and the Spirebird import are later goals, sections 9 and 10); reading
-Cairn-written `.spgn` tapes; replacing SPGN for other producers; mid-combat seek points (the game has no combat save;
+Cairn-written `.spgn` tapes; replacing SPGN for other producers; seeking arbitrarily into the middle of a fight or floor (the game has no combat save;
 GAME-SEEK.md (b)); decoding a chunk alone.
 
 Constraints: C# only, using what the game's runtime already ships (`System.IO.Compression.Brotli.dll` and
@@ -367,8 +376,8 @@ Costs: the test environments (`sts2-envs`, its builds, tapes sync and the solomo
 `git blame` (the commit message of each port can name the source commit).
 
 Suggested layout: `format/` (spec, registry, vectors, schema), `src/Cairn.Tape/` (the shared reader and writer,
-compiled as source into each mod), `recorder/`, `playback/`, `tools/cairn-tool/`, `docs/`. Mod IDs and names are the
-user's call (for example "Cairn Recorder 2"; the file format is Cairn either way).
+compiled as source into each mod), `recorder/`, `playback/`, `tools/cairn-tool/`, `docs/`. Mod IDs and names stay
+`CairnRecorder` and `CairnPlayback` (section 0).
 
 ### 11.3 Order inside the wholesale build
 
@@ -379,17 +388,51 @@ One build, in dependency order, each step with its own tests:
 3. Playback: open, index, seek by checkpoint, replay by meaning-level records with checks; this already beats the
    current Playback's cold seek.
 4. Raw input layer in both (capture, then feeding), checked against the meaning layer on the same tapes.
-5. Co-op, mods, console, step back, overlay polish; then `cairn-tool`. Exporter and Spirebird import afterwards.
+5. Step back (11.4), co-op, mods, console, overlay polish; then `cairn-tool`. Exporter and Spirebird import
+   afterwards.
+
+### 11.4 Step back
+
+Back goes to the previous decision. Without arbitrary seeks into a fight or floor, every Back is one of two kinds:
+
+1. **A Back after a step, within the current floor.** The state is already in memory, and the solution is the old
+   Playback's (cairn-old-spgn `playback/docs/BACK-ROOM-LOADS.md`, steps 1–4, ported): the fight copy taken before the
+   target's action is written back (milliseconds); outside a fight the room copy (reward screen, rest site, shop,
+   event, Neow included); from an event's fight back to the event, the event's copy over the ended fight; inside a
+   fight with no copy of the target, the fight's first copy plus an in-game replay to the target (1.3–3.6 s).
+2. **A Back into the end of the previous floor.** The copies are gone (they are dropped at each room entry, since all
+   of a run's copies cost over a gigabyte), so the game reloads and replays: load the previous room's checkpoint from
+   the tape (its fight-end save when the room was a fight, which lands on the reward screen; otherwise its room-entry
+   save) and fast-forward to the target, with the screen covered. What is new: the checkpoint is always in the tape,
+   so this never needs the engine, a save kept from an earlier session, or a replay from the run's start.
+
+Rules carried over:
+
+- **Minimize reloads in the middle of a floor.** The old Playback's remaining mid-floor room loads (BACK-ROOM-LOADS.md
+  "Inside a fight" and "Outside a fight": into a fight from its reward screen, a choice paused inside an action, a
+  target before the fight's earliest copy, a mini-game screen, an overlay open, a room not yet idle) are the list to
+  shrink, most frequent first. A Back from a fight's reward screen into the fight is the common one: today it is a
+  room-entry load plus a replay of the fight (median 1.08 s headless); the fight-end checkpoint does not help it,
+  since it lands after the fight.
+- **Cover, never leave the run.** A load keeps the old cover-ups (the screen covered during the load and the
+  fast-forward, the load skipping the game's asset preloads, the fast-forward run with a check's switches; old
+  Playback 0.9.117, UNDO-VIA-SIMULATOR.md §8.38). A Back never returns to the main menu.
+- **Copies stay in-process and per room**, capped as before (`FightCopies.Max` = 80). Keeping the previous room's
+  copies (one room back) would turn the most frequent cross-room Back into a write-back; it is an option to measure,
+  not a decision (memory cost: one room's copies).
+
+The new format adds nothing for Back but the checkpoints. Mid-fight states are never written to the tape.
 
 ## 12. Test environment and migration measures
 
 The new world needs what `sts2-envs` gives the old one: sandboxed game installs per game build, headless runs, test
-tiers (T0 fast checks per folder, replay sweeps, CI on solomon), tapes synced to CI. Suggested: keep `sts2-envs` as the
-shared host (its game builds, env template and sandboxing are not SPGN-specific; a second copy of the builds would be
-tens of GB), add the new world's envs, tests and CI lane under their own names there, and freeze the old lanes as the
-baseline. A separate env repository is the alternative if the two worlds' tooling diverges too far.
+tiers (T0 fast checks per folder, replay sweeps, CI on solomon), tapes synced to CI. Decided (2026-12-10): `sts2-envs`
+stays the env repository for both worlds (its game builds, env template and sandboxing are not SPGN-specific; a second
+copy of the builds would be tens of GB). The new world's envs, tests and CI lane go there under their own names, and
+the old lanes are frozen as the baseline. The test suite is to be as thorough as the old one, minus the tests that only
+make sense for SPGN or the engine (SPGN vectors, `RunCounters`, simulator seek, engine states).
 
-### 12.1 Three measures, old against new, kept from the first build on
+### 12.1 Four measures, old against new, kept from the first build on
 
 A table regenerated by one command and kept in the new repository (`docs/MIGRATION-MEASURES.md`), with the old
 world's numbers as fixed baselines:
@@ -399,6 +442,7 @@ world's numbers as fixed baselines:
 | Tape size | each scenario's `.spgn` (lean, and with dumps where one exists) | its `.cairn` (q5 live and q11 repacked) |
 | Seek to a room | old Playback on the same run: fast-forward from the start (cold), kept game save (warm, `--cairn-game-seek`), simulator seek where it works; floors 19, 30, 46 and the last room | new Playback, checkpoint seek, from a cold start |
 | Replay coverage | per scenario: steps and checksums the old Playback replays clean (today's sweeps and `regression/manifest.json`) | the same counts on the scenario's `.cairn` |
+| Back time | old Playback's Back sweeps (`back-cases`, `stepback-rooms`, `--cairn-measure-stepback-from-rewards`), by case: fight copy, room copy, event copy over its fight, fight's first copy + replay, room load without a fight, reward screen into the fight, previous floor; median and maximum, and how many Backs needed a room load | the same sweeps on the `.cairn` tapes |
 
 Coverage is the gate: the new world replaces the old only when every scenario the old one replayed clean replays clean
 in the new one, and each scenario it did not is listed with why.
@@ -421,9 +465,9 @@ a need.
 
 ## 13. Open questions for the user
 
-1. The new repository's visibility and local folder (sections 11.2 and the move).
-2. The new mods' IDs and names, and whether the old Cairn Recorder stays on the Workshop alongside (it is not
-   published yet, so it could simply be replaced).
-3. Whether the new playback should keep step back inside a fight (today it needs the engine or an in-game re-feed of
-   the room; GAME-SEEK.md "What remains") in its first version or later.
-4. `sts2-envs` as the shared host for both worlds, or a separate env repository (section 12).
+Settled 2026-12-10 (section 0): public repository, same mod IDs and names, step back inside a fight in the first
+version, `sts2-envs` as the env repository, Back time as a fourth measure. Still open:
+
+1. The local folder: the new repository is checked out at `C:\Users\jacob\Development\cairn-next` while sessions and
+   worktrees still use the old checkout at `...\cairn`; swap the folder names once those are done?
+2. Whether keeping the previous room's copies (11.4) is worth its memory, once Back times are measured.

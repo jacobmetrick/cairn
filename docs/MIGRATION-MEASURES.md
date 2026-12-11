@@ -31,3 +31,19 @@ Per scenario: steps and checksums replayed clean. The old baseline comes from th
 | Scenario set | Scenarios | Old: replayed clean | New: replayed clean |
 |---|---:|---:|---:|
 | (inventory to come) | | | |
+
+## Back time
+
+How long a Back takes, by case, headless. Old baseline: Playback 0.9.117 on game v0.114.0, medians from the Back
+sweeps (`back-cases`, `stepback-rooms`), cairn-old-spgn `playback/docs/BACK-ROOM-LOADS.md`. The new Playback's cases
+are in `design/next-format.md` section 11.4.
+
+| Case | Old | New |
+|---|---:|---:|
+| Fight copy written back (inside the current fight) | milliseconds | — |
+| Room copy written back (reward screen, rest site, shop, event) | milliseconds | — |
+| Fight's first copy, then the game replays to the target | 1.3–3.6 s | — |
+| Room load landing without a fight to replay | median 0.45 s | — |
+| From a fight's reward screen into the fight (room load + fight replay) | median 1.08 s, max 3.4 s | — |
+| Into the end of the previous floor | a room load (session save or engine save), as above | — |
+| Backs that needed a room load, per sweep | (to measure on the scenario set) | — |
