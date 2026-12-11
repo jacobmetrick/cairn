@@ -81,7 +81,11 @@ keeping is in the places below. "Notes" means a folder under
 ## Decided for the start (the user, 2026-12-10)
 
 1. **Target game v0.114.0 first**; v0.115.0 after.
-2. **The folder swap is put off**: the new repository stays at `cairn-next` for now.
+2. **The folder swap**: prepared, not yet run. sts2-envs finds the old monorepo under either name (c60aec0), and
+   `sts2-envs\tools\Swap-CairnFolders.ps1` (`-WhatIf` first) renames `cairn` to `cairn-old-spgn` and `cairn-next` to
+   `cairn` and repairs the worktrees. It runs from a terminal outside both folders, after the session that wrote this
+   hand-over is archived. Once it has run, start the new parent in `Development\cairn` and update the docs, both
+   `CLAUDE.md` files, sts2-envs `TESTING.md` and the memory note that still name `cairn-next`.
 3. **Start two sessions at once**, each in its own worktree of this repository: (a) the `.cairn` format spec,
    registry and vectors with `src/Cairn.Tape` (design 11.3 step 1); (b) the scenario inventory and the old world's
    baselines for the four measures (design 12.1–12.2), working read-only in cairn-old-spgn and sts2-envs and writing
