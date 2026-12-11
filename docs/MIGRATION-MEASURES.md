@@ -93,7 +93,7 @@ run (a tape is repacked at its env's next launch, so the last of each env may be
 |---|---:|---:|---:|---:|---:|---:|
 | All re-recorded | 69 | 2.6 MB | 32.4 KB | 158.1 KB | 3.05 KB | 31% |
 | 48-floor runs | 14 | 0.8 MB | 60.6 KB | 73.3 KB | 1.26 KB | 37% |
-| Solo, no mods | 37 | 1.5 MB | 35.1 KB | 73.3 KB | 1.71 KB | 34% |
+| Solo, no mods | 37 | 1.5 MB | 35.3 KB | 73.3 KB | 1.71 KB | 34% |
 | Co-op (one seat) | 22 | 0.7 MB | 30.5 KB | 36.5 KB | 3.40 KB | 15% |
 | Modded | 10 | 0.4 MB | 31.2 KB | 158.1 KB | 4.65 KB | 5% |
 
@@ -180,10 +180,10 @@ Per-tape results are the `old_replay` column of `scenario-inventory.tsv`.
 <!-- generated: COVERAGE_TABLE -->
 | Build | Scenarios | Old: replayed clean | Old: not clean | Steps in the clean replays | Checksums in the clean replays | New: replayed clean |
 |---|---:|---:|---:|---:|---:|---:|
-| v0.114.0 | 79 | 69 | 10 | 19,603 | 20,883 | 26 |
+| v0.114.0 | 79 | 69 | 10 | 19,603 | 20,883 | 37 |
 | v0.113.1 | 33 | 32 | 1 | 16,882 | 21,836 | 0 |
 | v0.111.0 | 71 | 57 | 14 | 43,220 | 52,526 | 0 |
-| **All** | **183** | **158** | **25** | **79,705** | **95,245** | **26** |
+| **All** | **183** | **158** | **25** | **79,705** | **95,245** | **37** |
 <!-- /generated: COVERAGE_TABLE -->
 
 - Each tape on its own game build (v0.111.0 and v0.113.1 tapes on those builds, with the Playback built for them).
@@ -204,7 +204,10 @@ Per-tape results are the `old_replay` column of `scenario-inventory.tsv`.
   clean). Playback 0.4.0 replays co-op seats: 8 co-op tapes are new among them (18 before). The rest, with their first
   divergence and cause and the gaps ranked, are in `docs/NEW-WORLD-GAPS.md`: resumes (26, 12 of them co-op), console
   commands (11), re-records that lost steps or diverged (3), mod-screen picks (2), one seek, one daily run.
-- Of the 158, the 69 on v0.114.0 are what the new world must replay clean first; the 89 on older builds wait on the
+- New, console commands (2026-12-11, Cairn Recorder 1.2.0 and Playback 0.5.0): the 11 tapes with console commands
+  re-recorded with kinds 15 and 17 and every tape replayed again: 37 replay clean from the start (all 11 console
+  tapes added, none lost). The console records make those tapes a little larger (solo, no mods median 35.1 to 35.3
+  KB; L865GRZWSP5A victory, 196 commands, 56.5 KB repacked).- Of the 158, the 69 on v0.114.0 are what the new world must replay clean first; the 89 on older builds wait on the
   decision in SCENARIO-INVENTORY.md (route C).
 
 ## Back time

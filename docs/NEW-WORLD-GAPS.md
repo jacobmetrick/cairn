@@ -4,26 +4,26 @@ Which route-A tapes (design 12.2; `docs/SCENARIO-INVENTORY.md`) the new world do
 ranked by how many tapes each gap stops first. Clean means: the dual run replayed the old tape clean, the recorded
 seat's `.cairn` has as many steps as the old Playback's replay it recorded, and the new Playback replays it clean from
 the start and from seeks at floors 19, 30 and 46; for a co-op run, every seat's `.cairn` (the coverage table in
-`MIGRATION-MEASURES.md` counts the replay from the start only, hence 26 there and 25 here).
+`MIGRATION-MEASURES.md` counts the replay from the start only, hence 37 there and 36 here).
 
 Made 2026-12-11 by `tools/migration-measures/rerecord-route-a.ps1` (its README): the re-records of cairn main 84fd3db
-(Cairn Recorder 1.1.0, old Playback 0.9.115 for the dual run), replayed by Playback 0.4.0 (co-op seats), v0.114.0
-headless and muted, lean envs, Workshop mods per tape. The tables are generated from `docs/measures/new-rerecord.tsv`,
+(Cairn Recorder 1.1.0, old Playback 0.9.115 for the dual run), replayed by Playback 0.4.0 (co-op seats); the 11 tapes with console
+commands re-recorded by Cairn Recorder 1.2.0 (kinds 15 and 17) and every tape replayed by Playback 0.5.0 (console
+commands), v0.114.0 headless and muted, lean envs, Workshop mods per tape. The tables are generated from `docs/measures/new-rerecord.tsv`,
 `new-replay.tsv` and `old-resume-reloads.tsv`; a tape's cause is what the Playback says it stopped on, else its first
 unported feature (console, mod screen, resume, mod state, co-op, in that order), else "seek" or "other". Rerun the
 command after a Recorder or Playback change; the prose below is by hand.
 
 <!-- generated: GAPS_TABLE -->
-25 of 69 route-A tapes replay clean in the new world (from the start and from floors 19, 30 and 46); 44 do not.
+36 of 69 route-A tapes replay clean in the new world (from the start and from floors 19, 30 and 46); 33 do not.
 
 | Rank | Gap | Tapes it stops first | Of those, the only gap the tape has | Other gaps the same tapes have |
 |---:|---|---:|---:|---|
 | 1 | Resumes: Session records, counters a resume resets, `ResumeReload` | 26 | 10 | co-op 12, mod state 6 |
-| 2 | Console commands (design 11.3 step 5) | 11 | 5 | mod state 6 |
-| 3 | Re-record: the dual run made no whole `.cairn` (old Playback or new Recorder) | 3 | 0 | mod state 3, co-op 2 |
-| 4 | Mod-screen picks: a choice on a mod's own screen (11.3 step 5) | 2 | 0 | mod state 2, resume 1 |
-| 5 | Seek: clean from the start, not from a checkpoint (counters or state the checkpoint does not restore) | 1 | 1 | — |
-| 6 | Other (read the divergence) | 1 | 1 | — |
+| 2 | Re-record: the dual run made no whole `.cairn` (old Playback or new Recorder) | 3 | 0 | mod state 3, co-op 2 |
+| 3 | Mod-screen picks: a choice on a mod's own screen (11.3 step 5) | 2 | 0 | mod state 2, resume 1 |
+| 4 | Seek: clean from the start, not from a checkpoint (counters or state the checkpoint does not restore) | 1 | 1 | — |
+| 5 | Other (read the divergence) | 1 | 1 | — |
 <!-- /generated: GAPS_TABLE -->
 
 ## The gaps, in order
@@ -43,28 +43,32 @@ co-op runs stop on another gap: a resume (12, below), or a re-record that lost s
    12 of the 26 are co-op runs, every seat stopping at the same checksum; 4 of those are Spire Codex journals
    (`0HMKWXD21573` and `GF3JAA623YPV`, host and joiner) whose save and quit the inventory does not count: the old
    Playback's dual-run logs show it reloaded there (`old-resume-reloads.tsv`, from `old_resume_reloads.py`).
-2. **Console commands (11 tapes, 5 with no other gap).** The Recorder does not record console commands yet
-   (`recorder/CLAUDE.md`, "Not ported yet": every `.cairn` says `console commands 0`), so the replay misses their
-   effect: a fight that the command won never ends ("CombatEnd ... the game did not reach this point"), or the state
-   differs on leaving Neow. Needs the Recorder's kinds 15/17 and Playback's console replay (11.3 step 5).
-3. **Re-record (3 tapes).** `D666EULNXUTP` (Acts from the Past + Act Toggler 2): the old Playback itself diverged in the
+2. **Re-record (3 tapes).** `D666EULNXUTP` (Acts from the Past + Act Toggler 2): the old Playback itself diverged in the
    dual env at RunStart (run RNG UpFront counter 118, recorded 249), so only 21 of 235 steps were recorded. The old
    baseline was clean; the difference is likely Act Toggler's settings, which the dual env does not carry (the mod's own
    config, not a tape matter). Needs the env to carry the mod's config, then a `-Only D666EULNXUTP` re-record.
    `D206P7HKQDH4` (co-op with Downfall, host and joiner tapes): both seats replay clean, but the recorded seat's
    `.cairn` has 33 steps where the old Playback's replay had 35; not looked into yet (a decision the Recorder does not
    write in a modded co-op run).
-4. **Mod-screen picks (2 tapes).** `VW1VLVVB5EQU` stops at an ARAM: Mayhem rune screen waiting for a choice the tape
+3. **Mod-screen picks (2 tapes).** `VW1VLVVB5EQU` stops at an ARAM: Mayhem rune screen waiting for a choice the tape
    does not have; `BMK3VTXB1KD8` replays "clean" over 2 steps where the old tape has 3 (the pick left out). The
    Recorder does not record mod-screen choices yet.
-5. **Seek (1 tape).** `2Q8ER2S6B9XM` replays clean from the start and from floors 19 and 30, but from floor 46 the room
+4. **Seek (1 tape).** `2Q8ER2S6B9XM` replays clean from the start and from floors 19 and 30, but from floor 46 the room
    entry differs: run RNG CombatCardGeneration counter 3, recorded 2. A counter the floor-46 checkpoint does not
    restore (or restores from the wrong point).
-6. **Other (1 tape).** `25_11_2026_1P` (the only daily run): the state differs on leaving Neow, then 7 divergences.
+5. **Other (1 tape).** `25_11_2026_1P` (the only daily run): the state differs on leaving Neow, then 7 divergences.
    Not looked into yet.
 
 Mod state (kind 14, Boundary key 30) blocks no tape first: the modded solo tapes that are not stopped by another gap
 (`17LQB799MZ2F`, `X8B4MJULDAGS`, `9CA8VNJCMAEZ`) replay clean with their mods installed.
+
+Console commands are no longer a gap (Recorder 1.2.0 and Playback 0.5.0, 2026-12-11): all 11 route-A tapes with
+console commands replay clean from the start and from every seek, the 6 with mod state as well. The Recorder writes
+kinds 15 and 17 (`ConsolePatches`); Playback issues each run-changing command through the game's console
+(`ConsoleReplay`), runs one typed during a fight's first turn start inside it (`TurnStartConsole`;
+`188_REGENT_Standard_0` also needed the fight-end checkpoint read as the fight ending first) and moves its action-ID
+counter on to an input's recorded ID when the recording's game spent IDs the tape has no record of (`L865GRZWSP5A`
+victory: two actions its player cancelled, which the old Playback skipped in the dual run).
 
 ## Every tape not clean
 
@@ -97,17 +101,6 @@ Mod state (kind 14, Boundary key 30) blocks no tape first: the modded solo tapes
 | `XR89EH8MLT1J_20261127T194430Z_abandoned.spgn` | 2 | co-op, resume | 1-divergences 237/237; 1-divergences 237/237 | record #453 (step 183) state checksum: after After player turn start the game's state differs from the recording (checksum 1653303568, recorded 2171662602, record #453); later differences are counted in the log | resume |
 | `cairn.spgn` | 2 | co-op, resume | 1-divergences 210/210; 1-divergences 209/209 | record #490 (step 210) state checksum: after After player turn start the game's state differs from the recording (checksum 2878701855, recorded 4034803340, record #490); later differences are counted in the log | resume |
 | `cairn.spgn` | 2 | co-op, resume | 1-divergences 210/210; 1-divergences 210/210 | record #494 (step 210) state checksum: after After player turn start the game's state differs from the recording (checksum 2878701855, recorded 4034803340, record #494); later differences are counted in the log | resume |
-| `188_20261210T035538Z_abandoned.spgn` | 1 | console | 1-divergences 2/15 | record #15 (step 2) console command: replaying console commands is not built yet in this Playback (design 11.3 step 5) | console |
-| `188_REGENT_Standard_0_v0_114_0_inprogress.spgn` | 1 | console, mod state | 1-divergences 2/111 | record #15 (step 2) console command: replaying console commands is not built yet in this Playback (design 11.3 step 5) | console |
-| `366_FOOL_Standard_0_v0_114_0_inprogress.spgn` | 1 | console, mod state | 1-divergences 2/83 | record #15 (step 2) console command: replaying console commands is not built yet in this Playback (design 11.3 step 5) | console |
-| `9LJM56441HVB_20261209T210927Z_defeat.spgn` | 1 | console | 1-divergences 18/42 | record #62 (step 18) console command: replaying console commands is not built yet in this Playback (design 11.3 step 5) | console |
-| `9LJM56441HVB_20261209T223945Z_defeat.spgn` | 1 | console | 1-divergences 18/48 | record #62 (step 18) console command: replaying console commands is not built yet in this Playback (design 11.3 step 5) | console |
-| `L865GRZWSP5A_20261208T115952Z_victory.spgn` | 1 | console, mod state | 1-divergences 1/546 | record #6 (step 1) console command: replaying console commands is not built yet in this Playback (design 11.3 step 5) | console |
-| `L865GRZWSP5A_20261210T040951Z_abandoned.spgn` | 1 | console, mod state | 1-divergences 1/71 | record #6 (step 1) console command: replaying console commands is not built yet in this Playback (design 11.3 step 5) | console |
-| `L865GRZWSP5A_20261210T041407Z_abandoned.spgn` | 1 | console, mod state | 1-divergences 1/115 | record #6 (step 1) console command: replaying console commands is not built yet in this Playback (design 11.3 step 5) | console |
-| `TP82NXS6L4Y2_DEFECT_Dread_10_v0_114_0_inprogress.spgn` | 1 | console, mod state | 1-divergences 110/162 | record #405 (step 110) console command: replaying console commands is not built yet in this Playback (design 11.3 step 5) | console |
-| `U06H12P1TCXE_20261205T011612Z_defeat.spgn` | 1 | console | 1-divergences 3/51 | record #9 (step 3) console command: replaying console commands is not built yet in this Playback (design 11.3 step 5) | console |
-| `VA5WX19WNGX0_20261209T230723Z_defeat.spgn` | 1 | console | 1-divergences 72/72 | record #266 (step 72) console command: replaying console commands is not built yet in this Playback (design 11.3 step 5) | console |
 | `D206P7HKQDH4_NECROBINDER_Standard_4_v0_114_0_inprogress_host.spgn` | 2 | co-op, mod state | clean 33/33; clean 33/33 | the .cairn has 33 steps, the old tape 35: the Recorder left some out | re-record |
 | `D206P7HKQDH4_NECROBINDER_Standard_4_v0_114_0_inprogress_joiner.spgn` | 2 | co-op, mod state | clean 33/33; clean 33/33 | the .cairn has 33 steps, the old tape 35: the Recorder left some out | re-record |
 | `D666EULNXUTP_DEFECT_Standard_1_v0_114_0_inprogress.spgn` | 1 | mod state | no replay | 10-divergences 21/235 (record #2 (step 0) RunStart floor 0: run RNG UpFront counter 118, recorded 249) | re-record |
