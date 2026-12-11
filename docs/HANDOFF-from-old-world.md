@@ -113,10 +113,10 @@ at the end. As of the swap, these still run on their own:
 - **The solomon nightly, every day.** sts2-envs `solomon.yml` has a cron (09:30 UTC), and solomon's
   `cairn-nightly.timer` starts it again at 09:45 UTC. The gate skips a nightly only when that tip passed a full run
   *in the last 20 hours*. cairn-old-spgn's main no longer moves, so this means a full regression of the same frozen
-  commit every day: replays, simulator and sweeps, hours of the runner. Turn it off. Remove the `schedule:` block
-  from `solomon.yml`, or make the gate skip when a full run of that sha has passed *at any time*, an sts2-envs
-  commit. Don't use `gh workflow disable solomon.yml`: that also blocks the runs started by hand. Then the user
-  removes the timer on solomon. The user ran its installer on 2026-12-11. The solomon session (which can't read
+  commit every day: replays, simulator and sweeps, hours of the runner. **The GitHub cron is
+  already gone** (sts2-envs 4dba39d, 2026-12-11, at the user's request: `solomon.yml` has no `schedule:`; don't
+  use `gh workflow disable solomon.yml`, which would also block the runs started by hand). **Still to do: the user
+  removes the timer on solomon.** The user ran its installer on 2026-12-11. The solomon session (which can't read
   `cairn-ci`'s units as `jacob`) saw no nightly start that day, so it may not have taken effect. Check with
   `sudo systemctl --user -M cairn-ci@ list-timers --all`, then:
 
