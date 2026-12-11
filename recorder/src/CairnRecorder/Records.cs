@@ -21,6 +21,8 @@ internal static class Records
 
     // Checkpoint points (registry 3.9).
     public const int PointStart = 0, PointRoom = 1, PointFightEnd = 2, PointEventEnd = 3;
+    /// <summary>Session key 42 (spec 5.6): 3 = in place, a replayer reset the counters without a reload.</summary>
+    public const int ResumeInPlace = 3;
 
     public static CborValue Start(int kind) => CborValue.NewMap().Set(0, (ulong)kind);
 

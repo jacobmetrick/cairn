@@ -23,6 +23,7 @@ closed file, built otherwise) and whether the built index matches it.
 | repacked | resume-continue repacked: one segment at q11, index key 6 |
 | resume-rollback | A Session naming an earlier checkpoint: a whole room superseded |
 | resume-gap | A gap: nothing superseded, incomplete |
+| resume-in-place | A Session in place (key 42 = 3): nothing superseded, complete |
 | mid-run-start | Header key 143, a point-0 Checkpoint first |
 | unknown-data | Unknown kinds, keys and every CBOR item a reader must accept, kept as written |
 | coop-console | Multiplayer header keys, a teammate's NetMessage, console records and the index's console summary |

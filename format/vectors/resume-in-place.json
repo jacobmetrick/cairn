@@ -1,0 +1,80 @@
+{
+  "description": "A Session in place (key 42 = 3): a recorder recording a replay saw it reset the run's ID counters at the replayed tape's resume, without a reload. Nothing is superseded, no point-0 Checkpoint follows, the boundaries after it count as usual; integrity counts two sessions and the tape is complete.",
+  "build": [
+    {
+      "op": "create",
+      "header": "{1: \"VECTORSEED01\", 2: \"v0.114.0\", 3: [], 5: {1: [\"CHARACTER.IRONCLAD\"], 2: 0, 3: 1, 4: [], 5: false, 6: 1, 7: false, 9: 1765400000, 10: [\"ACT.OVERGROWTH\", \"ACT.HIVE\", \"ACT.GLORY\"]}, 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 8: 1765400000, 10: false, 100: 2271560481, 101: \"a7b9a9c0\", 103: \"net:v0.114.0\", 122: {1: \"Windows\", 2: -1918903744}, 140: 1, 141: [1, 2, 3, 4, 5, 7]}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 0, 5: 0, 6: 0, 7: \"\"}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 20, 1: 0, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a307d', 5: {1: 0, 2: 0, 3: {1: [0, 0]}}, 8: 13}"
+    },
+    {
+      "op": "cut"
+    },
+    {
+      "op": "append",
+      "record": "{0: 20, 1: 1, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a307d', 5: {1: 3, 2: 1, 3: {1: [2, 1]}}, 8: 13}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 4, 2: 1765403600, 42: 3}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 4, 5: 1, 6: 0, 7: \"CombatRoom\", 8: \"ENCOUNTER.SHRINKER_BEETLE_WEAK\"}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 1, 5: 1, 6: 0, 7: \"CombatRoom\", 41: 2}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 1, 2: 5, 3: 1, 4: h'0a1b2c', 5: \"NetPlayCardAction\", 6: 0, 40: [0, \"NetPlayCardAction\", h'0a1b2c']}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 7, 2: 0, 3: 3735928559, 4: \"after action\"}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 5, 5: 1, 6: 0, 7: \"CombatRoom\"}"
+    },
+    {
+      "op": "close",
+      "claims": "{1: 0, 2: 1, 3: 10, 4: 0}"
+    }
+  ],
+  "expect": {
+    "status": "closed",
+    "version": "0.1",
+    "header": "{1: \"VECTORSEED01\", 2: \"v0.114.0\", 3: [], 5: {1: [\"CHARACTER.IRONCLAD\"], 2: 0, 3: 1, 4: [], 5: false, 6: 1, 7: false, 9: 1765400000, 10: [\"ACT.OVERGROWTH\", \"ACT.HIVE\", \"ACT.GLORY\"]}, 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 8: 1765400000, 10: false, 100: 2271560481, 101: \"a7b9a9c0\", 103: \"net:v0.114.0\", 122: {1: \"Windows\", 2: -1918903744}, 140: 1, 141: [1, 2, 3, 4, 5, 7]}",
+    "chunks": [
+      "8 header r0 len 206",
+      "230 body+ r0 len 53",
+      "299 body r2 len 164",
+      "479 index r9 len 108"
+    ],
+    "valid_length": 623,
+    "records": [
+      "0 s0@0 {0: 3, 2: 0, 5: 0, 6: 0, 7: \"\"}",
+      "1 s0@11 {0: 20, 1: 0, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a307d', 5: {1: 0, 2: 0, 3: {1: [0, 0]}}, 8: 13}",
+      "2 s0@47 {0: 20, 1: 1, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a307d', 5: {1: 3, 2: 1, 3: {1: [2, 1]}}, 8: 13}",
+      "3 s0@83 {0: 4, 2: 1765403600, 42: 3}",
+      "4 s0@95 {0: 3, 2: 4, 5: 1, 6: 0, 7: \"CombatRoom\", 8: \"ENCOUNTER.SHRINKER_BEETLE_WEAK\"}",
+      "5 s0@149 {0: 3, 2: 1, 5: 1, 6: 0, 7: \"CombatRoom\", 41: 2}",
+      "6 s0@173 {0: 1, 2: 5, 3: 1, 4: h'0a1b2c', 5: \"NetPlayCardAction\", 6: 0, 40: [0, \"NetPlayCardAction\", h'0a1b2c']}",
+      "7 s0@232 {0: 7, 2: 0, 3: 3735928559, 4: \"after action\"}",
+      "8 s0@257 {0: 3, 2: 5, 5: 1, 6: 0, 7: \"CombatRoom\"}"
+    ],
+    "tail_records": 0,
+    "stale_tail_records": 0,
+    "problems": [],
+    "index": "{1: 9, 2: [[230, 0, 278]], 3: [[1, 0, 11, 0, 0], [2, 0, 47, 1, 0]], 4: [[5, 0, 149, 1, \"CombatRoom\", 2]], 5: h'c6b8567969abd6ac2f69ecf6590626d93a62974b6b58c65e121ddb2531bf6310', 7: {1: 0, 2: 1, 3: 10, 4: 0}, 9: {1: 2, 2: 0, 3: 0, 4: false, 5: 0, 6: false, 10: 0}}",
+    "index_built_matches": true
+  }
+}

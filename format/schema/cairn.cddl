@@ -102,7 +102,7 @@ session = {
   ? 20 => { * net-id => unlocks },
   ? 30 => [* any],
   ? 32 => { ? 1 => bool, ? 2 => bool, unknown },
-  ? 42 => 0..2,                       ; resume kind
+  ? 42 => 0..3,                       ; resume kind
   ? 43 => uint,                       ; checkpoint resumed from
   common, unknown
 }

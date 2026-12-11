@@ -24,8 +24,10 @@ namespace CairnPlayback;
 /// the end of the tape and stops at the first step it cannot perform. Left out, for later steps of design 11.3: the
 /// overlay, pausing and stepping, take over, step back and its copies, viewing a co-op run as another seat than the
 /// tape's (each seat's own tape is that seat's view), mod state and mod screens,
-/// attention, and resumes (Session records: the boundaries the game echoes are passed over, but the counters a resume
-/// resets are not; <c>ResumeReload</c> is not ported). What SPGN needed and a <c>.cairn</c> tape does not: the run plan,
+/// attention. Resumes (Session records, format spec 5.6): a continue, rollback or Session in place resets what a reload
+/// resets (<see cref="ResumeReload"/>), the room entry a reload echoes is taken as the one the replay saw, and a gap ends
+/// this replay at its checkpoint, which <see cref="CheckRun"/> loads to go on (<see cref="GapCheckpoint"/>). What SPGN
+/// needed and a <c>.cairn</c> tape does not: the run plan,
 /// the run-history and counter inference, choice-ID settling, cancelled-ID skipping by `action_cancelled` records (<see cref="SkipSpentActionIds"/> does it from the recorded IDs) and the engine's combat loads (a
 /// checkpoint holds the save and its counters, design 5.3).
 /// </para>
@@ -52,6 +54,7 @@ internal sealed class ReplayController
     private bool _stopped;
     private ChecksumCheck? _checksums;
     private ActionExecutor? _executor;
+    private ResumeReload? _resumeReload;
     private readonly ulong _startedMsec = Time.GetTicksMsec();
 
     public ReplayController(string tapePath, PlaybackTape tape, ReplayScript script)
@@ -78,6 +81,13 @@ internal sealed class ReplayController
     public string? Waiting { get; private set; }
     public List<Divergence> Divergences { get; } = new();
     public bool Finished { get; private set; }
+
+    /// <summary>
+    /// The replay reached a gap (a Session with key 42 = 2: the run was played elsewhere, its decisions are not on the
+    /// tape): the record of the point-0 checkpoint after it, which the check loads to go on from there. The replay ends
+    /// there, <see cref="Finished"/>, its results so far kept.
+    /// </summary>
+    public int? GapCheckpoint { get; private set; }
 
     /// <summary>A check runs at full speed (always, for now: the check is the only way in).</summary>
     public bool Seeking => true;
@@ -146,6 +156,13 @@ internal sealed class ReplayController
         _executor.BeforeActionExecuted += OnBeforeActionExecuted;
         _checksums = new ChecksumCheck(this, Script);
         _checksums.Attach();
+        _resumeReload = ResumeReload.For(Script);
+        if (_resumeReload != null)
+        {
+            Log.Line($"The tape resumes {_resumeReload.Count} time(s) in what is replayed; the ID counters a reload resets are reset there.");
+            // A teammate's choice IDs count again from 0 after a resume.
+            _resumeReload.Reset += () => { foreach (var id in _teammateChoices.Keys.ToList()) _teammateChoices[id] = 0; };
+        }
         // LocalContext names the player once the room loads; a single-player run has one.
         var player = Me ?? RunManager.Instance.DebugOnlyGetState()?.Players.SingleOrDefault()
             ?? throw new InvalidOperationException("No local player in the replay run.");
@@ -217,6 +234,7 @@ internal sealed class ReplayController
     private void OnActEntered() => Observe(BoundaryType.ActEnter);
     private void OnCombatSetUp(CombatState _)
     {
+        _resumeReload?.OnCombatSetUp(Log.Line);
         _combatBegan = null;
         _combatSetUp = CaptureNow(nameof(BoundaryType.CombatStart));
         Observe(BoundaryType.CombatStart, _combatSetUp);
@@ -355,10 +373,17 @@ internal sealed class ReplayController
         {
             var step = Script.Steps[Cursor];
             Waiting = null;
+            if (step.Record is SessionRecord { IsGap: true } && step.Role != StepRole.Discarded && GapCheckpointAfter(Cursor) is { } gap)
+            {
+                GapCheckpoint = gap;
+                Log.Line($"#{step.Record.Index}: a gap (the run was played elsewhere; its decisions are not on the tape): this replay ends here, and the check goes on from checkpoint #{gap}.");
+                break;
+            }
             bool ok;
             try
             {
                 CombatReplaySwitch.Apply();
+                _resumeReload?.BeforeRecord(step.Record.Index, Log.Line);
                 await TurnStartConsole.BeforeStepAsync(this, Script.Steps, Cursor);
                 ok = await ExecuteAsync(step);
             }
@@ -398,7 +423,9 @@ internal sealed class ReplayController
                 return true;
             case StepRole.Info:
             case StepRole.Discarded:
+                return true;
             case StepRole.ResumeEcho:
+                if (step.Record is BoundaryRecord echo && echo.Type is { } echoType) await TakeEchoAsync(echo, echoType);
                 return true;
             case StepRole.Checkpoint:
                 return step.Record switch
@@ -447,6 +474,38 @@ internal sealed class ReplayController
     }
 
     // ---------------------------------------------------------------- boundaries
+
+    /// <summary>The point-0 checkpoint a gap's Session at step <paramref name="cursor"/> is followed by (format spec 5.6).</summary>
+    private int? GapCheckpointAfter(int cursor)
+    {
+        for (int i = cursor + 1; i < Script.Steps.Count; i++)
+        {
+            var r = Script.Steps[i].Record;
+            if (r.KindValue == (int)RecordKind.Checkpoint) return r.Index;
+            if (r is not ChecksumRecord) return null;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// A room entry the game echoed while loading back in after a resume (<see cref="StepRole.ResumeEcho"/>). Its values
+    /// are the reload's (a loaded combat room rolls its first intents before RoomEntered), so it is not compared. But
+    /// the replay may have raised the same boundary itself: the room entry it performed before the resume (the reload
+    /// went back to that room's entry, and the records in between are superseded), or the load a seek or a gap made of
+    /// the point-0 checkpoint just before. That one is taken here, so the next boundary of its type is compared with
+    /// the next one the game raises. A resume from a fight's end raises none in the replay: after a short wait (the game
+    /// waits for the next input by then) the echo is passed over.
+    /// </summary>
+    private async Task TakeEchoAsync(BoundaryRecord echo, BoundaryType type)
+    {
+        int wanted = _consumedBoundaries.GetValueOrDefault(type) + 1;
+        bool seen = await WaitUntilAsync(() => _observedBoundaries.GetValueOrDefault(type) >= wanted, EchoWaitSeconds);
+        if (!seen) { Log.Line($"#{echo.Index}: {Describe(echo)} echoed by the resume; the replay raised none (passed over)."); return; }
+        _consumedBoundaries[type] = wanted;
+        Log.Line($"#{echo.Index}: {Describe(echo)} echoed by the resume: taken as the one the replay raised (not compared).");
+    }
+
+    private const double EchoWaitSeconds = 3;
 
     private async Task<bool> CheckBoundaryAsync(ReplayStep step, BoundaryRecord boundary)
     {

@@ -245,8 +245,14 @@ public sealed class SessionRecord : TapeRecord
     public long ResumedAtUnix { get; }
     public Dictionary<int, long> RunRng { get; }
 
-    /// <summary>Key 42: 0 continue, 1 rollback, 2 gap (format spec 5.6).</summary>
+    /// <summary>Key 42: 0 continue, 1 rollback, 2 gap, 3 in place (format spec 5.6).</summary>
     public int ResumeKind => Raw.Int(42) ?? 0;
+    public const int ContinueKind = 0, RollbackKind = 1, GapKind = 2, InPlaceKind = 3;
+    /// <summary>The game reloaded a save here (continue or rollback): it echoes the room entry, and the replay, which
+    /// never left the run, resets what a reload resets (<c>ResumeReload</c>).</summary>
+    public bool Reloaded => ResumeKind is ContinueKind or RollbackKind;
+    public bool IsGap => ResumeKind == GapKind;
+    public bool InPlace => ResumeKind == InPlaceKind;
     /// <summary>Key 43: the checkpoint the game loaded; absent on a gap.</summary>
     public int? LoadedCheckpoint => Raw.Int(43);
 

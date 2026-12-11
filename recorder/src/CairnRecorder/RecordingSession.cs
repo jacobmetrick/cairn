@@ -316,6 +316,7 @@ internal sealed partial class RecordingSession
 
     private long Emit(CborValue record)
     {
+        if (record.GetUInt(0) != (ulong)Records.Session) _inPlaceWritten = false;
         if (_sink.Failed != null && !_disarmed)
         {
             _disarmed = true;
@@ -323,6 +324,25 @@ internal sealed partial class RecordingSession
         }
         return _sink.Append(record);
     }
+
+    // A replayer's in-place reset (spec 5.6, Session key 42 = 3): one Session per reset, however many counters it sets.
+    private bool _inPlaceWritten;
+
+    /// <summary>
+    /// A replayer set one of the run's ID counters lower than it stands (Patches.cs, <c>ActionIdLoweredPatch</c> and the
+    /// next two): the replayed tape resumed here and the replayer resets the counters as the game's reload left them,
+    /// without loading (cairn-old-spgn <c>ResumeReload</c>). Written now, before the next record, as a Session in place,
+    /// so a replay of this tape makes the same reset at the same point.
+    /// </summary>
+    public void OnCountersLowered(string what) => Guarded("session in place", () =>
+    {
+        if (_inPlaceWritten) return;
+        FlushReserved();
+        Emit(Records.MakeSession(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), GameFacts.RunRng(_state), GameFacts.PlayerRng(_state),
+            null, null, null, null, Records.ResumeInPlace, null));
+        _inPlaceWritten = true;
+        ModEntry.Log($"The run's ID counters were reset in place ({what}): a replayed resume; Session in place written.");
+    });
 
     private void Guarded(string what, Action body)
     {

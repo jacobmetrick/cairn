@@ -253,12 +253,20 @@ Key 42 says what the recorder found (design 3.4):
 | 0 (or absent) | continue: the save the game loaded is the tape's last checkpoint (save and quit, crash) | record number of that checkpoint |
 | 1 | rollback: the loaded save is an earlier checkpoint (an older cloud save won, a backup restored) | record number of that checkpoint |
 | 2 | gap: no checkpoint matches and the save is further on (played elsewhere) | absent |
+| 3 | in place: no reload; the run's ID counters were reset where they stand, as a reload leaves them (a replay of a run that resumed here, recorded while it plays) | absent |
 
 **Superseded records.** On a Session with key 42 = 0 or 1, every record after the checkpoint named by key 43 (or, if key
 43 is absent, the last live checkpoint before the Session) and before the Session is **superseded**: the game undid it
 by loading the save. Superseded records stay in the file for analysis; a replay MUST skip them, and the index leaves
 them out. A gap supersedes nothing: the next record is a point-0 Checkpoint of the save the game loaded, and the
 decisions inside the gap are missing.
+
+**In place (key 42 = 3).** A recorder that records a replay (the old Playback replaying an old tape, design 12.2)
+sees the replay reset the run's ID counters (next action, hook, choice and reward set IDs) and drop the players'
+combat state at the old tape's resume, as the game's reload would have, without loading anything. It writes a Session
+with key 42 = 3 at that moment, before its next record. Nothing is superseded, no point-0 Checkpoint follows and the
+boundaries after it are not echoes. A replay of the tape makes the same reset there: when the next record is a
+CombatStart boundary, as that fight is set up, before its first record; otherwise before the next record runs.
 
 After a resume, the recorder writes a point-0 Checkpoint of the loaded save and the game's echo of the room entry, as
 usual for a room entry.

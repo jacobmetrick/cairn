@@ -192,6 +192,8 @@ namespace Cairn.Tape
                         ulong resume = v.GetUInt(Key.SessionResume) ?? ResumeKind.Continue;
                         if (v.Get(Key.SessionConsole) is CborValue cs && cs.Get(2) is CborValue dbg && dbg.IsTrue) _consoleDebug = true;
                         if (resume == ResumeKind.Gap) { _gaps++; break; }
+                        // In place (spec 5.6): a replay reset the counters without a reload; nothing is undone.
+                        if (resume == ResumeKind.InPlace) break;
                         if (resume == ResumeKind.Rollback) _rollbacks++;
                         long from = v.GetInt(Key.SessionFrom) ?? _lastLiveCheckpoint;
                         if (from < 0 || from >= r.Number) break;
