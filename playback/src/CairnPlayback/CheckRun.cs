@@ -172,7 +172,10 @@ internal static class CheckRun
     private static Func<PlaybackTape, Checkpoint, ReplayController> MakeReplay(string copy) => (tape, cp) =>
     {
         var records = tape.Tape.Records.Where(x => !x.Superseded).Select(Core.TapeRecord.From).ToList();
-        return new ReplayController(copy, tape, ReplayScript.Build(records).StartingAfter((int)cp.Record))
+        // Co-op: the players in slot order are the checkpoint save's; the replay plays as the tape's own seat.
+        var players = tape.Multiplayer ? SaveFacts.FromSaveJson(cp.SaveJson).Players.Select(p => p.NetId).ToList() : null;
+        var script = ReplayScript.Build(records, players, tape.Multiplayer ? tape.LocalNetId : null);
+        return new ReplayController(copy, tape, script.StartingAfter((int)cp.Record))
         {
             LeftoversFromCheckpoint = cp.Leftovers.Count > 0,
         };

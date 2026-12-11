@@ -12,7 +12,10 @@ namespace CairnPlayback;
 /// <c>shouldSave: false</c> and no <c>SaveManager.IncrementNumReloads</c>, which rewrites the profile's run save. The
 /// steps are, in the game's order: set <c>State</c>; <c>InitializeShared(service, new PeerInputSynchronizer(service),
 /// shouldSave, dailyTime, startTime, runTime, winTime, numReloads)</c>; <c>InitializeRunLobby(service, state, players)</c>;
-/// <c>InitializeSavedRun(save)</c>. Ported from cairn-old-spgn <c>playback/src/CairnPlayback/SavedRun.cs</c> (c32aeabb).
+/// <c>InitializeSavedRun(save)</c>. <c>SetUpSavedMultiplayer</c> is the same with the lobby's service and players; a
+/// co-op replay passes its <see cref="ReplayHostService"/> and every player of the state, and turns combat state sync
+/// off as <c>RunManager.SetUpTest</c> does (there are no peers to sync with). Ported from cairn-old-spgn
+/// <c>playback/src/CairnPlayback/SavedRun.cs</c> (c32aeabb).
 /// </summary>
 internal static class SavedRun
 {
@@ -21,7 +24,7 @@ internal static class SavedRun
     private static MethodInfo Method(string name) =>
         typeof(RunManager).GetMethod(name, Private) ?? throw new MissingMethodException(nameof(RunManager), name);
 
-    public static void SetUp(RunState state, SerializableRun save, INetGameService service)
+    public static void SetUp(RunState state, SerializableRun save, INetGameService service, bool disableCombatStateSync = false)
     {
         var rm = RunManager.Instance;
         if (rm.DebugOnlyGetState() != null) throw new InvalidOperationException("A run is already set up.");
@@ -34,6 +37,7 @@ internal static class SavedRun
         });
         var players = state.Players.Select(p => new RunLobbyPlayer { id = p.NetId, isModded = service.LocalVersion.IsModded() }).ToList();
         Method("InitializeRunLobby").Invoke(rm, new object?[] { service, state, players });
+        if (disableCombatStateSync) rm.CombatStateSynchronizer.IsDisabled = true;
         Method("InitializeSavedRun").Invoke(rm, new object?[] { save });
     }
 }

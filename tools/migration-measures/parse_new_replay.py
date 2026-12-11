@@ -9,18 +9,21 @@ A (the old .spgn), which fails for seeds shared by several route-A tapes. With O
 replay from the start: "clean 1009/1009", "3-divergences 400/1009", ...), tape, checksums (compared/recorded from the
 start), one column per seek floor replayed (from_19, ...: the result from there; — for a floor past the tape's
 end, which the seek refuses), and divergence (the first divergence from the start, or of the first seek that was not
-clean). The last launch of each wins.
+clean). The last launch of each wins. A co-op run re-recorded from every seat (the map's rows with primary 0, the other
+seats' tapes) gets one row: each result cell is the seats' results joined by "; ", the recorded seat's first, as the
+old check's column; tape, checksums and divergence are the first seat's that was not clean (else the recorded seat's).
 Without OUT_TSV prints the rows. Exits 1 when a replay was not clean.
 """
 import csv, glob, os, sys
 
 args = sys.argv[1:]
-tape_map = {}
+tape_map, primary = {}, {}
 if '--map' in args:
     i = args.index('--map')
     for m in csv.DictReader(open(args[i + 1], encoding='utf-8'), delimiter='\t'):
         if m['tape']:
             tape_map[m['tape']] = m['sha256']
+            primary[m['tape']] = m.get('primary', '1') != '0'
     del args[i:i + 2]
 envs, inventory = args[0].split(';'), args[1]
 inv = list(csv.DictReader(open(inventory, encoding='utf-8'), delimiter='\t'))
@@ -54,20 +57,20 @@ if tape_map:  # replays of tapes the map does not name (earlier runs in the same
     start = {k: v for k, v in start.items() if k in tape_map}
     seeks = {k: v for k, v in seeks.items() if k in tape_map}
 floors = sorted({f for s in seeks.values() for f in s}, key=int)
-rows, bad = [], []
+seats = []
 for seed in sorted(set(start) | set(seeks)):
     if tape_map:
         match = [t for t in inv if t['sha256'] == tape_map.get(seed)]
     else:
         match = [t for t in inv if t['seed'] == seed and t['route'].startswith('A') and t['file'].endswith('.spgn')]
     if len(match) != 1:
-        bad.append(f'{seed}: {len(match)} route-A inventory rows')
-        continue
+        print(f'not clean: {seed}: {len(match)} route-A inventory rows', file=sys.stderr)
+        sys.exit(1)
     s = start.get(seed)
     result = f"{s['result']} {s['steps']}" if s else '—'
-    div = ''
+    div, notes = '', []
     if s and s['result'] != 'clean':
-        bad.append(f"{seed} from the start: {s['result']} {s['first_divergence']}")
+        notes.append(f"{seed} from the start: {s['result']} {s['first_divergence']}")
         div = s['first_divergence']
     cols = []
     for fl in floors:
@@ -75,11 +78,24 @@ for seed in sorted(set(start) | set(seeks)):
         # A seek past the tape's last room (5GA605Z88E8V ends on floor 2) is refused: there is nothing to replay.
         cols.append('—' if not r or r['result'] == 'refused' else f"{r['result']} {r['steps']}")
         if r and r['result'] not in ('clean', 'refused'):
-            bad.append(f"{seed} from floor {fl}: {r['result']} {r['first_divergence']}")
+            notes.append(f"{seed} from floor {fl}: {r['result']} {r['first_divergence']}")
             div = div or f"from floor {fl}: {r['first_divergence']}"
     sums = f"{s['checksums_compared']}/{s['checksums_recorded']}" if s else '—'
     div = ' '.join(div.replace('\t', ' ').split())
-    rows.append([match[0]['sha256'], result, s['tape'] if s else seed, sums] + cols + [div])
+    seats.append((match[0]['sha256'], primary.get(seed, True), seed, [result, s['tape'] if s else seed, sums] + cols + [div], notes))
+# One row per scenario: a co-op run's seats joined, the recorded seat first.
+rows, bad = [], []
+by_sha = {}
+for seat in seats:
+    by_sha.setdefault(seat[0], []).append(seat)
+for sha, group in sorted(by_sha.items(), key=lambda kv: min(s[2] for s in kv[1])):
+    group.sort(key=lambda s: (not s[1], s[2]))
+    first_bad = next((s for s in group if s[4]), group[0])
+    cells = [s[3] for s in group]
+    joined = ['; '.join(c[k] for c in cells) for k in [0] + list(range(3, 3 + len(floors)))]
+    rows.append([sha, joined[0], first_bad[3][1], first_bad[3][2]] + joined[1:] + [first_bad[3][-1]])
+    for s in group:
+        bad += s[4]
 lines = ['\t'.join(['sha256', 'result', 'tape', 'checksums'] + [f'from_{f}' for f in floors] + ['divergence'])] + ['\t'.join(r) for r in rows]
 if len(args) > 2:
     with open(args[2], 'w', encoding='utf-8', newline='\n') as fh:

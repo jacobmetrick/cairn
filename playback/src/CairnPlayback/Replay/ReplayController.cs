@@ -7,6 +7,7 @@ using MegaCrit.Sts2.Core.Entities.Multiplayer;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Multiplayer.Messages.Game;
 using MegaCrit.Sts2.Core.Runs;
 
 namespace CairnPlayback;
@@ -21,7 +22,8 @@ namespace CairnPlayback;
 /// <para>
 /// Ported from cairn-old-spgn <c>ReplayController</c> (c32aeabb), for the unattended check: it runs at full speed to
 /// the end of the tape and stops at the first step it cannot perform. Left out, for later steps of design 11.3: the
-/// overlay, pausing and stepping, take over, step back and its copies, co-op, mod state and mod screens, the console,
+/// overlay, pausing and stepping, take over, step back and its copies, viewing a co-op run as another seat than the
+/// tape's (each seat's own tape is that seat's view), mod state and mod screens, the console,
 /// attention, and resumes (Session records: the boundaries the game echoes are passed over, but the counters a resume
 /// resets are not; <c>ResumeReload</c> is not ported). What SPGN needed and a <c>.cairn</c> tape does not: the run plan,
 /// the run-history and counter inference, choice-ID settling, cancelled-ID skipping and the engine's combat loads (a
@@ -34,6 +36,11 @@ internal sealed class ReplayController
 
     private Dictionary<int, DecodedAction> _actions = new();
     private Dictionary<int, DecodedChoice> _choices = new();
+    private Dictionary<int, DecodedMessage> _messages = new();
+    /// <summary>Co-op: per teammate, the next choice ID not yet answered (see <see cref="TeammateChoiceAsync"/>).</summary>
+    private readonly Dictionary<ulong, uint> _teammateChoices = new();
+    /// <summary>Co-op: per player, how many of their actions the game resumed after a choice.</summary>
+    private readonly Dictionary<ulong, int> _liveResumes = new();
     private readonly HashSet<int> _preExecuted = new();
     private readonly Dictionary<BoundaryType, int> _observedBoundaries = new();
     private readonly Dictionary<BoundaryType, int> _consumedBoundaries = new();
@@ -90,7 +97,15 @@ internal sealed class ReplayController
     /// <summary>The recorded run's result (index claims key 1: 0 victory, 1 defeat, 2 abandoned), or null in progress.</summary>
     public long? RecordedResult => Tape.Index?.Claims?.GetInt(1);
 
-    internal static Player? Me => LocalContext.GetMe(RunManager.Instance.DebugOnlyGetState());
+    internal static Player? Me
+    {
+        get
+        {
+            var state = RunManager.Instance.DebugOnlyGetState();
+            // In a co-op replay before the room names the local player: the replay host's own seat.
+            return LocalContext.GetMe(state) ?? (ReplayHostService.Current is { } host ? state?.GetPlayer(host.NetId) : null);
+        }
+    }
 
     // ---------------------------------------------------------------- lifecycle
 
@@ -110,6 +125,15 @@ internal sealed class ReplayController
         Log.Line($"Decoded {actions.Count - badActions}/{actions.Count} actions and {choices.Count - badChoices}/{choices.Count} choices with this build's serializers.");
         foreach (var a in actions.Where(a => !a.Ok).Take(20)) Log.Line($"  #{a.Record.Index} {a.Record.TypeName}: {a.Error}");
         foreach (var c in choices.Where(c => !c.Ok).Take(20)) Log.Line($"  #{c.Record.Index} choice: {c.Error}");
+        if (Script.IsCoop)
+        {
+            var messages = TapeDecoder.DecodeMessages(Script.Steps.Where(s => s.Role != StepRole.Discarded).Select(s => s.Record), netIds);
+            _messages = messages.ToDictionary(m => m.Record.Index);
+            int badMessages = messages.Count(m => !m.Ok);
+            Log.Line($"Co-op: replaying as {PlayerLabel(Script.RecordingPlayerId!.Value)} of {Script.PlayerIds.Count}, the host of a lobby whose "
+                + $"other players are the tape; decoded {messages.Count - badMessages}/{messages.Count} teammate messages.");
+            foreach (var m in messages.Where(m => !m.Ok).Take(20)) Log.Line($"  #{m.Record.Index} {m.Record.TypeName}: {m.Error}");
+        }
         Active = this;
         Hook();
     }
@@ -124,6 +148,16 @@ internal sealed class ReplayController
         // LocalContext names the player once the room loads; a single-player run has one.
         var player = Me ?? RunManager.Instance.DebugOnlyGetState()?.Players.SingleOrDefault()
             ?? throw new InvalidOperationException("No local player in the replay run.");
+        // Co-op: each teammate's next choice ID is the checkpoint's (key 5, set by the load).
+        if (Script.IsCoop && RunManager.Instance.DebugOnlyGetState() is { } run)
+        {
+            var ids = RunManager.Instance.PlayerChoiceSynchronizer.ChoiceIds;
+            foreach (var p in run.Players)
+            {
+                int slot = run.GetPlayerSlotIndex(p);
+                if (p.NetId != player.NetId) _teammateChoices[p.NetId] = slot >= 0 && slot < ids.Count ? ids[slot] : 0;
+            }
+        }
         // The local selector, not a per-player one: with a per-player selector the game reserves no choice ID, does
         // not pause the action for the choice (so no resume and no new action ID) and reports nothing, unlike the live
         // run. With the local selector it does all of that except the report, which ReplaySelector makes itself.
@@ -298,7 +332,11 @@ internal sealed class ReplayController
         catch { /* Hook actions have no net form; the recorder writes them as aux hook_action. */ }
         if (name == null) return;
         // An action paused for a player choice goes through the executor again when it resumes: not a new action.
-        if (action.State == MegaCrit.Sts2.Core.Entities.Actions.GameActionState.ReadyToResumeExecuting) return;
+        if (action.State == MegaCrit.Sts2.Core.Entities.Actions.GameActionState.ReadyToResumeExecuting)
+        {
+            _liveResumes[action.OwnerId] = _liveResumes.GetValueOrDefault(action.OwnerId) + 1;
+            return;
+        }
         _observedActions.Add(name);
         _observedOwners.Add(action.OwnerId);
     }
@@ -346,6 +384,8 @@ internal sealed class ReplayController
     private async Task<bool> ExecuteAsync(ReplayStep step)
     {
         if (step.Role == StepRole.Input) await WaitForActEntryAsync(step);
+        if (step.Role is StepRole.Input or StepRole.Choice && Script.IsTeammates(step.Record))
+            return await TeammateInputAsync(step);
         switch (step.Role)
         {
             case StepRole.Info:
@@ -408,8 +448,9 @@ internal sealed class ReplayController
         if (snapshot == null) return true;
         // An abandon kills every player, so an abandoned tape's run end records 0 HP; the replay checks the run as it is.
         bool abandonedEnd = type == BoundaryType.RunEnd && RecordedResult == 2;
-        var diffs = StateCheck.Compare(boundary, snapshot, null, abandonedEnd);
-        if (diffs.Count > 0 && snapshot.Alternative is { } other && StateCheck.Compare(boundary, other, null, abandonedEnd).Count == 0)
+        Func<ulong, string>? label = Script.IsCoop ? PlayerLabel : null;
+        var diffs = StateCheck.Compare(boundary, snapshot, label, abandonedEnd);
+        if (diffs.Count > 0 && snapshot.Alternative is { } other && StateCheck.Compare(boundary, other, label, abandonedEnd).Count == 0)
         {
             Log.Line($"#{boundary.Index}: {Describe(boundary)} matches {snapshot.AlternativeNote}.");
             return true;
@@ -474,6 +515,8 @@ internal sealed class ReplayController
 
     private async Task<bool> ExpectedAsync(ReplayStep step)
     {
+        // A teammate's Lord's Parasol purchases happen in their own shop; only the local shop is checked.
+        if (step.Record is ShopBuyRecord teammates && Script.IsTeammates(teammates)) return true;
         if (step.Record is ShopBuyRecord buy) return await UiDriver.WaitForAutomaticPurchaseAsync(this, step, buy);
         if (step.Record is not ActionRecord record) return true;
         SetWaiting($"Waiting for the game to issue {record.TypeName}");
@@ -627,6 +670,36 @@ internal sealed class ReplayController
         string got = _observedActions[_observedActionCursor];
         if (got == typeName)
         {
+            // In co-op, also check whose action it was. The map move is the host's, whoever recorded it.
+            ulong gotOwner = _observedOwners[_observedActionCursor];
+            if (Script.IsCoop && step.Record is ActionRecord recorded && recorded.TypeName != nameof(NetMoveToMapCoordAction)
+                && recorded.Owner != gotOwner)
+            {
+                // The ready-to-begin-enemy-turn signals only mark players ready; the enemy turn starts with the last.
+                // The replaying game is the host and queues its own player's signal as soon as their turn ends, so on
+                // a joiner's tape (where the real host's came first) the pair runs in the other order. Accept the
+                // recorded player's signal later in the same batch (0HMKWXD21573 joiner tape).
+                int later = -1;
+                if (typeName == nameof(NetReadyToBeginEnemyTurnAction))
+                {
+                    int cursor = _observedActionCursor;
+                    int Find()
+                    {
+                        for (int j = cursor + 1; j < _observedActions.Count && _observedActions[j] == typeName; j++)
+                            if (_observedOwners[j] == recorded.Owner) return j;
+                        return -1;
+                    }
+                    await WaitUntilAsync(() => Find() >= 0, 10);
+                    later = Find();
+                }
+                if (later >= 0)
+                {
+                    (_observedOwners[_observedActionCursor], _observedOwners[later]) = (_observedOwners[later], _observedOwners[_observedActionCursor]);
+                    Log.Line($"#{step.Record.Index}: the ready-to-begin-enemy-turn signals ran in the other order (no effect on the state).");
+                }
+                else
+                    Diverge(step, typeName, $"the game executed it for {PlayerLabel(gotOwner)}, the tape has {PlayerLabel(recorded.Owner)}", pause: false);
+            }
             _observedActionCursor++;
             return true;
         }
@@ -733,6 +806,8 @@ internal sealed class ReplayController
         for (int i = Cursor + 1; i < Script.Steps.Count && i <= Cursor + 12; i++)
         {
             var s = Script.Steps[i];
+            // A teammate's records are theirs: their choices come with their own messages.
+            if (Script.IsTeammates(s.Record)) continue;
             // A rest option the player opened and cancelled (a Smith closed without upgrading) has only its kind-10
             // record, no aux rest_option. Open it so the game asks; the empty choice then cancels it.
             if (s.Record is RestOptionRecord opened
@@ -782,6 +857,7 @@ internal sealed class ReplayController
         for (int i = Cursor; i < Script.Steps.Count; i++)
         {
             var s = Script.Steps[i];
+            if (Script.IsTeammates(s.Record)) continue;
             if (s.Role == StepRole.Choice)
             {
                 if (!_choices.TryGetValue(s.Record.Index, out var d) || d.Result is not { } r || r.type != PlayerChoiceType.Index) { end = i; break; }
@@ -818,6 +894,7 @@ internal sealed class ReplayController
         for (int i = from; i < Script.Steps.Count && i < from + 40; i++)
         {
             var s = Script.Steps[i];
+            if (Script.IsTeammates(s.Record)) continue;
             switch (s.Record)
             {
                 case BoundaryRecord { Type: BoundaryType.RoomExit }:
@@ -849,6 +926,7 @@ internal sealed class ReplayController
         for (int i = Cursor + 1; i < Script.Steps.Count; i++)
         {
             var s = Script.Steps[i];
+            if (Script.IsTeammates(s.Record)) continue;
             if (s.Record is BoundaryRecord) return;
             bool started;
             if (restSite && s.Record is AuxRecord { AuxType: AuxRecord.RestOption } aux)
@@ -885,9 +963,240 @@ internal sealed class ReplayController
         for (int i = Cursor + 1; i < Script.Steps.Count; i++)
         {
             var record = Script.Steps[i].Record;
+            if (Script.IsTeammates(record)) continue;
             if (record is ShopBuyRecord buy) return buy.EntryKind != ShopEntryKind.CardRemoval;
             if (record is BoundaryRecord { Type: BoundaryType.RoomExit } || record is ChoiceRecord) return true;
         }
+        return true;
+    }
+
+    // ---------------------------------------------------------------- teammates (co-op)
+
+    /// <summary>"player 2" (slot 1), for co-op divergences. Never a net ID: on Steam runs those are Steam IDs.</summary>
+    internal string PlayerLabel(ulong netId)
+    {
+        int slot = Script.SlotOf(netId);
+        string label = slot >= 0 ? $"player {slot + 1}" : "an unknown player";
+        return netId == Script.RecordingPlayerId ? label + " (recording player)" : label;
+    }
+
+    /// <summary>
+    /// Hands a teammate's input to the game as the message the recording machine received from that teammate
+    /// (<see cref="ReplayHostService"/>): an action request, a player choice, a resume or hook-action request, or one of
+    /// the teammate's own messages (kind 13: reward picks, purchases, event and rest-site options, votes).
+    /// </summary>
+    private async Task<bool> TeammateInputAsync(ReplayStep step)
+    {
+        if (ReplayHostService.Current is not { } host)
+        {
+            Diverge(step, step.Record.Describe(), "the replay is not running as a co-op host");
+            return false;
+        }
+        var location = RunManager.Instance.RunLocationTargetedBuffer.CurrentLocation;
+        switch (step.Record)
+        {
+            case ActionRecord action:
+                return await TeammateActionAsync(step, action, host);
+            case ChoiceRecord choice:
+                return await TeammateChoiceAsync(step, choice, host);
+            case AuxRecord { AuxType: AuxRecord.ActionResumed } resume:
+            {
+                SetWaiting($"Waiting for {PlayerLabel(resume.Owner)}'s action to pause for their choice");
+                await WaitUntilAsync(() => CoopQueues.PausedForChoice(resume.Owner) != null, 10);
+                uint? id = CoopQueues.PausedForChoice(resume.Owner)?.Id;
+                if (id == null)
+                {
+                    Diverge(step, "action resume", $"no action of {PlayerLabel(resume.Owner)} is waiting for a choice; resuming the recorded action ID", pause: false);
+                    id = (uint?)resume.GameActionId;
+                }
+                if (id == null) return false;
+                Log.Line($"#{step.Record.Index} step {step.Number}: {PlayerLabel(resume.Owner)} resumes action {id}");
+                host.Deliver(new RequestResumeActionAfterPlayerChoiceMessage { actionId = id.Value, location = location }, resume.Owner);
+                return true;
+            }
+            case AuxRecord { AuxType: AuxRecord.HookAction } hook:
+                return await TeammateHookAsync(step, hook, host, location);
+            case NetMessageRecord { Mod: not null } modMessage:
+                return await TeammateModMessageAsync(step, modMessage, host);
+            case NetMessageRecord message:
+            {
+                if (!_messages.TryGetValue(message.Index, out var decoded) || !decoded.Ok)
+                {
+                    Diverge(step, message.TypeName, $"payload does not decode in this build: {decoded?.Error}");
+                    return false;
+                }
+                // Messages arrive between actions in the live game; let a running action finish first.
+                await WaitUntilAsync(() => !RunManager.Instance.ActionExecutor.IsRunning, 10);
+                Log.Line($"#{step.Record.Index} step {step.Number}: {PlayerLabel(message.Sender)} sends {message.TypeName}");
+                if (host.Deliver(decoded.Message!, message.Sender)) return true;
+                Diverge(step, message.TypeName, "nothing in the game handles this message now");
+                return false;
+            }
+            default:
+                Diverge(step, step.Record.Describe(), "the replayer cannot perform this teammate decision");
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// A teammate's action, requested the way their client did (<c>RequestEnqueueActionMessage</c>). It waits as the
+    /// game's own replay loop does: never while a player turn is ending, and for play-phase actions until it is the
+    /// players' side's turn.
+    /// </summary>
+    private async Task<bool> TeammateActionAsync(ReplayStep step, ActionRecord record, ReplayHostService host)
+    {
+        if (!_actions.TryGetValue(record.Index, out var decoded) || !decoded.Ok)
+        {
+            Diverge(step, record.TypeName, $"payload does not decode in this build: {decoded?.Error}");
+            return false;
+        }
+        var player = RunManager.Instance.DebugOnlyGetState()?.GetPlayer(record.Owner);
+        if (player == null)
+        {
+            Diverge(step, record.TypeName, $"{PlayerLabel(record.Owner)} is not in the replayed run");
+            return false;
+        }
+        var action = decoded.Action!;
+        if (action is NetPickRelicAction pick) action = GameBuild.WithTreasureRound(pick, TapeDecoder.TreasureRound);
+        string who = PlayerLabel(record.Owner);
+        SetWaiting($"Waiting until the game accepts {who}'s {record.TypeName}");
+        var cm = CombatManager.Instance;
+        if (!await WaitUntilAsync(() => !cm.EndingPlayerTurnPhaseOne && !cm.EndingPlayerTurnPhaseTwo, 30))
+        {
+            Diverge(step, record.TypeName, "the player turn never finished ending");
+            return false;
+        }
+        if (action.ToGameAction(player).ActionType == GameActionType.CombatPlayPhaseOnly
+            && !await WaitUntilAsync(() => !cm.IsInProgress || (cm.DebugOnlyGetState()?.CurrentSide != CombatSide.Enemy && !AwaitingResume(record.Owner)), 30))
+        {
+            Diverge(step, record.TypeName, "combat never returned to the players' turn");
+            return false;
+        }
+        await WaitForEarlierResumesAsync(step);
+        Log.Line($"#{record.Index} step {step.Number}: {who}: {action}");
+        host.Deliver(new RequestEnqueueActionMessage
+        {
+            action = action,
+            location = RunManager.Instance.RunLocationTargetedBuffer.CurrentLocation,
+        }, record.Owner);
+        if (await WaitForObservedActionAsync(step, record.TypeName, 30)) return true;
+        Diverge(step, record.TypeName, $"the game did not execute {who}'s action");
+        return false;
+    }
+
+    /// <summary>
+    /// Waits until every action resume the tape records between the replay's start and this step has run in the game.
+    /// A player's action paused for a choice runs again only after the choice and a resume request; another player's
+    /// action delivered meanwhile can run first, which the recording did not do (743C77T9VBXN from the joiner's side).
+    /// Counted per player from the game's own resumed actions; it does not wait for resumes that never come (logged).
+    /// </summary>
+    private async Task WaitForEarlierResumesAsync(ReplayStep step)
+    {
+        var expected = new Dictionary<ulong, int>();
+        for (int i = 0; i < Cursor && i < Script.Steps.Count; i++)
+        {
+            var s = Script.Steps[i];
+            if (s.Role is StepRole.Discarded or StepRole.ResumeEcho) continue;
+            if (s.Record is AuxRecord { AuxType: AuxRecord.ActionResumed } r)
+                expected[r.Owner] = expected.GetValueOrDefault(r.Owner) + 1;
+        }
+        bool Done() => expected.All(e => _liveResumes.GetValueOrDefault(e.Key) >= e.Value);
+        if (Done()) return;
+        if (!await WaitUntilAsync(Done, 5))
+            Log.Line($"#{step.Record.Index}: an earlier recorded action resume has not run in the game; going on.");
+    }
+
+    /// <summary>
+    /// A teammate's choice, as their <c>PlayerChoiceMessage</c>, with the recorded ID once the game has reserved it.
+    /// Otherwise (the recording's IDs restarted): the game also reserves an ID for a choice it settles by itself
+    /// (<c>CardSelectCmd.FromHand</c> with no more cards than must be picked), which no tape records (743C77T9VBXN), so
+    /// the replay waits until the game has reserved an ID for this player that has not been answered yet and answers the
+    /// latest one; if none comes, the next unanswered ID.
+    /// </summary>
+    private async Task<bool> TeammateChoiceAsync(ReplayStep step, ChoiceRecord record, ReplayHostService host)
+    {
+        if (!_choices.TryGetValue(record.Index, out var decoded) || !decoded.Ok)
+        {
+            Diverge(step, "choice", $"payload does not decode in this build: {decoded?.Error}");
+            return false;
+        }
+        uint next = _teammateChoices.GetValueOrDefault(record.Owner);
+        uint Reserved()
+        {
+            var state = RunManager.Instance.DebugOnlyGetState();
+            var player = state?.GetPlayer(record.Owner);
+            if (state == null || player == null) return 0;
+            int slot = state.GetPlayerSlotIndex(player);
+            var ids = RunManager.Instance.PlayerChoiceSynchronizer.ChoiceIds;
+            return slot >= 0 && slot < ids.Count ? ids[slot] : 0;
+        }
+        // A seek sets the choice IDs from the checkpoint (key 5), so up to a resume the recorded ID is the live one. It may
+        // not be reserved yet: a teammate's card pick can arrive before their message that opens the card reward
+        // (UKZK8EKNGQ67 floor 8, the host's seat), and the game keeps a choice that comes before its reservation. The
+        // latest reserved ID is then one the game settled by itself, not this one. A recorded ID behind the replay's
+        // count (the recording's counters restarted at a resume) falls back to the latest reserved one.
+        uint id;
+        if (record.ChoiceId >= next)
+        {
+            await WaitUntilAsync(() => Reserved() > record.ChoiceId, 1);
+            id = record.ChoiceId;
+        }
+        else
+        {
+            await WaitUntilAsync(() => Reserved() > next, 3);
+            uint reserved = Reserved();
+            id = reserved > next ? reserved - 1 : next;
+        }
+        if (id > next)
+            Log.Line($"#{record.Index}: the game reserved {id - next} choice ID(s) of {PlayerLabel(record.Owner)} that it settled by itself.");
+        _teammateChoices[record.Owner] = id + 1;
+        Log.Line($"#{record.Index} step {step.Number}: {PlayerLabel(record.Owner)} chooses {Summarize(decoded.Result!.Value)} (choice {id}, recorded as {record.ChoiceId})");
+        host.Deliver(new PlayerChoiceMessage { choiceId = id, result = decoded.Result!.Value }, record.Owner);
+        return true;
+    }
+
+    /// <summary>A teammate's hook action: the game generated it on every machine and waits for its owner to request it.</summary>
+    private async Task<bool> TeammateHookAsync(ReplayStep step, AuxRecord hook, ReplayHostService host, RunLocation location)
+    {
+        GameActionType? type = Enum.TryParse<GameActionType>(hook.ActionType, out var t) ? t : null;
+        bool Matches(GenericHookGameAction h) => type == null || h.ActionType == type;
+        SetWaiting($"Waiting for the game to generate {PlayerLabel(hook.Owner)}'s hook action");
+        await WaitUntilAsync(() => CoopQueues.PendingHooks(hook.Owner).Any(Matches), 10);
+        var pending = CoopQueues.PendingHooks(hook.Owner).FirstOrDefault(Matches);
+        uint? id = pending?.HookId ?? (uint?)hook.HookId;
+        var actionType = pending?.ActionType ?? type;
+        if (id == null || actionType == null)
+        {
+            Diverge(step, "hook action", $"no hook action of {PlayerLabel(hook.Owner)} is waiting, and the tape does not name one");
+            return false;
+        }
+        if (pending == null)
+            Diverge(step, "hook action", $"the game has no hook action of {PlayerLabel(hook.Owner)} waiting; requesting the recorded hook ID {id}", pause: false);
+        Log.Line($"#{step.Record.Index} step {step.Number}: {PlayerLabel(hook.Owner)} requests hook action {id} ({actionType})");
+        host.Deliver(new RequestEnqueueHookActionMessage { hookActionId = id.Value, location = location, gameActionType = actionType.Value }, hook.Owner);
+        return true;
+    }
+
+    /// <summary>
+    /// A teammate's message of a type a mod declares (kind 13 key 7), handed to the handlers the mod registered, as the
+    /// recording game's message bus did: a generic mechanism, no mod named. It is the mod's own information, not a game
+    /// decision Playback can check, so a message that does not decode or that nothing handles is reported and the
+    /// replay goes on.
+    /// </summary>
+    private async Task<bool> TeammateModMessageAsync(ReplayStep step, NetMessageRecord message, ReplayHostService host)
+    {
+        string mod = message.Mod is { Length: > 0 } m ? m : "an unknown mod";
+        string where = $"{message.TypeName} ({mod})";
+        if (!_messages.TryGetValue(message.Index, out var decoded) || !decoded.Ok)
+        {
+            Diverge(step, where, $"not replayed: {decoded?.Error ?? "not decoded"}; the mod's own state may differ from the recording", pause: false);
+            return true;
+        }
+        await WaitUntilAsync(() => !RunManager.Instance.ActionExecutor.IsRunning, 10);
+        Log.Line($"#{step.Record.Index} step {step.Number}: {PlayerLabel(message.Sender)} sends {where}"
+            + (message.BeforeRun ? ", which the recording game handled before the run started" : ""));
+        if (!host.Deliver(decoded.Message!, message.Sender))
+            Diverge(step, where, "nothing handles this mod message now; the mod's own state may differ from the recording", pause: false);
         return true;
     }
 

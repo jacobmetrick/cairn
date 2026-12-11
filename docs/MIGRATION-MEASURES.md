@@ -180,10 +180,10 @@ Per-tape results are the `old_replay` column of `scenario-inventory.tsv`.
 <!-- generated: COVERAGE_TABLE -->
 | Build | Scenarios | Old: replayed clean | Old: not clean | Steps in the clean replays | Checksums in the clean replays | New: replayed clean |
 |---|---:|---:|---:|---:|---:|---:|
-| v0.114.0 | 79 | 69 | 10 | 19,603 | 20,883 | 18 |
+| v0.114.0 | 79 | 69 | 10 | 19,603 | 20,883 | 26 |
 | v0.113.1 | 33 | 32 | 1 | 16,882 | 21,836 | 0 |
 | v0.111.0 | 71 | 57 | 14 | 43,220 | 52,526 | 0 |
-| **All** | **183** | **158** | **25** | **79,705** | **95,245** | **18** |
+| **All** | **183** | **158** | **25** | **79,705** | **95,245** | **26** |
 <!-- /generated: COVERAGE_TABLE -->
 
 - Each tape on its own game build (v0.111.0 and v0.113.1 tapes on those builds, with the Playback built for them).
@@ -197,12 +197,13 @@ Per-tape results are the `old_replay` column of `scenario-inventory.tsv`.
 - The 25 not clean, with why, are in SCENARIO-INVENTORY.md: co-op tapes from other recorders or without per-player
   states (refused), tapes that start mid-run without their run's start, modded modifiers whose mod is gone, an ARAM:
   Mayhem screen the early tapes did not record, and five divergences.
-- New (2026-12-11, Cairn Recorder 1.1.0 and Playback 0.3.0, cairn 84fd3db): all 69 route-A tapes re-recorded by
-  dual run and replayed by `tools/migration-measures/rerecord-route-a.ps1` (`docs/measures/new-replay.tsv`): 18 replay
-  clean from the start with as many steps as the old Playback's replay of their source tape (a tape that lost steps,
-  such as an unrecorded mod-screen pick, is not counted). The rest, with their first divergence and cause and the gaps
-  ranked, are in `docs/NEW-WORLD-GAPS.md`: co-op (22, refused), resumes (14), console commands (11), mod-screen picks
-  (2), one dual run that diverged, one seek, one daily run.
+- New (2026-12-11, Cairn Recorder 1.1.0 re-records of cairn 84fd3db, Playback 0.4.0): all 69 route-A tapes re-recorded
+  by dual run (`tools/migration-measures/rerecord-route-a.ps1`) and replayed (`docs/measures/new-replay.tsv`, a co-op
+  run's every seat): 26 replay clean from the start with as many steps as the old Playback's replay they recorded (a
+  tape that lost steps, such as an unrecorded mod-screen pick, is not counted; a co-op run counts when every seat is
+  clean). Playback 0.4.0 replays co-op seats: 8 co-op tapes are new among them (18 before). The rest, with their first
+  divergence and cause and the gaps ranked, are in `docs/NEW-WORLD-GAPS.md`: resumes (26, 12 of them co-op), console
+  commands (11), re-records that lost steps or diverged (3), mod-screen picks (2), one seek, one daily run.
 - Of the 158, the 69 on v0.114.0 are what the new world must replay clean first; the 89 on older builds wait on the
   decision in SCENARIO-INVENTORY.md (route C).
 

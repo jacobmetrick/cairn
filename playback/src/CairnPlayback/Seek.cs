@@ -49,7 +49,8 @@ internal static class Seek
         catch (Exception ex) { r.Detail = $"the tape could not be read: {ex.Message}"; return r; }
         r.OpenMs = tape.OpenMs;
         if (tape.Tape.Damaged) log($"the tape reports damage: {string.Join("; ", tape.Tape.Problems.Where(p => p.Damage))}");
-        if (tape.Multiplayer) { r.Detail = "a co-op tape: seeking co-op tapes is not built yet"; return r; }
+        // A co-op seat's tape loads as the host of an empty lobby whose other players are the tape (ReplayHostService).
+        if (tape.Multiplayer && tape.LocalNetId == null) { r.Detail = "a co-op tape that does not say whose seat recorded it (header key 142)"; return r; }
         int floor = target.Equals("last", StringComparison.OrdinalIgnoreCase) ? tape.LastFloor
             : target.Equals(SeekTargets.Start, StringComparison.OrdinalIgnoreCase) ? tape.Floors.FirstOrDefault()
             : int.TryParse(target, out int f) ? f : 0;
@@ -79,7 +80,7 @@ internal static class Seek
         }
         var t = new CheckpointLoad.Timings();
         RunState state;
-        try { state = await CheckpointLoad.LoadAsync(cp, t, log, r.Replay == null ? null : r.Replay.AfterSetUp); }
+        try { state = await CheckpointLoad.LoadAsync(cp, t, log, r.Replay == null ? null : r.Replay.AfterSetUp, tape.Multiplayer ? tape.LocalNetId : null); }
         catch (Exception ex)
         {
             r.Detail = $"checkpoint #{cp.Record} did not load: {ex.GetType().Name}: {ex.Message}";

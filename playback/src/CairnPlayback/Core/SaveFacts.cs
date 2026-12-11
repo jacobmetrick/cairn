@@ -59,7 +59,8 @@ namespace CairnPlayback.Core
             {
                 var s = Players[i];
                 var l = Players.Count == 1 ? live.Players[0] : live.Players.FirstOrDefault(x => x.NetId == s.NetId);
-                string who = Players.Count == 1 ? "" : $"player {s.NetId}: ";
+                // By slot, never by net ID: on a Steam run that is a Steam ID.
+                string who = Players.Count == 1 ? "" : $"player {i + 1}: ";
                 if (l == null) { bad.Add($"{who}missing"); continue; }
                 if (l.Deck != s.Deck) bad.Add($"{who}deck {l.Deck} cards, the save {s.Deck}");
                 if (l.Relics != s.Relics) bad.Add($"{who}{l.Relics} relics, the save {s.Relics}");

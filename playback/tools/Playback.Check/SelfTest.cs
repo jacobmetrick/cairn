@@ -52,6 +52,7 @@ static class SelfTest
             Facts();
             Lines();
             Script();
+            CoopScript();
         }
         finally { Directory.Delete(dir, true); }
         Console.WriteLine(_fails == 0 ? $"selftest: OK ({_checks} checks)" : $"selftest: {_fails} of {_checks} checks FAILED");
@@ -237,6 +238,45 @@ static class SelfTest
             == Crc32C.Compute(Encoding.UTF8.GetBytes("CARD.A:1:ENCHANTMENT.E:2\nCARD.B:0:-:0")), "deck checksum: sorted lines");
         var table = NetIdTable.Parse("v0.114.0\n");
         Check(table != null, "net-ID table parses");
+    }
+
+    /// <summary>A co-op seat's script (recording seat 1000, teammate 1): the teammate's inputs, the seat's own roles.</summary>
+    static void CoopScript()
+    {
+        const ulong me = 1000, mate = 1;
+        CborValue A(string type, ulong owner) =>
+            CborValue.NewMap().Set(0, (ulong)Kind.Action).Set(2, 5).Set(3, owner).Set(4, CborValue.Bin(new byte[] { 1 })).Set(5, type);
+        CborValue Msg(string type, ulong sender) =>
+            CborValue.NewMap().Set(0, (ulong)Kind.NetMessage).Set(2, sender).Set(3, type).Set(4, CborValue.Bin(new byte[] { 2 }));
+        var records = new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Bnd(0, 0)),
+            Rec(1, Cp(1, 0, Save("SEEDX", 99, 10))),
+            Rec(2, A("NetPlayCardAction", me)),
+            Rec(3, A("NetPlayCardAction", mate)),
+            Rec(4, CborValue.NewMap().Set(0, (ulong)Kind.Choice).Set(2, 3).Set(3, mate).Set(4, CborValue.Bin(new byte[] { 6 })).Set(5, 2)),
+            Rec(5, CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "action_resumed").Set(3, mate).Set(8, 40)),
+            Rec(6, CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "action_resumed").Set(3, me).Set(8, 41)),
+            Rec(7, A("NetReadyToBeginEnemyTurnAction", me)),
+            Rec(8, A("NetReadyToBeginEnemyTurnAction", mate)),
+            Rec(9, Msg("RewardSelectedMessage", mate)),
+            Rec(10, CborValue.NewMap().Set(0, (ulong)Kind.RewardClaim).Set(2, 0).Set(3, 2).Set(4, "POTION.X").Set(9, mate)),
+            Rec(11, Msg("SharedEventOptionChosenMessage", mate)),
+            Rec(12, A("NetMoveToMapCoordAction", mate)),
+            Rec(13, CborValue.NewMap().Set(0, (ulong)Kind.ShopBuy).Set(2, 0).Set(3, 1).Set(4, "CARD.Y").Set(5, 50).Set(8, mate)),
+        };
+        var script = ReplayScript.Build(records, new[] { mate, me }, me);
+        StepRole Role(int record) => script.Steps.First(s => s.Record.Index == record).Role;
+        Check(script.IsCoop && script.SlotOf(me) == 1 && script.IsTeammates(records[3]) && !script.IsTeammates(records[2]), "co-op script: seats and teammates");
+        Check(Role(2) == StepRole.Input && Role(3) == StepRole.Input && Role(4) == StepRole.Choice, "co-op script: both players' actions and the teammate's choice drive");
+        Check(Role(5) == StepRole.Input && Role(6) == StepRole.Info, "co-op script: a teammate's resume is requested, the seat's own follows from its choice");
+        Check(Role(7) == StepRole.Expected && Role(8) == StepRole.Input, "co-op script: the seat's ready signal is the game's, the teammate's is sent");
+        Check(Role(9) == StepRole.Input && Role(10) == StepRole.Info, "co-op script: a teammate's message drives, its reward claim is its effect");
+        Check(Role(11) == StepRole.Expected && Role(12) == StepRole.Expected && Role(13) == StepRole.Info,
+            "co-op script: the host decides a shared event and moves on the map; a teammate's purchase is information");
+        Check(!ReplayScript.Build(records).IsCoop && ReplayScript.Build(records).Steps.First(s => s.Record.Index == 9).Role == StepRole.Info,
+            "without players, a message is information (single-player script)");
+        Throws<ArgumentException>(() => ReplayScript.Build(records, new[] { mate, me }, 7), "a recording seat that is not one of the players is refused");
     }
 
     static void Lines()

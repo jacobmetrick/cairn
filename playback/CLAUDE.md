@@ -2,9 +2,9 @@
 
 The new Playback (design `../docs/design/next-format.md` 11.1 and 11.3 step 3). Mod ID `CairnPlayback`, as the old one
 (one env never holds both). **Built so far (design 11.3 step 3): open a tape, its index, seek to any room by loading its
-checkpoint save, and replay the meaning-level records after it with checks (state checksums, boundary state).** Next:
-raw inputs, step back, co-op, mods, console, the overlay and tape browser (design 11.3 steps 4–5). There is no menu
-entry yet: the unattended check is the only way in.
+checkpoint save, and replay the meaning-level records after it with checks (state checksums, boundary state), co-op
+seats included (0.4.0).** Next: raw inputs, step back, mods, console, the overlay and tape browser (design 11.3 steps
+4–5). There is no menu entry yet: the unattended check is the only way in.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -16,8 +16,9 @@ entry yet: the unattended check is the only way in.
   seek), `NetIdTable` (header key 110), `DeckCrc`, `CardRewardPlan`. Ported from cairn-old-spgn `playback/src/Spgn`.
 - `src/CairnPlayback/Replay/`: the replay (design 11.1 "ported"), from cairn-old-spgn `playback/src/CairnPlayback`
   (c32aeabb): `ReplayController` (the old step loop, trimmed to the unattended check: no overlay, pause, take over, step
-  back, co-op, mod state or screens, console, attention), `ChecksumCheck`, `StateCheck`, `UiDriver`, `ScreenAnswer`,
-  `ReplayChoices`, `TapeDecoding`, `ActEntry`, `CombatEndOrder`, `FastSwitches` (the old check's speed switches:
+  back, watching as another seat, mod state or screens, console, attention), `ChecksumCheck`, `StateCheck`, `UiDriver`, `ScreenAnswer`,
+  `ReplayChoices`, `TapeDecoding` (actions, choices and teammates' messages), `CoopReplay` (co-op, below),
+  `ActEntry`, `CombatEndOrder`, `FastSwitches` (the old check's speed switches:
   non-interactive mode, no hit stop, no combat replay files or preload), `GameCalls` (the old `GameBuild` calls, v0.114
   paths). At the first differing checksum it writes the live `NetFullCombatState` and, when the tape has a full dump
   there (a Recorder with `dump_combat_states`), the recorded one, as JSON in `checks/state-RECORD-*.json` (the
@@ -34,7 +35,21 @@ entry yet: the unattended check is the only way in.
   TESTING.md 8.1 expects. Moving to the account-scoped `mod_data\CairnPlayback\` (design 3.3, as the new Recorder does)
   needs `sts2env.ps1`'s check to read results there; not done yet.
 
-Not handled yet, each refused or noted rather than guessed: co-op tapes (refused), console commands and mod-screen picks
+**Co-op (0.4.0, design 8).** Each seat's `.cairn` replays that seat's view, ported from cairn-old-spgn's co-op replay
+(`docs/COOP-PLAN.md` there, "replay as the host of an empty lobby"). The checkpoint is the full multiplayer save; it
+loads as the host of a lobby whose other players are the tape (`ReplayHostService`, a `NetGameType.Host` service that
+sends nothing; combat state sync off), the seat of header key 142 its local player. `ReplayScript.Build(records,
+players, seat)` (`ClassifyCoop`): the seat's own records keep their single-player roles; a teammate's actions, choices,
+resumes, hook actions and kind-13 messages are inputs handed to the game as the messages the seat received
+(`RequestEnqueueActionMessage`, `PlayerChoiceMessage`, `RequestResumeActionAfterPlayerChoiceMessage`,
+`RequestEnqueueHookActionMessage`, the decoded message itself, delivered to the handlers the game registered); their
+claims, purchases and rest options are information; the map move and a shared event's outcome are the host's own.
+Teammate choices use the recorded ID (the checkpoint's counters make it the live one up to a resume; the game holds a
+choice that comes before its reservation), else the latest reserved one. Boundary checks compare every player's state,
+labelled "player N" by slot (never a net ID: Steam IDs). Not ported: watching a tape as another seat (`CoopView`): each
+seat's own tape is that seat's view. Results: `docs/NEW-WORLD-GAPS.md`.
+
+Not handled yet, each refused or noted rather than guessed: console commands and mod-screen picks
 (kinds 15 and 16: the replay stops there with a divergence saying so; a console command that changes nothing stops it
 too), resumes (a Session record's echoed boundaries are passed over, but the counters a resume resets are not, as the
 old `ResumeReload` did; a tape with a Session may diverge after it), mod state (kind 14 and Boundary key 30 are not
@@ -92,6 +107,7 @@ checkpoint's save JSON.
 
 `powershell -ExecutionPolicy Bypass -File playback\t0.ps1` (about 10 s): builds `tools\Playback.Check` and runs its
 `selftest` (synthetic tapes written through `Cairn.Tape`: index, floors, room vs fight-end checkpoints, a rollback's
-superseded checkpoint, a tape in progress read with its tail, counters, refused encodings, save facts, check lines),
+superseded checkpoint, a tape in progress read with its tail, counters, refused encodings, save facts, check lines,
+a co-op seat's script),
 then `build.ps1` against every sts2-envs game build from v0.114 on (warnings are errors). `Playback.Check info
 <tape>` lists a tape's room checkpoints as a seek sees them.

@@ -5,6 +5,7 @@ using CairnPlayback.Core;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Multiplayer;
+using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves;
@@ -32,7 +33,9 @@ internal static class CheckpointLoad
 
     /// <param name="afterSetUp">Called once the run is set up and before its room loads (a replay attaches its checks
     /// there, so it sees the checksums and boundaries the load raises).</param>
-    public static async Task<RunState> LoadAsync(Checkpoint cp, Timings t, Action<string> log, Action? afterSetUp = null)
+    /// <param name="localNetId">Co-op: the seat that recorded the tape (header key 142). The run loads as the host of
+    /// an empty lobby (<see cref="ReplayHostService"/>), that seat its local player.</param>
+    public static async Task<RunState> LoadAsync(Checkpoint cp, Timings t, Action<string> log, Action? afterSetUp = null, ulong? localNetId = null)
     {
         var sw = Stopwatch.StartNew();
         // As the game's Continue does: the main menu's music stops before a saved run loads.
@@ -40,14 +43,15 @@ internal static class CheckpointLoad
         var read = SaveManager.FromJson<SerializableRun>(cp.SaveJson);
         if (!read.Success || read.SaveData is not { } save)
             throw new InvalidDataException($"this game cannot read the checkpoint's save ({read.Status} {read.ErrorMessage})");
-        if (save.Players.Count != 1)
-            throw new NotSupportedException($"the save has {save.Players.Count} players; seeking a co-op tape is not built yet");
+        bool coop = save.Players.Count > 1;
+        if (coop && (localNetId is not { } local || !save.Players.Any(p => p.NetId == local)))
+            throw new NotSupportedException($"the save has {save.Players.Count} players and the tape does not name one of them as its seat (header key 142)");
         var state = RunState.FromSerializable(save);
         t.ReadSaveMs = sw.Elapsed.TotalMilliseconds;
         sw.Restart();
 
-        var service = new NetSingleplayerGameService();
-        SavedRun.SetUp(state, save, service);
+        INetGameService service = coop ? new ReplayHostService(localNetId!.Value) : new NetSingleplayerGameService();
+        SavedRun.SetUp(state, save, service, disableCombatStateSync: coop);
         ApplyCounters(state, cp, log);
         NGame.Instance!.ReactionContainer.InitializeNetworking(service);
         afterSetUp?.Invoke();

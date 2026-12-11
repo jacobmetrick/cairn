@@ -77,14 +77,15 @@ if ('newreplay' -in $Measure) {
     # The new Playback's replays, from the start and from seeks at floors 19, 30 and 46 (run-new-replay.ps1).
     # rerecord-route-a.ps1's map says which old tape each .cairn re-records (several route-A tapes share a seed) and
     # which kept Workshop mods it needs: the tapes of each mod set replay in an env of their own (cn-PREFIX-replay-wN).
+    # A co-op run's other seats (the map's rows with primary 0, in NewTapes\extra) replay too: every seat's tape.
     $map = Join-Path $NewTapes 'rerecord-map.tsv'
     $sets = [ordered]@{ '' = @(Get-ChildItem $NewTapes -Filter *.cairn | ForEach-Object FullName) }
     if (Test-Path $map) {
-        $rowsM = @(Import-Csv $map -Delimiter "`t" | Where-Object { $_.primary -eq '1' -and $_.tape })
+        $rowsM = @(Import-Csv $map -Delimiter "`t" | Where-Object { $_.tape })
         if ($rowsM -and ($rowsM[0].PSObject.Properties.Name -contains 'workshop')) {
             $sets = [ordered]@{}
             foreach ($r in $rowsM) {
-                $f = Join-Path $NewTapes "$($r.tape).cairn"
+                $f = if ($r.primary -eq '1') { Join-Path $NewTapes "$($r.tape).cairn" } else { Join-Path $NewTapes "extra\$($r.tape).cairn" }
                 if (-not (Test-Path $f)) { continue }
                 if (-not $sets.Contains($r.workshop)) { $sets[$r.workshop] = @() }
                 $sets[$r.workshop] += $f

@@ -53,7 +53,10 @@ and when `-NewTapes` holds a `rerecord-map.tsv` the parser maps each `.cairn` by
 route-A tapes share a seed). `-KeepGoing` regenerates the tables even when a replay is not clean (the command still
 exits 1). With the map's `workshop` column, the tapes of each Workshop mod set replay in an env of their own
 (`cn-mm-replay-w1..`, the kept mods installed by `run-new-replay.ps1 -Workshop`), the rest in `cn-mm-replay`; a tape
-refused before any replay (co-op today) is read from the check file.
+refused before any replay is read from the check file. A co-op run's other seats (the map's rows with `primary` 0, in
+`-NewTapes\extra`) replay too, so a co-op run's `result` and seek cells are every seat's, the recorded seat first,
+joined by `; ` (as the old check's column), and the tables count it clean only when every seat is. `-Prefix` names
+the envs (`cn-PREFIX-replay...`) when another session uses `cn-mm-replay`.
 
 ### The route-A re-record, in one command
 
@@ -70,7 +73,11 @@ muted check launch per tape, noting the `.cairn` it adds. The tapes land in `tap
 in `tapes\playback\extra\`) with `rerecord-map.tsv` (source tape, `.cairn`, size, the old Playback's result). Then
 `route_a.py rerecord` writes `docs/measures/new-rerecord.tsv` (sizes: `NEW_SIZE_TABLE`), `measures.ps1 -Measure newreplay
 -KeepGoing` replays them all, and the tables regenerate, `docs/NEW-WORLD-GAPS.md` with them (`GAPS_TABLE`: causes
-ranked by the tapes they stop first; `GAPS_TAPES`: each tape not clean, its first divergence and cause). `-Only`
+ranked by the tapes they stop first; `GAPS_TAPES`: each tape not clean, its first divergence and cause).
+`old_resume_reloads.py` writes `docs/measures/old-resume-reloads.tsv` from the dual envs' old Playback logs: the old
+tapes it reloaded at a resume ("ID counters reset for the resume"), where the `.cairn`'s counters restart with no
+marker. The gap list counts those as having a resume (a Spire Codex journal's save and quit is not in the inventory's
+session count). `-Only`
 re-records some tapes and keeps the rest of the map. Rerun the whole command after a Recorder or Playback change.
 
 Whoever lands the new Playback's Back measurement writes its file (a parser beside the old ones, run

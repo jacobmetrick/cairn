@@ -117,9 +117,12 @@ if (-not $SkipRecord) {
 }
 
 if (-not $SkipReplay) {
-    # The new Playback replays every primary .cairn (from the start and from floors 19, 30, 46); measures.ps1 writes
+    # The new Playback replays every .cairn, a co-op run's every seat (from the start and from floors 19, 30, 46); measures.ps1 writes
     # new-replay.tsv by the map and regenerates the tables, also when some replays are not clean (it then exits 1).
     Invoke-Py (Join-Path $here 'route_a.py') rerecord $mapFile $inv (Join-Path $repo 'docs\measures\new-rerecord.tsv')
+    # Where the old Playback reloaded at a resume in the dual run (the .cairn's counters restart there): from its logs.
+    $dual = @(Get-ChildItem (Join-Path $Sts2Envs 'envs') -Directory -Filter "$Prefix-*" | ForEach-Object FullName) -join ';'
+    if ($dual) { Invoke-Py (Join-Path $here 'old_resume_reloads.py') $dual (Join-Path $repo 'docs\measures\old-resume-reloads.tsv') }
     $m = @{ Measure = 'newreplay'; NewTapes = $Out; Sts2Envs = $Sts2Envs; KeepGoing = $true }
     if ($NewMods) { $m.NewMods = $NewMods }
     & (Join-Path $here 'measures.ps1') @m

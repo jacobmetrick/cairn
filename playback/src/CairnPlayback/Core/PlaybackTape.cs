@@ -25,6 +25,9 @@ namespace CairnPlayback.Core
         public string Seed => Tape.Header.GetText(1) ?? "";
         public string GameVersion => Tape.Header.GetText(2) ?? "";
         public bool Multiplayer => Tape.Header.Get(Key.HeaderMultiplayer) is CborValue m && m.IsTrue;
+        /// <summary>Co-op: the net ID of the player whose machine recorded the tape (header key 142). Never print it:
+        /// on a Steam run it is a Steam ID.</summary>
+        public ulong? LocalNetId => Tape.Header.GetUInt(142);
 
         /// <summary>Reads <paramref name="path"/> (a copy: Playback never opens the user's tape itself). Throws
         /// <see cref="TapeFormatException"/> for a file the reader cannot read at all; damage after the header is in

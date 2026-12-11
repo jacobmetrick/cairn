@@ -20,6 +20,26 @@ def data(name):
 
 
 new_replay = {r['sha256']: r['result'] for r in (data('new-replay.tsv') or [])}
+# Old tapes the old Playback reloaded at a resume in the dual run (old_resume_reloads.py), by file stem.
+old_reloads = {r['stem'] for r in (data('old-resume-reloads.tsv') or [])}
+
+
+def seats_clean(cell):
+    """Every seat's result of a cell ("clean 342/342; clean 350/350" for a co-op run) is clean (or — : not replayed)."""
+    return all(x.split(' ')[0] in ('clean', 'taken-over', '—') for x in cell.split('; '))
+
+
+# The old Playback's replay of each old tape in the dual run that re-recorded it (new-rerecord.tsv old_check): what the
+# recorded seat's .cairn holds. The inventory's old_replay is an older build's.
+dual_old = {r['sha256']: r['old_check'] for r in (data('new-rerecord.tsv') or []) if r.get('old_check')}
+
+
+def same_steps(new, old):
+    """The recorded seat's .cairn has as many steps as the old replay it recorded (the first seat of each). A co-op run's
+    other seats are not compared: the old Playback watched the old tape as that seat with a script of its own, while the
+    seat's .cairn holds what that replay recorded."""
+    n, o = total_steps(new), total_steps(old)
+    return bool(n) and bool(o) and n == o
 
 
 def w(name, text):
@@ -138,8 +158,9 @@ def total_steps(result):
 def new_clean(v):
     # Clean, and as long as the old Playback's replay of the old tape: a re-record that lost steps (a pick it does not
     # record yet) replays "clean" over fewer steps.
-    n = sum(1 for t in v if new_replay.get(t['sha256'], '').split(' ')[0] in ('clean', 'taken-over')
-            and total_steps(new_replay[t['sha256']]) == total_steps(t['old_replay']))
+    # A co-op run counts when every seat's tape replays clean.
+    n = sum(1 for t in v if new_replay.get(t['sha256'], '—') != '—' and seats_clean(new_replay[t['sha256']])
+            and same_steps(new_replay[t['sha256']], dual_old.get(t['sha256']) or t['old_replay']))
     return f'{n}' if new_replay else '—'
 
 
@@ -354,7 +375,9 @@ def features(t):
         f.add('console')
     if 'ModChoice' in k:
         f.add('mod-screen')
-    if t.get('sessions', '') not in ('', '1') or 'Session' in k:
+    # A resume on the old tape, or one the old Playback reloaded at in the dual run (a journal's save and quit, which
+    # the inventory does not count): the .cairn's counters restart there.
+    if t.get('sessions', '') not in ('', '1') or 'Session' in k or os.path.splitext(t.get('file', ''))[0] in old_reloads:
         f.add('resume')
     if t.get('mods') or '14' in k:
         f.add('mod state')
@@ -372,7 +395,8 @@ def cause(text, f, seek_only=False):
         return 'mod-screen'
     if 'co-op' in x:
         return 'co-op'
-    for c in ('co-op', 'console', 'mod-screen', 'resume', 'mod state'):
+    # Co-op seats replay (Playback 0.4.0): a co-op tape's other unported features come first, co-op itself last.
+    for c in ('console', 'mod-screen', 'resume', 'mod state', 'co-op'):
         if c in f:
             return c
     return 'seek' if seek_only else 'other'
@@ -395,15 +419,16 @@ if rerec is not None:
             gaps.append((r, t, f, 'other', 'not replayed by the new Playback', '—'))
             continue
         res = [n['result']] + [n[c] for c in n if c.startswith('from_')]
-        old_n, new_n = total_steps(t.get('old_replay', '')), total_steps(n['result'])
-        if all(x.split(' ')[0] in ('clean', 'taken-over', '—') for x in res) and old_n and new_n and old_n != new_n:
+        old_ref = r['old_check'] or t.get('old_replay', '')
+        old_n, new_n = total_steps(old_ref), total_steps(n['result'])
+        if all(seats_clean(x) for x in res) and old_n and new_n and not same_steps(n['result'], old_ref):
             c = 'mod-screen' if 'mod-screen' in f else 're-record'
             gaps.append((r, t, f, c, f'the .cairn has {new_n} steps, the old tape {old_n}: the Recorder left some out', n['result']))
             continue
-        if all(x.split(' ')[0] in ('clean', 'taken-over', '—') for x in res):
+        if all(seats_clean(x) for x in res):
             continue
         div = n.get('divergence', '') or n['result']
-        seek_only = n['result'].split(' ')[0] in ('clean', 'taken-over')
+        seek_only = seats_clean(n['result'])
         gaps.append((r, t, f, cause(div, f, seek_only), div, n['result']))
     order = list(GAP_NAMES)
     by = collections.defaultdict(list)
