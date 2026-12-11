@@ -1,0 +1,137 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Text.Json.Nodes;
+using CairnPlayback.Core;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Multiplayer;
+using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Saves;
+
+namespace CairnPlayback;
+
+/// <summary>
+/// Loads a run from a checkpoint's save, without saving (design 11.1: "seek by checkpoint as the only seek"). The steps
+/// are the main menu's Continue (<c>NMainMenu.OnContinueButtonPressedAsync</c>): <c>SaveManager.FromJson</c>,
+/// <c>RunState.FromSerializable</c>, <c>RunManager.SetUpSavedSingleplayer</c>, <c>InitializeNetworking</c>,
+/// <c>NGame.LoadRun</c>, with <see cref="SavedRun"/> in place of <c>SetUpSavedSingleplayer</c> so the player's
+/// <c>current_run.save</c> is never written. Then the counters a save does not hold, from the checkpoint (registry 3.9
+/// key 5). Ported from cairn-old-spgn <c>RunSetup.StartFromSave</c> (c32aeabb); the save is the recorded run's own, so
+/// unlocks, acts and modifiers come with it and no run plan or run-history lookup is needed.
+/// </summary>
+internal static class CheckpointLoad
+{
+    /// <summary>Net ID of the player in a single-player run (<c>NetSingleplayerGameService.NetId</c>).</summary>
+    public const ulong SingleplayerNetId = 1;
+
+    public sealed class Timings
+    {
+        public double ReadSaveMs, SetUpMs, LoadRunMs;
+    }
+
+    public static async Task<RunState> LoadAsync(Checkpoint cp, Timings t, Action<string> log)
+    {
+        var sw = Stopwatch.StartNew();
+        // As the game's Continue does: the main menu's music stops before a saved run loads.
+        MegaCrit.Sts2.Core.Nodes.Audio.NAudioManager.Instance?.StopMusic();
+        var read = SaveManager.FromJson<SerializableRun>(cp.SaveJson);
+        if (!read.Success || read.SaveData is not { } save)
+            throw new InvalidDataException($"this game cannot read the checkpoint's save ({read.Status} {read.ErrorMessage})");
+        if (save.Players.Count != 1)
+            throw new NotSupportedException($"the save has {save.Players.Count} players; seeking a co-op tape is not built yet");
+        var state = RunState.FromSerializable(save);
+        t.ReadSaveMs = sw.Elapsed.TotalMilliseconds;
+        sw.Restart();
+
+        var service = new NetSingleplayerGameService();
+        SavedRun.SetUp(state, save, service);
+        ApplyCounters(state, cp, log);
+        NGame.Instance!.ReactionContainer.InitializeNetworking(service);
+        t.SetUpMs = sw.Elapsed.TotalMilliseconds;
+        sw.Restart();
+
+        RestoreCombatLeftovers(state, cp.SaveJson);
+        await NGame.Instance.LoadRun(state, save.PreFinishedRoom);
+        // A save with its fight finished (a fight-end checkpoint): entering that room set the player's combat state up
+        // again, so the last fight's values go back after it.
+        if (save.PreFinishedRoom != null) RestoreCombatLeftovers(state, cp.SaveJson);
+        t.LoadRunMs = sw.Elapsed.TotalMilliseconds;
+        return state;
+    }
+
+    /// <summary>
+    /// The run-wide ID counters a save does not hold (design 5.3), as the recording had them at the checkpoint: next
+    /// action and hook IDs, and per player the next choice and reward set IDs. All are in the game's state checksum.
+    /// One the checkpoint leaves out stays as the load leaves it (0, as after the game's own reload).
+    /// </summary>
+    private static void ApplyCounters(RunState state, Checkpoint cp, Action<string> log)
+    {
+        var rm = RunManager.Instance;
+        if (cp.NextActionId is uint action) rm.ActionQueueSet.FastForwardNextActionId(action);
+        if (cp.NextHookId is uint hook) rm.ActionQueueSynchronizer.FastForwardHookId(hook);
+        if (cp.PerPlayer.Count > 0)
+        {
+            var choices = new List<uint>();
+            var rewards = new List<int>();
+            foreach (var (netId, (choice, rewardSet)) in cp.PerPlayer)
+            {
+                int slot = state.Players.Count == 1 ? 0 : state.GetPlayer(netId) is { } p ? state.GetPlayerSlotIndex(p) : -1;
+                if (slot < 0) continue;
+                while (choices.Count <= slot) { choices.Add(0); rewards.Add(0); }
+                choices[slot] = choice;
+                rewards[slot] = (int)rewardSet;
+            }
+            rm.PlayerChoiceSynchronizer.FastForwardChoiceIds(choices);
+            rm.RewardsSetSynchronizer.FastForwardRewardIds(rewards);
+        }
+        log($"counters from checkpoint #{cp.Record}: action {Show(cp.NextActionId)}, hook {Show(cp.NextHookId)}, "
+            + (cp.PerPlayer.Count > 0 ? string.Join(", ", cp.PerPlayer.Select(kv => $"player {kv.Key} choice {kv.Value.Choice} reward set {kv.Value.RewardSet}")) : "no per-player counters"));
+    }
+
+    private static string Show(uint? v) => v?.ToString() ?? "not recorded";
+
+    private static readonly FieldInfo? StarsField =
+        typeof(PlayerCombatState).GetField("_stars", BindingFlags.Instance | BindingFlags.NonPublic);
+
+    /// <summary>
+    /// The player's combat state as the last fight left it, which the state checksum reads before the next fight and a
+    /// loaded run does not have (cairn-old-spgn <c>RunSetup.RestoreCombatLeftovers</c>). Read from the save's
+    /// <c>cairn_player_combat</c> key (a key the game skips) when the save carries it, as the saves the old Playback
+    /// kept do. Checkpoint key 6 will carry it from the new Recorder; its inner layout is not fixed in the registry yet.
+    /// </summary>
+    private static void RestoreCombatLeftovers(RunState state, string saveJson)
+    {
+        if (JsonNode.Parse(saveJson)?["cairn_player_combat"] is not JsonArray list) return;
+        foreach (var node in list)
+        {
+            if (node is not JsonObject o) continue;
+            ulong netId = o["net_id"]?.GetValue<ulong>() ?? 0;
+            var player = state.Players.Count == 1 ? state.Players[0] : state.GetPlayer(netId);
+            if (player == null) continue;
+            player.ResetCombatState();
+            var pcs = player.PlayerCombatState!;
+            pcs.AfterCombatEnd();
+            for (int turn = o["turn_number"]?.GetValue<int>() ?? 1; turn > 1; turn--) pcs.IncrementTurnNumber();
+            pcs.Energy = o["energy"]?.GetValue<int>() ?? 0;
+            StarsField?.SetValue(pcs, o["stars"]?.GetValue<int>() ?? 0);
+        }
+    }
+
+    /// <summary>The live run's facts, to compare with the checkpoint's save (<see cref="SaveFacts"/>).</summary>
+    public static SaveFacts LiveFacts(RunState state)
+    {
+        var f = new SaveFacts();
+        foreach (var p in state.Players)
+            f.Players.Add(new SaveFacts.PlayerFacts
+            {
+                NetId = p.NetId,
+                CurrentHp = p.Creature.CurrentHp,
+                MaxHp = p.Creature.MaxHp,
+                Gold = p.Gold,
+                Deck = p.Deck.Cards.Count,
+                Relics = p.Relics.Count,
+                Potions = p.Potions.Count(x => x != null),
+            });
+        return f;
+    }
+}

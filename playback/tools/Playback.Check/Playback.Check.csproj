@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Checks of Cairn Playback's game-free core (src/CairnPlayback/Core: opening a tape, its index, the seek target,
+       the checkpoint's save and counters, the check line), outside the game. Compiles Core and Cairn.Tape in as source. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>annotations</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <CairnRoot>$(MSBuildThisFileDirectory)..\..\..\</CairnRoot>
+  </PropertyGroup>
+  <Import Project="$(CairnRoot)src\Cairn.Tape\Cairn.Tape.Sources.props" />
+  <ItemGroup>
+    <Compile Include="..\..\src\CairnPlayback\Core\*.cs" LinkBase="Core" />
+  </ItemGroup>
+</Project>

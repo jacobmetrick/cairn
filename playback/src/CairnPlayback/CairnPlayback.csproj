@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Cairn Playback for .cairn tapes. Build with ..\..\build.ps1 -GamePath <a game copy> -OutDir <dir>; it compiles
+       against that copy's sts2.dll and never installs into the real game. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>CairnPlayback</AssemblyName>
+    <RootNamespace>CairnPlayback</RootNamespace>
+    <Version>0.1.0</Version>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- build.ps1 keeps each game build's output apart (bin\vMMMM, obj\vMMMM): none of it is source. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+    <CairnRoot>$(MSBuildThisFileDirectory)..\..\..\</CairnRoot>
+    <!-- The game copy (sts2-envs builds\vX.Y.Z), its data folder, and the major.minor it is (build.ps1 passes all). -->
+    <Sts2DataFolder Condition="'$(Sts2DataFolder)' == ''">data_sts2_windows_x86_64</Sts2DataFolder>
+    <GameDataPath>$(Sts2Path)/$(Sts2DataFolder)</GameDataPath>
+    <Sts2GameTarget Condition="'$(Sts2GameTarget)' == ''">0.114</Sts2GameTarget>
+  </PropertyGroup>
+  <Import Project="$(CairnRoot)src\Cairn.Tape\Cairn.Tape.Sources.props" />
+  <ItemGroup>
+    <AssemblyMetadata Include="Sts2GameTarget" Value="$(Sts2GameTarget)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="sts2"><HintPath>$(GameDataPath)/sts2.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="GodotSharp"><HintPath>$(GameDataPath)/GodotSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(GameDataPath)/0Harmony.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+  <Target Name="CheckGameReferences" BeforeTargets="ResolveReferences">
+    <Error Condition="'$(Sts2Path)' == '' Or !Exists('$(GameDataPath)/sts2.dll')" Text="Game assembly not found. Pass -p:Sts2Path=PATH_TO_A_GAME_COPY (build.ps1 -GamePath)." />
+  </Target>
+</Project>

@@ -21,7 +21,7 @@ Python runs through uv (uv run --no-project python -I), as in sts2-envs.
 #>
 param(
     [switch]$Check,
-    [ValidateSet('seek', 'back', 'extra')][string[]]$Measure = @(),
+    [ValidateSet('seek', 'back', 'extra', 'newseek')][string[]]$Measure = @(),
     [string]$OldMods,
     [switch]$Inventory,
     [string]$Tapes,
@@ -29,7 +29,11 @@ param(
     [string]$SolomonReplays,
     [string]$Manifest,
     [string]$Sts2Envs,
-    [string]$Prefix = 'mm'
+    [string]$Prefix = 'mm',
+    # -Measure newseek: the .cairn tapes to seek in (default tapes\playback) and a folder with the new CairnPlayback
+    # build (default: built from this checkout by playback\build.ps1 against sts2-envs builds\v0.114.0).
+    [string]$NewTapes,
+    [string]$NewMods
 )
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
@@ -51,8 +55,21 @@ function Invoke-Py {
 
 if ($Measure) {
     if ($Check) { throw '-Check regenerates nothing; run -Measure without it.' }
-    if (-not $OldMods -or -not (Test-Path $OldMods)) { throw '-Measure needs -OldMods: a folder of the old mods built from cairn-old-spgn (README.md).' }
     $envs = Join-Path $Sts2Envs 'envs'
+}
+if ('newseek' -in $Measure) {
+    # The new world: the new Playback's checkpoint seek in a -World cairn env (run-new-seek.ps1).
+    if (-not $NewTapes) { $NewTapes = Join-Path $Tapes 'playback' }
+    if (-not $NewMods) {
+        $NewMods = Join-Path ([IO.Path]::GetTempPath()) "cairn-newseek-mods-$PID"
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'playback\build.ps1') -GamePath (Join-Path $Sts2Envs 'builds\v0.114.0') -OutDir $NewMods
+        if ($LASTEXITCODE) { throw 'playback\build.ps1 failed' }
+    }
+    & (Join-Path $here 'run-new-seek.ps1') -Mods $NewMods -Tapes $NewTapes -Sts2Envs $Sts2Envs -Name "cn-$Prefix-seek"
+    Invoke-Py (Join-Path $here 'parse_new_seek.py') (Join-Path $envs "cn-$Prefix-seek") (Join-Path $data 'new-seek.tsv')
+}
+if ($Measure | Where-Object { $_ -ne 'newseek' }) {
+    if (-not $OldMods -or -not (Test-Path $OldMods)) { throw '-Measure seek, back or extra needs -OldMods: a folder of the old mods built from cairn-old-spgn (README.md).' }
     if ('seek' -in $Measure) {
         & (Join-Path $here 'run-seek.ps1') -OldMods $OldMods -Tapes $Tapes -Sts2Envs $Sts2Envs -Name "$Prefix-seek"
         Invoke-Py (Join-Path $here 'parse_seek.py') (Join-Path $envs "$Prefix-seek") (Join-Path $data 'old-seek.tsv')

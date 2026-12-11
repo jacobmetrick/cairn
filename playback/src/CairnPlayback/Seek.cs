@@ -1,0 +1,134 @@
+using System.Diagnostics;
+using CairnPlayback.Core;
+using Godot;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Runs;
+
+namespace CairnPlayback;
+
+/// <summary>What one seek did, for the check line and the seek measure.</summary>
+internal sealed class SeekResult
+{
+    /// <summary>clean (landed and the run matches the checkpoint), 1-divergences (landed on something else), stuck
+    /// (the room never became ready), refused (nothing to load).</summary>
+    public string Result = "refused";
+    public string Detail = "";
+    public int Floor;
+    public long Record = -1;
+    public double Seconds;
+    public double OpenMs, ReadSaveMs, SetUpMs, LoadRunMs, ReadyMs;
+    public string Room = "";
+}
+
+/// <summary>
+/// Seek to a room by its checkpoint (design 11.1, GAME-SEEK.md (c) with the saves in the tape): open the tape and its
+/// index, take the floor's room checkpoint, load its save as the game's Continue does (<see cref="CheckpointLoad"/>),
+/// and wait until the room is ready for the first decision. The time is from opening the tape to that moment, the same
+/// span the old Playback's seek measure took (its first log line to its first step).
+/// </summary>
+internal static class Seek
+{
+    public const double ReadyTimeoutSeconds = 60;
+
+    /// <param name="target">A floor, or <c>last</c>.</param>
+    public static async Task<SeekResult> RunAsync(string tapeCopy, string target, Action<string> log)
+    {
+        var r = new SeekResult();
+        var total = Stopwatch.StartNew();
+        PlaybackStatus.Driving = true;
+        using var speed = new SeekSpeed();
+        PlaybackTape tape;
+        try { tape = PlaybackTape.Open(tapeCopy); }
+        catch (Exception ex) { r.Detail = $"the tape could not be read: {ex.Message}"; return r; }
+        r.OpenMs = tape.OpenMs;
+        if (tape.Tape.Damaged) log($"the tape reports damage: {string.Join("; ", tape.Tape.Problems.Where(p => p.Damage))}");
+        if (tape.Multiplayer) { r.Detail = "a co-op tape: seeking co-op tapes is not built yet"; return r; }
+        int floor = target.Equals("last", StringComparison.OrdinalIgnoreCase) ? tape.LastFloor : int.TryParse(target, out int f) ? f : 0;
+        r.Floor = floor;
+        var entry = tape.FindRoom(floor);
+        if (entry == null)
+        {
+            r.Detail = tape.Floors.Count == 0 ? "the tape holds no room checkpoint" : $"no room checkpoint at floor {floor} (the tape has floors {tape.Floors.Min()}-{tape.LastFloor})";
+            return r;
+        }
+        Checkpoint cp;
+        try { cp = tape.Load(entry); }
+        catch (Exception ex) { r.Detail = $"checkpoint #{entry.Record}: {ex.Message}"; return r; }
+        r.Record = cp.Record;
+        var expected = SaveFacts.FromSaveJson(cp.SaveJson);
+        if (!string.IsNullOrEmpty(tape.Seed) && !string.IsNullOrEmpty(expected.Seed) && expected.Seed != tape.Seed)
+        {
+            r.Detail = $"checkpoint #{cp.Record}'s save is of seed {expected.Seed}, the tape's header says {tape.Seed}";
+            return r;
+        }
+        log($"seek to floor {floor}: checkpoint #{cp.Record} (point {cp.Point}), tape read and indexed in {r.OpenMs:0.0} ms");
+
+        var t = new CheckpointLoad.Timings();
+        RunState state;
+        try { state = await CheckpointLoad.LoadAsync(cp, t, log); }
+        catch (Exception ex)
+        {
+            r.Detail = $"checkpoint #{cp.Record} did not load: {ex.GetType().Name}: {ex.Message}";
+            ModEntry.LogError(ex.ToString());
+            r.Result = RunManager.Instance.DebugOnlyGetState() != null ? "stuck" : "refused";
+            return r;
+        }
+        r.ReadSaveMs = t.ReadSaveMs;
+        r.SetUpMs = t.SetUpMs;
+        r.LoadRunMs = t.LoadRunMs;
+        var ready = Stopwatch.StartNew();
+        bool isReady = await WaitReadyAsync(state, ReadyTimeoutSeconds);
+        r.ReadyMs = ready.Elapsed.TotalMilliseconds;
+        r.Seconds = total.Elapsed.TotalSeconds;
+        r.Room = state.CurrentRoom?.GetType().Name ?? "no room";
+        string phases = $"open {r.OpenMs:0} ms, save {r.ReadSaveMs:0} ms, set-up {r.SetUpMs:0} ms, LoadRun {r.LoadRunMs:0} ms, ready {r.ReadyMs:0} ms";
+        if (!isReady)
+        {
+            r.Result = "stuck";
+            r.Detail = $"floor {floor} loaded from checkpoint #{cp.Record}, but the room ({r.Room}) was not ready for a decision after {ReadyTimeoutSeconds:0} s; {phases}";
+            return r;
+        }
+        var problems = new List<string>();
+        if (state.TotalFloor != floor) problems.Add($"the run is on floor {state.TotalFloor}");
+        var (mismatches, notes) = expected.Compare(CheckpointLoad.LiveFacts(state));
+        problems.AddRange(mismatches);
+        r.Result = problems.Count == 0 ? "clean" : $"{problems.Count}-divergences";
+        r.Detail = (problems.Count == 0 ? $"seek to floor {floor} ({r.Room}) from checkpoint #{cp.Record} in {r.Seconds:0.00} s"
+                : $"seek to floor {floor} from checkpoint #{cp.Record} landed on a different run state: {string.Join("; ", problems)}")
+            + (notes.Count > 0 ? $" (noted: {string.Join("; ", notes)})" : "") + $"; {phases}";
+        return r;
+    }
+
+    /// <summary>
+    /// The room is up and the game waits for a decision: no room change under way, nothing executing, and in a fight
+    /// the player's turn with actions allowed. Held for a few frames, so a fight that starts a frame after the room
+    /// loads is not missed.
+    /// </summary>
+    private static async Task<bool> WaitReadyAsync(RunState state, double timeoutSeconds)
+    {
+        var tree = (SceneTree)Engine.GetMainLoop();
+        var deadline = Stopwatch.StartNew();
+        int held = 0;
+        while (deadline.Elapsed.TotalSeconds < timeoutSeconds)
+        {
+            bool ok;
+            try { ok = IsReady(state); }
+            catch { ok = false; }
+            held = ok ? held + 1 : 0;
+            if (held >= 3) return true;
+            await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        }
+        return false;
+    }
+
+    private static bool IsReady(RunState state)
+    {
+        var rm = RunManager.Instance;
+        if (GameBuild.IsChangingRooms || rm.ActionExecutor.IsRunning || state.CurrentRoom == null) return false;
+        var cm = CombatManager.Instance;
+        // A room entry into a fight is ready once the fight is on (a seek loads room entries only, never fight ends).
+        if (!cm.IsInProgress) return state.CurrentRoom is not MegaCrit.Sts2.Core.Rooms.CombatRoom;
+        if (cm.EndingPlayerTurnPhaseOne || cm.EndingPlayerTurnPhaseTwo || cm.PlayerActionsDisabled) return false;
+        return cm.DebugOnlyGetState()?.CurrentSide == CombatSide.Player;
+    }
+}

@@ -114,13 +114,13 @@ simulator is `-SimSeek FLOOR` (the engine's save). Every replay played to the ta
 <!-- generated: SEEK_TABLE -->
 | Scenario | Floors | Old: fast-forward (cold) | Old: kept game save (warm) | Old: simulator save | New: checkpoint (cold) |
 |---|---|---:|---:|---:|---:|
-| N5WQALPVD6BR | 19 / 30 / 46 / last (48) | 20.1 / 28.4 / 46.7 / 49.0 s | 1.5 / 1.3 / 1.3 / 1.2 s | 1.0 / 1.0 / 1.1* s | — |
-| 7X40QM2N7HKV | 19 / 30 / 46 / last (48) | 16.8 / 27.1 / 50.9 / 52.1 s | 1.5 / 1.3 / 1.1 / 1.4 s | 1.0 / 0.9 / 1.1 s | — |
+| N5WQALPVD6BR | 19 / 30 / 46 / last (48) | 20.1 / 28.4 / 46.7 / 49.0 s | 1.5 / 1.3 / 1.3 / 1.2 s | 1.0 / 1.0 / 1.1* s | 0.9 / 0.9 / 0.9 / 1.0 s |
+| 7X40QM2N7HKV | 19 / 30 / 46 / last (48) | 16.8 / 27.1 / 50.9 / 52.1 s | 1.5 / 1.3 / 1.1 / 1.4 s | 1.0 / 0.9 / 1.1 s | 1.0 / 0.9 / 0.8 / 1.0 s |
 | ER0ZY92QYFGU | 19 / 30 / 46 / last (48) | 39.7 / 64.8 / 102.5 / 106.8 s | 1.7 / 2.1 / 1.4 / 1.6 s | 1.1 / 1.0 / 1.3 s | — |
 | LHDBKP9JATAT | 19 / 30 / 46 / last (48) | 30.3 / 47.2 / 73.5 / 77.4 s | 1.7 / 1.3 / 1.3 / 1.3 s | 1.2 / 0.9 / 1.1 s | — |
 | L865GRZWSP5A | 19 / 30 / 46 / last (52) | 18.6 / 25.0 / 42.5 / 45.9 s | 2.1 / 1.2 / 1.3 / 1.4 s | 1.3 / 0.9 / 1.4 s | — |
 | 0VSKKWZQY9D2 (first of each launch) | 19 / 30 / 46 / last (48) | 29.7 / 41.8 / 59.8 / 64.0 s | 6.5 / 5.5 / 6.3 / 5.8 s | 5.4 / 4.7 / 4.9 s | — |
-| **Median** (0VSK left out) | | **46.3 s** (max 106.8) | **1.35 s** (max 2.1) | **1.1 s** (max 1.4) | — |
+| **Median** (0VSK left out) | | **46.3 s** (max 106.8) | **1.35 s** (max 2.1) | **1.1 s** (max 1.4) | **0.9 s** (max 1) |
 <!-- /generated: SEEK_TABLE -->
 
 - The first replay of a launch pays the game's asset warm-up, about 4.5 s: 0VSKKWZQY9D2 was first in every check, so
@@ -133,6 +133,24 @@ simulator is `-SimSeek FLOOR` (the engine's save). Every replay played to the ta
   7X40QM2N7HKV floor 46: 87.9 → 50.9 s) and so is warm (2.6 → 1.2–1.5 s), from 0.9.117's faster loads (asset preloads
   skipped, a check's switches during the fast-forward; UNDO-VIA-SIMULATOR.md §8.38). The new world's checkpoint seek is
   to beat the warm column from a cold start.
+- **New: checkpoint (cold)**, 2026-12-11: the new Playback 0.1.0 (`playback/`, design 11.3 step 3), game v0.114.0,
+  headless and muted, env `cn-mm-seek` (`-World cairn`), `measures.ps1 -Measure newseek`. Each seek is a launch of its
+  own: the game starts, settles 6 s at its main menu (the game's own common-asset preload runs about 3 s after the menu
+  shows), then opens the tape, takes the floor's room checkpoint, loads its save as the game's Continue does, and stops
+  the clock when the room is ready for its first decision (in a fight: the player's turn). So it pays what a player's
+  first seek after starting the game pays (the run's character, act and room assets, the reader's and loader's first
+  run), which the old warm column's rows (except 0VSK) did not. Of 0.84–1.01 s: open and index the tape 33–40 ms,
+  read the save 120–135 ms, set up 14–21 ms, the game's `LoadRun` 0.65–0.77 s, room ready 9–86 ms. All 8 landed
+  clean (floor, deck, relics and max HP as the checkpoint's save).
+- The tapes are the new Recorder's own (its route-A re-records of N5WQALPVD6BR and 7X40QM2N7HKV, "Tapes recorded by
+  the new Recorder" above), copied into `tapes\playback\`. Before they existed the same measure ran on tapes that
+  `src\Cairn.Tape.Check size` built from the old tapes and their kept room-entry saves: 0.9–1.1 s, median 1.0 s.
+- Every room of both tapes, seeked one after another in one launch (`--cairn-check-seek=all`, 96 seeks per tape kind:
+  50 fights, 15 events, 17 rest sites, 8 shops, 6 treasure rooms), landed clean, 0.53–0.86 s each (median 0.61 s).
+  Nine noted an HP different from the save: the game's own heals on entering the room (an act's first room heals to
+  full, a shop adds 15), which is why HP and gold are only noted.
+- Without the settle, the first seek of a launch shared the machine with the game's preload and took 3.4–4.1 s (the
+  first run of this measure).
 
 ## Replay coverage
 

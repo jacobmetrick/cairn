@@ -36,7 +36,14 @@ Each new column reads `—` until its file exists in `docs/measures/` (tab-separ
 | `new-replay.tsv` | `sha256` (the inventory's, of the old tape the `.cairn` was re-recorded from), `result` (`clean …`, `taken-over …` or anything else) | "New: replayed clean" per build |
 | `new-back.tsv` | `case` (an old case name from `old-back.tsv`, for the same path), `n`, `median_ms`, `p90_ms`, `max_ms` | "New" per Back path (engine rows stay `n/a`) |
 
-Whoever lands the new Playback's seek, replay or Back measurement writes its file (a parser beside the old ones, run
+`new-seek.tsv` is made by `measures.ps1 -Measure newseek [-NewTapes DIR] [-NewMods DIR]`: it builds the new Playback
+from this checkout (`playback\build.ps1` against sts2-envs `builds\v0.114.0`, unless `-NewMods` names a build), then
+`run-new-seek.ps1` seeks every `.cairn` in `-NewTapes` (default `tapes\playback`, made as `playback/CLAUDE.md` says) to
+floors 19, 30, 46 and the last room in a `-World cairn` env (`cn-mm-seek`), **one launch per seek** (each from a cold
+start: the game launched, a 6 s settle at its main menu, then the seek), and `parse_new_seek.py` reads the check's `seek-*.tsv` files into
+`docs/measures/new-seek.tsv`. A seek that is not clean is left out and fails the command.
+
+Whoever lands the new Playback's replay or Back measurement writes its file (a parser beside the old ones, run
 from `measures.ps1`) and reruns the command; a change that makes a measure worse says so in its commit message
 (`CLAUDE.md`, "Migration measures").
 

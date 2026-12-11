@@ -1,0 +1,155 @@
+#nullable disable
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Cairn.Tape;
+
+namespace CairnPlayback.Core
+{
+    /// <summary>
+    /// A `.cairn` tape opened for playback: the whole file (and its `.tail` sidecar, when one is beside it) read through
+    /// the one reader (`src/Cairn.Tape`), with its index: the stored one on a closed tape, the built one on a tape in
+    /// progress. No game types here, so <c>tools/Playback.Check</c> tests it outside the game.
+    /// </summary>
+    public sealed class PlaybackTape
+    {
+        public string Path { get; private set; }
+        public Tape Tape { get; private set; }
+        /// <summary>Milliseconds to read the file, decode its body and build or load the index.</summary>
+        public double OpenMs { get; private set; }
+
+        public TapeIndex Index => Tape.Index;
+        public string Seed => Tape.Header.GetText(1) ?? "";
+        public string GameVersion => Tape.Header.GetText(2) ?? "";
+        public bool Multiplayer => Tape.Header.Get(Key.HeaderMultiplayer) is CborValue m && m.IsTrue;
+
+        /// <summary>Reads <paramref name="path"/> (a copy: Playback never opens the user's tape itself). Throws
+        /// <see cref="TapeFormatException"/> for a file the reader cannot read at all; damage after the header is in
+        /// <see cref="Tape"/>'s problems.</summary>
+        public static PlaybackTape Open(string path)
+        {
+            var sw = Stopwatch.StartNew();
+            byte[] file = File.ReadAllBytes(path);
+            string tailPath = path + ".tail";
+            byte[] tail = File.Exists(tailPath) ? File.ReadAllBytes(tailPath) : null;
+            var tape = TapeReader.Read(file, tail);
+            return new PlaybackTape { Path = path, Tape = tape, OpenMs = sw.Elapsed.TotalMilliseconds };
+        }
+
+        public static PlaybackTape FromTape(Tape tape, string path = "") => new PlaybackTape { Path = path, Tape = tape };
+
+        /// <summary>The checkpoints a seek to a room can start from: room entries (point 1), and recording starts or
+        /// resumes (point 0), which also stand at a room's start. Superseded ones are already out of the index.</summary>
+        public IEnumerable<CheckpointEntry> RoomCheckpoints => Index.Checkpoints.Where(c => c.Point == 0 || c.Point == 1);
+
+        /// <summary>Room entries (Boundary room enter) whose checkpoint is a room checkpoint of the index.</summary>
+        private IEnumerable<(RoomEntry Room, CheckpointEntry Checkpoint)> RoomsWithCheckpoints =>
+            Index.Rooms.Where(r => r.Floor > 0)
+                .Select(r => (r, RoomCheckpoints.FirstOrDefault(c => c.Record == r.Checkpoint)))
+                .Where(x => x.Item2 != null);
+
+        /// <summary>The floors a seek can land on, in tape order, each once: the room entries' floors, or on a tape
+        /// without room entries, the checkpoints' own.</summary>
+        public IReadOnlyList<int> Floors
+        {
+            get
+            {
+                var rooms = RoomsWithCheckpoints.Select(x => (int)x.Room.Floor).Distinct().ToList();
+                return rooms.Count > 0 ? rooms : RoomCheckpoints.Select(c => (int)c.Floor).Where(f => f > 0).Distinct().ToList();
+            }
+        }
+
+        public int LastFloor => Floors.Count > 0 ? Floors.Max() : 0;
+
+        /// <summary>
+        /// The checkpoint a seek to <paramref name="floor"/> loads: the one the floor's first room entry names (Boundary
+        /// key 41, or the last checkpoint before it), which is the save that loads onto that room. The floor written in
+        /// a map move's checkpoint (key 2) is not used when the tape has room entries: recorders have written there the floor
+        /// being left as well as the one being entered. On a tape without room entries: a checkpoint whose own floor
+        /// is <paramref name="floor"/> (room entry first). Null when the tape has neither.
+        /// </summary>
+        public CheckpointEntry FindRoom(int floor) =>
+            RoomsWithCheckpoints.Where(x => x.Room.Floor == floor).Select(x => x.Checkpoint).FirstOrDefault()
+            ?? (RoomsWithCheckpoints.Any() ? null
+                : RoomCheckpoints.FirstOrDefault(c => c.Floor == floor && c.Point == 1) ?? RoomCheckpoints.FirstOrDefault(c => c.Floor == floor));
+
+        /// <summary>The checkpoint record <paramref name="entry"/> names, decoded.</summary>
+        public Checkpoint Load(CheckpointEntry entry)
+        {
+            var record = Tape.Records.FirstOrDefault(r => r.Number == entry.Record)
+                ?? throw new InvalidDataException($"the index names record #{entry.Record}, which the tape does not hold");
+            if (record.Kind != Kind.Checkpoint) throw new InvalidDataException($"record #{entry.Record} is not a checkpoint (kind {record.Kind})");
+            return Checkpoint.From(record.Number, record.Value);
+        }
+    }
+
+    /// <summary>A Checkpoint record (kind 20, format/registry.md 3.9) as Playback uses it.</summary>
+    public sealed class Checkpoint
+    {
+        public long Record;
+        public long Point;
+        public long Floor;
+        /// <summary>The game's save, `SaveManager.ToJson` of `SerializableRun` (encoding 0).</summary>
+        public string SaveJson;
+        /// <summary>Key 8, when present.</summary>
+        public long? SaveSchemaVersion;
+        /// <summary>Key 5's counters, each null when the recorder left it out (flag 4 off, or a field it could not read).</summary>
+        public uint? NextActionId, NextHookId;
+        /// <summary>Key 5's per-player counters: net ID → (next choice ID, next reward set ID).</summary>
+        public Dictionary<ulong, (uint Choice, uint RewardSet)> PerPlayer = new Dictionary<ulong, (uint, uint)>();
+
+        public static Checkpoint From(long number, CborValue v)
+        {
+            if (v == null || !v.IsMap) throw new InvalidDataException($"checkpoint #{number} is not a map");
+            ulong encoding = v.GetUInt(3) ?? 0;
+            if (encoding != 0) throw new NotSupportedException($"checkpoint #{number} has save encoding {encoding}; this Playback reads 0 (the game's JSON)");
+            var save = v.Get(4);
+            if (save == null || save.Type != CborType.Bytes) throw new InvalidDataException($"checkpoint #{number} holds no save (key 4)");
+            var c = new Checkpoint
+            {
+                Record = number,
+                Point = v.GetInt(1) ?? 0,
+                Floor = v.GetInt(2) ?? 0,
+                SaveJson = Encoding.UTF8.GetString(save.Bytes),
+                SaveSchemaVersion = v.GetInt(8),
+            };
+            if (v.Get(5) is CborValue counters && counters.IsMap)
+            {
+                c.NextActionId = U32(counters.GetUInt(1));
+                c.NextHookId = U32(counters.GetUInt(2));
+                if (counters.Get(3) is CborValue players && players.IsMap)
+                    foreach (var p in players.Pairs)
+                        if (p.Key.IsUInt && p.Value.IsArray && p.Value.Items.Count >= 2 && p.Value.Items[0].IsUInt && p.Value.Items[1].IsUInt)
+                            c.PerPlayer[p.Key.U] = ((uint)p.Value.Items[0].U, (uint)p.Value.Items[1].U);
+            }
+            return c;
+        }
+
+        private static uint? U32(ulong? v) => v is ulong u && u <= uint.MaxValue ? (uint)u : (uint?)null;
+    }
+
+    /// <summary>What a check seeks to (<c>--cairn-check-seek=</c>): floors, <c>last</c>, or <c>all</c> (every room
+    /// checkpoint), comma-separated.</summary>
+    public static class SeekTargets
+    {
+        public const string All = "all";
+
+        /// <summary>The floors <paramref name="spec"/> names on <paramref name="tape"/>, in order; a floor the tape
+        /// does not reach stays in the list (the seek then reports it).</summary>
+        public static List<int> Resolve(string spec, PlaybackTape tape)
+        {
+            var floors = new List<int>();
+            foreach (string part in (spec ?? All).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (part.Equals(All, StringComparison.OrdinalIgnoreCase)) floors.AddRange(tape.Floors);
+                else if (part.Equals("last", StringComparison.OrdinalIgnoreCase)) { if (tape.LastFloor > 0) floors.Add(tape.LastFloor); }
+                else if (int.TryParse(part, out int f) && f > 0) floors.Add(f);
+                else throw new FormatException($"'{part}' is not a floor, 'last' or 'all'");
+            }
+            return floors;
+        }
+    }
+}
