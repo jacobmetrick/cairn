@@ -111,8 +111,12 @@ internal static class Seek
         var problems = new List<string>();
         if (state.TotalFloor != floor && byRecord == null) problems.Add($"the run is on floor {state.TotalFloor}");
         if (byRecord != null) r.Floor = floor = state.TotalFloor;
-        var (mismatches, notes) = expected.Compare(CheckpointLoad.LiveFacts(state));
+        // The run as set up from the save must match it; what the room's entry then changed is noted, not a mismatch
+        // (room-entered hooks run inside the room's Enter: Lord's Parasol buys a shop's whole stock, 9LJM56441HVB floor 46).
+        var (mismatches, notes) = expected.Compare(t.BeforeRoom ?? CheckpointLoad.LiveFacts(state));
         problems.AddRange(mismatches);
+        if (t.BeforeRoom != null)
+            notes.AddRange(expected.Compare(CheckpointLoad.LiveFacts(state)).Mismatches.Select(m => $"after the room's entry: {m}"));
         r.Result = problems.Count == 0 ? "clean" : $"{problems.Count}-divergences";
         r.Detail = (problems.Count == 0 ? $"seek to floor {floor} ({r.Room}) from checkpoint #{cp.Record} in {r.Seconds:0.00} s"
                 : $"seek to floor {floor} from checkpoint #{cp.Record} landed on a different run state: {string.Join("; ", problems)}")

@@ -49,6 +49,13 @@ foreach ($t in $tapes) {
         ForEach-Object { $f = $_ -split "`t"; "$($f[0]) $($f[1])" + $(if ($f.Count -gt 4 -and $f[4]) { " ($($f[4]))" } else { '' }) })
     $old = if ($lines) { $lines -join '; ' } else { 'no result' }
     $newC = @(Get-Cairns | Where-Object { $beforeC -notcontains $_.FullName } | Sort-Object Name)
+    # A stall relaunch replays the tape again from the start: the first launch's tapes are cut short. The check writes
+    # one line per seat it replayed, so the last that many tapes (names carry the start time) are the finished run's
+    # (UKZK8EKNGQ67_joiner_inprogress, 2026-12-11: three tapes for two seats, the first one cut at floor 8).
+    if ($lines.Count -gt 0 -and $newC.Count -gt $lines.Count) {
+        Write-Host "  $($newC.Count) tapes for $($lines.Count) seat replay(s): a relaunch; keeping the last $($lines.Count)"
+        $newC = @($newC | Select-Object -Last $lines.Count)
+    }
     if (-not $newC) { $out.Add("$($t.sha256)`t$($t.file)`t$Group`t`t1`t`t$old") }
     $i = 0
     foreach ($c in $newC) {
