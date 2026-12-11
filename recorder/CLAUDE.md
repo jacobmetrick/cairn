@@ -79,4 +79,7 @@ this Recorder records it. `sts2env.ps1` writes this Recorder's `config.json` (wi
    tapes\<dir>\*.cairn` (clean, sizes, record counts per kind, the q5 size before the repack).
 
 Done on 2026-12-11 with four route-A tapes (`../docs/MIGRATION-MEASURES.md`, "Tapes recorded by the new Recorder").
-Resume, rollback and gap are unit-tested only: a headless run cannot save and quit (a played run is needed).
+Resume, rollback, gap and a new mid-run tape were played by hand on 2026-12-11 (sts2-envs env `cn-played-resume`,
+`PLAYED-RUNS.md` row 25; a headless run cannot save and quit). To repeat them: a **rollback** is the run's older
+`current_run.save` put back while the game is closed; a **new mid-run tape** is the run's tape moved out of
+`mod_data\CairnRecorder\tapes` before a Continue; a **gap** is that tape put back after a stretch played without it.
