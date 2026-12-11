@@ -30,25 +30,28 @@ Measured 2026-12-11 (design 12.2), game **v0.114.0** unless a row says otherwise
 
 The old tapes as kept (`.spgn`). "Lean" is a tape recorded the way a player's game records it; "with dumps" is a repro
 tape that adds the full combat state to its checksum records (the old envs' default without `-Lean`). The new
-columns are the design's estimates until the new Recorder writes real tapes.
+columns are real tapes of the new Recorder where one exists (below: "Tapes recorded by the new Recorder"), else the
+design's estimates.
 
 | Scenario | Old `.spgn` lean | Old `.spgn` with dumps | New `.cairn` q5 | New `.cairn` q11 repacked |
 |---|---:|---:|---:|---:|
-| N5WQALPVD6BR (Sealed Deck, 48 floors) | 146 KB | 5,594 KB | (estimate 57 KB) | (estimate 50 KB) |
-| 7X40QM2N7HKV (48 floors) | 161 KB | 7,192 KB | (estimate 58 KB) | (estimate 51 KB) |
-| 0VSKKWZQY9D2 (Sealed Deck, 48 floors) | 163 KB | — | — | — |
+| N5WQALPVD6BR (Sealed Deck, 48 floors) | 146 KB | 5,594 KB | 66.6 KB | 60.3 KB |
+| 7X40QM2N7HKV (48 floors) | 161 KB | 7,192 KB | 64.6 KB | 60.9 KB |
+| 0VSKKWZQY9D2 (Sealed Deck, 48 floors) | 163 KB | — | 68.2 KB | 59.9 KB |
 | ER0ZY92QYFGU (Sealed Deck, 48 floors) | 245 KB | — | — | — |
 | LHDBKP9JATAT (Sealed Deck, 48 floors) | 211 KB | — | — | — |
 | L865GRZWSP5A (played, console, 52 floors) | — | 2,360 KB | — | — |
 
-Estimates: lean records plus 48 room-entry saves, Brotli chunked per room (design section 7.2); not yet a real tape.
+The design's estimates were 57 and 58 KB (q5), 50 and 51 KB (q11): lean records plus 48 room-entry saves, Brotli chunked
+per room (design section 7.2). The real tapes are about 18% larger: they hold every checkpoint the game saves (75–81
+per run: room entries, fight ends, event ends, not 48), counters, and the new record kinds.
 
 ### Through `Cairn.Tape`'s writer (2026-12-11)
 
 The same data written by the real writer (`src/Cairn.Tape`, format 0.1): the lean tape's records without anchors, the
 48 kept room-entry saves as Checkpoints, a cut before each, the net ID table in the (compressed) header, the tail
 sidecar on; closed, then repacked. Still not a recorder's tape (no fight-end checkpoints, raw inputs or new record
-kinds), so the new column above stays an estimate until the new Recorder writes one.
+kinds); the new Recorder's own tapes are in the next subsection.
 `Cairn.Tape.Check size` (`src/CLAUDE.md`), on copies.
 
 | Scenario | Old `.spgn` lean | `.cairn` q5 live | `.cairn` q11 repacked | Repack time | Full read |
@@ -58,6 +61,25 @@ kinds), so the new column above stays an estimate until the new Recorder writes 
 
 The header's net ID table (38 KB as text) is why format 0.1 Brotli-compresses a header over 1 KB: uncompressed, both
 tapes were 82 KB live and 77–78 KB repacked.
+
+### Tapes recorded by the new Recorder (2026-12-11)
+
+Cairn Recorder 1.0.0 (`recorder/`) recording the old Cairn Playback 0.9.115's replays of route-A tapes in a `dual`
+env (sts2-envs `cairnrec-dual3`, v0.114.0, lean: no dumps; BaseLib loaded, as in every env). Every replay was clean,
+every `.cairn` reads clean (`Cairn.Tape.Check check`), and the meaning-level record counts (Action, Choice, Boundary,
+Checksum, RewardClaim, ShopBuy, RestOption) equal the old tapes'. q5 is the file as written live (one session, one
+segment; for N5WQ the file before its repack); q11 the repacked file. KB = 1,024 bytes.
+
+| Scenario | Old `.spgn` lean | `.cairn` q5 live | `.cairn` q11 repacked | Records | Checkpoints (counters) | Raw saves |
+|---|---:|---:|---:|---:|---:|---:|
+| N5WQALPVD6BR (victory, 48 floors) | 145.7 KB | 66.6 KB | 60.3 KB | 1,819 | 79 (79) | 6.5 MB |
+| 7X40QM2N7HKV (victory, 48 floors) | 161.2 KB | 64.6 KB | 60.9 KB | 2,142 | 75 (75) | 6.3 MB |
+| 0VSKKWZQY9D2 (victory, 48 floors) | 163.2 KB | 68.2 KB | 59.9 KB | 2,209 | 81 (81) | 6.8 MB |
+| 5GA605Z88E8V (defeat, floor 2) | 42.0 KB | 21.2 KB | 20.1 KB | 77 | 4 (4) | 0.2 MB |
+
+A 48-floor run is 60–61 KB repacked, 37–41% of its old lean tape, with every save the game made (over 6 MB of JSON)
+inside. Against the `Cairn.Tape` writer measure above (48 room-entry saves only): +9–10 KB, from the fight-end and
+event-end checkpoints and the new kinds (ChoiceReserved, RewardSetBegun).
 
 ### Old tapes over the whole inventory
 
