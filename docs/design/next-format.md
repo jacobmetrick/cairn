@@ -573,4 +573,14 @@ version, `sts2-envs` as the env repository, Back time as a fourth measure. Also 
 - **The first two pieces run at once, in separate sessions**: the format spec and `Cairn.Tape` (11.3 step 1), and the
   scenario inventory with the old-world baselines (12.2). A new parent session for the new work starts them.
 
+Settled 2026-12-11:
+
+- **The v0.111.0 / v0.113.1 scenarios (route C, 89 tapes): old-world coverage only for now**, with their combat-loader
+  cases re-played on v0.114.0 (`docs/SCENARIO-INVENTORY.md`). The new world's gate (12.1) counts v0.114.0 and later.
+
+Later (wanted, not a first priority):
+
+- **The new mods on the old builds (v0.111.0, v0.113.1)**, as the old mods did with `GameVersions.props`. It would
+  bring the 89 route-C scenarios and nearly all of the Spirebird corpus into the new world's gate.
+
 Nothing is open for the user at the moment.

@@ -58,7 +58,7 @@ listed. Each distinct tape falls in one route:
 |---|---|---:|
 | **A** | Dual-run re-record on v0.114.0 (old Playback clean) | 69 |
 | **B** | v0.114.0, old Playback not clean: play again or script, and list | 10 |
-| **C** | v0.111.0 / v0.113.1, old Playback clean on its own build: needs that build in the new world (decision below) | 89 |
+| **C** | v0.111.0 / v0.113.1, old Playback clean on its own build: old-world coverage only for now; its loader cases re-played on v0.114.0 (decided below) | 89 |
 | **D** | v0.111.0 / v0.113.1, old Playback not clean: list | 15 |
 | **J** | Spire Codex journal of a run that also has a tape | 41 |
 | | **All distinct tapes** | **224** |
@@ -135,7 +135,13 @@ Characters on v0.114.0 (scenarios with that character in the party): SILENT 29, 
 | D | `ZS9AUA98C73V_20261031T050304Z_victory.spgn` | v0.111.0 | refused - | This game has no modifier MODIFIER.NEOW_STARTER_CHOICE. Modded modifiers need their mod loaded at the recorded version. |
 | D | `1AXWQUHUDX2Z_20261118T040816Z_abandoned.spgn` | v0.113.1 | 3-divergences 20/22 | record #70 (step 20) RoomExit floor 2: 2 relics, recorded 3 |
 
-## Decision for the user: the v0.111.0 and v0.113.1 scenarios (route C)
+## Decided: the v0.111.0 and v0.113.1 scenarios (route C)
+
+**The user, 2026-12-11: option 1 with 3 for the loader cases, for now.** The 89 stay old-world coverage only; the
+combat-loader cases (The Hunt, Shuriken, Charge, Armaments, Phantom Blades) are re-played on v0.114.0. Supporting the
+old builds in the new mods (option 2) is wanted later, not as a first priority (design section 13, "Later").
+
+The choice as it was put:
 
 89 scenarios (57 on v0.111.0, 32 on v0.113.1) replay clean in the old world, but only on their own game build. The
 new world targets v0.114.0 first (decided 2026-12-10), so a dual-run re-record of them needs the new Recorder (and the
