@@ -395,7 +395,7 @@ def cause(text, f, seek_only=False):
         return 'mod-screen'
     if 'co-op' in x:
         return 'co-op'
-    # Co-op seats replay (Playback 0.4.0) and resumes reset as a reload does (Playback 0.5.0, Recorder 1.2.0's Session
+    # Co-op seats replay (Playback 0.4.0) and resumes reset as a reload does (Playback 0.6.0, Recorder 1.3.0's Session
     # in place): neither is blamed by default; a co-op tape's other unported features come first, co-op itself last.
     if 'session' in x or 'gap' in x and 'checkpoint #' in x:
         return 'resume'

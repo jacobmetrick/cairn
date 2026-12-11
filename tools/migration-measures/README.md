@@ -80,7 +80,7 @@ marker. The gap list counts those as having a resume (a Spire Codex journal's sa
 session count). `-Only`
 re-records some tapes and keeps the rest of the map. `-Prefix` names the dual envs (default `cn-rra`), `-ReplayPrefix`
 the new Playback's replay envs (`cn-PREFIX-replay...`, default `mm`) and `-Out` the tapes' folder, so a session can
-run its own re-record beside another's. With Cairn Recorder 1.2.0 the old Playback's reload at a resume is on the
+run its own re-record beside another's. With Cairn Recorder 1.3.0 the old Playback's reload at a resume is on the
 tape (a Session in place, format spec 5.6), and the new Playback resets there. Rerun the whole command after a
 Recorder or Playback change.
 

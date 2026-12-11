@@ -3,7 +3,7 @@
   "name": "Cairn Recorder",
   "author": "Jacob Metrick",
   "description": "Records every run to a local .cairn tape that Cairn Playback can replay and seek. No stats, no uploads, no network.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "has_pck": false,
   "has_dll": true,
   "min_game_version": "0.114.0",
