@@ -568,7 +568,8 @@ version, `sts2-envs` as the env repository, Back time as a fourth measure. Also 
 - **The previous room's copies (11.5): left out for now**, as recommended; revisit only with measured Back times.
 - **Game version: v0.114.0 first** (every existing tape and the old world's baselines are on it). v0.115.0 follows;
   sts2-envs `docs/V0115-SUPPORT.md` lists what it changes.
-- **The local folder swap** (`cairn-next` ↔ `cairn`): put off for now.
+- **The local folder swap**: put off at first, then done 2026-12-11: this repository is `Development\cairn`, the old
+  world `Development\cairn-old-spgn`.
 - **The first two pieces run at once, in separate sessions**: the format spec and `Cairn.Tape` (11.3 step 1), and the
   scenario inventory with the old-world baselines (12.2). A new parent session for the new work starts them.
 

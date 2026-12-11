@@ -9,8 +9,8 @@ the measures to keep are in [`MIGRATION-MEASURES.md`](MIGRATION-MEASURES.md). Re
 
 | What | Where |
 |---|---|
-| This repository | github.com/jacobmetrick/cairn (public), local `C:\Users\jacob\Development\cairn-next` (the folder names may be swapped with the old checkout later) |
-| The old world | github.com/jacobmetrick/cairn-old-spgn, local `C:\Users\jacob\Development\cairn` (27 worktrees under `.claude\worktrees`). Frozen: changes only to keep the old mods runnable |
+| This repository | github.com/jacobmetrick/cairn (public), local `C:\Users\jacob\Development\cairn` (since the folder swap of 2026-12-11) |
+| The old world | github.com/jacobmetrick/cairn-old-spgn, local `C:\Users\jacob\Development\cairn-old-spgn` (22 worktrees under `.claude\worktrees`, repaired after the swap). Frozen: changes only to keep the old mods runnable |
 | Test environments, game builds, CI | `C:\Users\jacob\Development\sts2-envs` (github.com/jacobmetrick/sts2-envs, branch `master`, its own push rule in its `CLAUDE.md`). Game builds in `builds\` (v0.111.0, v0.113.1, v0.114.0, v0.115.0); `sts2env.ps1` makes and runs envs; solomon CI in `ci\solomon` and `.github\workflows\solomon.yml` (now pointing at cairn-old-spgn) |
 | Tapes | `C:\Users\jacob\Development\cairn-tapes` (`CAIRN_TAPES`): `recorder\` (57 Cairn Recorder tapes), `spirebird\` (70), `history\` (run files), `jsonl\` (Spire Codex journals). sts2-envs: `played-tapes\`, `smoke-tapes\`, `synthetic-tapes\`, `regression\manifest.json`. All the user's data: copy, never commit |
 | Kept game saves (seek study) | env `sts2-envs\envs\gameseek-proto`, `host\AppData\Roaming\SlayTheSpire2\cairn-playback\seek-cache\` |
@@ -81,11 +81,9 @@ keeping is in the places below. "Notes" means a folder under
 ## Decided for the start (the user, 2026-12-10)
 
 1. **Target game v0.114.0 first**; v0.115.0 after.
-2. **The folder swap**: prepared, not yet run. sts2-envs finds the old monorepo under either name (c60aec0), and
-   `sts2-envs\tools\Swap-CairnFolders.ps1` (`-WhatIf` first) renames `cairn` to `cairn-old-spgn` and `cairn-next` to
-   `cairn` and repairs the worktrees. It runs from a terminal outside both folders, after the session that wrote this
-   hand-over is archived. Once it has run, start the new parent in `Development\cairn` and update the docs, both
-   `CLAUDE.md` files, sts2-envs `TESTING.md` and the memory note that still name `cairn-next`.
+2. **The folder swap**: done 2026-12-11 with `sts2-envs\tools\Swap-CairnFolders.ps1`. This repository is now
+   `Development\cairn` and the old world `Development\cairn-old-spgn` (worktrees repaired); sts2-envs finds the old
+   monorepo under either name (c60aec0). The new parent session runs in `Development\cairn`.
 3. **Start two sessions at once**, each in its own worktree of this repository: (a) the `.cairn` format spec,
    registry and vectors with `src/Cairn.Tape` (design 11.3 step 1); (b) the scenario inventory and the old world's
    baselines for the four measures (design 12.1–12.2), working read-only in cairn-old-spgn and sts2-envs and writing

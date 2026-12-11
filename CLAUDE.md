@@ -7,7 +7,7 @@ schema), `src/Cairn.Tape/` (the one reader and writer, compiled as source into e
 the one for the folder you work in.
 
 The old world (the SPGN format and the first Cairn Recorder and Playback) is `jacobmetrick/cairn-old-spgn`, checked out
-at `C:\Users\jacob\Development\cairn`. It is frozen: change it only to keep it runnable for re-recording old scenarios
+at `C:\Users\jacob\Development\cairn-old-spgn`. It is frozen: change it only to keep it runnable for re-recording old scenarios
 into `.cairn` (design section 12.2), and follow its own `CLAUDE.md` there.
 
 ## C# only, Workshop rules
