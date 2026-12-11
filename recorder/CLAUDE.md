@@ -39,6 +39,13 @@ Recorder", as the old one (design section 0). Game v0.114.0. It writes `.cairn` 
   checkpoint it came from as written; found in a played save and quit, 2026-12-11): continue, rollback or gap in that tape (a new
   segment, Session record, point-0 Checkpoint of the loaded save), else a new tape that starts mid-run (header 143).
   Closed or damaged tapes are never resumed.
+- **Session in place** (1.3.0; format spec 5.6, Session key 42 = 3): while recording a replay (`record_unsaved_runs`),
+  a fast-forward of the action, hook or choice IDs to below where they stand (`ActionIdLoweredPatch` and the next two
+  in `Patches.cs`) is the replayer resetting the counters at the replayed tape's resume without a reload (the old
+  Playback's `ResumeReload` in a dual run, the new Playback's own): one Session with key 42 = 3 before the next record.
+  The game calls these fast-forwards only from its multiplayer test scene, and a replayer's load sets them upwards on
+  fresh synchronizers, so nothing else writes one. Before 1.3.0 a dual run's `.cairn` had the counters restart there
+  with no marker, and the new Playback diverged after every resume of a route-A tape.
 - **Meaning-level records**, ported from cairn-old-spgn `recorder/src/CairnRecorder/RecordingSession.cs` (v0.113+
   branches): Action, Aux (hook actions, resumes, cancellations, events, rests, treasure, card selects, rewards, shop,
   Crystal Sphere), Choice, Boundary, Checksum (dumps as bytes), RewardClaim, ShopBuy, RestOption, PlayResolved,
