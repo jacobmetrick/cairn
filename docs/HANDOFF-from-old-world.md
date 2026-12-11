@@ -66,7 +66,7 @@ keeping is in the places below. "Notes" means a folder under
 | Session | State | Where its work is | For the new world |
 |---|---|---|---|
 | Cairn replay parent session | **Open** until the new parent starts | Its ~45 notes: `notes\local_24d66067-c0c5-4b55-93fb-e9b94250b717\` (seek, simulator, co-op, console, mods, played runs, builds per game version) | The history of every old-world decision; read notes by topic as needed |
-| Fix the solomon nightly: grouping, re-record, trigger | **Open**: a solomon run was in progress | sts2-envs `ci\solomon\`, `.github\workflows\solomon.yml`, `TESTING.md` | The CI machinery is reused for the new lane; the old lane becomes the frozen baseline once it runs green |
+| Fix the solomon nightly: grouping, re-record, trigger | **Open**: finished 2026-12-11 (full run 48712105161: replays start, re-record 15/15, sweeps 12/12, 3 replays worse; sts2-envs `TEST-LOG`, d566e7a) | sts2-envs `ci\solomon\`, `.github\workflows\solomon.yml`, `TESTING.md` | The CI machinery is reused for the new lane; the old lane becomes the frozen baseline once it runs green |
 | Testing gaps (test-standard) | Archived | sts2-envs `TESTING.md` "Top gaps (2026-12-10)" (the full list) and `TEST-PLAN.md`; notes `notes\local_a6830436-a782-473b-b3dc-56346b5585a9\` (full regression, re-record gate and round trip, shared judge, Back sweeps, schemas, T0) | The bar the new suite must meet. Gaps for both worlds: co-op Back never tested; no complete T3 run passed yet; co-op mod net messages without a tape |
 | Seek and back session & testing | Archived | cairn-old-spgn `playback/docs/BACK-ROOM-LOADS.md`, `UNDO-VIA-SIMULATOR.md` §8.11–8.40, sweeps in `playback/tools/sweeps/` with baselines; notes `notes\local_7d88d047-2b44-4128-bd34-d3a55ec98b46\` (`handoff-2026-12-11.md`: final sweep state and open items, incl. `engine-moves.tsv` missing from installs and the v0.111 package) | Back's design (11.4) ports this; the sweeps are the Back-time baseline |
 | Reward-screen Back from in-memory copies | Archived | UNDO-VIA-SIMULATOR.md §8.18, 8.21, 8.28, 8.33; notes `notes\local_8077fc8d-edea-41e0-aeba-2fefb909bdaa\` | Room and event copies to port |
@@ -91,5 +91,28 @@ keeping is in the places below. "Notes" means a folder under
    baselines for the four measures (design 12.1–12.2), working read-only in cairn-old-spgn and sts2-envs and writing
    its results to `docs/MIGRATION-MEASURES.md` here. They touch different files and need nothing from each other.
 4. **The previous room's copies** (design 11.5) are left out for now.
+5. **Retire the old world's resources** once its migration work is done (added by the user 2026-12-11): tokens,
+   secrets, workflows, the old CI lane and worktrees, then archive the repository. See "Retiring the old world's
+   resources" below.
 
 The new parent session starts those two sessions; this hand-over is its brief.
+
+## Retiring the old world's resources
+
+The new parent also cleans up what the old world leaves running or holding access, **once the old world's work for
+the migration is done**: the old baselines (design 12.2) are measured and every old scenario is re-recorded with the
+old Playback and the new Recorder. Until then the old lane must keep running, so make the inventory now and retire
+things then. Make the list, show it to the user, and retire each item only on the user's yes. Revoking a token and
+deleting a secret are done by the user on GitHub (Settings pages); the session never handles token values and never
+prints them.
+
+| Resource | Where | What it does | Retire by |
+|---|---|---|---|
+| `SOLOMON_DISPATCH_TOKEN` (fine-grained token: sts2-envs only, Actions read/write) | Actions secret in cairn-old-spgn; the token itself under GitHub > Settings > Developer settings > Fine-grained tokens | cairn-old-spgn's `solomon-dispatch.yml` uses it to start sts2-envs' `solomon.yml` on each push to main | The user revokes the token and deletes the secret. If the new repository needs a dispatch, it gets its **own** new token and secret (sts2-envs `ci/solomon/README.md` setup step 3); never move the old one |
+| cairn-old-spgn's workflows (`solomon-dispatch.yml`, `engine-ci.yml`, `engine-cairn-sim-native.yml`) | cairn-old-spgn > Actions | Run on pushes to the frozen repository | Disable them in the Actions tab (or let archiving the repository stop them) |
+| The old lane of solomon | sts2-envs `.github/workflows/solomon.yml` (cron 09:30 UTC, dispatch), `ci/solomon/cairnci.py`, `regression/manifest.json` | Full regression of cairn-old-spgn's main nightly | Keep one last green run as the frozen baseline, then point the lane at the new repository or turn the old one off (remove its cron and dispatch path). An sts2-envs change: commit and push there per its rules |
+| `cairn-nightly.timer` and its token (a second fine-grained token, sts2-envs only, Actions read/write) | solomon: `cairn-ci`'s user timer, `~/.config/cairn-nightly.env`; `ci/solomon/cairn-nightly.sh` | Starts the nightly at 09:45 UTC because GitHub's cron is unreliable | If the new lane keeps a nightly, keep it and its token; if not, the user disables the timer, deletes the env file and revokes the token |
+| Old-lane caches and inputs on solomon | solomon: podman images, caches, tapes synced by `ci/solomon/sync-inputs.sh` | Inputs for the old regression | The weekly prune removes old images; delete old tapes and caches by hand only after the baseline is frozen and only with the user's yes (tapes are the user's data) |
+| Local worktrees of the old monorepo | `cairn-old-spgn\.claude\worktrees\` (26 at the swap) | Old sessions' checkouts | List them with `git worktree list`; remove only those whose branch is merged into `origin/main` and clean (`git worktree remove`, never `--force` without asking) |
+| The GitHub repository cairn-old-spgn | github.com/jacobmetrick/cairn-old-spgn | The frozen old world | Archive it (read-only, reversible) on the user's yes, after the items above. Don't delete it: old tapes and baselines point at it |
+| Engine fork branches | jacobmetrick/spire-mentor `cairn/*` | The old monorepo's engine subtree work | Leave them; the upstream pull request (tfriedel/spire-mentor#60) is still open |
