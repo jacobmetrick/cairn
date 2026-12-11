@@ -1,0 +1,10 @@
+.claude/worktrees/
+.claude/settings.local.json
+.vs/
+.idea/
+bin/
+obj/
+tapes/
+*.spgn
+*.cairn
+*.cairnstart.json
