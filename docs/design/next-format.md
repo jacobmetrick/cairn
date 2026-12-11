@@ -417,11 +417,59 @@ Rules carried over:
 - **Cover, never leave the run.** A load keeps the old cover-ups (the screen covered during the load and the
   fast-forward, the load skipping the game's asset preloads, the fast-forward run with a check's switches; old
   Playback 0.9.117, UNDO-VIA-SIMULATOR.md §8.38). A Back never returns to the main menu.
-- **Copies stay in-process and per room**, capped as before (`FightCopies.Max` = 80). Keeping the previous room's
-  copies (one room back) would turn the most frequent cross-room Back into a write-back; it is an option to measure,
-  not a decision (memory cost: one room's copies).
+- **Copies stay in-process and per room**, capped as before (`FightCopies.Max` = 80). Whether to also keep the
+  previous room's copies is section 11.5.
 
 The new format adds nothing for Back but the checkpoints. Mid-fight states are never written to the tape.
+
+### 11.5 Keeping the previous room's copies: the trade-off
+
+**What it would be.** Today every room entry drops the room's copies, so the first Back after a room change (to the
+previous room's last decision: usually the decision that left the room, or the last reward taken) is a room load. The
+option keeps one more room's copies alive, so that Back, and a chain of Backs through the previous room, writes a copy
+back instead of loading.
+
+**What it would save.** With checkpoints in the tape, that Back is already the cheap kind of load: the previous room's
+fight-end checkpoint lands on its reward screen, and only the few decisions after it are replayed. The old Playback's
+nearest measure is a room load with no fight to replay, median **0.45 s** headless (BACK-ROOM-LOADS.md, 0.9.117), of
+which about 0.28 s is the save's load. A write-back of the model is about **1 ms** (UNDO-VIA-SIMULATOR.md §8.2), but
+see the next point. So the gain is a few hundred milliseconds and no cover over the screen, on the most common
+cross-room Back.
+
+**What it would cost.**
+
+- **Memory.** One copy is 1.3–3.0 MB of managed objects, growing through a run (1,200 objects at floor 1, 7,900 at
+  floor 48; §8.2). A room's copies are 35–75 MB for an average fight and about 150 MB for the longest measured
+  (77 decisions; §8.7). A second room doubles the peak to about 300 MB late in a run. Copies also keep the old room's
+  objects alive, and garbage collection pressure made checks 3–4× slower when every copy of a run was kept (§8.2);
+  one extra room is far from that, but it is not free.
+- **A room rebuild, which no copy does today.** A copy holds the model only. Every write-back so far rebuilds the
+  screen *on the same room node* (the combat room, the reward screen, the rest site, the shop, the event;
+  `RoomScreens`). After a room change, the previous room's nodes are gone and the map has moved on. Writing back a
+  previous room's copy means making that room's node tree again from the restored model (the room, its screen in the
+  right state, the map position, music and ambience) without the game's load path, which is what builds those nodes
+  today. That is new work with its own fidelity risk (every room kind, mods' screens), and its time is not measured; a
+  combat room's node is the slow part of a load. If the rebuild costs most of the 0.45 s, the option buys little.
+- **Code.** A second store, eviction rules (which room's copies go first under the 80 cap), and the rebuild per room
+  kind.
+
+**Cheaper variants.**
+
+- **Only the previous room's last few copies** (the reward screen's and the leaving decision's): those are the targets
+  of the first Back after a room change. A handful of copies is about 5–15 MB, but it still needs the room rebuild.
+- **Smaller copies:** store only the fields that changed since the previous copy. §8.2 infers this would shrink copies
+  a lot, since most of the graph doesn't change between two decisions; not measured. It would make both the current
+  room's and a previous room's copies cheaper.
+- **Faster room loads** instead: the old Playback's profile (cairn-old-spgn `playback/docs/PROFILE-CHECK.md`) found
+  node and Godot work is 63% of a headless step, and 0.9.117 already cut a load from 0.70 to 0.45 s by skipping asset
+  preloads. Making the load itself faster helps every cross-room Back and every seek, with no memory cost.
+
+**Recommendation.** Not in the first version. Cross-room Backs reload, as the user's rule for Backs into the previous
+floor already expects, using the tape's checkpoints and the old cover-ups. Measure first, on the scenario set (section
+12.1, Back time): how often a person's Back crosses a room, the load's time on the new Playback, and the time of a
+prototype room rebuild for one room kind (a won fight's reward screen, the most common target). Revisit if the
+cross-room Back is both frequent and still noticeably slow. Work on mid-floor reloads first (section 11.4): those break
+the rule that a Back inside a floor is instant, which a cross-room Back does not.
 
 ## 12. Test environment and migration measures
 
@@ -470,4 +518,4 @@ version, `sts2-envs` as the env repository, Back time as a fourth measure. Still
 
 1. The local folder: the new repository is checked out at `C:\Users\jacob\Development\cairn-next` while sessions and
    worktrees still use the old checkout at `...\cairn`; swap the folder names once those are done?
-2. Whether keeping the previous room's copies (11.4) is worth its memory, once Back times are measured.
+2. Whether keeping the previous room's copies (11.5) is worth its cost, once Back times are measured (recommended: not in the first version).

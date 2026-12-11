@@ -13,7 +13,7 @@ and to re-record old test scenarios into `.cairn`.
 
 | Folder | What |
 |---|---|
-| [`docs/`](docs/) | Design and the migration measures (size, seek time, replay coverage and Back time against the old world) |
+| [`docs/`](docs/) | Design, the hand-over from the old world, and the migration measures (size, seek time, replay coverage and Back time against the old world) |
 | [`tools/measure-compression/`](tools/measure-compression/) | The measurements behind the design |
 | `format/`, `src/Cairn.Tape/`, `recorder/`, `playback/` | To come (design section 11) |
 
