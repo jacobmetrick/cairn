@@ -211,7 +211,7 @@ As their sources, without key 1 (anchor):
 | Key | Type | Content | Cap | Source |
 |---|---|---|---|---|
 | 1 | uint | Point: 0 recording start or resume, 1 map move / room entry, 2 fight end, 3 ancient event end. | 5 | design 5.2 |
-| 2 | uint | Total floor. | 5 | design 5.2 |
+| 2 | uint | Total floor: the game's `TotalFloor` when it saves. A room-entry save (point 1, and point 0 when it resumes one) is made before the move, so it carries the floor being left; the room it opens is the next room-enter Boundary (key 41 links them, index key 4). Neow is floor 1 (entry 0, ancient end 1); the act change after a boss has no save. | 5 | design 5.2 |
 | 3 | uint | Save encoding: 0 = `SaveManager.ToJson` of `SerializableRun`, UTF-8. | 5 | design 5.2 |
 | 4 | bytes | The save. | 5 | design 5.2 |
 | 5 | map | *opt* Counters: `{1: next action ID, 2: next hook ID, 3: {net ID: [next choice ID, next reward set ID]}}`. | 4 | design 5.3 |
