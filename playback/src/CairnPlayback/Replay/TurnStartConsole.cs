@@ -103,8 +103,11 @@ internal static class TurnStartConsole
     }
 
     /// <summary>
-    /// True when the tape ends the fight (a CombatEnd boundary) after the command at <paramref name="at"/> and before
-    /// the step where its turn start goes on (<see cref="EndsHold"/>).
+    /// True when the tape ends the fight after the command at <paramref name="at"/> and before the step where its turn
+    /// start goes on (<see cref="EndsHold"/>): a CombatEnd boundary, or (the new Recorder) the fight end's Checkpoint
+    /// (point 2), which the game saves at the win, before the held turn start takes its checksum and before the combat
+    /// screen begins the reward set and ends the fight (188_REGENT_Standard_0, record #199 before checksum #200 and
+    /// CombatEnd #202).
     /// </summary>
     internal static bool EndsFightFirst(IReadOnlyList<ReplayStep> steps, int at)
     {
@@ -113,6 +116,7 @@ internal static class TurnStartConsole
             var s = steps[i];
             if (Ignored(s)) continue;
             if (s.Record is BoundaryRecord { Type: BoundaryType.CombatEnd }) return true;
+            if (s.Record.KindValue == (int)RecordKind.Checkpoint && s.Record.Raw.Int(1) == 2) return true;
             if (EndsHold(s)) return false;
         }
         return false;

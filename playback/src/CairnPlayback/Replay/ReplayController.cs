@@ -633,11 +633,35 @@ internal sealed class ReplayController
         }
         // A mod screen can open while the input was being prepared, so look again right before the action is issued.
         if (!await NoScreenWaitingAsync(step)) return false;
+        SkipSpentActionIds(step, record);
         Log.Line($"#{record.Index} step {step.Number}: {action}");
         Issue(gameAction);
         if (await WaitForObservedActionAsync(step, record.TypeName, 10)) return true;
         Diverge(step, record.TypeName, "the game did not execute it");
         return false;
+    }
+
+    /// <summary>The largest gap of action IDs <see cref="SkipSpentActionIds"/> closes; a larger one is left to the checks.</summary>
+    private const uint MaxSkippedActionIds = 8;
+
+    /// <summary>
+    /// Before an input action is issued with the game idle: when the tape's game action ID (Action key 6) is ahead of the
+    /// game's next one, the recording's game spent the IDs between on actions the tape has no record of, so the replay
+    /// moves its counter on to the recorded ID (only forward, at most <see cref="MaxSkippedActionIds"/>). A route-A
+    /// re-record shows it: the old Playback skipped the IDs its source tape's game gave to actions it cancelled
+    /// (`action_cancelled`), the new Recorder saw only the jump (L865GRZWSP5A: 77 and 78 before the discard #286, then
+    /// every state checksum of the next fight differed). The old Playback's cancelled-ID skipping, from the recorded IDs
+    /// alone; the next checkpoint's counters (key 5) say the same.
+    /// </summary>
+    private void SkipSpentActionIds(ReplayStep step, ActionRecord record)
+    {
+        if (record.GameActionId is not { } recorded || recorded <= 0 || recorded > uint.MaxValue) return;
+        var queues = RunManager.Instance.ActionQueueSet;
+        uint next = queues.NextActionId;
+        if ((uint)recorded <= next || (uint)recorded - next > MaxSkippedActionIds) return;
+        if (RunManager.Instance.ActionExecutor.IsRunning || GameQueues.QueuedActions().Any()) return;
+        queues.FastForwardNextActionId((uint)recorded);
+        Log.Line($"#{record.Index} step {step.Number}: action IDs {next}..{recorded - 1} skipped: the recording's game spent them on actions the tape has no record of");
     }
 
     internal static bool PlayerCanAct() => PlayerCanAct(ignoreEndedTurn: false);
