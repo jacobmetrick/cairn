@@ -33,7 +33,7 @@ Each new column reads `—` until its file exists in `docs/measures/` (tab-separ
 | File | Columns | Fills |
 |---|---|---|
 | `new-seek.tsv` | `tape` (seed first), `floor` (19, 30, 46 or `last`), `seconds` | "New: checkpoint (cold)" per scenario and its median |
-| `new-replay.tsv` | `sha256` (the inventory's, of the old tape the `.cairn` was re-recorded from), `result` (`clean …`, `taken-over …` or anything else) | "New: replayed clean" per build |
+| `new-replay.tsv` | `sha256` (the inventory's, of the old tape the `.cairn` was re-recorded from), `result` (`clean …`, `taken-over …` or anything else); also `tape`, `checksums`, `from_19`, `from_30`, `from_46` (replays from seeks) | "New: replayed clean" per build |
 | `new-back.tsv` | `case` (an old case name from `old-back.tsv`, for the same path), `n`, `median_ms`, `p90_ms`, `max_ms` | "New" per Back path (engine rows stay `n/a`) |
 
 `new-seek.tsv` is made by `measures.ps1 -Measure newseek [-NewTapes DIR] [-NewMods DIR]`: it builds the new Playback
@@ -43,7 +43,12 @@ floors 19, 30, 46 and the last room in a `-World cairn` env (`cn-mm-seek`), **on
 start: the game launched, a 6 s settle at its main menu, then the seek), and `parse_new_seek.py` reads the check's `seek-*.tsv` files into
 `docs/measures/new-seek.tsv`. A seek that is not clean is left out and fails the command.
 
-Whoever lands the new Playback's replay or Back measurement writes its file (a parser beside the old ones, run
+`new-replay.tsv` is made by `measures.ps1 -Measure newreplay [-NewTapes DIR] [-NewMods DIR]`: the same build, then
+`run-new-replay.ps1` in env `cn-mm-replay` (two launches: every tape replayed from its start, then each from seeks at
+floors 19, 30 and 46), and `parse_new_replay.py` maps each tape to its inventory row by seed (route A) and fails the
+command when a replay is not clean.
+
+Whoever lands the new Playback's Back measurement writes its file (a parser beside the old ones, run
 from `measures.ps1`) and reruns the command; a change that makes a measure worse says so in its commit message
 (`CLAUDE.md`, "Migration measures").
 

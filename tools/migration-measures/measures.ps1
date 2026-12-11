@@ -21,7 +21,7 @@ Python runs through uv (uv run --no-project python -I), as in sts2-envs.
 #>
 param(
     [switch]$Check,
-    [ValidateSet('seek', 'back', 'extra', 'newseek')][string[]]$Measure = @(),
+    [ValidateSet('seek', 'back', 'extra', 'newseek', 'newreplay')][string[]]$Measure = @(),
     [string]$OldMods,
     [switch]$Inventory,
     [string]$Tapes,
@@ -30,7 +30,7 @@ param(
     [string]$Manifest,
     [string]$Sts2Envs,
     [string]$Prefix = 'mm',
-    # -Measure newseek: the .cairn tapes to seek in (default tapes\playback) and a folder with the new CairnPlayback
+    # -Measure newseek, newreplay: the .cairn tapes to seek in or replay (default tapes\playback) and a folder with the new CairnPlayback
     # build (default: built from this checkout by playback\build.ps1 against sts2-envs builds\v0.114.0).
     [string]$NewTapes,
     [string]$NewMods
@@ -57,18 +57,26 @@ if ($Measure) {
     if ($Check) { throw '-Check regenerates nothing; run -Measure without it.' }
     $envs = Join-Path $Sts2Envs 'envs'
 }
-if ('newseek' -in $Measure) {
-    # The new world: the new Playback's checkpoint seek in a -World cairn env (run-new-seek.ps1).
+if ($Measure | Where-Object { $_ -like 'new*' }) {
+    # The new world's Playback, built from this checkout unless -NewMods names a build.
     if (-not $NewTapes) { $NewTapes = Join-Path $Tapes 'playback' }
     if (-not $NewMods) {
         $NewMods = Join-Path ([IO.Path]::GetTempPath()) "cairn-newseek-mods-$PID"
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'playback\build.ps1') -GamePath (Join-Path $Sts2Envs 'builds\v0.114.0') -OutDir $NewMods
         if ($LASTEXITCODE) { throw 'playback\build.ps1 failed' }
     }
+}
+if ('newseek' -in $Measure) {
+    # The new Playback's checkpoint seek in a -World cairn env (run-new-seek.ps1).
     & (Join-Path $here 'run-new-seek.ps1') -Mods $NewMods -Tapes $NewTapes -Sts2Envs $Sts2Envs -Name "cn-$Prefix-seek"
     Invoke-Py (Join-Path $here 'parse_new_seek.py') (Join-Path $envs "cn-$Prefix-seek") (Join-Path $data 'new-seek.tsv')
 }
-if ($Measure | Where-Object { $_ -ne 'newseek' }) {
+if ('newreplay' -in $Measure) {
+    # The new Playback's replays, from the start and from seeks at floors 19, 30 and 46 (run-new-replay.ps1).
+    & (Join-Path $here 'run-new-replay.ps1') -Mods $NewMods -Tapes $NewTapes -Sts2Envs $Sts2Envs -Name "cn-$Prefix-replay"
+    Invoke-Py (Join-Path $here 'parse_new_replay.py') (Join-Path $envs "cn-$Prefix-replay") (Join-Path $docs 'scenario-inventory.tsv') (Join-Path $data 'new-replay.tsv')
+}
+if ($Measure | Where-Object { $_ -notlike 'new*' }) {
     if (-not $OldMods -or -not (Test-Path $OldMods)) { throw '-Measure seek, back or extra needs -OldMods: a folder of the old mods built from cairn-old-spgn (README.md).' }
     if ('seek' -in $Measure) {
         & (Join-Path $here 'run-seek.ps1') -OldMods $OldMods -Tapes $Tapes -Sts2Envs $Sts2Envs -Name "$Prefix-seek"

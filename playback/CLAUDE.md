@@ -1,16 +1,27 @@
 # playback/: Cairn Playback for `.cairn` tapes
 
 The new Playback (design `../docs/design/next-format.md` 11.1 and 11.3 step 3). Mod ID `CairnPlayback`, as the old one
-(one env never holds both). **Built so far: open a tape, its index, seek to any room by loading its checkpoint save.**
-Replaying the records after the seek (meaning-level records with checks) is the next step; then raw inputs, step back,
-co-op, mods, console, the overlay and tape browser (design 11.3 steps 4–5). There is no menu entry yet: the unattended
-check is the only way in.
+(one env never holds both). **Built so far (design 11.3 step 3): open a tape, its index, seek to any room by loading its
+checkpoint save, and replay the meaning-level records after it with checks (state checksums, boundary state).** Next:
+raw inputs, step back, co-op, mods, console, the overlay and tape browser (design 11.3 steps 4–5). There is no menu
+entry yet: the unattended check is the only way in.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
   left; decode a Checkpoint: save, counters, schema),
-  `SeekTargets`, `SaveFacts` (the facts a landed seek is checked against), `CheckLine` (the check file's layout).
+  `SeekTargets`, `SaveFacts` (the facts a landed seek is checked against), `CheckLine` (the check file's layout);
+  for the replay: `Records` and `CborMap` (the meaning-level records, registry 3, as typed classes over Cairn.Tape's
+  values), `ReplayScript` (each live record's role: input, choice, expected, check, info; `StartingAfter(record)` for a
+  seek), `NetIdTable` (header key 110), `DeckCrc`, `CardRewardPlan`. Ported from cairn-old-spgn `playback/src/Spgn`.
+- `src/CairnPlayback/Replay/`: the replay (design 11.1 "ported"), from cairn-old-spgn `playback/src/CairnPlayback`
+  (c32aeabb): `ReplayController` (the old step loop, trimmed to the unattended check: no overlay, pause, take over, step
+  back, co-op, mod state or screens, console, attention), `ChecksumCheck`, `StateCheck`, `UiDriver`, `ScreenAnswer`,
+  `ReplayChoices`, `TapeDecoding`, `ActEntry`, `CombatEndOrder`, `FastSwitches` (the old check's speed switches:
+  non-interactive mode, no hit stop, no combat replay files or preload), `GameCalls` (the old `GameBuild` calls, v0.114
+  paths). At the first differing checksum it writes the live `NetFullCombatState` and, when the tape has a full dump
+  there (a Recorder with `dump_combat_states`), the recorded one, as JSON in `checks/state-RECORD-*.json` (the
+  packet form lists the relic grab bag in enum order, the live JSON in the dictionary's: not a difference).
 - `src/CairnPlayback/*.cs`: the game side. `CheckpointLoad` loads a checkpoint as the game's Continue does, with
   `SavedRun` in place of `SetUpSavedSingleplayer` (no write to the player's run save) and the checkpoint's counters
   (registry 3.9 key 5); `Seek` times it and checks where it landed; `CheckRun` is `--cairn-check`; `CoverUps.cs` holds
@@ -23,7 +34,11 @@ check is the only way in.
   TESTING.md 8.1 expects. Moving to the account-scoped `mod_data\CairnPlayback\` (design 3.3, as the new Recorder does)
   needs `sts2env.ps1`'s check to read results there; not done yet.
 
-Not handled yet, each refused or noted rather than guessed: co-op tapes (refused), Checkpoint key 6 (combat leftovers:
+Not handled yet, each refused or noted rather than guessed: co-op tapes (refused), console commands and mod-screen picks
+(kinds 15 and 16: the replay stops there with a divergence saying so; a console command that changes nothing stops it
+too), resumes (a Session record's echoed boundaries are passed over, but the counters a resume resets are not, as the
+old `ResumeReload` did; a tape with a Session may diverge after it), mod state (kind 14 and Boundary key 30 are not
+applied or checked), in-progress tails (replayed to their last record), Checkpoint key 6 (combat leftovers:
 its inner layout is not in the registry yet; a save's own `cairn_player_combat` key is applied, as the old Playback
 did), key 7 (mod state), fight-end checkpoints as seek targets (a seek lands on room entries, point 1, or a recording
 start or resume, point 0).
@@ -36,13 +51,24 @@ against the copy it is given and never installs anything; sts2-envs `tools\Build
 The dll refuses to patch a game whose major.minor differs from the copy it was built against. Builds for v0.114 and
 v0.115.
 
-## Check and seek (headless, in a `-World cairn` env)
+## Check, replay and seek (headless, in a `-World cairn` env)
 
-`--cairn-check <tape or folder[;…]>` with `--cairn-check-seek=SPEC` (floors, `last`, `all`; comma-separated; default
-`all`, every room checkpoint): from the main menu, each `.cairn` is copied into `cairn-playback\tapes\`, seeked, checked
-and left for the main menu, then the game quits. One line per seek in `checks\check-TIME.txt` (`clean`,
-`N-divergences` when it landed on another floor, deck, relics or max HP than the checkpoint's save, `stuck` when the
-room never became ready, `refused`), label `TAPE at floor N`; the seek measure in `checks\seek-TIME.tsv` (seconds and
+`--cairn-check <tape or folder[;…]>`: from the main menu, each `.cairn` is copied into `cairn-playback\tapes\` and
+handled, back to the main menu between runs, then the game quits.
+
+- Alone: each tape is **replayed from the start** (its first room's checkpoint) to its end, every check on, as the old
+  Playback's check did. One line per tape in `checks\check-TIME.txt`: `clean`, `N-divergences` (the first in the detail),
+  `stuck` (a step it could not perform), with steps done/total (the whole tape's decisions) and label `TAPE at floor
+  1`; the details also say how many decisions and recorded checksums were replayed. `checks\replay-TIME.tsv` has the
+  same per run (parsed by `tools\migration-measures\parse_new_replay.py`); each replay's log is `logs\TAPE_TIME.log`.
+- With `--cairn-check-seek=SPEC` (floors, `last`, `start`, `all`; comma-separated): **seeked** to each target and
+  checked where it landed; with `--cairn-check-replay` also replayed from there to the end (one line per seek, as
+  above, label `TAPE at floor N`). A seek alone writes `clean`, `N-divergences` when it landed on another floor, deck,
+  relics or max HP than the checkpoint's save, `stuck` when the room never became ready, `refused`.
+
+The replay runs with fast mode Instant, x25, uncapped frames and `FastSwitches` from before the load to the tape's end.
+Counters: the checkpoint's key 5 (choice IDs only once one was reserved: a run that has reserved none keeps an empty
+list, which is in the state checksum). The seek measure is in `checks\seek-TIME.tsv` (seconds and
 phases: open, save, set-up, `LoadRun`, ready). With sts2-envs: `sts2env.ps1 check NAME -PlaybackArgs
 '--cairn-check-seek=19'`. The seek's time runs from opening the tape to the room ready for its first decision; the first seek of a launch
 starts after a 6 s settle at the main menu (`--cairn-check-settle=SECONDS`), so the game's own start-up loads are not
@@ -54,7 +80,12 @@ size` from copies of an old tape and its kept room-entry saves (`src/CLAUDE.md`)
 saves.
 
 The seek measure of `docs/MIGRATION-MEASURES.md`: `tools\migration-measures\measures.ps1 -Measure newseek` (one launch
-per tape and floor, env `cn-mm-seek`), then the tables regenerate.
+per tape and floor, env `cn-mm-seek`), then the tables regenerate. Replay coverage: `-Measure newreplay` (env
+`cn-mm-replay`: one launch replaying every tape from the start, one replaying each from floors 19, 30 and 46) writes
+`docs/measures/new-replay.tsv`.
+
+`Playback.Check script <tape> [record]` prints the replay script (each step's role), `save <tape> <record>` a
+checkpoint's save JSON.
 
 ## T0
 

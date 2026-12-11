@@ -5,6 +5,8 @@ using CairnPlayback.Core;
 // Cairn Playback core checks. Usage:
 //   selftest        synthetic tapes (no user data): index, seek targets, checkpoints, counters, rollback, tail, facts
 //   info <tape>     a tape's floors and room checkpoints, as a seek sees them (run it on copies in tapes\)
+//   save <tape> N   the save of checkpoint record N, as JSON (for a diff)
+//   script <tape> [N]  the replay script (every step and its role), or from the checkpoint at record N
 var sw = Stopwatch.StartNew();
 int rc;
 try
@@ -13,6 +15,8 @@ try
     {
         >= 1 when args[0] == "selftest" => SelfTest.Run(),
         >= 2 when args[0] == "info" => Info(args[1]),
+        >= 3 when args[0] == "save" => SaveOf(args[1], long.Parse(args[2])),
+        >= 2 when args[0] == "script" => Script(args[1], args.Length >= 3 ? int.Parse(args[2]) : null),
         _ => Usage(),
     };
 }
@@ -26,7 +30,7 @@ return rc;
 
 static int Usage()
 {
-    Console.WriteLine("usage: selftest | info <tape.cairn>");
+    Console.WriteLine("usage: selftest | info <tape.cairn> | save <tape.cairn> <record> | script <tape.cairn> [record]");
     return 2;
 }
 
@@ -46,4 +50,23 @@ static int Info(string path)
             + (facts.Seed != t.Seed ? $"  SEED {facts.Seed}" : ""));
     }
     return t.Tape.Damaged ? 1 : 0;
+}
+
+static int SaveOf(string path, long record)
+{
+    var t = PlaybackTape.Open(path);
+    var entry = t.Index.Checkpoints.FirstOrDefault(c => c.Record == record) ?? throw new ArgumentException($"no live checkpoint at record {record}");
+    Console.WriteLine(t.Load(entry).SaveJson);
+    return 0;
+}
+
+static int Script(string path, int? from)
+{
+    var t = PlaybackTape.Open(path);
+    var records = t.Tape.Records.Where(r => !r.Superseded).Select(CairnPlayback.Core.TapeRecord.From).ToList();
+    var script = ReplayScript.Build(records);
+    if (from is int f) script = script.StartingAfter(f);
+    foreach (var s in script.Steps) Console.WriteLine($"{s.Record.Index,6} {s.Number,5} {s.Role,-10} {s.Record.Describe()}");
+    Console.WriteLine($"{script.Steps.Count} steps, {script.DecisionCount} decisions" + (from != null ? $", {script.DecisionsBefore} before record {from}" : ""));
+    return 0;
 }

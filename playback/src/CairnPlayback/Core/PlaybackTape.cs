@@ -131,11 +131,13 @@ namespace CairnPlayback.Core
         private static uint? U32(ulong? v) => v is ulong u && u <= uint.MaxValue ? (uint)u : (uint?)null;
     }
 
-    /// <summary>What a check seeks to (<c>--cairn-check-seek=</c>): floors, <c>last</c>, or <c>all</c> (every room
-    /// checkpoint), comma-separated.</summary>
+    /// <summary>What a check seeks to (<c>--cairn-check-seek=</c>): floors, <c>last</c>, <c>start</c> (the first room)
+    /// or <c>all</c> (every room checkpoint), comma-separated.</summary>
     public static class SeekTargets
     {
         public const string All = "all";
+        /// <summary>The tape's first room (a replay "from the start": every decision of the tape).</summary>
+        public const string Start = "start";
 
         /// <summary>The floors <paramref name="spec"/> names on <paramref name="tape"/>, in order; a floor the tape
         /// does not reach stays in the list (the seek then reports it).</summary>
@@ -146,6 +148,7 @@ namespace CairnPlayback.Core
             {
                 if (part.Equals(All, StringComparison.OrdinalIgnoreCase)) floors.AddRange(tape.Floors);
                 else if (part.Equals("last", StringComparison.OrdinalIgnoreCase)) { if (tape.LastFloor > 0) floors.Add(tape.LastFloor); }
+                else if (part.Equals(Start, StringComparison.OrdinalIgnoreCase)) { if (tape.Floors.Count > 0) floors.Add(tape.Floors[0]); }
                 else if (int.TryParse(part, out int f) && f > 0) floors.Add(f);
                 else throw new FormatException($"'{part}' is not a floor, 'last' or 'all'");
             }

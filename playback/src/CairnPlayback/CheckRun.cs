@@ -11,20 +11,26 @@ namespace CairnPlayback;
 /// <summary>
 /// Unattended check: start the game with <c>--cairn-check PATHS</c> (a <c>.cairn</c> tape or a folder of them, several
 /// separated by <c>;</c>), usually with Godot's <c>--headless</c>. From the main menu, each tape is copied into
-/// Playback's folder and seeked to each target of <c>--cairn-check-seek=SPEC</c> (floors, <c>last</c> or <c>all</c>,
-/// comma-separated; default <c>all</c>, every room checkpoint), back to the main menu between seeks, then the game
-/// quits. Results: one line per seek in <c>cairn-playback/checks/check-TIME.txt</c> in the old Playback's layout
-/// (<see cref="CheckLine"/>; sts2-envs TESTING.md 8.1 contract 2), and the seek measure in
-/// <c>checks/seek-TIME.tsv</c>. Replaying the records after a seek is the next step of design 11.3; until then a check
-/// is a seek check.
+/// Playback's folder and handled, back to the main menu between runs, then the game quits:
+/// <list type="bullet">
+/// <item>without <c>--cairn-check-seek</c>: replayed from the start (the first room's checkpoint), to its end, with
+/// every check (<see cref="ReplayController"/>), as the old Playback's check did;</item>
+/// <item><c>--cairn-check-seek=SPEC</c> (floors, <c>last</c>, <c>start</c> or <c>all</c>, comma-separated): seeked to
+/// each target and checked where it landed; with <c>--cairn-check-replay</c> also replayed from there to the end.</item>
+/// </list>
+/// Results: one line per run in <c>cairn-playback/checks/check-TIME.txt</c> in the old Playback's layout
+/// (<see cref="CheckLine"/>; sts2-envs TESTING.md 8.1 contract 2), the seek measure in <c>checks/seek-TIME.tsv</c> and,
+/// for replays, <c>checks/replay-TIME.tsv</c> (steps and checksums replayed). Each replay's log is in <c>logs/</c>.
 /// </summary>
 internal static class CheckRun
 {
     public const string Argument = "--cairn-check";
     public const string SeekArgument = "--cairn-check-seek";
+    public const string ReplayArgument = "--cairn-check-replay";
 
     private static Queue<(string Path, string Target)>? _queue;
-    private static string? _output, _measure;
+    private static string? _output, _measure, _replayMeasure;
+    private static bool _replay;
     private static readonly System.Diagnostics.Stopwatch Started = new();
     private static int _total, _clean;
     private static bool _done;
@@ -39,9 +45,8 @@ internal static class CheckRun
         return args.FirstOrDefault(a => a.StartsWith(Argument + "=", StringComparison.Ordinal))?[(Argument.Length + 1)..];
     }
 
-    private static string SeekSpec() =>
-        Args().FirstOrDefault(a => a.StartsWith(SeekArgument + "=", StringComparison.Ordinal))?[(SeekArgument.Length + 1)..].Trim('"')
-        ?? SeekTargets.All;
+    private static string? SeekSpec() =>
+        Args().FirstOrDefault(a => a.StartsWith(SeekArgument + "=", StringComparison.Ordinal))?[(SeekArgument.Length + 1)..].Trim('"');
 
     /// <summary>Called whenever the main menu is ready: starts the check once, then its next seek.</summary>
     public static void OnMainMenu()
@@ -55,14 +60,21 @@ internal static class CheckRun
             string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
             _output = Path.Combine(dir, $"check-{stamp}.txt");
             _measure = Path.Combine(dir, $"seek-{stamp}.tsv");
-            string spec = SeekSpec();
+            _replayMeasure = Path.Combine(dir, $"replay-{stamp}.tsv");
+            string? given = SeekSpec();
+            _replay = given == null || Args().Contains(ReplayArgument);
+            string spec = given ?? SeekTargets.Start;
             var files = Files(paths).ToList();
             _queue = new Queue<(string, string)>(Targets(files, spec));
             _total = _queue.Count;
             Started.Start();
-            Write($"Cairn Playback {ModEntry.BuildLabel} check of {files.Count} tape(s), {_total} seek(s) ({SeekArgument}={spec}) from {paths}; seek by checkpoint, then back to the main menu.");
+            string what = given == null ? "replay from the start to the end of each tape"
+                : _replay ? $"seek ({SeekArgument}={spec}), then replay to the end of the tape" : $"seek by checkpoint ({SeekArgument}={spec})";
+            Write($"Cairn Playback {ModEntry.BuildLabel} check of {files.Count} tape(s), {_total} run(s) from {paths}: {what}, then back to the main menu.");
             Write(CheckLine.Columns);
             File.AppendAllText(_measure, "tape\tfloor\ttarget\tseconds\tresult\trecord\troom\topen_ms\tsave_ms\tsetup_ms\tloadrun_ms\tready_ms" + System.Environment.NewLine);
+            if (_replay)
+                File.AppendAllText(_replayMeasure, "tape\tfrom_floor\tfrom_record\tresult\tsteps\tdecisions_replayed\tchecksums_compared\tchecksums_recorded\tchecksums_differing\tseconds\tfirst_divergence" + System.Environment.NewLine);
         }
         // From a fresh frame: the main menu is still being built.
         Callable.From(() => { TaskHelper.RunSafely(NextAsync()); }).CallDeferred();
@@ -103,7 +115,7 @@ internal static class CheckRun
         if (_queue == null) return;
         if (_queue.Count == 0)
         {
-            Write($"Done: {_clean} of {_total} seek(s) clean, in {Started.Elapsed.TotalSeconds:0.0} s.");
+            Write($"Done: {_clean} of {_total} run(s) clean, in {Started.Elapsed.TotalSeconds:0.0} s.");
             _queue = null;
             _done = true;
             ((SceneTree)Engine.GetMainLoop()).Quit();
@@ -114,20 +126,38 @@ internal static class CheckRun
         double waited = await MenuSettle.WaitOnceAsync();
         if (waited > 0.05) ModEntry.Log($"check: settled {waited:0.0} s at the main menu before the first seek ({MenuSettle.Argument})");
         SeekResult r;
+        SeekSpeed? speed = null;
         try
         {
             string copy = WorkDir.CopyTape(file);
-            r = await Seek.RunAsync(copy, target, ModEntry.Log);
+            if (_replay)
+            {
+                // The replay's speed holds from the load to the tape's end (the seek keeps it rather than make its own).
+                speed = new SeekSpeed();
+                FastSwitches.On = true;
+            }
+            r = await Seek.RunAsync(copy, target, ModEntry.Log, _replay ? MakeReplay(copy) : null);
         }
         catch (Exception ex)
         {
             r = new SeekResult { Result = "refused", Detail = ex.Message };
             ModEntry.LogError(ex.ToString());
         }
-        if (r.Result == "clean") _clean++;
-        string label = r.Floor > 0 ? CheckLine.SeekLabel(name, r.Floor) : $"{name} at {target}";
-        Write(CheckLine.Format(r.Result, "-", r.Result == "refused" ? null : r.Seconds, label, r.Detail, "-"));
         Measure(file, target, r);
+        string label = r.Floor > 0 ? CheckLine.SeekLabel(name, r.Floor) : $"{name} at {target}";
+        if (r.Replay is { } replay)
+        {
+            if (r.Result == "clean") await replay.RunAsync();
+            else replay.Stop($"the seek was {r.Result}: {r.Detail}");
+            ReplayLine(file, label, r, replay);
+        }
+        else
+        {
+            if (r.Result == "clean") _clean++;
+            Write(CheckLine.Format(r.Result, "-", r.Result == "refused" ? null : r.Seconds, label, r.Detail, "-"));
+        }
+        FastSwitches.On = false;
+        speed?.Dispose();
         if (MegaCrit.Sts2.Core.Runs.RunManager.Instance.DebugOnlyGetState() != null)
         {
             // The next seek starts from the main menu, which calls OnMainMenu again.
@@ -136,6 +166,35 @@ internal static class CheckRun
         }
         PlaybackStatus.Driving = false;
         await NextAsync();
+    }
+
+    /// <summary>The replay of the records after the checkpoint a seek loads.</summary>
+    private static Func<PlaybackTape, Checkpoint, ReplayController> MakeReplay(string copy) => (tape, cp) =>
+    {
+        var records = tape.Tape.Records.Where(x => !x.Superseded).Select(Core.TapeRecord.From).ToList();
+        return new ReplayController(copy, tape, ReplayScript.Build(records).StartingAfter((int)cp.Record));
+    };
+
+    /// <summary>A replay's check line: <c>clean</c>, <c>N-divergences</c> or <c>stuck</c>, steps done/total (the whole
+    /// tape's decisions), the time from the seek's start, and the first divergence or why it stopped.</summary>
+    private static void ReplayLine(string file, string label, SeekResult seek, ReplayController c)
+    {
+        string result = c.Divergences.Count > 0 ? $"{c.Divergences.Count}-divergences" : c.Finished ? "clean" : seek.Result != "clean" ? seek.Result : "stuck";
+        if (result == "clean") _clean++;
+        var checks = c.Checksums;
+        string summary = $"from floor {seek.Floor} (checkpoint #{seek.Record}): {c.CurrentDecision - c.Script.DecisionsBefore} of {c.Script.DecisionCount - c.Script.DecisionsBefore} decisions replayed"
+            + (checks != null ? $", {checks.Compared} of {checks.Expected} recorded checksums compared ({checks.Differing} differ)" : "")
+            + (checks?.Settled is { } settled ? $"; the last fight's leftovers settled from the first checksum ({settled})" : "");
+        string detail = c.Divergences.Count > 0 ? c.Divergences[0].ToString() + "; " + summary
+            : c.Finished ? summary : (seek.Result != "clean" ? seek.Detail : c.Status) + "; " + summary;
+        double seconds = seek.Seconds + c.ElapsedSeconds;
+        Write(CheckLine.Format(result, $"{c.CurrentDecision}/{c.Script.DecisionCount}", seconds, label, detail, "-"));
+        if (_replayMeasure == null) return;
+        string line = string.Join("\t", Path.GetFileNameWithoutExtension(file), seek.Floor, seek.Record, result, $"{c.CurrentDecision}/{c.Script.DecisionCount}",
+            c.CurrentDecision - c.Script.DecisionsBefore, checks?.Compared ?? 0, checks?.Expected ?? 0, checks?.Differing ?? 0,
+            seconds.ToString("0.0", CultureInfo.InvariantCulture), c.Divergences.Count > 0 ? c.Divergences[0].Message.Replace('\t', ' ') : "-");
+        try { File.AppendAllText(_replayMeasure, line + System.Environment.NewLine); }
+        catch (IOException) { }
     }
 
     private static void Measure(string file, string target, SeekResult r)

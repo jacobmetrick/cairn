@@ -1,0 +1,56 @@
+"""The new Playback's replay coverage (design 12.1) from an sts2-envs env of the new world: the replay files its checks
+write (cairn-playback/checks/replay-*.tsv: tape, from_floor, from_record, result, steps, decisions_replayed,
+checksums_compared, checksums_recorded, checksums_differing, seconds, first_divergence), from run-new-replay.ps1.
+
+Usage: python -I parse_new_replay.py ENV_DIR INVENTORY_TSV [OUT_TSV]
+Each .cairn is a re-record of an old tape (design 12.2 route A); its scenario is the inventory row of the same seed whose
+route is A (the old .spgn). With OUT_TSV writes docs/measures/new-replay.tsv: sha256 (the inventory's), result (the
+replay from the start: "clean 1009/1009", "3-divergences 400/1009", ...), tape, checksums (compared/recorded from the
+start), and one column per seek floor replayed (from_19, ...: the result from there; — for a floor past the tape's
+end, which the seek refuses). The last launch of each wins.
+Without OUT_TSV prints the rows. Exits 1 when a replay was not clean.
+"""
+import csv, glob, os, sys
+
+env, inventory = sys.argv[1], sys.argv[2]
+checks = os.path.join(env, r'host\AppData\Roaming\SlayTheSpire2\cairn-playback\checks')
+inv = list(csv.DictReader(open(inventory, encoding='utf-8'), delimiter='\t'))
+start, seeks = {}, {}
+for f in sorted(glob.glob(os.path.join(checks, 'replay-*.tsv'))):
+    with open(f, encoding='utf-8') as fh:
+        for r in csv.DictReader(fh, delimiter='\t'):
+            seed = r['tape'].split('_')[0]
+            if r['from_record'] and int(r['from_floor']) <= 1:
+                start[seed] = r
+            else:
+                seeks.setdefault(seed, {})[r['from_floor']] = r
+floors = sorted({f for s in seeks.values() for f in s}, key=int)
+rows, bad = [], []
+for seed in sorted(set(start) | set(seeks)):
+    match = [t for t in inv if t['seed'] == seed and t['route'].startswith('A') and t['file'].endswith('.spgn')]
+    if len(match) != 1:
+        bad.append(f'{seed}: {len(match)} route-A inventory rows')
+        continue
+    s = start.get(seed)
+    result = f"{s['result']} {s['steps']}" if s else '—'
+    if s and s['result'] != 'clean':
+        bad.append(f"{seed} from the start: {s['result']} {s['first_divergence']}")
+    cols = []
+    for fl in floors:
+        r = seeks.get(seed, {}).get(fl)
+        # A seek past the tape's last room (5GA605Z88E8V ends on floor 2) is refused: there is nothing to replay.
+        cols.append('—' if not r or r['result'] == 'refused' else f"{r['result']} {r['steps']}")
+        if r and r['result'] not in ('clean', 'refused'):
+            bad.append(f"{seed} from floor {fl}: {r['result']} {r['first_divergence']}")
+    sums = f"{s['checksums_compared']}/{s['checksums_recorded']}" if s else '—'
+    rows.append([match[0]['sha256'], result, s['tape'] if s else seed, sums] + cols)
+lines = ['\t'.join(['sha256', 'result', 'tape', 'checksums'] + [f'from_{f}' for f in floors])] + ['\t'.join(r) for r in rows]
+if len(sys.argv) > 3:
+    with open(sys.argv[3], 'w', encoding='utf-8', newline='\n') as fh:
+        fh.write('\n'.join(lines) + '\n')
+    print(f'{len(rows)} scenario(s) written to {sys.argv[3]}')
+else:
+    print('\n'.join(lines))
+for b in bad:
+    print('not clean:', b, file=sys.stderr)
+sys.exit(1 if bad else 0)

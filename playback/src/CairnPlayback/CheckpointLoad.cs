@@ -29,7 +29,9 @@ internal static class CheckpointLoad
         public double ReadSaveMs, SetUpMs, LoadRunMs;
     }
 
-    public static async Task<RunState> LoadAsync(Checkpoint cp, Timings t, Action<string> log)
+    /// <param name="afterSetUp">Called once the run is set up and before its room loads (a replay attaches its checks
+    /// there, so it sees the checksums and boundaries the load raises).</param>
+    public static async Task<RunState> LoadAsync(Checkpoint cp, Timings t, Action<string> log, Action? afterSetUp = null)
     {
         var sw = Stopwatch.StartNew();
         // As the game's Continue does: the main menu's music stops before a saved run loads.
@@ -47,6 +49,7 @@ internal static class CheckpointLoad
         SavedRun.SetUp(state, save, service);
         ApplyCounters(state, cp, log);
         NGame.Instance!.ReactionContainer.InitializeNetworking(service);
+        afterSetUp?.Invoke();
         t.SetUpMs = sw.Elapsed.TotalMilliseconds;
         sw.Restart();
 
@@ -81,7 +84,10 @@ internal static class CheckpointLoad
                 choices[slot] = choice;
                 rewards[slot] = (int)rewardSet;
             }
-            rm.PlayerChoiceSynchronizer.FastForwardChoiceIds(choices);
+            // A run that has reserved no choice yet keeps an empty list (NetFullCombatState.nextChoiceIds is [] in the
+            // recording, and [0] after a fast-forward to 0, which changes every state checksum: 5GA605Z88E8V from
+            // floor 1). So the choice IDs are set only once one was reserved; the reward set IDs are listed from the start.
+            if (choices.Any(c => c > 0)) rm.PlayerChoiceSynchronizer.FastForwardChoiceIds(choices);
             rm.RewardsSetSynchronizer.FastForwardRewardIds(rewards);
         }
         log($"counters from checkpoint #{cp.Record}: action {Show(cp.NextActionId)}, hook {Show(cp.NextHookId)}, "

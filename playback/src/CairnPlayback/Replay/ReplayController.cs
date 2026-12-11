@@ -1,0 +1,990 @@
+using CairnPlayback.Core;
+using Godot;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Context;
+using MegaCrit.Sts2.Core.Entities.Models;
+using MegaCrit.Sts2.Core.Entities.Multiplayer;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.GameActions;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Runs;
+
+namespace CairnPlayback;
+
+/// <summary>
+/// Replays a tape's meaning-level records after a seek (design 11.3 step 3): walks the <see cref="ReplayScript"/> from
+/// the record after the checkpoint the seek loaded, performs inputs, hands recorded choices to the game, waits for the
+/// actions the game issues by itself, compares every boundary with the game's state (<see cref="StateCheck"/>) and
+/// every state checksum with the tape's (<see cref="ChecksumCheck"/>). Inputs are fired without waiting for them to
+/// finish, because many of them only finish after a later choice record (an event option that opens a card grid, a
+/// rest site Smith); progress is checked through the expected actions and boundaries that follow.
+/// <para>
+/// Ported from cairn-old-spgn <c>ReplayController</c> (c32aeabb), for the unattended check: it runs at full speed to
+/// the end of the tape and stops at the first step it cannot perform. Left out, for later steps of design 11.3: the
+/// overlay, pausing and stepping, take over, step back and its copies, co-op, mod state and mod screens, the console,
+/// attention, and resumes (Session records: the boundaries the game echoes are passed over, but the counters a resume
+/// resets are not; <c>ResumeReload</c> is not ported). What SPGN needed and a <c>.cairn</c> tape does not: the run plan,
+/// the run-history and counter inference, choice-ID settling, cancelled-ID skipping and the engine's combat loads (a
+/// checkpoint holds the save and its counters, design 5.3).
+/// </para>
+/// </summary>
+internal sealed class ReplayController
+{
+    public static ReplayController? Active { get; private set; }
+
+    private Dictionary<int, DecodedAction> _actions = new();
+    private Dictionary<int, DecodedChoice> _choices = new();
+    private readonly HashSet<int> _preExecuted = new();
+    private readonly Dictionary<BoundaryType, int> _observedBoundaries = new();
+    private readonly Dictionary<BoundaryType, int> _consumedBoundaries = new();
+    private readonly List<string> _observedActions = new();
+    private readonly List<ulong> _observedOwners = new();
+    private int _observedActionCursor;
+    private readonly ChoiceBroker _broker;
+    private IDisposable? _selectorScope;
+    private bool _stopped;
+    private ChecksumCheck? _checksums;
+    private ActionExecutor? _executor;
+    private readonly ulong _startedMsec = Time.GetTicksMsec();
+
+    public ReplayController(string tapePath, PlaybackTape tape, ReplayScript script)
+    {
+        TapePath = tapePath;
+        Tape = tape;
+        Script = script;
+        Log = new ReplayLog(tapePath);
+        _broker = new ChoiceBroker(() => CombatManager.Instance.DebugOnlyGetState(),
+            r => Log.Line($"Choice request dropped unanswered ({r.Description}: " +
+                $"{string.Join(", ", r.Options.Select(c => c.Id.Entry))}): it was asked in a combat that has ended, " +
+                "which abandons it in the game; the recording made no choice for it"));
+    }
+
+    public string TapePath { get; }
+    public PlaybackTape Tape { get; }
+    public ReplayScript Script { get; }
+    public ReplayLog Log { get; }
+    public int Cursor { get; private set; }
+    public string Status { get; private set; } = "Starting";
+    public string? Waiting { get; private set; }
+    public List<Divergence> Divergences { get; } = new();
+    public bool Finished { get; private set; }
+
+    /// <summary>A check runs at full speed (always, for now: the check is the only way in).</summary>
+    public bool Seeking => true;
+
+    public ReplayStep? Current => Cursor < Script.Steps.Count ? Script.Steps[Cursor] : null;
+
+    /// <summary>Index of the last tape record the replay performed, or -1 before the first.</summary>
+    internal int LastPerformedRecordIndex => Cursor > 0 ? Script.Steps[Cursor - 1].Record.Index : -1;
+
+    /// <summary>The decision the replay is at (the whole tape's numbering).</summary>
+    public int CurrentDecision => Current?.Number ?? Script.DecisionCount;
+
+    public double ElapsedSeconds => (Time.GetTicksMsec() - _startedMsec) / 1000.0;
+
+    public ChecksumCheck? Checksums => _checksums;
+
+    /// <summary>The recorded run's result (index claims key 1: 0 victory, 1 defeat, 2 abandoned), or null in progress.</summary>
+    public long? RecordedResult => Tape.Index?.Claims?.GetInt(1);
+
+    internal static Player? Me => LocalContext.GetMe(RunManager.Instance.DebugOnlyGetState());
+
+    // ---------------------------------------------------------------- lifecycle
+
+    /// <summary>
+    /// Before the checkpoint loads: decodes the payloads, then listens to the game's events so the boundaries the load
+    /// itself raises (the room entry, a fight's first turn) are seen.
+    /// </summary>
+    public void Prepare()
+    {
+        if (Active != null) throw new InvalidOperationException("A replay is already running.");
+        var netIds = Tape.Tape.Header.GetText(110) is { Length: > 0 } table ? NetIdTable.Parse(table)
+            : throw new InvalidDataException("the tape has no net-ID table (header key 110), so its payloads cannot be decoded");
+        var (actions, choices) = TapeDecoder.DecodeAll(Script.Steps.Where(s => s.Role != StepRole.Discarded).Select(s => s.Record), netIds);
+        _actions = actions.ToDictionary(a => a.Record.Index);
+        _choices = choices.ToDictionary(c => c.Record.Index);
+        int badActions = actions.Count(a => !a.Ok), badChoices = choices.Count(c => !c.Ok);
+        Log.Line($"Decoded {actions.Count - badActions}/{actions.Count} actions and {choices.Count - badChoices}/{choices.Count} choices with this build's serializers.");
+        foreach (var a in actions.Where(a => !a.Ok).Take(20)) Log.Line($"  #{a.Record.Index} {a.Record.TypeName}: {a.Error}");
+        foreach (var c in choices.Where(c => !c.Ok).Take(20)) Log.Line($"  #{c.Record.Index} choice: {c.Error}");
+        Active = this;
+        Hook();
+    }
+
+    /// <summary>After the run is set up from the checkpoint and before its room loads: checks and the card selector.</summary>
+    public void AfterSetUp()
+    {
+        _executor = RunManager.Instance.ActionExecutor;
+        _executor.BeforeActionExecuted += OnBeforeActionExecuted;
+        _checksums = new ChecksumCheck(this, Script);
+        _checksums.Attach();
+        // LocalContext names the player once the room loads; a single-player run has one.
+        var player = Me ?? RunManager.Instance.DebugOnlyGetState()?.Players.SingleOrDefault()
+            ?? throw new InvalidOperationException("No local player in the replay run.");
+        // The local selector, not a per-player one: with a per-player selector the game reserves no choice ID, does
+        // not pause the action for the choice (so no resume and no new action ID) and reports nothing, unlike the live
+        // run. With the local selector it does all of that except the report, which ReplaySelector makes itself.
+        _selectorScope = GameBuild.UseLocalSelector(new ReplaySelector(_broker, player));
+    }
+
+    public void Stop(string reason)
+    {
+        if (_stopped) return;
+        _stopped = true;
+        Status = $"Stopped: {reason}";
+        Unhook();
+        _selectorScope?.Dispose();
+        _selectorScope = null;
+        _broker.Clear();
+        Log.Line($"Replay stopped: {reason}");
+        Log.Flush();
+        if (Active == this) Active = null;
+    }
+
+    // ---------------------------------------------------------------- game hooks
+
+    private void Hook()
+    {
+        RunManager.Instance.RunStarted += OnRunStarted;
+        RunManager.Instance.RoomEntered += OnRoomEntered;
+        RunManager.Instance.RoomExited += OnRoomExited;
+        RunManager.Instance.ActEntered += OnActEntered;
+        CombatManager.Instance.CombatSetUp += OnCombatSetUp;
+        CombatManager.Instance.CombatBegan += OnCombatBegan;
+        // Subscribed before the combat screen subscribes (it does so per combat), so this runs first.
+        CombatManager.Instance.CombatWon += OnCombatWon;
+        CombatManager.Instance.CombatEnded += OnCombatEnded;
+        CombatManager.Instance.TurnStarted += OnTurnStarted;
+    }
+
+    private void Unhook()
+    {
+        RunManager.Instance.RunStarted -= OnRunStarted;
+        RunManager.Instance.RoomEntered -= OnRoomEntered;
+        RunManager.Instance.RoomExited -= OnRoomExited;
+        RunManager.Instance.ActEntered -= OnActEntered;
+        CombatManager.Instance.CombatSetUp -= OnCombatSetUp;
+        CombatManager.Instance.CombatBegan -= OnCombatBegan;
+        CombatManager.Instance.CombatWon -= OnCombatWon;
+        CombatManager.Instance.CombatEnded -= OnCombatEnded;
+        CombatManager.Instance.TurnStarted -= OnTurnStarted;
+        if (_executor != null) _executor.BeforeActionExecuted -= OnBeforeActionExecuted;
+        _executor = null;
+        if (_checksums is { HasRecords: true } checks) { checks.Detach(); Log.Line(checks.Summary()); }
+    }
+
+    private void OnRunStarted(RunState _) => Observe(BoundaryType.RunStart);
+    private void OnRoomExited() => Observe(BoundaryType.RoomExit);
+    private void OnActEntered() => Observe(BoundaryType.ActEnter);
+    private void OnCombatSetUp(CombatState _)
+    {
+        _combatBegan = null;
+        _combatSetUp = CaptureNow(nameof(BoundaryType.CombatStart));
+        Observe(BoundaryType.CombatStart, _combatSetUp);
+    }
+
+    // A replay started from a save: the loaded combat room rolls its first enemy intents before it raises
+    // RoomEntered, so the room entry's MonsterAi counter is one ahead of the recording's, every other value equal and the
+    // combat start, every turn start and every state checksum after it matching (5GA605Z88E8V floor 2; the game's own
+    // Continue of that save showed the same, 2026-12-02). So the first room entry of a loaded start also passes with the
+    // state at combat set-up, before any intent.
+    private StateSnapshot? _combatSetUp;
+    private bool _loadedRoomEntered;
+
+    // A combat room raises RoomEntered after it starts the combat's turn loop (CombatRoom.StartCombat). Under a
+    // fast-forward (fast mode Instant) the first turn, with its draws and shuffles, can run before RoomEntered
+    // (ER0ZY92QYFGU floor 38). So when the combat began before RoomEntered, the room entry also gets the state at
+    // CombatBegan.
+    private StateSnapshot? _combatBegan;
+    private void OnCombatBegan(CombatState _) => _combatBegan = CaptureNow("combat began");
+    private void OnRoomEntered()
+    {
+        var snapshot = CaptureNow(nameof(BoundaryType.RoomEnter));
+        bool combatRoom = RunManager.Instance.DebugOnlyGetState()?.CurrentRoom is MegaCrit.Sts2.Core.Rooms.CombatRoom;
+        if (snapshot != null && _combatBegan != null && combatRoom)
+        {
+            snapshot.Alternative = _combatBegan;
+            snapshot.AlternativeNote = "the state when the combat began (the replay's first turn ran before the room-entered event)";
+        }
+        if (snapshot != null && Script.StartRecord != null && !_loadedRoomEntered && _combatSetUp != null && combatRoom)
+        {
+            snapshot.Alternative = _combatSetUp;
+            snapshot.AlternativeNote = "the state at combat set-up (a loaded combat room rolls its first intents before the room-entered event)";
+        }
+        _loadedRoomEntered = true;
+        _combatBegan = null;
+        Observe(BoundaryType.RoomEnter, snapshot);
+    }
+
+    // The recorders write a combat end at CombatEnded. Under fast mode Instant the combat screen rolls the rewards on
+    // CombatWon, before CombatEnded, a combat's worth of Rewards RNG early (0VSKKWZQY9D2). So a won combat's end is
+    // captured at CombatWon, which this handler sees first; a lost combat has none and is captured at CombatEnded.
+    private StateSnapshot? _combatWon;
+    private MegaCrit.Sts2.Core.Rooms.CombatRoom? _wonRoom, _endedByFallback;
+    private ulong _wonAt;
+    private void OnCombatWon(MegaCrit.Sts2.Core.Rooms.CombatRoom room)
+    {
+        _combatWon = CaptureNow("combat won");
+        _wonRoom = room;
+        _wonAt = Time.GetTicksMsec();
+    }
+
+    private void OnCombatEnded(MegaCrit.Sts2.Core.Rooms.CombatRoom room)
+    {
+        _wonRoom = null;
+        if (ReferenceEquals(room, _endedByFallback)) { _endedByFallback = null; return; }
+        // A boss's rewards may be rolled inside CombatWon or later depending on the recording's speed setting
+        // (9LJM56441HVB, U8212Q653QEF): a boss also gets the state at CombatEnded, and its combat end passes if either
+        // matches.
+        if (_combatWon != null && room.RoomType == MegaCrit.Sts2.Core.Rooms.RoomType.Boss)
+        {
+            _combatWon.Alternative = CaptureNow("boss combat ended");
+            _combatWon.AlternativeNote = "the state after the boss rewards were rolled (recorded under Fast speed)";
+        }
+        Observe(BoundaryType.CombatEnd, _combatWon);
+        _combatWon = null;
+    }
+
+    /// <summary>
+    /// A fight an event starts without leaving the event (Battleworn Dummy) can be won without CombatEnded in a replay,
+    /// while the recorders wrote a combat end there (9LJM56441HVB, ER0ZY92QYFGU). So while the replay waits for a combat
+    /// end, a combat won a second ago and over since then counts as ended, with the CombatWon snapshot.
+    /// </summary>
+    private void EndWonCombatWithoutEndedEvent()
+    {
+        if (_wonRoom == null || Time.GetTicksMsec() - _wonAt < 1000 || CombatManager.Instance.IsInProgress) return;
+        Log.Line($"Combat won with no CombatEnded from the game ({_wonRoom.Encounter?.Id}); counting its end from the win.");
+        _endedByFallback = _wonRoom;
+        _wonRoom = null;
+        Observe(BoundaryType.CombatEnd, _combatWon);
+        _combatWon = null;
+    }
+
+    private void OnTurnStarted(CombatState _) => Observe(BoundaryType.TurnStart);
+
+    private readonly Dictionary<BoundaryType, List<StateSnapshot?>> _snapshots = new();
+
+    private StateSnapshot? CaptureNow(string where)
+    {
+        try { return StateSnapshot.Capture(RunManager.Instance.DebugOnlyGetState(), Me); }
+        catch (Exception ex) { ModEntry.LogError($"Snapshot at {where} failed: {ex.Message}"); return null; }
+    }
+
+    private void Observe(BoundaryType type, StateSnapshot? captured = null)
+    {
+        _observedBoundaries[type] = _observedBoundaries.GetValueOrDefault(type) + 1;
+        var snapshot = captured ?? CaptureNow(type.ToString());
+        if (!_snapshots.TryGetValue(type, out var list)) _snapshots[type] = list = new List<StateSnapshot?>();
+        list.Add(snapshot);
+    }
+
+    private StateSnapshot? _runEndSnapshot;
+
+    /// <summary>Called from a prefix on <c>RunManager.OnEnded</c>: the state the recorders write as the run end.</summary>
+    internal void ObserveRunEnd()
+    {
+        try { _runEndSnapshot ??= StateSnapshot.Capture(RunManager.Instance.DebugOnlyGetState(), Me); }
+        catch (Exception ex) { ModEntry.LogError($"Snapshot at the run end failed: {ex.Message}"); }
+    }
+
+    private void OnBeforeActionExecuted(GameAction action)
+    {
+        if (_executor != null) NonInteractiveSwitch.BeforeAction(_executor, action);
+        string? name = null;
+        try { name = action.ToNetAction().GetType().Name; }
+        catch { /* Hook actions have no net form; the recorder writes them as aux hook_action. */ }
+        if (name == null) return;
+        // An action paused for a player choice goes through the executor again when it resumes: not a new action.
+        if (action.State == MegaCrit.Sts2.Core.Entities.Actions.GameActionState.ReadyToResumeExecuting) return;
+        _observedActions.Add(name);
+        _observedOwners.Add(action.OwnerId);
+    }
+
+    // ---------------------------------------------------------------- main loop
+
+    /// <summary>Runs the script to its end or to the first step it cannot perform.</summary>
+    public async Task RunAsync()
+    {
+        Status = "Running";
+        Log.Line($"Replaying from record #{(Script.StartRecord ?? -1) + 1} (decision {Script.DecisionsBefore + 1} of {Script.DecisionCount}).");
+        while (!_stopped && Cursor < Script.Steps.Count)
+        {
+            var step = Script.Steps[Cursor];
+            Waiting = null;
+            bool ok;
+            try
+            {
+                CombatReplaySwitch.Apply();
+                ok = await ExecuteAsync(step);
+            }
+            catch (Exception ex)
+            {
+                Diverge(step, "replayer error", $"{ex.GetType().Name}: {ex.Message}");
+                ModEntry.LogError(ex.ToString());
+                ok = false;
+            }
+            if (_stopped) break;
+            if (!ok) { Stop($"stuck at step {step.Number}: {Waiting ?? "see the log"}"); break; }
+            Cursor++;
+        }
+        CombatReplaySwitch.Restore();
+        if (_stopped) return;
+        Finished = true;
+        Status = Divergences.Count == 0 ? "Finished with no divergence" : $"Finished with {Divergences.Count} divergence(s)";
+        Waiting = null;
+        Unhook();
+        _selectorScope?.Dispose();
+        _selectorScope = null;
+        Log.Line(Status);
+        Log.Flush();
+        if (Active == this) Active = null;
+    }
+
+    private async Task<bool> ExecuteAsync(ReplayStep step)
+    {
+        if (step.Role == StepRole.Input) await WaitForActEntryAsync(step);
+        switch (step.Role)
+        {
+            case StepRole.Info:
+            case StepRole.Discarded:
+            case StepRole.ResumeEcho:
+                return true;
+            case StepRole.Checkpoint:
+                return step.Record switch
+                {
+                    BoundaryRecord b => await CheckBoundaryAsync(step, b),
+                    AuxRecord { AuxType: AuxRecord.CrystalSphereBoard } board => await UiDriver.CheckCrystalSphereBoardAsync(this, step, board),
+                    _ => true,
+                };
+            case StepRole.Expected:
+                return await ExpectedAsync(step);
+            case StepRole.Choice:
+                return await ChoiceAsync(step);
+            case StepRole.Input:
+                if (_preExecuted.Contains(step.Record.Index)) return true;
+                if (!await NoScreenWaitingAsync(step)) return false;
+                return await InputAsync(step);
+            default:
+                return true;
+        }
+    }
+
+    /// <summary>
+    /// Waits until the act being entered has run its act-entered hooks (<see cref="ActEntry"/>), so an input is not
+    /// performed before effects the recording player saw land first. A screen that waits for a pick ends the wait.
+    /// </summary>
+    private async Task WaitForActEntryAsync(ReplayStep step)
+    {
+        if (!ActEntry.InProgress) return;
+        SetWaiting("Waiting for the act to be entered");
+        if (!await WaitUntilAsync(() => !ActEntry.InProgress || ScreenAnswer.FindWaiting() != null, 20))
+            Log.Line($"#{step.Record.Index} step {step.Number}: the act was still being entered after 20 s; going on.");
+    }
+
+    /// <summary>
+    /// False, with a divergence, when a screen the replay does not answer waits on the top of the overlays for a result
+    /// the tape has no choice for: performing the next input would close it. A screen that is closing gets two seconds.
+    /// </summary>
+    private async Task<bool> NoScreenWaitingAsync(ReplayStep step)
+    {
+        if (ScreenAnswer.FindWaiting() == null) return true;
+        await WaitUntilAsync(() => ScreenAnswer.FindWaiting() == null, 2);
+        if (ScreenAnswer.FindWaiting() is not { } screen) return true;
+        Diverge(step, "mod screen", $"{screen.GetType().Name} is waiting for a choice the tape does not have "
+            + $"({string.Join(", ", ScreenAnswer.PendingTasks(screen))}); the replay stops here rather than close it");
+        return false;
+    }
+
+    // ---------------------------------------------------------------- boundaries
+
+    private async Task<bool> CheckBoundaryAsync(ReplayStep step, BoundaryRecord boundary)
+    {
+        if (boundary.Type is not { } type) return true;
+        var (reached, snapshot) = await ReachBoundaryAsync(step, type, Describe(boundary));
+        if (!reached) return false;
+        if (snapshot == null) return true;
+        // An abandon kills every player, so an abandoned tape's run end records 0 HP; the replay checks the run as it is.
+        bool abandonedEnd = type == BoundaryType.RunEnd && RecordedResult == 2;
+        var diffs = StateCheck.Compare(boundary, snapshot, null, abandonedEnd);
+        if (diffs.Count > 0 && snapshot.Alternative is { } other && StateCheck.Compare(boundary, other, null, abandonedEnd).Count == 0)
+        {
+            Log.Line($"#{boundary.Index}: {Describe(boundary)} matches {snapshot.AlternativeNote}.");
+            return true;
+        }
+        foreach (string diff in diffs)
+            Diverge(step, Describe(boundary), diff, pause: false);
+        return true;
+    }
+
+    /// <summary>
+    /// Waits until the game has raised the next boundary of this type and returns the state captured inside that event.
+    /// The run end is captured once the run has ended (for a death or a win) or as it is now (abandoned or in progress).
+    /// </summary>
+    internal async Task<(bool Reached, StateSnapshot? Snapshot)> ReachBoundaryAsync(ReplayStep step, BoundaryType type, string description)
+    {
+        int wanted = _consumedBoundaries.GetValueOrDefault(type) + 1;
+        bool played = RecordedResult is 0 or 1;
+        if (type == BoundaryType.RunEnd && played)
+        {
+            SetWaiting($"Waiting for the game to reach {description}");
+            if (!await WaitUntilAsync(() => GameBuild.HasRunEnded, TimeoutFor(type)))
+            {
+                Diverge(step, description, "the run did not end");
+                return (false, null);
+            }
+        }
+        else if (type != BoundaryType.RunEnd)
+        {
+            SetWaiting($"Waiting for the game to reach {description}");
+            if (!await WaitUntilAsync(() =>
+                {
+                    if (type == BoundaryType.CombatEnd) EndWonCombatWithoutEndedEvent();
+                    return _observedBoundaries.GetValueOrDefault(type) >= wanted;
+                }, TimeoutFor(type)))
+            {
+                Diverge(step, description, "the game did not reach this point");
+                return (false, null);
+            }
+        }
+        _consumedBoundaries[type] = wanted;
+        // After a win the game takes the players to 0 HP once the run has ended (0VSKKWZQY9D2): the run end is checked
+        // as it was when RunManager.OnEnded ran, where the recorders write it.
+        var snapshot = type == BoundaryType.RunEnd
+            ? (played ? _runEndSnapshot : null) ?? StateSnapshot.Capture(RunManager.Instance.DebugOnlyGetState(), Me)
+            : _snapshots.GetValueOrDefault(type)?.ElementAtOrDefault(wanted - 1);
+        return (true, snapshot);
+    }
+
+    private static string Describe(BoundaryRecord b) =>
+        $"{b.Type} floor {b.TotalFloor}" + (b.Room is { Length: > 0 } r ? $" {r}" : "") + (b.Data is { Length: > 0 } d ? $" {d}" : "");
+
+    private static double TimeoutFor(BoundaryType type) => type switch
+    {
+        BoundaryType.TurnStart => 30,
+        BoundaryType.CombatEnd => 30,
+        _ => 20,
+    };
+
+    // ---------------------------------------------------------------- actions
+
+    private void Issue(GameAction action) => RunManager.Instance.ActionQueueSynchronizer.RequestEnqueue(action);
+
+    private async Task<bool> ExpectedAsync(ReplayStep step)
+    {
+        if (step.Record is ShopBuyRecord buy) return await UiDriver.WaitForAutomaticPurchaseAsync(this, step, buy);
+        if (step.Record is not ActionRecord record) return true;
+        SetWaiting($"Waiting for the game to issue {record.TypeName}");
+        if (await WaitForObservedActionAsync(step, record.TypeName, 8)) return true;
+        // Fall back to issuing it ourselves, the way the game's own combat replay does.
+        if (_actions.TryGetValue(record.Index, out var decoded) && decoded.Ok && Me is { } me)
+        {
+            Log.Line($"#{record.Index}: the game did not issue {record.TypeName} by itself; enqueuing the recorded one.");
+            Issue(decoded.Action!.ToGameAction(me));
+            if (await WaitForObservedActionAsync(step, record.TypeName, 10)) return true;
+        }
+        Diverge(step, record.TypeName, "the game never executed this action");
+        return false;
+    }
+
+    private async Task<bool> InputAsync(ReplayStep step)
+    {
+        switch (step.Record)
+        {
+            case ActionRecord action:
+                return await InputActionAsync(step, action);
+            case AuxRecord { AuxType: AuxRecord.EventOption } aux:
+                return await UiDriver.ChooseEventOptionAsync(this, step, aux);
+            case AuxRecord { AuxType: AuxRecord.RestOption } aux:
+                return await UiDriver.ChooseRestOptionAsync(this, step, aux.DataText ?? "");
+            case AuxRecord { AuxType: AuxRecord.CrystalSphereClick } aux:
+                return await UiDriver.CrystalSphereClickAsync(this, step, aux);
+            case AuxRecord aux when ReplayScript.IsBlitzPurchase(aux):
+                return await UiDriver.BuyBlitzAsync(this, step, ReplayScript.BlitzEntryType(aux)!);
+            case RewardClaimRecord claim:
+                await StartSourceForClaimAsync(step);
+                return await UiDriver.ClaimRewardAsync(this, step, claim);
+            case ShopBuyRecord buy:
+                return await UiDriver.BuyAsync(this, step, buy);
+            case { KindValue: (int)RecordKind.ConsoleCommand }:
+                Diverge(step, "console command", "replaying console commands is not built yet in this Playback (design 11.3 step 5)");
+                return false;
+            case { KindValue: (int)RecordKind.ModChoice }:
+                Diverge(step, "mod screen choice", "replaying picks on a mod's own screen is not built yet in this Playback (design 11.3 step 5)");
+                return false;
+            default:
+                Diverge(step, step.Record.Describe(), "the replayer cannot perform this decision");
+                return false;
+        }
+    }
+
+    private async Task<bool> InputActionAsync(ReplayStep step, ActionRecord record)
+    {
+        if (!_actions.TryGetValue(record.Index, out var decoded) || !decoded.Ok)
+        {
+            Diverge(step, record.TypeName, $"payload does not decode in this build: {decoded?.Error}");
+            return false;
+        }
+        var me = Me;
+        if (me == null) return false;
+        var action = decoded.Action!;
+        SetWaiting($"Waiting until the game accepts {record.TypeName}");
+        switch (action)
+        {
+            case NetVoteForMapCoordAction vote:
+                await UiDriver.AdvanceToMapAsync(this);
+                // The map generation count restarts when a run is loaded, so a vote recorded before the checkpoint's
+                // load (or after a resume) can carry another count than the replay's; the game drops a vote whose count
+                // is lower than its own. The vote is for the recorded coordinate on the live map.
+                if (vote.destination is { } dest && dest.mapGenerationCount != RunManager.Instance.MapSelectionSynchronizer.MapGenerationCount)
+                {
+                    dest.mapGenerationCount = RunManager.Instance.MapSelectionSynchronizer.MapGenerationCount;
+                    vote.destination = dest;
+                    action = vote;
+                }
+                break;
+            case NetPickRelicAction pick:
+                await UiDriver.OpenTreasureChestAsync(this);
+                action = GameBuild.WithTreasureRound(pick, TapeDecoder.TreasureRound);
+                break;
+            case NetVoteToMoveToNextActAction:
+            {
+                // After an act boss, the rewards screen's proceed button casts this player's vote itself
+                // (ActChangeSynchronizer). Sending the recorded one as well would be counted twice (0VSKKWZQY9D2).
+                ulong mine = me.NetId;
+                bool Voted() => FindObserved(nameof(NetVoteToMoveToNextActAction), mine) >= 0;
+                await UiDriver.AdvanceToMapAsync(this, Voted);
+                if (Voted() || await WaitUntilAsync(Voted, 2))
+                {
+                    Log.Line($"#{record.Index} step {step.Number}: {action} (cast by the proceed button)");
+                    return await WaitForObservedActionAsync(step, record.TypeName, 10);
+                }
+                break;
+            }
+        }
+        var gameAction = action.ToGameAction(me);
+        if (gameAction.ActionType == GameActionType.CombatPlayPhaseOnly || action is NetEndPlayerTurnAction)
+        {
+            // Ending the turn disables the local player's actions until the undo re-enables them, so an undo cannot
+            // wait for them to be enabled.
+            bool undo = action is NetUndoEndPlayerTurnAction;
+            if (!await WaitUntilAsync(() => PlayerCanAct(ignoreEndedTurn: undo), 30))
+            {
+                Diverge(step, record.TypeName, "combat never returned to the player's turn");
+                return false;
+            }
+        }
+        else if (!await WaitUntilAsync(() => !RunManager.Instance.ActionExecutor.IsRunning, 10))
+        {
+            Diverge(step, record.TypeName, "the game stayed busy");
+            return false;
+        }
+        // A mod screen can open while the input was being prepared, so look again right before the action is issued.
+        if (!await NoScreenWaitingAsync(step)) return false;
+        Log.Line($"#{record.Index} step {step.Number}: {action}");
+        Issue(gameAction);
+        if (await WaitForObservedActionAsync(step, record.TypeName, 10)) return true;
+        Diverge(step, record.TypeName, "the game did not execute it");
+        return false;
+    }
+
+    internal static bool PlayerCanAct() => PlayerCanAct(ignoreEndedTurn: false);
+
+    /// <param name="ignoreEndedTurn">For an undo of the end turn: the end turn disabled the local player's actions.</param>
+    internal static bool PlayerCanAct(bool ignoreEndedTurn)
+    {
+        var cm = CombatManager.Instance;
+        if (!cm.IsInProgress || cm.EndingPlayerTurnPhaseOne || cm.EndingPlayerTurnPhaseTwo) return false;
+        if (cm.PlayerActionsDisabled && !ignoreEndedTurn) return false;
+        var state = cm.DebugOnlyGetState();
+        return state != null && state.CurrentSide == CombatSide.Player && !RunManager.Instance.ActionExecutor.IsRunning
+            && Me is { } me && !AwaitingResume(me.NetId);
+    }
+
+    /// <summary>
+    /// True while one of the player's actions is paused for a choice or has been resumed but not run again. The game
+    /// drops any card that player plays meanwhile, so a card play waits for this to clear (0VSKKWZQY9D2 step 352).
+    /// </summary>
+    internal static bool AwaitingResume(ulong owner) =>
+        GameQueues.QueuedActions().Any(a => a.OwnerId == owner
+            && a.State is MegaCrit.Sts2.Core.Entities.Actions.GameActionState.GatheringPlayerChoice
+                or MegaCrit.Sts2.Core.Entities.Actions.GameActionState.ReadyToResumeExecuting);
+
+    /// <summary>The first executed action not yet checked with this type and owner, or -1.</summary>
+    private int FindObserved(string typeName, ulong owner)
+    {
+        for (int j = _observedActionCursor; j < _observedActions.Count; j++)
+            if (_observedActions[j] == typeName && _observedOwners[j] == owner) return j;
+        return -1;
+    }
+
+    /// <summary>Consumes the next observed action and checks it has the recorded type.</summary>
+    internal async Task<bool> WaitForObservedActionAsync(ReplayStep step, string typeName, double timeoutSeconds)
+    {
+        if (!await WaitUntilAsync(() => _observedActionCursor < _observedActions.Count, timeoutSeconds)) return false;
+        string got = _observedActions[_observedActionCursor];
+        if (got == typeName)
+        {
+            _observedActionCursor++;
+            return true;
+        }
+        // Resynchronise: look ahead in what the game executed for the recorded type.
+        int found = _observedActions.FindIndex(_observedActionCursor, n => n == typeName);
+        Diverge(step, typeName, $"the game executed {got} where the tape has {typeName}", pause: false);
+        if (found >= 0)
+        {
+            _observedActionCursor = found + 1;
+            return true;
+        }
+        _observedActionCursor++;
+        return false;
+    }
+
+    // ---------------------------------------------------------------- choices
+
+    private async Task<bool> ChoiceAsync(ReplayStep step)
+    {
+        if (!_choices.TryGetValue(step.Record.Index, out var decoded) || !decoded.Ok)
+        {
+            Diverge(step, "choice", $"payload does not decode in this build: {decoded?.Error}");
+            return false;
+        }
+        var recorded = decoded.Result!.Value;
+        SetWaiting("Waiting for the game to ask for this choice");
+
+        // The choice may belong to an input recorded after it: a card reward taken from the rewards screen, a rest
+        // site Smith, a shop card removal. Start that input now so the game asks.
+        bool Asking() => _broker.HasPending || UiDriver.FindPendingCardReward() != null || UiDriver.FindPendingRelicSelection() != null
+            || UiDriver.FindPendingBundleSelection() != null || ScreenAnswer.FindPending() != null;
+        // The input's screen may not be up yet (Brain Leech's card reward appears after its damage), so keep trying until
+        // the game asks or one input has been started, within the same 10 seconds.
+        var deadline = Time.GetTicksMsec() + 10000;
+        bool started = false;
+        while (!_stopped && !Asking() && !started && Time.GetTicksMsec() < deadline)
+        {
+            started = await StartInputThatAsksForChoiceAsync(step);
+            if (!started && !Asking()) await SleepAsync(0.3);
+        }
+        double left = Math.Max(1, (deadline - (double)Time.GetTicksMsec()) / 1000);
+        if (!await WaitUntilAsync(Asking, left))
+        {
+            Diverge(step, "choice", $"the tape has a choice ({Summarize(recorded)}) but the game is not asking for one");
+            return false;
+        }
+        string? error;
+        string what;
+        if (_broker.HasPending)
+        {
+            var request = _broker.Dequeue();
+            what = request.Description;
+            error = request.Fulfil(recorded);
+        }
+        else if (UiDriver.FindPendingCardReward() is { } cardReward)
+        {
+            what = "card reward";
+            error = UiDriver.ResolveCardReward(cardReward, recorded);
+        }
+        else if (UiDriver.FindPendingBundleSelection() is { } bundles)
+        {
+            what = "bundle choice";
+            error = UiDriver.ResolveBundleSelection(bundles, recorded);
+        }
+        else if (UiDriver.FindPendingRelicSelection() is { } relics)
+        {
+            what = "relic choice";
+            error = UiDriver.ResolveRelicSelection(relics, recorded);
+        }
+        else
+        {
+            // A card screen shown without asking the card selector.
+            var screen = ScreenAnswer.FindPending()!;
+            what = $"{screen.GetType().Name}, shown without asking the card selector";
+            error = Me is { } me ? await ScreenAnswer.AnswerAsync(this, screen, me, recorded) : "no local player";
+        }
+        Log.Line($"#{step.Record.Index} step {step.Number}: choice {Summarize(recorded)} for {what}" + (error != null ? $" FAILED: {error}" : ""));
+        if (error != null)
+        {
+            Diverge(step, "choice for " + what, error);
+            return false;
+        }
+        return true;
+    }
+
+    private static string Summarize(NetPlayerChoiceResult r) => r.type switch
+    {
+        PlayerChoiceType.Index => $"index [{string.Join(",", r.indexes ?? new List<int>())}]",
+        _ => r.ToString(),
+    };
+
+    /// <summary>Starts the recorded input a choice belongs to, if its screen is up. True when something was started.</summary>
+    private async Task<bool> StartInputThatAsksForChoiceAsync(ReplayStep choiceStep)
+    {
+        // A card removal the player opened in a shop and cancelled: an empty deck choice and no removal purchase after
+        // it. Open the removal service; the empty choice cancels it.
+        if (IsCancelledShopRemoval(choiceStep) && await UiDriver.OpenCardRemovalAsync(this, choiceStep))
+        {
+            Log.Line($"#{choiceStep.Record.Index}: opened the shop's card removal for this empty deck choice (cancelled in the recording).");
+            return true;
+        }
+        // Several card rewards on the screen: open the one the tape's choices and claims say this choice is for.
+        if (await OpenPlannedCardRewardAsync(choiceStep)) return true;
+        for (int i = Cursor + 1; i < Script.Steps.Count && i <= Cursor + 12; i++)
+        {
+            var s = Script.Steps[i];
+            // A rest option the player opened and cancelled (a Smith closed without upgrading) has only its kind-10
+            // record, no aux rest_option. Open it so the game asks; the empty choice then cancels it.
+            if (s.Record is RestOptionRecord opened
+                && await UiDriver.ChooseRestOptionAsync(this, s, opened.Option, quiet: true))
+            {
+                bool cancelled = _choices.TryGetValue(choiceStep.Record.Index, out var choice) && choice.Ok && IsEmpty(choice.Result!.Value);
+                Log.Line($"#{s.Record.Index}: opened rest option {opened.Option} for choice #{choiceStep.Record.Index}"
+                         + (cancelled ? " (cancelled in the recording)." : "."));
+                return true;
+            }
+            if (s.Role is StepRole.Checkpoint or StepRole.Info or StepRole.Choice or StepRole.Discarded) continue;
+            // A Lord's Parasol purchase (a card removal's deck selection) is the game's to start.
+            if (s.Role == StepRole.Expected && s.Record is ShopBuyRecord) return false;
+            bool started = s.Record switch
+            {
+                AuxRecord { AuxType: AuxRecord.RestOption } aux => await UiDriver.ChooseRestOptionAsync(this, s, aux.DataText ?? "", quiet: true),
+                RewardClaimRecord { Type: RewardType.Card } claim => await UiDriver.OpenCardRewardAsync(this, claim.Model),
+                ShopBuyRecord buy => await UiDriver.BuyAsync(this, s, buy, quiet: true),
+                _ => false,
+            };
+            if (started)
+            {
+                _preExecuted.Add(s.Record.Index);
+                Log.Line($"#{s.Record.Index}: started early because choice #{choiceStep.Record.Index} belongs to it.");
+                return true;
+            }
+            // A card reward may also be taken before a later skip or map vote; keep looking past actions.
+            if (s.Role == StepRole.Input && s.Record is not ActionRecord) break;
+        }
+        // Card rewards that the player skipped are recorded only after the map vote; open one if it is on screen.
+        if (!await UiDriver.OpenCardRewardAsync(this)) return false;
+        Log.Line($"#{choiceStep.Record.Index}: opened the card reward on screen for this choice.");
+        return true;
+    }
+
+    /// <summary>
+    /// When the rewards screen holds two or more card rewards, opens the one <see cref="CardRewardPlan"/> assigns this
+    /// choice to, from the index choices and card claims that follow it on the tape.
+    /// </summary>
+    private async Task<bool> OpenPlannedCardRewardAsync(ReplayStep choiceStep)
+    {
+        var offers = UiDriver.CardRewardOffers();
+        if (offers.Count < 2) return false;
+        var events = new List<CardRewardEvent>();
+        var claims = new List<int>();
+        int end = Script.Steps.Count;
+        for (int i = Cursor; i < Script.Steps.Count; i++)
+        {
+            var s = Script.Steps[i];
+            if (s.Role == StepRole.Choice)
+            {
+                if (!_choices.TryGetValue(s.Record.Index, out var d) || d.Result is not { } r || r.type != PlayerChoiceType.Index) { end = i; break; }
+                events.Add(CardRewardEvent.Choice(r.indexes is { Count: > 0 } ix ? ix[0] : null));
+                continue;
+            }
+            if (s.Record is RewardClaimRecord claim)
+            {
+                if (claim.Type != RewardType.Card) continue;
+                events.Add(CardRewardEvent.Claim(claim.Model, claim.Skipped));
+                if (!claim.Skipped) claims.Add(s.Record.Index);
+                continue;
+            }
+            if (s.Role is StepRole.Checkpoint or StepRole.Info or StepRole.Discarded or StepRole.ResumeEcho) continue;
+            end = i;
+            break;
+        }
+        int? pick = CardRewardPlan.RewardToOpen(offers.Select(o => o.Offer).ToList(), events, CardRewardsLeftOpen(end));
+        if (pick is not { } p) return false;
+        if (!await UiDriver.OpenCardRewardAsync(this, offers[p].Button)) return false;
+        foreach (int index in claims) _preExecuted.Add(index);
+        Log.Line($"#{choiceStep.Record.Index}: opened card reward {p + 1} of {offers.Count} ({string.Join(",", offers[p].Offer.Cards)}) for this choice.");
+        return true;
+    }
+
+    /// <summary>
+    /// How many card rewards were still incomplete when the player left the room: the game writes a skipped card claim
+    /// for each after the map vote, before the room's exit (LB8XDS1UKDKM floor 15). Null when another choice, a taken
+    /// card or any other input comes before the room's exit.
+    /// </summary>
+    private int? CardRewardsLeftOpen(int from)
+    {
+        int left = 0;
+        for (int i = from; i < Script.Steps.Count && i < from + 40; i++)
+        {
+            var s = Script.Steps[i];
+            switch (s.Record)
+            {
+                case BoundaryRecord { Type: BoundaryType.RoomExit }:
+                    return left;
+                case RewardClaimRecord claim:
+                    if (claim.Type != RewardType.Card) continue;
+                    if (!claim.Skipped) return null;
+                    left++;
+                    continue;
+                case ActionRecord { TypeName: nameof(NetVoteForMapCoordAction) or nameof(NetMoveToMapCoordAction) }:
+                    continue;
+            }
+            if (s.Role is StepRole.Checkpoint or StepRole.Info or StepRole.Discarded or StepRole.ResumeEcho) continue;
+            return null;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// A reward claimed in a rest site or a shop comes from the rest option or purchase that follows it on the tape
+    /// (Tiny Mailbox's potions while HEAL runs; Cauldron's potions while its purchase runs). Starts that option or
+    /// purchase first, unless a rewards screen is already up.
+    /// </summary>
+    private async Task StartSourceForClaimAsync(ReplayStep claimStep)
+    {
+        if (UiDriver.IsRewardsScreenUp) return;
+        bool restSite = UiDriver.IsInRestSite, shop = !restSite && UiDriver.IsInShop;
+        if (!restSite && !shop) return;
+        for (int i = Cursor + 1; i < Script.Steps.Count; i++)
+        {
+            var s = Script.Steps[i];
+            if (s.Record is BoundaryRecord) return;
+            bool started;
+            if (restSite && s.Record is AuxRecord { AuxType: AuxRecord.RestOption } aux)
+            {
+                if (_preExecuted.Contains(s.Record.Index)) return;
+                started = await UiDriver.ChooseRestOptionAsync(this, s, aux.DataText ?? "", quiet: true);
+            }
+            else if (shop && s.Record is ShopBuyRecord buy)
+            {
+                // A purchase the game makes itself (Expected) is not the replay's to start.
+                if (_preExecuted.Contains(s.Record.Index) || s.Role != StepRole.Input) return;
+                started = await UiDriver.BuyAsync(this, s, buy, quiet: true);
+            }
+            else continue;
+            if (started)
+            {
+                _preExecuted.Add(s.Record.Index);
+                Log.Line($"#{s.Record.Index}: started early because claim #{claimStep.Record.Index} comes from it.");
+            }
+            return;
+        }
+    }
+
+    /// <summary>A choice with nothing chosen: how a cancelled selection is recorded.</summary>
+    private static bool IsEmpty(NetPlayerChoiceResult r) =>
+        r.indexes is not { Count: > 0 } && r.deckCards is not { Count: > 0 } && r.combatCards is not { Count: > 0 }
+        && r.mutableCards is not { Count: > 0 } && r.canonicalCards is not { Count: > 0 } && r.playerId == null;
+
+    /// <summary>An empty deck choice whose next shop purchase, before the room is left, is not a card removal.</summary>
+    private bool IsCancelledShopRemoval(ReplayStep choiceStep)
+    {
+        if (!_choices.TryGetValue(choiceStep.Record.Index, out var decoded) || decoded.Result is not { } recorded) return false;
+        if (recorded.type != PlayerChoiceType.DeckCard || recorded.deckCards is { Count: > 0 }) return false;
+        for (int i = Cursor + 1; i < Script.Steps.Count; i++)
+        {
+            var record = Script.Steps[i].Record;
+            if (record is ShopBuyRecord buy) return buy.EntryKind != ShopEntryKind.CardRemoval;
+            if (record is BoundaryRecord { Type: BoundaryType.RoomExit } || record is ChoiceRecord) return true;
+        }
+        return true;
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    internal void Diverge(ReplayStep step, string where, string what, bool pause = true)
+    {
+        var d = new Divergence(step.Record.Index, step.Number, where, what);
+        Divergences.Add(d);
+        Log.Line((Divergences.Count == 1 ? "FIRST DIVERGENCE " : "Divergence ") + d);
+        Log.Flush();
+        if (pause) Waiting = $"Stuck: {what}";
+    }
+
+    internal void SetWaiting(string text) => Waiting = text;
+
+    /// <summary>Polls a condition every frame until it holds or the timeout passes.</summary>
+    internal async Task<bool> WaitUntilAsync(Func<bool> condition, double timeoutSeconds)
+    {
+        var deadline = Time.GetTicksMsec() + (ulong)(timeoutSeconds * 1000);
+        while (!_stopped)
+        {
+            bool ok;
+            try { ok = condition(); }
+            catch { ok = false; }
+            if (ok) return true;
+            if (Time.GetTicksMsec() > deadline) return false;
+            await NextFrameAsync();
+        }
+        return false;
+    }
+
+    internal async Task SleepAsync(double seconds)
+    {
+        // A fast-forward does not wait in real time: the game does not either.
+        if (Seeking) seconds = Math.Min(seconds, 0.02);
+        var until = Time.GetTicksMsec() + (ulong)(seconds * 1000);
+        while (!_stopped && Time.GetTicksMsec() < until) await NextFrameAsync();
+    }
+
+    internal async Task NextFrameAsync()
+    {
+        var tree = (SceneTree)Engine.GetMainLoop();
+        await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+    }
+}
+
+/// <summary>Writes a plain-text replay log to Playback's <c>logs/</c> folder.</summary>
+internal sealed class ReplayLog
+{
+    private readonly List<string> _lines = new();
+    private readonly string _path;
+
+    public ReplayLog(string tapePath)
+    {
+        string dir = WorkDir.Sub("logs");
+        _path = Path.Combine(dir, $"{Path.GetFileNameWithoutExtension(tapePath)}_{DateTime.Now:yyyyMMdd-HHmmss}.log");
+    }
+
+    public string FilePath => _path;
+
+    public void Line(string text)
+    {
+        _lines.Add($"{DateTime.Now:HH:mm:ss.fff} {text}");
+        ModEntry.Log(text);
+    }
+
+    public void Flush()
+    {
+        try { File.WriteAllLines(_path, _lines); }
+        catch (IOException) { }
+    }
+}
+
+/// <summary>The state the recorders write as the run end, taken where they take it (<c>RunManager.OnEnded</c>).</summary>
+[HarmonyLib.HarmonyPatch(typeof(RunManager), nameof(RunManager.OnEnded))]
+internal static class RunEndObserver
+{
+    [HarmonyLib.HarmonyPrefix]
+    public static void Prefix()
+    {
+        if (!GameBuild.HasRunEnded) ReplayController.Active?.ObserveRunEnd();
+    }
+}
+
+/// <summary>Reads the game's per-player action queues.</summary>
+internal static class GameQueues
+{
+    private const System.Reflection.BindingFlags Instance = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+    private static readonly System.Reflection.FieldInfo? QueuesField = typeof(ActionQueueSet).GetField("_actionQueues", Instance);
+
+    /// <summary>Every action waiting in the game's per-player queues.</summary>
+    public static IEnumerable<GameAction> QueuedActions()
+    {
+        if (QueuesField?.GetValue(RunManager.Instance.ActionQueueSet) is not System.Collections.IEnumerable queues) yield break;
+        foreach (var queue in queues)
+        {
+            if (queue?.GetType().GetField("actions", Instance)?.GetValue(queue) is not System.Collections.IEnumerable actions) continue;
+            foreach (var a in actions)
+                if (a is GameAction action) yield return action;
+        }
+    }
+}

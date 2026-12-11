@@ -18,6 +18,9 @@ internal sealed class SeekResult
     public double Seconds;
     public double OpenMs, ReadSaveMs, SetUpMs, LoadRunMs, ReadyMs;
     public string Room = "";
+    /// <summary>The replay made before the load (<see cref="Seek.RunAsync"/>'s <c>replay</c>), ready to run once the
+    /// seek is clean; null when none was asked for or the seek did not get as far as the load.</summary>
+    public ReplayController? Replay;
 }
 
 /// <summary>
@@ -30,20 +33,26 @@ internal static class Seek
 {
     public const double ReadyTimeoutSeconds = 60;
 
-    /// <param name="target">A floor, or <c>last</c>.</param>
-    public static async Task<SeekResult> RunAsync(string tapeCopy, string target, Action<string> log)
+    /// <param name="target">A floor, <c>last</c>, or <c>start</c> (the tape's first room).</param>
+    /// <param name="replay">When given, makes the replay of the records after the checkpoint
+    /// (<see cref="ReplayController"/>); it is prepared before the load and set up with the run.</param>
+    public static async Task<SeekResult> RunAsync(string tapeCopy, string target, Action<string> log,
+        Func<PlaybackTape, Checkpoint, ReplayController>? replay = null)
     {
         var r = new SeekResult();
         var total = Stopwatch.StartNew();
         PlaybackStatus.Driving = true;
-        using var speed = new SeekSpeed();
+        // A replay keeps its own speed on from before the seek to its end (CheckRun).
+        using var speed = SeekSpeed.Current == null ? new SeekSpeed() : null;
         PlaybackTape tape;
         try { tape = PlaybackTape.Open(tapeCopy); }
         catch (Exception ex) { r.Detail = $"the tape could not be read: {ex.Message}"; return r; }
         r.OpenMs = tape.OpenMs;
         if (tape.Tape.Damaged) log($"the tape reports damage: {string.Join("; ", tape.Tape.Problems.Where(p => p.Damage))}");
         if (tape.Multiplayer) { r.Detail = "a co-op tape: seeking co-op tapes is not built yet"; return r; }
-        int floor = target.Equals("last", StringComparison.OrdinalIgnoreCase) ? tape.LastFloor : int.TryParse(target, out int f) ? f : 0;
+        int floor = target.Equals("last", StringComparison.OrdinalIgnoreCase) ? tape.LastFloor
+            : target.Equals(SeekTargets.Start, StringComparison.OrdinalIgnoreCase) ? tape.Floors.FirstOrDefault()
+            : int.TryParse(target, out int f) ? f : 0;
         r.Floor = floor;
         var entry = tape.FindRoom(floor);
         if (entry == null)
@@ -63,9 +72,14 @@ internal static class Seek
         }
         log($"seek to floor {floor}: checkpoint #{cp.Record} (point {cp.Point}), tape read and indexed in {r.OpenMs:0.0} ms");
 
+        if (replay != null)
+        {
+            try { r.Replay = replay(tape, cp); r.Replay.Prepare(); }
+            catch (Exception ex) { r.Replay?.Stop("not started"); r.Replay = null; r.Detail = $"the replay could not start: {ex.Message}"; return r; }
+        }
         var t = new CheckpointLoad.Timings();
         RunState state;
-        try { state = await CheckpointLoad.LoadAsync(cp, t, log); }
+        try { state = await CheckpointLoad.LoadAsync(cp, t, log, r.Replay == null ? null : r.Replay.AfterSetUp); }
         catch (Exception ex)
         {
             r.Detail = $"checkpoint #{cp.Record} did not load: {ex.GetType().Name}: {ex.Message}";

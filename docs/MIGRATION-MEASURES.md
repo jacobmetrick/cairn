@@ -161,10 +161,10 @@ Per-tape results are the `old_replay` column of `scenario-inventory.tsv`.
 <!-- generated: COVERAGE_TABLE -->
 | Build | Scenarios | Old: replayed clean | Old: not clean | Steps in the clean replays | Checksums in the clean replays | New: replayed clean |
 |---|---:|---:|---:|---:|---:|---:|
-| v0.114.0 | 79 | 69 | 10 | 19,603 | 20,883 | — |
-| v0.113.1 | 33 | 32 | 1 | 16,882 | 21,836 | — |
-| v0.111.0 | 71 | 57 | 14 | 43,220 | 52,526 | — |
-| **All** | **183** | **158** | **25** | **79,705** | **95,245** | — |
+| v0.114.0 | 79 | 69 | 10 | 19,603 | 20,883 | 4 |
+| v0.113.1 | 33 | 32 | 1 | 16,882 | 21,836 | 0 |
+| v0.111.0 | 71 | 57 | 14 | 43,220 | 52,526 | 0 |
+| **All** | **183** | **158** | **25** | **79,705** | **95,245** | **4** |
 <!-- /generated: COVERAGE_TABLE -->
 
 - Each tape on its own game build (v0.111.0 and v0.113.1 tapes on those builds, with the Playback built for them).
@@ -178,6 +178,13 @@ Per-tape results are the `old_replay` column of `scenario-inventory.tsv`.
 - The 25 not clean, with why, are in SCENARIO-INVENTORY.md: co-op tapes from other recorders or without per-player
   states (refused), tapes that start mid-run without their run's start, modded modifiers whose mod is gone, an ARAM:
   Mayhem screen the early tapes did not record, and five divergences.
+- New (2026-12-11, Cairn Playback 0.2.0, `measures.ps1 -Measure newreplay`, env `cn-mm-replay`, v0.114.0 headless):
+  the four route-A re-records the new Recorder has made so far (`docs/measures/new-replay.tsv`). Each replays clean
+  from the start with the same steps and checksums as the old Playback's replay of its source tape (0VSKKWZQY9D2
+  701/701 and 862 checksums, 7X40QM2N7HKV 657/657 and 821, N5WQALPVD6BR 630/630 and 666, 5GA605Z88E8V 9/9 and 35), and
+  from seeks at floors 19, 30 and 46 (5GA605Z88E8V ends on floor 2). Two of those seeks land in a room right after a
+  fight, whose leftovers (turn number, energy, stars) no save holds: the first checksum there settles them until the
+  Recorder writes Checkpoint key 6 (`playback/CLAUDE.md`). The other 65 v0.114.0 scenarios wait for their re-record.
 - Of the 158, the 69 on v0.114.0 are what the new world must replay clean first; the 89 on older builds wait on the
   decision in SCENARIO-INVENTORY.md (route C).
 

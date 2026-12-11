@@ -3,7 +3,7 @@ using System.Reflection;
 namespace CairnPlayback;
 
 /// <summary>The game build this copy was compiled for (build.ps1 sets it from the game copy) and the one running.</summary>
-internal static class GameBuild
+internal static partial class GameBuild
 {
     /// <summary>major.minor of the build this copy was compiled against, for example "0.114".</summary>
     public static string Target { get; } =

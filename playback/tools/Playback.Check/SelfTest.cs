@@ -36,7 +36,7 @@ static class SelfTest
     }
 
     static CborValue Room(long floor, long checkpoint) =>
-        CborValue.NewMap().Set(0, (ulong)Kind.Boundary).Set(2, BoundaryType.RoomEnter).Set(5, (ulong)floor).Set(7, "monster").Set(41, (ulong)checkpoint);
+        CborValue.NewMap().Set(0, (ulong)Kind.Boundary).Set(2, Cairn.Tape.BoundaryType.RoomEnter).Set(5, (ulong)floor).Set(7, "monster").Set(41, (ulong)checkpoint);
 
     static CborValue Action(ulong id) => CborValue.NewMap().Set(0, (ulong)Kind.Action).Set(2, id);
 
@@ -51,6 +51,7 @@ static class SelfTest
             FloorLeft(dir);
             Facts();
             Lines();
+            Script();
         }
         finally { Directory.Delete(dir, true); }
         Console.WriteLine(_fails == 0 ? $"selftest: OK ({_checks} checks)" : $"selftest: {_fails} of {_checks} checks FAILED");
@@ -165,6 +166,71 @@ static class SelfTest
         Check(bad.Count == 1 && bad[0].Contains("deck"), "a deck that differs is a mismatch");
         (bad, _) = a.Compare(SaveFacts.FromSaveJson(Save("S2", 50, 12, hp: 60)));
         Check(bad.Count == 1 && bad[0].Contains("seed"), "a seed that differs is a mismatch");
+    }
+
+    static CairnPlayback.Core.TapeRecord Rec(long n, CborValue v) =>
+        CairnPlayback.Core.TapeRecord.From(new Cairn.Tape.TapeRecord { Number = n, Bytes = v.Encode(), Kind = (long)(v.GetUInt(0) ?? 0) });
+
+    static CborValue Bnd(ulong type, ulong floor, string room = "", ulong? checkpoint = null)
+    {
+        var m = CborValue.NewMap().Set(0, (ulong)Kind.Boundary).Set(2, type).Set(5, floor).Set(6, 0).Set(7, room);
+        if (checkpoint is ulong c) m.Set(41, c);
+        return m;
+    }
+
+    static CborValue Act(string type, ulong id) =>
+        CborValue.NewMap().Set(0, (ulong)Kind.Action).Set(2, 5).Set(3, 1).Set(4, CborValue.Bin(new byte[] { 1, 2 })).Set(5, type).Set(6, id);
+
+    /// <summary>The replay script on a small run: roles, decision numbers, a start after a checkpoint, record fields.</summary>
+    static void Script()
+    {
+        var anchor = CborValue.NewMap().Set(1, 70).Set(2, 80).Set(3, 99).Set(4, 1234).Set(5, CborValue.Arr(CborValue.Str("POTION.A"))).Set(6, 1);
+        var records = new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Bnd(0, 0)),
+            Rec(1, Cp(0, 0, Save("SEEDX", 99, 10))),
+            Rec(2, Cp(1, 0, Save("SEEDX", 99, 10))),
+            Rec(3, Bnd(1, 1, "EventRoom", 2).Set(9, anchor).Set(3, CborValue.NewMap().Set(0, 114).Set(1, 2))),
+            Rec(4, Bnd(3, 1, "EventRoom")),
+            Rec(5, CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "event_option").Set(3, 1).Set(4, "EVENT.NEOW").Set(5, 0)),
+            Rec(6, CborValue.NewMap().Set(0, (ulong)Kind.Choice).Set(2, 0).Set(3, 1).Set(4, CborValue.Bin(new byte[] { 6 })).Set(5, 6)),
+            Rec(7, Act("NetVoteForMapCoordAction", 0)),
+            Rec(8, Act("NetMoveToMapCoordAction", 1)),
+            Rec(9, CborValue.NewMap().Set(0, (ulong)Kind.Checksum).Set(2, 0).Set(3, 4000000000).Set(4, "Exiting event room")),
+            Rec(10, Bnd(2, 1)),
+            Rec(11, Cp(1, 1, Save("SEEDX", 99, 10))),
+            Rec(12, Bnd(1, 2, "MerchantRoom", 11)),
+            Rec(13, CborValue.NewMap().Set(0, (ulong)Kind.Checksum).Set(2, 1).Set(3, 5).Set(4, "Shop")),
+            Rec(14, CborValue.NewMap().Set(0, (ulong)Kind.ShopBuy).Set(2, 2).Set(3, 0).Set(4, "RELIC.X").Set(5, 0).Set(8, 1)),
+            Rec(15, CborValue.NewMap().Set(0, (ulong)Kind.ShopBuy).Set(2, 0).Set(3, 1).Set(4, "CARD.Y").Set(5, 50).Set(8, 1)),
+            Rec(16, CborValue.NewMap().Set(0, (ulong)Kind.RewardClaim).Set(2, 0).Set(3, 1).Set(4, "CARD.Z").Set(9, 1)),
+            Rec(17, CborValue.NewMap().Set(0, 22).Set(1, 1).Set(2, 3)),
+            Rec(18, CborValue.NewMap().Set(0, 15).Set(2, "gold").Set(3, CborValue.Arr())),
+        };
+        var script = ReplayScript.Build(records);
+        StepRole Role(int record) => script.Steps.First(s => s.Record.Index == record).Role;
+        Check(Role(0) == StepRole.Checkpoint && Role(1) == StepRole.Info && Role(9) == StepRole.Checkpoint, "script: boundaries and checksums are checks, checkpoints info");
+        Check(Role(5) == StepRole.Input && Role(6) == StepRole.Choice && Role(7) == StepRole.Input && Role(8) == StepRole.Expected, "script: event option, choice, vote, the game's map move");
+        Check(Role(14) == StepRole.Expected && Role(15) == StepRole.Input, "script: a 0-gold purchase on entering a shop is the game's (Lord's Parasol), a paid one an input");
+        Check(Role(16) == StepRole.Expected && Role(17) == StepRole.Info && Role(18) == StepRole.Input, "script: card claim expected, reward set info, console command an input (not replayed yet)");
+        Check(script.DecisionCount == 5, $"script: 5 decisions ({script.DecisionCount})");
+        var from = script.StartingAfter(2);
+        Check(from.Steps.Where(s => s.Record.Index <= 2).All(s => s.Role == StepRole.Discarded) && from.DecisionsBefore == 0, "script: steps up to the checkpoint are not replayed");
+        Check(from.Steps.First(s => s.Record.Index == 4).Role == StepRole.Discarded && from.Steps.First(s => s.Record.Index == 3).Role == StepRole.Checkpoint,
+            "script: a load runs no act entry, so the one before the room's first decision is not expected");
+        var later = script.StartingAfter(11);
+        Check(later.DecisionsBefore == 3 && later.DecisionCount == 5 && later.Steps.First(s => s.Record.Index == 12).Role == StepRole.Checkpoint, "script: from floor 2's checkpoint");
+        var room = (BoundaryRecord)records[3];
+        Check(room.Type == CairnPlayback.Core.BoundaryType.RoomEnter && room.TotalFloor == 1 && room.Room == "EventRoom" && room.State?.Hp == 70 && room.State?.DeckCrc == 1234
+            && room.State?.Potions?.Single() == "POTION.A" && room.RunRng?[1] == 2, "records: a room entry's fields and state anchor");
+        var sum = (ChecksumRecord)records[9];
+        Check(sum.Value == 4000000000u && sum.Context == "Exiting event room", "records: a checksum above 2^31");
+        var buy = (ShopBuyRecord)records[15];
+        Check(buy.EntryKind == ShopEntryKind.CharacterCard && buy.Price == 50 && buy.Owner == 1 && buy.Model == "CARD.Y", "records: a purchase");
+        Check(DeckCrc.Compute(new[] { new DeckCrc.DeckCard("CARD.B", 0, null, 0), new DeckCrc.DeckCard("CARD.A", 1, "ENCHANTMENT.E", 2) })
+            == Crc32C.Compute(Encoding.UTF8.GetBytes("CARD.A:1:ENCHANTMENT.E:2\nCARD.B:0:-:0")), "deck checksum: sorted lines");
+        var table = NetIdTable.Parse("v0.114.0\n");
+        Check(table != null, "net-ID table parses");
     }
 
     static void Lines()
