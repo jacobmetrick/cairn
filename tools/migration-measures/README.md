@@ -78,7 +78,11 @@ ranked by the tapes they stop first; `GAPS_TAPES`: each tape not clean, its firs
 tapes it reloaded at a resume ("ID counters reset for the resume"), where the `.cairn`'s counters restart with no
 marker. The gap list counts those as having a resume (a Spire Codex journal's save and quit is not in the inventory's
 session count). `-Only`
-re-records some tapes and keeps the rest of the map. Rerun the whole command after a Recorder or Playback change.
+re-records some tapes and keeps the rest of the map. `-Prefix` names the dual envs (default `cn-rra`), `-ReplayPrefix`
+the new Playback's replay envs (`cn-PREFIX-replay...`, default `mm`) and `-Out` the tapes' folder, so a session can
+run its own re-record beside another's. With Cairn Recorder 1.2.0 the old Playback's reload at a resume is on the
+tape (a Session in place, format spec 5.6), and the new Playback resets there. Rerun the whole command after a
+Recorder or Playback change.
 
 Whoever lands the new Playback's Back measurement writes its file (a parser beside the old ones, run
 from `measures.ps1`) and reruns the command; a change that makes a measure worse says so in its commit message
