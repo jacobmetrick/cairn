@@ -86,7 +86,7 @@ trailer = u64 offset of the index chunk, "CAIRN", 3 zero bytes,
 |---|---|---|
 | 1 header | CBOR map (section 4), uncompressed | First chunk. Written at recording start. A resumed session adds a Session record, never a second header. |
 | 2 body | the bytes a `BrotliEncoder` produced up to a `Flush` | Concatenated in file order they form one Brotli stream per *segment*. `cflags` bit 0 = first chunk of a segment (new encoder). |
-| 3 tail | raw CBOR records, uncompressed | The current room's records, appended and flushed one by one (as today's journal). Replaced by a body chunk at the next room boundary. |
+| 3 tail | raw CBOR records, uncompressed | The current room's records, appended and flushed one by one (as today's journal). They live in a sidecar file, `<tape>.tail`, never in the tape itself (3.1). |
 | 4 index | CBOR map, uncompressed | Written on close (section 3.2). |
 
 Decoded body = a sequence of CBOR records (section 5), no array head, no count.
@@ -96,10 +96,13 @@ Decoded body = a sequence of CBOR records (section 5), no array head, no count.
 - **Body chunks at room boundaries.** The writer feeds each record to the encoder, and at each room entry (before the
   room's checkpoint record) flushes, then writes the encoder's output as one body chunk. Measured: +6–8% over one
   stream, against +65–75% for a flush per record (section 7.2).
-- **Per-record durability through tail chunks.** Between room boundaries, each record is also appended as a tail chunk
-  and flushed to disk. At the next boundary the writer truncates the file back to the end of the last body chunk and
-  writes the new body chunk (whose content includes those records). A crash leaves body chunks followed by tail
-  chunks; the reader takes both. A torn last chunk fails its CRC and is dropped (at most one record).
+- **Per-record durability through a tail file.** Between room boundaries, each record is also appended, as a tail
+  chunk, to a sidecar file beside the tape (`<tape>.tail`) and flushed. At the next boundary the writer appends the new
+  body chunk (whose content includes those records) to the tape, then empties the tail file. A crash leaves the tape's
+  body chunks plus a tail file; the reader takes both. A torn last chunk fails its CRC and is dropped (at most one
+  record). The tape itself is only ever appended to, or replaced whole (repack): the game's mod storage
+  (`ModStorage`, v0.115) offers `AppendBytes` and an atomic `WriteBytes` but no truncation or writes at an offset,
+  which an earlier draft's in-file tail needed.
 - **Segments.** A resumed session (save and quit, crash) cannot continue the old encoder, whose state was in memory. It
   starts a new segment: a body chunk with `cflags` bit 0 and a fresh encoder. The window resets only there (a handful
   of times per run at most), and the tail chunks a crash left are re-encoded into the new segment first.
@@ -122,6 +125,51 @@ Decoded body = a sequence of CBOR records (section 5), no array head, no count.
   itself. Nothing else differs.
 - Integrity: each chunk's CRC replaces the whole-file CRC. The index holds a SHA-256 of the decoded records for tools
   that want a content hash (the seek cache key, branched tapes' E11 reference).
+
+### 3.3 Where tapes live
+
+Checked in the game (v0.114.0 and v0.115.0 `sts2.dll`, 2026-12-11):
+
+- **v0.115.0 adds `ModStorage.For(modId)`**, the storage the Workshop rules (R5) point mods to. Its own documentation:
+  data lives "per account and local only", under `user://{platform}/{userId}/mod_data/`, "outside Steam Cloud". Names
+  are at most 72 characters, relative to the mod's data folder. Writes are `WriteBytes` (to a temporary file, then
+  moved over the old one) and `AppendBytes`.
+- **v0.114.0 has no `ModStorage`.** On it, the mods write to the same account-scoped folder layout through plain
+  `user://` paths, and switch to `ModStorage` on builds that have it, so files are in one place on both.
+- **What Steam Cloud carries** is fixed by the game: at startup it syncs the profile save, each profile's progress,
+  `current_run.save`, `current_run_mp.save` and preferences, and the run history (`SaveManager.SyncCloudToLocal`).
+  Nothing a mod writes is in that list.
+- **A save has no field a mod can add to.** `SerializableRun` has a fixed set of members; its `extra_fields` is a fixed
+  set of four flags. So the Recorder cannot stamp a tape reference into the save for another computer to find.
+
+### 3.4 Resuming without the tape, and across computers
+
+The game resumes a run only from a save, and saves only at a map move, at a fight's end and when an ancient event ends (cairn-old-spgn `spec/design/mid-room-saves.md`); quitting in
+the middle of a room resumes at the last of those saves. So every resume starts exactly at a checkpoint the format holds.
+On every run start from a save, the Recorder looks in its storage for an in-progress tape of the same run (seed,
+start time, character, game mode) and compares the loaded save with that tape's checkpoints. Saves are compared by a
+hash of their JSON with the fields a load changes left out (`num_reloads`, `save_time`; to confirm when built).
+
+| What it finds | What it writes |
+|---|---|
+| **No tape** (the Recorder was installed mid-run, the tape was lost, or the run was played elsewhere) | A new tape that starts mid-run: the header says so and names the floor, and its first record is a Checkpoint with point 0 holding the loaded save, its counters (a resumed session starts them all at 0) and mod state. It replays, seeks and steps back like any tape from there on. Nothing before it is known except what the save itself holds (the map history, the deck, relics). The old world needed the run history and the engine for this case; the new one needs nothing. |
+| **A tape whose last checkpoint is this save** (an ordinary save and quit, a crash) | A new segment in the same tape: a Session record, then on. Records after the last checkpoint (the part of a room played before quitting) are marked superseded: the game replays that room from its start. |
+| **A tape with this save at an earlier checkpoint** (a rollback: an older cloud save won a conflict, a backup restored) | The same, with the Session record naming the checkpoint it resumes from; everything recorded after that checkpoint is superseded. Superseded records stay in the file for analysis (the old world counted rollbacks), and a replay skips them. |
+| **A tape with no matching checkpoint, and the save is further on** (the run was played elsewhere in between) | A gap: a Session record marking it, then a point-0 Checkpoint. A replay plays to the gap, then loads the checkpoint after it (a covered load, like a room load) and goes on; a seek crosses it freely; the decisions inside the gap are missing. |
+
+**Across two computers with Steam Cloud on both:** the save moves, the tape does not (3.3). Say computer A records
+floors 1–20 and quits, and computer B loads the synced save and plays to the end. B's Recorder finds no tape (or an
+older one of this run) and starts a mid-run tape at floor 20. The run then exists as two files, A's (floors 1–20) and
+B's (20 to the end), which overlap at exactly one checkpoint: the save B loaded is A's last room save. A **join**
+(`cairn-tool join`, and the new Playback when both files are in its folder) makes one tape of them, exactly: A's
+records up to that checkpoint, A's records after it superseded, then B's. So a run played across computers is
+recorded completely, and replays as one, once both files are on one computer.
+
+Bringing them together is the open part. Copying a file by hand works. Doing it automatically would mean writing the
+tape somewhere both computers see: into the game's own Steam Cloud store (the game's `CloudSaveStore` and Steam
+remote storage) is outside the mod's own storage (R5) and uses the game's cloud quota, so it needs MegaCrit's
+agreement first; a sync service of our own is far outside what the mods should do. Suggested: the join in
+Playback and `cairn-tool`, and an export and import of tapes in the mods' menus; nothing automatic.
 
 ## 4. Header
 
@@ -159,7 +207,7 @@ extensions. SPGN's `core.md` and `cairn.md` stay as they are, describing `.spgn`
 
 | Kind | Name | Keys |
 |---|---|---|
-| 20 | Checkpoint | 1 point (0 recording start or resume, 1 map move / room entry, 2 fight end `pre_finished_room`); 2 floor; 3 save encoding (0 = the game's `SaveManager.ToJson` of `SerializableRun`, UTF-8); 4 save (bytes); 5 counters (5.3); 6 per-player combat leftovers (today's `cairn_player_combat`); 7 mod state (E13 part B's records, as bytes, keyed by mod); 8 the game's save schema version |
+| 20 | Checkpoint | 1 point (0 recording start or resume, 1 map move / room entry, 2 fight end `pre_finished_room`, 3 an ancient event's end); 2 floor; 3 save encoding (0 = the game's `SaveManager.ToJson` of `SerializableRun`, UTF-8); 4 save (bytes); 5 counters (5.3); 6 per-player combat leftovers (today's `cairn_player_combat`); 7 mod state (E13 part B's records, as bytes, keyed by mod); 8 the game's save schema version |
 | 21 | ChoiceReserved | 1 owner net ID; 2 choice ID; 3 action ID of the action it was made in (absent outside combat); 4 action ID its resume took. A choice the game reserved and settled by itself (`CardSelectCmd.FromHand` with no more cards than must be picked), written at the next record. |
 | 22 | RewardSetBegun | 1 owner net ID; 2 reward set ID (`RewardsSetSynchronizer.BeginRewardsSet`), empty sets included (rest-site heal). |
 
@@ -183,7 +231,8 @@ walk. Diffs pay only when each save is compressed alone (98 KB of gzipped patche
 which this format never does. A checkpoint decodes to a save the game loads as is.
 
 Where: one at recording start (point 0; a resumed save then carries its starting state, so Playback needs no run
-history lookup), one at every map move, one at each fight end (point 2), and one at each resume (the save the game
+history lookup), one at every map move, one at each fight end (point 2), one when an ancient event ends (point 3; the
+game saves there too), and one at each resume (the save the game
 loaded). Writing cost: the game already runs `RunManager.ToSave` at those points when saving is on; the recorder must
 call it itself only on runs with saving off (replays). Serializing measured 0.1–2 ms per save, compression 1.5–3.6 ms
 at q5, both off-thread except `ToSave`.

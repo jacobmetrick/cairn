@@ -56,15 +56,27 @@ the measures to keep are in [`MIGRATION-MEASURES.md`](MIGRATION-MEASURES.md). Re
   mods without shipping native code (checked on Windows only).
 - **Linux:** one unexplained crash in the old `back-cases` sweep; if it recurs, keep the core dump.
 
-## Open threads from the old world's sessions
+## The old world's sessions and where their work is
 
-| Thread | State | For the new world |
-|---|---|---|
-| Solomon nightly (grouping, re-record, trigger) | A test run was in progress on solomon at hand-over (session still open) | The CI machinery is reused for the new lane; the old lane becomes the frozen baseline once it runs green |
-| Testing gaps (test-standard) | A list of open gaps, kept in sts2-envs `TESTING.md` | Gaps that matter for both worlds carry over: co-op Back never tested, v0.113 rooms missing from Back sweeps, no full `Test.ps1 full` or nightly run end to end yet, co-op mod net messages without a tape (played run 10) |
-| v0.115 support | Assessed, nothing built | Which game version the new mods target first is an open question (below) |
-| Mod rules compliance | Report done; one question left about the engine's game-derived data | Not relevant to the new mods (no engine); R1–R5 apply |
-| C# game-save seek | Prototype in the old Playback (`GameSeekCache`, flag `--cairn-game-seek`) | Superseded by checkpoints in the tape; its load path and counters code are the starting point for the new Playback's seek |
+On 2026-12-11 every session of the old world is archived except the old parent ("Cairn replay parent session") and
+the solomon nightly fix. An archived session can be reopened from the app's Archived list, but everything worth
+keeping is in the places below. "Notes" means a folder under
+`C:\Users\jacob\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\side-session-notes\` (shortened `notes\`).
+
+| Session | State | Where its work is | For the new world |
+|---|---|---|---|
+| Cairn replay parent session | **Open** until the new parent starts | Its ~45 notes: `notes\local_24d66067-c0c5-4b55-93fb-e9b94250b717\` (seek, simulator, co-op, console, mods, played runs, builds per game version) | The history of every old-world decision; read notes by topic as needed |
+| Fix the solomon nightly: grouping, re-record, trigger | **Open**: a solomon run was in progress | sts2-envs `ci\solomon\`, `.github\workflows\solomon.yml`, `TESTING.md` | The CI machinery is reused for the new lane; the old lane becomes the frozen baseline once it runs green |
+| Testing gaps (test-standard) | Archived | sts2-envs `TESTING.md` "Top gaps (2026-12-10)" (the full list) and `TEST-PLAN.md`; notes `notes\local_a6830436-a782-473b-b3dc-56346b5585a9\` (full regression, re-record gate and round trip, shared judge, Back sweeps, schemas, T0) | The bar the new suite must meet. Gaps for both worlds: co-op Back never tested; no complete T3 run passed yet; co-op mod net messages without a tape |
+| Seek and back session & testing | Archived | cairn-old-spgn `playback/docs/BACK-ROOM-LOADS.md`, `UNDO-VIA-SIMULATOR.md` §8.11–8.40, sweeps in `playback/tools/sweeps/` with baselines; notes `notes\local_7d88d047-2b44-4128-bd34-d3a55ec98b46\` (`handoff-2026-12-11.md`: final sweep state and open items, incl. `engine-moves.tsv` missing from installs and the v0.111 package) | Back's design (11.4) ports this; the sweeps are the Back-time baseline |
+| Reward-screen Back from in-memory copies | Archived | UNDO-VIA-SIMULATOR.md §8.18, 8.21, 8.28, 8.33; notes `notes\local_8077fc8d-edea-41e0-aeba-2fefb909bdaa\` | Room and event copies to port |
+| Measure Back room-load speed-ups from UndoAndRedo | Archived; merged as Playback 0.9.117 | UNDO-VIA-SIMULATOR.md §8.38, BACK-ROOM-LOADS.md (load timings) | The covered, faster room load to port |
+| The Hunt's card rewards after a mid-fight load, and its two sessions (L865 room saves, L865 floor 4) | Archived; pushed as Playback 0.9.118–0.9.119 | UNDO-VIA-SIMULATOR.md §8.37, 8.39, 8.40; `playback/tools/sweeps/savediff.py`; notes `notes\local_00467807-0a0a-4df6-aa7e-29650b35a694\` | Engine and loader work: not needed by the new mods, but it raised the old replay-coverage baseline. `savediff.py` (game save vs save, field by field) is useful for checkpoints |
+| Prototype C# seek using the game's own code, and profile-check | Archived | cairn-old-spgn `playback/docs/GAME-SEEK.md`, `PROFILE-CHECK.md`, `playback/src/CairnPlayback/GameSeekCache.cs` (flag `--cairn-game-seek`) | Superseded by checkpoints in the tape; its load path and counters code start the new Playback's seek |
+| Design a recording format beyond SPGN (the session that wrote this hand-over) | To be archived once the new parent starts | This repository's `docs/`; cairn-old-spgn `spec/design/HANDOFF-next-format.md` | — |
+| Assess what v0.115 support needs | Archived | sts2-envs `docs/V0115-SUPPORT.md` | v0.115 comes after v0.114 (decided) |
+| STS2 mod rules: what we must do to comply | Archived | sts2-envs `docs/MOD-RULES-COMPLIANCE.md` | R1–R5 apply; its open question was about the engine's game-derived data, not relevant here |
+| Fix seedfind: act-1 roll and Ancient event slot | Archived | Upstream pull request [tfriedel/spire-mentor#60](https://github.com/tfriedel/spire-mentor/pull/60) (open) | Engine only; not needed by the new mods |
 
 ## Decided for the start (the user, 2026-12-10)
 
