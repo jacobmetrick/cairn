@@ -1,0 +1,95 @@
+<#
+The one command for the migration measures (design 12.1): regenerates the tables of docs\MIGRATION-MEASURES.md and
+docs\SCENARIO-INVENTORY.md from the data kept in git.
+
+  powershell -ExecutionPolicy Bypass -File tools\migration-measures\measures.ps1            # regenerate the tables
+  powershell -ExecutionPolicy Bypass -File tools\migration-measures\measures.ps1 -Check     # fail if a doc is stale
+
+The data: docs\scenario-inventory.tsv (one row per tape) and docs\measures\*.tsv (seek and Back results; the new
+world's own results go there as new-*.tsv, see README.md). Each generated table sits between
+<!-- generated: NAME --> and <!-- /generated: NAME --> in its doc; the prose around it is written by hand.
+
+Remaking the data itself takes the git-ignored tapes and hours of game runs, so it is opt-in:
+
+  -Measure seek,back,extra -OldMods DIR   run the old world's measurements in sts2-envs envs (run-*.ps1), headless
+                                          and muted, then parse them into docs\measures. OldMods: a folder of the old
+                                          mods built from cairn-old-spgn at its frozen commit (README.md).
+  -Inventory                              rebuild docs\scenario-inventory.tsv from tapes\ (inventory.py; needs
+                                          -SpgnInfo and -SolomonReplays, and reads the extra checks' results).
+
+Python runs through uv (uv run --no-project python -I), as in sts2-envs.
+#>
+param(
+    [switch]$Check,
+    [ValidateSet('seek', 'back', 'extra')][string[]]$Measure = @(),
+    [string]$OldMods,
+    [switch]$Inventory,
+    [string]$Tapes,
+    [string]$SpgnInfo,
+    [string]$SolomonReplays,
+    [string]$Manifest,
+    [string]$Sts2Envs,
+    [string]$Prefix = 'mm'
+)
+$ErrorActionPreference = 'Stop'
+$here = $PSScriptRoot
+$repo = Split-Path (Split-Path $here -Parent) -Parent
+$docs = Join-Path $repo 'docs'
+$data = Join-Path $docs 'measures'
+if (-not $Tapes) { $Tapes = Join-Path $repo 'tapes' }
+if (-not $Sts2Envs) {
+    # Development\sts2-envs beside the main checkout (this may be a worktree under .claude\worktrees).
+    $main = (git -C $repo rev-parse --path-format=absolute --git-common-dir).Trim()
+    $Sts2Envs = Join-Path (Split-Path (Split-Path $main -Parent) -Parent) 'sts2-envs'
+}
+if (-not $Manifest) { $Manifest = Join-Path $Sts2Envs 'regression\manifest.json' }
+
+function Invoke-Py {
+    & uv run --no-project python -I @args
+    if ($LASTEXITCODE) { throw "python $($args[0]) failed ($LASTEXITCODE)" }
+}
+
+if ($Measure) {
+    if ($Check) { throw '-Check regenerates nothing; run -Measure without it.' }
+    if (-not $OldMods -or -not (Test-Path $OldMods)) { throw '-Measure needs -OldMods: a folder of the old mods built from cairn-old-spgn (README.md).' }
+    $envs = Join-Path $Sts2Envs 'envs'
+    if ('seek' -in $Measure) {
+        & (Join-Path $here 'run-seek.ps1') -OldMods $OldMods -Tapes $Tapes -Sts2Envs $Sts2Envs -Name "$Prefix-seek"
+        Invoke-Py (Join-Path $here 'parse_seek.py') (Join-Path $envs "$Prefix-seek") (Join-Path $data 'old-seek.tsv')
+    }
+    if ('back' -in $Measure) {
+        & (Join-Path $here 'run-back.ps1') -OldMods $OldMods -Sts2Envs $Sts2Envs -Prefix $Prefix
+        Invoke-Py (Join-Path $here 'parse_back.py') (Join-Path $envs "$Prefix-back-step") (Join-Path $envs "$Prefix-back-cases") (Join-Path $envs "$Prefix-back-more") $data
+    }
+    if ('extra' -in $Measure) {
+        & (Join-Path $here 'run-extra.ps1') -OldMods $OldMods -Tapes $Tapes -Sts2Envs $Sts2Envs -Prefix $Prefix
+        if (-not $Inventory) { Write-Warning 'The extra checks feed the inventory: add -Inventory to fold them into scenario-inventory.tsv.' }
+    }
+}
+
+if ($Inventory) {
+    if ($Check) { throw '-Check regenerates nothing; run -Inventory without it.' }
+    foreach ($p in @($Tapes, $SpgnInfo, $SolomonReplays, $Manifest)) {
+        if (-not $p -or -not (Test-Path $p)) { throw "-Inventory needs -Tapes, -SpgnInfo, -SolomonReplays and -Manifest; missing: $p" }
+    }
+    $extra = @(Get-ChildItem (Join-Path $Sts2Envs 'envs') -Directory -Filter "$Prefix-extra*" -ErrorAction SilentlyContinue |
+        ForEach-Object { Get-ChildItem (Join-Path $_.FullName 'results\game') -Filter 'check-*.txt' -ErrorAction SilentlyContinue } |
+        ForEach-Object FullName)
+    Invoke-Py (Join-Path $here 'inventory.py') $Tapes $Manifest $SolomonReplays $SpgnInfo (Join-Path $docs 'scenario-inventory.tsv') @extra
+}
+
+$tables = Join-Path ([IO.Path]::GetTempPath()) "cairn-measures-$PID"
+try {
+    Invoke-Py (Join-Path $here 'tables.py') (Join-Path $docs 'scenario-inventory.tsv') $data $tables | Out-Null
+    $m = if (Test-Path $Manifest) { $Manifest } else { '-' }   # '-': none (an empty argument is dropped by PowerShell 5.1)
+    $fillArgs = @((Join-Path $here 'fill.py'), $tables, $m, $docs)
+    if ($Check) { $fillArgs += '--check' }
+    & uv run --no-project python -I @fillArgs
+    $code = $LASTEXITCODE
+} finally {
+    Remove-Item -Recurse -Force $tables -ErrorAction SilentlyContinue
+}
+if ($code) {
+    if ($Check) { Write-Host 'Run tools\migration-measures\measures.ps1 to regenerate them, and commit the result.' }
+    exit $code
+}

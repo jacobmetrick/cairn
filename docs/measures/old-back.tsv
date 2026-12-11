@@ -1,0 +1,19 @@
+case	n	median_ms	p90_ms	max_ms	over_60s
+event copy written back over its fight (back-more)	1	33	33	33	
+fight copy (back-cases)	10	42	51	58	
+fight copy (stepback-rooms, in-fight)	172	39	46	62	
+fight copy, after the load into the fight (stepback-rooms, rewards)	51	40	50	67	
+fight's first copy, then the game replays to the target (back-cases)	3	1268	1306	1306	
+fight's first copy, then the game replays to the target (stepback-rooms, in-fight)	31	220	1318	1923	
+fight's first copy, then the game replays to the target (stepback-rooms, rewards)	25	957	1520	1833	
+room copy: a won fight's reward screen (back-cases)	8	14	28	32	
+room copy: a won fight's reward screen (stepback-rooms, rewards)	48	21	42	49	
+room copy: event (back-cases)	6	17	35	53	
+room copy: event (back-more)	1	25	25	25	
+room load, landing without a fight to replay (back-cases)	8	546	701	957	
+room load, landing without a fight to replay (back-more)	2	704	737	737	
+room load, then the engine's state for the fight (back-cases)	6	482	845	1198	
+room load, then the engine's state for the fight (stepback-rooms, in-fight)	25	954	2268	2494	
+room load, then the engine's state for the fight (stepback-rooms, rewards)	26	862	2017	2250	
+room load, then the fight replayed in the game (stepback-rooms, in-fight)	27	894	2039	3680	
+room load, then the fight replayed in the game (stepback-rooms, rewards)	2	550	751	751	

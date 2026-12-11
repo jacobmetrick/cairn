@@ -29,9 +29,9 @@ decisions the rows lead to. The old world's measures on the same scenarios are i
    after one stalled launch was rerun; the `note` column keeps solomon's Linux result). Where this check ran, its
    result is the one in `old_replay`.
 
-The scripts that made the table (`inventory.py`, and the seek and Back parsers for the measures) are in the shared
-notes folder of this session group, `side-session-notes\local_89a51549-…\migration-measures\`, until the new world has
-a tools folder for them.
+The scripts that made the table (`inventory.py`, and the seek and Back parsers for the measures) are in
+[`tools/migration-measures/`](../tools/migration-measures/); its `measures.ps1` regenerates this page's generated tables
+(and, with `-Inventory`, the TSV itself from the tapes).
 
 ## Columns of `scenario-inventory.tsv`
 
@@ -54,6 +54,7 @@ The design's plan (12.2): an env runs the old Playback on the old tape with the 
 re-records the run as `.cairn`; runs the old Playback cannot replay clean are played again by hand or scripted, and
 listed. Each distinct tape falls in one route:
 
+<!-- generated: ROUTES_TABLE -->
 | Route | What | Tapes |
 |---|---|---:|
 | **A** | Dual-run re-record on v0.114.0 (old Playback clean) | 69 |
@@ -62,6 +63,7 @@ listed. Each distinct tape falls in one route:
 | **D** | v0.111.0 / v0.113.1, old Playback not clean: list | 15 |
 | **J** | Spire Codex journal of a run that also has a tape | 41 |
 | | **All distinct tapes** | **224** |
+<!-- /generated: ROUTES_TABLE -->
 
 **A** is the bulk of the work and needs nothing new beyond the new Recorder recording during a replay. **B** and **D**
 are the scenarios the old world could not replay either; they stay listed (the gate in 12.1 asks the new world to
@@ -75,6 +77,7 @@ design's imports (section 10) cover Spirebird tapes only.
 Counted over the 183 scenarios (A, B, C, D; the 41 J journals left out), from the tapes themselves and the manifest's
 tags:
 
+<!-- generated: INV_COVERAGE_TABLE -->
 | What | v0.114.0 | v0.113.1 | v0.111.0 |
 |---|---:|---:|---:|
 | Scenarios (distinct tapes) | 79 | 33 | 71 |
@@ -104,9 +107,11 @@ tags:
 | Shops | 39 | 23 | 62 |
 
 Characters on v0.114.0 (scenarios with that character in the party): SILENT 29, IRONCLAD 15, FOOL 15, NECROBINDER 11, DEFECT 9, REGENT 9, HERMIT-HERMIT 4, GUARDIAN-GUARDIAN 2, WATCHER 1, WATCHER-WATCHER 1.
+<!-- /generated: INV_COVERAGE_TABLE -->
 
 ## The tapes the old world could not replay (B and D)
 
+<!-- generated: NOT_CLEAN_TABLE -->
 | Route | Tape | Build | Old result | Why (regression manifest) |
 |---|---|---|---|---|
 | B | `0HMKWXD21573_host_spirebird.spgn` | v0.114.0 | refused - | This co-op tape was not written by Cairn Recorder. Other recorders do not record teammates' rewards, purchases and event choices, so their co-op tapes… |
@@ -134,6 +139,7 @@ Characters on v0.114.0 (scenarios with that character in the party): SILENT 29, 
 | D | `V9MRG305JUHA_20261101T024451Z_victory.spgn` | v0.111.0 | 1-divergences 784/784 | record #7 (step 2) state checksum: after Exiting event room EVENT.NEOW the game's state differs from the recording (checksum 2392050175, recorded 1761… |
 | D | `ZS9AUA98C73V_20261031T050304Z_victory.spgn` | v0.111.0 | refused - | This game has no modifier MODIFIER.NEOW_STARTER_CHOICE. Modded modifiers need their mod loaded at the recorded version. |
 | D | `1AXWQUHUDX2Z_20261118T040816Z_abandoned.spgn` | v0.113.1 | 3-divergences 20/22 | record #70 (step 20) RoomExit floor 2: 2 relics, recorded 3 |
+<!-- /generated: NOT_CLEAN_TABLE -->
 
 ## Decided: the v0.111.0 and v0.113.1 scenarios (route C)
 

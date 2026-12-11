@@ -1,0 +1,16 @@
+# T0 of tools\ (see tools\CLAUDE.md): the migration measures' scripts parse, and the docs match their data.
+$ErrorActionPreference = 'Stop'
+$here = $PSScriptRoot
+$failed = $false
+foreach ($ps in Get-ChildItem (Join-Path $here 'migration-measures') -Filter *.ps1) {
+    $errs = $null
+    [void][System.Management.Automation.Language.Parser]::ParseFile($ps.FullName, [ref]$null, [ref]$errs)
+    if ($errs) { Write-Host "parse errors in $($ps.Name): $($errs[0])"; $failed = $true }
+}
+$py = @(Get-ChildItem (Join-Path $here 'migration-measures') -Filter *.py | ForEach-Object FullName)
+& uv run --no-project python -I -c "import ast, sys; [ast.parse(open(p, encoding='utf-8').read(), p) for p in sys.argv[1:]]" @py
+if ($LASTEXITCODE) { $failed = $true }
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'migration-measures\measures.ps1') -Check
+if ($LASTEXITCODE) { $failed = $true }
+if ($failed) { exit 1 }
+Write-Host 'tools T0: OK'
