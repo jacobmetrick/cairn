@@ -1,4 +1,5 @@
-# T0 of tools\ (see tools\CLAUDE.md): the migration measures' scripts parse, and the docs match their data.
+# T0 of tools\ (see tools\CLAUDE.md): the migration measures' scripts parse, the docs match their data, and cairn-tool's
+# tests pass.
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $failed = $false
@@ -11,6 +12,8 @@ $py = @(Get-ChildItem (Join-Path $here 'migration-measures') -Filter *.py | ForE
 & uv run --no-project python -I -c "import ast, sys; [ast.parse(open(p, encoding='utf-8').read(), p) for p in sys.argv[1:]]" @py
 if ($LASTEXITCODE) { $failed = $true }
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'migration-measures\measures.ps1') -Check
+if ($LASTEXITCODE) { $failed = $true }
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'cairn-tool\t0.ps1')
 if ($LASTEXITCODE) { $failed = $true }
 if ($failed) { exit 1 }
 Write-Host 'tools T0: OK'
