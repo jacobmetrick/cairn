@@ -11,3 +11,7 @@ tapes/
 
 # Conformance vectors are synthetic, not user data
 !format/vectors/*.cairn
+
+# Built mod packages: the DLL and license are copied in by recorder\build.ps1
+recorder/content/*/CairnRecorder.dll
+recorder/content/*/LICENSE.txt

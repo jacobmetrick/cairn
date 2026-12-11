@@ -26,6 +26,10 @@
   tape's records plus the run's kept room-entry saves (`cairn-playback\seek-cache\<key>\*.cairnstart.json`) written
   through `TapeWriter` (q5, a cut per room), closed, then repacked (q11). Run it on **copies** in the git-ignored
   `tapes\` folder, never on the user's originals; it prints sizes only.
+- `check <tape>...`: a recorded tape (and its `.tail` sidecar) reads clean: no reader problem at all, the header has
+  the keys a recorder writes, every checkpoint's save is JSON, every room entry's key 41 names a checkpoint. Prints
+  status, sizes and record counts per kind (never header text: seeds and net IDs are the user's data); exit code 1 if
+  any tape is not clean. `recorder\` uses it on the tapes its test runs make.
 
 ## T0
 

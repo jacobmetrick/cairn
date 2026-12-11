@@ -1,0 +1,565 @@
+using Cairn.Tape;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Actions;
+using MegaCrit.Sts2.Core.Entities.Models;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Entities.Merchant;
+using MegaCrit.Sts2.Core.Entities.Multiplayer;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Entities.RestSite;
+using MegaCrit.Sts2.Core.Entities.TreasureRelicPicking;
+using MegaCrit.Sts2.Core.Events.Custom.CrystalSphereEvent;
+using MegaCrit.Sts2.Core.GameActions;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Multiplayer.Game;
+using MegaCrit.Sts2.Core.Multiplayer.Serialization;
+using MegaCrit.Sts2.Core.Rewards;
+using MegaCrit.Sts2.Core.Rooms;
+using MegaCrit.Sts2.Core.Runs;
+
+namespace CairnRecorder;
+
+// Game events and hooks (Patches.cs): the meaning-level records, ported from cairn-old-spgn's RecordingSession.
+internal sealed partial class RecordingSession
+{
+    private sealed record RngSnapshot(Dictionary<int, long> Run, Dictionary<ulong, IReadOnlyDictionary<int, long>> Players);
+
+    private RngSnapshot? _wonRng;
+
+    // Records the checkpoint being written brings along (mod state), written right after it.
+    private readonly List<CborValue> _afterCheckpoint = new();
+
+    private void OnRoomEntered() => WriteBoundary(BoundaryType.RoomEnter, includeRng: true);
+
+    private void OnRoomExited() => WriteBoundary(BoundaryType.RoomExit, includeRng: false);
+
+    private void OnActEntered() => WriteBoundary(BoundaryType.ActEnter, includeRng: true);
+
+    private void OnCombatSetUp(CombatState combat)
+    {
+        _wonRng = null;
+        WriteBoundary(BoundaryType.CombatStart, includeRng: true, combat?.Encounter?.Id.ToString());
+    }
+
+    /// <summary>
+    /// A won combat, just before <c>CombatWon</c> (whose handlers may roll the rewards at once): the combat end's RNG
+    /// counters are taken here, so they do not depend on the speed setting (the old recorder's reasoning, kept).
+    /// </summary>
+    public void OnCombatWinning() => Guarded("combat won", () => _wonRng = new RngSnapshot(GameFacts.RunRng(_state), GameFacts.PlayerRng(_state)));
+
+    private void OnCombatEnded(CombatRoom _)
+    {
+        var rng = _wonRng;
+        _wonRng = null;
+        WriteBoundary(BoundaryType.CombatEnd, includeRng: true, rng: rng);
+    }
+
+    private void OnTurnStarted(CombatState _) => WriteBoundary(BoundaryType.TurnStart, includeRng: false);
+
+    private void OnBeforeActionExecuted(GameAction action) => Guarded("action", () =>
+    {
+        // Also called when an action resumes after a player choice; record only its first start.
+        if (action.State != GameActionState.WaitingForExecution) return;
+        if (_onActionCancelled != null) action.BeforeCancelled -= _onActionCancelled;
+        if (action.Id is { } id) _actionOwners[id] = action.OwnerId;
+        if (!action.RecordableToReplay)
+        {
+            Emit(Records.MakeAux(Records.AuxHookAction, action.OwnerId, gameActionId: action.Id,
+                hookId: (action as GenericHookGameAction)?.HookId, actionType: action.ActionType.ToString()));
+            return;
+        }
+        INetAction net = action.ToNetAction();
+        Emit(Records.MakeAction(net.ToId(), action.OwnerId, Serialize(net), net.GetType().Name, action.Id));
+    });
+
+    private void OnActionEnqueued(GameAction action) => Guarded("action enqueued", () =>
+    {
+        // An action that gets an ID and is cancelled before it runs (E18): only action_cancelled records its ID.
+        _onActionCancelled ??= OnActionCancelled;
+        action.BeforeCancelled += _onActionCancelled;
+    });
+
+    private void OnActionCancelled(GameAction action) => Guarded("action cancelled", () =>
+    {
+        if (_onActionCancelled != null) action.BeforeCancelled -= _onActionCancelled;
+        if (action.Id is not { } id) return;
+        Emit(Records.MakeAux(Records.AuxActionCancelled, action.OwnerId, data: action.GetType().Name, gameActionId: id,
+            actionType: action.ActionType.ToString()));
+    });
+
+    /// <summary>
+    /// An action resumed after a player choice. The resume takes the next action ID (<c>ResumeActionWithoutSynchronizing</c>
+    /// raises this event, then increments the counter). A choice reserved inside this action that no player made was
+    /// settled by the game itself: its ChoiceReserved record (kind 21) goes first.
+    /// </summary>
+    private void OnActionResumed(uint actionId) => Guarded("action resumed", () =>
+    {
+        uint resumeId = RunManager.Instance.ActionQueueSet.NextActionId;
+        foreach (var kv in _reserved.Where(kv => kv.Value == actionId).ToList())
+        {
+            _reserved.Remove(kv.Key);
+            Emit(Records.MakeChoiceReserved(kv.Key.Owner, kv.Key.Id, actionId, resumeId));
+        }
+        ulong owner = _actionOwners.TryGetValue(actionId, out var o) ? o : GameFacts.LocalOwner(_state);
+        Emit(Records.MakeAux(Records.AuxActionResumed, owner, gameActionId: actionId));
+    });
+
+    /// <summary><c>PlayerChoiceSynchronizer.ReserveChoiceId</c>: remembered until its Choice comes (kind 21 otherwise).</summary>
+    public void OnChoiceReserved(Player player, uint choiceId) => Guarded("choice reserved", () =>
+        _reserved[(player.NetId, choiceId)] = _executor?.CurrentlyRunningAction?.Id);
+
+    /// <summary>
+    /// Reservations that never got a choice and were not settled inside an action (out of combat: a screen left without
+    /// a pick): written before the next checkpoint and at the run's end, without action IDs.
+    /// </summary>
+    private void FlushReserved()
+    {
+        foreach (var kv in _reserved.OrderBy(kv => kv.Key.Id).ToList())
+        {
+            if (kv.Value != null && _state.Players.Count > 0 && CombatManager.Instance.IsInProgress) continue;
+            _reserved.Remove(kv.Key);
+            Emit(Records.MakeChoiceReserved(kv.Key.Owner, kv.Key.Id, kv.Value, null));
+        }
+    }
+
+    /// <summary><c>RewardsSetSynchronizer.BeginRewardsSet</c>: the ID it is about to give the set (kind 22), empty sets included.</summary>
+    public void OnRewardSetBegun(RewardsSetSynchronizer sync, RewardsSet set) => Guarded("reward set", () =>
+    {
+        var player = set.Player;
+        int slot = player != null ? _state.GetPlayerSlotIndex(player.NetId) : 0;
+        var next = sync.GetNextRewardIds().ToList();
+        if (slot < 0 || slot >= next.Count) return;
+        Emit(Records.MakeRewardSetBegun(player?.NetId ?? GameFacts.LocalOwner(_state), next[slot]));
+    });
+
+    private void OnPlayerChoiceReceived(Player player, uint choiceId, NetPlayerChoiceResult result) => Guarded("choice", () =>
+    {
+        _reserved.Remove((player.NetId, choiceId));
+        Emit(Records.MakeChoice(choiceId, player.NetId, Serialize(result), (int)result.type, GameFacts.CurrentEventPage(_state)));
+        if (player.NetId != GameFacts.LocalOwner(_state)) ObserveTeammateChoice(player.NetId, choiceId, result);
+        else ObserveChoice(player.NetId, result);
+    });
+
+    private bool HasPendingReward(ulong owner) => _pendingCardRewards.ContainsKey(owner) || _pendingDeckRewards.ContainsKey(owner);
+
+    private void ObserveTeammateChoice(ulong owner, uint choiceId, NetPlayerChoiceResult result)
+    {
+        if (_pendingChoiceIds.TryGetValue(owner, out uint expected) && HasPendingReward(owner))
+        {
+            if (choiceId == expected)
+            {
+                ObserveChoice(owner, result);
+                if (HasPendingReward(owner)) _pendingChoiceIds[owner] = expected + 1;
+                else _pendingChoiceIds.Remove(owner);
+                return;
+            }
+            if (choiceId > expected)
+            {
+                _pendingCardRewards.Remove(owner);
+                _pendingDeckRewards.Remove(owner);
+                _pendingChoiceIds.Remove(owner);
+            }
+        }
+        if (!HasPendingReward(owner)) _earlyChoices[(owner, choiceId)] = result;
+        ObserveChoice(owner, result);
+    }
+
+    private void ObserveChoice(ulong owner, NetPlayerChoiceResult result)
+    {
+        if (result.type == PlayerChoiceType.DeckCard)
+        {
+            var indices = DeckIndices(owner);
+            indices.Clear();
+            if (result.deckCards != null)
+                foreach (var deckCard in result.deckCards) indices.Add((int)deckCard.DeckIndex);
+            if (_pendingDeckRewards.TryGetValue(owner, out var deckReward) && indices.Count > 0)
+            {
+                _pendingDeckRewards.Remove(owner);
+                Emit(Records.MakeRewardClaim(deckReward.RewardsSetIndex, DeckRewardType(deckReward), owner, deckIndices: indices));
+                indices.Clear();
+            }
+            return;
+        }
+        if (result.type != PlayerChoiceType.Index || !_pendingCardRewards.TryGetValue(owner, out var reward)) return;
+        int index = result.indexes is { Count: > 0 } list ? list[0] : -1;
+        if (CardRewardCards?.GetValue(reward) is not List<CardCreationResult> cards || index < 0 || index >= cards.Count) return;
+        _pendingCardRewards.Remove(owner);
+        if (cards[index]?.Card is { } card)
+            Emit(Records.MakeRewardClaim(reward.RewardsSetIndex, RewardCard, owner, card.Id.ToString(), card.CurrentUpgradeLevel > 0));
+    }
+
+    private void OnRestSiteOptionChosen(RestSiteOption option, bool chosen, ulong playerId) => Guarded("rest option", () =>
+    {
+        if (option == null) return;
+        if (chosen) WriteAux(Records.AuxRestOption, playerId, option.OptionId);
+        var indices = DeckIndices(playerId);
+        Emit(Records.MakeRestOption(option.OptionId ?? "", indices, chosen, playerId));
+        indices.Clear();
+    });
+
+    private void OnRelicsAwarded(List<RelicPickingResult> results, bool _) => Guarded("treasure relic", () =>
+    {
+        if (results == null) return;
+        foreach (var r in results)
+            WriteAux(Records.AuxTreasureRelic, r.player?.NetId ?? GameFacts.LocalOwner(_state), r.relic?.Id.ToString() ?? "", r.type.ToString());
+    });
+
+    private void OnChecksumGenerated(NetChecksumData data, string context, NetFullCombatState fullState) => Guarded("checksum", () =>
+    {
+        byte[]? dump = null;
+        if (fullState != null && RecorderConfig.Current.DumpCombatStates)
+        {
+            var writer = new PacketWriter();
+            writer.Write(fullState);
+            writer.ZeroByteRemainder();
+            dump = writer.Buffer.AsSpan(0, writer.BytePosition).ToArray();
+        }
+        Emit(Records.MakeChecksum(data.id, data.checksum, context ?? "", dump));
+    });
+
+    // ------------------------------------------------------------------ Harmony hooks (Patches.cs)
+
+    public void RecordEventOption(EventSynchronizer sync, int index) => Guarded("event option", () =>
+    {
+        string? eventId = null, option = null;
+        ulong owner = GameFacts.LocalOwner(_state);
+        var ev = sync.GetLocalEvent();
+        if (ev != null)
+        {
+            eventId = ev.Id.ToString();
+            if (ev.Owner != null) owner = ev.Owner.NetId;
+            if (index >= 0 && index < ev.CurrentOptions.Count && ev.CurrentOptions[index] is { } opt)
+            {
+                option = opt.TextKey ?? "";
+                if (opt.Relic != null) option += "|" + opt.Relic.Id;
+                if (option.Length == 0) option = null;
+            }
+        }
+        WriteAux(Records.AuxEventOption, owner, eventId, option, index);
+    });
+
+    public void RecordCardSelect(IReadOnlyList<CardModel> offer, Player? player, CardModel? chosen) => Guarded("card select", () =>
+    {
+        if (offer.Count == 0) return;
+        int chosenIndex = -1;
+        var names = new List<string>(offer.Count);
+        for (int i = 0; i < offer.Count; i++)
+        {
+            var card = offer[i];
+            if (card == null) { names.Add("?"); continue; }
+            names.Add(card.CurrentUpgradeLevel > 0 ? $"{card.Id}+{card.CurrentUpgradeLevel}" : card.Id.ToString());
+            if (ReferenceEquals(card, chosen)) chosenIndex = i;
+        }
+        if (chosenIndex < 0 && chosen != null) chosenIndex = offer.ToList().FindIndex(c => c != null && c.Id == chosen.Id);
+        WriteAux(Records.AuxCardSelect, player?.NetId ?? GameFacts.LocalOwner(_state), chosen?.Id.ToString(), string.Join(",", names), chosenIndex);
+    });
+
+    public void RecordRewardModel(string? modelId, string kind, bool obtained) => Guarded("reward", () =>
+        WriteAux(obtained ? Records.AuxRewardObtained : Records.AuxRewardSkipped, GameFacts.LocalOwner(_state),
+            string.IsNullOrEmpty(modelId) ? null : modelId, kind));
+
+    /// <summary>A reward a teammate selected, applied locally (the local player's come through SelectLocalReward).</summary>
+    public void RecordRemoteRewardSelected(Reward reward)
+    {
+        if (OwnerOf(reward) is not { } owner || owner == GameFacts.LocalOwner(_state)) return;
+        RecordRewardSelected(reward);
+        Guarded("teammate reward choice", () =>
+        {
+            if (!HasPendingReward(owner)) return;
+            int slot = _state.GetPlayerSlotIndex(owner);
+            var ids = _choices?.ChoiceIds;
+            uint next = ids != null && slot >= 0 && slot < ids.Count ? ids[slot] : 0u;
+            _pendingChoiceIds[owner] = next;
+            foreach (var key in _earlyChoices.Keys.Where(k => k.Owner == owner && k.ChoiceId < next).ToList()) _earlyChoices.Remove(key);
+            if (_earlyChoices.Remove((owner, next), out var early)) ObserveTeammateChoice(owner, next, early);
+        });
+    }
+
+    // RewardClaim types (registry 3.7).
+    private const int RewardCard = 1, RewardGold = 2, RewardPotion = 3, RewardRelic = 4, RewardRemoveCard = 5, RewardSpecialCard = 6,
+        RewardUpgradeCard = 7;
+
+    public void RecordRewardSelected(Reward reward) => Guarded("reward claim", () =>
+    {
+        ulong owner = RewardOwner(reward);
+        _pendingCardRewards.Remove(owner);
+        _pendingDeckRewards.Remove(owner);
+        switch (reward)
+        {
+            case GoldReward gold:
+                Emit(Records.MakeRewardClaim(gold.RewardsSetIndex, RewardGold, owner, gold: gold.Amount));
+                break;
+            case RelicReward relic when relic.Relic != null:
+                Emit(Records.MakeRewardClaim(relic.RewardsSetIndex, RewardRelic, owner, relic.Relic.Id.ToString()));
+                break;
+            case PotionReward potion when potion.Potion != null:
+                Emit(Records.MakeRewardClaim(potion.RewardsSetIndex, RewardPotion, owner, potion.Potion.Id.ToString()));
+                break;
+            case SpecialCardReward special:
+                var card = special.ToSerializable().SpecialCard;
+                if (card?.Id != null)
+                    Emit(Records.MakeRewardClaim(special.RewardsSetIndex, RewardSpecialCard, owner, card.Id.ToString(), card.CurrentUpgradeLevel > 0));
+                break;
+            case CardRemovalReward removal:
+                _pendingDeckRewards[owner] = removal;
+                break;
+            case CardUpgradeReward upgrade:
+                _pendingDeckRewards[owner] = upgrade;
+                break;
+            case CardReward cards:
+                _pendingCardRewards[owner] = cards;
+                break;
+        }
+    });
+
+    public void RecordRewardSkipped(Reward reward) => Guarded("reward skip", () =>
+    {
+        if (!_skippedRewards.Add(reward)) return;
+        ulong owner = RewardOwner(reward);
+        if (_pendingCardRewards.TryGetValue(owner, out var pendingCards) && ReferenceEquals(reward, pendingCards)) _pendingCardRewards.Remove(owner);
+        if (_pendingDeckRewards.TryGetValue(owner, out var pendingDeck) && ReferenceEquals(reward, pendingDeck)) _pendingDeckRewards.Remove(owner);
+        int? type = reward switch
+        {
+            GoldReward => RewardGold,
+            RelicReward => RewardRelic,
+            PotionReward => RewardPotion,
+            SpecialCardReward => RewardSpecialCard,
+            CardRemovalReward => RewardRemoveCard,
+            CardUpgradeReward => RewardUpgradeCard,
+            CardReward => RewardCard,
+            _ => null,
+        };
+        if (type is { } t) Emit(Records.MakeRewardClaim(reward.RewardsSetIndex, t, owner, skipped: true));
+    });
+
+    private static int DeckRewardType(Reward reward) => reward is CardUpgradeReward ? RewardUpgradeCard : RewardRemoveCard;
+
+    // ShopBuy kinds (registry 3.7).
+    private const int ShopCharacterCard = 0, ShopColorlessCard = 1, ShopRelic = 2, ShopPotion = 3, ShopCardRemoval = 4;
+
+    public void RecordShopAttempt(MerchantEntry entry, MerchantInventory? inventory, bool ignoreCost) => Guarded("shop attempt", () =>
+    {
+        ulong owner = EntryOwner(entry);
+        if (inventory == null && _state.CurrentRoom is MerchantRoom)
+        {
+            try
+            {
+                var merchant = RunManager.Instance.MerchantSynchronizer;
+                inventory = _state.Players.FirstOrDefault(p => p.NetId == owner) is { } buyer ? merchant.GetInventoryFor(buyer) : merchant.GetLocalInventory();
+            }
+            catch { inventory = null; }
+        }
+        int kind;
+        string? model = null;
+        bool? upgraded = null;
+        switch (entry)
+        {
+            case MerchantRelicEntry relic: kind = ShopRelic; model = relic.Model?.Id.ToString(); break;
+            case MerchantPotionEntry potion: kind = ShopPotion; model = potion.Model?.Id.ToString(); break;
+            case MerchantCardRemovalEntry: kind = ShopCardRemoval; break;
+            case MerchantCardEntry card:
+                kind = ShopCharacterCard;
+                if (card.CreationResult?.Card is { } c) { model = c.Id.ToString(); upgraded = c.CurrentUpgradeLevel > 0; }
+                break;
+            default:
+                _pendingShops.Remove(owner);
+                return;
+        }
+        int slot = 0;
+        if (inventory != null)
+        {
+            int i;
+            if ((i = IndexOf(inventory.CharacterCardEntries, entry)) >= 0) { kind = ShopCharacterCard; slot = i; }
+            else if ((i = IndexOf(inventory.ColorlessCardEntries, entry)) >= 0) { kind = ShopColorlessCard; slot = i; }
+            else if ((i = IndexOf(inventory.RelicEntries, entry)) >= 0) { kind = ShopRelic; slot = i; }
+            else if ((i = IndexOf(inventory.PotionEntries, entry)) >= 0) { kind = ShopPotion; slot = i; }
+        }
+        _pendingShops[owner] = new PendingShopBuy(entry, kind, slot, model, ignoreCost ? 0 : entry.Cost, upgraded);
+    });
+
+    private static int IndexOf<T>(IReadOnlyList<T>? list, MerchantEntry entry) where T : MerchantEntry
+    {
+        if (list == null) return -1;
+        for (int i = 0; i < list.Count; i++)
+            if (ReferenceEquals(list[i], entry)) return i;
+        return -1;
+    }
+
+    public void RecordShopPurchase(MerchantEntry entry) => Guarded("shop purchase", () =>
+    {
+        ulong owner = EntryOwner(entry);
+        var pending = _pendingShops.TryGetValue(owner, out var p) && ReferenceEquals(p.Entry, entry) ? p : null;
+        _pendingShops.Remove(owner);
+        string kindName = entry switch
+        {
+            MerchantRelicEntry => "relic",
+            MerchantPotionEntry => "potion",
+            MerchantCardRemovalEntry => "card_removal",
+            MerchantCardEntry => "card",
+            _ => entry.GetType().Name,
+        };
+        WriteAux(Records.AuxShopPurchase, owner, pending?.Model, kindName, gold: pending?.Price ?? entry.Cost);
+        if (pending == null) return;
+        if (pending.Kind == ShopCardRemoval)
+        {
+            var indices = DeckIndices(owner);
+            if (indices.Count == 0) return;
+            Emit(Records.MakeShopBuy(pending.Kind, pending.Slot, null, pending.Price, null, indices, owner));
+            indices.Clear();
+            return;
+        }
+        if (pending.Model == null) return;
+        Emit(Records.MakeShopBuy(pending.Kind, pending.Slot, pending.Model, pending.Price, pending.Upgraded, null, owner));
+    });
+
+    public void RecordDeckRemoval(IReadOnlyList<CardModel> cards) => Guarded("deck removal", () =>
+    {
+        if (_state.CurrentRoom is not RestSiteRoom) return;
+        foreach (var card in cards)
+        {
+            var pile = card?.Pile?.Cards;
+            if (pile == null) continue;
+            ulong owner;
+            try { owner = card!.Owner?.NetId ?? GameFacts.LocalOwner(_state); }
+            catch { owner = GameFacts.LocalOwner(_state); }
+            for (int i = 0; i < pile.Count; i++)
+                if (ReferenceEquals(pile[i], card)) { DeckIndices(owner).Add(i); break; }
+        }
+    });
+
+    /// <summary>Messages recorded from teammates: not cosmetic ones, not the action-queue ones (Action and Aux cover those).</summary>
+    internal static readonly IReadOnlySet<string> SkippedMessageTypes = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "RequestEnqueueActionMessage", "ActionEnqueuedMessage", "RequestEnqueueHookActionMessage", "HookActionEnqueuedMessage",
+        "RequestResumeActionAfterPlayerChoiceMessage", "ResumeActionAfterPlayerChoiceMessage",
+    };
+
+    internal static bool IsRecordedMessage(Type type) =>
+        !SkippedMessageTypes.Contains(type.Name) && type.Namespace?.EndsWith(".Flavor", StringComparison.Ordinal) != true;
+
+    /// <summary>A teammate's message as the game hands it to its handlers (E1; every record here is a teammate's).</summary>
+    public void RecordNetMessage(INetMessage message, ulong senderId, bool deferred) => Guarded("net message", () =>
+    {
+        var type = message.GetType();
+        if (!IsRecordedMessage(type)) return;
+        Emit(Records.MakeNetMessage(senderId, type.Name, Serialize(message), message.ToId(), deferred));
+    });
+
+    /// <summary>A teammate's message of a type a mod declares (E1 key 7), found generically (ModNetMessages).</summary>
+    public void RecordModNetMessage(INetMessage message, ulong senderId) => Guarded("mod net message", () =>
+    {
+        var type = message.GetType();
+        Emit(Records.MakeNetMessage(senderId, type.Name, Serialize(message), message.ToId(), deferred: false, mod: ModNetMessages.OwnerOf(type)));
+    });
+
+    /// <summary>A card the game plays by itself from a blocking choice (auto-play): the play-card action, then PlayResolved.</summary>
+    public void RecordAutoPlay(PlayerChoiceContext context, CardModel card, Creature? target, AutoPlayType type) => Guarded("auto-play", () =>
+    {
+        if (!IsRecordedAutoPlay(context, card, type) || card.Pile is not { IsCombatPile: true }) return;
+        var net = new NetPlayCardAction { card = NetCombatCard.FromModel(card), modelId = card.Id, targetId = target?.CombatId };
+        Emit(Records.MakeAction(((INetAction)net).ToId(), GameFacts.LocalOwner(_state), Serialize(net), net.GetType().Name, null));
+    });
+
+    public void RecordAutoPlayResolved(PlayerChoiceContext context, CardModel card, AutoPlayType type) => Guarded("auto-play resolved", () =>
+    {
+        if (!IsRecordedAutoPlay(context, card, type)) return;
+        int index = -1;
+        try { if (card.Pile is { IsCombatPile: true }) index = (int)NetCombatCard.FromModel(card).CombatCardIndex; }
+        catch { /* the card may have left combat piles */ }
+        Emit(Records.MakePlayResolved(index, card.Id.Entry ?? ""));
+    });
+
+    private static bool IsRecordedAutoPlay(PlayerChoiceContext context, CardModel? card, AutoPlayType type) =>
+        type == AutoPlayType.Default && context is BlockingPlayerChoiceContext && card != null && card.IsMutable;
+
+    public void RecordCrystalSphereBoard(CrystalSphereMinigame game) => Guarded("crystal sphere board", () =>
+    {
+        var items = game.Items.Select(item =>
+        {
+            var s = item.ToSerializable();
+            string detail = s.type switch
+            {
+                CrystalSphereItemType.CardReward => $"[{s.cardRarity}]",
+                CrystalSphereItemType.Potion => $"[{s.potionRarity}]",
+                CrystalSphereItemType.Gold => s.isBigGold ? "[big]" : "[small]",
+                _ => "",
+            };
+            return $"{s.type}{detail}@{item.Position.X},{item.Position.Y}+{item.Size.X}x{item.Size.Y}";
+        });
+        WriteAux(Records.AuxCrystalSphereBoard, GameFacts.LocalOwner(_state), string.Join(";", items),
+            game.PlacedAllItems ? null : "incomplete", game.DivinationCount);
+    });
+
+    public void RecordCrystalSphereClick(CrystalSphereMinigame game, CrystalSphereCell cell) => Guarded("crystal sphere click", () =>
+        WriteAux(Records.AuxCrystalSphereClick, GameFacts.LocalOwner(_state), $"{cell.X},{cell.Y}", game.CrystalSphereTool.ToString(),
+            game.DivinationCount - 1));
+
+    // ------------------------------------------------------------------ mod state (cap 11)
+
+    /// <summary>
+    /// The mod state of a checkpoint's save: checkpoint key 7 (mod ID → CBOR of that mod's entries), and the ModState
+    /// records the old recorder wrote at the same saves (occasion 1 at the run's first save that has any, 2 at a
+    /// resume, 3 when it changed). A failure stops mod state only, with a Fault saying so.
+    /// </summary>
+    private Dictionary<string, byte[]>? ModStateAt(int point, byte[] json)
+    {
+        if (_modState == null || _modStateOff) return null;
+        try
+        {
+            var snapshot = _modState.FromJson(System.Text.Encoding.UTF8.GetString(json));
+            _modStateDigest = snapshot.Digest;
+            bool resumeStart = point == Records.PointStart && _state.TotalFloor > 0;
+            if (!_modStateStarted)
+            {
+                if (!snapshot.IsEmpty || _declared is { IsEmpty: false })
+                {
+                    _modStateStarted = true;
+                    WriteModState(resumeStart ? ModStateRecord.OccasionResume : ModStateRecord.OccasionRunStart, snapshot);
+                }
+                else _modStateChanges.Reset(snapshot.Entries, snapshot.Omitted);
+            }
+            else if (RecorderConfig.Current.ModStateChanges && _modStateChanges.Next(0, snapshot.Entries, snapshot.Omitted) is { } change)
+            {
+                _afterCheckpoint.Add(Cbor.From(change));
+            }
+            if (snapshot.Entries.Count == 0) return null;
+            return snapshot.Entries.GroupBy(e => e.Mod ?? "").ToDictionary(g => g.Key,
+                g => Cbor.Encode(g.Select(e => (object?)e.ToCbor()).ToList()));
+        }
+        catch (Exception ex)
+        {
+            _modStateOff = true;
+            ModEntry.LogError($"Mod state could not be read; it is not recorded for the rest of this session (the rest is). {ex}");
+            _afterCheckpoint.Add(Records.MakeFault($"mod state: {ex.GetType().Name}: {ex.Message}; mod state not recorded from here"));
+            return null;
+        }
+    }
+
+    private void WriteModState(int occasion, ModStateSnapshot snapshot)
+    {
+        var entries = snapshot.Entries;
+        var omitted = new List<string>(snapshot.Omitted);
+        TMap? config = null;
+        List<string>? scanned = null;
+        entries = entries.Where(e => !(TryModifierIndex(e.Pointer, out int i) && i < _e10.Count && ModStateRecord.SameAsE10(e, _e10[i]))).ToList();
+        if (_declared is { } declared)
+        {
+            config = declared.Config;
+            scanned = declared.Scanned;
+            omitted.InsertRange(0, declared.Left);
+        }
+        _modStateChanges.Reset(snapshot.Entries, snapshot.Omitted);
+        if (ModStateRecord.Build(0, occasion, entries, omitted, config, scanned: scanned) is not { } record) return;
+        foreach (string left in omitted) ModEntry.Log($"Mod state: {left}; left out.");
+        _afterCheckpoint.Add(Cbor.From(record));
+    }
+
+    private static bool TryModifierIndex(string pointer, out int index)
+    {
+        index = -1;
+        const string prefix = "/modifiers/";
+        return pointer.StartsWith(prefix, StringComparison.Ordinal) && int.TryParse(pointer.AsSpan(prefix.Length), out index);
+    }
+}

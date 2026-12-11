@@ -1,0 +1,216 @@
+using System.Text;
+using Cairn.Tape;
+using CairnRecorder;
+using Xunit;
+
+namespace CairnRecorder.Tests;
+
+public class RecordsTests
+{
+    [Fact]
+    public void Records_are_maps_with_a_kind_and_no_anchor()
+    {
+        var a = Records.MakeAction(3, 1, new byte[] { 1, 2 }, "NetPlayCardAction", 7);
+        Assert.Equal(1ul, a.GetUInt(0));
+        Assert.Null(a.Get(1));
+        Assert.Equal(7ul, a.GetUInt(6));
+        var aux = Records.MakeAux(Records.AuxHookAction, 1, gameActionId: 4, hookId: 9, actionType: "Hook");
+        Assert.Equal("hook_action", aux.GetText(2));
+        Assert.Equal(4ul, aux.GetUInt(8));
+        Assert.Equal(9ul, aux.GetUInt(9));
+        Assert.Null(aux.Get(4));
+    }
+
+    [Fact]
+    public void Checkpoint_holds_save_counters_and_mod_state()
+    {
+        var c = new Counters(12, 5, new[] { (1ul, 3u, 2) });
+        var cp = Records.MakeCheckpoint(Records.PointRoom, 4, Encoding.UTF8.GetBytes("{}"), 8, c,
+            new Dictionary<string, byte[]> { ["SomeMod"] = new byte[] { 0x80 } });
+        Assert.Equal(20ul, cp.GetUInt(0));
+        Assert.Equal(1ul, cp.GetUInt(1));
+        Assert.Equal(4ul, cp.GetUInt(2));
+        Assert.Equal(0ul, cp.GetUInt(3));
+        Assert.Equal(8ul, cp.GetUInt(8));
+        var k5 = cp.Get(5);
+        Assert.Equal(12ul, k5.GetUInt(1));
+        Assert.Equal(5ul, k5.GetUInt(2));
+        var player = k5.Get(3).Get(1);
+        Assert.Equal(3ul, player.Items[0].U);
+        Assert.Equal(2ul, player.Items[1].U);
+        Assert.Equal(CborType.Bytes, cp.Get(7).Pairs[0].Value.Type);
+    }
+
+    [Fact]
+    public void Boundary_room_entry_names_its_checkpoint()
+    {
+        var b = Records.MakeBoundary(1, new Dictionary<int, long> { [0] = 3 }, null, 2, 0, "MonsterRoom", null, null, null, null, null, null, 17);
+        Assert.Equal(17ul, b.GetUInt(41));
+        Assert.Equal("MonsterRoom", b.GetText(7));
+        Assert.Null(b.Get(4));
+    }
+
+    [Fact]
+    public void Session_and_new_kinds()
+    {
+        var s = Records.MakeSession(100, null, null, null, null, null, null, 1, 42);
+        Assert.Equal(1ul, s.GetUInt(42));
+        Assert.Equal(42ul, s.GetUInt(43));
+        Assert.Null(Records.MakeSession(100, null, null, null, null, null, null, 0, 5).Get(42));
+        var r = Records.MakeChoiceReserved(1, 6, 30, 31);
+        Assert.Equal(21ul, r.GetUInt(0));
+        Assert.Equal(31ul, r.GetUInt(4));
+        Assert.Null(Records.MakeChoiceReserved(1, 6, null, null).Get(3));
+        Assert.Equal(22ul, Records.MakeRewardSetBegun(1, 0).GetUInt(0));
+    }
+
+    [Fact]
+    public void Cbor_bridge_drops_nulls_and_keeps_order()
+    {
+        var m = new CMap { { 0, 14 }, { 2, 1 } }.AddIf(3, null).AddIf(4, new List<object?> { "a", 1L, null, true });
+        var v = Cbor.From(m);
+        Assert.Equal(3, v.Pairs.Count);
+        Assert.Equal(CborType.Map, v.Get(4).Items[2].Type);
+        var t = new TMap { { "x", -5 }, { "y", 1.5 } };
+        var tv = Cbor.From(t);
+        Assert.Equal(-5, tv.Pairs[0].Value.AsLong());
+        Assert.Equal("1.5", tv.Pairs[1].Value.Text);
+    }
+}
+
+public class SessionTapeTests
+{
+    static readonly RunKey Key = new("SEED1", 1700000000, "CHARACTER.IRONCLAD", 1);
+
+    static CborValue Header(RunKey k) => CborValue.NewMap().Set(1, k.Seed)
+        .Set(5, CborValue.NewMap().Set(1, CborValue.Arr(CborValue.Str(k.Character))).Set(3, (ulong)k.GameMode).Set(9, (ulong)k.StartTime));
+
+    static byte[] Save(int floor, int saveTime) => Encoding.UTF8.GetBytes($"{{\"schema_version\":8,\"save_time\":{saveTime},\"num_reloads\":0,\"floor\":{floor}}}");
+
+    static long WriteRoom(TapeSink sink, int floor, int records)
+    {
+        sink.Cut();
+        long cp = sink.Append(Records.MakeCheckpoint(1, floor, Save(floor, floor * 10), 8, new Counters(1, 1, new[] { (1ul, 0u, 0) }), null));
+        sink.Append(Records.MakeBoundary(1, null, null, floor, 0, "MonsterRoom", null, null, null, null, null, null, cp));
+        for (int i = 0; i < records; i++) sink.Append(Records.MakeAction(1, 1, new byte[] { (byte)i }, "NetPlayCardAction", (uint)i));
+        return cp;
+    }
+
+    [Fact]
+    public void Save_and_quit_then_continue_then_close_reads_clean()
+    {
+        var mem = new MemoryTapeStorage();
+        string name = TapeCatalog.NewName(Key, mem.Files.Keys);
+        var sink = TapeSink.Create(mem, name, Header(Key), _ => { });
+        WriteRoom(sink, 1, 3);
+        long cp2 = WriteRoom(sink, 2, 4);
+        sink.Detach();
+        Assert.True(sink.Drain(TimeSpan.FromSeconds(10)));
+        Assert.Null(sink.Failed);
+
+        // The game loads floor 2's save again, with another save time and reload count.
+        var plan = TapeCatalog.PlanResume(mem, mem.Files.Keys.ToList(), Key, SaveHash.Of(Encoding.UTF8.GetString(Save(2, 999)).Replace("\"num_reloads\":0", "\"num_reloads\":1")));
+        Assert.Equal(ResumeAction.Continue, plan.Action);
+        Assert.Equal(cp2, plan.Checkpoint);
+
+        var resumed = TapeSink.Resume(mem, plan.TapeName!, _ => { });
+        Assert.Equal(cp2 + 6, resumed.NextRecord);
+        resumed.Append(Records.MakeSession(5, null, null, null, null, null, null, 0, plan.Checkpoint));
+        long start = resumed.Append(Records.MakeCheckpoint(0, 2, Save(2, 999), 8, null, null));
+        resumed.Append(Records.MakeBoundary(1, null, null, 2, 0, "MonsterRoom", null, null, null, null, null, null, start));
+        WriteRoom(resumed, 3, 2);
+        resumed.Close(CborValue.NewMap().Set(1, 0ul), repack: true);
+        Assert.True(resumed.Drain(TimeSpan.FromSeconds(30)));
+        Assert.Null(resumed.Failed);
+
+        var tape = TapeReader.Read(mem.Read(name), mem.Read(name + TapeFormat.TailSuffix));
+        Assert.Empty(tape.Problems);
+        Assert.Equal(TapeStatus.Closed, tape.Status);
+        Assert.True(tape.Index.Repacked);
+        // Floor 2's room after its checkpoint was played again: those records are superseded.
+        Assert.Equal(5, tape.Records.Count(r => r.Superseded));
+        Assert.Equal(new long[] { 1, 1, 0, 1 }, tape.Index.Checkpoints.Select(c => c.Point).ToArray());
+    }
+
+    [Fact]
+    public void Rollback_gap_and_new_tape_plans()
+    {
+        var mem = new MemoryTapeStorage();
+        var sink = TapeSink.Create(mem, TapeCatalog.NewName(Key, mem.Files.Keys), Header(Key), _ => { });
+        long cp1 = WriteRoom(sink, 1, 1);
+        WriteRoom(sink, 2, 1);
+        sink.Detach();
+        sink.Drain(TimeSpan.FromSeconds(10));
+        var names = mem.Files.Keys.ToList();
+        Assert.Equal(ResumeAction.Rollback, TapeCatalog.PlanResume(mem, names, Key, SaveHash.Of(Save(1, 5))).Action);
+        Assert.Equal(cp1, TapeCatalog.PlanResume(mem, names, Key, SaveHash.Of(Save(1, 5))).Checkpoint);
+        Assert.Equal(ResumeAction.Gap, TapeCatalog.PlanResume(mem, names, Key, SaveHash.Of(Save(9, 5))).Action);
+        Assert.Equal(ResumeAction.NewTape, TapeCatalog.PlanResume(mem, names, Key with { StartTime = 1 }, SaveHash.Of(Save(1, 5))).Action);
+    }
+
+    [Fact]
+    public void A_closed_tape_is_never_resumed()
+    {
+        var mem = new MemoryTapeStorage();
+        var name = TapeCatalog.NewName(Key, mem.Files.Keys);
+        var sink = TapeSink.Create(mem, name, Header(Key), _ => { });
+        WriteRoom(sink, 1, 1);
+        sink.Close(null, repack: false);
+        sink.Drain(TimeSpan.FromSeconds(10));
+        Assert.Equal(ResumeAction.NewTape, TapeCatalog.PlanResume(mem, mem.Files.Keys.ToList(), Key, SaveHash.Of(Save(1, 5))).Action);
+        Assert.Equal(TapeCatalog.Extension, Path.GetExtension(TapeCatalog.NewName(Key, mem.Files.Keys)));
+        Assert.NotEqual(name, TapeCatalog.NewName(Key, mem.Files.Keys));
+    }
+
+    [Fact]
+    public void A_crash_loses_nothing_durable()
+    {
+        // The sink appends each record to the tail sidecar before taking the next: whatever the game thread queued and
+        // the sink wrote is read back from tape plus tail without a close.
+        var mem = new MemoryTapeStorage();
+        var name = TapeCatalog.NewName(Key, mem.Files.Keys);
+        var sink = TapeSink.Create(mem, name, Header(Key), _ => { });
+        WriteRoom(sink, 1, 2);
+        WriteRoom(sink, 2, 3);
+        Assert.True(sink.Drain(TimeSpan.FromSeconds(10)));
+        var tape = TapeReader.Read(mem.Read(name), mem.Read(name + TapeFormat.TailSuffix));
+        Assert.Equal(TapeStatus.InProgress, tape.Status);
+        Assert.False(tape.Damaged);
+        Assert.Equal(9, tape.Records.Count);
+        Assert.Equal(5, tape.TailRecords);
+        sink.Dispose();
+    }
+
+    [Fact]
+    public void Save_hash_ignores_reload_fields_only()
+    {
+        Assert.Equal(SaveHash.Of(Save(3, 1)), SaveHash.Of(Save(3, 2)));
+        Assert.NotEqual(SaveHash.Of(Save(3, 1)), SaveHash.Of(Save(4, 1)));
+    }
+
+    [Fact]
+    public void Stem_is_safe_and_short()
+    {
+        var k = new RunKey("AB/C:D", 1, new string('X', 80), 2);
+        Assert.All(k.Stem, c => Assert.True(char.IsLetterOrDigit(c) || c == '_'));
+        Assert.True(k.Stem.Length <= 50);
+    }
+}
+
+public class PendingRepackTests
+{
+    [Fact]
+    public void A_closed_tape_left_at_q5_is_repacked_once()
+    {
+        var mem = new MemoryTapeStorage();
+        using (var w = TapeWriter.Create(mem, "a.cairn", CborValue.NewMap().Set(1, "S")))
+        {
+            w.Append(Records.MakeCheckpoint(0, 0, Encoding.UTF8.GetBytes("{\"x\":1}"), 8, null, null));
+            w.Close(null);
+        }
+        using (TapeWriter.Create(mem, "b.cairn", CborValue.NewMap().Set(1, "S"))) { }
+        Assert.Equal(1, PendingRepacks.Run(mem, new[] { "a.cairn", "b.cairn", "missing.cairn" }, _ => { }));
+        Assert.True(TapeReader.ReadSummary(mem.Read("a.cairn")).index.Repacked);
+        Assert.Equal(0, PendingRepacks.Run(mem, new[] { "a.cairn" }, _ => { }));
+    }
+}

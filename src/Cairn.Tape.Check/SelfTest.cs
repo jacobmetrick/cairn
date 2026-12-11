@@ -16,6 +16,7 @@ static class SelfTest
         Crc();
         Cbor();
         WriteRead();
+        BigRecords();
         CrashDuringCut();
         CrashDuringTailAppend();
         TruncateEverywhere();
@@ -166,6 +167,43 @@ static class SelfTest
         Ok(s.Read("a.cairn.tail")!.Length == TapeFormat.LeadSize, "tail emptied on close");
     }
 
+
+    /// <summary>Records larger than the reader's decode buffer (incompressible, 70 KB to 1 MB), and a header that
+    /// decodes to exactly its buffer: .NET's decoder says NeedMoreData when its output fills exactly with more pending,
+    /// which the reader must treat as "more room" (found on real recorder tapes, 2026-12-11).</summary>
+    static void BigRecords()
+    {
+        var rnd = new Random(7);
+        foreach (int size in new[] { 70_000, 131_063, 200_000, 1_000_000 })
+        {
+            var s = new MemoryTapeStorage();
+            var sent = new List<byte[]>();
+            using (var w = TapeWriter.Create(s, "b.cairn", Header()))
+            {
+                for (int room = 0; room < 4; room++)
+                {
+                    w.Cut();
+                    var b = new byte[size + room]; rnd.NextBytes(b);
+                    var r = CborValue.NewMap().Set(0, (ulong)Kind.Checkpoint).Set(1, 1ul).Set(2, (ulong)room).Set(4, CborValue.Bin(b)).Encode();
+                    sent.Add(r); w.Append(r);
+                }
+                w.Close(null);
+            }
+            var t = TapeReader.Read(s.Read("b.cairn")!);
+            Ok(t.Problems.Count == 0 && t.Records.Count == sent.Count && t.Records.Select(r => r.Bytes).Zip(sent).All(p => p.First.AsSpan().SequenceEqual(p.Second)),
+                $"{size}-byte records read back: " + string.Join("; ", t.Problems));
+        }
+        // A header whose decoded size is exactly the reader's first buffer (4 × the compressed size).
+        for (int n = 0; n < 400; n++)
+        {
+            var h = CborValue.NewMap().Set(1, "S").Set(110, new string('x', 900 + n * 37));
+            var payload = TapeFormat.HeaderPayload(h, out var hf);
+            if (hf == 0) continue;
+            var s = new MemoryTapeStorage();
+            using (var w = TapeWriter.Create(s, "h.cairn", h)) w.Close(null);
+            Ok(TapeReader.Read(s.Read("h.cairn")!).Header.SameAs(h), $"compressed header of {payload.Length} bytes reads back");
+        }
+    }
     /// <summary>A crash while the body chunk is being appended: the tape ends in part of the chunk, the tail still
     /// holds the chunk's records. Every record must come back, and the writer must resume.</summary>
     static void CrashDuringCut()

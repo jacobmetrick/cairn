@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Cairn Recorder, the new world's (design section 0: same mod ID and name as the old one). Builds against a game
+       copy in sts2-envs\builds (default v0.114.0); pass -p:Sts2Path=... for another. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>CairnRecorder</AssemblyName>
+    <RootNamespace>CairnRecorder</RootNamespace>
+    <Version>1.0.0</Version>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <!-- sts2-envs beside the main checkout (Development\cairn), also from a worktree under .claude\worktrees. -->
+    <Sts2Envs Condition="'$(Sts2Envs)' == '' And Exists('$(MSBuildThisFileDirectory)../../../../sts2-envs')">$(MSBuildThisFileDirectory)../../../../sts2-envs</Sts2Envs>
+    <Sts2Envs Condition="'$(Sts2Envs)' == ''">$(MSBuildThisFileDirectory)../../../../../../../sts2-envs</Sts2Envs>
+    <Sts2Path Condition="'$(Sts2Path)' == ''">$(Sts2Envs)/builds/v0.114.0</Sts2Path>
+    <Sts2DataFolder Condition="'$(Sts2DataFolder)' == ''">data_sts2_windows_x86_64</Sts2DataFolder>
+    <GameDataPath>$(Sts2Path)/$(Sts2DataFolder)</GameDataPath>
+  </PropertyGroup>
+  <!-- The one .cairn reader and writer, compiled in as source (src/CLAUDE.md). -->
+  <Import Project="../../../src/Cairn.Tape/Cairn.Tape.Sources.props" />
+  <ItemGroup>
+    <Reference Include="sts2"><HintPath>$(GameDataPath)/sts2.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="GodotSharp"><HintPath>$(GameDataPath)/GodotSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(GameDataPath)/0Harmony.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="CairnRecorder.Tests" />
+  </ItemGroup>
+  <Target Name="CheckGameReferences" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(GameDataPath)/sts2.dll')" Text="Game assembly not found at $(GameDataPath). Pass -p:Sts2Path=PATH_TO_GAME (an sts2-envs build)." />
+  </Target>
+</Project>

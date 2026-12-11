@@ -54,7 +54,9 @@ namespace Cairn.Tape
                 src = src.Slice(used);
                 len += wrote;
                 if (st == System.Buffers.OperationStatus.Done && src.Length == 0) break;
-                if (st == System.Buffers.OperationStatus.DestinationTooSmall)
+                // .NET's decoder can say NeedMoreData with its input used up when the output filled exactly and more is
+                // pending: a full buffer means "make room and call again", whatever the status.
+                if (st == System.Buffers.OperationStatus.DestinationTooSmall || (st == System.Buffers.OperationStatus.NeedMoreData && len == buf.Length))
                 {
                     if (buf.Length >= MaxHeaderBytes) throw new TapeFormatException("header larger than " + MaxHeaderBytes + " bytes");
                     Array.Resize(ref buf, Math.Min(buf.Length * 2, MaxHeaderBytes));

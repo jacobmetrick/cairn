@@ -182,7 +182,9 @@ namespace Cairn.Tape
                         src = src.Slice(used);
                         len += wrote;
                         if (st == OperationStatus.InvalidData) { t.Note("brotli-invalid", $"chunk at {c.Offset} does not decode", true); return; }
-                        if (st == OperationStatus.DestinationTooSmall) continue;
+                        // A full destination means more output may be pending, even when .NET's decoder says NeedMoreData
+                        // with its input used up (it does when the output filled exactly): call again with more room.
+                        if (st == OperationStatus.DestinationTooSmall || (st == OperationStatus.NeedMoreData && len == buf.Length)) continue;
                         if (st == OperationStatus.Done)
                         {
                             streamDone = true;

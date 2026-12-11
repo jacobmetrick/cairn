@@ -1,0 +1,78 @@
+# recorder/: Cairn Recorder (the `.cairn` world)
+
+The new Cairn Recorder (design `../docs/design/next-format.md` 11.3 step 2): mod ID `CairnRecorder`, name "Cairn
+Recorder", as the old one (design section 0). Game v0.114.0. It writes `.cairn` tapes (`../format/spec.md`) through
+`../src/Cairn.Tape/`, compiled in as source; never copy the reader or writer here.
+
+## Layout
+
+- `src/CairnRecorder/`: `ModEntry` (Harmony, `RunStarted`), `RecorderConfig` (settings and storage), `Patches`
+  (hooks), `RecordingSession` (+ `.Events`: game events to records), `Records` (record builders, game-free),
+  `TapeSink` (the writer on a background thread), `TapeCatalog` (run key, resume planning, save hash), `GameFacts`
+  (header facts), `Cbor` (the old `CMap`/`TMap` style to Cairn.Tape values), `Mods/` (ported mod inventory, mod state,
+  declared config, BaseLib scan, mod net messages).
+- `tests/CairnRecorder.Tests/`: unit tests of the game-free files (compiled in as source, no game assembly).
+- `content/CairnRecorder/`: the package (manifest in git; `build.ps1` copies the DLL and license in).
+
+## Where things go
+
+- **Storage** (design 3.3, rule R5): `user://{platform}/{userId}/mod_data/CairnRecorder/` (the folder v0.115's
+  `ModStorage.For` uses), through plain files on v0.114.0: `tapes/<seed>_<character>_<mode>_<start time>.cairn` plus
+  its `.tail` sidecar, and `config.json`. The account folder's name is the Steam ID: never log or print the full path.
+- **Config** (`config.json`): `enabled`, `record_checksums`, `dump_combat_states` (cap 8), `record_unsaved_runs`
+  (off by default; replays are unsaved runs, so a dual-run env turns it on), `repack`, `mod_state`,
+  `mod_state_exclude`, `mod_state_changes`, `config_scan`.
+
+## What a session writes
+
+- **New run:** header (registry 1; caps 1 2 3 4 5 7 11, plus 8 with dumps and 12 in co-op), Boundary run start,
+  point-0 Checkpoint (`RunManager.ToSave(null)` at `RunStarted`; skipped if the game cannot save there yet).
+- **Every save the game makes** (`SaveManager.SaveRun` prefix, called whether or not the run saves, so replays get
+  them too): point 1 at a map move (a body-chunk cut first), 2 at a fight's end, 3 when an event room ends. The save
+  is `ToSave(preFinishedRoom)` as JSON, with counters (public `NextActionId`, `NextHookId`, `ChoiceIds`,
+  `GetNextRewardIds()`), mod state (key 7) and the save schema version. The room-entry Boundary's key 41 names it.
+- **Resume** (a save loaded: `RunState.FromSerializable` prefix): the loaded save's hash (JSON without `save_time`,
+  `num_reloads`) against the in-progress tapes of the same run key: continue, rollback or gap in that tape (a new
+  segment, Session record, point-0 Checkpoint of the loaded save), else a new tape that starts mid-run (header 143).
+  Closed or damaged tapes are never resumed.
+- **Meaning-level records**, ported from cairn-old-spgn `recorder/src/CairnRecorder/RecordingSession.cs` (v0.113+
+  branches): Action, Aux (hook actions, resumes, cancellations, events, rests, treasure, card selects, rewards, shop,
+  Crystal Sphere), Choice, Boundary, Checksum (dumps as bytes), RewardClaim, ShopBuy, RestOption, PlayResolved,
+  NetMessage (teammates', mods'), ModState (occasions 1-3). New: ChoiceReserved (21; a reserved choice no player made,
+  written when its action resumes, or before the next checkpoint outside combat) and RewardSetBegun (22).
+- **End:** `RunManager.OnEnded` postfix: run-end Boundary, close with claims, repack at q11 (background thread).
+  `RunManager.CleanUp` (save and quit) leaves the tape in progress.
+
+## Not ported yet (later steps of design 11.3)
+
+Raw inputs (key 40, step 4), decision timing (E12), attention and offers (E17), mod screen choices (E13 E, kind 16),
+console commands (E14, kinds 15/17), held-before-run mod messages (E1 key 8), branched tapes from a Playback hand-off
+(E11), the run-end patch drift Fault, a v0.115 `ModStorage` backend. The old recorder's built-in mod declarations
+(`ModDeclarations.json`) are not ported on purpose: product code never names a mod. Capability 4 is promised at the
+header; a session that later cannot read counters leaves Checkpoint key 5 out (the header cannot be changed then).
+
+## Build and T0
+
+- `powershell -ExecutionPolicy Bypass -File recorder\t0.ps1` (about 15 s): builds the mod against
+  `sts2-envs\builds\v0.114.0` (warnings are errors) and runs the unit tests (records, the tape sink with crash and
+  resume, rollback, gap and closed-tape plans, the save hash, the CBOR bridge).
+- `recorder\build.ps1 [-GamePath <game copy>] [-OutDir <dir>]` packages it (and writes `<dir>\CairnRecorder`, the
+  contract of sts2-envs `tools\Build-CairnMods.ps1`). It never installs into the real game.
+
+## Game checks (in sts2-envs, each in its own env, headless and muted)
+
+The dual-run env of design 12.2 (sts2-envs `TESTING.md` section 8): the old Cairn Playback replays an old tape while
+this Recorder records it. `sts2env.ps1` writes this Recorder's `config.json` (with `record_unsaved_runs`) itself in
+`dual` envs.
+
+1. `.\sts2env.ps1 new <env> -World dual -Version v0.114.0 -Lean -Spirebird none -ModsFrom <old CairnPlayback build>
+   -CairnMods <folder with this CairnRecorder> -Tape <old tapes>` (without `-CairnMods`, `-CairnRef` builds a cairn
+   commit through `tools\Build-CairnMods.ps1`; the old Playback used so far: 0.9.115 from
+   `mod-builds\loader-l865-p0.9.115-v0.114.0`).
+2. `.\sts2env.ps1 check <env> -NoSim`.
+3. Copy the env's `host\AppData\Roaming\SlayTheSpire2\default\1\mod_data\CairnRecorder\tapes\*` into the
+   git-ignored `tapes\` of this repository and run `dotnet run --project src\Cairn.Tape.Check -c Release -- check
+   tapes\<dir>\*.cairn` (clean, sizes, record counts per kind, the q5 size before the repack).
+
+Done on 2026-12-11 with four route-A tapes (`../docs/MIGRATION-MEASURES.md`, "Tapes recorded by the new Recorder").
+Resume, rollback and gap are unit-tested only: a headless run cannot save and quit (a played run is needed).

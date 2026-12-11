@@ -1,0 +1,459 @@
+using System.Reflection;
+using System.Text;
+using Cairn.Tape;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Entities.Merchant;
+using MegaCrit.Sts2.Core.Entities.Multiplayer;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Entities.RestSite;
+using MegaCrit.Sts2.Core.Entities.TreasureRelicPicking;
+using MegaCrit.Sts2.Core.Events.Custom.CrystalSphereEvent;
+using MegaCrit.Sts2.Core.GameActions;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Multiplayer.Game;
+using MegaCrit.Sts2.Core.Multiplayer.Serialization;
+using MegaCrit.Sts2.Core.Rewards;
+using MegaCrit.Sts2.Core.Rooms;
+using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Saves;
+
+namespace CairnRecorder;
+
+/// <summary>
+/// Records one play session of a run into a `.cairn` tape. Game events and Harmony hooks call in on the game thread;
+/// records are built there (no game object leaves it) and written by the tape's <see cref="TapeSink"/> thread.
+/// A failing handler writes a Fault record and stops this session's recording; the game is never affected.
+/// Ported from cairn-old-spgn's RecordingSession (meaning-level records); new: checkpoints, counters, kinds 21 and 22,
+/// sessions and segments (design 11.3 step 2).
+/// </summary>
+internal sealed partial class RecordingSession
+{
+    public static RecordingSession? Current { get; private set; }
+
+    private static readonly FieldInfo? CardRewardCards = typeof(CardReward).GetField("_cards", BindingFlags.Instance | BindingFlags.NonPublic);
+
+    /// <summary>The capability flags every tape of this recorder promises (registry 6); 4, 8 and 12 are per session.</summary>
+    private static readonly int[] BaseCapabilities = { 1, 2, 3, 5, 7, 11 };
+
+    private readonly RunState _state;
+    private readonly TapeSink _sink;
+    private readonly PacketWriter _packet = new();
+    private readonly bool _incomplete;
+    private bool _disarmed, _ended;
+    private int _faults;
+
+    // Checkpoints: the room's checkpoint (Boundary key 41), and whether counters could be read (capability 4).
+    private long? _roomCheckpoint;
+    private bool _countersOk = true;
+
+    // Mod state (registry cap 11): from each checkpoint's save, through the ported walker.
+    private readonly ModStateCapture? _modState = ModStateCapture.Create();
+    private readonly ModStateChangeTracker _modStateChanges = new();
+    private bool _modStateOff, _modStateStarted;
+    private uint? _modStateDigest;
+    private DeclaredState? _declared;
+    private List<ModifierPropsInfo?> _e10 = new();
+
+    // Choices the game reserved (kind 21): (owner, choice ID) → the action it was reserved in.
+    private readonly Dictionary<(ulong Owner, uint Id), uint?> _reserved = new();
+
+    private ActionExecutor? _executor;
+    private ActionQueueSet? _queues;
+    private PlayerChoiceSynchronizer? _choices;
+    private RestSiteSynchronizer? _restSite;
+    private TreasureRoomRelicSynchronizer? _treasure;
+    private ChecksumTracker? _checksums;
+    private Action<GameAction>? _onActionCancelled;
+
+    // Decision context between records, per player net ID, cleared at room boundaries (ported as is).
+    private readonly Dictionary<ulong, List<int>> _deckIndices = new();
+    private readonly Dictionary<ulong, CardReward> _pendingCardRewards = new();
+    private readonly Dictionary<ulong, Reward> _pendingDeckRewards = new();
+    private readonly Dictionary<ulong, PendingShopBuy> _pendingShops = new();
+    private readonly Dictionary<(ulong Owner, uint ChoiceId), NetPlayerChoiceResult> _earlyChoices = new();
+    private readonly Dictionary<ulong, uint> _pendingChoiceIds = new();
+    private readonly HashSet<Reward> _skippedRewards = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<uint, ulong> _actionOwners = new();
+
+    private sealed record PendingShopBuy(MerchantEntry Entry, int Kind, int Slot, string? Model, int Price, bool? Upgraded);
+
+    private RecordingSession(RunState state, TapeSink sink, bool incomplete)
+    {
+        _state = state;
+        _sink = sink;
+        _incomplete = incomplete;
+    }
+
+    public string TapeName => _sink.Name;
+
+    // ------------------------------------------------------------------ lifecycle
+
+    /// <summary>The save the game last loaded (<c>RunState.FromSerializable</c>), as JSON; taken by the next run start.</summary>
+    private static string? _loadedSave;
+
+    public static void OnSaveLoaded(SerializableRun save)
+    {
+        try { _loadedSave = SaveManager.ToJson(save); }
+        catch (Exception ex) { ModEntry.LogError($"Could not read the loaded save (the session starts without it): {ex.Message}"); _loadedSave = null; }
+    }
+
+    public static void OnRunStarted(RunState state)
+    {
+        string? loaded = _loadedSave;
+        _loadedSave = null;
+        try
+        {
+            Current?.Detach("a new run started while a session was open");
+            var config = RecorderConfig.Current;
+            if (!config.Enabled) return;
+            if (!RunManager.Instance.ShouldSave && !config.RecordUnsavedRuns)
+            {
+                ModEntry.Log("This run does not save (a replay, for example), so it is not recorded (record_unsaved_runs is off).");
+                return;
+            }
+            bool resumed = state.VisitedMapCoords.Count > 0 || state.TotalFloor > 0;
+            Current = resumed ? StartResumed(state, loaded) : StartNew(state);
+        }
+        catch (Exception ex)
+        {
+            ModEntry.LogError($"Could not start recording; the run is unaffected. {ex}");
+            Current = null;
+        }
+    }
+
+    public static void OnRunCleanUp() => Current?.Detach("the run was left without ending; the tape stays in progress");
+
+    private static RecordingSession StartNew(RunState state)
+    {
+        var key = GameFacts.Key(state);
+        string name = TapeCatalog.NewName(key, RecorderStorage.TapeNames());
+        var session = Open(state, name, startsMidRun: null, resume: null);
+        session.WriteBoundary(BoundaryType.RunStart, includeRng: true);
+        session.WriteCheckpoint(Records.PointStart, () => RunManager.Instance.ToSave(null), optional: true);
+        ModEntry.Log($"Recording a new run to tapes/{name}.");
+        return session;
+    }
+
+    private static RecordingSession StartResumed(RunState state, string? loaded)
+    {
+        var key = GameFacts.Key(state);
+        byte[]? loadedJson = loaded != null ? Encoding.UTF8.GetBytes(loaded) : null;
+        var plan = loadedJson != null
+            ? TapeCatalog.PlanResume(RecorderStorage.Tapes, RecorderStorage.TapeNames(), key, SaveHash.Of(loadedJson))
+            : new ResumePlan(ResumeAction.NewTape, null, null, "the loaded save could not be read");
+        RecordingSession session;
+        if (plan.Action == ResumeAction.NewTape || plan.TapeName == null)
+        {
+            string name = TapeCatalog.NewName(key, RecorderStorage.TapeNames());
+            session = Open(state, name, startsMidRun: state.TotalFloor, resume: null);
+            session.WriteBoundary(BoundaryType.RunStart, includeRng: true);
+            ModEntry.Log($"Recording a resumed run to a new tape that starts mid-run at floor {state.TotalFloor} ({plan.Why}): tapes/{name}.");
+        }
+        else
+        {
+            try
+            {
+                session = Open(state, plan.TapeName, startsMidRun: null, resume: plan);
+                ModEntry.Log($"Recording a resumed run into tapes/{plan.TapeName}: {plan.Action} ({plan.Why}).");
+            }
+            catch (Exception ex) when (ex is TapeFormatException or InvalidOperationException or IOException)
+            {
+                string name = TapeCatalog.NewName(key, RecorderStorage.TapeNames());
+                ModEntry.LogError($"Could not continue tapes/{plan.TapeName} ({ex.Message}); a new tape starts mid-run: tapes/{name}.");
+                session = Open(state, name, startsMidRun: state.TotalFloor, resume: null);
+                session.WriteBoundary(BoundaryType.RunStart, includeRng: true);
+            }
+        }
+        session.WriteCheckpoint(Records.PointStart, () => loadedJson ?? Json(RunManager.Instance.ToSave(null)), optional: false);
+        return session;
+    }
+
+    /// <summary>Opens the tape: a new one with its header, or an in-progress one continued with a Session record.</summary>
+    private static RecordingSession Open(RunState state, string name, int? startsMidRun, ResumePlan? resume)
+    {
+        var modState = ModStateCapture.Create();
+        DeclaredState? declared = null;
+        if (modState != null)
+        {
+            try { declared = modState.ReadDeclared(); }
+            catch (Exception ex) { ModEntry.LogError($"Could not read the mods' declared config (left out): {ex.Message}"); }
+        }
+        var inventory = GameFacts.ModInventory();
+        TapeSink sink;
+        if (resume == null)
+        {
+            var caps = new List<int>(BaseCapabilities) { 4 };
+            if (RecorderConfig.Current.DumpCombatStates) caps.Add(8);
+            if (GameFacts.IsMultiplayer(state)) caps.Add(12);
+            caps.Sort();
+            var header = GameFacts.Header(state, startsMidRun, caps, inventory, declared?.Config);
+            sink = TapeSink.Create(RecorderStorage.Tapes, name, header, ModEntry.LogError);
+        }
+        else
+        {
+            sink = TapeSink.Resume(RecorderStorage.Tapes, name, ModEntry.LogError);
+        }
+        var session = new RecordingSession(state, sink, incomplete: startsMidRun != null || resume?.Action == ResumeAction.Gap)
+        {
+            _declared = declared,
+            _e10 = state.Modifiers.Select(GameFacts.ModifierProps).ToList(),
+        };
+        if (resume != null)
+        {
+            int kind = resume.Action switch { ResumeAction.Rollback => 1, ResumeAction.Gap => 2, _ => 0 };
+            session.Guarded("session", () => session.Emit(Records.MakeSession(DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                GameFacts.RunRng(state), GameFacts.PlayerRng(state), GameFacts.Acts(state), GameFacts.PlayerUnlocks(state),
+                null, GameFacts.ConsoleState(state), kind, resume.Checkpoint)));
+            // The resumed save's mod state is written as occasion 2 at its checkpoint.
+        }
+        session.Subscribe();
+        return session;
+    }
+
+    private void Subscribe()
+    {
+        var rm = RunManager.Instance;
+        _executor = rm.ActionExecutor;
+        _executor.BeforeActionExecuted += OnBeforeActionExecuted;
+        _queues = rm.ActionQueueSet;
+        if (_queues != null)
+        {
+            _queues.ActionResumed += OnActionResumed;
+            _queues.ActionEnqueued += OnActionEnqueued;
+        }
+        _choices = rm.PlayerChoiceSynchronizer;
+        _choices.PlayerChoiceReceived += OnPlayerChoiceReceived;
+        _restSite = rm.RestSiteSynchronizer;
+        _restSite.AfterPlayerOptionChosen += OnRestSiteOptionChosen;
+        _treasure = rm.TreasureRoomRelicSynchronizer;
+        if (_treasure != null) _treasure.RelicsAwarded += OnRelicsAwarded;
+        rm.RoomEntered += OnRoomEntered;
+        rm.RoomExited += OnRoomExited;
+        rm.ActEntered += OnActEntered;
+        var cm = CombatManager.Instance;
+        cm.CombatSetUp += OnCombatSetUp;
+        cm.CombatEnded += OnCombatEnded;
+        cm.TurnStarted += OnTurnStarted;
+        if (RecorderConfig.Current.RecordChecksums && rm.ChecksumTracker is { IsEnabled: true } tracker)
+        {
+            _checksums = tracker;
+            _checksums.ChecksumGenerated += OnChecksumGenerated;
+        }
+    }
+
+    private void Unsubscribe()
+    {
+        try
+        {
+            var rm = RunManager.Instance;
+            if (_executor != null) _executor.BeforeActionExecuted -= OnBeforeActionExecuted;
+            if (_queues != null)
+            {
+                _queues.ActionResumed -= OnActionResumed;
+                _queues.ActionEnqueued -= OnActionEnqueued;
+            }
+            if (_choices != null) _choices.PlayerChoiceReceived -= OnPlayerChoiceReceived;
+            if (_restSite != null) _restSite.AfterPlayerOptionChosen -= OnRestSiteOptionChosen;
+            if (_treasure != null) _treasure.RelicsAwarded -= OnRelicsAwarded;
+            if (_checksums != null) _checksums.ChecksumGenerated -= OnChecksumGenerated;
+            rm.RoomEntered -= OnRoomEntered;
+            rm.RoomExited -= OnRoomExited;
+            rm.ActEntered -= OnActEntered;
+            var cm = CombatManager.Instance;
+            cm.CombatSetUp -= OnCombatSetUp;
+            cm.CombatEnded -= OnCombatEnded;
+            cm.TurnStarted -= OnTurnStarted;
+        }
+        catch (Exception ex)
+        {
+            ModEntry.LogError($"Unsubscribing failed (harmless): {ex.Message}");
+        }
+    }
+
+    /// <summary>The run ended (victory, defeat, abandon): the run-end boundary, then close and repack (spec 3.4).</summary>
+    public void End(bool isVictory, int score)
+    {
+        if (_ended) return;
+        WriteBoundary(BoundaryType.RunEnd, includeRng: true);
+        FlushReserved();
+        _ended = true;
+        Unsubscribe();
+        if (Current == this) Current = null;
+        int result = isVictory ? 0 : RunManager.Instance.IsAbandoned ? 2 : 1;
+        var claims = CborValue.NewMap().Set(1, result).Set(2, _state.TotalFloor).Set(3, score).Set(4, _state.CurrentActIndex);
+        _sink.Close(claims, RecorderConfig.Current.Repack);
+        ModEntry.Log($"Run ended ({(result == 0 ? "victory" : result == 1 ? "defeat" : "abandoned")}); closing tapes/{_sink.Name}" +
+                     (_faults > 0 || _disarmed ? " (faults were recorded)." : "."));
+    }
+
+    /// <summary>The run is torn down without ending (save and quit): the tape stays in progress for the next session.</summary>
+    public void Detach(string why)
+    {
+        if (_ended) return;
+        _ended = true;
+        Unsubscribe();
+        if (Current == this) Current = null;
+        _sink.Detach();
+        ModEntry.Log($"Stopped recording tapes/{_sink.Name}: {why}.");
+    }
+
+    // ------------------------------------------------------------------ writing
+
+    private long Emit(CborValue record)
+    {
+        if (_sink.Failed != null && !_disarmed)
+        {
+            _disarmed = true;
+            ModEntry.LogError($"The tape writer stopped ({_sink.Failed}); nothing more is recorded this session.");
+        }
+        return _sink.Append(record);
+    }
+
+    private void Guarded(string what, Action body)
+    {
+        if (_disarmed || _ended) return;
+        try
+        {
+            body();
+        }
+        catch (Exception ex)
+        {
+            _faults++;
+            _disarmed = true;
+            ModEntry.LogError($"Recorder fault in {what}; recording stops for this session and the tape is marked incomplete. {ex}");
+            try { _sink.Append(Records.MakeFault($"{what}: {ex.GetType().Name}: {ex.Message}")); }
+            catch { /* nothing more to do */ }
+        }
+    }
+
+    private enum BoundaryType { RunStart = 0, RoomEnter = 1, RoomExit = 2, ActEnter = 3, CombatStart = 4, CombatEnd = 5, TurnStart = 6, RunEnd = 7 }
+
+    private void WriteBoundary(BoundaryType type, bool includeRng, string? data = null, RngSnapshot? rng = null) => Guarded($"boundary {type}", () =>
+    {
+        var player = type == BoundaryType.TurnStart ? null : GameFacts.AnchorPlayer(_state);
+        bool roomEnter = type == BoundaryType.RoomEnter, runEnd = type == BoundaryType.RunEnd;
+        Emit(Records.MakeBoundary((int)type,
+            includeRng ? rng?.Run ?? GameFacts.RunRng(_state) : null,
+            includeRng ? rng?.Players ?? GameFacts.PlayerRng(_state) : null,
+            _state.TotalFloor, _state.CurrentActIndex, GameFacts.RoomName(_state), data,
+            player == null ? null : GameFacts.StateAnchor(player, includeRelics: runEnd),
+            roomEnter ? GameFacts.CurrentEventId(_state) : null,
+            roomEnter ? GameFacts.CurrentRestOptions(_state) : null,
+            player == null ? null : GameFacts.PlayerStates(_state, includeRelics: runEnd),
+            roomEnter && !_modStateOff ? _modStateDigest : null,
+            roomEnter ? _roomCheckpoint : null));
+        if (roomEnter) _roomCheckpoint = null;
+        if (type is BoundaryType.RoomEnter or BoundaryType.RoomExit) ResetRoomContext();
+    });
+
+    private static byte[] Json(SerializableRun save) => Encoding.UTF8.GetBytes(SaveManager.ToJson(save));
+
+    /// <summary>
+    /// The game is about to save (<c>SaveManager.SaveRun</c>, called whether or not this run saves): a checkpoint of
+    /// the same save (spec 5.4). A map move's save (no pre-finished room) is a room entry: the body chunk is cut first.
+    /// </summary>
+    public void OnGameSaving(AbstractRoom? preFinishedRoom)
+    {
+        int point = preFinishedRoom switch
+        {
+            null => Records.PointRoom,
+            EventRoom => Records.PointEventEnd,
+            _ => Records.PointFightEnd,
+        };
+        WriteCheckpoint(point, () => RunManager.Instance.ToSave(preFinishedRoom), optional: false);
+    }
+
+    private void WriteCheckpoint(int point, Func<SerializableRun> save, bool optional) =>
+        WriteCheckpoint(point, () => Json(save()), optional);
+
+    private void WriteCheckpoint(int point, Func<byte[]> save, bool optional) => Guarded($"checkpoint {point}", () =>
+    {
+        byte[] json;
+        try { json = save(); }
+        catch (Exception ex) when (optional)
+        {
+            ModEntry.Log($"No start checkpoint ({ex.GetType().Name}: {ex.Message}); the first room's checkpoint stands in.");
+            return;
+        }
+        FlushReserved();
+        if (point is Records.PointRoom) _sink.Cut();
+        var counters = ReadCounters();
+        var modState = ModStateAt(point, json);
+        long n = Emit(Records.MakeCheckpoint(point, _state.TotalFloor, json, SchemaVersion(), counters, modState));
+        foreach (var r in _afterCheckpoint) Emit(r);
+        _afterCheckpoint.Clear();
+        if (point is Records.PointStart or Records.PointRoom) _roomCheckpoint = n;
+    });
+
+    private static int SchemaVersion()
+    {
+        try { return SaveManager.Instance.GetLatestSchemaVersion<SerializableRun>(); }
+        catch { return 0; }
+    }
+
+    /// <summary>Checkpoint key 5 (design 5.3), from the game's public counters. Null (and the key left out) if unreadable.</summary>
+    private Counters? ReadCounters()
+    {
+        try
+        {
+            var rm = RunManager.Instance;
+            var choices = rm.PlayerChoiceSynchronizer.ChoiceIds;
+            var rewards = rm.RewardsSetSynchronizer.GetNextRewardIds().ToList();
+            var players = new List<(ulong, uint, int)>();
+            for (int i = 0; i < _state.Players.Count; i++)
+                players.Add((_state.Players[i].NetId, i < choices.Count ? choices[i] : 0u, i < rewards.Count ? rewards[i] : 0));
+            return new Counters(rm.ActionQueueSet.NextActionId, rm.ActionQueueSynchronizer.NextHookId, players);
+        }
+        catch (Exception ex)
+        {
+            if (_countersOk) ModEntry.LogError($"Could not read the game's counters (checkpoints carry none from here): {ex.Message}");
+            _countersOk = false;
+            return null;
+        }
+    }
+
+    private void ResetRoomContext()
+    {
+        _deckIndices.Clear();
+        _pendingCardRewards.Clear();
+        _pendingDeckRewards.Clear();
+        _pendingChoiceIds.Clear();
+        _pendingShops.Clear();
+        _skippedRewards.Clear();
+        _actionOwners.Clear();
+    }
+
+    private List<int> DeckIndices(ulong owner)
+    {
+        if (!_deckIndices.TryGetValue(owner, out var list)) _deckIndices[owner] = list = new List<int>();
+        return list;
+    }
+
+    private static ulong? OwnerOf(Reward reward)
+    {
+        try { return reward.Player?.NetId; }
+        catch { return null; }
+    }
+
+    private ulong RewardOwner(Reward reward) => OwnerOf(reward) ?? GameFacts.LocalOwner(_state);
+
+    private ulong EntryOwner(MerchantEntry entry)
+    {
+        try { if (entry.Player is { } p) return p.NetId; }
+        catch { /* fall back to the local player */ }
+        return GameFacts.LocalOwner(_state);
+    }
+
+    private byte[] Serialize(IPacketSerializable value)
+    {
+        _packet.Reset();
+        value.Serialize(_packet);
+        return _packet.Buffer.AsSpan(0, _packet.BytePosition).ToArray();
+    }
+
+    private void WriteAux(string type, ulong owner, string? data = null, string? data2 = null, int? index = null, int? gold = null) =>
+        Emit(Records.MakeAux(type, owner, data, data2, index, gold));
+}

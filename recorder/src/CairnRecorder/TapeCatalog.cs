@@ -1,0 +1,150 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Cairn.Tape;
+
+namespace CairnRecorder;
+
+/// <summary>A run's identity (design 3.4): what a tape and a loaded save must share to be the same run.</summary>
+internal sealed record RunKey(string Seed, long StartTime, string Character, int GameMode)
+{
+    /// <summary>The tape's file name stem: letters, digits and underscores only, under ModStorage's 72 characters.</summary>
+    public string Stem
+    {
+        get
+        {
+            string raw = $"{Seed}_{Character}_{GameMode}_{StartTime}";
+            var s = new string(raw.Select(c => char.IsLetterOrDigit(c) || c == '_' ? c : '_').ToArray());
+            return s.Length > 50 ? s[..50] : s;
+        }
+    }
+
+    /// <summary>The key of a tape's header (keys 1, 5.1, 5.3, 5.9); null when the header lacks one of them.</summary>
+    public static RunKey? FromHeader(CborValue header)
+    {
+        var seed = header.GetText(1);
+        var p = header.Get(5);
+        if (seed == null || p == null || !p.IsMap) return null;
+        var chars = p.Get(1);
+        string ch = chars is { IsArray: true, Items.Count: > 0 } && chars.Items[0].Type == CborType.Text ? chars.Items[0].Text : "";
+        long start = p.GetInt(9) ?? -1;
+        long mode = p.GetInt(3) ?? -1;
+        return new RunKey(seed, start, ch, (int)mode);
+    }
+}
+
+/// <summary>What the recorder writes when a run starts from a save (design 3.4's table, spec 5.6).</summary>
+internal enum ResumeAction { NewTape, Continue, Rollback, Gap }
+
+internal sealed record ResumePlan(ResumeAction Action, string? TapeName, long? Checkpoint, string Why);
+
+/// <summary>
+/// Finds the tapes of a run in the recorder's storage and decides how a session continues it. Pure (no game types):
+/// it works on an <see cref="ITapeStorage"/> and a list of names, so it is unit-tested with Cairn.Tape's memory storage.
+/// </summary>
+internal static class TapeCatalog
+{
+    public const string Extension = ".cairn";
+
+    /// <summary>
+    /// Compares a loaded save with the in-progress tapes of the same run (newest name first) and plans the session.
+    /// A closed or damaged tape is never resumed (spec 3.3): the session starts a new, mid-run tape.
+    /// </summary>
+    public static ResumePlan PlanResume(ITapeStorage storage, IEnumerable<string> names, RunKey key, string loadedSaveHash)
+    {
+        foreach (var name in names.Where(n => n.StartsWith(key.Stem, StringComparison.Ordinal) && n.EndsWith(Extension, StringComparison.Ordinal))
+                     .OrderByDescending(n => n, StringComparer.Ordinal))
+        {
+            Tape tape;
+            try { tape = TapeReader.Read(storage.Read(name), storage.Read(name + TapeFormat.TailSuffix)); }
+            catch (TapeFormatException) { continue; }
+            if (RunKey.FromHeader(tape.Header) != key) continue;
+            if (tape.Status == TapeStatus.Closed) continue;
+            if (tape.Damaged) return new ResumePlan(ResumeAction.NewTape, null, null, $"{name} is damaged; a new tape starts mid-run");
+            var live = tape.BuiltIndex.Checkpoints;
+            if (live.Count == 0) return new ResumePlan(ResumeAction.Gap, name, null, "the tape has no checkpoint");
+            var last = live[^1];
+            if (HashOf(tape, last.Record) == loadedSaveHash)
+                return new ResumePlan(ResumeAction.Continue, name, last.Record, "the loaded save is the tape's last checkpoint");
+            for (int i = live.Count - 2; i >= 0; i--)
+                if (HashOf(tape, live[i].Record) == loadedSaveHash)
+                    return new ResumePlan(ResumeAction.Rollback, name, live[i].Record, "the loaded save is an earlier checkpoint");
+            return new ResumePlan(ResumeAction.Gap, name, null, "no checkpoint matches the loaded save");
+        }
+        return new ResumePlan(ResumeAction.NewTape, null, null, "no in-progress tape of this run");
+    }
+
+    private static string? HashOf(Tape tape, long record)
+    {
+        var r = tape.Records.FirstOrDefault(x => x.Number == record);
+        if (r == null) return null;
+        var save = r.Value.Get(4);
+        return save?.Type == CborType.Bytes ? SaveHash.Of(save.Bytes) : null;
+    }
+
+    /// <summary>A free name for a new tape of this run: the stem, then <c>_2</c>, <c>_3</c>… when one is taken.</summary>
+    public static string NewName(RunKey key, ICollection<string> existing)
+    {
+        string name = key.Stem + Extension;
+        for (int i = 2; existing.Contains(name); i++) name = $"{key.Stem}_{i}{Extension}";
+        return name;
+    }
+}
+
+/// <summary>
+/// The hash a resume compares saves by (design 3.4): SHA-256 of the save's JSON with the fields a load or a later
+/// write changes left out (<c>save_time</c>, <c>num_reloads</c>), re-serialized compactly.
+/// </summary>
+internal static class SaveHash
+{
+    private static readonly string[] Ignored = { "save_time", "num_reloads" };
+
+    public static string Of(byte[] json) => Of(Encoding.UTF8.GetString(json));
+
+    public static string Of(string json)
+    {
+        string canonical;
+        try
+        {
+            var node = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { MaxDepth = 512 });
+            if (node is JsonObject o)
+                foreach (var k in Ignored) o.Remove(k);
+            canonical = node?.ToJsonString() ?? "";
+        }
+        catch (JsonException)
+        {
+            canonical = json;
+        }
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
+    }
+}
+
+/// <summary>
+/// Spec 3.4: a closed tape whose repack did not happen (the game quit first) is repacked at the next launch. Runs on a
+/// background thread; a tape that cannot be read or repacked is left as it is (just as valid).
+/// </summary>
+internal static class PendingRepacks
+{
+    public static int Run(ITapeStorage storage, IEnumerable<string> names, Action<string> log)
+    {
+        int done = 0;
+        foreach (var name in names)
+        {
+            try
+            {
+                var file = storage.Read(name);
+                if (file == null) continue;
+                var (_, index) = TapeReader.ReadSummary(file);
+                if (index == null || index.Repacked) continue;
+                TapeRepack.Repack(storage, name);
+                done++;
+            }
+            catch (Exception ex)
+            {
+                log($"Could not repack {name} (it stays as it is, just as valid): {ex.Message}");
+            }
+        }
+        return done;
+    }
+}
