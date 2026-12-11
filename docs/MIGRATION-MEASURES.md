@@ -81,6 +81,17 @@ A 48-floor run is 60–61 KB repacked, 37–41% of its old lean tape, with every
 inside. Against the `Cairn.Tape` writer measure above (48 room-entry saves only): +9–10 KB, from the fight-end and
 event-end checkpoints and the new kinds (ChoiceReserved, RewardSetBegun).
 
+### Every route-A re-record
+
+All the route-A tapes re-recorded the same way (`tools/migration-measures/rerecord-route-a.ps1`: lean `dual` envs, one
+launch per tape, Workshop mods from sts2-envs `mod-builds\workshop` where a tape needs them), as found on disk after the
+run (a tape is repacked at its env's next launch, so the last of each env may be its live q5 file). Per tape in
+`docs/measures/new-rerecord.tsv`. Co-op rows are the recorded seat's tape only.
+
+<!-- generated: NEW_SIZE_TABLE -->
+No re-records yet (`docs/measures/new-rerecord.tsv`).
+<!-- /generated: NEW_SIZE_TABLE -->
+
 ### Old tapes over the whole inventory
 
 Over the whole inventory (175 distinct `.spgn` tapes, 619 MB; per tape: the `bytes` and `dumps` columns of the TSV):

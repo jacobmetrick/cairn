@@ -19,7 +19,7 @@ why = None
 if manifest and os.path.exists(manifest):
     why = {e['id']: (e['expect'].get('why') or e.get('note') or '') for e in json.load(open(manifest, encoding='utf-8'))['entries']}
 
-DOCS = ('MIGRATION-MEASURES.md', 'SCENARIO-INVENTORY.md')
+DOCS = ('MIGRATION-MEASURES.md', 'SCENARIO-INVENTORY.md', 'NEW-WORLD-GAPS.md')
 BLOCK = re.compile(r'(^<!-- generated: (\w+) -->\n)(.*?)(^<!-- /generated: \2 -->$)', re.M | re.S)
 
 

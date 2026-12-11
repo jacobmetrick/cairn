@@ -152,6 +152,37 @@ lines.append(f'| **All** | **{tot[0]}** | **{tot[1]}** | **{tot[2]}** | **{tot[3
              (f'**{nc}**' if nc != '—' else nc) + ' |')
 w('COVERAGE_TABLE', '\n'.join(lines))
 
+# --- the new Recorder's tapes (new-rerecord.tsv, by rerecord-route-a.ps1: the route-A dual-run re-records)
+rr = [r for r in (data('new-rerecord.tsv') or []) if r['tape'] and r['bytes']]
+if data('new-rerecord.tsv') is not None:
+    inv_by = {t['sha256']: t for t in rows}
+
+    def kind(r):
+        t = inv_by.get(r['sha256'], {})
+        if t.get('players', '1') not in ('', '1'):
+            return 'co-op (one seat)'
+        return 'modded' if t.get('mods') else 'solo, no mods'
+    lines = ['| Tapes | Count | Total | Median | Largest | Median per floor | Median against the old lean `.spgn` |',
+             '|---|---:|---:|---:|---:|---:|---:|']
+    for name, sel in [('All re-recorded', lambda r: True), ('48-floor runs', lambda r: r['floor'] == '48'),
+                      ('Solo, no mods', lambda r: kind(r) == 'solo, no mods'), ('Co-op (one seat)', lambda r: kind(r) == 'co-op (one seat)'),
+                      ('Modded', lambda r: kind(r) == 'modded')]:
+        v = [r for r in rr if sel(r)]
+        if not v:
+            continue
+        by = [int(r['bytes']) for r in v]
+        pf = [int(r['bytes']) / int(r['floor']) for r in v if r['floor'] not in ('', '0')]
+        ratio = [int(r['bytes']) / int(r['old_bytes']) for r in v if r['old_bytes'] not in ('', '0')]
+        lines.append(f"| {name} | {len(v)} | {sum(by) / 1048576:,.1f} MB | {st.median(by) / 1024:,.1f} KB | {max(by) / 1024:,.1f} KB | "
+                     f"{(st.median(pf) / 1024 if pf else 0):,.2f} KB | {(st.median(ratio) * 100 if ratio else 0):.0f}% |")
+    none = [r for r in (data('new-rerecord.tsv') or []) if not r['tape']]
+    lines.append('')
+    lines.append(f'{len(rr)} of {len(rr) + len(none)} route-A tapes re-recorded' +
+                 (': no `.cairn` for ' + ', '.join(f"`{r['file']}` ({r['old_check']})" for r in none) + '.' if none else '.'))
+else:
+    lines = ['No re-records yet (`docs/measures/new-rerecord.tsv`).']
+w('NEW_SIZE_TABLE', '\n'.join(lines))
+
 # --- seek to a room (old-seek.tsv; new-seek.tsv once the new Playback seeks)
 SEEK_ORDER = ['N5WQALPVD6BR', '7X40QM2N7HKV', 'ER0ZY92QYFGU', 'LHDBKP9JATAT', 'L865GRZWSP5A', '0VSKKWZQY9D2']
 # The first replay of each launch pays the game's asset warm-up: shown, but left out of the medians.
@@ -290,3 +321,93 @@ text = (f"Backs that needed a room load: {', '.join(parts)}, stepback-rooms {p1}
         f"written back (or a copy plus an in-game replay inside the fight).")
 w('BACK_LOADS', text)
 print('ok')
+
+# --- the new world's gaps (NEW-WORLD-GAPS.md): every route-A tape not replayed clean by the new Playback, its first
+# divergence and its cause, causes ranked by the tapes they block first. From new-rerecord.tsv and new-replay.tsv.
+GAP_NAMES = {
+    're-record': 'Re-record: the dual run made no clean `.cairn` (old Playback or new Recorder)',
+    'co-op': 'Co-op: replaying (and seeking) a co-op seat',
+    'console': 'Console commands (design 11.3 step 5)',
+    'mod-screen': "Mod-screen picks: a choice on a mod's own screen (11.3 step 5)",
+    'resume': 'Resumes: Session records, counters a resume resets, `ResumeReload`',
+    'mod state': 'Mod state (kind 14, Boundary key 30) and modded runs',
+    'other': 'Other (read the divergence)',
+}
+
+
+def features(t):
+    k = dict(x.split('=') for x in t['kinds'].split()) if t.get('kinds') else {}
+    f = set()
+    if t.get('players', '1') not in ('', '1'):
+        f.add('co-op')
+    if 'ConsoleCommand' in k:
+        f.add('console')
+    if 'ModChoice' in k:
+        f.add('mod-screen')
+    if t.get('sessions', '') not in ('', '1') or 'Session' in k:
+        f.add('resume')
+    if t.get('mods') or '14' in k:
+        f.add('mod state')
+    return f
+
+
+def cause(text, f):
+    x = text.lower()
+    if 'console command' in x:
+        return 'console'
+    if 'mod screen' in x:
+        return 'mod-screen'
+    if 'co-op' in x or 'players' in x and 'co-op' in f:
+        return 'co-op'
+    for c in ('co-op', 'resume', 'mod state'):  # an unlabelled divergence on a tape with one of these: its likeliest cause
+        if c in f:
+            return c
+    return 'other'
+
+
+rerec = data('new-rerecord.tsv')
+newrep = {r['sha256']: r for r in (data('new-replay.tsv') or [])}
+if rerec is not None:
+    inv_by = {t['sha256']: t for t in rows}
+    gaps = []
+    for r in rerec:
+        t = inv_by.get(r['sha256'], {})
+        f = features(t)
+        n = newrep.get(r['sha256'])
+        old_ok = r['old_check'] and all(x.split()[0] in ('clean', 'taken-over') for x in r['old_check'].split('; '))
+        if not r['tape'] or not old_ok:
+            gaps.append((r, t, f, 're-record', r['old_check'] or 'no .cairn', 'no replay'))
+            continue
+        if not n:
+            gaps.append((r, t, f, 'other', 'not replayed by the new Playback', '—'))
+            continue
+        res = [n['result']] + [n[c] for c in n if c.startswith('from_')]
+        if all(x.split(' ')[0] in ('clean', 'taken-over', '—') for x in res):
+            continue
+        div = n.get('divergence', '') or n['result']
+        gaps.append((r, t, f, cause(div, f), div, n['result']))
+    order = list(GAP_NAMES)
+    by = collections.defaultdict(list)
+    for g in gaps:
+        by[g[3]].append(g)
+    ranked = sorted(by, key=lambda c: (-len(by[c]), order.index(c)))
+    clean_n = len(rerec) - len(gaps)
+    lines = [f'{clean_n} of {len(rerec)} route-A tapes replay clean in the new world (from the start and from floors 19, 30 and 46); '
+             f'{len(gaps)} do not.', '',
+             '| Rank | Gap | Tapes it stops first | Of those, the only gap the tape has | Other gaps the same tapes have |',
+             '|---:|---|---:|---:|---|']
+    for i, c in enumerate(ranked, 1):
+        v = by[c]
+        only = sum(1 for g in v if not (g[2] - {c}))
+        other = collections.Counter(x for g in v for x in g[2] if x != c)
+        lines.append(f"| {i} | {GAP_NAMES[c]} | {len(v)} | {only} | " + (', '.join(f'{k} {n}' for k, n in other.most_common()) or '—') + ' |')
+    w('GAPS_TABLE', '\n'.join(lines))
+    lines = ['| Tape | Players | Has | New result (from the start) | First divergence | Cause |', '|---|---:|---|---|---|---|']
+    for r, t, f, c, div, res in sorted(gaps, key=lambda g: (ranked.index(g[3]), g[0]['file'])):
+        d = ' '.join(div.split()).replace('|', '/')
+        d = d[:220] + '…' if len(d) > 220 else d
+        lines.append(f"| `{r['file']}` | {t.get('players', '')} | {', '.join(sorted(f)) or '—'} | {res} | {d} | {c} |")
+    w('GAPS_TAPES', '\n'.join(lines))
+else:
+    w('GAPS_TABLE', 'No re-records yet (`docs/measures/new-rerecord.tsv`).')
+    w('GAPS_TAPES', '')

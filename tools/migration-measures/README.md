@@ -48,6 +48,29 @@ start: the game launched, a 6 s settle at its main menu, then the seek), and `pa
 floors 19, 30 and 46), and `parse_new_replay.py` maps each tape to its inventory row by seed (route A) and fails the
 command when a replay is not clean.
 
+`new-replay.tsv` also has a `divergence` column (the first divergence from the start, or of the first seek not clean),
+and when `-NewTapes` holds a `rerecord-map.tsv` the parser maps each `.cairn` by it instead of by seed (several
+route-A tapes share a seed). `-KeepGoing` regenerates the tables even when a replay is not clean (the command still
+exits 1).
+
+### The route-A re-record, in one command
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\migration-measures\rerecord-route-a.ps1 [-Parallel 3] [-Only SEEDS] [-SkipRecord] [-SkipReplay]
+```
+
+Rebuilds the new Recorder from this checkout (or `-RecorderMods`), then re-records every route-A tape of the inventory
+by dual run: `route_a.py plan` finds each old tape in the main checkout's git-ignored `tapes\` (by name, checked by
+sha256) and groups them into envs (`cn-rra-p1..`: tapes without mods over `-Parallel` envs; `cn-rra-m1..`: one per
+Workshop mod set, the kept mods from sts2-envs `mod-builds\workshop`), and `rerecord-env.ps1` makes each env afresh
+(`-World dual`, lean, the old Playback 0.9.115 from `mod-builds\loader-l865-p0.9.115-v0.114.0`) and runs one headless,
+muted check launch per tape, noting the `.cairn` it adds. The tapes land in `tapes\playback\` (a co-op tape's other seats
+in `tapes\playback\extra\`) with `rerecord-map.tsv` (source tape, `.cairn`, size, the old Playback's result). Then
+`route_a.py rerecord` writes `docs/measures/new-rerecord.tsv` (sizes: `NEW_SIZE_TABLE`), `measures.ps1 -Measure newreplay
+-KeepGoing` replays them all, and the tables regenerate, `docs/NEW-WORLD-GAPS.md` with them (`GAPS_TABLE`: causes
+ranked by the tapes they stop first; `GAPS_TAPES`: each tape not clean, its first divergence and cause). `-Only`
+re-records some tapes and keeps the rest of the map. Rerun the whole command after a Recorder or Playback change.
+
 Whoever lands the new Playback's Back measurement writes its file (a parser beside the old ones, run
 from `measures.ps1`) and reruns the command; a change that makes a measure worse says so in its commit message
 (`CLAUDE.md`, "Migration measures").

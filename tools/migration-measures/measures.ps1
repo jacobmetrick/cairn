@@ -33,7 +33,9 @@ param(
     # -Measure newseek, newreplay: the .cairn tapes to seek in or replay (default tapes\playback) and a folder with the new CairnPlayback
     # build (default: built from this checkout by playback\build.ps1 against sts2-envs builds\v0.114.0).
     [string]$NewTapes,
-    [string]$NewMods
+    [string]$NewMods,
+    # -Measure newreplay: regenerate the tables even when a replay is not clean (the command still exits 1 then).
+    [switch]$KeepGoing
 )
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
@@ -74,7 +76,16 @@ if ('newseek' -in $Measure) {
 if ('newreplay' -in $Measure) {
     # The new Playback's replays, from the start and from seeks at floors 19, 30 and 46 (run-new-replay.ps1).
     & (Join-Path $here 'run-new-replay.ps1') -Mods $NewMods -Tapes $NewTapes -Sts2Envs $Sts2Envs -Name "cn-$Prefix-replay"
-    Invoke-Py (Join-Path $here 'parse_new_replay.py') (Join-Path $envs "cn-$Prefix-replay") (Join-Path $docs 'scenario-inventory.tsv') (Join-Path $data 'new-replay.tsv')
+    # rerecord-route-a.ps1's map says which old tape each .cairn re-records (several route-A tapes share a seed).
+    $pa = @((Join-Path $here 'parse_new_replay.py'), (Join-Path $envs "cn-$Prefix-replay"), (Join-Path $docs 'scenario-inventory.tsv'), (Join-Path $data 'new-replay.tsv'))
+    $map = Join-Path $NewTapes 'rerecord-map.tsv'
+    if (Test-Path $map) { $pa += @('--map', $map) }
+    if ($KeepGoing) {
+        & uv run --no-project python -I @pa
+        $notClean = $LASTEXITCODE
+    } else {
+        Invoke-Py @pa
+    }
 }
 if ($Measure | Where-Object { $_ -notlike 'new*' }) {
     if (-not $OldMods -or -not (Test-Path $OldMods)) { throw '-Measure seek, back or extra needs -OldMods: a folder of the old mods built from cairn-old-spgn (README.md).' }
@@ -114,6 +125,7 @@ try {
 } finally {
     Remove-Item -Recurse -Force $tables -ErrorAction SilentlyContinue
 }
+if ($notClean -and -not $code) { Write-Warning 'Tables regenerated; some new replays are not clean (above).'; exit 1 }
 if ($code) {
     if ($Check) { Write-Host 'Run tools\migration-measures\measures.ps1 to regenerate them, and commit the result.' }
     exit $code
