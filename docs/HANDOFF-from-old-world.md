@@ -113,18 +113,8 @@ at the end. As of the swap, these still run on their own:
   *in the last 20 hours*. cairn-old-spgn's main no longer moves, so this means a full regression of the same frozen
   commit every day: replays, simulator and sweeps, hours of the runner. **The GitHub cron is
   already gone** (sts2-envs 4dba39d, 2026-12-11, at the user's request: `solomon.yml` has no `schedule:`; don't
-  use `gh workflow disable solomon.yml`, which would also block the runs started by hand). **Still to do: the user
-  removes the timer on solomon.** The user ran its installer on 2026-12-11. The solomon session (which can't read
-  `cairn-ci`'s units as `jacob`) saw no nightly start that day, so it may not have taken effect. Check with
-  `sudo systemctl --user -M cairn-ci@ list-timers --all`, then:
-
-  ```bash
-  sudo systemctl --user -M cairn-ci@ disable --now cairn-nightly.timer
-  sudo rm -f /srv/cairn-ci/.config/cairn-nightly.env /srv/cairn-ci/.local/bin/cairn-nightly.sh \
-    /srv/cairn-ci/.config/systemd/user/cairn-nightly.service /srv/cairn-ci/.config/systemd/user/cairn-nightly.timer
-  sudo systemctl --user -M cairn-ci@ daemon-reload
-  rm -rf /tmp/cairn-nightly
-  ```
+  use `gh workflow disable solomon.yml`, which would also block the runs started by hand). **The solomon
+  timer is gone too** (the user confirmed, 2026-12-11), so the old nightly no longer runs on its own.
 
   The user then revokes the timer's fine-grained token (sts2-envs only, Actions read/write) on GitHub. If the new
   lane later wants a nightly, it gets its own trigger and token.
@@ -147,7 +137,7 @@ checking, or to freeze one last green full run as the baseline. Nothing else nee
 | `SOLOMON_DISPATCH_TOKEN` (fine-grained token: sts2-envs only, Actions read/write) | Actions secret in cairn-old-spgn; the token itself under GitHub > Settings > Developer settings > Fine-grained tokens | cairn-old-spgn's `solomon-dispatch.yml` uses it to start sts2-envs' `solomon.yml` on each push to main | The user revokes the token and deletes the secret. If the new repository needs a dispatch, it gets its **own** new token and secret (sts2-envs `ci/solomon/README.md` setup step 3); never move the old one |
 | cairn-old-spgn's workflows (`solomon-dispatch.yml`, `engine-ci.yml`, `engine-cairn-sim-native.yml`) | cairn-old-spgn > Actions | Run on pushes to the frozen repository | Disable them in the Actions tab (or let archiving the repository stop them) |
 | The old lane of solomon | sts2-envs `.github/workflows/solomon.yml` (cron 09:30 UTC, dispatch), `ci/solomon/cairnci.py`, `regression/manifest.json` | Full regression of cairn-old-spgn's main (nightly until turned off, above) | Its nightly goes off first (above). Once the baseline is frozen, point the lane at the new repository or remove the old path. An sts2-envs change: commit and push there per its rules |
-| `cairn-nightly.timer` and its token (a second fine-grained token, sts2-envs only, Actions read/write) | solomon: `cairn-ci`'s user timer, `~/.config/cairn-nightly.env`; `ci/solomon/cairn-nightly.sh` | Starts the nightly at 09:45 UTC because GitHub's cron is unreliable | Disabled first (above). If the new lane wants a nightly, reuse the timer and token for it; if not, the user deletes the env file and revokes the token |
+| `cairn-nightly.timer` and its token (a second fine-grained token, sts2-envs only, Actions read/write) | solomon: `cairn-ci`'s user timer, `~/.config/cairn-nightly.env`; `ci/solomon/cairn-nightly.sh` | Started the nightly at 09:45 UTC because GitHub's cron is unreliable | Removed 2026-12-11 (above). If the new lane wants a nightly, reuse the timer and token for it; if not, the user deletes the env file and revokes the token |
 | Old-lane caches and inputs on solomon | solomon: podman images, caches, tapes synced by `ci/solomon/sync-inputs.sh` | Inputs for the old regression | The weekly prune removes old images; delete old tapes and caches by hand only after the baseline is frozen and only with the user's yes (tapes are the user's data) |
 | Local worktrees of the old monorepo | `cairn-old-spgn\.claude\worktrees\` (26 at the swap) | Old sessions' checkouts | List them with `git worktree list`; remove only those whose branch is merged into `origin/main` and clean (`git worktree remove`, never `--force` without asking) |
 | The GitHub repository cairn-old-spgn | github.com/jacobmetrick/cairn-old-spgn | The frozen old world | Archive it (read-only, reversible) on the user's yes, after the items above. Don't delete it: old tapes and baselines point at it |
