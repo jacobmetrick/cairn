@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Text.Json.Nodes;
 using CairnPlayback.Core;
+using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Multiplayer;
 using MegaCrit.Sts2.Core.Nodes;
@@ -53,11 +54,11 @@ internal static class CheckpointLoad
         t.SetUpMs = sw.Elapsed.TotalMilliseconds;
         sw.Restart();
 
-        RestoreCombatLeftovers(state, cp.SaveJson);
+        RestoreCombatLeftovers(state, cp);
         await NGame.Instance.LoadRun(state, save.PreFinishedRoom);
         // A save with its fight finished (a fight-end checkpoint): entering that room set the player's combat state up
         // again, so the last fight's values go back after it.
-        if (save.PreFinishedRoom != null) RestoreCombatLeftovers(state, cp.SaveJson);
+        if (save.PreFinishedRoom != null) RestoreCombatLeftovers(state, cp);
         t.LoadRunMs = sw.Elapsed.TotalMilliseconds;
         return state;
     }
@@ -101,13 +102,23 @@ internal static class CheckpointLoad
 
     /// <summary>
     /// The player's combat state as the last fight left it, which the state checksum reads before the next fight and a
-    /// loaded run does not have (cairn-old-spgn <c>RunSetup.RestoreCombatLeftovers</c>). Read from the save's
-    /// <c>cairn_player_combat</c> key (a key the game skips) when the save carries it, as the saves the old Playback
-    /// kept do. Checkpoint key 6 will carry it from the new Recorder; its inner layout is not fixed in the registry yet.
+    /// loaded run does not have: from the checkpoint's key 6 (registry 3.9, the new Recorder), else from the save's own
+    /// <c>cairn_player_combat</c> key (a key the game skips) when it carries it, as the saves the old Playback kept do
+    /// (cairn-old-spgn <c>RunSetup.RestoreCombatLeftovers</c>). Without either, the replay's first checksum out of a
+    /// fight settles them (<see cref="CombatLeftovers"/>).
     /// </summary>
-    private static void RestoreCombatLeftovers(RunState state, string saveJson)
+    private static void RestoreCombatLeftovers(RunState state, Checkpoint cp)
     {
-        if (JsonNode.Parse(saveJson)?["cairn_player_combat"] is not JsonArray list) return;
+        if (cp.Leftovers.Count > 0)
+        {
+            foreach (var (netId, (turn, phase, energy, stars)) in cp.Leftovers)
+            {
+                var player = state.Players.Count == 1 ? state.Players[0] : state.GetPlayer(netId);
+                if (player != null) CombatLeftovers.Apply(player, new CombatLeftovers.Values(turn, (PlayerTurnPhase)phase, energy, stars));
+            }
+            return;
+        }
+        if (JsonNode.Parse(cp.SaveJson)?["cairn_player_combat"] is not JsonArray list) return;
         foreach (var node in list)
         {
             if (node is not JsonObject o) continue;

@@ -1,5 +1,5 @@
 {
-  "description": "A whole short run, closed: header, three body chunks (one per room), index and trailer. Every new record kind (Checkpoint, ChoiceReserved, RewardSetBegun), raw inputs (key 40), a checkpoint reference on room entries (key 41) and a full dump as bytes (Checksum key 5).",
+  "description": "A whole short run, closed: header, three body chunks (one per room), index and trailer. Every new record kind (Checkpoint, ChoiceReserved, RewardSetBegun), raw inputs (key 40), a checkpoint reference on room entries (key 41), combat leftovers on the checkpoints after the fight (Checkpoint key 6, a negative energy included) and a full dump as bytes (Checksum key 5).",
   "build": [
     {
       "op": "create",
@@ -50,7 +50,7 @@
     },
     {
       "op": "append",
-      "record": "{0: 20, 1: 2, 2: 1, 3: 0, 4: h'7b22666c6f6f72223a317d', 5: {1: 4, 2: 2, 3: {1: [1, 1]}}, 8: 13}"
+      "record": "{0: 20, 1: 2, 2: 1, 3: 0, 4: h'7b22666c6f6f72223a317d', 5: {1: 4, 2: 2, 3: {1: [1, 1]}}, 6: {1: [3, 0, 1, 0]}, 8: 13}"
     },
     {
       "op": "append",
@@ -61,7 +61,7 @@
     },
     {
       "op": "append",
-      "record": "{0: 20, 1: 1, 2: 2, 3: 0, 4: h'7b22666c6f6f72223a327d', 5: {1: 5, 2: 2, 3: {1: [1, 2]}}, 8: 13}"
+      "record": "{0: 20, 1: 1, 2: 2, 3: 0, 4: h'7b22666c6f6f72223a327d', 5: {1: 5, 2: 2, 3: {1: [1, 2]}}, 6: {1: [3, 5, -1, 2]}, 8: 13}"
     },
     {
       "op": "append",
@@ -87,11 +87,11 @@
     "chunks": [
       "8 header r0 len 206",
       "230 body+ r0 len 53",
-      "299 body r2 len 216",
-      "531 body r12 len 102",
-      "649 index r16 len 146"
+      "299 body r2 len 229",
+      "544 body r12 len 109",
+      "669 index r16 len 146"
     ],
-    "valid_length": 831,
+    "valid_length": 851,
     "records": [
       "0 s0@0 {0: 3, 2: 0, 5: 0, 6: 0, 7: \"\"}",
       "1 s0@11 {0: 20, 1: 0, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a307d', 5: {1: 0, 2: 0, 3: {1: [0, 0]}}, 8: 13}",
@@ -103,17 +103,17 @@
       "7 s0@265 {0: 21, 1: 1, 2: 0, 3: 2, 4: 3}",
       "8 s0@276 {0: 3, 2: 5, 5: 1, 6: 0, 7: \"CombatRoom\"}",
       "9 s0@297 {0: 22, 1: 1, 2: 0}",
-      "10 s0@304 {0: 20, 1: 2, 2: 1, 3: 0, 4: h'7b22666c6f6f72223a317d', 5: {1: 4, 2: 2, 3: {1: [1, 1]}}, 8: 13}",
-      "11 s0@340 {0: 8, 2: 1, 3: 2, 7: 15, 9: 1, 40: [2, \"RewardSelectedMessage\", h'0001']}",
-      "12 s0@380 {0: 20, 1: 1, 2: 2, 3: 0, 4: h'7b22666c6f6f72223a327d', 5: {1: 5, 2: 2, 3: {1: [1, 2]}}, 8: 13}",
-      "13 s0@416 {0: 3, 2: 1, 5: 2, 6: 0, 7: \"RestSiteRoom\", 11: [\"HEAL\", \"SMITH\"], 41: 12}",
-      "14 s0@455 {0: 10, 2: \"HEAL\", 4: true, 5: 1, 40: [2, \"OptionIndexChosenMessage\", h'0100']}",
-      "15 s0@501 {0: 3, 2: 7, 5: 2, 6: 0, 7: \"\"}"
+      "10 s0@304 {0: 20, 1: 2, 2: 1, 3: 0, 4: h'7b22666c6f6f72223a317d', 5: {1: 4, 2: 2, 3: {1: [1, 1]}}, 6: {1: [3, 0, 1, 0]}, 8: 13}",
+      "11 s0@348 {0: 8, 2: 1, 3: 2, 7: 15, 9: 1, 40: [2, \"RewardSelectedMessage\", h'0001']}",
+      "12 s0@388 {0: 20, 1: 1, 2: 2, 3: 0, 4: h'7b22666c6f6f72223a327d', 5: {1: 5, 2: 2, 3: {1: [1, 2]}}, 6: {1: [3, 5, -1, 2]}, 8: 13}",
+      "13 s0@432 {0: 3, 2: 1, 5: 2, 6: 0, 7: \"RestSiteRoom\", 11: [\"HEAL\", \"SMITH\"], 41: 12}",
+      "14 s0@471 {0: 10, 2: \"HEAL\", 4: true, 5: 1, 40: [2, \"OptionIndexChosenMessage\", h'0100']}",
+      "15 s0@517 {0: 3, 2: 7, 5: 2, 6: 0, 7: \"\"}"
     ],
     "tail_records": 0,
     "stale_tail_records": 0,
     "problems": [],
-    "index": "{1: 16, 2: [[230, 0, 512]], 3: [[1, 0, 11, 0, 0], [2, 0, 47, 1, 1], [10, 0, 304, 2, 1], [12, 0, 380, 1, 2]], 4: [[3, 0, 83, 1, \"CombatRoom\", 2], [13, 0, 416, 2, \"RestSiteRoom\", 12]], 5: h'7187b3434d2fb442e71a55748b7a80065942db183e4c14d70ec4a5350560cf24', 7: {1: 0, 2: 2, 3: 42, 4: 0}, 9: {1: 1, 2: 0, 3: 0, 4: false, 5: 0, 6: false, 10: 0}}",
+    "index": "{1: 16, 2: [[230, 0, 528]], 3: [[1, 0, 11, 0, 0], [2, 0, 47, 1, 1], [10, 0, 304, 2, 1], [12, 0, 388, 1, 2]], 4: [[3, 0, 83, 1, \"CombatRoom\", 2], [13, 0, 432, 2, \"RestSiteRoom\", 12]], 5: h'0ad21b806a6143bfae0c2ba1f757905c7cfb6c5d701afbc9f72073e89b7914d6', 7: {1: 0, 2: 2, 3: 42, 4: 0}, 9: {1: 1, 2: 0, 3: 0, 4: false, 5: 0, 6: false, 10: 0}}",
     "index_built_matches": true
   }
 }

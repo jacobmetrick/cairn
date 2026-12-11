@@ -12,10 +12,10 @@ namespace CairnPlayback;
 /// <c>energy</c>, <c>stars</c>) and a save does not hold. A seek into a room that follows a fight without one in
 /// between (an event, a rest site, a shop) has none, so the first checksum there differs: 0VSKKWZQY9D2 from floor 30
 /// (leaving Brain Leech after floor 29's fight) and 7X40QM2N7HKV from floor 46 (leaving a rest site), each by that one
-/// checksum, the next fight setting them again. Checkpoint key 6 is to carry them (registry 3.9), but its layout is not
-/// fixed and the Recorder does not write it yet.
+/// checksum, the next fight setting them again. Checkpoint key 6 carries them (registry 3.9) from Cairn Recorder 1.1.0 on,
+/// and <c>CheckpointLoad</c> puts them back before the room loads.
 /// <para>
-/// Until it does, the tape settles them: at the first checksum after a load that differs, out of a fight, the four
+/// A tape without key 6 (older recorders) settles them instead: at the first checksum after a load that differs, out of a fight, the four
 /// values are searched for the ones whose state hashes (<c>ChecksumTracker.GenerateChecksum</c>: xxHash32 of the packet
 /// form) to the recorded checksum, every other field as the replay has it. A match is put on the player and logged; a
 /// 32-bit match over about 10<sup>5</sup> candidates is a false one with odds near 1 in 40,000. No match leaves the
@@ -26,6 +26,9 @@ namespace CairnPlayback;
 internal static class CombatLeftovers
 {
     private const int MaxTurn = 60, MaxEnergy = 20, MaxStars = 40;
+
+    private static readonly FieldInfo? TurnField =
+        typeof(PlayerCombatState).GetField("<TurnNumber>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
 
     private static readonly FieldInfo? StarsField =
         typeof(PlayerCombatState).GetField("_stars", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -64,13 +67,16 @@ internal static class CombatLeftovers
     }
 
     /// <summary>Puts <paramref name="v"/> on the run's player, as the end of a fight leaves them.</summary>
-    public static void Apply(RunState state, Values v)
+    public static void Apply(RunState state, Values v) => Apply(state.Players[0], v);
+
+    /// <summary>Puts <paramref name="v"/> on <paramref name="player"/>, as the end of a fight leaves them.</summary>
+    public static void Apply(Player player, Values v)
     {
-        var player = state.Players[0];
         player.ResetCombatState();
         var pcs = player.PlayerCombatState!;
         pcs.AfterCombatEnd();
-        for (int turn = pcs.TurnNumber; turn < v.Turn; turn++) pcs.IncrementTurnNumber();
+        if (TurnField != null) TurnField.SetValue(pcs, v.Turn);
+        else for (int turn = pcs.TurnNumber; turn < v.Turn; turn++) pcs.IncrementTurnNumber();
         pcs.Phase = v.Phase;
         pcs.Energy = v.Energy;
         StarsField?.SetValue(pcs, v.Stars);

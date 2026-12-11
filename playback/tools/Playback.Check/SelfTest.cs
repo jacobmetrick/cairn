@@ -106,6 +106,12 @@ static class SelfTest
         Check(SeekTargets.Resolve("all", t).SequenceEqual(new[] { 1, 2, 3 }), "targets: all");
         Check(SeekTargets.Resolve("19, last,2", t).SequenceEqual(new[] { 19, 3, 2 }), "targets: floors and last");
         Throws<FormatException>(() => SeekTargets.Resolve("x", t), "targets: not a floor");
+        Check(c1.Leftovers.Count == 0, "no combat leftovers when key 6 is absent");
+        var k6 = CborValue.NewMap();
+        k6.Pairs.Add(new(CborValue.UInt(1), CborValue.Arr(CborValue.UInt(7), CborValue.UInt(5), CborValue.Int(-1), CborValue.UInt(3))));
+        k6.Pairs.Add(new(CborValue.UInt(2), CborValue.Arr(CborValue.UInt(1), CborValue.Str("x"), CborValue.UInt(0), CborValue.UInt(0))));
+        var lo = Checkpoint.From(9, Cp(1, 2, "{}").Set(6, k6)).Leftovers;
+        Check(lo.Count == 1 && lo.TryGetValue(1, out var l1) && l1 == (7, 5, -1, 3), "combat leftovers (key 6), a malformed entry skipped");
         Throws<NotSupportedException>(() => Checkpoint.From(9, Cp(1, 2, "{}", encoding: 1)), "save encoding 1 is refused");
         Throws<InvalidDataException>(() => Checkpoint.From(9, CborValue.NewMap().Set(0, 20).Set(1, 1)), "a checkpoint without a save");
         Throws<InvalidDataException>(() => t.Load(new CheckpointEntry { Record = 2 }), "loading a record that is not a checkpoint");

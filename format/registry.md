@@ -215,9 +215,13 @@ As their sources, without key 1 (anchor):
 | 3 | uint | Save encoding: 0 = `SaveManager.ToJson` of `SerializableRun`, UTF-8. | 5 | design 5.2 |
 | 4 | bytes | The save. | 5 | design 5.2 |
 | 5 | map | *opt* Counters: `{1: next action ID, 2: next hook ID, 3: {net ID: [next choice ID, next reward set ID]}}`. | 4 | design 5.3 |
-| 6 | map | *opt* Per-player combat leftovers (the old `cairn_player_combat`). | 5 | design 5.2 |
+| 6 | map | *opt* Combat leftovers: `{net ID: [turn number, turn phase, energy, stars]}`, each player's combat state as the last fight left it, read at the save point (spec 5.4). | 5 | design 5.2 |
 | 7 | map mod ID → bytes | *opt* Mod state (E13 part B's records). | 11 | design 5.2 |
 | 8 | uint | The game's save schema version. | 5 | design 5.2 |
+
+Key 6's turn phase is the game's `PlayerTurnPhase` as a number: 0 None, 1 Start, 2 AutoPrePlay, 3 Play, 4
+AutoPostPlay, 5 End (v0.114.0). Turn number and stars are uints, energy an int. A player with no combat state (no fight
+yet) is left out, and key 6 with them when no player has one.
 
 ### 3.10 ChoiceReserved (21), RewardSetBegun (22)
 

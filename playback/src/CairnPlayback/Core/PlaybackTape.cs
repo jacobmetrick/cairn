@@ -100,6 +100,9 @@ namespace CairnPlayback.Core
         public uint? NextActionId, NextHookId;
         /// <summary>Key 5's per-player counters: net ID → (next choice ID, next reward set ID).</summary>
         public Dictionary<ulong, (uint Choice, uint RewardSet)> PerPlayer = new Dictionary<ulong, (uint, uint)>();
+        /// <summary>Key 6, combat leftovers (registry 3.9): net ID → the player's combat state as the last fight left it;
+        /// phase is the game's <c>PlayerTurnPhase</c> as a number. Empty when the checkpoint has no key 6.</summary>
+        public Dictionary<ulong, (int Turn, int Phase, int Energy, int Stars)> Leftovers = new Dictionary<ulong, (int, int, int, int)>();
 
         public static Checkpoint From(long number, CborValue v)
         {
@@ -125,8 +128,19 @@ namespace CairnPlayback.Core
                         if (p.Key.IsUInt && p.Value.IsArray && p.Value.Items.Count >= 2 && p.Value.Items[0].IsUInt && p.Value.Items[1].IsUInt)
                             c.PerPlayer[p.Key.U] = ((uint)p.Value.Items[0].U, (uint)p.Value.Items[1].U);
             }
+            if (v.Get(6) is CborValue leftovers && leftovers.IsMap)
+                foreach (var p in leftovers.Pairs)
+                    if (p.Key.IsUInt && p.Value.IsArray && p.Value.Items.Count >= 4
+                        && I32(p.Value.Items[0]) is int turn && I32(p.Value.Items[1]) is int phase
+                        && I32(p.Value.Items[2]) is int energy && I32(p.Value.Items[3]) is int stars)
+                        c.Leftovers[p.Key.U] = (turn, phase, energy, stars);
             return c;
         }
+
+        private static int? I32(CborValue v) =>
+            v.Type == CborType.UInt && v.U <= int.MaxValue ? (int)v.U
+            : v.Type == CborType.NInt && v.U < int.MaxValue ? -1 - (int)v.U
+            : (int?)null;
 
         private static uint? U32(ulong? v) => v is ulong u && u <= uint.MaxValue ? (uint)u : (uint?)null;
     }

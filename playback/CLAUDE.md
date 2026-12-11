@@ -38,9 +38,7 @@ Not handled yet, each refused or noted rather than guessed: co-op tapes (refused
 (kinds 15 and 16: the replay stops there with a divergence saying so; a console command that changes nothing stops it
 too), resumes (a Session record's echoed boundaries are passed over, but the counters a resume resets are not, as the
 old `ResumeReload` did; a tape with a Session may diverge after it), mod state (kind 14 and Boundary key 30 are not
-applied or checked), in-progress tails (replayed to their last record), Checkpoint key 6 (combat leftovers:
-its inner layout is not in the registry yet; a save's own `cairn_player_combat` key is applied, as the old Playback
-did), key 7 (mod state), fight-end checkpoints as seek targets (a seek lands on room entries, point 1, or a recording
+applied or checked), in-progress tails (replayed to their last record), key 7 (mod state), fight-end checkpoints as seek targets (a seek lands on room entries, point 1, or a recording
 start or resume, point 0).
 
 ## Build
@@ -68,7 +66,10 @@ handled, back to the main menu between runs, then the game quits.
 
 The replay runs with fast mode Instant, x25, uncapped frames and `FastSwitches` from before the load to the tape's end.
 Counters: the checkpoint's key 5 (choice IDs only once one was reserved: a run that has reserved none keeps an empty
-list, which is in the state checksum). The seek measure is in `checks\seek-TIME.tsv` (seconds and
+list, which is in the state checksum). Combat leftovers: the checkpoint's key 6 (Cairn Recorder 1.1.0 on: the
+last fight's turn, phase, energy and stars, put back before the room loads), else the save's own `cairn_player_combat`
+key, else `CombatLeftovers` settles them by a search at the first differing checksum out of a fight (older tapes).
+The replay's log says which. The seek measure is in `checks\seek-TIME.tsv` (seconds and
 phases: open, save, set-up, `LoadRun`, ready). With sts2-envs: `sts2env.ps1 check NAME -PlaybackArgs
 '--cairn-check-seek=19'`. The seek's time runs from opening the tape to the room ready for its first decision; the first seek of a launch
 starts after a 6 s settle at the main menu (`--cairn-check-settle=SECONDS`), so the game's own start-up loads are not

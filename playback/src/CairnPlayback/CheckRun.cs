@@ -172,7 +172,10 @@ internal static class CheckRun
     private static Func<PlaybackTape, Checkpoint, ReplayController> MakeReplay(string copy) => (tape, cp) =>
     {
         var records = tape.Tape.Records.Where(x => !x.Superseded).Select(Core.TapeRecord.From).ToList();
-        return new ReplayController(copy, tape, ReplayScript.Build(records).StartingAfter((int)cp.Record));
+        return new ReplayController(copy, tape, ReplayScript.Build(records).StartingAfter((int)cp.Record))
+        {
+            LeftoversFromCheckpoint = cp.Leftovers.Count > 0,
+        };
     };
 
     /// <summary>A replay's check line: <c>clean</c>, <c>N-divergences</c> or <c>stuck</c>, steps done/total (the whole
@@ -184,7 +187,8 @@ internal static class CheckRun
         var checks = c.Checksums;
         string summary = $"from floor {seek.Floor} (checkpoint #{seek.Record}): {c.CurrentDecision - c.Script.DecisionsBefore} of {c.Script.DecisionCount - c.Script.DecisionsBefore} decisions replayed"
             + (checks != null ? $", {checks.Compared} of {checks.Expected} recorded checksums compared ({checks.Differing} differ)" : "")
-            + (checks?.Settled is { } settled ? $"; the last fight's leftovers settled from the first checksum ({settled})" : "");
+            + (checks?.Settled is { } settled ? $"; the last fight's leftovers settled from the first checksum ({settled})"
+                : c.LeftoversFromCheckpoint ? "; the last fight's leftovers from the checkpoint (key 6)" : "");
         string detail = c.Divergences.Count > 0 ? c.Divergences[0].ToString() + "; " + summary
             : c.Finished ? summary : (seek.Result != "clean" ? seek.Detail : c.Status) + "; " + summary;
         double seconds = seek.Seconds + c.ElapsedSeconds;

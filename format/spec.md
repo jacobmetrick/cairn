@@ -228,6 +228,12 @@ A Checkpoint holds a save of the run the game can load as is (design 5.4): full 
   ID]}}`, read at the save point. With ChoiceReserved (21), RewardSetBegun (22) and the action and hook IDs on records,
   every counter between checkpoints is "one past the highest seen". A writer that cannot read a counter leaves key 5
   out and clears capability 4 (registry 6).
+- **Combat leftovers** (key 6): `{net ID: [turn number, turn phase, energy, stars]}`, read at the save point from each
+  player's combat state. The game keeps these from a fight's end until the next fight and its state checksum reads them
+  (the full combat state's player entries), but its save does not hold them: a reader that loads a checkpoint after a
+  fight puts them back on the players, or the first checksum there differs. Players with no combat state (no fight yet)
+  are left out, and key 6 with them when no player has one. The old Playback's saves held the same as
+  `cairn_player_combat` (without the phase).
 - A room-entry Boundary (type 1) carries key 41, the record number of the room's checkpoint.
 - Co-op: each checkpoint is the full multiplayer save (all players), and key 5's map lists every player.
 

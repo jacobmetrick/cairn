@@ -62,6 +62,9 @@ internal sealed class ReplayController
     public string TapePath { get; }
     public PlaybackTape Tape { get; }
     public ReplayScript Script { get; }
+    /// <summary>The seek's checkpoint carried the last fight's leftovers (key 6) and the load put them back, so the first
+    /// checksum is not settled by a search (<see cref="CombatLeftovers"/>).</summary>
+    public bool LeftoversFromCheckpoint { get; init; }
     public ReplayLog Log { get; }
     public int Cursor { get; private set; }
     public string Status { get; private set; } = "Starting";

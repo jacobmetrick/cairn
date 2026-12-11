@@ -155,13 +155,15 @@ internal static class Records
 
     /// <summary>
     /// Checkpoint (registry 3.9): the game's save as JSON (encoding 0), its schema version, counters (key 5, absent when
-    /// they could not be read) and mod state (key 7, mod ID → CBOR bytes of that mod's entries).
+    /// they could not be read), combat leftovers (key 6, absent when no player has a combat state) and mod state (key 7,
+    /// mod ID → CBOR bytes of that mod's entries).
     /// </summary>
     public static CborValue MakeCheckpoint(int point, int floor, byte[] saveJson, int schemaVersion, Counters? counters,
-        IReadOnlyDictionary<string, byte[]>? modState)
+        IReadOnlyDictionary<string, byte[]>? modState, IReadOnlyList<CombatLeftovers>? leftovers = null)
     {
         var m = Start(Checkpoint).Set(1, point).Set(2, floor).Set(3, 0).Set(4, saveJson);
         if (counters != null) m.Set(5, counters.ToCbor());
+        if (leftovers is { Count: > 0 }) m.Set(6, CombatLeftovers.ToCbor(leftovers));
         if (modState is { Count: > 0 })
         {
             var mm = CborValue.NewMap();
@@ -201,5 +203,21 @@ internal sealed record Counters(uint NextActionId, uint NextHookId, IReadOnlyLis
         foreach (var p in Players)
             players.Pairs.Add(new(CborValue.UInt(p.NetId), CborValue.Arr(CborValue.UInt(p.NextChoice), CborValue.Int(p.NextRewardSet))));
         return CborValue.NewMap().Set(1, (ulong)NextActionId).Set(2, (ulong)NextHookId).Set(3, players);
+    }
+}
+
+/// <summary>
+/// Checkpoint key 6 (registry 3.9, spec 5.4): one player's combat state as the last fight left it, which the state
+/// checksum reads out of a fight and the save does not hold. Phase is the game's <c>PlayerTurnPhase</c> as a number.
+/// </summary>
+internal sealed record CombatLeftovers(ulong NetId, int TurnNumber, int Phase, int Energy, int Stars)
+{
+    public static CborValue ToCbor(IReadOnlyList<CombatLeftovers> players)
+    {
+        var m = CborValue.NewMap();
+        foreach (var p in players)
+            m.Pairs.Add(new(CborValue.UInt(p.NetId), CborValue.Arr(CborValue.Int(p.TurnNumber), CborValue.Int(p.Phase),
+                CborValue.Int(p.Energy), CborValue.Int(p.Stars))));
+        return m;
     }
 }

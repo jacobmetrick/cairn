@@ -39,6 +39,24 @@ public class RecordsTests
         Assert.Equal(3ul, player.Items[0].U);
         Assert.Equal(2ul, player.Items[1].U);
         Assert.Equal(CborType.Bytes, cp.Get(7).Pairs[0].Value.Type);
+        Assert.Null(cp.Get(6));
+    }
+
+    [Fact]
+    public void Checkpoint_holds_combat_leftovers_per_player()
+    {
+        var cp = Records.MakeCheckpoint(Records.PointRoom, 30, Encoding.UTF8.GetBytes("{}"), 8, null, null,
+            new[] { new CombatLeftovers(1, 7, 5, 0, 3), new CombatLeftovers(2, 4, 3, -1, 0) });
+        var k6 = cp.Get(6);
+        Assert.True(k6.IsMap);
+        var p1 = k6.Get(1).Items;
+        Assert.Equal(new ulong[] { 7, 5, 0, 3 }, p1.Select(x => x.U).ToArray());
+        var p2 = k6.Get(2).Items;
+        Assert.Equal(CborType.NInt, p2[2].Type);
+        var keys = cp.Pairs.Select(p => p.Key.U).ToList();
+        Assert.True(keys.IndexOf(5) < 0 && keys.IndexOf(6) < keys.IndexOf(8));
+        Assert.Null(Records.MakeCheckpoint(Records.PointRoom, 1, Encoding.UTF8.GetBytes("{}"), 8, null, null,
+            Array.Empty<CombatLeftovers>()).Get(6));
     }
 
     [Fact]

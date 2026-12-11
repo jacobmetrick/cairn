@@ -127,13 +127,14 @@ checkpoint = {
   3 => uint,                          ; save encoding
   4 => bstr,                          ; save
   ? 5 => counters,
-  ? 6 => { * any => any },
+  ? 6 => { * net-id => combat-leftovers },
   ? 7 => { * tstr => bstr },
   ? 8 => uint,                        ; save schema version
   common, unknown
 }
 
 counters = { 1 => uint, 2 => uint, 3 => { * net-id => [uint, uint] }, unknown }
+combat-leftovers = [turn: uint, phase: uint, energy: int, stars: uint]   ; phase: 0..5 in v0.114.0 (registry 3.9)
 
 choice-reserved = { 0 => 21, 1 => net-id, 2 => uint, ? 3 => uint, ? 4 => uint, common, unknown }
 reward-set-begun = { 0 => 22, 1 => net-id, 2 => uint, common, unknown }

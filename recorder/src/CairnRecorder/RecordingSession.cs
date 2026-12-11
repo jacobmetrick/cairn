@@ -382,7 +382,7 @@ internal sealed partial class RecordingSession
         if (point is Records.PointRoom) _sink.Cut();
         var counters = ReadCounters();
         var modState = ModStateAt(point, json);
-        long n = Emit(Records.MakeCheckpoint(point, _state.TotalFloor, json, SchemaVersion(), counters, modState));
+        long n = Emit(Records.MakeCheckpoint(point, _state.TotalFloor, json, SchemaVersion(), counters, modState, ReadLeftovers()));
         foreach (var r in _afterCheckpoint) Emit(r);
         _afterCheckpoint.Clear();
         if (point is Records.PointStart or Records.PointRoom) _roomCheckpoint = n;
@@ -392,6 +392,28 @@ internal sealed partial class RecordingSession
     {
         try { return SaveManager.Instance.GetLatestSchemaVersion<SerializableRun>(); }
         catch { return 0; }
+    }
+
+    /// <summary>
+    /// Checkpoint key 6 (spec 5.4): each player's combat state as the last fight left it (turn number, phase, energy,
+    /// stars), which the game keeps until the next fight and its state checksum reads, but its save does not hold. A
+    /// player with no combat state yet is left out; null (key 6 absent) when none has one or it cannot be read.
+    /// </summary>
+    private List<CombatLeftovers>? ReadLeftovers()
+    {
+        try
+        {
+            var list = new List<CombatLeftovers>();
+            foreach (var p in _state.Players)
+                if (p.PlayerCombatState is { } pcs)
+                    list.Add(new CombatLeftovers(p.NetId, pcs.TurnNumber, (int)pcs.Phase, pcs.Energy, pcs.Stars));
+            return list.Count > 0 ? list : null;
+        }
+        catch (Exception ex)
+        {
+            ModEntry.LogError($"Could not read the players' combat state (checkpoint key 6 left out): {ex.Message}");
+            return null;
+        }
     }
 
     /// <summary>Checkpoint key 5 (design 5.3), from the game's public counters. Null (and the key left out) if unreadable.</summary>

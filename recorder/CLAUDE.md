@@ -30,7 +30,9 @@ Recorder", as the old one (design section 0). Game v0.114.0. It writes `.cairn` 
 - **Every save the game makes** (`SaveManager.SaveRun` prefix, called whether or not the run saves, so replays get
   them too): point 1 at a map move (a body-chunk cut first), 2 at a fight's end, 3 when an event room ends. The save
   is `ToSave(preFinishedRoom)` as JSON, with counters (public `NextActionId`, `NextHookId`, `ChoiceIds`,
-  `GetNextRewardIds()`), mod state (key 7) and the save schema version. The room-entry Boundary's key 41 names it.
+  `GetNextRewardIds()`), combat leftovers (key 6: each player's turn number, phase, energy and stars from the last
+  fight, which the state checksum reads and the save lacks; absent before the first fight), mod state (key 7) and the
+  save schema version. The room-entry Boundary's key 41 names it.
 - **Resume** (a save loaded: `RunState.FromSerializable` prefix): the loaded save's hash (JSON without `save_time`,
   `num_reloads`) against the in-progress tapes of the same run key: continue, rollback or gap in that tape (a new
   segment, Session record, point-0 Checkpoint of the loaded save), else a new tape that starts mid-run (header 143).

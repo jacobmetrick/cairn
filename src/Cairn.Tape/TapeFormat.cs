@@ -100,7 +100,7 @@ namespace Cairn.Tape
     {
         public const ulong Kind = 0;
         public const ulong BoundaryType = 2, BoundaryFloor = 5, BoundaryAct = 6, BoundaryRoom = 7, BoundaryCheckpoint = 41;
-        public const ulong CheckpointPoint = 1, CheckpointFloor = 2;
+        public const ulong CheckpointPoint = 1, CheckpointFloor = 2, CheckpointCounters = 5, CheckpointLeftovers = 6;
         public const ulong SessionConsole = 32, SessionResume = 42, SessionFrom = 43;
         public const ulong ConsoleNetworked = 6, ConsoleDebugOnly = 7;
         public const ulong HeaderMultiplayer = 10, HeaderConsole = 133;

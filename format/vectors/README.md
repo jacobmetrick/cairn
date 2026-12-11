@@ -14,7 +14,7 @@ closed file, built otherwise) and whether the built index matches it.
 
 | Vector | What it checks |
 |---|---|
-| minimal-closed | A whole short run: three body chunks, index, trailer; every new record kind and key 40, 41, Checksum bytes |
+| minimal-closed | A whole short run: three body chunks, index, trailer; every new record kind and key 40, 41, Checksum bytes, Checkpoint key 6 |
 | in-progress-tail | No trailer; the last room's records only in the tail sidecar |
 | torn-tail | The tail's last record cut short: only it is lost |
 | stale-tail | A crash between a body append and emptying the tail: stale tail records dropped |

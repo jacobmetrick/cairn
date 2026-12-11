@@ -74,9 +74,13 @@ internal sealed class ChecksumCheck
         var (step, record) = _expected[match];
         _next = match + 1;
         Compared++;
+        if (Compared == 1 && _replay.LeftoversFromCheckpoint)
+            _replay.Log.Line($"#{record.Index}: the first checksum after the load {(data.checksum == record.Value ? "matches" : "differs")} with the last fight's leftovers from the checkpoint (key 6).");
         if (data.checksum == record.Value) return;
-        // The first checksum after the load, out of a fight: the last fight's leftovers settle it (CombatLeftovers).
-        if (Compared == 1 && _replay.Script.StartRecord != null && RunManager.Instance.DebugOnlyGetState() is { } run)
+        // The first checksum after the load, out of a fight, from a checkpoint without key 6 (an older recorder): the
+        // last fight's leftovers settle it (CombatLeftovers).
+        if (Compared == 1 && !_replay.LeftoversFromCheckpoint && _replay.Script.StartRecord != null
+            && RunManager.Instance.DebugOnlyGetState() is { } run)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             if (CombatLeftovers.Find(full, record.Value) is { } leftovers)
