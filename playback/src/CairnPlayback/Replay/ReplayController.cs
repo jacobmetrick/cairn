@@ -23,7 +23,7 @@ namespace CairnPlayback;
 /// Ported from cairn-old-spgn <c>ReplayController</c> (c32aeabb), for the unattended check: it runs at full speed to
 /// the end of the tape and stops at the first step it cannot perform. Left out, for later steps of design 11.3: the
 /// overlay, pausing and stepping, take over, step back and its copies, viewing a co-op run as another seat than the
-/// tape's (each seat's own tape is that seat's view), mod state and mod screens, the console,
+/// tape's (each seat's own tape is that seat's view), mod state and mod screens,
 /// attention, and resumes (Session records: the boundaries the game echoes are passed over, but the counters a resume
 /// resets are not; <c>ResumeReload</c> is not ported). What SPGN needed and a <c>.cairn</c> tape does not: the run plan,
 /// the run-history and counter inference, choice-ID settling, cancelled-ID skipping and the engine's combat loads (a

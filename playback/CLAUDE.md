@@ -3,8 +3,8 @@
 The new Playback (design `../docs/design/next-format.md` 11.1 and 11.3 step 3). Mod ID `CairnPlayback`, as the old one
 (one env never holds both). **Built so far (design 11.3 step 3): open a tape, its index, seek to any room by loading its
 checkpoint save, and replay the meaning-level records after it with checks (state checksums, boundary state), co-op
-seats included (0.4.0).** Next: raw inputs, step back, mods, console, the overlay and tape browser (design 11.3 steps
-4–5). There is no menu entry yet: the unattended check is the only way in.
+seats included (0.4.0), console commands too (0.5.0).** Next: raw inputs, step back, mods, the overlay and tape browser
+(design 11.3 steps 4–5). There is no menu entry yet: the unattended check is the only way in.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -16,7 +16,11 @@ seats included (0.4.0).** Next: raw inputs, step back, mods, console, the overla
   seek), `NetIdTable` (header key 110), `DeckCrc`, `CardRewardPlan`. Ported from cairn-old-spgn `playback/src/Spgn`.
 - `src/CairnPlayback/Replay/`: the replay (design 11.1 "ported"), from cairn-old-spgn `playback/src/CairnPlayback`
   (c32aeabb): `ReplayController` (the old step loop, trimmed to the unattended check: no overlay, pause, take over, step
-  back, watching as another seat, mod state or screens, console, attention), `ChecksumCheck`, `StateCheck`, `UiDriver`, `ScreenAnswer`,
+  back, watching as another seat, mod state or screens, attention), `ConsoleReplay` and `TurnStartConsole` (kinds 15
+  and 17: a run-changing command without a co-op action is issued through `DevConsole.ProcessNetCommand` once the
+  action executor is idle, with the recorded encounter seed; a refusal goes on when the tape's kind 17 says it was
+  refused then too; a command typed during a fight's first turn start runs inside it; other commands are logged and
+  skipped), `ChecksumCheck`, `StateCheck`, `UiDriver`, `ScreenAnswer`,
   `ReplayChoices`, `TapeDecoding` (actions, choices and teammates' messages), `CoopReplay` (co-op, below),
   `ActEntry`, `CombatEndOrder`, `FastSwitches` (the old check's speed switches:
   non-interactive mode, no hit stop, no combat replay files or preload), `GameCalls` (the old `GameBuild` calls, v0.114
@@ -49,9 +53,8 @@ choice that comes before its reservation), else the latest reserved one. Boundar
 labelled "player N" by slot (never a net ID: Steam IDs). Not ported: watching a tape as another seat (`CoopView`): each
 seat's own tape is that seat's view. Results: `docs/NEW-WORLD-GAPS.md`.
 
-Not handled yet, each refused or noted rather than guessed: console commands and mod-screen picks
-(kinds 15 and 16: the replay stops there with a divergence saying so; a console command that changes nothing stops it
-too), resumes (a Session record's echoed boundaries are passed over, but the counters a resume resets are not, as the
+Not handled yet, each refused or noted rather than guessed: mod-screen picks
+(kind 16: the replay stops there with a divergence saying so), resumes (a Session record's echoed boundaries are passed over, but the counters a resume resets are not, as the
 old `ResumeReload` did; a tape with a Session may diverge after it), mod state (kind 14 and Boundary key 30 are not
 applied or checked), in-progress tails (replayed to their last record), key 7 (mod state), fight-end checkpoints as seek targets (a seek lands on room entries, point 1, or a recording
 start or resume, point 0).
