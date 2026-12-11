@@ -129,8 +129,17 @@ tot = [0, 0, 0, 0, 0]
 tot_new = 0
 
 
+def total_steps(result):
+    """The total of "clean 845/845" (the first seat's, for a co-op "a; b"); None when there is none."""
+    x = result.split('; ')[0].split(' ')
+    return x[1].split('/')[1] if len(x) > 1 and '/' in x[1] else None
+
+
 def new_clean(v):
-    n = sum(1 for t in v if new_replay.get(t['sha256'], '').split(' ')[0] in ('clean', 'taken-over'))
+    # Clean, and as long as the old Playback's replay of the old tape: a re-record that lost steps (a pick it does not
+    # record yet) replays "clean" over fewer steps.
+    n = sum(1 for t in v if new_replay.get(t['sha256'], '').split(' ')[0] in ('clean', 'taken-over')
+            and total_steps(new_replay[t['sha256']]) == total_steps(t['old_replay']))
     return f'{n}' if new_replay else '—'
 
 
@@ -325,12 +334,13 @@ print('ok')
 # --- the new world's gaps (NEW-WORLD-GAPS.md): every route-A tape not replayed clean by the new Playback, its first
 # divergence and its cause, causes ranked by the tapes they block first. From new-rerecord.tsv and new-replay.tsv.
 GAP_NAMES = {
-    're-record': 'Re-record: the dual run made no clean `.cairn` (old Playback or new Recorder)',
+    're-record': 'Re-record: the dual run made no whole `.cairn` (old Playback or new Recorder)',
     'co-op': 'Co-op: replaying (and seeking) a co-op seat',
     'console': 'Console commands (design 11.3 step 5)',
     'mod-screen': "Mod-screen picks: a choice on a mod's own screen (11.3 step 5)",
     'resume': 'Resumes: Session records, counters a resume resets, `ResumeReload`',
     'mod state': 'Mod state (kind 14, Boundary key 30) and modded runs',
+    'seek': 'Seek: clean from the start, not from a checkpoint (counters or state the checkpoint does not restore)',
     'other': 'Other (read the divergence)',
 }
 
@@ -351,18 +361,21 @@ def features(t):
     return f
 
 
-def cause(text, f):
+def cause(text, f, seek_only=False):
+    """The first divergence's cause: what the Playback says it stopped on, else the tape's first unported feature (in
+    this order: a console command the Recorder does not record yet changes the game wherever it was typed; a resume's
+    counters; mod state), else a seek-only difference, else other."""
     x = text.lower()
     if 'console command' in x:
         return 'console'
     if 'mod screen' in x:
         return 'mod-screen'
-    if 'co-op' in x or 'players' in x and 'co-op' in f:
+    if 'co-op' in x:
         return 'co-op'
-    for c in ('co-op', 'resume', 'mod state'):  # an unlabelled divergence on a tape with one of these: its likeliest cause
+    for c in ('co-op', 'console', 'mod-screen', 'resume', 'mod state'):
         if c in f:
             return c
-    return 'other'
+    return 'seek' if seek_only else 'other'
 
 
 rerec = data('new-rerecord.tsv')
@@ -382,10 +395,16 @@ if rerec is not None:
             gaps.append((r, t, f, 'other', 'not replayed by the new Playback', '—'))
             continue
         res = [n['result']] + [n[c] for c in n if c.startswith('from_')]
+        old_n, new_n = total_steps(t.get('old_replay', '')), total_steps(n['result'])
+        if all(x.split(' ')[0] in ('clean', 'taken-over', '—') for x in res) and old_n and new_n and old_n != new_n:
+            c = 'mod-screen' if 'mod-screen' in f else 're-record'
+            gaps.append((r, t, f, c, f'the .cairn has {new_n} steps, the old tape {old_n}: the Recorder left some out', n['result']))
+            continue
         if all(x.split(' ')[0] in ('clean', 'taken-over', '—') for x in res):
             continue
         div = n.get('divergence', '') or n['result']
-        gaps.append((r, t, f, cause(div, f), div, n['result']))
+        seek_only = n['result'].split(' ')[0] in ('clean', 'taken-over')
+        gaps.append((r, t, f, cause(div, f, seek_only), div, n['result']))
     order = list(GAP_NAMES)
     by = collections.defaultdict(list)
     for g in gaps:

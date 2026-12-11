@@ -51,7 +51,9 @@ command when a replay is not clean.
 `new-replay.tsv` also has a `divergence` column (the first divergence from the start, or of the first seek not clean),
 and when `-NewTapes` holds a `rerecord-map.tsv` the parser maps each `.cairn` by it instead of by seed (several
 route-A tapes share a seed). `-KeepGoing` regenerates the tables even when a replay is not clean (the command still
-exits 1).
+exits 1). With the map's `workshop` column, the tapes of each Workshop mod set replay in an env of their own
+(`cn-mm-replay-w1..`, the kept mods installed by `run-new-replay.ps1 -Workshop`), the rest in `cn-mm-replay`; a tape
+refused before any replay (co-op today) is read from the check file.
 
 ### The route-A re-record, in one command
 

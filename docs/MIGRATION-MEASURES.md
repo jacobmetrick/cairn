@@ -89,7 +89,15 @@ run (a tape is repacked at its env's next launch, so the last of each env may be
 `docs/measures/new-rerecord.tsv`. Co-op rows are the recorded seat's tape only.
 
 <!-- generated: NEW_SIZE_TABLE -->
-No re-records yet (`docs/measures/new-rerecord.tsv`).
+| Tapes | Count | Total | Median | Largest | Median per floor | Median against the old lean `.spgn` |
+|---|---:|---:|---:|---:|---:|---:|
+| All re-recorded | 69 | 2.6 MB | 32.4 KB | 158.1 KB | 3.05 KB | 31% |
+| 48-floor runs | 14 | 0.8 MB | 60.6 KB | 73.3 KB | 1.26 KB | 37% |
+| Solo, no mods | 37 | 1.5 MB | 35.1 KB | 73.3 KB | 1.71 KB | 34% |
+| Co-op (one seat) | 22 | 0.7 MB | 30.5 KB | 36.5 KB | 3.40 KB | 15% |
+| Modded | 10 | 0.4 MB | 31.2 KB | 158.1 KB | 4.65 KB | 5% |
+
+69 of 69 route-A tapes re-recorded.
 <!-- /generated: NEW_SIZE_TABLE -->
 
 ### Old tapes over the whole inventory
@@ -172,10 +180,10 @@ Per-tape results are the `old_replay` column of `scenario-inventory.tsv`.
 <!-- generated: COVERAGE_TABLE -->
 | Build | Scenarios | Old: replayed clean | Old: not clean | Steps in the clean replays | Checksums in the clean replays | New: replayed clean |
 |---|---:|---:|---:|---:|---:|---:|
-| v0.114.0 | 79 | 69 | 10 | 19,603 | 20,883 | 4 |
+| v0.114.0 | 79 | 69 | 10 | 19,603 | 20,883 | 18 |
 | v0.113.1 | 33 | 32 | 1 | 16,882 | 21,836 | 0 |
 | v0.111.0 | 71 | 57 | 14 | 43,220 | 52,526 | 0 |
-| **All** | **183** | **158** | **25** | **79,705** | **95,245** | **4** |
+| **All** | **183** | **158** | **25** | **79,705** | **95,245** | **18** |
 <!-- /generated: COVERAGE_TABLE -->
 
 - Each tape on its own game build (v0.111.0 and v0.113.1 tapes on those builds, with the Playback built for them).
@@ -189,13 +197,12 @@ Per-tape results are the `old_replay` column of `scenario-inventory.tsv`.
 - The 25 not clean, with why, are in SCENARIO-INVENTORY.md: co-op tapes from other recorders or without per-player
   states (refused), tapes that start mid-run without their run's start, modded modifiers whose mod is gone, an ARAM:
   Mayhem screen the early tapes did not record, and five divergences.
-- New (2026-12-11, Cairn Playback 0.2.0, `measures.ps1 -Measure newreplay`, env `cn-mm-replay`, v0.114.0 headless):
-  the four route-A re-records the new Recorder has made so far (`docs/measures/new-replay.tsv`). Each replays clean
-  from the start with the same steps and checksums as the old Playback's replay of its source tape (0VSKKWZQY9D2
-  701/701 and 862 checksums, 7X40QM2N7HKV 657/657 and 821, N5WQALPVD6BR 630/630 and 666, 5GA605Z88E8V 9/9 and 35), and
-  from seeks at floors 19, 30 and 46 (5GA605Z88E8V ends on floor 2). Two of those seeks land in a room right after a
-  fight, whose leftovers (turn number, energy, stars) no save holds: the first checksum there settles them until the
-  Recorder writes Checkpoint key 6 (`playback/CLAUDE.md`). The other 65 v0.114.0 scenarios wait for their re-record.
+- New (2026-12-11, Cairn Recorder 1.1.0 and Playback 0.3.0, cairn 84fd3db): all 69 route-A tapes re-recorded by
+  dual run and replayed by `tools/migration-measures/rerecord-route-a.ps1` (`docs/measures/new-replay.tsv`): 18 replay
+  clean from the start with as many steps as the old Playback's replay of their source tape (a tape that lost steps,
+  such as an unrecorded mod-screen pick, is not counted). The rest, with their first divergence and cause and the gaps
+  ranked, are in `docs/NEW-WORLD-GAPS.md`: co-op (22, refused), resumes (14), console commands (11), mod-screen picks
+  (2), one dual run that diverged, one seek, one daily run.
 - Of the 158, the 69 on v0.114.0 are what the new world must replay clean first; the 89 on older builds wait on the
   decision in SCENARIO-INVENTORY.md (route C).
 

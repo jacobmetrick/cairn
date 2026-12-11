@@ -1,5 +1,70 @@
-sha256	result	tape	checksums	from_19	from_30	from_46
-885ba71681abb63a	clean 701/701	0VSKKWZQY9D2_CHARACTER_FOOL_1_1796994193	862/862	clean 701/701	clean 701/701	clean 701/701
-386081b26b92201e	clean 9/9	5GA605Z88E8V_CHARACTER_SILENT_1_1796994239	35/35	—	—	—
-446b1796842c060d	clean 657/657	7X40QM2N7HKV_CHARACTER_REGENT_1_1796994242	821/821	clean 657/657	clean 657/657	clean 657/657
-dea32f4534fed803	clean 630/630	N5WQALPVD6BR_CHARACTER_DEFECT_1_1796994276	666/666	clean 630/630	clean 630/630	clean 630/630
+sha256	result	tape	checksums	from_19	from_30	from_46	divergence
+4b09fb8adf6e1e02	refused -	0HMKWXD21573_CHARACTER_SILENT_1_1797000806	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+a1b447f425d77d26	refused -	0HMKWXD21573_CHARACTER_SILENT_1_1797000818	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+73e7ee1009966923	refused -	0HMKWXD21573_CHARACTER_SILENT_1_1797000865	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+8b6655cd02b16562	refused -	0HMKWXD21573_CHARACTER_SILENT_1_1797000890	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+58f987a1d02ecc28	1-divergences 845/845	0QMW9DE588F4_CHARACTER_IRONCLAD_1_1797000338	1090/1092	1-divergences 845/845	1-divergences 845/845	1-divergences 845/845	record #2404 (step 752) state checksum: after After player turn start the game's state differs from the recording (checksum 2022434648, recorded 2248018632, record #2404); later differences are counted in the log
+885ba71681abb63a	clean 701/701	0VSKKWZQY9D2_CHARACTER_FOOL_1_1797000392	862/862	clean 701/701	clean 701/701	clean 701/701	
+43faaf4422dff3bf	clean 76/76	17LQB799MZ2F_CHARACTER_WATCHER_1_1797000971	98/98	—	—	—	
+4998c22b5f043c3b	1-divergences 1/98	188_CHARACTER_REGENT_1_1797000639	2/48	clean 98/98	—	—	record #17 (step 1) CombatEnd floor 2 CombatRoom: the game did not reach this point
+78fbbc61e12caf82	1-divergences 1/13	188_CHARACTER_REGENT_1_1797000752	2/4	—	—	—	record #17 (step 1) CombatEnd floor 2 CombatRoom: the game did not reach this point
+6d66b26b7998236f	7-divergences 18/117	25_11_2026_1P_CHARACTER_DEFECT_2_1797000338	22/174	—	—	—	record #10 (step 3) state checksum: after Exiting event room EVENT.NEOW the game's state differs from the recording (checksum 2434908392, recorded 206956805, record #10); later differences are counted in the log
+7fb3481e658d58d4	clean 717/717	29DK4U7SKR7L_CHARACTER_FOOL_1_1797000339	852/852	clean 717/717	clean 717/717	clean 717/717	
+de0774f13ff01987	1-divergences 667/667	29NTCMDF6R1Q_CHARACTER_FOOL_1_1797000389	773/773	1-divergences 667/667	clean 667/667	clean 667/667	record #872 (step 280) state checksum: after Exiting rest site room the game's state differs from the recording (checksum 2059322783, recorded 3003373707, record #872); later differences are counted in the log
+accfa10810dbe1cd	clean 651/651	2Q8ER2S6B9XM_CHARACTER_FOOL_1_1797000446	822/822	clean 651/651	clean 651/651	1-divergences 651/651	from floor 46: record #1927 (step 593) RoomEnter floor 46 CombatRoom: run RNG CombatCardGeneration counter 3, recorded 2
+3af89707f2bb2597	1-divergences 1/69	366_CHARACTER_FOOL_1_1797000767	2/29	clean 69/69	—	—	record #17 (step 1) CombatEnd floor 2 CombatRoom: the game did not reach this point
+9a8034e8814db929	clean 392/392	380_CHARACTER_SILENT_1_1797000788	492/492	clean 392/392	—	—	
+d79d5785e415f361	1-divergences 68/68	4B4ZBNTFM1FB_CHARACTER_NECROBINDER_1_1797001172	110/110	—	—	—	record #189 (step 49) state checksum: after After player turn start the game's state differs from the recording (checksum 1825498929, recorded 477674838, record #189); later differences are counted in the log
+1e491c790b58ae43	refused -	4G3Q4R4AM4TA_CHARACTER_IRONCLAD_1_1797000660	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+386081b26b92201e	clean 9/9	5GA605Z88E8V_CHARACTER_SILENT_1_1797000619	35/35	—	—	—	
+5bf5eb2bd7d7f34c	refused -	743C77T9VBXN_CHARACTER_IRONCLAD_1_1797000828	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+6bdc78eb55d8dedc	refused -	743C77T9VBXN_CHARACTER_IRONCLAD_1_1797000840	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+b1cabe968934db24	refused -	743C77T9VBXN_CHARACTER_IRONCLAD_1_1797000890	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+244253b9bd099e10	refused -	743C77T9VBXN_CHARACTER_IRONCLAD_1_1797000917	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+7fe5ed7bb39c0923	1-divergences 873/873	753HAH1CM4TA_CHARACTER_REGENT_1_1797000442	1130/1148	1-divergences 873/873	clean 873/873	—	record #1804 (step 546) state checksum: after After player turn start the game's state differs from the recording (checksum 1127525119, recorded 3735284589, record #1804); later differences are counted in the log
+446b1796842c060d	clean 657/657	7X40QM2N7HKV_CHARACTER_REGENT_1_1797000359	821/821	clean 657/657	clean 657/657	clean 657/657	
+a264caa2b7df0ca9	clean 21/21	9CA8VNJCMAEZ_CHARACTER_FOOL_1_1797000996	29/29	—	—	—	
+b3219e55c915ff48	clean 3/3	9G3VEMF03ZAB_CHARACTER_IRONCLAD_1_1797000734	2/2	—	—	—	
+291c16d9f72f4515	1-divergences 740/740	9LJM56441HVB_CHARACTER_NECROBINDER_1_1797000412	917/917	1-divergences 740/740	1-divergences 740/740	2-divergences 0/740	record #1549 (step 486) state checksum: after After player turn start the game's state differs from the recording (checksum 286833580, recorded 3437050709, record #1549); later differences are counted in the log
+5878c155ed1580af	1-divergences 17/17	9LJM56441HVB_CHARACTER_NECROBINDER_1_1797000930	15/15	—	—	—	record #64 (step 17) CombatEnd floor 4 CombatRoom: the game did not reach this point
+47c526ad94bc743b	2-divergences 24/43	9LJM56441HVB_CHARACTER_NECROBINDER_1_1797000946	30/65	—	—	—	record #63 (step 18) state checksum: after After player turn phase one end the game's state differs from the recording (checksum 3709506118, recorded 2465586291, record #63); later differences are counted in the log
+154e5a80a1887bbf	1-divergences 83/83	ATG47Z09J41Q_CHARACTER_GUARDIAN_GUARDIAN_1_1797001	127/127	—	—	—	record #293 (step 77) state checksum: after After player turn start the game's state differs from the recording (checksum 3285738213, recorded 3050404950, record #293); later differences are counted in the log
+d526f399ccbdc011	clean 273/273	BHZSEBQ0SHYG_CHARACTER_FOOL_4_1797000466	297/297	clean 273/273	—	—	
+93c01d629b9620f8	clean 2/2	BMK3VTXB1KD8_CHARACTER_NECROBINDER_1_1797001003	0/0	—	—	—	
+12b3812c5c68048f	1-divergences 217/217	CBT4L75XT6UB_CHARACTER_REGENT_1_1797000503	310/310	—	—	—	record #189 (step 51) state checksum: after After player turn start the game's state differs from the recording (checksum 999363770, recorded 284997104, record #189); later differences are counted in the log
+7b891d5157dff714	refused -	D206P7HKQDH4_CHARACTER_NECROBINDER_1_1797001025	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+a13313eae0200479	refused -	D206P7HKQDH4_CHARACTER_NECROBINDER_1_1797001051	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+0f1260ab83f667f8	clean 21/21	D666EULNXUTP_CHARACTER_DEFECT_1_1797001052	29/29	—	—	—	
+08f6bb823ffe88de	clean 844/844	D6GZXMY4FSE9_CHARACTER_REGENT_1_1797000503	977/977	clean 844/844	clean 844/844	clean 844/844	
+f9da77cb1ab77d38	refused -	DWSUAJT21GCM_CHARACTER_DEFECT_1_1797001075	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+ce607168d87cf403	refused -	DWSUAJT21GCM_CHARACTER_DEFECT_1_1797001103	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+5b5ae3bf57fca9b0	1-divergences 1354/1354	ER0ZY92QYFGU_CHARACTER_SILENT_1_1797000504	1391/1425	1-divergences 1354/1354	clean 1354/1354	clean 1354/1354	record #1090 (step 386) state checksum: after After player turn start the game's state differs from the recording (checksum 3218190962, recorded 3520948534, record #1090); later differences are counted in the log
+c4ef02dd61bb2287	clean 588/588	ERFLJ51GL2PP_CHARACTER_FOOL_1_1797000559	711/711	clean 588/588	clean 588/588	clean 588/588	
+c9777c1523c8cb41	1-divergences 75/75	F575183ZBYHX_CHARACTER_REGENT_1_1797001086	112/112	—	—	—	record #148 (step 39) state checksum: after After player turn start the game's state differs from the recording (checksum 4065363235, recorded 762783622, record #148); later differences are counted in the log
+f8787b1d55628b94	1-divergences 861/861	F93W0Y8BBTWQ_CHARACTER_DEFECT_1_1797000582	1033/1033	clean 861/861	clean 861/861	clean 861/861	record #667 (step 216) state checksum: after After player turn start the game's state differs from the recording (checksum 2515306457, recorded 1827541203, record #667); later differences are counted in the log
+55fc0b78aa110ff9	refused -	GF3JAA623YPV_CHARACTER_SILENT_1_1797000701	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+e3e24adb11309aa9	refused -	GF3JAA623YPV_CHARACTER_SILENT_1_1797000720	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+1c55c0186eef5032	refused -	GF3JAA623YPV_CHARACTER_SILENT_1_1797000875	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+241c7b5bde3cb9eb	refused -	GF3JAA623YPV_CHARACTER_SILENT_1_1797000951	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+72666cdd20620b6b	clean 0/0	GG5MCDR9KWVH_CHARACTER_NECROBINDER_1_1797000640	0/0	—	—	—	
+3d9d275dc8cc9310	1-divergences 131/131	H6X4CRBL4B9A_CHARACTER_GUARDIAN_GUARDIAN_1_1797001	165/165	—	—	—	record #326 (step 94) state checksum: after After player turn start the game's state differs from the recording (checksum 4051635870, recorded 1827756950, record #326); later differences are counted in the log
+178fceeb5aacd7fe	1-divergences 25/200	J342LPTVTCR2_CHARACTER_FOOL_4_1797000609	19/259	—	—	—	record #82 (step 25) choice: the tape has a choice (index [3]) but the game is not asking for one
+8a60f2d91b790662	8-divergences 3/350	L865GRZWSP5A_CHARACTER_SILENT_1_1797000635	2/293	1-divergences 204/350	1-divergences 271/350	1-divergences 321/350	record #8 (step 1) state checksum: after Exiting event room EVENT.NEOW the game's state differs from the recording (checksum 3255907127, recorded 1766299799, record #8); later differences are counted in the log
+7aea9e7a490b8eff	8-divergences 3/111	L865GRZWSP5A_CHARACTER_SILENT_1_1797000749	2/139	—	—	—	record #8 (step 1) state checksum: after Exiting event room EVENT.NEOW the game's state differs from the recording (checksum 3255907127, recorded 1766299799, record #8); later differences are counted in the log
+58dffbb051cc478a	8-divergences 3/67	L865GRZWSP5A_CHARACTER_SILENT_1_1797000755	2/86	—	—	—	record #8 (step 1) state checksum: after Exiting event room EVENT.NEOW the game's state differs from the recording (checksum 3255907127, recorded 1766299799, record #8); later differences are counted in the log
+513aade10c96eb95	clean 948/948	LHDBKP9JATAT_CHARACTER_FOOL_1_1797000532	1296/1296	clean 948/948	clean 948/948	clean 948/948	
+0b90e85cde8057c2	1-divergences 189/189	N01X283TK851_CHARACTER_FOOL_1_1797000767	285/285	—	—	—	record #588 (step 162) state checksum: after After player turn start the game's state differs from the recording (checksum 3278143630, recorded 992924026, record #588); later differences are counted in the log
+473a158957865748	clean 31/31	N01X283TK851_CHARACTER_FOOL_1_1797000790	41/41	—	—	—	
+dea32f4534fed803	clean 630/630	N5WQALPVD6BR_CHARACTER_DEFECT_1_1797000654	666/666	clean 630/630	clean 630/630	clean 630/630	
+7ce696a9ff971de4	1-divergences 109/156	TP82NXS6L4Y2_CHARACTER_DEFECT_3_1797000821	169/185	clean 156/156	—	—	record #407 (step 109) CombatEnd floor 8 CombatRoom: the game did not reach this point
+fb297ceff7be0e45	12-divergences 38/50	U06H12P1TCXE_CHARACTER_FOOL_1_1797000912	54/79	—	—	—	record #11 (step 3) state checksum: after Exiting event room EVENT.NEOW the game's state differs from the recording (checksum 2181483437, recorded 2236070431, record #11); later differences are counted in the log
+69dd4166246852c5	clean 659/659	U8212Q653QEF_CHARACTER_NECROBINDER_1_1797000703	845/845	clean 659/659	clean 659/659	clean 659/659	
+5faf7fb3dd161239	refused -	UKZK8EKNGQ67_CHARACTER_IRONCLAD_4_1797000771	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+85eaff355b5c2f63	refused -	UKZK8EKNGQ67_CHARACTER_IRONCLAD_4_1797000845	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+c68e73e554c73ece	refused -	UKZK8EKNGQ67_CHARACTER_IRONCLAD_4_1797000927	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+2add1103e62f7f75	refused -	UKZK8EKNGQ67_CHARACTER_IRONCLAD_4_1797000983	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet
+dbadf8fdca241b58	1-divergences 103/103	VA5WX19WNGX0_CHARACTER_IRONCLAD_1_1797000599	156/156	—	—	—	record #307 (step 80) state checksum: after After player turn start the game's state differs from the recording (checksum 1658222241, recorded 3631218237, record #307); later differences are counted in the log
+15101b5e0e202917	1-divergences 71/71	VA5WX19WNGX0_CHARACTER_IRONCLAD_1_1797001026	105/105	—	—	—	record #266 (step 71) RunEnd floor 6 CombatRoom: the run did not end
+c2909848e04cca99	1-divergences 3/200	VW1VLVVB5EQU_CHARACTER_NECROBINDER_1_1797001020	0/260	—	—	—	record #11 (step 3) mod screen: HextechRuneSelectionScreen is waiting for a choice the tape does not have (_completionSource); the replay stops here rather than close it
+a2a3e71f58014873	clean 18/18	X8B4MJULDAGS_CHARACTER_WATCHER_WATCHER_1_179700105	20/20	—	—	—	
+9423e42e228b98ce	refused -	XR89EH8MLT1J_CHARACTER_IRONCLAD_1_1797000682	0/-	—	—	—	a co-op tape: seeking co-op tapes is not built yet

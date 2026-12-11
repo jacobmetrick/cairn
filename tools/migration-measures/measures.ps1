@@ -75,10 +75,34 @@ if ('newseek' -in $Measure) {
 }
 if ('newreplay' -in $Measure) {
     # The new Playback's replays, from the start and from seeks at floors 19, 30 and 46 (run-new-replay.ps1).
-    & (Join-Path $here 'run-new-replay.ps1') -Mods $NewMods -Tapes $NewTapes -Sts2Envs $Sts2Envs -Name "cn-$Prefix-replay"
-    # rerecord-route-a.ps1's map says which old tape each .cairn re-records (several route-A tapes share a seed).
-    $pa = @((Join-Path $here 'parse_new_replay.py'), (Join-Path $envs "cn-$Prefix-replay"), (Join-Path $docs 'scenario-inventory.tsv'), (Join-Path $data 'new-replay.tsv'))
+    # rerecord-route-a.ps1's map says which old tape each .cairn re-records (several route-A tapes share a seed) and
+    # which kept Workshop mods it needs: the tapes of each mod set replay in an env of their own (cn-PREFIX-replay-wN).
     $map = Join-Path $NewTapes 'rerecord-map.tsv'
+    $sets = [ordered]@{ '' = @(Get-ChildItem $NewTapes -Filter *.cairn | ForEach-Object FullName) }
+    if (Test-Path $map) {
+        $rowsM = @(Import-Csv $map -Delimiter "`t" | Where-Object { $_.primary -eq '1' -and $_.tape })
+        if ($rowsM -and ($rowsM[0].PSObject.Properties.Name -contains 'workshop')) {
+            $sets = [ordered]@{}
+            foreach ($r in $rowsM) {
+                $f = Join-Path $NewTapes "$($r.tape).cairn"
+                if (-not (Test-Path $f)) { continue }
+                if (-not $sets.Contains($r.workshop)) { $sets[$r.workshop] = @() }
+                $sets[$r.workshop] += $f
+            }
+        }
+    }
+    $replayEnvs = @(); $i = 0
+    foreach ($ws in $sets.Keys) {
+        $name = if ($ws) { $i++; "cn-$Prefix-replay-w$i" } else { "cn-$Prefix-replay" }
+        $stage = Join-Path ([IO.Path]::GetTempPath()) "cairn-newreplay-$PID-$name"
+        New-Item -ItemType Directory -Force $stage | Out-Null
+        foreach ($f in $sets[$ws]) { Copy-Item $f $stage; if (Test-Path "$f.tail") { Copy-Item "$f.tail" $stage } }
+        Write-Host "$name`: $($sets[$ws].Count) tape(s)$(if ($ws) { ' with ' + $ws })"
+        & (Join-Path $here 'run-new-replay.ps1') -Mods $NewMods -Tapes $stage -Sts2Envs $Sts2Envs -Name $name -Workshop @($ws -split ';')
+        Remove-Item -Recurse -Force $stage
+        $replayEnvs += Join-Path $envs $name
+    }
+    $pa = @((Join-Path $here 'parse_new_replay.py'), ($replayEnvs -join ';'), (Join-Path $docs 'scenario-inventory.tsv'), (Join-Path $data 'new-replay.tsv'))
     if (Test-Path $map) { $pa += @('--map', $map) }
     if ($KeepGoing) {
         & uv run --no-project python -I @pa

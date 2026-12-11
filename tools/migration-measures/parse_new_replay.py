@@ -2,7 +2,7 @@
 write (cairn-playback/checks/replay-*.tsv: tape, from_floor, from_record, result, steps, decisions_replayed,
 checksums_compared, checksums_recorded, checksums_differing, seconds, first_divergence), from run-new-replay.ps1.
 
-Usage: python -I parse_new_replay.py ENV_DIR INVENTORY_TSV [OUT_TSV] [--map RERECORD_MAP_TSV]
+Usage: python -I parse_new_replay.py ENV_DIR[;ENV_DIR...] INVENTORY_TSV [OUT_TSV] [--map RERECORD_MAP_TSV]
 Each .cairn is a re-record of an old tape (design 12.2 route A). With --map (rerecord-route-a.ps1's rerecord-map.tsv:
 sha256, tape, ...) its scenario is the row the map names; without it, the inventory row of the same seed whose route is
 A (the old .spgn), which fails for seeds shared by several route-A tapes. With OUT_TSV writes docs/measures/new-replay.tsv: sha256 (the inventory's), result (the
@@ -22,18 +22,37 @@ if '--map' in args:
         if m['tape']:
             tape_map[m['tape']] = m['sha256']
     del args[i:i + 2]
-env, inventory = args[0], args[1]
-checks = os.path.join(env, r'host\AppData\Roaming\SlayTheSpire2\cairn-playback\checks')
+envs, inventory = args[0].split(';'), args[1]
 inv = list(csv.DictReader(open(inventory, encoding='utf-8'), delimiter='\t'))
-start, seeks = {}, {}
-for f in sorted(glob.glob(os.path.join(checks, 'replay-*.tsv'))):
+start, seeks, refused = {}, {}, {}
+files = []
+for env in envs:
+    checks = os.path.join(env, r'host\AppData\Roaming\SlayTheSpire2\cairn-playback\checks')
+    files += glob.glob(os.path.join(checks, 'replay-*.tsv')) + glob.glob(os.path.join(checks, 'check-*.txt'))
+for f in sorted(files, key=os.path.basename):  # the names carry the launch time: the last launch of each wins
     with open(f, encoding='utf-8') as fh:
+        if os.path.basename(f).startswith('check-'):
+            # A tape refused before any replay (a co-op tape today) has a check line only: result, steps, seconds,
+            # "NAME.cairn at start", reason.
+            for line in fh:
+                c = line.rstrip('\n').split('\t')
+                if len(c) >= 5 and c[0] == 'refused' and c[3].endswith(' at start'):
+                    refused[c[3][:-len(' at start')].removesuffix('.cairn')] = c[4]
+            continue
         for r in csv.DictReader(fh, delimiter='\t'):
             seed = r['tape'] if tape_map else r['tape'].split('_')[0]
             if r['from_record'] and int(r['from_floor']) <= 1:
                 start[seed] = r
             else:
                 seeks.setdefault(seed, {})[r['from_floor']] = r
+for tape, why in refused.items():
+    key = tape if tape_map else tape.split('_')[0]
+    if key not in start:
+        start[key] = {'tape': tape, 'result': 'refused', 'steps': '-', 'first_divergence': why,
+                      'checksums_compared': '0', 'checksums_recorded': '-'}
+if tape_map:  # replays of tapes the map does not name (earlier runs in the same env) are not this measurement's
+    start = {k: v for k, v in start.items() if k in tape_map}
+    seeks = {k: v for k, v in seeks.items() if k in tape_map}
 floors = sorted({f for s in seeks.values() for f in s}, key=int)
 rows, bad = [], []
 for seed in sorted(set(start) | set(seeks)):

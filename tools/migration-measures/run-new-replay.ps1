@@ -8,7 +8,8 @@ param(
     [Parameter(Mandatory)][string]$Tapes,     # the .cairn tapes to replay (copies in this repository's tapes\)
     [Parameter(Mandatory)][string]$Sts2Envs,
     [string]$Name = 'cn-replay',
-    [string]$Seeks = '19,30,46'
+    [string]$Seeks = '19,30,46',
+    [string[]]$Workshop = @()                 # kept Workshop mods the tapes need (sts2-envs mod-builds\workshop folders)
 )
 $ErrorActionPreference = 'Stop'
 $list = @(Get-ChildItem $Tapes -Filter *.cairn | ForEach-Object FullName)
@@ -20,6 +21,20 @@ try {
     } else {
         & .\sts2env.ps1 mods $Name -CairnMods $Mods
     }
+    foreach ($w in @($Workshop | Where-Object { $_ })) {
+        $src = Join-Path $Sts2Envs "mod-builds\workshop\$w"
+        $id = (Get-ChildItem $src -Filter *.json | Where-Object { $_.BaseName -notlike '*Compatibility*' } | Select-Object -First 1).BaseName
+        robocopy $src (Join-Path "envs\$Name\game\mods" $id) /MIR /NFL /NDL /NP /R:1 /W:1 | Out-Null
+        if ($id -eq 'HextechRunes') {
+            # Its telemetry posts run results unless turned off (sts2-envs mod-builds\workshop\README-workshop.txt).
+            foreach ($seat in 'host', 'joiner') {
+                $d = "envs\$Name\$seat\AppData\Roaming\SlayTheSpire2\HextechRunes"
+                New-Item -ItemType Directory -Force $d | Out-Null
+                Set-Content "$d\telemetry_config.json" '{ "enabled": false, "endpoint": "" }' -Encoding ascii
+            }
+        }
+    }
+    $global:LASTEXITCODE = 0
     $envTapes = Join-Path "envs\$Name" 'tapes'
     Get-ChildItem $envTapes -File | Remove-Item
     foreach ($tape in $list) {

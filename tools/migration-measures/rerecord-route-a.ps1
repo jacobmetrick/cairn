@@ -40,7 +40,7 @@ if (-not $OldMods) { $OldMods = Join-Path $Sts2Envs 'mod-builds\loader-l865-p0.9
 $game = Join-Path $Sts2Envs 'builds\v0.114.0'
 $inv = Join-Path $repo 'docs\scenario-inventory.tsv'
 $mapFile = Join-Path $Out 'rerecord-map.tsv'
-$mapHead = "sha256`tfile`tgroup`ttape`tprimary`tbytes`told_check"
+$mapHead = "sha256`tfile`tgroup`ttape`tprimary`tbytes`told_check`tworkshop"
 
 function Invoke-Py {
     & uv run --no-project python -I @args
@@ -99,8 +99,10 @@ if (-not $SkipRecord) {
         $redone = @($allRows | ForEach-Object { ($_ -split "`t")[0] })
         $keep = @(Get-Content $mapFile -Encoding UTF8 | Select-Object -Skip 1 | Where-Object { $redone -notcontains ($_ -split "`t")[0] })
     }
+    $wsOf = @{}
+    foreach ($g in $groups) { $wsOf[$g.Name] = (@($g.Group[0].workshop | Where-Object { $_ }) -join ';') }
     $final = foreach ($r in $allRows) {
-        $f = $r -split "`t"
+        $f = @($r -split "`t") + @($wsOf[($r -split "`t")[2]])
         if ($f[3]) {
             $src = Get-Item $f[3]
             $dest = if ($f[4] -eq '1') { $Out } else { Join-Path $Out 'extra' }
