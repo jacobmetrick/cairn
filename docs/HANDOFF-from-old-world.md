@@ -91,7 +91,7 @@ keeping is in the places below. "Notes" means a folder under
    baselines for the four measures (design 12.1–12.2), working read-only in cairn-old-spgn and sts2-envs and writing
    its results to `docs/MIGRATION-MEASURES.md` here. They touch different files and need nothing from each other.
 4. **The previous room's copies** (design 11.5) are left out for now.
-5. **Retire the old world's resources** once its migration work is done (added by the user 2026-12-11): tokens,
+5. **Turn off old-world CI now; retire the old world's resources** once its migration work is done (the user, 2026-12-11): tokens,
    secrets, workflows, the old CI lane and worktrees, then archive the repository. See "Retiring the old world's
    resources" below.
 
@@ -101,17 +101,38 @@ The new parent session starts those two sessions; this hand-over is its brief.
 
 The new parent also cleans up what the old world leaves running or holding access, **once the old world's work for
 the migration is done**: the old baselines (design 12.2) are measured and every old scenario is re-recorded with the
-old Playback and the new Recorder. Until then the old lane must keep running, so make the inventory now and retire
-things then. Make the list, show it to the user, and retire each item only on the user's yes. Revoking a token and
-deleting a secret are done by the user on GitHub (Settings pages); the session never handles token values and never
-prints them.
+old Playback and the new Recorder. Make the list now, show it to the user, and retire each item only on the user's
+yes. Revoking a token and deleting a secret are done by the user on GitHub (Settings pages); the session never
+handles token values and never prints them.
+
+### Old-world CI: off now, by hand when needed (the user, 2026-12-11)
+
+The user doesn't want old-world CI to run without a good reason, so turn the automatic runs off **first thing**, not
+at the end. As of the swap, these still run on their own:
+
+- **The solomon nightly, every day.** sts2-envs `solomon.yml` has a cron (09:30 UTC), and solomon's
+  `cairn-nightly.timer` starts it again at 09:45 UTC. The gate skips a nightly only when that tip passed a full run
+  *in the last 20 hours*. cairn-old-spgn's main no longer moves, so this means a full regression of the same frozen
+  commit every day: replays, simulator and sweeps, hours of the runner. Turn it off. Remove the `schedule:` block
+  from `solomon.yml`, or make the gate skip when a full run of that sha has passed *at any time*, an sts2-envs
+  commit. Then have the user stop the timer on solomon: `systemctl --user disable --now cairn-nightly.timer` as
+  `cairn-ci`. If the new lane later wants a nightly, it gets its own trigger.
+- **On each push to cairn-old-spgn's main:** `solomon-dispatch.yml` (a premerge solomon run, for changes under
+  `playback/`, `recorder/`, `spec/` or `engine/`), plus `engine-ci.yml` and `engine-cairn-sim-native.yml` (for
+  `engine/` changes). The frozen repository is pushed only to keep the old mods runnable for re-recording, so these
+  rarely fire, and when they do they check a real change. Keep them until the repository is archived, or disable
+  them in its Actions tab if the user prefers.
+
+A good reason to run the old lane is a run asked for by hand. Start one from sts2-envs' Actions tab
+(`workflow_dispatch`, any tier) when the old baselines are measured (design 12.2), when an old-world fix needs
+checking, or to freeze one last green full run as the baseline. Nothing else needs a scheduled run.
 
 | Resource | Where | What it does | Retire by |
 |---|---|---|---|
 | `SOLOMON_DISPATCH_TOKEN` (fine-grained token: sts2-envs only, Actions read/write) | Actions secret in cairn-old-spgn; the token itself under GitHub > Settings > Developer settings > Fine-grained tokens | cairn-old-spgn's `solomon-dispatch.yml` uses it to start sts2-envs' `solomon.yml` on each push to main | The user revokes the token and deletes the secret. If the new repository needs a dispatch, it gets its **own** new token and secret (sts2-envs `ci/solomon/README.md` setup step 3); never move the old one |
 | cairn-old-spgn's workflows (`solomon-dispatch.yml`, `engine-ci.yml`, `engine-cairn-sim-native.yml`) | cairn-old-spgn > Actions | Run on pushes to the frozen repository | Disable them in the Actions tab (or let archiving the repository stop them) |
-| The old lane of solomon | sts2-envs `.github/workflows/solomon.yml` (cron 09:30 UTC, dispatch), `ci/solomon/cairnci.py`, `regression/manifest.json` | Full regression of cairn-old-spgn's main nightly | Keep one last green run as the frozen baseline, then point the lane at the new repository or turn the old one off (remove its cron and dispatch path). An sts2-envs change: commit and push there per its rules |
-| `cairn-nightly.timer` and its token (a second fine-grained token, sts2-envs only, Actions read/write) | solomon: `cairn-ci`'s user timer, `~/.config/cairn-nightly.env`; `ci/solomon/cairn-nightly.sh` | Starts the nightly at 09:45 UTC because GitHub's cron is unreliable | If the new lane keeps a nightly, keep it and its token; if not, the user disables the timer, deletes the env file and revokes the token |
+| The old lane of solomon | sts2-envs `.github/workflows/solomon.yml` (cron 09:30 UTC, dispatch), `ci/solomon/cairnci.py`, `regression/manifest.json` | Full regression of cairn-old-spgn's main (nightly until turned off, above) | Its nightly goes off first (above). Once the baseline is frozen, point the lane at the new repository or remove the old path. An sts2-envs change: commit and push there per its rules |
+| `cairn-nightly.timer` and its token (a second fine-grained token, sts2-envs only, Actions read/write) | solomon: `cairn-ci`'s user timer, `~/.config/cairn-nightly.env`; `ci/solomon/cairn-nightly.sh` | Starts the nightly at 09:45 UTC because GitHub's cron is unreliable | Disabled first (above). If the new lane wants a nightly, reuse the timer and token for it; if not, the user deletes the env file and revokes the token |
 | Old-lane caches and inputs on solomon | solomon: podman images, caches, tapes synced by `ci/solomon/sync-inputs.sh` | Inputs for the old regression | The weekly prune removes old images; delete old tapes and caches by hand only after the baseline is frozen and only with the user's yes (tapes are the user's data) |
 | Local worktrees of the old monorepo | `cairn-old-spgn\.claude\worktrees\` (26 at the swap) | Old sessions' checkouts | List them with `git worktree list`; remove only those whose branch is merged into `origin/main` and clean (`git worktree remove`, never `--force` without asking) |
 | The GitHub repository cairn-old-spgn | github.com/jacobmetrick/cairn-old-spgn | The frozen old world | Archive it (read-only, reversible) on the user's yes, after the items above. Don't delete it: old tapes and baselines point at it |
