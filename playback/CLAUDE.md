@@ -83,7 +83,9 @@ handled, back to the main menu between runs, then the game quits.
   relics or max HP than the checkpoint's save, `stuck` when the room never became ready, `refused`.
 
 The replay runs with fast mode Instant, x25, uncapped frames and `FastSwitches` from before the load to the tape's end.
-Counters: the checkpoint's key 5 (choice IDs only once one was reserved: a run that has reserved none keeps an empty
+Counters: the checkpoint's key 5, and before an input action whose recorded game action ID (Action key 6) is ahead
+of the game's next one with nothing queued, the counter moves on to it (`SkipSpentActionIds`, at most 8: IDs the recording's
+game spent on actions the tape has no record of) (choice IDs only once one was reserved: a run that has reserved none keeps an empty
 list, which is in the state checksum). Combat leftovers: the checkpoint's key 6 (Cairn Recorder 1.1.0 on: the
 last fight's turn, phase, energy and stars, put back before the room loads), else the save's own `cairn_player_combat`
 key, else `CombatLeftovers` settles them by a search at the first differing checksum out of a fight (older tapes).

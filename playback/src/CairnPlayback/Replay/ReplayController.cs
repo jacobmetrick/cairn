@@ -26,7 +26,7 @@ namespace CairnPlayback;
 /// tape's (each seat's own tape is that seat's view), mod state and mod screens,
 /// attention, and resumes (Session records: the boundaries the game echoes are passed over, but the counters a resume
 /// resets are not; <c>ResumeReload</c> is not ported). What SPGN needed and a <c>.cairn</c> tape does not: the run plan,
-/// the run-history and counter inference, choice-ID settling, cancelled-ID skipping and the engine's combat loads (a
+/// the run-history and counter inference, choice-ID settling, cancelled-ID skipping by `action_cancelled` records (<see cref="SkipSpentActionIds"/> does it from the recorded IDs) and the engine's combat loads (a
 /// checkpoint holds the save and its counters, design 5.3).
 /// </para>
 /// </summary>
