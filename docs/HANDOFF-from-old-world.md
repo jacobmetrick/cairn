@@ -115,8 +115,25 @@ at the end. As of the swap, these still run on their own:
   *in the last 20 hours*. cairn-old-spgn's main no longer moves, so this means a full regression of the same frozen
   commit every day: replays, simulator and sweeps, hours of the runner. Turn it off. Remove the `schedule:` block
   from `solomon.yml`, or make the gate skip when a full run of that sha has passed *at any time*, an sts2-envs
-  commit. Then have the user stop the timer on solomon: `systemctl --user disable --now cairn-nightly.timer` as
-  `cairn-ci`. If the new lane later wants a nightly, it gets its own trigger.
+  commit. Don't use `gh workflow disable solomon.yml`: that also blocks the runs started by hand. Then the user
+  removes the timer on solomon. The user ran its installer on 2026-12-11. The solomon session (which can't read
+  `cairn-ci`'s units as `jacob`) saw no nightly start that day, so it may not have taken effect. Check with
+  `sudo systemctl --user -M cairn-ci@ list-timers --all`, then:
+
+  ```bash
+  sudo systemctl --user -M cairn-ci@ disable --now cairn-nightly.timer
+  sudo rm -f /srv/cairn-ci/.config/cairn-nightly.env /srv/cairn-ci/.local/bin/cairn-nightly.sh \
+    /srv/cairn-ci/.config/systemd/user/cairn-nightly.service /srv/cairn-ci/.config/systemd/user/cairn-nightly.timer
+  sudo systemctl --user -M cairn-ci@ daemon-reload
+  rm -rf /tmp/cairn-nightly
+  ```
+
+  The user then revokes the timer's fine-grained token (sts2-envs only, Actions read/write) on GitHub. If the new
+  lane later wants a nightly, it gets its own trigger and token.
+- **Stays on: the runner and the prune.** `cairn-ci-runner.service` (the self-hosted runner for sts2-envs; it runs
+  only jobs sent to it) and `cairn-ci-prune.timer` (weekly podman and cache prune) are `cairn-ci` user units, kept
+  running by linger. The new lane reuses both, so leave them. If solomon is ever retired, the full undo is at the
+  top of sts2-envs `ci/solomon/setup-solomon.sh`. No system cron is involved: solomon has no crontab.
 - **On each push to cairn-old-spgn's main:** `solomon-dispatch.yml` (a premerge solomon run, for changes under
   `playback/`, `recorder/`, `spec/` or `engine/`), plus `engine-ci.yml` and `engine-cairn-sim-native.yml` (for
   `engine/` changes). The frozen repository is pushed only to keep the old mods runnable for re-recording, so these
