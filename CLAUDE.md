@@ -46,12 +46,14 @@ top-level folder the branch changes against `origin/main` (a folder's T0 is its 
 runs all of them) and merge only if it says OK. Every new folder with code adds a `t0.ps1` and says in its
 `CLAUDE.md` what it checks. The root `.githooks/pre-push` runs it on any push to main (`git config core.hooksPath
 .githooks` turns it on); don't skip it with `--no-verify`. Game builds come from `sts2-envs\builds`; the test tiers are
-in `sts2-envs\TESTING.md` (the new world's lane is to be added there, design section 12).
+in `sts2-envs\TESTING.md` (the new world's lane is its section 8; envs with `sts2env.ps1 new -World cairn|dual`).
 
 ## Migration measures
 
 Keep `docs/MIGRATION-MEASURES.md` current: tape size, seek time, replay coverage and Back time against the old world's
-baselines (design section 12.1). A change that makes one of them worse says so in its commit message.
+baselines (design section 12.1). A change that makes one of them worse says so in its commit message. Its tables
+regenerate with `powershell -ExecutionPolicy Bypass -File tools\migration-measures\measures.ps1` from the data in
+`docs/measures/` (`tools/migration-measures/README.md`).
 
 ## Data and installs
 
