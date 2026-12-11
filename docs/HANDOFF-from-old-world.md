@@ -60,16 +60,20 @@ the measures to keep are in [`MIGRATION-MEASURES.md`](MIGRATION-MEASURES.md). Re
 
 | Thread | State | For the new world |
 |---|---|---|
-| Solomon nightly (grouping, re-record, trigger) | A test run was in progress on solomon at hand-over | The CI machinery is reused for the new lane; the old lane becomes the frozen baseline once it runs green |
+| Solomon nightly (grouping, re-record, trigger) | A test run was in progress on solomon at hand-over (session still open) | The CI machinery is reused for the new lane; the old lane becomes the frozen baseline once it runs green |
 | Testing gaps (test-standard) | A list of open gaps, kept in sts2-envs `TESTING.md` | Gaps that matter for both worlds carry over: co-op Back never tested, v0.113 rooms missing from Back sweeps, no full `Test.ps1 full` or nightly run end to end yet, co-op mod net messages without a tape (played run 10) |
 | v0.115 support | Assessed, nothing built | Which game version the new mods target first is an open question (below) |
 | Mod rules compliance | Report done; one question left about the engine's game-derived data | Not relevant to the new mods (no engine); R1–R5 apply |
 | C# game-save seek | Prototype in the old Playback (`GameSeekCache`, flag `--cairn-game-seek`) | Superseded by checkpoints in the tape; its load path and counters code are the starting point for the new Playback's seek |
 
-## Open questions for the user
+## Decided for the start (the user, 2026-12-10)
 
-1. Which game version the new mods target first: v0.114.0 (every existing tape, and the old world's baselines) or
-   v0.115.0 too from the start.
-2. The local folder swap (`cairn-next` ↔ `cairn`), once the old sessions are closed.
-3. First piece of work: the format spec and the shared reader, or the scenario inventory with the old-world baselines
-   (design 11.3 and 12.2). They are independent and can run in parallel.
+1. **Target game v0.114.0 first**; v0.115.0 after.
+2. **The folder swap is put off**: the new repository stays at `cairn-next` for now.
+3. **Start two sessions at once**, each in its own worktree of this repository: (a) the `.cairn` format spec,
+   registry and vectors with `src/Cairn.Tape` (design 11.3 step 1); (b) the scenario inventory and the old world's
+   baselines for the four measures (design 12.1–12.2), working read-only in cairn-old-spgn and sts2-envs and writing
+   its results to `docs/MIGRATION-MEASURES.md` here. They touch different files and need nothing from each other.
+4. **The previous room's copies** (design 11.5) are left out for now.
+
+The new parent session starts those two sessions; this hand-over is its brief.

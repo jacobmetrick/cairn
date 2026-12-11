@@ -464,7 +464,7 @@ cross-room Back.
   node and Godot work is 63% of a headless step, and 0.9.117 already cut a load from 0.70 to 0.45 s by skipping asset
   preloads. Making the load itself faster helps every cross-room Back and every seek, with no memory cost.
 
-**Recommendation.** Not in the first version. Cross-room Backs reload, as the user's rule for Backs into the previous
+**Recommendation (decided 2026-12-10: left out for now).** Not in the first version. Cross-room Backs reload, as the user's rule for Backs into the previous
 floor already expects, using the tape's checkpoints and the old cover-ups. Measure first, on the scenario set (section
 12.1, Back time): how often a person's Back crosses a room, the load's time on the new Playback, and the time of a
 prototype room rebuild for one room kind (a won fight's reward screen, the most common target). Revisit if the
@@ -511,11 +511,16 @@ commit into the env's mods). Scenarios the old Playback cannot replay clean are 
 run, and listed. Spirebird tapes go the same way, which makes their later import (section 10) a fallback rather than
 a need.
 
-## 13. Open questions for the user
+## 13. Decisions and open questions
 
 Settled 2026-12-10 (section 0): public repository, same mod IDs and names, step back inside a fight in the first
-version, `sts2-envs` as the env repository, Back time as a fourth measure. Still open:
+version, `sts2-envs` as the env repository, Back time as a fourth measure. Also settled the same day:
 
-1. The local folder: the new repository is checked out at `C:\Users\jacob\Development\cairn-next` while sessions and
-   worktrees still use the old checkout at `...\cairn`; swap the folder names once those are done?
-2. Whether keeping the previous room's copies (11.5) is worth its cost, once Back times are measured (recommended: not in the first version).
+- **The previous room's copies (11.5): left out for now**, as recommended; revisit only with measured Back times.
+- **Game version: v0.114.0 first** (every existing tape and the old world's baselines are on it). v0.115.0 follows;
+  sts2-envs `docs/V0115-SUPPORT.md` lists what it changes.
+- **The local folder swap** (`cairn-next` ↔ `cairn`): put off for now.
+- **The first two pieces run at once, in separate sessions**: the format spec and `Cairn.Tape` (11.3 step 1), and the
+  scenario inventory with the old-world baselines (12.2). A new parent session for the new work starts them.
+
+Nothing is open for the user at the moment.
