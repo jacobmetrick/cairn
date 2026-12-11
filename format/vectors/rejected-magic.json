@@ -1,0 +1,31 @@
+{
+  "description": "Not a Cairn file: the magic's first byte changed. Rejected.",
+  "build": [
+    {
+      "op": "create",
+      "header": "{1: \"VECTORSEED01\", 2: \"v0.114.0\", 3: [], 5: {1: [\"CHARACTER.IRONCLAD\"], 2: 0, 3: 1, 4: [], 5: false, 6: 1, 7: false, 9: 1765400000, 10: [\"ACT.OVERGROWTH\", \"ACT.HIVE\", \"ACT.GLORY\"]}, 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 8: 1765400000, 10: false, 100: 2271560481, 101: \"a7b9a9c0\", 103: \"net:v0.114.0\", 122: {1: \"Windows\", 2: -1918903744}, 140: 1, 141: [1, 2, 3, 4, 5, 7]}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 0, 5: 0, 6: 0, 7: \"\"}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 20, 1: 0, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a307d', 5: {1: 0, 2: 0, 3: {1: [0, 0]}}, 8: 13}"
+    },
+    {
+      "op": "close",
+      "claims": "{1: 2}"
+    },
+    {
+      "op": "xor",
+      "file": "tape",
+      "offset": 0,
+      "value": 1
+    }
+  ],
+  "expect": {
+    "status": "rejected",
+    "reason": "not a Cairn file (magic)"
+  }
+}

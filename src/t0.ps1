@@ -1,0 +1,14 @@
+# src/ T0: Cairn.Tape builds warning-free as a library and as source, passes its self-tests (CBOR, CRC, writer and
+# reader, crash recovery, fuzzed torn and damaged files) and the format's vectors (src/CLAUDE.md).
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+dotnet build (Join-Path $root 'src\Cairn.Tape\Cairn.Tape.csproj') -c Release --nologo -v q
+if ($LASTEXITCODE -ne 0) { Write-Host 'src t0: Cairn.Tape build failed'; exit 1 }
+dotnet build (Join-Path $root 'src\Cairn.Tape.Check\Cairn.Tape.Check.csproj') -c Release --nologo -v q
+if ($LASTEXITCODE -ne 0) { Write-Host 'src t0: Cairn.Tape.Check build failed'; exit 1 }
+$dll = Join-Path $root 'src\Cairn.Tape.Check\bin\Release\net9.0\Cairn.Tape.Check.dll'
+dotnet $dll selftest
+if ($LASTEXITCODE -ne 0) { Write-Host 'src t0: selftest FAILED'; exit 1 }
+dotnet $dll vectors check (Join-Path $root 'format\vectors')
+if ($LASTEXITCODE -ne 0) { Write-Host 'src t0: vectors FAILED'; exit 1 }
+Write-Host 'src t0: OK'

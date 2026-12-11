@@ -1,0 +1,270 @@
+# `.cairn` registry
+
+Every number the format uses, once (spec section 5). New numbers are taken here, in the same change as the spec, the
+schema, the vectors and `src/Cairn.Tape/`. There are no extensions.
+
+**Source** says where a number's convention comes from: `core x` is SPGN core 0.2 section x, `En` is Cairn's SPGN
+extension n (both in cairn-old-spgn `spec/spec/`), `design x` is `../docs/design/next-format.md`, `new` is new here.
+Where a value's layout is the same as in that source, the source's text is the detailed definition until this
+registry is fleshed out; the CDDL schema gives every type.
+
+**Cap** is the capability flag (section 6) that promises the key; blank means any tape may hold it.
+
+Conventions: *opt* = absent when there is no value. `net ID` = a player's 64-bit net ID (1 in single player; in co-op it
+can be a platform account ID, so tools must not print it). Text model IDs are `CATEGORY.ENTRY`.
+
+## 1. Header keys
+
+| Key | Name | Type | Content | Source |
+|---|---|---|---|---|
+| 1 | seed | text | Run seed. | core 4 |
+| 2 | game version | text | e.g. `"v0.114.0"`. | core 4 |
+| 3 | mods | array of `[id, version]` | Every loaded mod, in the game's load order. Loaded mods only (no producer metadata entries). | core 4, 4.0.1 |
+| 5 | run params | map | Section 1.1. | core 4.1 |
+| 6 | recorder | `[name, version]` | The producer, e.g. `["cairn-recorder", "1.0.0"]`. | core 4.2 |
+| 7 | | | Not used: claims are index key 7. | core 4.3 |
+| 8 | recording start | uint | Unix seconds when this tape's recording started. | core 6.1 (preamble 8) |
+| 9 | | | Not used: integrity is index key 9. | core 4.4 |
+| 10 | multiplayer | bool | Any non-single-player net service or more than one player. | core 6.1 (preamble 10) |
+| 100 | model ID hash | uint | `ModelIdSerializationCache.Hash`. | core 4 |
+| 101 | commit | text | The game build's commit. | core 4 |
+| 103 | vocabulary | text | `"net:" + game version`. | core 4 |
+| 104 | locked epochs | array of text | *opt* Of the run's merged unlock state. | core 4.5 |
+| 105 | unseen encounters | array of text | *opt* Merged. | core 4.5 |
+| 106 | first-run profile | bool | *opt*, only when true. | core 4.5 |
+| 110 | net ID table | text | The game's net-ID vocabulary, as SPGN's NetIdTable key 2. | core 6.2 |
+| 120 | unlocks per player | map net ID → map | E9's map (1 epochs, 2 seen encounters, 3 number of runs). | E9 |
+| 121 | branched from | map | E11's map (source, record indices, reason, time); key 2 is the source's SHA-256 (index key 5) when the source is a `.cairn`. | E11 |
+| 122 | build | map | 1 platform (`OS.GetName()`), 2 `main_assembly_hash` (int). | E20 |
+| 130 | mod builds | array of map | E13 part A preamble key 30: per mod, in key 3's order (1 source, 2 Workshop ID, 3 affects gameplay, 4 dll hash, 5 pck hash, 6 extra assemblies, 7 patch summary, 8 other DLL hashes). | E13 A |
+| 131 | unattributed patches | array | E13 part A preamble key 31: `[[owner, methods, outside UI, digest], …]`. *opt* | E13 A |
+| 133 | console settings | map | 1 `SettingsSave.FullConsole` (bool), 2 the run's `UsedDebugCommand` (bool). *opt* | E14 (preamble 32) |
+| 140 | schema version | uint | 1 for this registry. Bumped when a header or record key changes meaning. | new |
+| 141 | capabilities | array of uint | Section 6. | design 4 |
+| 142 | local net ID | uint | The net ID of the player whose machine recorded the tape (co-op). | design 8 |
+| 143 | starts mid-run | uint | *opt* The floor the tape starts at; absent when it starts at the run's start (spec 5.5). | design 3.4 |
+| 145 | declared mod config | map mod ID → map text → any | *opt* E13 part C's values at recording start (as ModState key 4). | E13 C |
+
+### 1.1 Run params (header key 5)
+
+| Key | Type | Content | Source |
+|---|---|---|---|
+| 1 | array of text | Character model IDs in player-slot order. | core 4.1 |
+| 2 | uint | Ascension. | core 4.1 |
+| 3 | uint | `GameMode` as numbered by the recording build. | core 4.1 |
+| 4 | array of text | Modifier model IDs. | core 4.1 |
+| 5 | bool | Daily run. | core 4.1 |
+| 6 | uint | Player count. | core 4.1 |
+| 7 | bool | Custom run (`RunState.IsCustomGame`). | E8 |
+| 8 | array of map | Modifier settings, E10's layout. | E10 |
+| 9 | uint | Run start time (`start_time`), Unix seconds. | E16 |
+| 10 | array of text | Act model IDs in order. | E19 |
+
+## 2. Keys on any record
+
+| Key | Type | Content | Cap | Source |
+|---|---|---|---|---|
+| 0 | uint | Kind (section 3). Always present. | | core 5 |
+| 1 | | Not written (SPGN's anchor; records are numbered by position). Kinds that define key 1 below use it for their own field. | | core 5.1 |
+| 22–28 | | Decision timing: 22 think time, 23 ms since previous record, 24 segment clock start (Unix ms), 25 paused ms, 26 unfocused ms, 27 input lag, 28 game speed. | 9 | E12 |
+| 33 | array | Attention since the previous record. | 10 | E17 |
+| 34 | array | Offers shown since the previous record. | 10 | E17 |
+| 40 | `[form, type name, bytes]` | Raw input: the game's serialized form (spec 5.7). Form 0 net action, 1 player choice, 2 net message. | 6 | design 6 |
+
+## 3. Record kinds and their keys
+
+| Kind | Name | Source |
+|---|---|---|
+| 0 | not used (SPGN Preamble: in the header) | core 6.1 |
+| 1 | Action | core 6.3 |
+| 2 | Choice | core 6.4 |
+| 3 | Boundary | core 7 |
+| 4 | Session | core 6.5, design 3.4 |
+| 5 | Aux | core 6.6 |
+| 6 | Fault | core 6.7 |
+| 7 | Checksum | core 6.8 |
+| 8 | RewardClaim | core 6.9 |
+| 9 | ShopBuy | core 6.10 |
+| 10 | RestOption | core 6.11 |
+| 11 | not used (SPGN NetIdTable: header key 110) | core 6.2 |
+| 12 | PlayResolved | core 6.12 |
+| 13 | NetMessage | E1 |
+| 14 | ModState | E13 B |
+| 15 | ConsoleCommand | E14 |
+| 16 | ModChoice | E13 E |
+| 17 | ConsoleResult | E14 B |
+| 18, 19 | free | |
+| 20 | Checkpoint | design 5.2 |
+| 21 | ChoiceReserved | design 5.2 |
+| 22 | RewardSetBegun | design 5.2 |
+
+### 3.1 Action (1)
+
+| Key | Type | Content | Cap | Source |
+|---|---|---|---|---|
+| 2 | uint | Net action type ID in the recording build (prefer key 5). | | core 6.3 |
+| 3 | uint | Owner net ID. | | core 6.3 |
+| 4 | bytes | `action.ToNetAction()` serialized with `PacketWriter`. | | core 6.3 |
+| 5 | text | Net action type name. | | core 6.3 |
+| 6 | uint | *opt* `GameAction.Id`. | 1 | E4 |
+
+### 3.2 Choice (2)
+
+| Key | Type | Content | Cap | Source |
+|---|---|---|---|---|
+| 2 | uint | Choice ID. | 3 | core 6.4 |
+| 3 | uint | Owner net ID. | | core 6.4 |
+| 4 | bytes | `NetPlayerChoiceResult` serialized. | | core 6.4 |
+| 5 | uint | `PlayerChoiceType`. | | core 6.4 |
+| 6 | text | *opt* Event page key. | | core 6.4 |
+
+### 3.3 Boundary (3)
+
+| Key | Type | Content | Cap | Source |
+|---|---|---|---|---|
+| 2 | uint | Type: 0 run start, 1 room enter, 2 room exit, 3 act enter, 4 combat start, 5 combat end, 6 turn start, 7 run end. | | core 7.1 |
+| 3 | map | *opt* Run RNG counters (`RunRngType` → counter). | | core 8.2 |
+| 4 | map | *opt* Player RNG counters (net ID → map). | | core 8.2 |
+| 5 | uint | Total floor. | | core 7 |
+| 6 | uint | Act index. | | core 7 |
+| 7 | text | Room class name; empty at run start and end. | | core 7 |
+| 8 | text | *opt* Data (encounter ID at combat start). | | core 7 |
+| 9 | map | *opt* The local player's state anchor (core 8.1). | | core 7.2 |
+| 10 | text | *opt* Event ID on entry into an event. | | core 7 |
+| 11 | array of text | *opt* Rest-site option IDs on entry into a rest site. | | core 7 |
+| 12 | map net ID → map | *opt* Every player's state anchor (multiplayer). | | E3 |
+| 30 | | *opt* Mod-state digest at room entry. | 11 | E13 B |
+| 41 | uint | *opt* On room entry: the record number of the room's Checkpoint. | 5 | design 5.2 |
+
+### 3.4 Session (4)
+
+| Key | Type | Content | Cap | Source |
+|---|---|---|---|---|
+| 2 | uint | Unix seconds of the resume. | | core 6.5 |
+| 3 | map | *opt* Run RNG counters. | | core 6.5 |
+| 4 | map | *opt* Player RNG counters. | | core 6.5 |
+| 10 | array of text | *opt* The resumed run's acts. | | E19 |
+| 20 | map | *opt* Unlocks per player, from the resumed save. | | E9 |
+| 30 | array | *opt* Mod inventory, when it differs from header key 130. | | E13 A |
+| 32 | map | *opt* Console settings at the resume (as header 133). | | E14 |
+| 42 | uint | Resume kind: 0 continue, 1 rollback, 2 gap (spec 5.6). Absent = 0. | 5 | design 3.4 |
+| 43 | uint | *opt* Record number of the checkpoint the game loaded. Absent on a gap. | 5 | design 3.4 |
+
+### 3.5 Aux (5)
+
+Keys 2 aux type (text), 3 owner, 4 data, 5 index, 6 data 2, 7 gold, 8 game action ID, 9 hook ID, 10 `GameActionType`
+name; aux types `event_option`, `rest_option`, `treasure_relic`, `card_select`, `shop_purchase`, `reward_obtained`,
+`reward_skipped`, `crystal_sphere_board`, `crystal_sphere_click`, `hook_action` (core 6.6), `action_resumed` (E5),
+`action_cancelled` (E18). Keys 8–10 are promised by caps 1 and 2.
+
+### 3.6 Fault (6), Checksum (7), PlayResolved (12)
+
+| Kind | Key | Type | Content | Cap | Source |
+|---|---|---|---|---|---|
+| 6 | 2 | text | The recorder's error message. | | core 6.7 |
+| 7 | 2 | uint | Checksum ID. | 7 | core 6.8 |
+| 7 | 3 | uint | Checksum value. | 7 | core 6.8 |
+| 7 | 4 | text | Context. | 7 | core 6.8 |
+| 7 | 5 | bytes | *opt* `NetFullCombatState`, as bytes (spec 5.8). | 8 | core 6.8 |
+| 7 | 6 | | Not written (SPGN's text copy). | | core 6.8 |
+| 12 | 2 | int | Card index. | | core 6.12 |
+| 12 | 3 | text | Model ID. | | core 6.12 |
+
+### 3.7 RewardClaim (8), ShopBuy (9), RestOption (10)
+
+| Kind | Key | Type | Content | Source |
+|---|---|---|---|---|
+| 8 | 2 | uint | Reward set index. | core 6.9 |
+| 8 | 3 | uint | Reward type: 1 card, 2 gold, 3 potion, 4 relic, 5 card removal, 6 special card, 7 card upgrade. | core 6.9, E7 |
+| 8 | 4 | text | *opt* Model ID. | core 6.9 |
+| 8 | 5 | bool | *opt* Upgraded. | core 6.9 |
+| 8 | 6 | bool | *opt* Skipped. | core 6.9 |
+| 8 | 7 | uint | *opt* Gold. | core 6.9 |
+| 8 | 8 | array of uint | *opt* Deck indices. | core 6.9 |
+| 8 | 9 | uint | Owner net ID. | E2 |
+| 9 | 2 | uint | Entry kind: 0 character card, 1 colorless card, 2 relic, 3 potion, 4 card removal. | core 6.10 |
+| 9 | 3 | int | Slot. | core 6.10 |
+| 9 | 4 | text | *opt* Model ID. | core 6.10 |
+| 9 | 5 | uint | Price. | core 6.10 |
+| 9 | 6 | bool | *opt* Upgraded. | core 6.10 |
+| 9 | 7 | array of uint | *opt* Deck indices. | core 6.10 |
+| 9 | 8 | uint | Buyer net ID. | E2 |
+| 10 | 2 | text | Option ID. | core 6.11 |
+| 10 | 3 | array of uint | *opt* Deck indices. | core 6.11 |
+| 10 | 4 | bool | Success. | core 6.11 |
+| 10 | 5 | uint | Player net ID. | E2 |
+
+### 3.8 NetMessage (13), ModState (14), ConsoleCommand (15), ModChoice (16), ConsoleResult (17)
+
+As their sources, without key 1 (anchor):
+
+| Kind | Keys | Source |
+|---|---|---|
+| 13 | 2 sender net ID, 3 message class name, 4 bytes, 5 type ID, 6 deferred, 7 owning mod ID, 8 released before the run | E1 |
+| 14 | 2 occasion, 3 save entries, 4 declared config, 5 reserved, 6 left out, 7 removed members, 8 scanned mods | E13 B, C (cap 11) |
+| 15 | 2 command, 3 arguments, 4 issuing net ID, 5 game action ID, 6 networked, 7 debug only | E14 |
+| 16 | 2 owner, 5 screen type name, 6 completion field, 8 result, 9 run RNG, 10 outcome, 11 player RNG | E13 E |
+| 17 | 2 success, 3 message, 4 encounter seed, 5 exception type | E14 B |
+
+### 3.9 Checkpoint (20)
+
+| Key | Type | Content | Cap | Source |
+|---|---|---|---|---|
+| 1 | uint | Point: 0 recording start or resume, 1 map move / room entry, 2 fight end, 3 ancient event end. | 5 | design 5.2 |
+| 2 | uint | Total floor. | 5 | design 5.2 |
+| 3 | uint | Save encoding: 0 = `SaveManager.ToJson` of `SerializableRun`, UTF-8. | 5 | design 5.2 |
+| 4 | bytes | The save. | 5 | design 5.2 |
+| 5 | map | *opt* Counters: `{1: next action ID, 2: next hook ID, 3: {net ID: [next choice ID, next reward set ID]}}`. | 4 | design 5.3 |
+| 6 | map | *opt* Per-player combat leftovers (the old `cairn_player_combat`). | 5 | design 5.2 |
+| 7 | map mod ID → bytes | *opt* Mod state (E13 part B's records). | 11 | design 5.2 |
+| 8 | uint | The game's save schema version. | 5 | design 5.2 |
+
+### 3.10 ChoiceReserved (21), RewardSetBegun (22)
+
+| Kind | Key | Type | Content | Cap | Source |
+|---|---|---|---|---|---|
+| 21 | 1 | uint | Owner net ID. | 3 | design 5.2 |
+| 21 | 2 | uint | Choice ID. | 3 | design 5.2 |
+| 21 | 3 | uint | *opt* Action ID of the action it was made in (absent outside combat). | 3 | design 5.2 |
+| 21 | 4 | uint | *opt* Action ID its resume took. | 3 | design 5.2 |
+| 22 | 1 | uint | Owner net ID. | 4 | design 5.2 |
+| 22 | 2 | uint | Reward set ID (empty sets included). | 4 | design 5.2 |
+
+A ChoiceReserved records a choice the game reserved and settled by itself (`CardSelectCmd.FromHand` with no more cards
+than must be picked), written at the next record.
+
+## 4. Index keys
+
+1 record count, 2 segments, 3 checkpoints, 4 rooms, 5 SHA-256, 6 repacked, 7 claims (core 4.3), 9 integrity (core 4.4:
+1 sessions, 2 rollbacks, 3 superseded, 4 multiplayer, 5 faults, 6 incomplete, 10 gaps; keys 7 and 8 of SPGN's
+integrity are not used), 132 console summary (E14). Spec section 4 has the layouts.
+
+## 5. Container numbers
+
+| What | Values |
+|---|---|
+| Lead flags | bit 0 tail sidecar |
+| Chunk kinds | 1 header, 2 body, 3 tail, 4 index |
+| Body cflags | bit 0 segment start |
+| Header cflags | bit 0 payload Brotli-compressed |
+| Raw input forms (key 40) | 0 net action, 1 player choice, 2 net message |
+| Session key 42 | 0 continue, 1 rollback, 2 gap |
+| Checkpoint key 1 | 0 start or resume, 1 map move / room entry, 2 fight end, 3 ancient event end |
+| Checkpoint key 3 | 0 game JSON, UTF-8 |
+
+## 6. Capability flags (header key 141)
+
+| Flag | Promise |
+|---|---|
+| 1 | Action IDs (Action 6, Aux 8 on `hook_action` / `action_resumed`). |
+| 2 | Hook IDs (Aux 9). |
+| 3 | Choice IDs and settled choices (Choice 2, kind 21). |
+| 4 | Reward set IDs (kind 22) and counters (Checkpoint 5). |
+| 5 | Checkpoints (kind 20, Boundary 41, Session 42–43). |
+| 6 | Raw inputs (key 40). |
+| 7 | Checksums (kind 7). |
+| 8 | Full-state dumps (Checksum 5). |
+| 9 | Decision timing (keys 22–28). |
+| 10 | Attention and offers (keys 33, 34). |
+| 11 | Mod state (kind 14, Boundary 30, Checkpoint 7). |
+| 12 | Co-op seat logs (NetMessage 13 for teammates, every player's state). |

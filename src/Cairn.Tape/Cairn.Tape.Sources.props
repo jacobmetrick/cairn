@@ -1,0 +1,8 @@
+<Project>
+  <!-- Import this from a mod's or tool's .csproj to compile Cairn.Tape in as source:
+         <Import Project="$(CairnRoot)src\Cairn.Tape\Cairn.Tape.Sources.props" />
+       Only the game's own runtime is used (System.IO.Compression Brotli, System.Security.Cryptography SHA-256). -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)*.cs" LinkBase="Cairn.Tape" />
+  </ItemGroup>
+</Project>

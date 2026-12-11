@@ -1,0 +1,51 @@
+{
+  "description": "Data a reader does not know: a record of an unknown kind holding every CBOR item the profile allows readers to meet (floats, a tag, indefinite lengths, a 64-bit negative, a simple value), and an unknown key on a known record. The reader keeps them as written.",
+  "build": [
+    {
+      "op": "create",
+      "header": "{1: \"VECTORSEED01\", 2: \"v0.114.0\", 3: [], 5: {1: [\"CHARACTER.IRONCLAD\"], 2: 0, 3: 1, 4: [], 5: false, 6: 1, 7: false, 9: 1765400000, 10: [\"ACT.OVERGROWTH\", \"ACT.HIVE\", \"ACT.GLORY\"]}, 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 8: 1765400000, 10: false, 100: 2271560481, 101: \"a7b9a9c0\", 103: \"net:v0.114.0\", 122: {1: \"Windows\", 2: -1918903744}, 140: 1, 141: [1, 2, 3, 4, 5, 7], 199: [_ \"future header key\"]}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 0, 5: 0, 6: 0, 7: \"\"}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 20, 1: 0, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a307d', 5: {1: 0, 2: 0, 3: {1: [0, 0]}}, 8: 13}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 99, 1: 1.5_3, 2: 24(h'01'), 3: [_ 1, 2], 4: {_ 1: -1}, 5: -18446744073709551616, 6: simple(99), 7: (_ \"ab\"), 8: 1.5_1, 9: 100000.0_2}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 1, 2: 5, 3: 1, 4: h'00', 5: \"NetEndTurnAction\", 200: {1: \"unknown key\"}}"
+    },
+    {
+      "op": "close",
+      "claims": "{1: 2}"
+    }
+  ],
+  "expect": {
+    "status": "closed",
+    "version": "0.1",
+    "header": "{1: \"VECTORSEED01\", 2: \"v0.114.0\", 3: [], 5: {1: [\"CHARACTER.IRONCLAD\"], 2: 0, 3: 1, 4: [], 5: false, 6: 1, 7: false, 9: 1765400000, 10: [\"ACT.OVERGROWTH\", \"ACT.HIVE\", \"ACT.GLORY\"]}, 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 8: 1765400000, 10: false, 100: 2271560481, 101: \"a7b9a9c0\", 103: \"net:v0.114.0\", 122: {1: \"Windows\", 2: -1918903744}, 140: 1, 141: [1, 2, 3, 4, 5, 7], 199: [_ \"future header key\"]}",
+    "chunks": [
+      "8 header r0 len 228",
+      "252 body+ r0 len 144",
+      "412 index r4 len 76"
+    ],
+    "valid_length": 524,
+    "records": [
+      "0 s0@0 {0: 3, 2: 0, 5: 0, 6: 0, 7: \"\"}",
+      "1 s0@11 {0: 20, 1: 0, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a307d', 5: {1: 0, 2: 0, 3: {1: [0, 0]}}, 8: 13}",
+      "2 s0@47 {0: 99, 1: 1.5_3, 2: 24(h'01'), 3: [_ 1, 2], 4: {_ 1: -1}, 5: -18446744073709551616, 6: simple(99), 7: (_ \"ab\"), 8: 1.5_1, 9: 100000.0_2}",
+      "3 s0@105 {0: 1, 2: 5, 3: 1, 4: h'00', 5: \"NetEndTurnAction\", 200: {1: \"unknown key\"}}"
+    ],
+    "tail_records": 0,
+    "stale_tail_records": 0,
+    "problems": [],
+    "index": "{1: 4, 2: [[252, 0, 149]], 3: [[1, 0, 11, 0, 0]], 4: [], 5: h'5ac8dbd58c4af8d7325b2a88c850365416c75dd73bfea2e93c13983c1fc33b2d', 7: {1: 2}, 9: {1: 1, 2: 0, 3: 0, 4: false, 5: 0, 6: false, 10: 0}}",
+    "index_built_matches": true
+  }
+}

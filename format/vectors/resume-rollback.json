@@ -1,0 +1,145 @@
+{
+  "description": "A rollback: the game loaded the save of the first room's checkpoint (record 2) after the second room was played. Everything after record 2 up to the Session record is superseded.",
+  "build": [
+    {
+      "op": "create",
+      "header": "{1: \"VECTORSEED01\", 2: \"v0.114.0\", 3: [], 5: {1: [\"CHARACTER.IRONCLAD\"], 2: 0, 3: 1, 4: [], 5: false, 6: 1, 7: false, 9: 1765400000, 10: [\"ACT.OVERGROWTH\", \"ACT.HIVE\", \"ACT.GLORY\"]}, 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 8: 1765400000, 10: false, 100: 2271560481, 101: \"a7b9a9c0\", 103: \"net:v0.114.0\", 122: {1: \"Windows\", 2: -1918903744}, 140: 1, 141: [1, 2, 3, 4, 5, 7]}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 0, 5: 0, 6: 0, 7: \"\"}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 20, 1: 0, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a307d', 5: {1: 0, 2: 0, 3: {1: [0, 0]}}, 8: 13}"
+    },
+    {
+      "op": "cut"
+    },
+    {
+      "op": "append",
+      "record": "{0: 20, 1: 1, 2: 1, 3: 0, 4: h'7b22666c6f6f72223a317d', 5: {1: 1, 2: 0, 3: {1: [0, 1]}}, 8: 13}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 1, 5: 1, 6: 0, 7: \"CombatRoom\", 41: 2}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 4, 5: 1, 6: 0, 7: \"CombatRoom\", 8: \"ENCOUNTER.SHRINKER_BEETLE_WEAK\"}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 1, 2: 5, 3: 1, 4: h'0a1b2c', 5: \"NetPlayCardAction\", 6: 1, 40: [0, \"NetPlayCardAction\", h'0a1b2c']}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 7, 2: 1, 3: 3735928559, 4: \"after action\", 5: h'4e657446756c6c436f6d6261745374617465'}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 21, 1: 1, 2: 0, 3: 2, 4: 3}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 5, 5: 1, 6: 0, 7: \"CombatRoom\"}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 22, 1: 1, 2: 0}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 20, 1: 2, 2: 1, 3: 0, 4: h'7b22666c6f6f72223a317d', 5: {1: 4, 2: 2, 3: {1: [1, 1]}}, 8: 13}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 8, 2: 1, 3: 2, 7: 15, 9: 1, 40: [2, \"RewardSelectedMessage\", h'0001']}"
+    },
+    {
+      "op": "cut"
+    },
+    {
+      "op": "append",
+      "record": "{0: 20, 1: 1, 2: 2, 3: 0, 4: h'7b22666c6f6f72223a327d', 5: {1: 5, 2: 2, 3: {1: [1, 2]}}, 8: 13}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 1, 5: 2, 6: 0, 7: \"RestSiteRoom\", 11: [\"HEAL\", \"SMITH\"], 41: 12}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 10, 2: \"HEAL\", 4: true, 5: 1, 40: [2, \"OptionIndexChosenMessage\", h'0100']}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 7, 5: 2, 6: 0, 7: \"\"}"
+    },
+    {
+      "op": "crash"
+    },
+    {
+      "op": "resume"
+    },
+    {
+      "op": "append",
+      "record": "{0: 4, 2: 1765407200, 42: 1, 43: 2}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 20, 1: 0, 2: 1, 3: 0, 4: h'7b22666c6f6f72223a317d', 5: {1: 0, 2: 0, 3: {1: [0, 0]}}, 8: 13}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 1, 5: 1, 6: 0, 7: \"CombatRoom\", 41: 17}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 7, 5: 2, 6: 0, 7: \"\"}"
+    },
+    {
+      "op": "close",
+      "claims": "{1: 0, 2: 2, 3: 42, 4: 0}"
+    }
+  ],
+  "expect": {
+    "status": "closed",
+    "version": "0.1",
+    "header": "{1: \"VECTORSEED01\", 2: \"v0.114.0\", 3: [], 5: {1: [\"CHARACTER.IRONCLAD\"], 2: 0, 3: 1, 4: [], 5: false, 6: 1, 7: false, 9: 1765400000, 10: [\"ACT.OVERGROWTH\", \"ACT.HIVE\", \"ACT.GLORY\"]}, 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 8: 1765400000, 10: false, 100: 2271560481, 101: \"a7b9a9c0\", 103: \"net:v0.114.0\", 122: {1: \"Windows\", 2: -1918903744}, 140: 1, 141: [1, 2, 3, 4, 5, 7]}",
+    "chunks": [
+      "8 header r0 len 206",
+      "230 body+ r0 len 53",
+      "299 body r2 len 216",
+      "531 body+ r12 len 170",
+      "717 index r20 len 123"
+    ],
+    "valid_length": 876,
+    "records": [
+      "0 s0@0 {0: 3, 2: 0, 5: 0, 6: 0, 7: \"\"}",
+      "1 s0@11 {0: 20, 1: 0, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a307d', 5: {1: 0, 2: 0, 3: {1: [0, 0]}}, 8: 13}",
+      "2 s0@47 {0: 20, 1: 1, 2: 1, 3: 0, 4: h'7b22666c6f6f72223a317d', 5: {1: 1, 2: 0, 3: {1: [0, 1]}}, 8: 13}",
+      "3 s0@83 superseded {0: 3, 2: 1, 5: 1, 6: 0, 7: \"CombatRoom\", 41: 2}",
+      "4 s0@107 superseded {0: 3, 2: 4, 5: 1, 6: 0, 7: \"CombatRoom\", 8: \"ENCOUNTER.SHRINKER_BEETLE_WEAK\"}",
+      "5 s0@161 superseded {0: 1, 2: 5, 3: 1, 4: h'0a1b2c', 5: \"NetPlayCardAction\", 6: 1, 40: [0, \"NetPlayCardAction\", h'0a1b2c']}",
+      "6 s0@220 superseded {0: 7, 2: 1, 3: 3735928559, 4: \"after action\", 5: h'4e657446756c6c436f6d6261745374617465'}",
+      "7 s0@265 superseded {0: 21, 1: 1, 2: 0, 3: 2, 4: 3}",
+      "8 s0@276 superseded {0: 3, 2: 5, 5: 1, 6: 0, 7: \"CombatRoom\"}",
+      "9 s0@297 superseded {0: 22, 1: 1, 2: 0}",
+      "10 s0@304 superseded {0: 20, 1: 2, 2: 1, 3: 0, 4: h'7b22666c6f6f72223a317d', 5: {1: 4, 2: 2, 3: {1: [1, 1]}}, 8: 13}",
+      "11 s0@340 superseded {0: 8, 2: 1, 3: 2, 7: 15, 9: 1, 40: [2, \"RewardSelectedMessage\", h'0001']}",
+      "12 s1@0 superseded {0: 20, 1: 1, 2: 2, 3: 0, 4: h'7b22666c6f6f72223a327d', 5: {1: 5, 2: 2, 3: {1: [1, 2]}}, 8: 13}",
+      "13 s1@36 superseded {0: 3, 2: 1, 5: 2, 6: 0, 7: \"RestSiteRoom\", 11: [\"HEAL\", \"SMITH\"], 41: 12}",
+      "14 s1@75 superseded {0: 10, 2: \"HEAL\", 4: true, 5: 1, 40: [2, \"OptionIndexChosenMessage\", h'0100']}",
+      "15 s1@121 superseded {0: 3, 2: 7, 5: 2, 6: 0, 7: \"\"}",
+      "16 s1@132 {0: 4, 2: 1765407200, 42: 1, 43: 2}",
+      "17 s1@147 {0: 20, 1: 0, 2: 1, 3: 0, 4: h'7b22666c6f6f72223a317d', 5: {1: 0, 2: 0, 3: {1: [0, 0]}}, 8: 13}",
+      "18 s1@183 {0: 3, 2: 1, 5: 1, 6: 0, 7: \"CombatRoom\", 41: 17}",
+      "19 s1@207 {0: 3, 2: 7, 5: 2, 6: 0, 7: \"\"}"
+    ],
+    "tail_records": 0,
+    "stale_tail_records": 0,
+    "problems": [],
+    "index": "{1: 20, 2: [[230, 0, 380], [531, 12, 218]], 3: [[1, 0, 11, 0, 0], [2, 0, 47, 1, 1], [17, 1, 147, 0, 1]], 4: [[18, 1, 183, 1, \"CombatRoom\", 17]], 5: h'6008d109af3a1cff2bbfdc7b32b9088beb580282a5ffe133d03d8166f954ea0b', 7: {1: 0, 2: 2, 3: 42, 4: 0}, 9: {1: 2, 2: 1, 3: 13, 4: false, 5: 0, 6: false, 10: 0}}",
+    "index_built_matches": true
+  }
+}

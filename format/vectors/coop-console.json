@@ -1,0 +1,61 @@
+{
+  "description": "A co-op seat's tape (header 10 multiplayer, 142 the local net ID) with a teammate's network message and dev console commands. The index counts them (integrity 4, console summary 132).",
+  "build": [
+    {
+      "op": "create",
+      "header": "{1: \"VECTORSEED02\", 2: \"v0.114.0\", 3: [[\"BaseLib\", \"1.0.0\"]], 5: {1: [\"CHARACTER.IRONCLAD\", \"CHARACTER.SILENT\"], 2: 0, 3: 1, 4: [], 5: false, 6: 2, 7: false, 9: 1765400000}, 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 8: 1765400000, 10: true, 101: \"a7b9a9c0\", 103: \"net:v0.114.0\", 133: {1: true, 2: false}, 140: 1, 141: [1, 2, 3, 4, 5, 7, 12], 142: 1}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 0, 5: 0, 6: 0, 7: \"\"}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 20, 1: 0, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a307d', 5: {1: 0, 2: 0, 3: {1: [0, 0], 2: [0, 0]}}, 8: 13}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 13, 2: 2, 3: \"RewardSelectedMessage\", 4: h'0102', 5: 40}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 15, 2: \"gold\", 3: [\"100\"], 4: 1, 6: true, 7: false}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 17, 2: true, 3: \"Added 100 gold\"}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 15, 2: \"help\", 6: false, 7: false}"
+    },
+    {
+      "op": "close",
+      "claims": "{1: 2, 2: 0, 3: 0, 4: 0}"
+    }
+  ],
+  "expect": {
+    "status": "closed",
+    "version": "0.1",
+    "header": "{1: \"VECTORSEED02\", 2: \"v0.114.0\", 3: [[\"BaseLib\", \"1.0.0\"]], 5: {1: [\"CHARACTER.IRONCLAD\", \"CHARACTER.SILENT\"], 2: 0, 3: 1, 4: [], 5: false, 6: 2, 7: false, 9: 1765400000}, 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 8: 1765400000, 10: true, 101: \"a7b9a9c0\", 103: \"net:v0.114.0\", 133: {1: true, 2: false}, 140: 1, 141: [1, 2, 3, 4, 5, 7, 12], 142: 1}",
+    "chunks": [
+      "8 header r0 len 188",
+      "212 body+ r0 len 129",
+      "357 index r6 len 93"
+    ],
+    "valid_length": 486,
+    "records": [
+      "0 s0@0 {0: 3, 2: 0, 5: 0, 6: 0, 7: \"\"}",
+      "1 s0@11 {0: 20, 1: 0, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a307d', 5: {1: 0, 2: 0, 3: {1: [0, 0], 2: [0, 0]}}, 8: 13}",
+      "2 s0@51 {0: 13, 2: 2, 3: \"RewardSelectedMessage\", 4: h'0102', 5: 40}",
+      "3 s0@86 {0: 15, 2: \"gold\", 3: [\"100\"], 4: 1, 6: true, 7: false}",
+      "4 s0@107 {0: 17, 2: true, 3: \"Added 100 gold\"}",
+      "5 s0@128 {0: 15, 2: \"help\", 6: false, 7: false}"
+    ],
+    "tail_records": 0,
+    "stale_tail_records": 0,
+    "problems": [],
+    "index": "{1: 6, 2: [[212, 0, 141]], 3: [[1, 0, 11, 0, 0]], 4: [], 5: h'05ee1a6ef6672a09aebaca03789f45e388100ba75a0fde7af683fd519ff1e0fd', 7: {1: 2, 2: 0, 3: 0, 4: 0}, 9: {1: 1, 2: 0, 3: 0, 4: true, 5: 0, 6: false, 10: 0}, 132: {1: true, 2: false, 3: 2, 4: 1}}",
+    "index_built_matches": true
+  }
+}

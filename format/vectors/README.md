@@ -1,0 +1,51 @@
+# `.cairn` vectors
+
+Files every `.cairn` reader is checked against (spec section 8). Each vector is:
+
+- `NAME.json`: `description`, the `build` steps that made the files, and `expect`: what a reader makes of them.
+- `NAME.cairn`: the tape. `NAME.cairn.tail`: its tail sidecar, when the vector has one with records.
+
+`expect` holds: `status` (`closed`, `in_progress` or `rejected` with a `reason`), the `version`, the `header` in CBOR
+diagnostic notation (RFC 8949 section 8, with appendix G's `_` encoding indicators), the `chunks` (`offset kind
+r<first record> len <payload length>`, `body+` = segment start), `valid_length`, every record as `number
+s<segment>@<offset in the decoded segment>` (or `tail@<offset>`), `superseded` when it is, then the record in
+diagnostic notation; `tail_records`, `stale_tail_records`, the `problems` by code (spec 6.2), the `index` (stored on a
+closed file, built otherwise) and whether the built index matches it.
+
+| Vector | What it checks |
+|---|---|
+| minimal-closed | A whole short run: three body chunks, index, trailer; every new record kind and key 40, 41, Checksum bytes |
+| in-progress-tail | No trailer; the last room's records only in the tail sidecar |
+| torn-tail | The tail's last record cut short: only it is lost |
+| stale-tail | A crash between a body append and emptying the tail: stale tail records dropped |
+| torn-body-chunk | A crash inside a body append: the torn chunk dropped, its records from the tail |
+| resume-continue | Save and quit, resume: a second segment, Session key 43, superseded records |
+| repacked | resume-continue repacked: one segment at q11, index key 6 |
+| resume-rollback | A Session naming an earlier checkpoint: a whole room superseded |
+| resume-gap | A gap: nothing superseded, incomplete |
+| mid-run-start | Header key 143, a point-0 Checkpoint first |
+| unknown-data | Unknown kinds, keys and every CBOR item a reader must accept, kept as written |
+| coop-console | Multiplayer header keys, a teammate's NetMessage, console records and the index's console summary |
+| corrupt-middle-chunk | A bad CRC before the end: read up to it, damage |
+| trailer-cut | A close cut short: read as in progress, the lone index chunk ignored |
+| big-header | A header over 1 KB (a net ID table): its chunk Brotli-compressed |
+| rejected-magic, rejected-major | Files a reader must refuse |
+
+The saves inside are stand-ins (`{"floor":1}`), not game saves: the vectors test the container and records, not the
+game. No vector holds user data.
+
+**Checking** (`../t0.ps1`, `../../src/t0.ps1`): `Cairn.Tape.Check vectors check format/vectors` reads every committed
+file and compares with `expect`; then runs the `build` steps with `Cairn.Tape`'s writer and compares the files it
+writes with the committed ones (Brotli's bytes may differ with another runtime's encoder; then the files must still
+read the same); closed vectors without problems must also repack to the same records.
+
+**Changing them**: edit or add a `NAME.json` with its `build` steps (ops: `create` header, `append` record, `cut`,
+`close` claims, `crash`, `resume`, `repack`, `save-tail`, `restore-tail`, `truncate` file bytes, `xor` file offset
+value, or `xor` with `chunk` = the chunk's index and `offset` in its payload), then
+
+```powershell
+dotnet run --project src\Cairn.Tape.Check -c Release -- vectors gen format\vectors
+```
+
+which writes the files and fills `expect`. Review the `expect` diff by hand before committing: it is the format's
+truth, and `gen` only records what the current reader says.

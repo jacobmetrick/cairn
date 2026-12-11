@@ -1,0 +1,34 @@
+using System.Diagnostics;
+using Cairn.Tape;
+
+// Cairn.Tape checks. Usage:
+//   selftest                 CBOR, CRC, writer and reader, crash recovery, fuzzed torn and damaged files
+//   vectors check <dir>      the format's vectors read and write as committed
+//   vectors gen <dir>        write the vectors' files and expectations from their build steps
+//   size <spgn> <saves dir> <out dir>   tape-size measure (see src/CLAUDE.md); test data copies only
+var sw = Stopwatch.StartNew();
+int rc;
+try
+{
+    rc = args.Length switch
+    {
+        >= 1 when args[0] == "selftest" => SelfTest.Run(),
+        >= 3 when args[0] == "vectors" && args[1] == "check" => Vectors.Check(args[2]),
+        >= 3 when args[0] == "vectors" && args[1] == "gen" => Vectors.Gen(args[2]),
+        >= 4 when args[0] == "size" => SizeMeasure.Run(args[1], args[2], args[3]),
+        _ => Usage(),
+    };
+}
+catch (Exception e)
+{
+    Console.WriteLine("FAIL: " + e);
+    rc = 1;
+}
+Console.WriteLine($"({sw.ElapsedMilliseconds} ms)");
+return rc;
+
+static int Usage()
+{
+    Console.WriteLine("usage: selftest | vectors check <dir> | vectors gen <dir> | size <spgn> <saves dir> <out dir>");
+    return 2;
+}

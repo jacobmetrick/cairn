@@ -8,3 +8,6 @@ tapes/
 *.spgn
 *.cairn
 *.cairnstart.json
+
+# Conformance vectors are synthetic, not user data
+!format/vectors/*.cairn

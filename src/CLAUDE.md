@@ -1,0 +1,34 @@
+# src/: Cairn.Tape, the one `.cairn` reader and writer
+
+- `Cairn.Tape/`: the reader (`TapeReader`), writer (`TapeWriter`, `TapeRepack`), index (`TapeIndex`, `IndexBuilder`),
+  CBOR (`Cbor.cs`: value model, decoder, encoder, diagnostic notation), CRC-32C and the container (`TapeFormat.cs`,
+  with the `ITapeStorage` the mods implement on the game's mod storage). The format is `../format/spec.md`.
+- **Compiled in as source**, never copied: a mod or tool imports `src\Cairn.Tape\Cairn.Tape.Sources.props` in its
+  `.csproj`. `Cairn.Tape.csproj` builds it as a library only to check it builds on its own (warnings are errors).
+- **Workshop rules** (root `CLAUDE.md`): C# only, net9.0, nothing outside the game's own runtime
+  (`System.IO.Compression`'s Brotli, `System.Security.Cryptography`'s SHA-256), no reflection, no code generation,
+  no unsafe code. Every file starts with `#nullable disable` and has explicit `using`s, so it compiles under any mod's
+  settings. No game types: the mods adapt to it.
+- Synchronous and not thread-safe: the recorder calls the writer from one background thread. `FileTapeStorage`
+  fsyncs each append, about 1.5 ms per record on this machine (a whole run's records: about 3 s, spread over the run).
+- A format change is one branch with `../format/` (spec, registry, schema, vectors); see `../format/CLAUDE.md`.
+
+## Cairn.Tape.Check
+
+`dotnet run --project src\Cairn.Tape.Check -c Release -- <command>`:
+
+- `selftest`: CBOR (RFC 8949 appendix A items, malformed input, depth), CRC-32C, write and read a run, a crash at
+  every byte of a cut and of a tail append (nothing durable lost, every state resumes), truncation at every length
+  (always a prefix, never an exception but a rejection before the header ends), 3,000 randomly damaged copies, resume,
+  rollback and gap, repack, rejections.
+- `vectors check|gen format\vectors`: `../format/vectors/README.md`.
+- `size <old .spgn> <kept saves dir> <out dir>`: the tape-size measure of `../docs/MIGRATION-MEASURES.md`: an old lean
+  tape's records plus the run's kept room-entry saves (`cairn-playback\seek-cache\<key>\*.cairnstart.json`) written
+  through `TapeWriter` (q5, a cut per room), closed, then repacked (q11). Run it on **copies** in the git-ignored
+  `tapes\` folder, never on the user's originals; it prints sizes only.
+
+## T0
+
+`powershell -ExecutionPolicy Bypass -File src\t0.ps1` (about 20 s): builds `Cairn.Tape` (library, warnings as
+errors) and `Cairn.Tape.Check` (as source), runs `selftest`, then `vectors check format\vectors`. A change to `src\`
+runs every folder's T0 (`tools\check-touched.ps1`), since the reader is compiled into each.
