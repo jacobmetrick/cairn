@@ -166,6 +166,33 @@ public class SessionTapeTests
         Assert.Equal(ResumeAction.NewTape, TapeCatalog.PlanResume(mem, names, Key with { StartTime = 1 }, SaveHash.Of(Save(1, 5))).Action);
     }
 
+    // Found in a played save and quit (2026-12-11): the game's load is not a faithful round trip (a map point saved
+    // without can_modify loads with it true), so the loaded save never equalled the checkpoint and every continue
+    // was recorded as a gap. The plan compares checkpoints after the game's round trip.
+    [Fact]
+    public void A_continue_matches_after_the_games_load_round_trip()
+    {
+        var mem = new MemoryTapeStorage();
+        var sink = TapeSink.Create(mem, TapeCatalog.NewName(Key, mem.Files.Keys), Header(Key), _ => { });
+        long cp1 = WriteRoom(sink, 1, 1);
+        long cp2 = WriteRoom(sink, 2, 1);
+        sink.Detach();
+        sink.Drain(TimeSpan.FromSeconds(10));
+        var names = mem.Files.Keys.ToList();
+        static string RoundTrip(byte[] json) => Encoding.UTF8.GetString(json).Replace("}", ",\"can_modify\":true}");
+
+        Assert.Equal(ResumeAction.Gap, TapeCatalog.PlanResume(mem, names, Key, SaveHash.Of(RoundTrip(Save(2, 999)))).Action);
+        var plan = TapeCatalog.PlanResume(mem, names, Key, SaveHash.Of(RoundTrip(Save(2, 999))), RoundTrip);
+        Assert.Equal(ResumeAction.Continue, plan.Action);
+        Assert.Equal(cp2, plan.Checkpoint);
+        plan = TapeCatalog.PlanResume(mem, names, Key, SaveHash.Of(RoundTrip(Save(1, 999))), RoundTrip);
+        Assert.Equal(ResumeAction.Rollback, plan.Action);
+        Assert.Equal(cp1, plan.Checkpoint);
+        // A save the round trip cannot read is compared as written.
+        Assert.Equal(ResumeAction.Continue,
+            TapeCatalog.PlanResume(mem, names, Key, SaveHash.Of(Save(2, 999)), _ => throw new InvalidDataException()).Action);
+    }
+
     [Fact]
     public void A_closed_tape_is_never_resumed()
     {

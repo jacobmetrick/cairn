@@ -50,8 +50,13 @@ internal static class TapeCatalog
     /// <summary>
     /// Compares a loaded save with the in-progress tapes of the same run (newest name first) and plans the session.
     /// A closed or damaged tape is never resumed (spec 3.3): the session starts a new, mid-run tape.
+    /// <para><paramref name="asLoaded"/> turns a checkpoint's save into the JSON the game holds after loading it. The
+    /// game's load is not a faithful round trip (v0.114.0: a map point saved without <c>can_modify</c> loads with it
+    /// true), and the recorder sees the loaded save only as the game deserialized it, so both sides are compared after
+    /// the same round trip. Null (unit tests): checkpoints are compared as written.</para>
     /// </summary>
-    public static ResumePlan PlanResume(ITapeStorage storage, IEnumerable<string> names, RunKey key, string loadedSaveHash)
+    public static ResumePlan PlanResume(ITapeStorage storage, IEnumerable<string> names, RunKey key, string loadedSaveHash,
+                                        Func<byte[], string>? asLoaded = null)
     {
         foreach (var name in names.Where(n => n.StartsWith(key.Stem, StringComparison.Ordinal) && n.EndsWith(Extension, StringComparison.Ordinal))
                      .OrderByDescending(n => n, StringComparer.Ordinal))
@@ -65,22 +70,28 @@ internal static class TapeCatalog
             var live = tape.BuiltIndex.Checkpoints;
             if (live.Count == 0) return new ResumePlan(ResumeAction.Gap, name, null, "the tape has no checkpoint");
             var last = live[^1];
-            if (HashOf(tape, last.Record) == loadedSaveHash)
+            if (HashOf(tape, last.Record, asLoaded) == loadedSaveHash)
                 return new ResumePlan(ResumeAction.Continue, name, last.Record, "the loaded save is the tape's last checkpoint");
             for (int i = live.Count - 2; i >= 0; i--)
-                if (HashOf(tape, live[i].Record) == loadedSaveHash)
+                if (HashOf(tape, live[i].Record, asLoaded) == loadedSaveHash)
                     return new ResumePlan(ResumeAction.Rollback, name, live[i].Record, "the loaded save is an earlier checkpoint");
             return new ResumePlan(ResumeAction.Gap, name, null, "no checkpoint matches the loaded save");
         }
         return new ResumePlan(ResumeAction.NewTape, null, null, "no in-progress tape of this run");
     }
 
-    private static string? HashOf(Tape tape, long record)
+    private static string? HashOf(Tape tape, long record, Func<byte[], string>? asLoaded)
     {
         var r = tape.Records.FirstOrDefault(x => x.Number == record);
         if (r == null) return null;
         var save = r.Value.Get(4);
-        return save?.Type == CborType.Bytes ? SaveHash.Of(save.Bytes) : null;
+        if (save?.Type != CborType.Bytes) return null;
+        if (asLoaded != null)
+        {
+            try { return SaveHash.Of(asLoaded(save.Bytes)); }
+            catch (Exception) { /* a save this game cannot read is compared as written */ }
+        }
+        return SaveHash.Of(save.Bytes);
     }
 
     /// <summary>A free name for a new tape of this run: the stem, then <c>_2</c>, <c>_3</c>… when one is taken.</summary>

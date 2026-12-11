@@ -94,6 +94,18 @@ internal sealed partial class RecordingSession
     /// <summary>The save the game last loaded (<c>RunState.FromSerializable</c>), as JSON; taken by the next run start.</summary>
     private static string? _loadedSave;
 
+    /// <summary>
+    /// A checkpoint's save as the game holds it once loaded: read as the main menu's Continue reads it, then written
+    /// as <see cref="OnSaveLoaded"/> writes the loaded save, so a resume compares like with like.
+    /// </summary>
+    private static string AsLoaded(byte[] json)
+    {
+        var read = SaveManager.FromJson<SerializableRun>(Encoding.UTF8.GetString(json));
+        if (!read.Success || read.SaveData is not { } save)
+            throw new InvalidDataException($"this game cannot read the save ({read.Status})");
+        return SaveManager.ToJson(save);
+    }
+
     public static void OnSaveLoaded(SerializableRun save)
     {
         try { _loadedSave = SaveManager.ToJson(save); }
@@ -142,7 +154,7 @@ internal sealed partial class RecordingSession
         var key = GameFacts.Key(state);
         byte[]? loadedJson = loaded != null ? Encoding.UTF8.GetBytes(loaded) : null;
         var plan = loadedJson != null
-            ? TapeCatalog.PlanResume(RecorderStorage.Tapes, RecorderStorage.TapeNames(), key, SaveHash.Of(loadedJson))
+            ? TapeCatalog.PlanResume(RecorderStorage.Tapes, RecorderStorage.TapeNames(), key, SaveHash.Of(loadedJson), AsLoaded)
             : new ResumePlan(ResumeAction.NewTape, null, null, "the loaded save could not be read");
         RecordingSession session;
         if (plan.Action == ResumeAction.NewTape || plan.TapeName == null)

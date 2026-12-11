@@ -34,7 +34,9 @@ Recorder", as the old one (design section 0). Game v0.114.0. It writes `.cairn` 
   fight, which the state checksum reads and the save lacks; absent before the first fight), mod state (key 7) and the
   save schema version. The room-entry Boundary's key 41 names it.
 - **Resume** (a save loaded: `RunState.FromSerializable` prefix): the loaded save's hash (JSON without `save_time`,
-  `num_reloads`) against the in-progress tapes of the same run key: continue, rollback or gap in that tape (a new
+  `num_reloads`) against the in-progress tapes of the same run key, each checkpoint's save put through the game's own
+  load round trip first (`SaveManager.FromJson` then `ToJson`: the game's load is lossy, so a save never equals the
+  checkpoint it came from as written; found in a played save and quit, 2026-12-11): continue, rollback or gap in that tape (a new
   segment, Session record, point-0 Checkpoint of the loaded save), else a new tape that starts mid-run (header 143).
   Closed or damaged tapes are never resumed.
 - **Meaning-level records**, ported from cairn-old-spgn `recorder/src/CairnRecorder/RecordingSession.cs` (v0.113+
