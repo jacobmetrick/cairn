@@ -412,6 +412,9 @@ internal static class StepBack
 
     // ---------------------------------------------------------------- the load
 
+    /// <summary>A Back's checkpoint is loading: the game's asset preloads are skipped (<see cref="BackLoadNoPreloads"/>).</summary>
+    public static bool Loading { get; private set; }
+
     /// <summary>
     /// A Back by load: the run is torn down in place (as the game's own load of a dropped save does: no main menu), the
     /// checkpoint loads as a seek loads it (<see cref="Seek.RunAsync"/>, target <c>#RECORD</c>) and the new replay runs
@@ -420,7 +423,10 @@ internal static class StepBack
     public static async Task<SeekResult> ReloadAsync(string tapeCopy, Reload reload, Func<PlaybackTape, Checkpoint, ReplayController> make)
     {
         RunManager.Instance.CleanUp();
-        var r = await Seek.RunAsync(tapeCopy, "#" + reload.Checkpoint, ModEntry.Log, make);
+        SeekResult r;
+        Loading = true;
+        try { r = await Seek.RunAsync(tapeCopy, "#" + reload.Checkpoint, ModEntry.Log, make); }
+        finally { Loading = false; }
         r.Replay?.Log.Line($"Back: loaded checkpoint #{reload.Checkpoint} in {r.Seconds * 1000:0} ms (save {r.ReadSaveMs:0} ms, set-up {r.SetUpMs:0} ms, "
             + $"LoadRun {r.LoadRunMs:0} ms, ready {r.ReadyMs:0} ms); replaying to record #{reload.Target}.");
         _detail += $"; load {r.Seconds * 1000:0} ms (LoadRun {r.LoadRunMs:0} ms)";
