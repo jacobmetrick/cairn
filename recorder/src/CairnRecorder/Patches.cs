@@ -206,7 +206,8 @@ internal static class ModNetMessagePatch
         try
         {
             if (ModNetMessages.Classify(__instance, message) != ModNetMessages.Verdict.Record) return;
-            RecordingSession.Current?.RecordModNetMessage(message, senderId);
+            if (LaunchPatch.Launching > 0) RecordingSession.HoldBeforeRun(message, senderId);
+            else RecordingSession.Current?.RecordModNetMessage(message, senderId);
         }
         catch (Exception ex)
         {

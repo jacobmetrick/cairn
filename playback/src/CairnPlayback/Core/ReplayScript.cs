@@ -244,7 +244,26 @@ public sealed class ReplayScript
             bool Same(TapeRecord r) => local == null || OwnerOf(r) is not { } o || o == buyer;
             int last = previous.GetValueOrDefault(buyer, -1);
             int start = p;
-            while (start > 0 && order[start - 1] > last && IsPurchaseEffect(records[order[start - 1]]) && Same(records[order[start - 1]])) start--;
+            while (start > 0)
+            {
+                int k = start - 1;
+                if (order[k] > last && IsPurchaseEffect(records[order[k]]) && Same(records[order[k]]))
+                {
+                    start--;
+                    continue;
+                }
+                // A map vote and move written between a purchase's effects and the purchase itself, all before the
+                // room's exit: the vote was taken while the purchase was still finishing (a dual run's replayer moving
+                // on, J342LPTVTCR2 #83-#86). Look past them when an effect of the same purchase comes before them.
+                int j = k;
+                while (j >= 0 && order[j] > last && IsMapMove(records[order[j]]) && Same(records[order[j]])) j--;
+                if (j < k && j >= 0 && order[j] > last && IsPurchaseEffect(records[order[j]]) && Same(records[order[j]]))
+                {
+                    start = j + 1;
+                    continue;
+                }
+                break;
+            }
             previous[buyer] = original;
             if (start == p) continue;
             order.RemoveAt(p);
@@ -252,6 +271,9 @@ public sealed class ReplayScript
         }
         return order;
     }
+
+    private static bool IsMapMove(TapeRecord r) =>
+        r is ActionRecord { TypeName: "NetVoteForMapCoordAction" or "NetMoveToMapCoordAction" };
 
     private static bool IsPurchaseEffect(TapeRecord r) => r switch
     {

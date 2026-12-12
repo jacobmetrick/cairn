@@ -91,11 +91,11 @@ run (a tape is repacked at its env's next launch, so the last of each env may be
 <!-- generated: NEW_SIZE_TABLE -->
 | Tapes | Count | Total | Median | Largest | Median per floor | Median against the old lean `.spgn` |
 |---|---:|---:|---:|---:|---:|---:|
-| All re-recorded | 69 | 2.6 MB | 32.4 KB | 158.1 KB | 3.05 KB | 31% |
+| All re-recorded | 69 | 2.6 MB | 32.5 KB | 158.1 KB | 3.05 KB | 31% |
 | 48-floor runs | 14 | 0.8 MB | 60.3 KB | 73.3 KB | 1.26 KB | 37% |
 | Solo, no mods | 37 | 1.5 MB | 35.3 KB | 73.3 KB | 1.71 KB | 34% |
 | Co-op (one seat) | 22 | 0.7 MB | 30.5 KB | 36.6 KB | 3.41 KB | 15% |
-| Modded | 10 | 0.4 MB | 31.2 KB | 158.1 KB | 4.66 KB | 5% |
+| Modded | 10 | 0.4 MB | 34.7 KB | 158.1 KB | 4.66 KB | 5% |
 
 69 of 69 route-A tapes re-recorded.
 <!-- /generated: NEW_SIZE_TABLE -->
@@ -180,10 +180,10 @@ Per-tape results are the `old_replay` column of `scenario-inventory.tsv`.
 <!-- generated: COVERAGE_TABLE -->
 | Build | Scenarios | Old: replayed clean | Old: not clean | Steps in the clean replays | Checksums in the clean replays | New: replayed clean |
 |---|---:|---:|---:|---:|---:|---:|
-| v0.114.0 | 79 | 69 | 10 | 19,603 | 20,883 | 63 |
+| v0.114.0 | 79 | 69 | 10 | 19,603 | 20,883 | 69 |
 | v0.113.1 | 33 | 32 | 1 | 16,882 | 21,836 | 0 |
 | v0.111.0 | 71 | 57 | 14 | 43,220 | 52,526 | 0 |
-| **All** | **183** | **158** | **25** | **79,705** | **95,245** | **63** |
+| **All** | **183** | **158** | **25** | **79,705** | **95,245** | **69** |
 <!-- /generated: COVERAGE_TABLE -->
 
 - Each tape on its own game build (v0.111.0 and v0.113.1 tapes on those builds, with the Playback built for them).
@@ -216,6 +216,11 @@ Per-tape results are the `old_replay` column of `scenario-inventory.tsv`.
 - New, seek and daily (2026-12-11, Playback 0.6.1, same tapes): 63 replay clean from the start and from every seek
   (the daily run 25_11_2026_1P added, 2Q8ER2S6B9XM now clean from floor 46 too; none lost). Playback only: tape sizes
   unchanged.
+- New, the last six (2026-12-11, Cairn Recorder 1.4.0 and Playback 0.7.0): all 69 replay clean from the start and from
+  every seek (J342LPTVTCR2, VW1VLVVB5EQU, BMK3VTXB1KD8, D666EULNXUTP and D206P7HKQDH4's two tapes added; none lost). Mod state, mod-screen picks
+  and a Blitz purchase's order in Playback; kind 16 in the Recorder; D666's mod settings file in the dual env. D206's
+  dual run used old Playback 0.9.120, which hands a mod's net messages through a game NetMessageBus. The re-records
+  barely move the sizes (modded median 31.2 to 34.7 KB: D666 now holds all 235 steps, not 21).
 - Of the 158, the 69 on v0.114.0 are what the new world must replay clean first; the 89 on older builds wait on the
   decision in SCENARIO-INVENTORY.md (route C).
 
@@ -272,7 +277,7 @@ written back (or a fight copy plus the game's replay to the target).
   the remaining spread is machine load and which rooms each sweep hits.
 - Previous floor (design 11.4 case 2): the `into-rewards` case is it (LHDBKP9JATAT, from floor 5's first decision to
   floor 4's rewards): one room load of 598 ms landing on the reward screen, then two room copies (28 and 10 ms).
-- **New** (2026-12-11, Cairn Playback 0.7.0, game v0.114.0, this PC, headless and muted, env `cn-mm-back`;
+- **New** (2026-12-11, Cairn Playback 0.8.0, game v0.114.0, this PC, headless and muted, env `cn-mm-back`;
   `measures.ps1 -Measure newback`): the cases of `tools/migration-measures/new-back-cases.tsv` on route-A re-records
   (`tapes\rra`), one launch each: `rooms:5` on LHDBKP9JATAT, 0VSKKWZQY9D2, ER0ZY92QYFGU and 29NTCMDF6R1Q (5 Backs
   from every room's way out), `first:2` on N5WQALPVD6BR (into the room before from every room's first decision), and

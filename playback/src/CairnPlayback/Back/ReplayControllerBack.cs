@@ -20,7 +20,7 @@ internal sealed partial class ReplayController
     /// <summary>
     /// The replay's own state at a copy, written back with it: what it has seen of the game (actions, boundaries and
     /// their snapshots), the recorded checksums matched, inputs started early, resumes still to reset, teammates' choice
-    /// IDs. What the game did after the copy is the future again.
+    /// IDs, the mod-state replay's progress and a held mod-screen pick. What the game did after the copy is the future again.
     /// </summary>
     internal sealed class Mark
     {
@@ -32,6 +32,8 @@ internal sealed partial class ReplayController
         public (int[], KeyValuePair<int, int>[])? Resume;
         public (int Record, int Floor)? RoomOpener;
         public string? RefusedConsole;
+        public object? ModState;
+        public ModChoiceReplay.Held? HeldModChoice;
     }
 
     internal Mark TakeMark() => new()
@@ -48,6 +50,8 @@ internal sealed partial class ReplayController
         Resume = _resumeReload?.Save(),
         RoomOpener = _roomOpener,
         RefusedConsole = RefusedConsole,
+        ModState = ModState?.SaveForBack(),
+        HeldModChoice = HeldModChoice,
     };
 
     private void PutMark(Mark m)
@@ -75,6 +79,8 @@ internal sealed partial class ReplayController
         if (m.Resume is { } r) _resumeReload?.Restore(r);
         _roomOpener = m.RoomOpener;
         RefusedConsole = m.RefusedConsole;
+        if (m.ModState != null) ModState?.RestoreForBack(m.ModState);
+        HeldModChoice = m.HeldModChoice;
         _combatWon = null;
         _wonRoom = null;
         _combatBegan = null;
@@ -114,6 +120,7 @@ internal sealed partial class ReplayController
         _observedBoundaries.Clear();
         _snapshots.Clear();
         _loadedRoomEntered = true;
+        ModState?.ForgetLoadRoomEntry();
         Log.Line($"Loaded the save at the fight's end (checkpoint #{start}): back on its reward screen; the room entry the load raised is not compared.");
     }
 

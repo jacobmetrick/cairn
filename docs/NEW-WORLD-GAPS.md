@@ -4,54 +4,60 @@ Which route-A tapes (design 12.2; `docs/SCENARIO-INVENTORY.md`) the new world do
 ranked by how many tapes each gap stops first. Clean means: the dual run replayed the old tape clean, the recorded
 seat's `.cairn` has as many steps as the old Playback's replay it recorded, and the new Playback replays it clean from
 the start and from seeks at floors 19, 30 and 46; for a co-op run, every seat's `.cairn` (the coverage table in
-`MIGRATION-MEASURES.md` counts the replay from the start only; both are 63 now).
+`MIGRATION-MEASURES.md` counts the replay from the start only; both are 69 now).
 
 Made 2026-12-11 by `tools/migration-measures/rerecord-route-a.ps1` (its README): every route-A tape re-recorded by
-Cairn Recorder 1.3.0 (Session in place at a resume, console kinds 15 and 17; old Playback 0.9.115 for the dual run)
-and replayed by Playback 0.6.1 (co-op seats, console commands, resumes, act entry hooks after a Neow checkpoint), v0.114.0 headless and muted, lean envs,
+Cairn Recorder 1.3.0 (Session in place at a resume, console kinds 15 and 17; old Playback 0.9.115 for the dual run),
+the four that needed it by Cairn Recorder 1.4.0 (mod-screen picks: `VW1VLVVB5EQU`, `BMK3VTXB1KD8`, `D206P7HKQDH4`,
+`D666EULNXUTP`), and replayed by Playback 0.7.0 (co-op seats, console commands, resumes, act entry hooks after a Neow
+checkpoint, mod state and mod-screen picks; `D206P7HKQDH4`'s dual run with old Playback 0.9.120), v0.114.0 headless and muted, lean envs,
 Workshop mods per tape. The tables are generated from `docs/measures/new-rerecord.tsv`, `new-replay.tsv` and
 `old-resume-reloads.tsv`; a tape's cause is what the Playback says it stopped on (a Session or gap it names counts as
 a resume), else its first unported feature (console, mod screen, mod state, co-op, in that order), else "seek" or
 "other". Rerun the command after a Recorder or Playback change; the prose below is by hand.
 
 <!-- generated: GAPS_TABLE -->
-63 of 69 route-A tapes replay clean in the new world (from the start and from floors 19, 30 and 46); 6 do not.
+69 of 69 route-A tapes replay clean in the new world (from the start and from floors 19, 30 and 46); 0 do not.
 
 | Rank | Gap | Tapes it stops first | Of those, the only gap the tape has | Other gaps the same tapes have |
 |---:|---|---:|---:|---|
-| 1 | Re-record: the dual run made no whole `.cairn` (old Playback or new Recorder) | 3 | 0 | mod state 3, co-op 2 |
-| 2 | Mod-screen picks: a choice on a mod's own screen (11.3 step 5) | 2 | 0 | mod state 2, resume 1 |
-| 3 | Other (read the divergence) | 1 | 0 | resume 1 |
 <!-- /generated: GAPS_TABLE -->
 
 ## The gaps, in order
 
 These are replay-coverage gaps only. The features the new mods don't have yet (the overlay, Back, the tape browser,
-the Playback's mod features) are listed in [`FEATURE-PARITY.md`](FEATURE-PARITY.md).
+the Playback's mod build check) are listed in [`FEATURE-PARITY.md`](FEATURE-PARITY.md).
 
 Co-op is no longer a gap of its own (Playback 0.4.0, 2026-12-11): every seat's `.cairn` of the co-op runs replays
 clean from the start, and from seeks to floors 5 and 8 as well (a by-hand check in env `cn-coop`: `743C77T9VBXN` and
-`UKZK8EKNGQ67` end before floor 19). The co-op runs still not clean stop on a re-record that lost steps
-(`D206P7HKQDH4`, 2).
+`UKZK8EKNGQ67` end before floor 19).
 
-1. **Re-record (3 tapes).** `D666EULNXUTP` (Acts from the Past + Act Toggler 2): the old Playback itself diverged in the
-   dual env at RunStart (run RNG UpFront counter 118, recorded 249), so only 21 of 235 steps were recorded. The old
-   baseline was clean; the difference is likely Act Toggler's settings, which the dual env does not carry (the mod's own
-   config, not a tape matter). Needs the env to carry the mod's config, then a `-Only D666EULNXUTP` re-record.
-   `D206P7HKQDH4` (co-op with Downfall, host and joiner tapes): both seats replay clean, but the recorded seat's
-   `.cairn` has 33 steps where the old Playback's replay had 35; not looked into yet (a decision the Recorder does not
-   write in a modded co-op run).
-2. **Mod-screen picks (2 tapes).** `VW1VLVVB5EQU` stops at an ARAM: Mayhem rune screen waiting for a choice the tape
-   does not have; `BMK3VTXB1KD8` replays "clean" over 2 steps where the old tape has 3 (the pick left out). The
-   Recorder does not record mod-screen choices yet.
-3. **Other (1 tape).** `J342LPTVTCR2`: a Blitz merchant on floor 4 (record #82, before the tape's only resume at
-   #543, so not a resume matter although the old list counted it as one): the third purchase's aux record
-   (`BlitzMerchantPrismaticCardRewardEntry`, #86) is written after the map vote (#83), so `MovePurchasesBeforeTheirEffects`
-   cannot move it in front of its card choice (#82), and the replay has a choice the game is not asking for. The old
-   tape's order differs; needs the Recorder to write a Blitz purchase before the vote, or the script to look past it.
+No route-A tape is left (2026-12-11). The last six were closed with Cairn Recorder 1.4.0, Playback 0.7.0 and, for
+`D206P7HKQDH4`, the old Playback 0.9.120 in its dual run:
 
-Mod state (kind 14, Boundary key 30) blocks no tape first: the modded solo tapes that are not stopped by another gap
-(`17LQB799MZ2F`, `X8B4MJULDAGS`, `9CA8VNJCMAEZ`) replay clean with their mods installed.
+- **Mod-screen picks** (`VW1VLVVB5EQU`, `BMK3VTXB1KD8`): the Recorder writes kind 16 (`Mods/ModChoices.cs`) and
+  Playback answers it (`Replay/ModChoiceReplay.cs`), both ported and generic. Re-recorded; clean 203/203 and 3/3.
+- **Mod state** (kind 14, Boundary key 30) in Playback (`Mods/ModStateReplay.cs` and the ported core): VW1VLVVB5EQU
+  needed it. One rule is new: a change record (occasion 3) is applied at the replay's save point of the checkpoint it
+  was written with, not when the step loop reaches it. In the dual run the old Playback put the mod's state after the
+  first pick back between two saves, so the Recorder wrote it with the next room entry's checkpoint; applied at its
+  step, the floor-2 room had already loaded with the mod's earlier monster hexes, and 198 of 260 checksums differed.
+- **`D666EULNXUTP`** (Acts from the Past + Act Toggler 2): the dual env lacked Act Toggler 2's own settings file, which
+  the sts2-envs regression manifest carries for this tape (`mod_configs`); `rerecord-env.ps1` now puts a tape's
+  mod_configs files in the profile for its launch. The old Playback then replays it clean (235/235), and the new
+  Playback replays the `.cairn` clean with no settings file (the checkpoint saves hold the acts).
+- **`J342LPTVTCR2`** (a Blitz merchant): the dual run recorded the map vote (#83, #84) between the third purchase's card
+  choice (#82) and the purchase itself (#86). `ReplayScript.MovePurchasesBeforeTheirEffects` now looks past a map vote
+  and move when an effect of the same purchase comes before them; of the 69 tapes' scripts only J342's changes.
+  Playback only, no re-record.
+- **`D206P7HKQDH4`** (co-op with Downfall, host and joiner tapes): every seat replayed clean, but the recorded seat's
+  `.cairn` had 33 steps where the old Playback's replay had 35. The two missing were the joiner's two
+  `PrismaticConfigMessage`s (a mod's own net message) right after the run start: in the dual run the old Playback's
+  stand-in net service handed a teammate's message straight to the handlers registered with it, never through the
+  game's `NetMessageBus.SendMessageToAllHandlers`, where the Recorder sees a mod's messages (as on a real host). Old
+  Playback 0.9.120 (cairn-old-spgn, allowed for re-recording, design 12.2) delivers a mod's message types through a game
+  `NetMessageBus`; re-recorded with it (sts2-envs `mod-builds\cn-last6-p0.9.120-v0.114.0`), the recorded seats replay
+  clean 35/35 and the other seats 33/33, the joiner's mod messages delivered by the new Playback.
 
 The seek gap and the daily run are closed (Playback 0.6.1, 2026-12-11), both in Playback with no Recorder or format
 change. `2Q8ER2S6B9XM` from floor 46: the checkpoint held the right counters, but the player's Ocarina draws a card from
@@ -86,10 +92,4 @@ save before its room is entered (`9LJM56441HVB` floor 46: Lord's Parasol buys th
 <!-- generated: GAPS_TAPES -->
 | Tape | Players | Has | New result (from the start) | First divergence | Cause |
 |---|---:|---|---|---|---|
-| `D206P7HKQDH4_NECROBINDER_Standard_4_v0_114_0_inprogress_host.spgn` | 2 | co-op, mod state | clean 33/33; clean 33/33 | the .cairn has 33 steps, the old tape 35: the Recorder left some out | re-record |
-| `D206P7HKQDH4_NECROBINDER_Standard_4_v0_114_0_inprogress_joiner.spgn` | 2 | co-op, mod state | clean 33/33; clean 33/33 | the .cairn has 33 steps, the old tape 35: the Recorder left some out | re-record |
-| `D666EULNXUTP_DEFECT_Standard_1_v0_114_0_inprogress.spgn` | 1 | mod state | no replay | 10-divergences 21/235 (record #2 (step 0) RunStart floor 0: run RNG UpFront counter 118, recorded 249) | re-record |
-| `BMK3VTXB1KD8_20261206T043438Z_abandoned.spgn` | 1 | mod state, mod-screen | clean 2/2 | the .cairn has 2 steps, the old tape 3: the Recorder left some out | mod-screen |
-| `VW1VLVVB5EQU_NECROBINDER_Standard_1_v0_114_0_inprogress.spgn` | 1 | mod state, mod-screen, resume | 1-divergences 3/200 | record #11 (step 3) mod screen: HextechRuneSelectionScreen is waiting for a choice the tape does not have (_completionSource); the replay stops here rather than close it | mod-screen |
-| `J342LPTVTCR2_20261129T035516Z_defeat.spgn` | 1 | resume | 1-divergences 25/200 | record #82 (step 25) choice: the tape has a choice (index [3]) but the game is not asking for one | other |
 <!-- /generated: GAPS_TAPES -->

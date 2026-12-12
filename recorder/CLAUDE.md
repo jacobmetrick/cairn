@@ -49,14 +49,14 @@ Recorder", as the old one (design section 0). Game v0.114.0. It writes `.cairn` 
 - **Meaning-level records**, ported from cairn-old-spgn `recorder/src/CairnRecorder/RecordingSession.cs` (v0.113+
   branches): Action, Aux (hook actions, resumes, cancellations, events, rests, treasure, card selects, rewards, shop,
   Crystal Sphere), Choice, Boundary, Checksum (dumps as bytes), RewardClaim, ShopBuy, RestOption, PlayResolved,
-  NetMessage (teammates', mods'), ModState (occasions 1-3), ConsoleCommand and ConsoleResult (15, 17: `ConsolePatches`, every command through `DevConsole.ProcessCommand(Player, string, string[])` before its effects, then the game's answer and a seedless `fight`'s encounter seed; a co-op `ConsoleCmdGameAction`'s ID as key 5). New: ChoiceReserved (21; a reserved choice no player made,
+  NetMessage (teammates', mods'; a mod's message the bus releases inside `RunManager.Launch`, before the session starts, is held and written after the start records with key 8: `Mods/HeldBeforeRun.cs`, 1.4.0), ModState (occasions 1-3), ModChoice (16, 1.4.0: `Mods/ModChoices.cs`; a screen pushed onto the overlay stack by a mod's code, outside `CardSelectCmd` and `PlayerChoiceSynchronizer`, is watched through its `TaskCompletionSource` fields, and a completed task's result is written with the RNG streams that moved while it was open, unless a Choice of the same player covers it), ConsoleCommand and ConsoleResult (15, 17: `ConsolePatches`, every command through `DevConsole.ProcessCommand(Player, string, string[])` before its effects, then the game's answer and a seedless `fight`'s encounter seed; a co-op `ConsoleCmdGameAction`'s ID as key 5). New: ChoiceReserved (21; a reserved choice no player made,
   written when its action resumes, or before the next checkpoint outside combat) and RewardSetBegun (22).
 - **End:** `RunManager.OnEnded` postfix: run-end Boundary, close with claims, repack at q11 (background thread).
   `RunManager.CleanUp` (save and quit) leaves the tape in progress.
 
 ## Not ported yet (later steps of design 11.3)
 
-Raw inputs (key 40, step 4), decision timing (E12), attention and offers (E17), mod screen choices (E13 E, kind 16), branched tapes from a Playback hand-off
+Raw inputs (key 40, step 4), decision timing (E12), attention and offers (E17), branched tapes from a Playback hand-off
 (E11), the run-end patch drift Fault, a v0.115 `ModStorage` backend. The old recorder's built-in mod declarations
 (`ModDeclarations.json`) are not ported on purpose: product code never names a mod. Capability 4 is promised at the
 header; a session that later cannot read counters leaves Checkpoint key 5 out (the header cannot be changed then).

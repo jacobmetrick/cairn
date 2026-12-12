@@ -137,6 +137,7 @@ internal sealed partial class RecordingSession
     private void OnPlayerChoiceReceived(Player player, uint choiceId, NetPlayerChoiceResult result) => Guarded("choice", () =>
     {
         _reserved.Remove((player.NetId, choiceId));
+        CoverModScreens(player.NetId);
         Emit(Records.MakeChoice(choiceId, player.NetId, Serialize(result), (int)result.type, GameFacts.CurrentEventPage(_state)));
         if (player.NetId != GameFacts.LocalOwner(_state)) ObserveTeammateChoice(player.NetId, choiceId, result);
         else ObserveChoice(player.NetId, result);

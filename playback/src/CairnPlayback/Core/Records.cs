@@ -82,6 +82,7 @@ public class TapeRecord
             RecordKind.NetMessage => new NetMessageRecord(index, offset, raw),
             RecordKind.ConsoleCommand => new ConsoleCommandRecord(index, offset, raw),
             RecordKind.ConsoleResult => new ConsoleResultRecord(index, offset, raw),
+            RecordKind.ModChoice => new ModChoiceRecord(index, offset, raw),
             _ => new TapeRecord(index, offset, raw),
         };
     }

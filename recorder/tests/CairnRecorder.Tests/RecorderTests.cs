@@ -99,6 +99,39 @@ public class RecordsTests
     }
 
     [Fact]
+    public void Mod_choice_records_and_values()
+    {
+        string? Model(object o) => o is string s && s.StartsWith("RELIC.") ? s : null;
+        int? Deck(object o) => o is string s && s.StartsWith("CARD.D") ? 4 : null;
+        (int, int)? Combat(object o) => o is string s && s.StartsWith("CARD.C") ? (2, 1) : null;
+        Assert.Equal(0, ModChoiceValues.Encode(null, Model, Deck, Combat).GetInt(1));
+        Assert.Equal(4, ModChoiceValues.Encode(7, Model, Deck, Combat).GetInt(1));
+        Assert.Equal(7, ModChoiceValues.Encode(new List<int> { 1, 2 }, Model, Deck, Combat).GetInt(1));
+        var models = ModChoiceValues.Encode(new List<string> { "RELIC.A" }, Model, Deck, Combat);
+        Assert.Equal(1, models.GetInt(1));
+        Assert.Equal("RELIC.A", models.Get(2).Items[0].Text);
+        Assert.Equal(6, ModChoiceValues.Encode("RELIC.B", Model, Deck, Combat).GetInt(1));
+        Assert.Equal(2, ModChoiceValues.Encode(new[] { "CARD.D1" }, s => "CARD", Deck, Combat).GetInt(1));
+        Assert.Equal(3, ModChoiceValues.Encode(new[] { "CARD.C1" }, s => "CARD", Deck, Combat).GetInt(1));
+        var odd = ModChoiceValues.Encode(new object(), Model, Deck, Combat);
+        Assert.Equal(99, odd.GetInt(1));
+        Assert.Equal("System.Object", odd.GetText(2));
+
+        var r = Records.MakeModChoice(1, "Mod.Screen", null, models, null, new Dictionary<int, long> { [3] = 9 },
+            new Dictionary<ulong, IReadOnlyDictionary<int, long>>());
+        Assert.Equal(16ul, r.GetUInt(0));
+        Assert.Equal("Mod.Screen", r.GetText(5));
+        Assert.Null(r.Get(6));
+        Assert.Null(r.Get(10));
+        Assert.Null(r.Get(11));
+        Assert.Equal(9, r.Get(9).Pairs[0].Value.AsLong());
+        var cancelled = Records.MakeModChoice(1, "Mod.Screen", "_done", null, 1, null, null);
+        Assert.Null(cancelled.Get(8));
+        Assert.Equal(1, cancelled.GetInt(10));
+        Assert.Equal("_done", cancelled.GetText(6));
+    }
+
+    [Fact]
     public void Cbor_bridge_drops_nulls_and_keeps_order()
     {
         var m = new CMap { { 0, 14 }, { 2, 1 } }.AddIf(3, null).AddIf(4, new List<object?> { "a", 1L, null, true });

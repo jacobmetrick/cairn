@@ -3,7 +3,7 @@
   "name": "Cairn Playback",
   "author": "Jacob Metrick",
   "description": "Replays a run inside the game from a Cairn Recorder .cairn tape. This early build seeks to any room by loading the checkpoint save the tape holds for it; replaying the recorded decisions comes next.",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "has_pck": false,
   "has_dll": true,
   "min_game_version": "0.114.0",

@@ -466,7 +466,7 @@ if rerec is not None:
         v = by[c]
         only = sum(1 for g in v if not (g[2] - {c}))
         other = collections.Counter(x for g in v for x in g[2] if x != c)
-        lines.append(f"| {i} | {GAP_NAMES[c]} | {len(v)} | {only} | " + (', '.join(f'{k} {n}' for k, n in other.most_common()) or '—') + ' |')
+        lines.append(f"| {i} | {GAP_NAMES[c]} | {len(v)} | {only} | " + (', '.join(f'{k} {n}' for k, n in sorted(other.items(), key=lambda kv: (-kv[1], kv[0]))) or '—') + ' |')
     w('GAPS_TABLE', '\n'.join(lines))
     lines = ['| Tape | Players | Has | New result (from the start) | First divergence | Cause |', '|---|---:|---|---|---|---|']
     for r, t, f, c, div, res in sorted(gaps, key=lambda g: (ranked.index(g[3]), g[0]['file'])):

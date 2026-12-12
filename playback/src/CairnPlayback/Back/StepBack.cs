@@ -296,6 +296,10 @@ internal static class StepBack
         // before it does not bring back what the cancel then re-enables (LHDBKP9JATAT #1931: after the write-back and
         // the Smith opened and cancelled again, DIG was not available). Reached by a load too.
         noCopy |= rc.IsCancelledChoice(target) && !CombatManager.Instance.IsInProgress;
+        // A tape that keeps mod state (kind 14): a copy holds the game's models, not a mod's own state outside them, so
+        // writing one back parted from the tape on the next room's exit (VW1VLVVB5EQU at Neow). A checkpoint's save holds
+        // the mods' saved properties and the mod-state replay puts the recorded ones back: every Back there loads.
+        noCopy |= rc.ModState is { Records: > 0 };
         // 1. Inside the current fight, from the copy taken before the target's action. Not at a choice paused inside an
         // action: a write-back there leaves that action waiting (LHDBKP9JATAT #910 in the old world).
         if (!noCopy && idleInFight && FightCopies.HasFight(target))
