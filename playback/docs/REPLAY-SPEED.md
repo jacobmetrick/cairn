@@ -1,4 +1,4 @@
-# Replay speed: the fast-forward behind Back, seeks and loads (Playback 0.15.0, 2026-12-12)
+# Replay speed: the fast-forward behind Back, seeks and loads (Playback 0.15.0 and 0.17.0, 2026-12-12)
 
 A Back that loads a checkpoint (design 11.4) and a seek during a replay land on the checkpoint, then replay the
 recorded decisions to the target as fast as the game allows (the *fast-forward*). The worst Back is from a fight's
@@ -94,9 +94,8 @@ on 2026-12-11 (Playback 0.10.0) and in a 0.11.0 run of this work, so it predates
 - **No Back copies during a Back's fast-forward** (they cost about 2.5 ms per fight action): the into-fight Backs
   gained within the noise, and every later Back inside that fight became a load (31 fight-copy Backs of 40 ms became
   loads of 1.8 s). Left.
-- **Turning drawing off under the screen cover** (`RenderingServer.RenderLoopEnabled`). The cover is a still image,
-  so nothing new needs drawing while it is up; in a window this would save each frame's draw. Headless has no drawing,
-  so it cannot be measured here, and a mistake would freeze a player's screen: left for a windowed test (follow-up).
+- **Turning drawing off under the screen cover** with `RenderingServer.RenderLoopEnabled`: it stops the cover's own
+  reel too, and a mistake would freeze a player's screen. Built in 0.17.0 another way (section 7).
 - **The game's per-frame node work** (pool signal disconnects, card visuals, rich-text effects, Spine): the game's own
   code; skipping any of it changes what the screen holds at the target or reaches game logic (`CombatStateChanged`
   also recalculates enchantment values). Left.
@@ -128,7 +127,7 @@ at most about 0.25 s, for the riskiest kind of code Playback has.
 
 ## 6. Follow-ups
 
-- Drawing off under the screen cover, with a windowed test (section 5).
+- Drawing off under the screen cover (0.17.0, section 7): measure it in a window, with the user present (7.3).
 - The UI check (`--cairn-ui`, env `cn-spd-ui`, LHDBKP9JATAT: Step, Play, five Backs in and out of a fight, floor seeks
   both ways, Quit) is clean on 0.15.0.
 - Vsync off and tweens at once measured in a window (a player's Back): headless shows the frames, not the draws.
@@ -138,3 +137,74 @@ at most about 0.25 s, for the riskiest kind of code Playback has.
   `backload`, `hunt-sweep`, `rooms-o111` from 2026-12-09, and `cn-mm-replay`, `cn-feed-raw`, `cn-ms-replay` since):
   in a character preload (the Godot preload race of FAST-HEADLESS "Stalls") or mid-fight. The merged 0.15.0 replay
   check had two (one each), and the env's relaunch replayed the rest clean.
+
+## 7. The game not drawn under the cover (0.17.0)
+
+While a Back's still (`ScreenCover`) or a seek's loading screen (`LoadingScreen`, the whole screen) is up, the game's
+scene is not drawn; the cover, the small reel and the overlay (Quit stays in reach over the loading screen) are.
+Nothing but drawing changes: every node processes, tweens and animations run (the ones the game awaits included), and
+game code sees its nodes exactly as before. `Ui/DrawingOff.cs`.
+
+### 7.1 How, and why this way
+
+The root viewport's canvas cull mask (`Viewport.CanvasCullMask`): a viewport draws a canvas item only if the item and
+all its parents share a bit with the mask. Playback's own layers (the cover, the loading screen, the reel, the overlay)
+carry visibility layer 20 on every canvas item, beside the default layer 1 (set when a layer is built, again when
+drawing goes off, and on every item added under one while it is off); while a cover is up the mask is layer 20 alone,
+and the value it had (all layers) is written back when the last cover comes off. The game neither reads nor sets the
+mask or any visibility layer (v0.114 `sts2.dll`). Sub-viewports the game updates when visible (card intents, the
+map's drawings) are not drawn either, since nothing draws their textures; one set to draw once (a monster's death
+effect) still draws into its texture, as it is its own viewport. The game's only reads of the screen
+(`ViewportCapture`: the feedback screen, screenshots, the map's share button) are the player's own actions.
+
+Not chosen:
+- `RenderingServer.RenderLoopEnabled = false`: stops all drawing, the cover's turning reel and the overlay included,
+  and a window not redrawn shows stale or broken content when moved or uncovered: a state left stuck would freeze the
+  player's screen.
+- The root viewport's update mode: the root window has none of its own to set, and the RenderingServer's
+  (`ViewportSetActive`, `ViewportSetUpdateMode`) would stop the cover with the game, which draws in the same viewport.
+- Hiding the scene's nodes (`Visible = false`): that is game state (`IsVisibleInTree`, `visibility_changed`,
+  sub-viewports that update when visible, mouse picking), and a load builds a new, visible scene under the cover.
+
+### 7.2 Never left off
+
+Every way a cover comes off ends it: `ScreenCover.HideAsync` (at a Back's arrival: drawing comes back on as it starts,
+so the six frames before the still goes draw the new state under it, and a first draw's pipeline work is not seen),
+`ScreenCover`'s 30 s time-out, `LoadingScreen.Hide` (the replay waits, a load is refused, the session ends, its 90 s
+time-out), and `ReplaySession.End` turns it back on whatever is up. Besides, each frame while drawing is off, a cover
+that was freed, left the tree or was hidden by any other path counts as gone. Headless, where there is no screen to
+take a still of, a Back's cover is an empty layer, so the unattended checks run the same switches as a window (until
+0.16.0 headless had no cover at all). The UI check's state line says `drawing off` if, after an action settles, drawing
+is still off.
+
+`draw_under_cover` in Playback's `config.json` (`mod_data/cairnplayback-…/data/config.json`, false by default; an
+older file lacks the key, which means false) keeps drawing on: the windowed comparison's "before".
+
+Checked headless and muted on 0.17.0 (2026-12-12, copies of `tapes\rra17`, a loaded machine, no timings taken): the
+Back sweep's ten cases clean (envs `cn-dro-back` and `-coop`: 1103 solo and 52 co-op Backs, every cover's `drawing
+off` matched by its `drawing back on`); route-A, the 69 tapes clean from the start and the 53 seeks at floors 19, 30
+and 46 that a tape reaches clean (the same as `new-replay.tsv`; envs `cn-dro-replay`, `-w1`–`-w6` for the Workshop
+mods' tapes; one launch crashed with 0xC0000005 in `NAssetLoader` at an act change, with no cover up, section 6, and
+its relaunch replayed the rest clean); the UI check clean (`cn-dro-ui`: LHDBKP9JATAT Step, Play, five Backs in a
+fight, floor seeks both ways and a Back into the room before, Quit; 0QMW9DE588F4 a seek to floor 5's rewards and a
+Back into the fight; ER0ZY92QYFGU floor 38's fight and a Back into its event; no state line with `drawing off`).
+
+### 7.3 Measuring it in a window (to do, with the user present)
+
+Headless draws nothing, so the gain shows only in a window. In a `-World cairn` env with Playback 0.17.0, the same
+Backs twice, once with `"draw_under_cover": true` in Playback's `config.json` and once without (false), interleaved:
+`sts2env.ps1 check NAME -Windowed -PlaybackArgs '--cairn-check-back=164:3'` (LHDBKP9JATAT, into a fight by a load),
+`'--cairn-check-back=rooms:5'` for a whole sweep, or the overlay's Back and floor seeks by hand. Look at:
+- the game log (`sts2env.ps1 status NAME`, `logs\godot.log`): `[Cairn Playback] drawing off under the cover (a Back's
+  still | the loading screen)` and `drawing back on after N ms, F frames (…)`: N / F is the mean frame time under the
+  cover, the number this changes (with drawing on, each frame also pays the game's draw; 15–25 ms a frame headless in
+  section 3). With `draw_under_cover` true neither line is written.
+- the replay's log (`logs\TAPE_TIME.log` in Playback's storage): `Back: at record #T after N ms (PATH; …)` per Back,
+  `Back: fast-forward Step timings` (frames and wall time per kind of step) and `Back: loaded checkpoint … (teardown,
+  open, script, decode, save, set-up, LoadRun, ready)`; `checks\back-TIME.tsv` has each Back's ms by path (compare
+  `load-rewards-into-fight` and `load-in-fight`, where the fast-forward is longest) and `checks\seek-TIME.tsv` a
+  seek's phases.
+- by eye: the still and the small reel turn as before, the overlay over the loading screen answers, and the game
+  comes back drawn (not black) after every Back, seek, refused load and Quit.
+
+Do not publish the timings in MIGRATION-MEASURES from a loaded machine.

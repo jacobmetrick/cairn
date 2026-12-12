@@ -10,8 +10,8 @@ namespace CairnPlayback.Core
 {
     /// <summary>
     /// Where the tape browser finds tapes. Each source lists <c>.cairn</c> files; the browser never opens them for writing
-    /// (a replay reads a copy). Kept behind this interface so a source can be dropped or swapped if reading other mods'
-    /// storage (the game side's ModFiles.Others, through ModStorage on v0.115) is ever refused: the imported tapes stay.
+    /// (a replay reads a copy). In the game: Playback's own storage and the Cairn Recorder's (the game side's
+    /// <c>PlaybackStorage.Sources</c>); a folder of tapes on disk is the tools' (<c>tools/Playback.Check</c>).
     /// </summary>
     public interface ITapeSource
     {
@@ -25,20 +25,6 @@ namespace CairnPlayback.Core
         bool HasTail(string file);
         /// <summary>The file's last write (UTC), when the source can tell; a tape's header usually says when it started.</summary>
         DateTime? Modified(string file);
-    }
-
-    /// <summary>The <c>.cairn</c> files of one folder.</summary>
-    public sealed class FolderTapeSource : ITapeSource
-    {
-        private readonly string _dir;
-        public FolderTapeSource(string dir, string label, bool own) { _dir = dir; Label = label; Own = own; }
-        public string Label { get; }
-        public bool Own { get; }
-        public IEnumerable<string> Files() =>
-            Directory.Exists(_dir) ? Directory.EnumerateFiles(_dir, "*" + TapeShelf.Extension) : Enumerable.Empty<string>();
-        public byte[] Read(string file) => File.ReadAllBytes(file);
-        public bool HasTail(string file) => File.Exists(file + ".tail");
-        public DateTime? Modified(string file) => File.GetLastWriteTimeUtc(file);
     }
 
     /// <summary>One row of the tape browser.</summary>
@@ -63,7 +49,7 @@ namespace CairnPlayback.Core
 
     /// <summary>Builds the browser's list from its sources: each tape described from its header and stored index (the
     /// body is not decoded), the same file found in two places listed once.</summary>
-    public static class TapeShelf
+    public static partial class TapeShelf
     {
         public const string Extension = ".cairn";
 
@@ -88,9 +74,6 @@ namespace CairnPlayback.Core
         }
 
         /// <summary>A tape's row from its header and stored index; a tape in progress has no stored index.</summary>
-        public static TapeRow Describe(string path, string source, bool own) =>
-            Describe(new FolderTapeSource(System.IO.Path.GetDirectoryName(path), source, own), path);
-
         public static TapeRow Describe(ITapeSource source, string path)
         {
             var row = new TapeRow { Path = path, Source = source.Label, Own = source.Own };

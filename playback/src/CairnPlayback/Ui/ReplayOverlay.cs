@@ -120,6 +120,7 @@ internal static class ReplayOverlay
         _panel.AddChild(box);
         _layer.AddChild(_panel);
         tree.Root.AddChild(_layer);
+        DrawingOff.Keep(_layer); // drawn over the loading screen while the game under it is not (Quit stays in reach)
         LinkFocus();
 
         _keeper = new FocusKeeper(_panel, () => _play);

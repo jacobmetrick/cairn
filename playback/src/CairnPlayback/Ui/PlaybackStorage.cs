@@ -26,11 +26,22 @@ internal static class PlaybackStorage
     public static string TapesDirForPlayer =>
         Path.Combine(ModFiles.ModDataDir, ModFileNames.FolderNameFor(ModId), "data", TapesFolder);
 
-    /// <summary>The browser's sources, Playback's own first (the same tape found twice is listed from the first).</summary>
+    /// <summary>The Cairn Recorder, whose tapes the browser lists: Cairn's own other mod, which opens its storage in its
+    /// initializer (<see cref="ModFiles.SiblingStorage"/>).</summary>
+    public const string RecorderModId = "CairnRecorder";
+
+    /// <summary>
+    /// The browser's sources, Playback's own first (the same tape found twice is listed from the first): the imports, the
+    /// Recorder's tapes when the Recorder is loaded, and the working copies. No other mod's storage is listed: on v0.115
+    /// the game's <c>ModStorage.For</c> of a mod that has not opened its storage yet makes it, which empties its
+    /// <c>scratch/</c>, and the game has no call that reads a mod's storage, or tells whether it is open, without that.
+    /// Tapes anywhere else come in by Import (the game's file dialog).
+    /// </summary>
     public static List<ITapeSource> Sources()
     {
         var list = new List<ITapeSource> { new StoreTapeSource(Files, TapesFolder, "imported", own: true) };
-        foreach (var other in ModFiles.Others(ModId)) list.Add(new StoreTapeSource(other, TapesFolder, other.Label.Split('/')[1] + "/tapes", own: false));
+        if (ModFiles.SiblingStorage(RecorderModId) is { } recorder)
+            list.Add(new StoreTapeSource(recorder, TapesFolder, recorder.Label.Split('/')[1] + "/tapes", own: false));
         list.Add(new StoreTapeSource(Scratch, TapesFolder, "Playback's copies", own: true));
         return list;
     }

@@ -74,7 +74,8 @@ internal static class UiCheck
             + (s.Controller?.AtEnd == true ? "at the end" : s.Controller?.Stuck != null ? "stuck" : s.Controller?.PausedAt != null ? "waiting" : "running")
             + $", {(s.Playing ? "playing" : "paused")}, divergences {s.Controller?.Divergences.Count ?? 0}, screen {Screen()}"
             + (LoadingScreen.Shown ? ", loading screen" : "");
-        return $"{TapeBrowser.Describe()} | {ReplayOverlay.Describe()} | {session}";
+        // The game is drawn again once an action settles (0.17.0): never "drawing off" here.
+        return $"{TapeBrowser.Describe()} | {ReplayOverlay.Describe()} | {session}" + (DrawingOff.Off ? " | drawing off" : "");
     }
 
     /// <summary>What the player sees: the map, the overlay screen on top (rewards, a card pick), a fight, else the room.</summary>
@@ -91,7 +92,8 @@ internal static class UiCheck
     {
         switch (verb)
         {
-            case "import":
+            case "import": // a path the player wrote into the check script on the game's command line
+                Cairn.Mods.OutsideFiles.Current.Pick(arg);
                 TapeBrowser.Import(arg);
                 return null;
             case "open":

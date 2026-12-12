@@ -194,6 +194,22 @@ namespace Cairn.Mods
         }
     }
 
+    /// <summary>Another mod's <see cref="IModFiles"/> that only reads: a write, append, delete or new folder throws.</summary>
+    public sealed class ReadOnlyModFiles : IModFiles
+    {
+        private readonly IModFiles _files;
+        public ReadOnlyModFiles(IModFiles files) { _files = files; }
+        public string Label => _files.Label;
+        public byte[] Read(string name) => _files.Read(name);
+        public bool Exists(string name) => _files.Exists(name);
+        public IReadOnlyList<string> List(string folder) => _files.List(folder);
+        private IOException Refused(string name) => new IOException($"{Label}: another mod's storage is only read ('{name}')");
+        public void Append(string name, byte[] data) => throw Refused(name);
+        public void Write(string name, byte[] data) => throw Refused(name);
+        public void Delete(string name) => throw Refused(name);
+        public void CreateFolder(string folder) => throw Refused(folder);
+    }
+
     /// <summary>A folder of an <see cref="IModFiles"/> as the tape writer's storage: tape names are file names in it.</summary>
     public sealed class FolderTapeStorage : ITapeStorage
     {

@@ -38,6 +38,7 @@ internal static class LoadingScreen
 
     public static void Hide()
     {
+        DrawingOff.End(_layer);
         if (_layer != null && GodotObject.IsInstanceValid(_layer)) _layer.QueueFree();
         _layer = null;
         _line = null;
@@ -96,6 +97,10 @@ internal static class LoadingScreen
             _layer.AddChild(center);
         }
         tree.Root.AddChild(_layer);
+        // The whole screen is opaque: the game under it is not drawn while it is up (0.17.0). The small reel is not a
+        // cover (a Back's still is, under it), but keeps drawing over one.
+        if (small) DrawingOff.Keep(_layer);
+        else DrawingOff.Begin(_layer, "the loading screen");
         if (small)
         {
             reel.Resized += () => reel.PivotOffset = reel.Size / 2;

@@ -261,7 +261,8 @@ internal static class TapeBrowser
                 Title = "Import a tape",
                 Name = "CairnImportDialog",
             };
-            _dialog.FileSelected += path => Import(path);
+            // The player's own choice: the only file outside the mod's storage an import reads.
+            _dialog.FileSelected += path => { Cairn.Mods.OutsideFiles.Current.Pick(path); Import(path); };
             _panel.AddChild(_dialog);
         }
         _dialog.PopupCentered(new Vector2I(900, 600));
