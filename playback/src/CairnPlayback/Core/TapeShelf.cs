@@ -20,6 +20,8 @@ namespace CairnPlayback.Core
         /// <summary>True for Playback's own storage (imports, copies): nothing outside the mod's folder is read.</summary>
         bool Own { get; }
         IEnumerable<string> Files();
+        /// <summary>The label of one of its files: by default <see cref="Label"/>.</summary>
+        string LabelOf(string file) => Label;
     }
 
     /// <summary>The <c>.cairn</c> files of one folder.</summary>
@@ -42,6 +44,9 @@ namespace CairnPlayback.Core
         private readonly string _modData, _except;
         public ModDataTapeSource(string modDataDir, string exceptModId) { _modData = modDataDir; _except = exceptModId; }
         public string Label => "mod_data/*/tapes";
+        /// <summary>The folder name of the mod whose storage holds the file, so two tapes of one name tell apart.</summary>
+        public string LabelOf(string file) =>
+            System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(file))) ?? Label;
         public bool Own => false;
         public IEnumerable<string> Files()
         {
@@ -98,7 +103,7 @@ namespace CairnPlayback.Core
                     catch (IOException) { continue; }
                     // The same tape in Playback's storage and where it came from: the first source (Playback's own) wins.
                     if (!seen.Add((System.IO.Path.GetFileName(f).ToLowerInvariant(), size))) continue;
-                    rows.Add(Describe(f, source.Label, source.Own));
+                    rows.Add(Describe(f, source.LabelOf(f), source.Own));
                 }
             }
             return rows.OrderByDescending(r => r.When).ThenBy(r => r.FileName, StringComparer.OrdinalIgnoreCase).ToList();

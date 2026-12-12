@@ -489,6 +489,10 @@ static class SelfTest
             long c4 = w.NextRecord; w.Append(Cp(1, 3, History(neow, unknown, rest)));
             w.Append(CborValue.NewMap().Set(0, (ulong)Kind.Boundary).Set(2, Cairn.Tape.BoundaryType.CombatStart).Set(5, 4).Set(6, 1).Set(7, "CombatRoom").Set(8, "ENCOUNTER.BIG_BOSS"));
             w.Append(CborValue.NewMap().Set(0, (ulong)Kind.Boundary).Set(2, Cairn.Tape.BoundaryType.RoomEnter).Set(5, 4).Set(6, 1).Set(7, "CombatRoom").Set(41, (ulong)c4));
+            // The boss's fight ends and a reward is claimed before the room's exit: its rewards are a point to seek to.
+            w.Append(CborValue.NewMap().Set(0, (ulong)Kind.Boundary).Set(2, Cairn.Tape.BoundaryType.CombatEnd).Set(5, 4).Set(6, 1).Set(7, "CombatRoom"));
+            w.Append(CborValue.NewMap().Set(0, (ulong)Kind.RewardClaim).Set(1, 1));
+            w.Append(CborValue.NewMap().Set(0, (ulong)Kind.Boundary).Set(2, Cairn.Tape.BoundaryType.RoomExit).Set(5, 4).Set(6, 1));
             w.Close(CborValue.NewMap().Set(1, 1));
         }
         string path = Path.Combine(dir, "b.cairn");
@@ -500,6 +504,9 @@ static class SelfTest
         Check(strip[2].MapPointType == "rest_site" && strip[2].Act == 1, "strip: a rest site in act 1");
         Check(strip[3].RoomType == "boss" && strip[3].ModelId == "ENCOUNTER.BIG_BOSS" && strip[3].Act == 1, "strip: the last floor from the tape's records (a boss)");
         Check(strip.All(g => g.Seekable) && strip[3].Checkpoint == t.FindRoom(4).Record, "strip: every floor has its room checkpoint");
+        Check(strip[3].FightStart != null && strip[3].FightEnd > strip[3].FightStart && strip[3].RewardsDecided && !strip[3].FightInRoom,
+            $"strip: the boss's fight and its rewards (fight #{strip[3].FightStart}-#{strip[3].FightEnd}, rewards {strip[3].RewardsDecided})");
+        Check(strip[1].FightStart == null && !strip[1].RewardsDecided && !strip[2].FightInRoom, "strip: no fight where the tape has none");
         Check(RoomStrip.IndexOf(strip, 3) == 2 && RoomStrip.IndexOf(strip, 99) == 3 && RoomStrip.IndexOf(strip, 0) == -1, "strip: index of a floor");
 
         var rows = TapeShelf.List(new ITapeSource[] { new FolderTapeSource(dir, "test", own: true), new FolderTapeSource(dir, "again", own: false) });

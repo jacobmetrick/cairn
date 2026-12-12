@@ -10,7 +10,9 @@ tape browser, the overlay and the floor strip, so a person replays from the game
 step 5, "The UI" below).** Raw inputs are fed from as an option, `--cairn-feed=raw`
 (0.10.0, below; whether to keep the raw layer is the user's call, design 6). A fight-end checkpoint's own key 6 is
 used from Recorder 1.6.0 on (0.10.1). The player's own moves are refused during a replay from the overlay (0.11.0,
-`Ui/ReplayInputGuard`). Next: the mod build check, take over.
+`Ui/ReplayInputGuard`). 0.12.0 takes the user's windowed feedback: a loading screen, the overlay hidden and shown (F2, a
+top-bar charm) without taking the focus, seeks to a fight's start or rewards, Back to a map choice with the map open,
+and Back by copy on a tape whose mod state is not live there. Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -107,8 +109,11 @@ fight won in the enemies' turn counts the turn up after the save: 29NTCMDF6R1Q #
 of the room's next checkpoint (`Seek.LeftoversAfterFightEnd`); 1.6.0 on reads it once the fight's end settles, and the
 load uses the checkpoint's own (0.10.1, `PlaybackTape.FightEndLeftoversSettled`, header key 6). Co-op: a Back to a teammate's choice loads (writing a
 copy back and delivering their choice again completed a game task twice, 0HMKWXD21573 #157). Mods: on a tape that keeps mod state
-(kind 14) every Back loads (a copy holds the game's models, not a mod's own state; the checkpoint's save and the
-mod-state replay put it back); the mod-state replay's progress and a held mod-screen pick go back with a copy too
+(kind 14) a Back loads where that state is live between the target and the Back (a copy holds the game's models, not a
+mod's own state; the checkpoint's save and the mod-state replay put it back); elsewhere it takes a copy as on any tape
+(0.12.0, `ModStateSpans`: the records where the built-up ModState holds a save entry; 0QMW9DE588F4 kept a pre-finished
+room's extra rewards for a few records on floor 4, and every Back of the run loaded, 1–4.6 s, where the user felt a
+hitch); the mod-state replay's progress and a held mod-screen pick go back with a copy too
 (`ModStateReplay.SaveForBack`), and a fight-end load drops the room entry it raised from the digests' count.
 VW1VLVVB5EQU (HextechRunes, mod-screen picks) replays clean through 70 Backs (`rooms:4`, by hand: the sweep has no
 Workshop mods yet). Copies are made only
@@ -203,27 +208,44 @@ per tape and floor, env `cn-mm-seek`), then the tables regenerate. Replay covera
 **The UI (0.9.0, design 11.3 step 5).** `src/CairnPlayback/Ui/` and `Replay/ReplayControllerUi.cs`; the user's
 choices are in the shared notes' `overlay-proposal.md` (2026-12-12). Plain Godot controls, no script subclasses, every
 control focusable and pressed by the game's confirm (`ui_select`) or `ui_accept` as well as the mouse (`UiKit.Wire`), so
-a controller or the keyboard alone reaches everything; `FocusKeeper` holds a controller's focus in the open panel (the
-game moves it to its own screen's default control). Glyphs are drawn into textures (`UiKit.Texture`), not taken from a
-font.
+a controller or the keyboard alone reaches everything. The browser holds a controller's focus while open
+(`FocusKeeper`); the overlay never takes it by itself (0.12.0: it snapped focus back from the game's own keys, W for
+the potions): F2 or the top bar's tape charm shows and hides it, and with keys or a controller F2 first gives it the
+focus. When the mouse is the input again the overlay lets go of the focus, so hover and tooltips work. Glyphs are drawn
+into textures (`UiKit.Texture`), not taken from a font. The user's windowed feedback of 2026-12-12 and what 0.12.0 did
+about it: the shared notes' `overlay-handover.md`; the Back test list for a windowed look: `docs/BACK-MANUAL-TESTS.md`.
 - `TapeBrowser`: "Replay tape…" on the main menu (linked below the menu's last button for a controller), a list of
   `Core/TapeShelf` rows from `PlaybackStorage.Sources()` (`ITapeSource`: imported tapes in the account's
   `mod_data/CairnPlayback/tapes`, the generic `mod_data/*/tapes` scan, swappable when rule R5 is enforced, and
   `cairn-playback/tapes/` copies), a floor strip to pick where to start, Replay, Import tape… (an in-game `FileDialog`,
-  never the OS's), Import selected, Copy path (no Open folder: rule R2), Close.
+  never the OS's), Import selected, Copy path (no Open folder: rule R2), Close. A scanned tape's source is its mod
+  folder's name, so two tapes of one name (an env's Recorder records the replays it watches under the tape's name) tell
+  apart.
 - `ReplaySession`: one replay from the browser. It seeks, runs the replay with `Session` set, and on its way: a Back by
   load (`StepBack.ReloadAsync`), a seek to a floor (`StepBack.LoadInPlaceAsync`, the run torn down in place) and a gap
   start a new replay, as `CheckRun`'s loop does. The replay asks it what to do at each decision (`Next`): wait, go (Step,
   or Play at `Speed` decisions a second), or Back (`StepBack.UserBackAsync`, the check's own paths). A stuck step waits
   for Skip (which goes past it) instead of ending the replay, and the tape's end waits for a Back, a seek or Quit. Loads
   and a Back on its way run fast (`SeekSpeed`, `FastSwitches`); once the replay waits for the player the game runs at
-  the player's settings. A seek asked for while the replay runs happens at its next wait, with the game idle.
-- `ReplayOverlay`: top right; Back, Play/Pause, Step, Skip (only when stuck), Details, Quit; the focused control's
-  name under them; a line for a load, a Back or a stuck step; the divergence line only when there is one; the floor
-  strip (`FloorStrip`: the run's floors with the game's run-history icons, `ImageHelper.GetRoomIconPath`, from the
-  latest room checkpoint's `map_point_history` plus the tape's own boundaries for the floor that save lacks,
-  `Core/RoomStrip`; current floor marked; select one to seek); Details (hidden by default): seed, floor, decision k/N,
-  record, status, the speed slider (0.25–16 a second).
+  the player's settings. A seek asked for while the replay runs happens at its next wait, with the game idle. A seek to
+  a point inside a room (0.12.0, `Point`: a fight's start inside an event, a fight's rewards when the tape decides
+  something there, `RoomGlyph.RewardsDecided`) loads the latest checkpoint before that point's first decision (a fight
+  end's checkpoint lands on the rewards) and replays to it, as a Back's load does (`StepBack.GoTo`, case
+  `overlay-seek` in `back-*.tsv`). A map vote waits with the map open (`UiDriver.AdvanceToMapAsync` before the wait):
+  a Back from a fight's first decision showed the room before and Step chose at once.
+- `LoadingScreen` (0.12.0): a seek (from the main menu or in a run) shows an opaque screen with a turning reel, what
+  loads and the tape's name until the replay waits at its first decision (the main menu sped up by fast mode and the
+  map's marker flicking to its X are not seen); a Back that loads keeps the screen's still (`ScreenCover`) with a small
+  reel in the corner.
+- `ReplayOverlay`: top right, under the game's top bar; Back, Play/Pause, Step, Skip (only when stuck), Floors (hide or
+  show the strip), Details, Quit; the focused control's name under them; a line for a load, a Back or a stuck step; the
+  divergence line only when there is one; the speed slider while playing or with the details; the floor strip
+  (`FloorStrip`: the run's floors with the game's run-history icons, `ImageHelper.GetRoomIconPath`, an unknown room
+  drawn as what it became, `unknown_monster` and so on, from the latest room checkpoint's `map_point_history` plus the
+  tape's own boundaries for the floor that save lacks, `Core/RoomStrip`; current floor marked; select one to seek, and
+  a floor with more than one point opens a chooser under the strip: Event or Fight, Fight, Rewards); Details (hidden
+  by default): seed, floor, decision k/N, record, status. The tape charm (`Glyph.Tape`) sits in the top bar's container
+  left of the map, put back when a load builds a new top bar.
 - `ReplayInputGuard` (ported, 0.11.0, without Take over): while the replay runs or waits at a decision, the
   player's own moves are refused where the game starts them (a card play, a potion, End Turn, the map, rewards, a card
   reward's pick, events, rest sites, the shop, the chest; last, any action of the local player queued outside a step
@@ -236,14 +258,19 @@ font.
 `--cairn-ui=SCRIPT` (headless, in a `-World cairn` env; `sts2env.ps1 check ENV -PlaybackArgs '--cairn-ui=…'`: the
 check's own tapes are then ignored) drives the browser and the overlay through their buttons' `pressed` signals and
 input actions pushed into the viewport (`nav:ui_left`, `press` = `ui_select`), and writes each action's panel state to
-`checks\ui-TIME.txt`, ending `UI check: clean` or `N failure(s)`. Actions: `import:PATH`, `open`, `pick:TEXT`,
-`start:FLOOR`, `replay`, `step`, `play:SECONDS` (Play, then Pause), `back`, `skip`, `stuck`, `details`, `speed:X`, `floor:FLOOR`,
-`quit`, `try:MOVE` and `tryok:MOVE` (a move of the player's own, `card` or `endturn`, that the guard must refuse or let
-through), `nav:ACTION`, `press`, `focus:NAME`, `expect:TEXT` (`+` for a space), `wait:SECONDS` (`Ui/UiCheck.cs`). Run
-2026-12-12 in `cn-ui-1` on 0QMW9DE588F4 and the daily 25_11_2026_1P: browser focus list → strip → Replay, Step, Play,
-Back in a fight (by load) and into the previous room, seeks by the strip both ways, the stuck line and Skip, the tape's
-end and Back from it, Quit; clean. In an env with the Recorder's `record_unsaved_runs` on, the Recorder records these
-replays (as the env asks); a player's Recorder does not.
+`checks\ui-TIME.txt` (with the screen shown: `map`, the overlay screen on top, `combat`, else the room), ending `UI
+check: clean` or `N failure(s)`. Actions: `import:PATH`, `open`, `pick:TEXT` or `pick:TEXT@SOURCE`, `start:FLOOR[:POINT]`,
+`replay`, `step`, `play:SECONDS` (Play, then Pause), `back`, `skip`, `stuck`, `details`, `speed:X`, `floor:FLOOR[:POINT]`
+(`POINT` `Room`, `Fight`, `Rewards`: the chooser's button; without one the room's start), `point:POINT`, `floors`,
+`key:KEY` (through the game's input: `key:F2`), `charm`, `quit`, `try:MOVE` and `tryok:MOVE` (a move of the player's
+own, `card` or `endturn`, that the guard must refuse or let through), `nav:ACTION`, `press`, `focus:NAME`,
+`expect:TEXT` (`+` for a space), `wait:SECONDS` (`Ui/UiCheck.cs`). Run 2026-12-12 in `cn-ui-1` on 0QMW9DE588F4, the
+daily 25_11_2026_1P and ER0ZY92QYFGU (floor 38's Battleworn Dummy, an event's fight): browser focus list → strip →
+Replay, Step, Play, Back in a fight and into the previous room's map choice (map open), seeks by the strip both ways and
+to a fight's rewards, to an event's fight and back into the event, F2 and the charm, the stuck line and Skip, the
+tape's end and Back from it, Quit; clean. In an env with the Recorder's `record_unsaved_runs` on (`sts2env.ps1` sets
+it at each launch), the Recorder records these replays under the tape's name: pick the tape by its source
+(`pick:0QMW@imported`).
 
 `Playback.Check script <tape> [record]` prints the replay script (each step's role), `save <tape> <record>` a
 checkpoint's save JSON, `records <tape> FROM TO` the records in CBOR diagnostic notation (saves and dumps by size;

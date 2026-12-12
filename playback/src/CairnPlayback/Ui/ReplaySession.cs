@@ -23,6 +23,9 @@ internal sealed class ReplaySession
 
     public enum Command { Wait, Go, Back }
 
+    /// <summary>Where in a room a seek lands: the room's start, its fight's start (a fight inside an event), its rewards.</summary>
+    public enum Point { Room, Fight, Rewards }
+
     public string TapeCopy { get; }
     public string Name { get; }
     public PlaybackTape Tape { get; }
@@ -48,6 +51,8 @@ internal sealed class ReplaySession
     private int _steps;
     private bool _back, _skip, _quit;
     private int? _seekFloor;
+    private (int Floor, Point Point)? _seekPoint;
+    private ReplayScript? _lookup;
     private ulong _lastGo;
     private SeekSpeed? _fast;
 
@@ -64,7 +69,7 @@ internal sealed class ReplaySession
     /// <paramref name="floor"/> (null: the tape's first room), paused at its first decision. Throws when the tape cannot
     /// be read; the run itself loads in the background, and a load that fails shows in the overlay.
     /// </summary>
-    public static ReplaySession Start(string path, int? floor)
+    public static ReplaySession Start(string path, int? floor, Point point = Point.Room)
     {
         if (Current != null) throw new InvalidOperationException("a replay is already running");
         string copy = WorkDir.CopyTape(path);
@@ -83,8 +88,12 @@ internal sealed class ReplaySession
         StepBack.NewTape();
         ReplayProgress.Guard.Begin();
         ModEntry.Log($"replay of {s.Name} from the tape browser, from {(floor is int f ? $"floor {f}" : "the start")}");
+        LoadingScreen.Show(floor is int at ? $"Loading floor {at}…" : "Loading the tape…", s.Name);
         ReplayOverlay.Show(s);
-        TaskHelper.RunSafely(s.DriveAsync(floor?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? SeekTargets.Start));
+        string target = floor?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? SeekTargets.Start;
+        // A point inside the room: the checkpoint before its decision, then the replay to it (StepBack.GoTo).
+        if (floor is int pf && point != Point.Room && s.PlanPoint(pf, point) is { } plan) target = "#" + plan.Checkpoint;
+        TaskHelper.RunSafely(s.DriveAsync(target));
         return s;
     }
 
@@ -122,13 +131,61 @@ internal sealed class ReplaySession
 
     public bool CanSkip => Controller?.Stuck != null;
 
-    /// <summary>Loads <paramref name="floor"/>'s room checkpoint, paused at its first decision.</summary>
-    public void SeekTo(int floor)
+    /// <summary>The points a seek to <paramref name="room"/> can land on, the room's start first.</summary>
+    public static IReadOnlyList<Point> PointsOf(RoomGlyph room)
+    {
+        var points = new List<Point>();
+        if (!room.Seekable) return points;
+        points.Add(Point.Room);
+        if (room.FightInRoom) points.Add(Point.Fight);
+        if (room.FightEnd != null && room.RewardsDecided) points.Add(Point.Rewards);
+        return points;
+    }
+
+    public static string Describe(Point point, RoomGlyph room) => point switch
+    {
+        Point.Fight => "Fight",
+        Point.Rewards => "Rewards",
+        _ => room.FightInRoom || room.RoomType == "event" ? "Event" : room.FightEnd != null ? "Fight" : "Room",
+    };
+
+    /// <summary>The decision a seek to <paramref name="point"/> of <paramref name="floor"/> waits at: the first after the
+    /// fight's start or end. Null for the room's start (its checkpoint) or when the tape has none.</summary>
+    internal int? TargetOf(int floor, Point point)
+    {
+        var room = Rooms.FirstOrDefault(r => r.Floor == floor);
+        long? after = point switch { Point.Fight => room?.FightStart, Point.Rewards => room?.FightEnd, _ => null };
+        if (after is not long a) return null;
+        _lookup ??= Lookup();
+        return _lookup.Steps.FirstOrDefault(st => st.IsDecision && st.Record.Index > a)?.Record.Index;
+    }
+
+    private ReplayScript Lookup()
+    {
+        var records = Tape.Tape.Records.Where(x => !x.Superseded).Select(TapeRecord.From).ToList();
+        var first = Tape.RoomCheckpoints.OrderBy(c => c.Record).FirstOrDefault();
+        var players = Tape.Multiplayer && first != null ? SaveFacts.FromSaveJson(Tape.Load(first).SaveJson).Players.Select(p => p.NetId).ToList() : null;
+        return ReplayScript.Build(records, players, Tape.Multiplayer ? Tape.LocalNetId : null);
+    }
+
+    /// <summary>Plans a seek to a point inside the room (<see cref="StepBack.GoTo"/>); null when it cannot be reached.</summary>
+    private StepBack.Reload? PlanPoint(int floor, Point point)
+    {
+        if (TargetOf(floor, point) is not int target) return null;
+        return StepBack.GoTo(Tape, target, point == Point.Fight ? "seek-fight" : "seek-rewards");
+    }
+
+    /// <summary>Loads <paramref name="floor"/>'s room checkpoint, paused at its first decision; or, for a fight's start or
+    /// its rewards, the checkpoint before that decision and the replay to it.</summary>
+    public void SeekTo(int floor, Point point = Point.Room)
     {
         if (Ended || Busy != null || Tape.FindRoom(floor) == null) return;
+        if (point != Point.Room && TargetOf(floor, point) == null) { Notice = $"Floor {floor} has no {point.ToString().ToLowerInvariant()} to go to on this tape."; Raise(); return; }
         Playing = false;
-        _seekFloor = floor;
-        Busy = $"Loading floor {floor}…";
+        if (point == Point.Room) _seekFloor = floor;
+        else _seekPoint = (floor, point);
+        Busy = point == Point.Room ? $"Loading floor {floor}…" : $"Loading floor {floor}: {Describe(point, Rooms.First(r => r.Floor == floor)).ToLowerInvariant()}…";
+        LoadingScreen.Show(Busy, Name);
         Notice = null;
         // The replay stops at its next wait (a decision, a stuck step, the end), so the run is torn down with the game idle.
         Raise();
@@ -150,6 +207,7 @@ internal sealed class ReplaySession
         _quit = true;
         Playing = false;
         Busy = "Leaving the replay…";
+        LoadingScreen.Show(Busy);
         Controller?.Stop("quit from the overlay");
         Raise();
     }
@@ -160,8 +218,11 @@ internal sealed class ReplaySession
     internal Command Next(ReplayController rc, bool stuck)
     {
         if (_seekFloor is int seek) { rc.Stop($"seek to floor {seek} from the overlay"); return Command.Wait; }
+        if (_seekPoint is { } sp) { rc.Stop($"seek to floor {sp.Floor}'s {sp.Point} from the overlay"); return Command.Wait; }
         if (FastForward) FastOff();
         if (Busy != null) { Busy = null; Raise(); }
+        // The run is up and the replay waits: the loading screen (or a Back's reel) comes off.
+        if (LoadingScreen.Shown) LoadingScreen.Hide();
         if (_back) { _back = false; return Command.Back; }
         if (stuck)
         {
@@ -193,7 +254,10 @@ internal sealed class ReplaySession
             Raise();
         }
         else if (gate == ReplayController.BackGate.Reload && rc.PendingReload is { } reload)
+        {
             Busy = $"Going back: loading floor {Tape.Index.Checkpoints.FirstOrDefault(c => c.Record == reload.Checkpoint)?.Floor}…";
+            LoadingScreen.ShowSmall();
+        }
         return gate;
     }
 
@@ -212,16 +276,18 @@ internal sealed class ReplaySession
             if (r.Replay is not { } replay || r.Result != "clean")
             {
                 r.Replay?.Stop($"the load was {r.Result}");
+                StepBack.ForgetTarget();
                 FastOff();
                 Busy = null;
                 Notice = $"The replay could not start here: {r.Detail}";
+                LoadingScreen.Hide();
                 Controller = null;
                 Raise();
                 ModEntry.Log("replay: " + Notice);
                 // Wait for a floor to seek to or Quit.
-                while (!_quit && _seekFloor == null) await NextFrameAsync();
+                while (!_quit && _seekFloor == null && _seekPoint == null) await NextFrameAsync();
                 if (_quit) break;
-                r = await LoadAsync("#" + Tape.FindRoom(_seekFloor!.Value)!.Record);
+                r = _seekPoint != null ? await PointAsync() : await LoadAsync("#" + Tape.FindRoom(_seekFloor!.Value)!.Record);
                 continue;
             }
             Controller = replay;
@@ -234,6 +300,11 @@ internal sealed class ReplaySession
                 r = await StepBack.ReloadAsync(TapeCopy, reload, CheckRun.MakeReplay(TapeCopy, this));
                 continue;
             }
+            if (_seekPoint != null)
+            {
+                r = await PointAsync();
+                continue;
+            }
             if (_seekFloor is int floor)
             {
                 r = await LoadAsync("#" + Tape.FindRoom(floor)!.Record);
@@ -242,13 +313,15 @@ internal sealed class ReplaySession
             if (replay.Finished && replay.GapCheckpoint is int gap)
             {
                 Notice = "A gap in the tape (the run was played elsewhere): going on from the checkpoint after it.";
+                LoadingScreen.Show("Going on after a gap in the tape…", Name);
                 r = await LoadAsync("#" + gap);
                 continue;
             }
             // Stopped for good (a step the replay could not perform and nothing asked of it): wait for a seek or Quit.
             Notice = replay.Status;
+            LoadingScreen.Hide();
             Raise();
-            while (!_quit && _seekFloor == null) await NextFrameAsync();
+            while (!_quit && _seekFloor == null && _seekPoint == null) await NextFrameAsync();
         }
         FastOff();
         Controller = null;
@@ -258,9 +331,26 @@ internal sealed class ReplaySession
         else End("quit");
     }
 
+    /// <summary>The seek to a point asked for: its checkpoint loaded, the replay on its way to the decision.</summary>
+    private async Task<SeekResult> PointAsync()
+    {
+        var (floor, point) = _seekPoint!.Value;
+        _seekPoint = null;
+        if (PlanPoint(floor, point) is not { } plan) return await LoadAsync("#" + Tape.FindRoom(floor)!.Record);
+        FastOn();
+        try { return await StepBack.ReloadAsync(TapeCopy, plan, CheckRun.MakeReplay(TapeCopy, this)); }
+        catch (Exception ex)
+        {
+            ModEntry.LogError(ex.ToString());
+            StepBack.ForgetTarget();
+            return new SeekResult { Result = "refused", Detail = ex.Message };
+        }
+    }
+
     private async Task<SeekResult> LoadAsync(string target)
     {
         _seekFloor = null;
+        StepBack.ForgetTarget(); // a seek to a room start waits at its first decision, not at an older target
         FastOn();
         try { return await StepBack.LoadInPlaceAsync(TapeCopy, target, CheckRun.MakeReplay(TapeCopy, this)); }
         catch (Exception ex)
@@ -281,6 +371,7 @@ internal sealed class ReplaySession
         StepBack.Interactive = false;
         PlaybackStatus.Driving = false;
         ReplayProgress.Guard.Release(why);
+        LoadingScreen.Hide();
         ReplayOverlay.Hide();
         if (Current == this) Current = null;
         ModEntry.Log($"replay of {Name} ended ({why})");

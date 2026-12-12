@@ -18,6 +18,16 @@ namespace CairnPlayback.Core
 
         public bool Seekable => Checkpoint != null;
 
+        /// <summary>The floor's fight's CombatStart and CombatEnd Boundary records (the live ones), when it has a fight.</summary>
+        public long? FightStart, FightEnd;
+
+        /// <summary>The reward screen after the fight has a decision on the tape (a reward claimed or a card picked before
+        /// the room's exit): only then is it a point to go to. An event's fight with nothing taken goes on in the event.</summary>
+        public bool RewardsDecided;
+
+        /// <summary>A fight inside a room that is not a combat room (an event's fight): its start is a point of its own.</summary>
+        public bool FightInRoom => FightStart != null && RoomType is not ("monster" or "elite" or "boss");
+
         /// <summary>For a tooltip and an accessible name: <c>Floor 12: elite</c>, <c>Floor 6: unknown (event)</c>.</summary>
         public string Describe()
         {
@@ -58,7 +68,25 @@ namespace CairnPlayback.Core
                 g.Checkpoint = tape.FindRoom(f)?.Record;
                 glyphs.Add(g);
             }
+            Fights(tape, glyphs);
             return glyphs.OrderBy(g => g.Floor).ToList();
+        }
+
+        /// <summary>Each floor's fight start and end from the tape's live boundaries (key 5 the floor, key 2 the type).</summary>
+        public static void Fights(PlaybackTape tape, IReadOnlyList<RoomGlyph> glyphs)
+        {
+            var byFloor = glyphs.GroupBy(g => g.Floor).ToDictionary(g => g.Key, g => g.First());
+            RoomGlyph afterFight = null;
+            foreach (var r in tape.Tape.Records.Where(r => !r.Superseded))
+            {
+                if (r.Kind is Cairn.Tape.Kind.RewardClaim or Cairn.Tape.Kind.Choice && afterFight != null) { afterFight.RewardsDecided = true; afterFight = null; }
+                if (r.Kind != Cairn.Tape.Kind.Boundary) continue;
+                ulong type = r.Value.GetUInt(2) ?? 99;
+                if (type is 1 or 2) afterFight = null; // a room's entry or exit: the reward screen is over
+                if (r.Value.GetInt(5) is not long floor || !byFloor.TryGetValue((int)floor, out var g)) continue;
+                if (type == 4) g.FightStart = (long)r.Number;
+                else if (type == 5) { g.FightEnd = (long)r.Number; afterFight = g; }
+            }
         }
 
         /// <summary>

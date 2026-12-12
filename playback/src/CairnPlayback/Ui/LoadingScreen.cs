@@ -1,0 +1,98 @@
+using Godot;
+
+namespace CairnPlayback;
+
+/// <summary>
+/// What a replay from the overlay shows while a seek loads (from the main menu or in a run): an opaque screen with a
+/// turning reel, the line of what loads and the tape's name, up until the replay is ready at its first decision, so
+/// neither the main menu sped up by fast mode nor the half-built run (the map's marker flicking to its X) is seen. It
+/// lives on the scene tree's root under the overlay (layer 119 under 120), so it stays while a load replaces the
+/// scene and Quit stays in reach. A Back that loads keeps the still of the screen (<see cref="ScreenCover"/>), with
+/// the reel small in a corner (<see cref="ShowSmall"/>).
+/// </summary>
+internal static class LoadingScreen
+{
+    private static CanvasLayer? _layer;
+    private static Label? _line;
+
+    public static bool Shown => _layer != null && GodotObject.IsInstanceValid(_layer);
+
+    /// <summary>The whole screen: <paramref name="line"/> under the reel, <paramref name="sub"/> under it.</summary>
+    public static void Show(string line, string? sub = null) => Build(line, sub, small: false);
+
+    /// <summary>The reel alone, small, bottom right, over everything (a Back's load under the screen's still).</summary>
+    public static void ShowSmall() => Build(null, null, small: true);
+
+    public static void SetLine(string line)
+    {
+        if (_line != null && GodotObject.IsInstanceValid(_line)) _line.Text = line;
+    }
+
+    public static void Hide()
+    {
+        if (_layer != null && GodotObject.IsInstanceValid(_layer)) _layer.QueueFree();
+        _layer = null;
+        _line = null;
+    }
+
+    private static void Build(string? line, string? sub, bool small)
+    {
+        if (Shown) { if (line != null) SetLine(line); return; }
+        var tree = (SceneTree)Engine.GetMainLoop();
+        _layer = new CanvasLayer { Layer = small ? 129 : 119, Name = "CairnPlaybackLoading" };
+        var reel = new TextureRect
+        {
+            Texture = UiKit.Texture(Glyph.Reel),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            CustomMinimumSize = small ? new Vector2(40, 40) : new Vector2(96, 96),
+            Modulate = UiKit.Gold,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        if (small)
+        {
+            reel.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
+            reel.OffsetLeft = -64; reel.OffsetTop = -64; reel.OffsetRight = -24; reel.OffsetBottom = -24;
+            _layer.AddChild(reel);
+        }
+        else
+        {
+            var back = new ColorRect { Color = new Color(0.035f, 0.04f, 0.055f), MouseFilter = Control.MouseFilterEnum.Stop };
+            back.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            _layer.AddChild(back);
+            var center = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            box.AddThemeConstantOverride("separation", 18);
+            var reelRow = new CenterContainer();
+            reelRow.AddChild(reel);
+            box.AddChild(reelRow);
+            _line = UiKit.Label(26, UiKit.Text, wrap: false);
+            _line.HorizontalAlignment = HorizontalAlignment.Center;
+            _line.Text = line ?? "";
+            box.AddChild(_line);
+            if (sub != null)
+            {
+                var s = UiKit.Label(16, UiKit.Dim, wrap: false);
+                s.HorizontalAlignment = HorizontalAlignment.Center;
+                s.Text = sub;
+                box.AddChild(s);
+            }
+            center.AddChild(box);
+            _layer.AddChild(center);
+        }
+        tree.Root.AddChild(_layer);
+        // The reel turns about its centre; a load that blocks the main thread holds it still for that while.
+        reel.Resized += () => reel.PivotOffset = reel.Size / 2;
+        reel.PivotOffset = reel.CustomMinimumSize / 2;
+        var tween = reel.CreateTween().SetLoops().SetIgnoreTimeScale(true);
+        tween.TweenProperty(reel, "rotation", Mathf.Tau, 1.1).From(0f);
+        // Never left up: taken off after 90 s at most whatever happens on the way.
+        var mine = _layer;
+        tree.CreateTimer(90, processAlways: true, processInPhysics: false, ignoreTimeScale: true).Timeout += () =>
+        {
+            if (_layer != mine) return;
+            Hide();
+        };
+    }
+}

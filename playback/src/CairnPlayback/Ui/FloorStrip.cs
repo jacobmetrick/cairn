@@ -17,18 +17,28 @@ namespace CairnPlayback;
 /// </summary>
 internal sealed class FloorStrip
 {
-    public ScrollContainer Root { get; }
+    /// <summary>The strip and, under it, the chooser of a floor's points (a fight's start, its rewards).</summary>
+    public VBoxContainer Root { get; }
+    public ScrollContainer Scroll { get; }
+
+    /// <summary>The floor whose points the chooser offers, else null.</summary>
+    public RoomGlyph? Choosing { get; private set; }
     public IReadOnlyList<Button> Buttons => _buttons;
 
     private readonly IReadOnlyList<RoomGlyph> _rooms;
     private readonly List<Button> _buttons = new();
     private readonly List<ColorRect> _marks = new();
     private int _marked = -1;
+    private readonly HBoxContainer _choices;
+    private readonly Action<RoomGlyph, ReplaySession.Point> _onPick;
 
-    public FloorStrip(IReadOnlyList<RoomGlyph> rooms, Action<RoomGlyph> onSelect, float width)
+    public FloorStrip(IReadOnlyList<RoomGlyph> rooms, Action<RoomGlyph, ReplaySession.Point> onPick, float width)
     {
         _rooms = rooms;
-        Root = new ScrollContainer
+        _onPick = onPick;
+        Root = new VBoxContainer { Name = "CairnFloorStripBox" };
+        Root.AddThemeConstantOverride("separation", 4);
+        Scroll = new ScrollContainer
         {
             CustomMinimumSize = new Vector2(width, 74),
             HorizontalScrollMode = ScrollContainer.ScrollMode.Auto,
@@ -38,7 +48,11 @@ internal sealed class FloorStrip
         };
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 2);
-        Root.AddChild(row);
+        Scroll.AddChild(row);
+        Root.AddChild(Scroll);
+        _choices = new HBoxContainer { Visible = false, Name = "CairnPointChooser" };
+        _choices.AddThemeConstantOverride("separation", 6);
+        Root.AddChild(_choices);
         int act = rooms.Count > 0 ? rooms[0].Act : 0;
         foreach (var room in rooms)
         {
@@ -64,7 +78,7 @@ internal sealed class FloorStrip
             else button.Text = room.Floor.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (!room.Seekable) button.Modulate = new Color(1, 1, 1, 0.35f);
             var r = room;
-            UiKit.Wire(button, () => { if (r.Seekable) onSelect(r); });
+            UiKit.Wire(button, () => { if (r.Seekable) Select(r); });
             cell.AddChild(button);
             var mark = new ColorRect { Color = UiKit.Gold, CustomMinimumSize = new Vector2(40, 3), Visible = false };
             cell.AddChild(mark);
@@ -76,6 +90,59 @@ internal sealed class FloorStrip
             _buttons.Add(button);
             _marks.Add(mark);
         }
+    }
+
+    /// <summary>
+    /// A floor selected: one with a single point goes there; one with a fight's start or rewards besides the room's start
+    /// opens the chooser under the strip (focused when the floor was chosen with the keys or a controller).
+    /// </summary>
+    public void Select(RoomGlyph room)
+    {
+        var points = ReplaySession.PointsOf(room);
+        if (points.Count <= 1) { CloseChooser(); _onPick(room, ReplaySession.Point.Room); return; }
+        foreach (var child in _choices.GetChildren()) { _choices.RemoveChild(child); child.QueueFree(); }
+        var label = UiKit.Label(13, UiKit.Dim, wrap: false);
+        label.Text = $"Floor {room.Floor}:";
+        _choices.AddChild(label);
+        var buttons = new List<Button>();
+        foreach (var point in points)
+        {
+            var p = point;
+            string text = ReplaySession.Describe(p, room);
+            var b = UiKit.TextButton(text, p switch
+            {
+                ReplaySession.Point.Fight => "go to the start of the fight",
+                ReplaySession.Point.Rewards => "go to the reward screen after the fight",
+                _ => "go to the start of the room",
+            }, () => { CloseChooser(); _onPick(room, p); });
+            b.Name = $"CairnPoint{p}";
+            _choices.AddChild(b);
+            buttons.Add(b);
+        }
+        var floorButton = ButtonFor(room.Floor);
+        bool keys = floorButton != null && floorButton.HasFocus();
+        Choosing = room;
+        _choices.Visible = true;
+        Callable.From(() =>
+        {
+            for (int i = 0; i < buttons.Count; i++)
+            {
+                var b = buttons[i];
+                if (!GodotObject.IsInstanceValid(b) || !b.IsInsideTree()) return;
+                b.FocusNeighborLeft = b.GetPathTo(buttons[Math.Max(0, i - 1)]);
+                b.FocusNeighborRight = b.GetPathTo(buttons[Math.Min(buttons.Count - 1, i + 1)]);
+                if (floorButton != null) b.FocusNeighborTop = b.GetPathTo(floorButton);
+                b.FocusNeighborBottom = b.GetPathTo(b);
+            }
+            if (floorButton != null && buttons.Count > 0) floorButton.FocusNeighborBottom = floorButton.GetPathTo(buttons[0]);
+            if (keys && buttons.Count > 0) buttons[0].GrabFocus();
+        }).CallDeferred();
+    }
+
+    public void CloseChooser()
+    {
+        Choosing = null;
+        _choices.Visible = false;
     }
 
     /// <summary>After the strip is in the tree: left and right neighbours by path (paths need the tree).</summary>
@@ -111,7 +178,7 @@ internal sealed class FloorStrip
         _marks[i].Visible = true;
         var focus = Root.GetViewport()?.GuiGetFocusOwner();
         if (focus == null || !UiKit.Contains(Root, focus))
-            Callable.From(() => { if (GodotObject.IsInstanceValid(Root) && GodotObject.IsInstanceValid(_buttons[i])) Root.EnsureControlVisible(_buttons[i]); }).CallDeferred();
+            Callable.From(() => { if (GodotObject.IsInstanceValid(Scroll) && GodotObject.IsInstanceValid(_buttons[i])) Scroll.EnsureControlVisible(_buttons[i]); }).CallDeferred();
     }
 
     public int Marked => _marked >= 0 && _marked < _rooms.Count ? _rooms[_marked].Floor : 0;

@@ -52,8 +52,20 @@ internal sealed partial class ReplayController
         var s = Session!;
         // A Back on its way to its target (the game replaying from a fight copy, or a load) does not stop on the way.
         if (stuck == null && StepBack.Target != null) return BackGate.Go;
+        // Stuck on the way to a Back's or a seek's target: the target is given up, so the player has the controls again
+        // and a later seek is not run on past its room to the old target.
+        if (stuck != null && StepBack.Target != null) StepBack.ForgetTarget();
         // The UI check's "stuck" action: this decision waits as a stuck step would, for Skip (which then performs it).
         if (stuck == null && s.TakeTestStuck()) { stuck = "the UI check asked for a stuck step here"; Waiting = stuck; }
+        // A map vote waits with the map open, as the player saw it: the vote's own step opens it otherwise (leaving the
+        // rewards or the room first), so the wait showed the room before and Step chose at once. The Back gate took its
+        // copy already, before the room was left.
+        if (stuck == null && step.Record is ActionRecord { TypeName: "NetVoteForMapCoordAction" })
+        {
+            _performing++;
+            try { await UiDriver.AdvanceToMapAsync(this); }
+            finally { _performing--; _performedUntil = Godot.Time.GetTicksMsec() + OwnMoveGraceMs; }
+        }
         PausedAt = step;
         Stuck = stuck;
         s.Notify();

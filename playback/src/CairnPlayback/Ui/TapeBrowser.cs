@@ -28,6 +28,7 @@ internal static class TapeBrowser
     private static List<TapeRow> _rows = new();
     private static readonly Dictionary<string, IReadOnlyList<RoomGlyph>> RoomsCache = new();
     private static int? _startFloor;
+    private static ReplaySession.Point _startPoint;
     private static bool _frameConnected;
 
     public static bool IsOpen => _panel != null && GodotObject.IsInstanceValid(_panel);
@@ -66,6 +67,7 @@ internal static class TapeBrowser
         Close();
         _rows = TapeShelf.List(PlaybackStorage.Sources());
         _startFloor = null;
+        _startPoint = ReplaySession.Point.Room;
         _panel = new PanelContainer
         {
             AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
@@ -171,6 +173,7 @@ internal static class TapeBrowser
         foreach (var child in _stripBox.GetChildren()) child.QueueFree();
         _strip = null;
         _startFloor = null;
+        _startPoint = ReplaySession.Point.Room;
         _status!.Text = "";
         var row = index >= 0 && index < _rows.Count ? _rows[index] : null;
         _replay!.Disabled = row == null || row.Error != null;
@@ -182,7 +185,7 @@ internal static class TapeBrowser
         var rooms = Rooms(row);
         if (rooms.Count > 0)
         {
-            _strip = new FloorStrip(rooms, room => PickStart(room.Floor), 920);
+            _strip = new FloorStrip(rooms, (room, point) => PickStart(room.Floor, point), 920);
             _stripBox.AddChild(_strip.Root);
             var first = rooms.FirstOrDefault(r => r.Seekable);
             if (first != null) _strip.Mark(first.Floor);
@@ -191,11 +194,13 @@ internal static class TapeBrowser
     }
 
     /// <summary>The floor to start the selected tape at (a glyph of the strip selected).</summary>
-    public static void PickStart(int floor)
+    public static void PickStart(int floor, ReplaySession.Point point = ReplaySession.Point.Room)
     {
         _startFloor = floor;
+        _startPoint = point;
         _strip?.Mark(floor);
-        if (_info != null && Selected is { } row) _info.Text = _info.Text.Split(" Start at:")[0] + $" Start at: floor {floor}.";
+        string where = point == ReplaySession.Point.Room ? "" : $" ({point.ToString().ToLowerInvariant()})";
+        if (_info != null && Selected is { } row) _info.Text = _info.Text.Split(" Start at:")[0] + $" Start at: floor {floor}{where}.";
     }
 
     private static IReadOnlyList<RoomGlyph> Rooms(TapeRow row)
@@ -231,8 +236,8 @@ internal static class TapeBrowser
         try
         {
             var rooms = Rooms(row);
-            int? floor = _startFloor is int f && rooms.FirstOrDefault(r => r.Seekable)?.Floor != f ? f : null;
-            ReplaySession.Start(row.Path, floor);
+            int? floor = _startFloor is int f && (_startPoint != ReplaySession.Point.Room || rooms.FirstOrDefault(r => r.Seekable)?.Floor != f) ? f : null;
+            ReplaySession.Start(row.Path, floor, floor == null ? ReplaySession.Point.Room : _startPoint);
             Close();
         }
         catch (Exception ex)
