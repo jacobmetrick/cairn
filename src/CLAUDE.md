@@ -34,8 +34,8 @@
   only while that mod is loaded (Playback lists the Recorder's tapes). On v0.115 that is `ModStorage.For`, which hands
   back the object the Recorder made in its own initializer, so nothing is created or changed. Never use it for any other
   mod: the first `ModStorage.For` of a mod in a launch empties its `scratch/` and removes its temp files, and the game
-  has no call that reads a mod's storage, or says whether it is made, without that (Playback 0.14.0 to 0.16.0 listed
-  every mod's `tapes/` this way and emptied their `scratch/`; 0.17.0 lists only the Recorder's).
+  has no call that reads a mod's storage, or says whether it is made, without that (Playback 0.14.0 to 0.17.0 listed
+  every mod's `tapes/` this way and emptied their `scratch/`; 0.18.0 lists only the Recorder's).
 - **`OutsideFiles.cs`** (game-free; the recorder's unit tests compile it): `IOutsideFiles`, every read either mod makes
   of a file outside its own storage, behind one interface so they go together (`OutsideFiles.Current =
   new NoOutsideFiles()`) when Mega Crit enforce rule 5. See "Outside reads" below.
@@ -43,7 +43,7 @@
 ## Outside reads (rule 5)
 
 What each mod reads outside its own storage, and what it uses (2026-12-12, game v0.114 and v0.115; Recorder 1.9.1,
-Playback 0.17.0). The supported calls are the game's `ModStorage` (a mod's own data, scratch and shipped folder),
+Playback 0.18.0). The supported calls are the game's `ModStorage` (a mod's own data, scratch and shipped folder),
 `ModHelper` (progress, run history, log, game version, loaded mods, files in the game's and mods' packs) and
 `ModManager` (the mod list: id, manifest fields the game knows, folder, assemblies, source, Workshop id, load state).
 
