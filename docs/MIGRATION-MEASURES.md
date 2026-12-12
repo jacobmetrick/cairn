@@ -180,10 +180,10 @@ Per-tape results are the `old_replay` column of `scenario-inventory.tsv`.
 <!-- generated: COVERAGE_TABLE -->
 | Build | Scenarios | Old: replayed clean | Old: not clean | Steps in the clean replays | Checksums in the clean replays | New: replayed clean |
 |---|---:|---:|---:|---:|---:|---:|
-| v0.114.0 | 79 | 69 | 10 | 19,603 | 20,883 | 62 |
+| v0.114.0 | 79 | 69 | 10 | 19,603 | 20,883 | 63 |
 | v0.113.1 | 33 | 32 | 1 | 16,882 | 21,836 | 0 |
 | v0.111.0 | 71 | 57 | 14 | 43,220 | 52,526 | 0 |
-| **All** | **183** | **158** | **25** | **79,705** | **95,245** | **62** |
+| **All** | **183** | **158** | **25** | **79,705** | **95,245** | **63** |
 <!-- /generated: COVERAGE_TABLE -->
 
 - Each tape on its own game build (v0.111.0 and v0.113.1 tapes on those builds, with the Playback built for them).
@@ -212,7 +212,11 @@ Per-tape results are the `old_replay` column of `scenario-inventory.tsv`.
   Recorder writes a Session in place where the dual run's old Playback reset the counters at a resume) and replayed:
   62 replay clean from the start (25 added: the resume tapes and those whose seats stopped at a resume), 61 also from
   every seek; none lost. One Session record more per resume: sizes barely move (co-op largest 36.5 to 36.6 KB, modded
-  per floor 4.65 to 4.66 KB; 48-floor median 60.6 to 60.3 KB, run to run).- Of the 158, the 69 on v0.114.0 are what the new world must replay clean first; the 89 on older builds wait on the
+  per floor 4.65 to 4.66 KB; 48-floor median 60.6 to 60.3 KB, run to run).
+- New, seek and daily (2026-12-11, Playback 0.6.1, same tapes): 63 replay clean from the start and from every seek
+  (the daily run 25_11_2026_1P added, 2Q8ER2S6B9XM now clean from floor 46 too; none lost). Playback only: tape sizes
+  unchanged.
+- Of the 158, the 69 on v0.114.0 are what the new world must replay clean first; the 89 on older builds wait on the
   decision in SCENARIO-INVENTORY.md (route C).
 
 ## Back time
