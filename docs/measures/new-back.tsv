@@ -1,13 +1,14 @@
 path	n	median_ms	p90_ms	max_ms
-A fight copy before the target (old: the fight's first copy), then the game replays to the target	2	57	64	64
-Fight copy written back (inside the current fight)	72	39	68	199
-From a fight's reward screen into the fight: room load, then the fight replayed in the game	122	1320	3190	11045
-Previous room (design 11.4 case 2): its checkpoint, then the replay to the target	150	483	848	4103
-Room copy: a won fight's reward screen	255	14	158	291
-Room copy: event (Neow and ancients included)	14	21	75	99
-Room copy: rest site	20	21	23	26
-Room copy: shop	12	12	23	32
-Room load into a fight with no copy (a choice paused inside an action, a fight entered by a load), then the game	73	1817	6915	11237
-Room load landing without a fight to replay (an earlier room, the previous floor's reward screen, an act boundary, an event's earlier option)	533	413	734	4103
+A fight copy before the target (old: the fight's first copy), then the game replays to the target	9	70	148	230
+Event copy written back over its fight	1	28	28	28
+Fight copy written back (inside the current fight)	127	34	52	87
+From a fight's reward screen into the fight: room load, then the fight replayed in the game	120	798	1730	4623
+Previous room (design 11.4 case 2): its checkpoint, then the replay to the target	147	5231	5394	5662
+Room copy: a won fight's reward screen	535	13	27	240
+Room copy: event (Neow and ancients included)	33	19	32	33
+Room copy: rest site	42	20	22	23
+Room copy: shop	30	12	20	22
+Room load into a fight with no copy (a choice paused inside an action, a fight entered by a load), then the game	11	1006	1114	1329
+Room load landing without a fight to replay (an earlier room, the previous floor's reward screen, an act boundary, an event's earlier option)	195	373	5384	5662
 all	1103			
-loads	728			
+loads	326			
