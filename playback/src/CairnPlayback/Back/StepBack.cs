@@ -333,9 +333,17 @@ internal static class StepBack
         // the mods' saved properties and the mod-state replay puts the recorded ones back: a Back loads where mod state is
         // live between the target and here (ModStateSpans); elsewhere on the tape a copy is as good as on any other.
         noCopy |= rc.ModState is { Records: > 0 } && ModStateSpans.LiveBetween(Spans(rc), target, here);
+        // A fight copy is written back only where the turn loop waits as it waited at the copy (FightCopies.TurnStage): in
+        // co-op a gate can come between a turn's end and the enemies' turn, waiting for a teammate's ready message.
+        bool SameTurn(int record)
+        {
+            if (FightCopies.SameTurnStage(record, out string? was, out string? now)) return true;
+            rc.Log.Line($"Back: the fight copy of record #{record} was taken with the turn loop at \"{was}\", now \"{now}\"; not written back.");
+            return false;
+        }
         // 1. Inside the current fight, from the copy taken before the target's action. Not at a choice paused inside an
         // action: a write-back there leaves that action waiting (LHDBKP9JATAT #910 in the old world).
-        if (!noCopy && idleInFight && FightCopies.HasFight(target))
+        if (!noCopy && idleInFight && FightCopies.HasFight(target) && SameTurn(target))
         {
             line = await FightCopies.RestoreAsync(rc, target);
             path = "fight-copy";
@@ -378,7 +386,7 @@ internal static class StepBack
         // earliest copy; written back three turns before a choice it parted from the tape at its first card
         // (ER0ZY92QYFGU #1795 to #1897), while a copy one decision back holds in hundreds of Backs.
         if (!noCopy && idleInFight && FightCopies.LatestBefore(target) is int first && SameFight(rc.Script, first, target)
-            && await FightCopies.RestoreAsync(rc, first) is { } firstLine && rc.BackRewind(first))
+            && SameTurn(first) && await FightCopies.RestoreAsync(rc, first) is { } firstLine && rc.BackRewind(first))
         {
             rc.Log.Line($"Back: {firstLine}; the game replays from record #{first} to #{target}.");
             Target = target;

@@ -20,7 +20,11 @@ below); the raw feed of 0.10.0 is gone again with the raw layer (design 6). 0.17
 Back's or a seek's cover (`Ui/DrawingOff`, the root viewport's canvas cull mask; `docs/REPLAY-SPEED.md` section 7,
 with how to measure it in a window). 0.18.0: the browser lists no other mod's storage but the Recorder's, and every
 read outside its storage goes through `Cairn.Mods.OutsideFiles` (an import reads only the file the player picked;
-`../src/CLAUDE.md` "Outside reads"). Next: the mod build check, take over.
+`../src/CLAUDE.md` "Outside reads"). 0.18.2: the charm pressed as the game's top-bar buttons are (turned and darkened while held, back as it
+is let go), both reels at one speed, and `debug_capture` in `config.json` (a test setting: the charm's layout in the
+log and pictures of the window in `data/checks/charm-*.png`, `Ui/CharmCapture`; the charm was not seen in a window). 0.18.3: the panel sits under the top bar's row (it had been placed under the
+whole-screen `NTopBar` node, off the screen, or at its foot when the pause menu slid the bar up), hides under the whole
+loading screen, and goes under the game's capstone screens (pause menu, settings, deck) out of reach of mouse and focus. Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -150,6 +154,15 @@ Paths: `fight-copy`, `room-copy-rewards|event|rest|shop`, `event-over-fight`, `f
 Co-op Back (0.10.0): at a teammate's decision the gate takes a room copy only if the room is idle now and never waits
 for the local room (their option is under way until their next messages, the very next steps): it waited 3 s + 5 s per
 teammate message (0HMKWXD21573's `rooms:4` case 82 s, now 17 s, still clean); a Back there loads.
+0.18.4: a fight copy is written back only where the fight's turn loop waits as it did at the copy
+(`FightCopies.TurnStage`: for the turn's end, or between end-turn phase one and two for every player's ready to begin
+the enemies' turn); else the Back loads. The loop is a running task and its signals are completion sources, which a
+copy can't put back. In co-op a teammate's ready is a decision of its own, so a gate waits in that window: 743C77T9VBXN
+`113:2` wrote the copy of #112 (before the turn's end) back there, the end turn replayed again ran no phase one, and
+the replay parted from the tape at #116 (an old bug, not of 0.10.0's co-op gate). That Back then loads floor 2's room
+entry, which showed a second old bug, of every load: the checkpoint's choice IDs were set for every slot ([1, 0]), while
+the game's list ends at the last slot that reserved one ([1]), so every checksum of that fight differed after a seek or
+Back there; a load now leaves out trailing zeros (`CheckpointLoad`).
 
 **Card claims (0.16.0, format spec 5.7).** Recorder 1.9.0 writes a RewardClaim's reward set ID and position (keys 10
 and 11) and the local player's card claim right before the pick that completes it. `ReplayScript` makes such a claim

@@ -120,7 +120,7 @@ internal static class ReplayOverlay
         _panel.AddChild(box);
         _layer.AddChild(_panel);
         tree.Root.AddChild(_layer);
-        DrawingOff.Keep(_layer); // drawn over the loading screen while the game under it is not (Quit stays in reach)
+        DrawingOff.Keep(_layer); // drawn over a Back's still while the game under it is not (hidden under the whole loading screen, 0.18.3)
         LinkFocus();
 
         _keeper = new FocusKeeper(_panel, () => _play);
@@ -139,6 +139,8 @@ internal static class ReplayOverlay
         _charm = null;
         _frameConnected = false;
         if (_session != null) _session.Changed -= Refresh;
+        // A panel under the game's screens is not in the layer.
+        if (_panel != null && GodotObject.IsInstanceValid(_panel) && _panel.GetParent() != _layer) _panel.QueueFree();
         if (_layer != null && GodotObject.IsInstanceValid(_layer)) _layer.QueueFree();
         _layer = null;
         _panel = null;
@@ -187,13 +189,28 @@ internal static class ReplayOverlay
 
     private static bool HasFocus() => _panel?.GetViewport()?.GuiGetFocusOwner() is { } f && UiKit.Contains(_panel, f);
 
-    /// <summary>The bottom of the game's top bar (the panel sits under it), else 80 px.</summary>
+    /// <summary>For the UI check: where a shown panel sits, and "off the screen" when it is not all on it.</summary>
+    private static string PanelPlace()
+    {
+        if (_panel == null || !PanelShown || _panel.GetViewport() is not { } vp) return "";
+        var r = _panel.GetGlobalRect();
+        bool on = vp.GetVisibleRect().Encloses(r);
+        return $" at y {r.Position.Y:0}" + (on ? "" : " off the screen") + (PanelUnder ? " under the game's screen" : "") + (_layer?.Visible == false ? " under the loading screen" : "");
+    }
+
+    /// <summary>
+    /// The bottom of the game's top bar (the panel sits under it), else 80 px. The bar's row, its right-hand buttons
+    /// (<c>RightContainer</c>): the <c>NTopBar</c> node itself spans the whole screen, and under its bottom the panel was
+    /// off the screen (0.12.0 to 0.18.2), or at its foot when the game slid the bar up for the pause menu. A bar slid up
+    /// leaves the panel at the screen's top.
+    /// </summary>
     private static float TopBarBottom()
     {
         try
         {
-            if (MegaCrit.Sts2.Core.Nodes.NRun.Instance?.GlobalUi?.TopBar is { } bar && GodotObject.IsInstanceValid(bar) && bar.IsVisibleInTree())
-                return bar.GetGlobalRect().End.Y;
+            if (MegaCrit.Sts2.Core.Nodes.NRun.Instance?.GlobalUi?.TopBar is { } bar && GodotObject.IsInstanceValid(bar) && bar.IsVisibleInTree()
+                && bar.RightContainer is { } row && GodotObject.IsInstanceValid(row))
+                return Math.Clamp(row.GetGlobalRect().End.Y, 4f, 200f);
         }
         catch (Exception) { }
         return 80;
@@ -213,6 +230,7 @@ internal static class ReplayOverlay
         parent.AddChild(charm);
         parent.MoveChild(charm, map.GetIndex());
         _charm = charm;
+        charm.GetTree().CreateTimer(3, ignoreTimeScale: true).Timeout += () => CharmCapture.Take(charm, "put in");
     }
 
     /// <summary>
@@ -241,13 +259,52 @@ internal static class ReplayOverlay
         }
     }
 
+    /// <summary>
+    /// The overlay is not seen over the whole loading screen: its layer hides while that screen is up (0.18.3, the user's
+    /// look: it had stayed drawn over it to keep Quit in reach). The small reel of a Back's load keeps it.
+    /// </summary>
+    private static void FollowLoadingScreen()
+    {
+        bool loading = LoadingScreen.FullShown;
+        if (_layer!.Visible != loading) return;
+        if (loading && HasFocus()) _panel!.GetViewport()?.GuiReleaseFocus();
+        _layer.Visible = !loading;
+    }
+
+    /// <summary>
+    /// Under the game's own screens (0.18.3): while one of its capstone screens is open (the pause menu, settings, the
+    /// deck), the panel moves into the game's UI right under that screen, out of reach of the mouse and the focus, and
+    /// comes back to the overlay's layer when it closes. The map is not one: the panel stays over it.
+    /// </summary>
+    private static void FollowGameScreens()
+    {
+        var cap = MegaCrit.Sts2.Core.Nodes.Screens.Capstones.NCapstoneContainer.Instance;
+        bool under = cap != null && GodotObject.IsInstanceValid(cap) && cap.IsInsideTree() && cap.InUse && cap.GetParent() is Control;
+        Node want = under ? cap!.GetParent() : _layer!;
+        if (_panel!.GetParent() == want) return;
+        if (HasFocus()) _panel.GetViewport()?.GuiReleaseFocus();
+        _panel.GetParent()?.RemoveChild(_panel);
+        want.AddChild(_panel);
+        if (under) want.MoveChild(_panel, cap!.GetIndex());
+        _panel.MouseBehaviorRecursive = under ? Control.MouseBehaviorRecursiveEnum.Disabled : Control.MouseBehaviorRecursiveEnum.Inherited;
+        _panel.FocusBehaviorRecursive = under ? Control.FocusBehaviorRecursiveEnum.Disabled : Control.FocusBehaviorRecursiveEnum.Inherited;
+        ModEntry.Log(under ? "overlay: under the game's screen" : "overlay: back over the game");
+    }
+
+    /// <summary>The panel is under the game's screens (<see cref="FollowGameScreens"/>).</summary>
+    public static bool PanelUnder => _panel != null && GodotObject.IsInstanceValid(_panel) && _layer != null && _panel.GetParent() != _layer;
+
     private static void OnFrame()
     {
+        // The panel went with the run's tree (a load while it was under the game's screens): built again.
+        if (_session != null && (_panel == null || !GodotObject.IsInstanceValid(_panel))) { Show(_session); return; }
+        FollowLoadingScreen();
+        FollowGameScreens();
         KeepCharm();
         // The overlay's key, read from the key's state each frame: the game handles its own keys in _Input and the
         // window's input signal never saw F8 in a window (2026-12-12), though it does headless.
         bool down = Input.IsKeyPressed(ToggleKey);
-        if (down && !_keyDown) TogglePanel(fromKey: true, ToggleKey.ToString());
+        if (down && !_keyDown) { TogglePanel(fromKey: true, ToggleKey.ToString()); CharmCapture.Take(_charm, ToggleKey.ToString()); }
         _keyDown = down;
         // The mouse is the input again: the panel lets go of the focus, so hover and tooltips work as they do elsewhere.
         if (!FocusKeeper.WantsFocus() && HasFocus()) _panel!.GetViewport()?.GuiReleaseFocus();
@@ -319,7 +376,7 @@ internal static class ReplayOverlay
         {
             $"back {B(_back)}", $"{_play?.AccessibilityName.ToLowerInvariant()} {B(_play)}", $"step {B(_step)}", $"skip {B(_skip)}",
             $"details {(DetailsShown ? "shown" : "hidden")}",
-            $"panel {(PanelShown ? "shown" : "hidden")}", $"strip {(StripShown ? "shown" : "hidden")}",
+            $"panel {(PanelShown ? "shown" : "hidden")}{PanelPlace()}", $"strip {(StripShown ? "shown" : "hidden")}",
             $"speed {(_speedRow?.Visible == true ? "shown" : "hidden")}", $"charm {(_charm != null && GodotObject.IsInstanceValid(_charm) ? "on" : "none")}",
             $"floor marked {_strip?.Marked ?? 0}",
             $"focus {(focus == null ? "none" : UiKit.Contains(_panel, focus) ? focus.Name : "outside:" + focus.Name)}",

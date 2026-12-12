@@ -17,6 +17,11 @@ internal static class LoadingScreen
 
     public static bool Shown => _layer != null && GodotObject.IsInstanceValid(_layer);
 
+    /// <summary>The whole screen is up (not the small reel of a Back's load): the overlay hides under it (0.18.3).</summary>
+    public static bool FullShown => Shown && !_small;
+
+    private static bool _small;
+
     /// <summary>The whole screen: <paramref name="line"/> under the reel, <paramref name="sub"/> under it.</summary>
     public static void Show(string line, string? sub = null) => Build(line, sub, small: false);
 
@@ -49,6 +54,7 @@ internal static class LoadingScreen
         if (Shown) { if (line != null) SetLine(line); return; }
         var tree = (SceneTree)Engine.GetMainLoop();
         _layer = new CanvasLayer { Layer = small ? 129 : 119, Name = "CairnPlaybackLoading" };
+        _small = small;
         // The small reel for a Back's load (the whole screen draws a cassette instead).
         var reel = new TextureRect
         {
@@ -74,11 +80,10 @@ internal static class LoadingScreen
             center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
             box.AddThemeConstantOverride("separation", 18);
-            // The tape as the top bar's charm draws it, in white: its outline and two reels turning, the left one a
-            // little slower (the fuller one).
+            // The tape as the top bar's charm draws it, in white: its outline and two reels turning together.
             var (deck, reels) = TapeArt.Build(240, Colors.White);
-            TapeArt.Spin(reels[0], 1.6);
-            TapeArt.Spin(reels[1], 1.1);
+            TapeArt.Spin(reels[0], 1.4);
+            TapeArt.Spin(reels[1], 1.4);
             var deckRow = new CenterContainer { CustomMinimumSize = deck.CustomMinimumSize };
             deckRow.AddChild(deck);
             box.AddChild(deckRow);

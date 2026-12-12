@@ -59,6 +59,8 @@ internal static class UiCheck
             try { error = await DoAsync(menu, verb, arg); }
             catch (Exception ex) { error = $"{ex.GetType().Name}: {ex.Message}"; ModEntry.LogError(ex.ToString()); }
             await Frames(2);
+            // A shown panel must be on the screen (0.18.3: it sat under the whole-screen top bar node, off the screen).
+            if (error == null && State() is var st && st.Contains("off the screen")) error = "the overlay's panel is off the screen";
             if (error != null) { _failures++; Write($"FAIL {raw}: {error}"); }
             Write($"{raw} -> {State()}");
         }
@@ -202,6 +204,12 @@ internal static class UiCheck
                 charm.EmitSignal(Control.SignalName.GuiInput, new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = charm.Size / 2 });
                 await Frames(2);
                 return null;
+            case "layout": // where the charm sits: its parents up to the window and its neighbours, in the game's log
+            {
+                if (Find<Control>(TapeCharm.NodeName) is not { } tape) return "no charm in the top bar";
+                CharmCapture.LogLayout(tape, "ui check");
+                return null;
+            }
             case "select": // a floor of the browser's strip pressed, the chooser left open (start:FLOOR picks a point too)
             {
                 if (TapeBrowser.Strip?.Buttons.FirstOrDefault(b => b.Name == $"CairnFloor{arg}") is not { } sel) return $"no floor {arg} in the browser's strip";
