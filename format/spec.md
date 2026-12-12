@@ -287,9 +287,9 @@ player's out-of-combat messages, were taken out again on 2026-12-12 (design 6) a
 A RewardClaim names the reward as the game's reward set held it when it was selected: key 10 the set's ID (the one a
 RewardSetBegun, kind 22, gave it) and key 11 the reward's position among the set's rewards, so a replayer can select
 exactly that reward. Both are absent when the writer never saw the selection (a reward skipped without being opened;
-tapes before Cairn Recorder 1.8.0). A card reward completed by the local player's pick has its RewardClaim right
+tapes before Cairn Recorder 1.9.0). A card reward completed by the local player's pick has its RewardClaim right
 **before** that pick's Choice, so a replayer meets the reward it is to open before the pick; a teammate's card claim,
-and every card claim before Recorder 1.8.0, comes after its Choice. A card reward screen closed without a pick has no
+and every card claim before Recorder 1.9.0, comes after its Choice. A card reward screen closed without a pick has no
 claim then (a skipped claim, key 6, follows when the room is left). Removal and upgrade rewards keep their claim after
 the Choice that holds the deck indices.
 

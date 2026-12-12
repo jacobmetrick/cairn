@@ -386,7 +386,7 @@ public sealed class RewardClaimRecord : TapeRecord
 
     /// <summary>The reward owner's net ID (key 9, spgn-recorder extension). Null on tapes without it.</summary>
     public ulong? Owner => Ours && Raw.Long(9) is { } o ? (ulong)o : null;
-    /// <summary>The reward set's ID when the reward was selected (key 10, Cairn Recorder 1.8.0 on, format spec 5.7).</summary>
+    /// <summary>The reward set's ID when the reward was selected (key 10, Cairn Recorder 1.9.0 on, format spec 5.7).</summary>
     public int? SetId => Ours ? Raw.Int(10) : null;
     /// <summary>The reward's position among the set's rewards when it was selected (key 11).</summary>
     public int? Position => Ours ? Raw.Int(11) : null;

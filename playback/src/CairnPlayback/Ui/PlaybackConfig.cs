@@ -1,12 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Cairn.Mods;
 using Godot;
 
 namespace CairnPlayback;
 
 /// <summary>
 /// Playback's settings for a person replaying from the game (0.13.3): <c>config.json</c> in Playback's own storage
-/// (<see cref="PlaybackStorage.Root"/>, rule R5), written with the defaults the first time so it can be found and
+/// (<see cref="PlaybackStorage.Files"/>, rule R5; the game's <c>ModStorage</c> on v0.115), written with the defaults the first time so it can be found and
 /// edited. The game's own key rebinding lists only the game's actions (<c>NInputManager.remappable*Inputs</c>, fixed
 /// lists), so the overlay's key is set here.
 /// </summary>
@@ -23,17 +24,17 @@ internal sealed class PlaybackConfig
     /// <summary>The overlay's key; F8 when the setting names no key.</summary>
     [JsonIgnore] public Key OverlayKeyCode => Enum.TryParse<Key>(OverlayKey, ignoreCase: true, out var k) && k != Key.None ? k : Key.F8;
 
-    private static string FilePath => Path.Combine(PlaybackStorage.Root, "config.json");
+    public const string FileName = "config.json";
 
     private static PlaybackConfig Load()
     {
         try
         {
-            if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<PlaybackConfig>(File.ReadAllText(FilePath)) ?? new PlaybackConfig();
+            var files = PlaybackStorage.Files;
+            if (files.Exists(FileName))
+                return JsonSerializer.Deserialize<PlaybackConfig>(files.ReadText(FileName)) ?? new PlaybackConfig();
             var config = new PlaybackConfig();
-            Directory.CreateDirectory(PlaybackStorage.Root);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(config, new JsonSerializerOptions { WriteIndented = true }));
+            files.WriteText(FileName, JsonSerializer.Serialize(config, new JsonSerializerOptions { WriteIndented = true }));
             return config;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)

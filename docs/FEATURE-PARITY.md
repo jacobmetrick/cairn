@@ -60,8 +60,8 @@ are design 11.3.
 | Settings in `config.json`: `enabled`, `record_checksums`, `dump_combat_states`, `record_unsaved_runs`, `mod_state`, `mod_state_exclude`, `mod_state_changes`, `config_scan` | Yes | `RecorderConfig.cs`. New setting: `repack` |
 | Settings `record_replays` (`_rerecord_` journals), `stale_journal_days`, `write_in_progress_tapes`, `config_version` migration | Replaced | `record_unsaved_runs` records the old Playback's replays; `record_replays` (1.7.0) the new Playback's. No journals or snapshots are left to configure |
 | Settings `record_attention`, `record_offers`, `min_hover_ms`, `mod_choice_call_site` | No | Go with the E12 and E17 rows above; `mod_choice_call_site` (a debug option for kind 16 key 4) is not ported |
-| Storage `%APPDATA%\SlayTheSpire2\cairn-recorder\`; first launch migrates the old `spgn-recorder` folder | Replaced | Account-scoped `mod_data/CairnRecorder/` (rule R5). Old files are not migrated (new format) |
-| v0.115 `ModStorage` backend | No | Not needed to record on v0.115 (checked 2026-12-12, Recorder 1.5.0 built for v0.115.0: tapes recorded and replayed clean there). The Recorder's plain files are in its own account folder on both builds; `ModStorage.For` would put them in `mod_data/cairnrecorder/data/` instead (lower case, a `data` subfolder), which means moving players' tapes and the envs' paths. `recorder/CLAUDE.md` "Storage" |
+| Storage `%APPDATA%\SlayTheSpire2\cairn-recorder\`; first launch migrates the old `spgn-recorder` folder | Replaced | The game's mod storage folder, `mod_data/cairnrecorder-7a75b30c05ff7899/data/` (rule R5; 1.8.0, `src/Cairn.Mods`). The old world's files are not migrated (new format); the new Recorder's own before 1.8.0 (`mod_data/CairnRecorder/`) are moved at start |
+| v0.115 `ModStorage` backend | Yes | Recorder 1.8.0 and Playback 0.14.0 (2026-12-12): `src/Cairn.Mods` (`IModFiles`), the game's `ModStorage` on v0.115 and later, plain files in the same folder on v0.114 (Mega Crit's rule 5 encourages the move and plans to require it). On v0.115 a recording through it replays clean and a replay records nothing. `recorder/CLAUDE.md` "Storage" |
 | Nothing recorded while Cairn Playback replays (`PlaybackStatus.IsReplaying` by reflection) | Yes | Recorder 1.7.0 (`PlaybackLink.cs`): the new Playback's `PlaybackStatus.DrivesRun` by reflection; a run it drives is never recorded unless the test option `record_replays` is on (sts2-envs `rerecord`). The old Playback's replays (route-A re-records) follow `record_unsaved_runs`. The old hand-off at Take over waits for Take over |
 | Branched tape when a replay is taken over (E11, `TapeBranch`) | No | Waits for take over in Playback (step 5) |
 | Spire Codex journal branch fault | Not planned | Codex and SPGN interop are out of scope (design 0) |
@@ -70,14 +70,14 @@ are design 11.3.
 | `[Cairn Recorder]` log lines | Yes | `ModEntry.Log` |
 | `build.ps1` with `-GameTarget`, `-Install` | Partial | `build.ps1 -GamePath -OutDir`: the game copy names the build (manifest `min_game_version`, outputs kept apart per build). It never installs (on purpose); `t0.ps1` builds for every game build from v0.114 on |
 | In-game settings UI, hotkeys, overlay | n/a | Neither recorder had any (not counted) |
-| Raw input capture | n/a | The old recorder had none. Recorder 1.5.0 added RawInput records (kind 18, key 40); taken out again in 1.8.0 (design 6), under "New in the new world" |
+| Raw input capture | n/a | The old recorder had none. Recorder 1.5.0 added RawInput records (kind 18, key 40); taken out again in 1.9.0 (design 6), under "New in the new world" |
 
 ## Playback
 
 | Feature (old) | New | Where (new) / what's missing |
 |---|---|---|
-| Tape browser: "Replay tape…" on the main menu, list of tapes from every known folder, in-progress labels, Open folder | Yes | Playback 0.9.0 (`Ui/TapeBrowser.cs`, `Core/TapeShelf.cs`): "Replay tape…" on the main menu; tapes from tape sources behind `ITapeSource` (imported tapes in Playback's own `mod_data/CairnPlayback/tapes`, a generic `mod_data/*/tapes` scan, Playback's copies), each row from the header and stored index (seed, characters, ascension, co-op, result or in progress, last floor); a floor strip to pick where to start. Open folder replaced (rule R2): the folder's path is shown with Copy path, and Import copies a tape picked in an in-game file dialog (or a row from another source) into Playback's storage. Controller and keyboard only |
-| A tape is copied before it is read; originals are never written | Yes | `CheckRun.cs`, `WorkDir.cs` (`cairn-playback/tapes/`) |
+| Tape browser: "Replay tape…" on the main menu, list of tapes from every known folder, in-progress labels, Open folder | Yes | Playback 0.9.0 (`Ui/TapeBrowser.cs`, `Core/TapeShelf.cs`): "Replay tape…" on the main menu; tapes from tape sources behind `ITapeSource` (imported tapes in Playback's own storage, the `tapes/` folder of every other mod's storage, generic, through `ModStorage` on v0.115, Playback's copies), each row from the header and stored index (seed, characters, ascension, co-op, result or in progress, last floor); a floor strip to pick where to start. Open folder replaced (rule R2): the folder's path is shown with Copy path, and Import copies a tape picked in an in-game file dialog (or a row from another source) into Playback's storage. Controller and keyboard only |
+| A tape is copied before it is read; originals are never written | Yes | `CheckRun.cs`, `WorkDir.cs` (`TapeFiles`: working copies in Playback's scratch storage, `mod_data/cairnplayback-8a6aec4b9f503a61/scratch/tapes/`, emptied at each start) |
 | "Watch as" any co-op seat (`CoopView`) | Replaced | Each seat's own tape is that seat's view. `CoopView` is not ported |
 | "Fast-forward to floor" box | Replaced | Checkpoint seek (`Seek.cs`, `--cairn-check-seek`), from the overlay's floor strip (`Ui/FloorStrip.cs`: the run's rooms with the game's run-history icons, current floor marked; select one to load its room (since 0.12.0 also a fight's start inside an event or a fight's rewards, from a chooser under the strip), checkpoint, forwards or back) and from the browser's strip (where to start) |
 | Damage and cut-short warnings (`RecordingDamage`) | Partial | `Cairn.Tape` reports problems and recovers torn tails, and `cairn-tool verify` shows them. There is no in-game warning or refusal UI (uncertain how a damaged tape shows in a check) |
@@ -121,7 +121,7 @@ are design 11.3.
 | Game builds v0.111, v0.113, v0.114 | Partial | v0.114 and v0.115. Old builds are "Later" (design 13; 89 route-C scenarios) |
 | Spirebird `.spgn` tapes; Spire Codex journals; Cairn-written `.spgn` | Not planned | A Spirebird import is a later goal (design 10). Codex and Cairn `.spgn` are not planned |
 | Warnings when Spirebird Stats or Spire Codex is loaded | Not planned | The mods name no other mod |
-| Storage `user://cairn-playback/` | Partial | Same folder for now. Moving to `mod_data/CairnPlayback/` (R5) is still to do (`playback/CLAUDE.md`) |
+| Storage `user://cairn-playback/` | Replaced | Playback 0.14.0: the game's mod storage folder, `mod_data/cairnplayback-8a6aec4b9f503a61/` (`data/`: imported tapes, `checks/`, `logs/`; `scratch/`: working copies), through `src/Cairn.Mods` (`ModStorage` on v0.115). `user://cairn-playback/` is left alone (the old world uses it) |
 
 ## Format and tools
 
@@ -175,7 +175,7 @@ are design 11.3.
 | Account-scoped storage per Workshop rule R5 | Recorder `RecorderConfig.cs` |
 | Playback and Recorder build for v0.115; a v0.115 recording replays clean | `playback/build.ps1`, `recorder/build.ps1`; `recorder/CLAUDE.md` "Game checks" |
 | Dual-run re-recording (old Playback drives, new Recorder records) and the migration measures | `tools/migration-measures`, `docs/MIGRATION-MEASURES.md` |
-| Raw input layer: the local player's out-of-combat messages as RawInput (kind 18), fed from by Playback as an option | Built (Recorder 1.5.0, Playback 0.10.0 `--cairn-feed=raw`, clean on 17 seat tapes), then **taken out** on 2026-12-12 (Recorder 1.8.0, Playback 0.14.0; design 6, `docs/RAW-FEED.md`); kind 18, key 40 and capability 6 are free again (registry 7). Kept: the game's bytes in Action and Choice records (read back in test envs, `check_round_trip`), and the raw layer's one gain in the meaning layer: RewardClaim keys 10 and 11 (set ID, position) and a card claim before its pick, which Playback drives as an input |
+| Raw input layer: the local player's out-of-combat messages as RawInput (kind 18), fed from by Playback as an option | Built (Recorder 1.5.0, Playback 0.10.0 `--cairn-feed=raw`, clean on 17 seat tapes), then **taken out** on 2026-12-12 (Recorder 1.9.0, Playback 0.15.0; design 6, `docs/RAW-FEED.md`); kind 18, key 40 and capability 6 are free again (registry 7). Kept: the game's bytes in Action and Choice records (read back in test envs, `check_round_trip`), and the raw layer's one gain in the meaning layer: RewardClaim keys 10 and 11 (set ID, position) and a card claim before its pick, which Playback drives as an input |
 | Planned: tape join (design 3.4) | Not built |
 
 ## Also wanted: the old world's parked list

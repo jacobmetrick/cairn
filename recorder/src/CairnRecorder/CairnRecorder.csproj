@@ -8,7 +8,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>CairnRecorder</AssemblyName>
     <RootNamespace>CairnRecorder</RootNamespace>
-    <Version>1.8.0</Version>
+    <Version>1.9.0</Version>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
@@ -21,6 +21,9 @@
   </PropertyGroup>
   <!-- The one .cairn reader and writer, compiled in as source (src/CLAUDE.md). -->
   <Import Project="../../../src/Cairn.Tape/Cairn.Tape.Sources.props" />
+  <!-- The game-build symbols (STS2_0_115_OR_GREATER, ...) from Sts2GameTarget (build.ps1 passes it) and the mod's
+       storage (ModFiles). -->
+  <Import Project="../../../src/Cairn.Mods/Cairn.Mods.props" />
   <ItemGroup>
     <Reference Include="sts2"><HintPath>$(GameDataPath)/sts2.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="GodotSharp"><HintPath>$(GameDataPath)/GodotSharp.dll</HintPath><Private>false</Private></Reference>

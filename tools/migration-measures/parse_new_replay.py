@@ -1,5 +1,5 @@
 """The new Playback's replay coverage (design 12.1) from an sts2-envs env of the new world: the replay files its checks
-write (cairn-playback/checks/replay-*.tsv: tape, from_floor, from_record, result, steps, decisions_replayed,
+write (checks/ of Playback's storage, checks_dirs.py: replay-*.tsv: tape, from_floor, from_record, result, steps, decisions_replayed,
 checksums_compared, checksums_recorded, checksums_differing, seconds, first_divergence), from run-new-replay.ps1.
 
 Usage: python -I parse_new_replay.py ENV_DIR[;ENV_DIR...] INVENTORY_TSV [OUT_TSV] [--map RERECORD_MAP_TSV]
@@ -15,6 +15,8 @@ old check's column; tape, checksums and divergence are the first seat's that was
 Without OUT_TSV prints the rows. Exits 1 when a replay was not clean.
 """
 import csv, glob, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script folder out
+from checks_dirs import check_files
 
 args = sys.argv[1:]
 tape_map, primary = {}, {}
@@ -30,8 +32,7 @@ inv = list(csv.DictReader(open(inventory, encoding='utf-8'), delimiter='\t'))
 start, seeks, refused = {}, {}, {}
 files = []
 for env in envs:
-    checks = os.path.join(env, r'host\AppData\Roaming\SlayTheSpire2\cairn-playback\checks')
-    files += glob.glob(os.path.join(checks, 'replay-*.tsv')) + glob.glob(os.path.join(checks, 'check-*.txt'))
+    files += check_files(env, 'replay-*.tsv') + check_files(env, 'check-*.txt')
 for f in sorted(files, key=os.path.basename):  # the names carry the launch time: the last launch of each wins
     with open(f, encoding='utf-8') as fh:
         if os.path.basename(f).startswith('check-'):

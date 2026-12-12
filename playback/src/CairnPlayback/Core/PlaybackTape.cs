@@ -51,8 +51,15 @@ namespace CairnPlayback.Core
             byte[] file = File.ReadAllBytes(path);
             string tailPath = path + ".tail";
             byte[] tail = File.Exists(tailPath) ? File.ReadAllBytes(tailPath) : null;
+            return Open(file, tail, path, sw);
+        }
+
+        /// <summary>A tape already read (and its tail, or null); <paramref name="path"/> is its location, for messages.</summary>
+        public static PlaybackTape Open(byte[] file, byte[] tail, string path, Stopwatch since = null)
+        {
+            since ??= Stopwatch.StartNew();
             var tape = TapeReader.Read(file, tail);
-            return new PlaybackTape { Path = path, Tape = tape, OpenMs = sw.Elapsed.TotalMilliseconds };
+            return new PlaybackTape { Path = path, Tape = tape, OpenMs = since.Elapsed.TotalMilliseconds };
         }
 
         public static PlaybackTape FromTape(Tape tape, string path = "") => new PlaybackTape { Path = path, Tape = tape };

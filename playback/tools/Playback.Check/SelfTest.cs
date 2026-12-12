@@ -320,7 +320,7 @@ static class SelfTest
     }
 
 
-    /// <summary>A card claim before its pick (Recorder 1.8.0, format spec 5.7) drives the replay; one after it is expected.</summary>
+    /// <summary>A card claim before its pick (Recorder 1.9.0, format spec 5.7) drives the replay; one after it is expected.</summary>
     static void CardClaimBeforeItsPick()
     {
         CborValue Claim(ulong owner, bool slot) =>
@@ -330,9 +330,9 @@ static class SelfTest
         var records = new List<CairnPlayback.Core.TapeRecord>
         {
             Rec(0, Bnd(1, 1, "CombatRoom")),
-            Rec(1, Claim(1, true)),   // Recorder 1.8.0: the claim, then its pick
+            Rec(1, Claim(1, true)),   // Recorder 1.9.0: the claim, then its pick
             Rec(2, Pick(1)),
-            Rec(3, Pick(1)),          // before 1.8.0: the pick, then its claim
+            Rec(3, Pick(1)),          // before 1.9.0: the pick, then its claim
             Rec(4, Claim(1, false)),
             Rec(5, Claim(1, true)),   // a claim with its slot not followed by a pick stays expected
             Rec(6, Bnd(2, 1)),
@@ -344,7 +344,7 @@ static class SelfTest
         Check(script.PickClaims.Count == 1 && script.PickClaims[2] == 1 && script.StartingAfter(0).PickClaims.Count == 1, "the pick's claim is known, after a seek too");
         int NumberOf(int i) => script.Steps.First(s => s.Record.Index == i).Number;
         Check(NumberOf(1) == NumberOf(2) && NumberOf(3) == NumberOf(2) + 1 && script.DecisionCount == 2 && script.StartingAfter(2).DecisionsBefore == 1,
-            "a card claim and its pick are one decision (as many as before Recorder 1.8.0)");
+            "a card claim and its pick are one decision (as many as before Recorder 1.9.0)");
         var claim = (RewardClaimRecord)records[1];
         Check(claim.SetId == 3 && claim.Position == 1 && ((RewardClaimRecord)records[4]).SetId == null, "RewardClaim keys 10 and 11");
     }

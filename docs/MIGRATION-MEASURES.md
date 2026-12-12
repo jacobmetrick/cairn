@@ -125,7 +125,7 @@ Fed from (Playback 0.10.0, `--cairn-feed=raw`, 2026-12-12): these eleven and six
 RawInputs, as they do meaning-level; no measure changes (the replay coverage below is the meaning-level replay). The
 comparison and the recommendation to remove the layer: `RAW-FEED.md`, design 6.
 
-### Raw inputs taken out (Recorder 1.8.0, 2026-12-12): **slightly better**
+### Raw inputs taken out (Recorder 1.9.0, 2026-12-12): **slightly better**
 
 The user's decision (design 6, `RAW-FEED.md`): no RawInput records any more (kind 18, key 40 and capability 6 are free,
 registry 7); a RewardClaim carries its reward set's ID and position instead (keys 10 and 11, format spec 5.7), and the
@@ -136,7 +136,7 @@ no tape holds a kind 18), against the Recorder 1.6.0 re-records (`tapes\rra16`) 
 69 tapes 2,776,794 → 2,767,076 bytes (−0.35%; per tape median −0.28%, from −1.74% to +0.41%), the 48-floor runs
 −0.12% to −0.74% but one (+0.41%, ERFLJ51GL2PP; two re-records differ by about 0.1 KB on their own). The two new claim
 keys give back part of the raw inputs' cost: 0QMW9DE588F4 is 66,561 B at 1.4.0, 67,304 B at 1.6.0 and 66,920 B without the raw layer.
-The new Playback (0.14.0's replay) replays all 69 clean from the start and from floors 19, 30 and 46, every claim that has its
+The new Playback (0.15.0's replay) replays all 69 clean from the start and from floors 19, 30 and 46, every claim that has its
 set and position clicking that exact reward (a card claim and its pick count as one decision, so the step counts are
 the old ones). D206P7HKQDH4 (co-op, Downfall) was re-recorded with the old Playback 0.9.120
 (`-OldMods` sts2-envs `mod-builds\cn-last6-p0.9.120-v0.114.0`), as in `rra16`: with the script's default 0.9.115 the

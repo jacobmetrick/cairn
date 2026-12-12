@@ -1077,7 +1077,7 @@ internal sealed partial class ReplayController
             {
                 if (!_choices.TryGetValue(s.Record.Index, out var d) || d.Result is not { } r || r.type != PlayerChoiceType.Index) { end = i; break; }
                 events.Add(CardRewardEvent.Choice(r.indexes is { Count: > 0 } ix ? ix[0] : null));
-                // A claim written before its pick (Recorder 1.8.0 on) counts, for the plan, where it completes: after it.
+                // A claim written before its pick (Recorder 1.9.0 on) counts, for the plan, where it completes: after it.
                 if (beforePick != null) events.Add(beforePick);
                 beforePick = null;
                 continue;
@@ -1493,8 +1493,7 @@ internal sealed class ReplayLog
 
     public ReplayLog(string tapePath)
     {
-        string dir = WorkDir.Sub("logs");
-        _path = Path.Combine(dir, $"{Path.GetFileNameWithoutExtension(tapePath)}_{DateTime.Now:yyyyMMdd-HHmmss}.log");
+        _path = WorkDir.Name("logs", Path.GetFileNameWithoutExtension(tapePath), $"_{DateTime.Now:yyyyMMdd-HHmmss}.log");
     }
 
     public string FilePath => _path;
@@ -1507,7 +1506,7 @@ internal sealed class ReplayLog
 
     public void Flush()
     {
-        try { File.WriteAllLines(_path, _lines); }
+        try { WorkDir.Write(_path, string.Join(System.Environment.NewLine, _lines) + System.Environment.NewLine); }
         catch (IOException) { }
     }
 }

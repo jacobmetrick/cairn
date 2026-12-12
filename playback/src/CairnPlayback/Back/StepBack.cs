@@ -172,7 +172,7 @@ internal static class StepBack
         {
             if (steps[k].Record.Index >= here || !steps[k].IsDecision) continue;
             int t = steps[k].Record.Index;
-            // A card pick whose claim comes before it (Recorder 1.8.0 on): the claim opened the reward, and the two are one
+            // A card pick whose claim comes before it (Recorder 1.9.0 on): the claim opened the reward, and the two are one
             // decision, made at the claim.
             // A reward that takes two picks has its claim between them, and the replay starts the claim early for the
             // first (J342LPTVTCR2 #113, #114, #115): then the decision is that first pick.
@@ -462,11 +462,11 @@ internal static class StepBack
         {
             if (_file == null)
             {
-                _file = Path.Combine(WorkDir.Sub("checks"), $"back-{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}.tsv");
-                File.AppendAllText(_file, "tape\tcase\tfrom\ttarget\tpath\tms\tdetail" + System.Environment.NewLine);
+                _file = $"checks/back-{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}.tsv";
+                WorkDir.AppendLine(_file, "tape\tcase\tfrom\ttarget\tpath\tms\tdetail");
             }
-            File.AppendAllText(_file, string.Join("\t", d.Tape, d.Case, d.From, d.Target, d.Path,
-                d.Ms.ToString("0.0", CultureInfo.InvariantCulture), d.Detail.Replace('\t', ' ')) + System.Environment.NewLine);
+            WorkDir.AppendLine(_file, string.Join("\t", d.Tape, d.Case, d.From, d.Target, d.Path,
+                d.Ms.ToString("0.0", CultureInfo.InvariantCulture), d.Detail.Replace('\t', ' ')));
         }
         catch (IOException) { }
     }

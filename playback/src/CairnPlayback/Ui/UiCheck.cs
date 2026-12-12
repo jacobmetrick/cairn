@@ -43,7 +43,7 @@ internal static class UiCheck
         if (_started || Script is not { Length: > 0 } script) return;
         _started = true;
         FocusKeeper.ForceFocus = true;
-        _output = Path.Combine(WorkDir.Sub("checks"), $"ui-{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}.txt");
+        _output = $"checks/ui-{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}.txt";
         Callable.From(() => { TaskHelper.RunSafely(RunAsync(menu, script)); }).CallDeferred();
     }
 
@@ -338,7 +338,7 @@ internal static class UiCheck
     {
         ModEntry.Log("ui check: " + line);
         if (_output == null) return;
-        try { File.AppendAllText(_output, line + System.Environment.NewLine); }
+        try { WorkDir.AppendLine(_output, line); }
         catch (IOException) { }
     }
 }
