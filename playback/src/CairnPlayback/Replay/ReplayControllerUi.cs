@@ -22,6 +22,25 @@ internal sealed partial class ReplayController
     /// <summary>The replay waits at the end of the tape.</summary>
     internal bool AtEnd { get; private set; }
 
+    // For the input guard (Ui/ReplayInputGuard.cs), ported from cairn-old-spgn's controller.
+    /// <summary>How long after a step the game may still act on the replay's own clicks (a handler that runs later).</summary>
+    private const ulong OwnMoveGraceMs = 1500;
+    private int _issuing, _performing;
+    private ulong _performedUntil;
+
+    /// <summary>True while the replay itself queues an action for the local player.</summary>
+    internal bool IsIssuing => _issuing > 0;
+
+    /// <summary>True only while the replay is inside a step.</summary>
+    internal bool IsPerformingStep => _performing > 0;
+
+    /// <summary>
+    /// True when a move through an entry point the replay uses too is the replay's: inside a step or shortly after it,
+    /// or during a Back or a load.
+    /// </summary>
+    internal bool IsOwnMove => _performing > 0 || Godot.Time.GetTicksMsec() < _performedUntil
+        || StepBack.Target != null || StepBack.Loading;
+
     /// <summary>Before decision <paramref name="step"/> (after the Back gate took its copies).</summary>
     private Task<BackGate> UiGateAsync(ReplayStep step) => UiWaitAsync(step, stuck: null);
 
