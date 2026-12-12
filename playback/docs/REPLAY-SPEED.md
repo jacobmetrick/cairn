@@ -133,4 +133,8 @@ at most about 0.25 s, for the riskiest kind of code Playback has.
   both ways, Quit) is clean on 0.14.0.
 - Vsync off and tweens at once measured in a window (a player's Back): headless shows the frames, not the draws.
 - The access violation in a Back's load of a fight-end checkpoint (about once per Back sweep since 2026-12-11, always
-  right after Spirebird's "Recording resumed run"): find whether it is the game, Godot or the env's mods.
+  right after Spirebird's "Recording resumed run"): find whether it is the game, Godot or the env's mods. Headless
+  launches crash with 0xC0000005 in other places too, the old world's sweeps included (stall notes in sts2-envs
+  `backload`, `hunt-sweep`, `rooms-o111` from 2026-12-09, and `cn-mm-replay`, `cn-feed-raw`, `cn-ms-replay` since):
+  in a character preload (the Godot preload race of FAST-HEADLESS "Stalls") or mid-fight. The merged 0.14.0 replay
+  check had two (one each), and the env's relaunch replayed the rest clean.
