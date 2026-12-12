@@ -37,6 +37,7 @@ internal static class ScreenCover
             }
             tree.Root.AddChild(_layer);
             DrawingOff.Begin(_layer, "a Back's still");
+            SoundOff.Begin(_layer);
             // Never left up: a step back that fails on the way takes it off after 30 s at most.
             var mine = _layer;
             tree.CreateTimer(30, processAlways: true, processInPhysics: false, ignoreTimeScale: true).Timeout += () =>
@@ -44,6 +45,7 @@ internal static class ScreenCover
                 if (_layer != mine) return;
                 _layer = null;
                 DrawingOff.End(mine);
+                SoundOff.End(mine);
                 mine.QueueFree();
             };
         }
@@ -59,6 +61,8 @@ internal static class ScreenCover
         DrawingOff.End(layer);
         var tree = (SceneTree)Engine.GetMainLoop();
         for (int i = 0; i < frames; i++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        // The sound when the still is gone.
+        SoundOff.End(layer);
         layer.QueueFree();
     }
 }

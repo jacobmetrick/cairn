@@ -229,10 +229,26 @@ internal static class StepBack
 
     /// <summary>
     /// The checkpoint a load for <paramref name="target"/> starts from: the latest live one before it that a load lands
-    /// on (a recording start or resume, a room entry, a fight's end). An ancient event's end (point 3) is not used.
+    /// on (a recording start or resume, a room entry, a fight's end). An ancient event's end (point 3) is not used, nor
+    /// (with the records) the end of a fight inside a room that is not a combat room (0.18.8: an event's fight, whose save
+    /// loads onto a reward screen the event never shows, so the replay never reached the event's exit: ER0ZY92QYFGU
+    /// floor 38, a Back from floor 39 into it diverged after 30 s); the room's entry is loaded and the fight replayed.
     /// </summary>
-    internal static Cairn.Tape.CheckpointEntry? CheckpointFor(PlaybackTape tape, int target) =>
-        tape.Index.Checkpoints.Where(c => c.Record < target && c.Point is 0 or 1 or 2).OrderByDescending(c => c.Record).FirstOrDefault();
+    internal static Cairn.Tape.CheckpointEntry? CheckpointFor(PlaybackTape tape, int target, IReadOnlyList<TapeRecord>? records = null) =>
+        tape.Index.Checkpoints.Where(c => c.Record < target && c.Point is 0 or 1 or 2 && (c.Point != 2 || records == null || InCombatRoom(records, c.Record)))
+            .OrderByDescending(c => c.Record).FirstOrDefault();
+
+    /// <summary>
+    /// The floor of record <paramref name="record"/> is a combat room (or nothing is known): the floor's first room entry,
+    /// as a fight inside an event enters a combat room of its own after the event's entry.
+    /// </summary>
+    private static bool InCombatRoom(IReadOnlyList<TapeRecord> records, long record)
+    {
+        var last = records.OfType<BoundaryRecord>().LastOrDefault(b => b.Index < record && b.Type == BoundaryType.RoomEnter);
+        if (last?.TotalFloor is not int floor) return last?.Room is not { } r || r == "CombatRoom";
+        var first = records.OfType<BoundaryRecord>().FirstOrDefault(b => b.Type == BoundaryType.RoomEnter && b.TotalFloor == floor);
+        return first?.Room is not { } room || room == "CombatRoom";
+    }
 
     // ---------------------------------------------------------------- at each decision
 
@@ -395,7 +411,7 @@ internal static class StepBack
             return ReplayController.BackGate.Rewound;
         }
         // 5. A load of the latest checkpoint before the target, then the replay to it.
-        if (CheckpointFor(rc.Tape, target) is not { } cp)
+        if (CheckpointFor(rc.Tape, target, rc.Script.Records) is not { } cp)
         {
             rc.Log.Line($"Back: no checkpoint before record #{target} to load.");
             return Failed(rc, target, "load");

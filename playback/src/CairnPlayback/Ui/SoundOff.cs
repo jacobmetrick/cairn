@@ -1,0 +1,56 @@
+using Godot;
+using MegaCrit.Sts2.Core.Nodes.Audio;
+using MegaCrit.Sts2.Core.Saves;
+
+namespace CairnPlayback;
+
+/// <summary>
+/// The game's sound effects are silent while a cover is up (0.18.8, the user's look: a Back from a reward screen into
+/// its fight played the fight's sounds under the still): a Back's still (<see cref="ScreenCover"/>) or the whole
+/// loading screen. The game's own SFX volume is set to nothing through its audio manager and put back from the player's
+/// setting (<c>SettingsSave.VolumeSfx</c>, never written) when the last cover goes, as <see cref="DrawingOff"/> does
+/// for drawing: a cover freed or hidden by any path counts as gone. Music and ambience play on.
+/// </summary>
+internal static class SoundOff
+{
+    private static readonly List<CanvasLayer> Covers = new();
+    private static bool _off;
+
+    public static void Begin(CanvasLayer cover)
+    {
+        try
+        {
+            if (!Covers.Contains(cover)) Covers.Add(cover);
+            if (_off) return;
+            NAudioManager.Instance?.SetSfxVol(0f);
+            _off = true;
+            ((SceneTree)Engine.GetMainLoop()).ProcessFrame += Watch;
+        }
+        catch (Exception ex) { ModEntry.LogError("sound off: " + ex.Message); Restore(); }
+    }
+
+    public static void End(CanvasLayer? cover)
+    {
+        if (cover == null) return;
+        Covers.Remove(cover);
+        if (Covers.Count == 0) Restore();
+    }
+
+    private static void Watch()
+    {
+        Covers.RemoveAll(c => !GodotObject.IsInstanceValid(c) || !c.IsInsideTree() || !c.Visible);
+        if (Covers.Count == 0) Restore();
+    }
+
+    private static void Restore()
+    {
+        if (!_off) return;
+        _off = false;
+        try
+        {
+            ((SceneTree)Engine.GetMainLoop()).ProcessFrame -= Watch;
+            NAudioManager.Instance?.SetSfxVol(SaveManager.Instance.SettingsSave.VolumeSfx);
+        }
+        catch (Exception ex) { ModEntry.LogError("sound back on: " + ex.Message); }
+    }
+}

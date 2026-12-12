@@ -8,7 +8,7 @@ namespace CairnPlayback;
 /// neither the main menu sped up by fast mode nor the half-built run (the map's marker flicking to its X) is seen. It
 /// lives on the scene tree's root under the overlay (layer 119 under 120), so it stays while a load replaces the
 /// scene and Quit stays in reach. A Back that loads keeps the still of the screen (<see cref="ScreenCover"/>), with
-/// the reel small in a corner (<see cref="ShowSmall"/>).
+/// the reel alone in the middle (<see cref="ShowSmall"/>).
 /// </summary>
 internal static class LoadingScreen
 {
@@ -25,7 +25,7 @@ internal static class LoadingScreen
     /// <summary>The whole screen: <paramref name="line"/> under the reel, <paramref name="sub"/> under it.</summary>
     public static void Show(string line, string? sub = null) => Build(line, sub, small: false);
 
-    /// <summary>The reel alone, small, bottom right, over everything (a Back's load under the screen's still).</summary>
+    /// <summary>The reel alone, in the middle of the screen, over everything (a Back's load under the screen's still).</summary>
     public static void ShowSmall() => Build(null, null, small: true);
 
     /// <summary>Turns a reel about its centre, a turn every <paramref name="seconds"/>; a load that blocks the main thread
@@ -44,6 +44,7 @@ internal static class LoadingScreen
     public static void Hide()
     {
         DrawingOff.End(_layer);
+        SoundOff.End(_layer);
         if (_layer != null && GodotObject.IsInstanceValid(_layer)) _layer.QueueFree();
         _layer = null;
         _line = null;
@@ -61,14 +62,15 @@ internal static class LoadingScreen
             Texture = UiKit.Texture(Glyph.Reel),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            CustomMinimumSize = small ? new Vector2(40, 40) : new Vector2(96, 96),
+            CustomMinimumSize = small ? new Vector2(80, 80) : new Vector2(96, 96),
             Modulate = Colors.White,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         if (small)
         {
-            reel.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
-            reel.OffsetLeft = -64; reel.OffsetTop = -64; reel.OffsetRight = -24; reel.OffsetBottom = -24;
+            // In the middle of the screen and bigger (0.18.8, the user's look; it was 40 px in the bottom right corner).
+            reel.SetAnchorsPreset(Control.LayoutPreset.Center);
+            reel.OffsetLeft = -40; reel.OffsetTop = -40; reel.OffsetRight = 40; reel.OffsetBottom = 40;
             _layer.AddChild(reel);
         }
         else
@@ -80,10 +82,11 @@ internal static class LoadingScreen
             center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
             box.AddThemeConstantOverride("separation", 18);
-            // The tape as the top bar's charm draws it, in white: its outline and two reels turning together.
+            // The tape as the top bar's charm draws it, in white: its outline and two reels turning together, the same way
+            // and speed, each from its own random angle (0.18.8; .NET's own random numbers, not the game's).
             var (deck, reels) = TapeArt.Build(240, Colors.White);
-            TapeArt.Spin(reels[0], 1.4);
-            TapeArt.Spin(reels[1], 1.4);
+            TapeArt.Spin(reels[0], 1.4, from: (float)(Random.Shared.NextDouble() * Mathf.Tau));
+            TapeArt.Spin(reels[1], 1.4, from: (float)(Random.Shared.NextDouble() * Mathf.Tau));
             var deckRow = new CenterContainer { CustomMinimumSize = deck.CustomMinimumSize };
             deckRow.AddChild(deck);
             box.AddChild(deckRow);
@@ -105,7 +108,7 @@ internal static class LoadingScreen
         // The whole screen is opaque: the game under it is not drawn while it is up (0.17.0). The small reel is not a
         // cover (a Back's still is, under it), but keeps drawing over one.
         if (small) DrawingOff.Keep(_layer);
-        else DrawingOff.Begin(_layer, "the loading screen");
+        else { DrawingOff.Begin(_layer, "the loading screen"); SoundOff.Begin(_layer); }
         if (small)
         {
             reel.Resized += () => reel.PivotOffset = reel.Size / 2;

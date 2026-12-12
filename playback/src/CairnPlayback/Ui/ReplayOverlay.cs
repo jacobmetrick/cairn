@@ -28,6 +28,7 @@ internal static class ReplayOverlay
     private static bool _keyDown;
     private static bool _mouseDown;
     private static Control? _keyHint, _mapKeyIcon;
+    private static NinePatchRect? _shadow;
     private static Label? _hint, _busy, _divergence, _title, _record, _status, _speedLabel;
     private static HSlider? _speed;
     private static VBoxContainer? _detailsBox;
@@ -62,10 +63,14 @@ internal static class ReplayOverlay
         {
             AnchorLeft = 1, AnchorRight = 1, AnchorTop = 0, AnchorBottom = 0,
             OffsetLeft = -Width - 12, OffsetRight = -12, OffsetTop = TopBarBottom() + 8,
+            // Grown to the left when its content is wider than Width (the tooltip style's margins, 0.18.8): never off the screen.
+            GrowHorizontal = Control.GrowDirection.Begin,
             MouseFilter = Control.MouseFilterEnum.Stop,
             Name = "CairnOverlayPanel",
         };
-        _panel.AddThemeStyleboxOverride("panel", UiKit.PanelStyle());
+        _panel.AddThemeStyleboxOverride("panel", UiKit.TipStyle());
+        _shadow = UiKit.TipShadow();
+        if (_shadow != null) _panel.AddChild(_shadow);
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 6);
 
@@ -84,13 +89,14 @@ internal static class ReplayOverlay
         _hint = UiKit.Label(13, UiKit.Dim, wrap: false, Width - 20);
         _hint.ClipText = true;
         box.AddChild(_hint);
-        _busy = UiKit.Label(14, new Color(0.75f, 0.9f, 1f), width: Width - 20);
-        box.AddChild(_busy);
         _divergence = UiKit.Label(14, UiKit.Warn, width: Width - 20);
         box.AddChild(_divergence);
 
         _strip = new FloorStrip(session.Rooms, (room, point) => _session?.SeekTo(room.Floor, point), Width - 20);
         box.AddChild(_strip.Root);
+        // The line for a load, a Back, a stuck step or a refused move: under the strip (0.18.8, the user's look).
+        _busy = UiKit.Label(14, new Color(0.75f, 0.9f, 1f), width: Width - 20);
+        box.AddChild(_busy);
 
         _detailsBox = new VBoxContainer { Visible = false, Name = "CairnOverlayDetails" };
         _detailsBox.AddThemeConstantOverride("separation", 4);
@@ -197,7 +203,7 @@ internal static class ReplayOverlay
         if (_panel == null || !PanelShown || _panel.GetViewport() is not { } vp) return "";
         var r = _panel.GetGlobalRect();
         bool on = vp.GetVisibleRect().Encloses(r);
-        return $" at y {r.Position.Y:0}" + (on ? "" : " off the screen") + (PanelUnder ? " under the game's screen" : "") + (_layer?.Visible == false ? " under the loading screen" : "");
+        return $" at y {r.Position.Y:0}" + (on ? "" : " off the screen") + (!PanelUnder ? "" : _panel!.MouseBehaviorRecursive == Control.MouseBehaviorRecursiveEnum.Disabled ? " under the game's screen" : " under the game's tooltips") + (_layer?.Visible == false ? " under the loading screen" : "");
     }
 
     /// <summary>
@@ -349,21 +355,44 @@ internal static class ReplayOverlay
     /// <summary>
     /// Under the game's own screens (0.18.3): while one of its capstone screens is open (the pause menu, settings, the
     /// deck), the panel moves into the game's UI right under that screen, out of reach of the mouse and the focus, and
-    /// comes back to the overlay's layer when it closes. The map is not one: the panel stays over it.
+    /// comes back to the overlay's layer when it closes. The map is not one: the panel stays over it. While one of the
+    /// game's tooltips shows (the map's rooms, the top bar's buttons), the panel sits right under the game's tooltips
+    /// (<c>NGame.HoverTipsContainer</c>), still over the rest of the game, so the tooltip is drawn over it (0.18.8, the
+    /// user's look), and goes back to its layer when the tooltip goes; not while a cover is up (drawing off, only
+    /// Playback's own layers are drawn).
     /// </summary>
     private static void FollowGameScreens()
     {
         var cap = MegaCrit.Sts2.Core.Nodes.Screens.Capstones.NCapstoneContainer.Instance;
         bool under = cap != null && GodotObject.IsInstanceValid(cap) && cap.IsInsideTree() && cap.InUse && cap.GetParent() is Control;
-        Node want = under ? cap!.GetParent() : _layer!;
+        var tips = MegaCrit.Sts2.Core.Nodes.NGame.Instance?.HoverTipsContainer;
+        bool belowTips = !under && !DrawingOff.Off && tips != null && GodotObject.IsInstanceValid(tips) && tips.IsInsideTree()
+            && tips.GetParent() is Control && tips.GetChildren().OfType<CanvasItem>().Any(c => c.Visible);
+        Node want = under ? cap!.GetParent() : belowTips ? tips!.GetParent() : _layer!;
         if (_panel!.GetParent() == want) return;
+        bool wasUnder = _panel.MouseBehaviorRecursive == Control.MouseBehaviorRecursiveEnum.Disabled;
         if (HasFocus()) _panel.GetViewport()?.GuiReleaseFocus();
         _panel.GetParent()?.RemoveChild(_panel);
         want.AddChild(_panel);
         if (under) want.MoveChild(_panel, cap!.GetIndex());
+        else if (belowTips) want.MoveChild(_panel, tips!.GetIndex());
         _panel.MouseBehaviorRecursive = under ? Control.MouseBehaviorRecursiveEnum.Disabled : Control.MouseBehaviorRecursiveEnum.Inherited;
         _panel.FocusBehaviorRecursive = under ? Control.FocusBehaviorRecursiveEnum.Disabled : Control.FocusBehaviorRecursiveEnum.Inherited;
-        ModEntry.Log(under ? "overlay: under the game's screen" : "overlay: back over the game");
+        if (under != wasUnder) ModEntry.Log(under ? "overlay: under the game's screen" : "overlay: back over the game");
+    }
+
+    /// <summary>
+    /// The speed row above the floor strip while playing (it is what Play is about), under it when only the details show
+    /// it (0.18.8, the user's look).
+    /// </summary>
+    private static void PlaceSpeedRow(bool playing)
+    {
+        if (_speedRow?.GetParent() is not Node box || _strip?.Root.GetParent() != box) return;
+        int strip = _strip.Root.GetIndex(), row = _speedRow.GetIndex();
+        if (playing && row > strip) box.MoveChild(_speedRow, strip);
+        else if (!playing && row < strip) box.MoveChild(_speedRow, _busy != null && _busy.GetParent() == box ? _busy.GetIndex() : strip); // just after the line under the strip (the row leaves its place before it)
+        else return;
+        LinkFocus();
     }
 
     /// <summary>The panel is under the game's screens (<see cref="FollowGameScreens"/>).</summary>
@@ -375,6 +404,8 @@ internal static class ReplayOverlay
         if (_session != null && (_panel == null || !GodotObject.IsInstanceValid(_panel))) { Show(_session); return; }
         FollowLoadingScreen();
         FollowGameScreens();
+        UiKit.FollowShadow(_shadow, _panel!);
+        PauseMenuStop.Follow(() => _session?.Quit());
         KeepCharm();
         FollowKeyHint();
         WatchClicks();
@@ -406,6 +437,7 @@ internal static class ReplayOverlay
         bool playing = s.Playing;
         bool speed = playing || DetailsShown;
         if (_speedRow!.Visible != speed) { _speedRow.Visible = speed; LinkFocus(); }
+        PlaceSpeedRow(playing);
         if (_speedLabel != null) _speedLabel.Text = $"Speed {s.Speed:0.##}/s";
         if (_panel != null) _panel.OffsetTop = TopBarBottom() + 8;
         _play.Icon = UiKit.Texture(playing ? Glyph.Pause : Glyph.Play);

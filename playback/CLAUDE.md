@@ -31,7 +31,15 @@ with what got it. 0.18.5: the combined build of the two changes both shipped as 
 choice-ID fixes, "Back" below). 0.18.6: Playback's buttons act on the mouse's press, not its release (in
 a run the game's input handlers can take the release first: the overlay's buttons lit on hover and never fired), and the
 charm's key chiclet is drawn at the map's scale. 0.18.7: the browser's point chooser stays up after a pick, the picked
-point in gold, until another floor is selected. Next: the mod build check, take over.
+point in gold, until another floor is selected. 0.18.8, the user's windowed look: the panel drawn as the game's
+tooltips (`hover_tip.png`, `UiKit.TipStyle`) and under the game's own tooltips while one shows; buttons fire on the
+release again, a release the game took read from the mouse button's state (`UiKit.WatchRelease`); the speed row above
+the strip while playing; the refused-move line under the strip; "Replay tape…" closes the open browser; the loading
+screen's reels at random angles, a Back's reel bigger and in the middle; the game's sound effects silent under a cover
+(`Ui/SoundOff`); Stop in the pause menu in place of Give Up and Save and Quit while the replay holds the run
+(`Ui/PauseMenuStop`); a seek to a fight room lifts its loading screen as the fight is set up, so its opening effects are
+seen; a Back never loads the end of a fight inside an event (its save lands on a reward screen the event never shows:
+ER0ZY92QYFGU floor 38, from floor 39, diverged after 30 s). Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

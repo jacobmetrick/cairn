@@ -39,6 +39,57 @@ internal static class UiKit
         return style;
     }
 
+    /// <summary>The game's tooltip background (its <c>hover_tip.tscn</c>: a nine-patch of <c>hover_tip.png</c>), else null.</summary>
+    public static Texture2D? TipTexture() =>
+        ResourceLoader.Exists(TipTexturePath) ? ResourceLoader.Load<Texture2D>(TipTexturePath) : null;
+
+    private const string TipTexturePath = "res://images/ui/hover_tip.png";
+    /// <summary>The nine-patch of the game's tooltip: its region and margins (left, top, right, bottom).</summary>
+    public static readonly Rect2 TipRegion = new(0, 0, 339, 107);
+    public static readonly int[] TipMargins = { 55, 43, 91, 32 };
+
+    /// <summary>
+    /// The overlay's panel styled as the game's tooltips (0.18.8, the user's ask): their background, with room inside for
+    /// the panel's rows; the flat panel when the game's texture is not there.
+    /// </summary>
+    public static StyleBox TipStyle()
+    {
+        if (TipTexture() is not { } tex) return PanelStyle();
+        var style = new StyleBoxTexture { Texture = tex, RegionRect = TipRegion };
+        style.TextureMarginLeft = TipMargins[0];
+        style.TextureMarginTop = TipMargins[1];
+        style.TextureMarginRight = TipMargins[2];
+        style.TextureMarginBottom = TipMargins[3];
+        style.ContentMarginLeft = 20;
+        style.ContentMarginTop = 16;
+        style.ContentMarginRight = 20;
+        style.ContentMarginBottom = 18;
+        return style;
+    }
+
+    /// <summary>The tooltip's shadow: the same nine-patch in black at a quarter, drawn behind <paramref name="owner"/> and
+    /// kept on it by <see cref="FollowShadow"/>; null when the game's texture is not there.</summary>
+    public static NinePatchRect? TipShadow()
+    {
+        if (TipTexture() is not { } tex) return null;
+        return new NinePatchRect
+        {
+            Texture = tex, RegionRect = TipRegion,
+            PatchMarginLeft = TipMargins[0], PatchMarginTop = TipMargins[1], PatchMarginRight = TipMargins[2], PatchMarginBottom = TipMargins[3],
+            Modulate = new Color(0, 0, 0, 0.25f), TopLevel = true, ShowBehindParent = true,
+            MouseFilter = Control.MouseFilterEnum.Ignore, Name = "CairnShadow",
+        };
+    }
+
+    /// <summary>The shadow over its owner's rect, a little down and right, as the tooltips' is.</summary>
+    public static void FollowShadow(NinePatchRect? shadow, Control owner)
+    {
+        if (shadow == null || !GodotObject.IsInstanceValid(shadow)) return;
+        var at = owner.GlobalPosition + new Vector2(6, 8);
+        if (shadow.GlobalPosition != at) shadow.GlobalPosition = at;
+        if (shadow.Size != owner.Size) shadow.Size = owner.Size;
+    }
+
     public static Label Label(int size, Color color, bool wrap = true, float width = 0)
     {
         var label = new Label { AutowrapMode = wrap ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off };
@@ -80,19 +131,51 @@ internal static class UiKit
     public static void Wire(BaseButton button, Action onPressed)
     {
         button.FocusMode = Control.FocusModeEnum.All;
-        // On the press, not the release (0.18.6): in a run the game's own input handlers can take a left button's
-        // release before the GUI sees it, so the overlay's buttons lit on hover and never fired (the user's look in a
-        // window, as the top-bar charm before 0.13.4). The press comes through.
-        button.ActionMode = BaseButton.ActionModeEnum.Press;
         button.AddThemeStyleboxOverride("focus", FocusStyle());
-        button.Pressed += onPressed;
+        // On the release, as the game's own buttons (0.18.8, the user's look; 0.18.6 and 0.18.7 acted on the press). In a
+        // run the game's input handlers can take a left button's release before the GUI sees it, so the overlay's buttons
+        // lit on hover and never fired: after a press on the button, the mouse button's own state is watched, and a
+        // release over the button that the button did not report fires it once.
+        bool fired = false;
+        button.Pressed += () => { fired = true; onPressed(); };
         button.GuiInput += e =>
         {
-            if (button.Disabled || e is InputEventMouse) return;
+            if (button.Disabled) return;
+            if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
+            {
+                fired = false;
+                WatchRelease(button, () => fired, onPressed);
+                return;
+            }
+            if (e is InputEventMouse) return;
             if (!IsConfirm(e)) return;
             button.AcceptEvent();
             onPressed();
         };
+    }
+
+    /// <summary>
+    /// After a left press on <paramref name="button"/>: once the mouse button is up (read from its state, as the event may
+    /// never come) and a frame has passed for the GUI to report it, the button fires if it did not, the mouse still over it.
+    /// Its pressed look is reset the way Godot resets it (disabled and enabled again).
+    /// </summary>
+    private static void WatchRelease(BaseButton button, Func<bool> fired, Action onPressed)
+    {
+        var tree = button.GetTree();
+        if (tree == null) return;
+        bool released = false;
+        void Tick()
+        {
+            if (!GodotObject.IsInstanceValid(button) || !button.IsInsideTree()) { tree.ProcessFrame -= Tick; return; }
+            if (!released) { released = !Input.IsMouseButtonPressed(MouseButton.Left); return; }
+            tree.ProcessFrame -= Tick;
+            if (fired() || button.Disabled || !button.IsVisibleInTree()) return;
+            if (!button.GetGlobalRect().HasPoint(button.GetGlobalMousePosition())) return;
+            button.Disabled = true;
+            button.Disabled = false;
+            onPressed();
+        }
+        tree.ProcessFrame += Tick;
     }
 
     /// <summary>The game's confirm (<c>ui_select</c>, a controller's face button or the keyboard's) or Godot's ui_accept.</summary>

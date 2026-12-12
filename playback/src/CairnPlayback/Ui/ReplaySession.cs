@@ -93,6 +93,7 @@ internal sealed class ReplaySession
         string target = floor?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? SeekTargets.Start;
         // A point inside the room: the checkpoint before its decision, then the replay to it (StepBack.GoTo).
         if (floor is int pf && point != Point.Room && s.PlanPoint(pf, point) is { } plan) target = "#" + plan.Checkpoint;
+        if (point == Point.Room) s.LiftAtFight(floor);
         TaskHelper.RunSafely(s.DriveAsync(target));
         return s;
     }
@@ -287,7 +288,7 @@ internal sealed class ReplaySession
                 // Wait for a floor to seek to or Quit.
                 while (!_quit && _seekFloor == null && _seekPoint == null) await NextFrameAsync();
                 if (_quit) break;
-                r = _seekPoint != null ? await PointAsync() : await LoadAsync("#" + Tape.FindRoom(_seekFloor!.Value)!.Record);
+                r = _seekPoint != null ? await PointAsync() : await LoadAsync("#" + Tape.FindRoom(_seekFloor!.Value)!.Record, _seekFloor);
                 continue;
             }
             Controller = replay;
@@ -307,7 +308,7 @@ internal sealed class ReplaySession
             }
             if (_seekFloor is int floor)
             {
-                r = await LoadAsync("#" + Tape.FindRoom(floor)!.Record);
+                r = await LoadAsync("#" + Tape.FindRoom(floor)!.Record, floor);
                 continue;
             }
             if (replay.Finished && replay.GapCheckpoint is int gap)
@@ -347,9 +348,10 @@ internal sealed class ReplaySession
         }
     }
 
-    private async Task<SeekResult> LoadAsync(string target)
+    private async Task<SeekResult> LoadAsync(string target, int? floor = null)
     {
         _seekFloor = null;
+        LiftAtFight(floor);
         StepBack.ForgetTarget(); // a seek to a room start waits at its first decision, not at an older target
         FastOn();
         try { return await StepBack.LoadInPlaceAsync(TapeCopy, target, CheckRun.MakeReplay(TapeCopy, this)); }
@@ -368,6 +370,7 @@ internal sealed class ReplaySession
         _quit = true;
         Controller?.Stop(why);
         FastOff();
+        DisarmLift();
         StepBack.Interactive = false;
         PlaybackStatus.Driving = false;
         ReplayProgress.Guard.Release(why);
@@ -381,6 +384,41 @@ internal sealed class ReplaySession
 
     /// <summary>The main menu is ready: any replay from the overlay is over.</summary>
     public static void OnMainMenu() => Current?.End("back at the main menu");
+
+    private bool _liftArmed;
+
+    /// <summary>
+    /// A seek to a fight room's start (a monster, elite or boss room, from its room checkpoint): the loading screen comes
+    /// off and the seek's speed ends as the game sets the fight up (<c>CombatManager.CombatSetUp</c>), so its opening
+    /// effects play at the player's speed under their eyes (0.18.8, the user's look: ER0ZY92QYFGU act 3, the Dazeds
+    /// shuffled in and Twisted Funnel's poison were over before the screen lifted at the first decision). Not for a point
+    /// inside a room, which replays decisions to it first.
+    /// </summary>
+    private void LiftAtFight(int? floor)
+    {
+        DisarmLift();
+        var room = floor is int f ? Rooms.FirstOrDefault(r => r.Floor == f) : null;
+        if (room == null || room.RoomType is not ("monster" or "elite" or "boss")) return;
+        MegaCrit.Sts2.Core.Combat.CombatManager.Instance.CombatSetUp += OnFightSetUp;
+        _liftArmed = true;
+    }
+
+    private void DisarmLift()
+    {
+        if (!_liftArmed) return;
+        MegaCrit.Sts2.Core.Combat.CombatManager.Instance.CombatSetUp -= OnFightSetUp;
+        _liftArmed = false;
+    }
+
+    private void OnFightSetUp(MegaCrit.Sts2.Core.Combat.CombatState _)
+    {
+        DisarmLift();
+        if (Ended || _quit) return;
+        FastOff();
+        if (LoadingScreen.FullShown) LoadingScreen.Hide();
+        ModEntry.Log("seek: the fight is set up; the loading screen comes off for its opening effects");
+        Raise();
+    }
 
     private void FastOn()
     {
