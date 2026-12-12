@@ -53,11 +53,18 @@ internal static partial class GameBuild
     public static IDisposable UseLocalSelector(MegaCrit.Sts2.Core.TestSupport.ICardSelector selector) =>
         RunManager.Instance.CardSelectorStack.UseLocalSelector(selector);
 
-    /// <summary>A treasure relic pick for the current round (a Blitz chest has several).</summary>
+    /// <summary>
+    /// A treasure relic pick for its round (a Blitz chest has several): the recorded round, as the recording's game
+    /// cast it; the live round only for a tape from before v0.114, which records none
+    /// (<see cref="TapeDecoder.UnrecordedTreasureRound"/>). The game buffers a pick for a later round and discards one
+    /// for an earlier round, so the live round at enqueue time was wrong when a teammate's next-round pick was sent
+    /// before the round's last pick had run (UKZK8EKNGQ67 #477 after a Back's load: discarded as round 0, the second
+    /// round never finished and its relics were never given).
+    /// </summary>
     public static MegaCrit.Sts2.Core.GameActions.NetPickRelicAction WithTreasureRound(
         MegaCrit.Sts2.Core.GameActions.NetPickRelicAction pick, Func<int> round)
     {
-        pick.roundIndex = round();
+        if (pick.roundIndex == TapeDecoder.UnrecordedTreasureRound) pick.roundIndex = round();
         return pick;
     }
 
