@@ -120,6 +120,11 @@ About 6 bytes per RawInput after compression. Two re-records of the same tape di
 start time and the profile's counters in the saves), so the co-op change is within that noise. The table above is
 from 1.4.0's re-records until the next full re-record.
 
+Fed from (Playback 0.9.0, `--cairn-feed=raw`, 2026-12-12): these eleven and six more re-records (29DK4U7SKR7L,
+2Q8ER2S6B9XM, 9LJM56441HVB ×3, J342LPTVTCR2) replay clean from the start with the out-of-combat inputs fed from their
+RawInputs, as they do meaning-level; no measure changes (the replay coverage below is the meaning-level replay). The
+comparison and the recommendation to remove the layer: `RAW-FEED.md`, design 6.
+
 ### Old tapes over the whole inventory
 
 Over the whole inventory (175 distinct `.spgn` tapes, 619 MB; per tape: the `bytes` and `dumps` columns of the TSV):

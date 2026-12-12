@@ -5,8 +5,9 @@ The new Playback (design `../docs/design/next-format.md` 11.1 and 11.3 step 3). 
 checkpoint save, and replay the meaning-level records after it with checks (state checksums, boundary state), co-op
 seats included (0.4.0), console commands too (0.5.0), resumes too (0.6.0), mod state and mod-screen picks too
 (0.7.0), and Back (0.8.0, design 11.4); Recorder 1.5.0's RawInput records (kind 18) are information, passed over like
-the counter records where a Blitz purchase moves before its effects or a resume's echoes are found (0.8.1).** Next:
-feeding from raw inputs (and then deciding whether to keep them, design 6), the mod build check, the overlay and tape
+the counter records where a Blitz purchase moves before its effects or a resume's echoes are found (0.8.1), and fed
+from as an option, `--cairn-feed=raw` (0.9.0, below; whether to keep the raw layer is the user's call, design 6).**
+Next: the mod build check, the overlay and tape
 browser (design 11.3 steps 4–5). There is no menu entry yet: the unattended check is the only way in.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
@@ -121,6 +122,26 @@ Paths: `fight-copy`, `room-copy-rewards|event|rest|shop`, `event-over-fight`, `f
 `cn-mm-back-coop`) writes `docs/measures/new-back.tsv`, MIGRATION-MEASURES "Back time". By hand:
 `sts2env.ps1 check NAME -PlaybackArgs '--cairn-check-back=191:5'`.
 
+Co-op Back (0.9.0): at a teammate's decision the gate takes a room copy only if the room is idle now and never waits
+for the local room (their option is under way until their next messages, the very next steps): it waited 3 s + 5 s per
+teammate message (0HMKWXD21573's `rooms:4` case 82 s, now 17 s, still clean); a Back there loads.
+
+**Raw feed (0.9.0, design 6, `--cairn-feed=raw`).** An option beside the meaning-level driving, for the comparison
+design 6 asks for. `Core/RawFeedPlan.cs` (game-free; `Playback.Check script-raw TAPE` prints it): room by room, the
+local player's RawInputs (kind 18) become the inputs where they pair with the meaning-level records (cairn-tool raw's
+rules: reward messages against taken claims, purchases against ShopBuys and Blitz Auxes, rest messages against kind-10
+RestOptions, each event Aux with its message, moved up to the Aux), and those records become information; a room
+whose counts differ keeps the meaning-level driving (noted in the log). A reward set skipped after the room's map move
+or next-act vote, or right before its exit (a console `fight`), is the game's own; chest opened is an input; rest site
+left, Crystal Sphere rewards and card removed are results. `Replay/RawFeed.cs` decodes each with the game's
+`Deserialize` and calls the local entry point with what the screen's handler adds around it (rewards through the
+decoded reward's button, else `SelectLocalReward`; skip: `SkipLocalRewardsSet` and the screen removed;
+`PurchaseLocalEntry` by entry ID; event `ChooseLocalOption` and the layout cleared; rest `ChooseLocalOption` with
+`DisableOptions`/`AfterSelectingOption`; the chest through its node). Actions and choices are fed from their recorded
+bytes in both modes (`ReceiveReplayChoice` does not reach the local player: the game shows its own screen unless the
+net service is `Replay`, and `WaitForRemoteChoice` throws in single player). Back is not tried with it. Results and
+the comparison: design 6, `docs/RAW-FEED.md`.
+
 Not handled yet, each refused or noted rather than guessed: the mod build check (`ModBuildCheck`), in-progress tails (replayed to their last record), key 7 (mod state per checkpoint: a seek loads the save, which holds it), fight-end checkpoints as seek targets (a seek lands on room entries, point 1, or a recording
 start or resume, point 0; only Back loads a fight end, point 2), ancient event ends (point 3) as a Back's load.
 
@@ -185,6 +206,6 @@ headers and payloads can hold net IDs: write it to a file in `tapes\`, never int
 `powershell -ExecutionPolicy Bypass -File playback\t0.ps1` (about 10 s): builds `tools\Playback.Check` and runs its
 `selftest` (synthetic tapes written through `Cairn.Tape`: index, floors, room vs fight-end checkpoints, a rollback's
 superseded checkpoint, a tape in progress read with its tail, counters, refused encodings, save facts, check lines,
-a co-op seat's script, Sessions' echoes, a replay from a fight-end checkpoint),
+a co-op seat's script, Sessions' echoes, a replay from a fight-end checkpoint, a raw-fed script),
 then `build.ps1` against every sts2-envs game build from v0.114 on (warnings are errors). `Playback.Check info
 <tape>` lists a tape's room checkpoints as a seek sees them.

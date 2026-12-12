@@ -91,7 +91,7 @@ are design 11.3.
 | Overlay: status, current record, step k/N, first divergence, notices | No | Step 5 (overlay) |
 | Step, Play/Pause, Skip, Quit buttons; speed slider 0.25–16 decisions/s | No | Step 5 |
 | Take over / Resume replay; hand-off at an in-progress tape's resume point | No | Step 5 |
-| Back / step back: fight copies, room copies, event-over-fight, room load plus fast-forward with the screen covered (`StepBack`, `FightCopies`, `RoomScreens`, `ScreenCover`) | Partial | Playback 0.8.0 (`Back/`, design 11.4): the old copies ported, every load from the tape's checkpoints (no engine, no kept saves); a reward-screen target loads the fight-end checkpoint. Driven by the check only (no overlay button); a Back during autoplay (`:auto`) not built. Co-op works, a teammate's choice by load; on a tape with mod state every Back loads (VW1VLVVB5EQU clean through 70). MIGRATION-MEASURES "Back time" |
+| Back / step back: fight copies, room copies, event-over-fight, room load plus fast-forward with the screen covered (`StepBack`, `FightCopies`, `RoomScreens`, `ScreenCover`) | Partial | Playback 0.8.0 (`Back/`, design 11.4): the old copies ported, every load from the tape's checkpoints (no engine, no kept saves); a reward-screen target loads the fight-end checkpoint. Driven by the check only (no overlay button); a Back during autoplay (`:auto`) not built. Co-op works, a teammate's choice by load (Playback 0.9.0: a teammate's decision no longer waits 8 s for the local room at Back's gate); on a tape with mod state every Back loads (VW1VLVVB5EQU clean through 70). MIGRATION-MEASURES "Back time" |
 | Seek by fast-forward (`FastSeek`) | Replaced | Checkpoint seek: 0.9 s median cold, against 46 s (old cold) and 1.35 s (old warm) |
 | Seek by simulator (`SimSeek`, native `cairn_sim`) | Not planned | No engine or native code (design 11.1). Checkpoints are faster |
 | Seek from the game's kept saves (`GameSeekCache`, `--cairn-game-seek`); `.cairnstart.json` start points; `RunHistoryLookup` | Replaced | The saves are in the tape (checkpoints, point-0 checkpoint of a mid-run tape) |
@@ -174,7 +174,7 @@ are design 11.3.
 | Account-scoped storage per Workshop rule R5 | Recorder `RecorderConfig.cs` |
 | Playback builds for v0.115 | `playback/build.ps1` |
 | Dual-run re-recording (old Playback drives, new Recorder records) and the migration measures | `tools/migration-measures`, `docs/MIGRATION-MEASURES.md` |
-| Raw input layer, capture side: the game's own bytes of every input (Action and Choice records; the local player's out-of-combat messages as RawInput, kind 18), each read back with the game's `PacketReader` in test envs | Recorder 1.5.0 (`RawInputs.cs`), format spec 5.7, `cairn-tool raw`. Playback does not feed from it yet; keep or remove it once it does (design 6) |
+| Raw input layer, capture side: the game's own bytes of every input (Action and Choice records; the local player's out-of-combat messages as RawInput, kind 18), each read back with the game's `PacketReader` in test envs | Recorder 1.5.0 (`RawInputs.cs`), format spec 5.7, `cairn-tool raw`; Playback 0.9.0 feeds from it as an option (`--cairn-feed=raw`, clean on the 17 seat tapes that have it). Recommended for removal, the user decides (design 6, `docs/RAW-FEED.md`) |
 | Planned: tape join (design 3.4) | Not built |
 
 ## Also wanted: the old world's parked list
