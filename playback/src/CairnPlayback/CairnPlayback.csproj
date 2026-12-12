@@ -20,9 +20,8 @@
     <Sts2GameTarget Condition="'$(Sts2GameTarget)' == ''">0.114</Sts2GameTarget>
   </PropertyGroup>
   <Import Project="$(CairnRoot)src\Cairn.Tape\Cairn.Tape.Sources.props" />
-  <ItemGroup>
-    <AssemblyMetadata Include="Sts2GameTarget" Value="$(Sts2GameTarget)" />
-  </ItemGroup>
+  <!-- The game-build symbols (STS2_0_115_OR_GREATER, ...), the Sts2GameTarget assembly metadata, and ModFiles. -->
+  <Import Project="$(CairnRoot)src\Cairn.Mods\Cairn.Mods.props" />
   <ItemGroup>
     <Reference Include="sts2"><HintPath>$(GameDataPath)/sts2.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="GodotSharp"><HintPath>$(GameDataPath)/GodotSharp.dll</HintPath><Private>false</Private></Reference>

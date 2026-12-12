@@ -1,42 +1,40 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Cairn.Tape;
-using Godot;
-using MegaCrit.Sts2.Core.Saves;
+using Cairn.Mods;
 
 namespace CairnRecorder;
 
 /// <summary>
-/// The recorder's own storage (Workshop rule R5; design 3.3): <c>user://{platform}/{userId}/mod_data/CairnRecorder</c>,
-/// the folder v0.115's <c>ModStorage.For("CairnRecorder")</c> uses, reached through plain files on v0.114.0, which has
-/// no <c>ModStorage</c>. Tapes are in <c>tapes/</c>, the settings in <c>config.json</c>.
+/// The recorder's own storage (Workshop rule R5; design 3.3; Mega Crit's rule 5 asks mods to move to the game's
+/// <c>ModStorage</c>): <c>user://{platform}/{userId}/mod_data/cairnrecorder-7a75b30c05ff7899/data/</c>, the folder
+/// <c>ModStorage.For("CairnRecorder")</c> gives this mod, through <see cref="ModFiles"/>: the game's <c>ModStorage</c>
+/// on v0.115 and later, plain files in the same folder on v0.114. Tapes are in <c>tapes/</c>, the settings in
+/// <c>config.json</c>. Recorders before 1.7.0 kept them in <c>mod_data/CairnRecorder/</c>; <see cref="Migrate"/> moves them.
 /// </summary>
 internal static class RecorderStorage
 {
     public const string ModId = "CairnRecorder";
-    private static string? _root;
+    public const string TapesFolder = "tapes";
+    public const string ConfigName = "config.json";
 
-    /// <summary>Asked once: a write still running when the game exits cannot ask Godot any more.</summary>
-    public static string Root => _root ??= ProjectSettings.GlobalizePath(UserDataPathProvider.GetAccountScopedBasePath("mod_data/" + ModId));
+    private static IModFiles? _files;
+    private static FolderTapeStorage? _tapes;
 
-    public static string TapesDir => Path.Combine(Root, "tapes");
-    public static string ConfigFile => Path.Combine(Root, "config.json");
+    public static IModFiles Files => _files ??= ModFiles.For(ModId);
 
-    private static FileTapeStorage? _tapes;
+    public static FolderTapeStorage Tapes => _tapes ??= new FolderTapeStorage(Files, TapesFolder);
 
-    public static ITapeStorage Tapes
+    public static List<string> TapeNames() => Tapes.Names(TapeCatalog.Extension);
+
+    /// <summary>Moves the tapes and settings of Recorders before 1.7.0 (<c>mod_data/CairnRecorder/</c>, this mod's own
+    /// old folder) into <see cref="Files"/>, each copy verified before its original goes. At start, before anything is
+    /// recorded.</summary>
+    public static void Migrate()
     {
-        get
-        {
-            Directory.CreateDirectory(TapesDir);
-            return _tapes ??= new FileTapeStorage(TapesDir);
-        }
-    }
-
-    public static List<string> TapeNames()
-    {
-        if (!Directory.Exists(TapesDir)) return new List<string>();
-        return Directory.GetFiles(TapesDir, "*" + TapeCatalog.Extension).Select(Path.GetFileName).OfType<string>().ToList();
+        var r = LegacyMigration.Run(ModFiles.LegacyDir(ModId), Files, new[] { TapesFolder }, new[] { ConfigName },
+            m => ModEntry.LogError("Moving the old folder's files: " + m), keepNewer: new[] { ConfigName });
+        if (r.Moved + r.AlreadyThere + r.Kept > 0)
+            ModEntry.Log($"Moved the files of mod_data/{ModId} (Recorder before 1.7.0) to {Files.Label}: {r}.");
     }
 }
 
@@ -89,15 +87,15 @@ internal sealed class RecorderConfig
     {
         try
         {
-            Directory.CreateDirectory(RecorderStorage.Root);
-            if (File.Exists(RecorderStorage.ConfigFile))
-                Current = JsonSerializer.Deserialize<RecorderConfig>(File.ReadAllText(RecorderStorage.ConfigFile)) ?? new RecorderConfig();
+            var files = RecorderStorage.Files;
+            if (files.ReadText(RecorderStorage.ConfigName) is string json)
+                Current = JsonSerializer.Deserialize<RecorderConfig>(json) ?? new RecorderConfig();
             else
-                File.WriteAllText(RecorderStorage.ConfigFile, JsonSerializer.Serialize(Current, new JsonSerializerOptions { WriteIndented = true }));
+                files.WriteText(RecorderStorage.ConfigName, JsonSerializer.Serialize(Current, new JsonSerializerOptions { WriteIndented = true }));
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or ArgumentException)
         {
-            ModEntry.LogError($"Could not read {RecorderStorage.ConfigFile}; using defaults. {ex.Message}");
+            ModEntry.LogError($"Could not read {RecorderStorage.ConfigName}; using defaults. {ex.Message}");
             Current = new RecorderConfig();
         }
     }

@@ -15,6 +15,7 @@
     <Compile Include="../../src/CairnRecorder/TapeCatalog.cs" Link="Recorder/TapeCatalog.cs" />
     <Compile Include="../../src/CairnRecorder/TapeSink.cs" Link="Recorder/TapeSink.cs" />
     <Compile Include="../../src/CairnRecorder/Mods/ModChoiceValues.cs" Link="Recorder/ModChoiceValues.cs" />
+    <Compile Include="../../../src/Cairn.Mods/ModFiles.cs" Link="Cairn.Mods/ModFiles.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
