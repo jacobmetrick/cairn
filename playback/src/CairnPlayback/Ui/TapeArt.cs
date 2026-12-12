@@ -47,12 +47,12 @@ internal static class TapeArt
 
     /// <summary>Turns a reel about its centre, a turn every <paramref name="seconds"/>, for good or <paramref name="turns"/>
     /// times; at normal speed whatever the game's time scale (a load holding the main thread holds it still).</summary>
-    public static Tween Spin(Control reel, double seconds, int turns = 0)
+    public static Tween Spin(Control reel, double seconds, int turns = 0, float from = 0f)
     {
         var tween = reel.CreateTween().SetIgnoreTimeScale(true);
         if (turns == 0) tween.SetLoops();
         else tween.SetLoops(turns);
-        tween.TweenProperty(reel, "rotation", Mathf.Tau, seconds).From(0f);
+        tween.TweenProperty(reel, "rotation", from + Mathf.Tau, seconds).From(from);
         return tween;
     }
 }

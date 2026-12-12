@@ -48,6 +48,15 @@ runs all of them) and merge only if it says OK. Every new folder with code adds 
 .githooks` turns it on); don't skip it with `--no-verify`. Game builds come from `sts2-envs\builds`; the test tiers are
 in `sts2-envs\TESTING.md` (the new world's lane is its section 8; envs with `sts2env.ps1 new -World cairn|dual`).
 
+**Game tests while we build the MVP (user's rule, 2026-12-12).** Before merging, run T0 plus only the game tests that
+prove the change: the affected tapes, the relevant Back or UI cases, a short route-A sample from the start when a change
+could reach every replay. Don't run the full route-A replay with seeks or the full Back sweep per change. The full
+regression is sts2-envs' `solomon-cairn` workflow, every 6 hours on main's tip on solomon (Linux, off this machine);
+check its last run before starting big work, and a failure there names the window of merges to look in. The Back sweep
+runs now and then on a quiet machine. After a route-A re-record, resync solomon's inputs (`bash
+ci/solomon/sync-inputs.sh cairn` in sts2-envs, `CAIRN_ROUTE_A` set to the new tape folder; it needs the user's SSH
+key unlocked) or every scheduled run fails as `other tape`. The user may tighten this again later.
+
 ## Migration measures
 
 Keep `docs/MIGRATION-MEASURES.md` current: tape size, seek time, replay coverage and Back time against the old world's
