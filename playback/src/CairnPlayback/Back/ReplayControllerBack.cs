@@ -173,6 +173,12 @@ internal sealed partial class ReplayController
             }
         }
         if (joined) return BackGate.Go;
+        // A card pick whose claim came before it (Recorder 1.9.0 on): the claim opened the card screen, and the two are one
+        // decision for Back, made at the claim (or at the reward's first pick: J342LPTVTCR2 #113-#115), whose gate took the
+        // copy. The rewards screen under the open card screen is not idle until the pick, so a copy here only waited out
+        // its timeout (5 s at every card pick, LHDBKP9JATAT #279-#280).
+        if (Script.PickClaims.TryGetValue(step.Record.Index, out int claim) && claim < step.Record.Index)
+            return await StepBack.AtGateAsync(this, step);
         // Outside a fight (a won fight's reward screen, a rest site, a shop, an event): a copy of the run first. Inside an
         // option, only a rewards screen it offered can take one (a screen of the option's own holds its progress in nodes).
         if (!CombatManager.Instance.IsInProgress && (StepBack.OnRewardScreen(Script, step.Record.Index) || RoomScreens.Kind() != null)
