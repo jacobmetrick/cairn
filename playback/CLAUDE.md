@@ -41,9 +41,10 @@ screen's reels at random angles, a Back's reel bigger and in the middle; the gam
 (`Ui/PauseMenuStop`); a seek to a fight room lifts its loading screen as the fight is set up, so its opening effects are
 seen; a Back never loads the end of a fight inside an event (its save lands on a reward screen the event never shows:
 ER0ZY92QYFGU floor 38, from floor 39, diverged after 30 s). 0.18.10: a copy on a rewards screen is written back only on
-that screen ("Back" below). 0.19.0: an event fight's start (Checkpoint point 4, Cairn Recorder 1.10.0) is loaded for a
-seek to an event's Fight or Rewards and for a Back into that fight, instead of the event's room entry and a replay of
-the event ("Back" below, `EventFightLoad`). Next: the mod build check, take over.
+that screen ("Back" below). 0.18.11: the panel lives in the game's tree under its tooltips
+(its own layer only under a cover), more room inside its right and bottom border, the sound effects held silent each
+frame under a cover (a run's load set them back), a Back's load shows the tape with its two reels, and the overlay's
+strip underlines a floor while its chooser is open (Back, Play and Step close it). 0.19.0: an event fight's start (Checkpoint point 4, Cairn Recorder 1.10.0) is loaded for a seek to an event's Fight or Rewards and for a Back into that fight, instead of the event's room entry and a replay of the event ("Back" below, `EventFightLoad`). Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

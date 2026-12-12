@@ -30,7 +30,7 @@ or **fail** (what you saw; a screenshot helps).
 | B1 | Replay from the browser | A dark screen with a white tape (a rectangle, two reels turning together, as the charm), "Loading floor N…" and the tape's name; no overlay over it; no sped-up menu, no flicker of the map's X; it lifts at the first decision |
 | B2 | Seek to another floor from the overlay | The same screen, lifting when the replay waits |
 | B3 | Seek to a fight's rewards | The same, lifting on the reward screen |
-| B4 | Back into an earlier room | The screen's still with a reel in the middle, a little bigger, about a second; no game sounds under it |
+| B4 | Back into an earlier room | The screen's still with a small tape with its two turning reels in the middle, about a second; no game sounds under it |
 | B5 | Quit | "Leaving the replay…" on the loading screen, then the main menu |
 | B6 | Several loads | The two reels start at different angles each time, turning together |
 | B7 | Seek to a fight room (ER0ZY92QYFGU act 3) | The loading screen lifts as the fight is set up: its opening effects (the Dazeds shuffled in, Twisted Funnel's poison) play in view |
@@ -39,7 +39,7 @@ or **fail** (what you saw; a screenshot helps).
 
 | # | Do | Expect |
 |---|---|---|
-| C1 | Look at the panel | Top right, under the game's top bar (not over the map, deck or settings buttons) ; drawn as the game's tooltips (their background and shadow) |
+| C1 | Look at the panel | Top right, under the game's top bar (not over the map, deck or settings buttons) ; drawn as the game's tooltips (their background and shadow); the strip's scroll bar and the slider inside its border |
 | C2 | Hover each button | A tooltip with its name and what it does |
 | C3 | Step a few decisions | Each decision played at the game's own speed, with its animations |
 | C4 | Play | The speed slider appears above the strip; decisions at that speed; Pause stops at the next decision |
@@ -47,7 +47,7 @@ or **fail** (what you saw; a screenshot helps).
 | C6 | Details (≡) | Seed, floor, decision k/N, record, status; the slider stays shown (under the strip when not playing) |
 | C7 | Floors (□□□) | The strip hides; again, it shows |
 | C8 | Scroll the strip with the wheel | It scrolls sideways; the current floor's bar is gold |
-| C9 | Click a floor on the strip | Seeks there (with the chooser first for a fight or an event with a fight) |
+| C9 | Click a floor on the strip | Seeks there (with the chooser first for a fight or an event with a fight); with the chooser open, that floor is underlined; Back, Play or Step close it and the underline goes back |
 | C10 | A divergence (if one happens) | One line in amber under the buttons; none otherwise |
 
 ## D. Hiding the overlay, keys and focus
@@ -68,7 +68,7 @@ or **fail** (what you saw; a screenshot helps).
 | D12 | Escape, then Resume | The panel stays put while the top bar slides away and back |
 | D13 | Click Play, Step, Floors and a floor of the strip, in a fight | Each acts on the click (0.18.5 and before: they lit on hover and did nothing) |
 | D14 | Drag the speed slider (Details or Play) | It follows the mouse and lets go when the button is released |
-| D15 | Hover the map's rooms and the top bar's buttons near the panel | The game's tooltips are drawn over the panel |
+| D15 | Hover the map's rooms and the top bar's buttons near the panel | The game's tooltips are drawn over the panel, every time |
 | D16 | Click and hold a panel button, move off it, let go | Nothing fires; click and let go on it: it fires as you let go |
 | D17 | Escape during the replay | Stop, in the menu's blue, in place of Give Up and Save and Quit; Stop ends the replay; at a stuck step or the tape's end the game's own buttons are back |
 
