@@ -91,11 +91,11 @@ run (a tape is repacked at its env's next launch, so the last of each env may be
 <!-- generated: NEW_SIZE_TABLE -->
 | Tapes | Count | Total | Median | Largest | Median per floor | Median against the old lean `.spgn` |
 |---|---:|---:|---:|---:|---:|---:|
-| All re-recorded | 69 | 2.6 MB | 32.5 KB | 158.1 KB | 3.05 KB | 31% |
-| 48-floor runs | 14 | 0.8 MB | 60.3 KB | 73.3 KB | 1.26 KB | 37% |
-| Solo, no mods | 37 | 1.5 MB | 35.3 KB | 73.3 KB | 1.71 KB | 34% |
-| Co-op (one seat) | 22 | 0.7 MB | 30.5 KB | 36.6 KB | 3.41 KB | 15% |
-| Modded | 10 | 0.4 MB | 34.7 KB | 158.1 KB | 4.66 KB | 5% |
+| All re-recorded | 69 | 2.6 MB | 32.5 KB | 158.2 KB | 3.06 KB | 31% |
+| 48-floor runs | 14 | 0.9 MB | 61.2 KB | 74.0 KB | 1.27 KB | 37% |
+| Solo, no mods | 37 | 1.5 MB | 35.6 KB | 74.0 KB | 1.72 KB | 35% |
+| Co-op (one seat) | 22 | 0.7 MB | 30.7 KB | 36.6 KB | 3.41 KB | 15% |
+| Modded | 10 | 0.4 MB | 34.8 KB | 158.2 KB | 4.67 KB | 5% |
 
 69 of 69 route-A tapes re-recorded.
 <!-- /generated: NEW_SIZE_TABLE -->
