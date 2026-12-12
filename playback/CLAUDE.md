@@ -14,9 +14,9 @@ and Back by copy on a tape whose mod state is not live there (0.13.3: the overla
 draw the same white tape, `TapeArt`: a rectangle and two turning reels). 0.13.0: `PlaybackStatus.DrivesRun`, public, read by the
 Recorder (1.7.0) by reflection, so it records nothing Playback drives. 0.13.1: a room entry recorded fast checks clean
 at the player's speed (below, "Boundary timing"). 0.14.0: its files are in the game's mod storage folder, through
-`ModStorage` on v0.115 ("Storage" below). A card claim written before its pick (Recorder 1.9.0) is an input that opens
-that reward by its set ID and position (0.15.0, "Card claims" below); the raw feed of 0.10.0 is gone again with the raw
-layer (design 6). Next: the mod build check, take over.
+`ModStorage` on v0.115 ("Storage" below). 0.15.0: a faster fast-forward (`docs/REPLAY-SPEED.md`). A card claim written
+before its pick (Recorder 1.9.0) is an input that opens that reward by its set ID and position (0.16.0, "Card claims"
+below); the raw feed of 0.10.0 is gone again with the raw layer (design 6). Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -147,7 +147,7 @@ Co-op Back (0.10.0): at a teammate's decision the gate takes a room copy only if
 for the local room (their option is under way until their next messages, the very next steps): it waited 3 s + 5 s per
 teammate message (0HMKWXD21573's `rooms:4` case 82 s, now 17 s, still clean); a Back there loads.
 
-**Card claims (0.15.0, format spec 5.7).** Recorder 1.9.0 writes a RewardClaim's reward set ID and position (keys 10
+**Card claims (0.16.0, format spec 5.7).** Recorder 1.9.0 writes a RewardClaim's reward set ID and position (keys 10
 and 11) and the local player's card claim right before the pick that completes it. `ReplayScript` makes such a claim
 an input (`MarkCardClaimsBeforeTheirPicks`, `PickClaims`): `UiDriver.ClaimRewardAsync` clicks the reward at that set
 and position on the rewards screen (the screen's `_rewardsSet`; else by type and model, as for every older claim)
@@ -182,7 +182,14 @@ handled, back to the main menu between runs, then the game quits.
   above, label `TAPE at floor N`). A seek alone writes `clean`, `N-divergences` when it landed on another floor, deck,
   relics or max HP than the checkpoint's save, `stuck` when the room never became ready, `refused`.
 
-The replay runs with fast mode Instant, x25, uncapped frames and `FastSwitches` from before the load to the tape's end.
+The replay runs with fast mode Instant, x25, uncapped frames, vsync off and `FastSwitches` from before the load to the
+tape's end. **Replay speed (0.15.0, `docs/REPLAY-SPEED.md`):** what the old world did, what was measured and what was
+left. A tween the game awaits is run to its end at once (`AwaitedTweensAtOnce`, the game's own
+`FastForwardToCompletion`): a fight's fast-forward took about 70 frames, now about 9, and about 22% less time. `SeekSpeed`
+turns vsync off (the old `FastSeek` did; the port had lost it). A Back's load and a seek during a replay reuse the
+opened tape while its bytes are the same (`PlaybackTape.OpenCached`, through `TapeFiles.Open`). The log has each replay's step timings (wall time
+and frames per kind of step, `Replay/StepTimings.cs`), and each Back by load its load's phases and its fast-forward's
+step timings.
 Counters: the checkpoint's key 5, and before an input action whose recorded game action ID (Action key 6) is ahead
 of the game's next one with nothing queued, the counter moves on to it (`SkipSpentActionIds`, at most 8: IDs the recording's
 game spent on actions the tape has no record of) (choice IDs only once one was reserved: a run that has reserved none keeps an empty

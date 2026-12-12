@@ -100,7 +100,7 @@ recorded were to be kept too; the decision below re-recorded them instead, so ki
 
 ## Decision (2026-12-12)
 
-The user agreed: the raw layer is taken out (Cairn Recorder 1.9.0, Playback 0.15.0, cairn-tool without `raw`), and its
+The user agreed: the raw layer is taken out (Cairn Recorder 1.9.0, Playback 0.16.0, cairn-tool without `raw`), and its
 numbers (kind 18, key 40, capability 6, the raw forms) are freed for reuse, not reserved: registry section 7 says what
 they were and when they were freed. To make that safe no released Recorder wrote RawInputs, and the test tapes that
 carried them were re-recorded without them (all 69 route-A tapes in `tapes\rra17`, which covers the runs of the 17

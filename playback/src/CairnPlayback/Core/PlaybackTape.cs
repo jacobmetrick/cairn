@@ -62,6 +62,37 @@ namespace CairnPlayback.Core
             return new PlaybackTape { Path = path, Tape = tape, OpenMs = since.Elapsed.TotalMilliseconds };
         }
 
+        private static (string Path, byte[] File, byte[] Tail, PlaybackTape Tape)? _last;
+
+        /// <summary>
+        /// <see cref="Open(byte[], byte[], string, Stopwatch)"/>, but the tape opened last is used again while it is the same
+        /// location with the same bytes (tape and `.tail`). A Back by load and a seek during a replay open the same copy
+        /// each time; decoding and indexing it again took about 40 ms of each load (docs/REPLAY-SPEED.md), comparing the
+        /// bytes takes well under one. A tape is read-only once open (its records, header and index are never changed), so
+        /// the one object serves every replay of it. A reuse reports only the read and compare in <see cref="OpenMs"/>.
+        /// </summary>
+        public static PlaybackTape OpenCached(byte[] file, byte[] tail, string path, Stopwatch since = null)
+        {
+            since ??= Stopwatch.StartNew();
+            if (_last is { } last && last.Path == path && file.AsSpan().SequenceEqual(last.File)
+                && (tail == null ? last.Tail == null : last.Tail != null && tail.AsSpan().SequenceEqual(last.Tail)))
+                return new PlaybackTape { Path = path, Tape = last.Tape.Tape, OpenMs = since.Elapsed.TotalMilliseconds };
+            var opened = Open(file, tail, path, since);
+            _last = (path, file, tail, opened);
+            return opened;
+        }
+
+        /// <summary><see cref="OpenCached(byte[], byte[], string, Stopwatch)"/> of a file and its `.tail` beside it.</summary>
+        public static PlaybackTape OpenCached(string path)
+        {
+            var sw = Stopwatch.StartNew();
+            string tailPath = path + ".tail";
+            return OpenCached(File.ReadAllBytes(path), File.Exists(tailPath) ? File.ReadAllBytes(tailPath) : null, path, sw);
+        }
+
+        /// <summary>Forgets the tape <see cref="OpenCached(byte[], byte[], string, Stopwatch)"/> keeps.</summary>
+        public static void ForgetCached() => _last = null;
+
         public static PlaybackTape FromTape(Tape tape, string path = "") => new PlaybackTape { Path = path, Tape = tape };
 
         /// <summary>The checkpoints a seek to a room can start from: room entries (point 1), and recording starts or

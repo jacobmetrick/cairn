@@ -175,7 +175,7 @@ are design 11.3.
 | Account-scoped storage per Workshop rule R5 | Recorder `RecorderConfig.cs` |
 | Playback and Recorder build for v0.115; a v0.115 recording replays clean | `playback/build.ps1`, `recorder/build.ps1`; `recorder/CLAUDE.md` "Game checks" |
 | Dual-run re-recording (old Playback drives, new Recorder records) and the migration measures | `tools/migration-measures`, `docs/MIGRATION-MEASURES.md` |
-| Raw input layer: the local player's out-of-combat messages as RawInput (kind 18), fed from by Playback as an option | Built (Recorder 1.5.0, Playback 0.10.0 `--cairn-feed=raw`, clean on 17 seat tapes), then **taken out** on 2026-12-12 (Recorder 1.9.0, Playback 0.15.0; design 6, `docs/RAW-FEED.md`); kind 18, key 40 and capability 6 are free again (registry 7). Kept: the game's bytes in Action and Choice records (read back in test envs, `check_round_trip`), and the raw layer's one gain in the meaning layer: RewardClaim keys 10 and 11 (set ID, position) and a card claim before its pick, which Playback drives as an input |
+| Raw input layer: the local player's out-of-combat messages as RawInput (kind 18), fed from by Playback as an option | Built (Recorder 1.5.0, Playback 0.10.0 `--cairn-feed=raw`, clean on 17 seat tapes), then **taken out** on 2026-12-12 (Recorder 1.9.0, Playback 0.16.0; design 6, `docs/RAW-FEED.md`); kind 18, key 40 and capability 6 are free again (registry 7). Kept: the game's bytes in Action and Choice records (read back in test envs, `check_round_trip`), and the raw layer's one gain in the meaning layer: RewardClaim keys 10 and 11 (set ID, position) and a card claim before its pick, which Playback drives as an input |
 | Planned: tape join (design 3.4) | Not built |
 
 ## Also wanted: the old world's parked list

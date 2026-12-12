@@ -432,6 +432,9 @@ internal static class StepBack
         Target = null;
         TaskHelperRun(ScreenCover.HideAsync());
         rc.Log.Line($"Back: at record #{target} after {ms:0} ms ({_path}; {_detail}).");
+        // A load's replay to the target is a new replay: its step timings are the fast-forward's.
+        if (_path.StartsWith("load", StringComparison.Ordinal))
+            foreach (string timing in rc.Timings.Lines()) rc.Log.Line("Back: fast-forward " + timing.TrimStart());
         var done = new Done(Path.GetFileNameWithoutExtension(rc.TapePath), _case, _from, target, _path, ms, _detail);
         Backs.Add(done);
         Write(done);
@@ -476,6 +479,9 @@ internal static class StepBack
     /// <summary>A Back's checkpoint is loading: the game's asset preloads are skipped (<see cref="BackLoadNoPreloads"/>).</summary>
     public static bool Loading { get; private set; }
 
+    /// <summary>The last load's teardown of the run in place (<c>RunManager.CleanUp</c>), for its log line.</summary>
+    public static double TeardownMs { get; private set; }
+
     /// <summary>
     /// A Back by load: the run is torn down in place (as the game's own load of a dropped save does: no main menu), the
     /// checkpoint loads as a seek loads it (<see cref="Seek.RunAsync"/>, target <c>#RECORD</c>) and the new replay runs
@@ -506,7 +512,7 @@ internal static class StepBack
     public static async Task<SeekResult> ReloadAsync(string tapeCopy, Reload reload, Func<PlaybackTape, Checkpoint, ReplayController> make)
     {
         var r = await LoadInPlaceAsync(tapeCopy, "#" + reload.Checkpoint, make);
-        r.Replay?.Log.Line($"Back: loaded checkpoint #{reload.Checkpoint} in {r.Seconds * 1000:0} ms (save {r.ReadSaveMs:0} ms, set-up {r.SetUpMs:0} ms, "
+        r.Replay?.Log.Line($"Back: loaded checkpoint #{reload.Checkpoint} in {r.Seconds * 1000:0} ms (teardown before it {TeardownMs:0} ms, open {r.OpenMs:0} ms, script {r.MakeMs:0} ms, decode {r.PrepareMs:0} ms, save {r.ReadSaveMs:0} ms, set-up {r.SetUpMs:0} ms, "
             + $"LoadRun {r.LoadRunMs:0} ms, ready {r.ReadyMs:0} ms); replaying to record #{reload.Target}.");
         _detail += $"; load {r.Seconds * 1000:0} ms (LoadRun {r.LoadRunMs:0} ms)";
         return r;
@@ -518,7 +524,9 @@ internal static class StepBack
     /// </summary>
     public static async Task<SeekResult> LoadInPlaceAsync(string tapeCopy, string target, Func<PlaybackTape, Checkpoint, ReplayController> make)
     {
+        var teardown = Stopwatch.StartNew();
         RunManager.Instance.CleanUp();
+        TeardownMs = teardown.Elapsed.TotalMilliseconds;
         Loading = true;
         try { return await Seek.RunAsync(tapeCopy, target, ModEntry.Log, make); }
         finally { Loading = false; }

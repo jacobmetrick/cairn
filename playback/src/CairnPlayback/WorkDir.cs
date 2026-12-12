@@ -56,7 +56,8 @@ internal static class TapeFiles
     public static PlaybackTape Open(string location)
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        return PlaybackTape.Open(Read(location), ReadTail(location), location, sw);
+        // The copy a replay reads is opened again at each Back by load and each seek: the same bytes reuse the opened tape.
+        return PlaybackTape.OpenCached(Read(location), ReadTail(location), location, sw);
     }
 
     /// <summary>
