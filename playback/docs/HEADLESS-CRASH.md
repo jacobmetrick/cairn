@@ -1,4 +1,4 @@
-# The headless 0xC0000005 crash (Playback 0.18.6)
+# The headless 0xC0000005 crash (Playback 0.18.10)
 
 About once per long sweep or route-A run a headless game died with 0xC0000005 (sometimes heap corruption,
 0xC0000374), and `sts2env.ps1 check` relaunched it for the remaining tapes. Seen since the old world (2026-12-06 and
@@ -44,7 +44,7 @@ Not ours: Playback and the Recorder make no such call; their threads (the Record
 touch no Godot objects. The old per-frame `GetChildren()` polls (0.10.0's raw feed, the old world's `PLAN.md`) only
 added finalizer work.
 
-## The fix (0.18.6, `src/CairnPlayback/AssetLoadKeepAlive.cs`)
+## The fix (0.18.10, `src/CairnPlayback/AssetLoadKeepAlive.cs`)
 
 A Harmony transpiler on the loader's methods that call `LoadThreadedGetStatus` (found by their IL:
 `CheckLoadingStatus`, `ProcessVfxQueue` on v0.114 and v0.115) sends each call through `AssetLoadKeepAlive.Status`,

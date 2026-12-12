@@ -15,11 +15,13 @@ or **fail** (what you saw; a screenshot helps).
 | A1 | Look at the main menu | "Replay tape…" is bottom left, in the menu's style |
 | A2 | Open it | A list of tapes: date, seed, character, result, last floor, size and source. Same-named tapes show different sources (`imported`, `CairnRecorder`) |
 | A3 | Select a tape | Its line and a floor strip of the run's rooms; the first room is marked |
-| A4 | Pick a fight's floor on the strip | A chooser under the strip: Fight, Rewards (Rewards only if the tape took something there) |
+| A4 | Pick a fight's floor on the strip | A chooser under the strip: Fight, Rewards (Rewards only if the tape took something there); Fight in gold. Pick Rewards, then Fight: the chooser stays up and the gold moves; another floor replaces it |
 | A5 | Pick a "?" room that became a fight or a shop | Its icon is the game's "?" variant, as in run history |
 | A6 | Import tape… | The game's own file dialog, not Windows'. The tape appears as `imported` |
 | A7 | Copy path | The path is on the clipboard (paste it somewhere) |
 | A8 | Close | The browser closes and the menu works as before |
+| A9 | Press "Replay tape…" again with the browser open | It closes, as Close does |
+| A10 | TP82NXS6L4Y2 floor 15 (Punch Off, an event with a fight and rewards) | The chooser offers Event, Fight and Rewards; each starts there |
 
 ## B. Loading screen
 
@@ -28,19 +30,21 @@ or **fail** (what you saw; a screenshot helps).
 | B1 | Replay from the browser | A dark screen with a white tape (a rectangle, two reels turning together, as the charm), "Loading floor N…" and the tape's name; no overlay over it; no sped-up menu, no flicker of the map's X; it lifts at the first decision |
 | B2 | Seek to another floor from the overlay | The same screen, lifting when the replay waits |
 | B3 | Seek to a fight's rewards | The same, lifting on the reward screen |
-| B4 | Back into an earlier room | The screen's still with a small reel, bottom right, about a second |
+| B4 | Back into an earlier room | The screen's still with a reel in the middle, a little bigger, about a second; no game sounds under it |
 | B5 | Quit | "Leaving the replay…" on the loading screen, then the main menu |
+| B6 | Several loads | The two reels start at different angles each time, turning together |
+| B7 | Seek to a fight room (ER0ZY92QYFGU act 3) | The loading screen lifts as the fight is set up: its opening effects (the Dazeds shuffled in, Twisted Funnel's poison) play in view |
 
 ## C. Overlay
 
 | # | Do | Expect |
 |---|---|---|
-| C1 | Look at the panel | Top right, under the game's top bar (not over the map, deck or settings buttons) |
+| C1 | Look at the panel | Top right, under the game's top bar (not over the map, deck or settings buttons) ; drawn as the game's tooltips (their background and shadow) |
 | C2 | Hover each button | A tooltip with its name and what it does |
 | C3 | Step a few decisions | Each decision played at the game's own speed, with its animations |
-| C4 | Play | The speed slider appears; decisions at that speed; Pause stops at the next decision |
+| C4 | Play | The speed slider appears above the strip; decisions at that speed; Pause stops at the next decision |
 | C5 | Drag the slider while playing | Speed changes at once (0.25 to 16 a second) |
-| C6 | Details (≡) | Seed, floor, decision k/N, record, status; the slider stays shown |
+| C6 | Details (≡) | Seed, floor, decision k/N, record, status; the slider stays shown (under the strip when not playing) |
 | C7 | Floors (□□□) | The strip hides; again, it shows |
 | C8 | Scroll the strip with the wheel | It scrolls sideways; the current floor's bar is gold |
 | C9 | Click a floor on the strip | Seeks there (with the chooser first for a fight or an event with a fight) |
@@ -62,6 +66,11 @@ or **fail** (what you saw; a screenshot helps).
 | D10 | Seek to another floor from the strip | The whole loading screen shows, with no panel over it; the panel comes back with the run |
 | D11 | Press an arrow key (keyboard-only mode) | A key chiclet under the charm, "F8", in the style of the map's "M" and the deck's; the mouse again hides them all |
 | D12 | Escape, then Resume | The panel stays put while the top bar slides away and back |
+| D13 | Click Play, Step, Floors and a floor of the strip, in a fight | Each acts on the click (0.18.5 and before: they lit on hover and did nothing) |
+| D14 | Drag the speed slider (Details or Play) | It follows the mouse and lets go when the button is released |
+| D15 | Hover the map's rooms and the top bar's buttons near the panel | The game's tooltips are drawn over the panel |
+| D16 | Click and hold a panel button, move off it, let go | Nothing fires; click and let go on it: it fires as you let go |
+| D17 | Escape during the replay | Stop, in the menu's blue, in place of Give Up and Save and Quit; Stop ends the replay; at a stuck step or the tape's end the game's own buttons are back |
 
 ## E. Seeking to a point in a room
 
@@ -80,12 +89,13 @@ the divergence line.
 | E6 | From E5, Step into the fight, then Back twice | Back over the fight's first card, then into the event's option, each looking as when you got there forward |
 | E7 | From E3, Play at speed 1 to the fight's end | The fight plays out, then the event goes on as recorded |
 | E8 | The same on 9LJM56441HVB floor 45 | As E3 to E6 |
+| E9 | ER0ZY92QYFGU floor 39's start, then Back | Into floor 38's last decision in a few seconds, no divergence (0.18.7: a load of the event fight's end, 30 s, then a divergence) |
 
 ## F. Input guard
 
 | # | Do | Expect |
 |---|---|---|
-| F1 | Paused in a fight, click a card | Nothing happens; a line says you can't play a card during a replay |
+| F1 | Paused in a fight, click a card | Nothing happens; a line under the strip says you can't play a card during a replay |
 | F2 | Click End Turn, a potion, a map room, a reward | Each refused the same way |
 | F3 | Step after a refusal | The replay goes on clean |
 | F4 | At a stuck step (if one comes) | You can play; Skip goes past it |

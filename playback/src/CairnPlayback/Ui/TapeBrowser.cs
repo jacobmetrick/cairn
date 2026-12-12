@@ -41,7 +41,8 @@ internal static class TapeBrowser
     public static void OnMainMenu(NMainMenu menu)
     {
         _panel = null;
-        var button = UiKit.TextButton("Replay tape…", "Replay a .cairn tape: pick a tape and where to start", () => Open(menu), Glyph.Play);
+        // Pressed again with the browser open, it closes it (0.18.9, the user's look).
+        var button = UiKit.TextButton("Replay tape…", "Replay a .cairn tape: pick a tape and where to start", () => { if (IsOpen) Close(); else Open(menu); }, Glyph.Play);
         button.AnchorLeft = 0; button.AnchorTop = 1; button.AnchorRight = 0; button.AnchorBottom = 1;
         button.OffsetLeft = 24; button.OffsetTop = -64; button.OffsetRight = 224; button.OffsetBottom = -24;
         button.Name = "CairnPlaybackButton";
