@@ -63,7 +63,7 @@ internal static class UiKit
         style.ContentMarginLeft = 20;
         style.ContentMarginTop = 16;
         // The art's border is heavier on the right and at the bottom: the strip's scroll bar and the slider stay inside it
-        // (0.18.10, the user's look: they overlapped the border).
+        // (0.18.11, the user's look: they overlapped the border).
         style.ContentMarginRight = 32;
         style.ContentMarginBottom = 28;
         return style;

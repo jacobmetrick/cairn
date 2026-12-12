@@ -61,7 +61,7 @@ internal static class LoadingScreen
         _small = small;
         if (small)
         {
-            // A Back's load: the same tape, smaller, in the middle of the screen over its still (0.18.10, the user's look; a
+            // A Back's load: the same tape, smaller, in the middle of the screen over its still (0.18.11, the user's look; a
             // lone reel before, in the bottom right corner until 0.18.9).
             var middle = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
             middle.SetAnchorsPreset(Control.LayoutPreset.FullRect);

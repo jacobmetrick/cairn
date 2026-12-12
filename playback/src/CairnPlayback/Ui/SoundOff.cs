@@ -40,7 +40,7 @@ internal static class SoundOff
     {
         Covers.RemoveAll(c => !GodotObject.IsInstanceValid(c) || !c.IsInsideTree() || !c.Visible);
         if (Covers.Count == 0) { Restore(); return; }
-        // Again each frame: a run's load sets the game's volumes from the player's settings on its way (0.18.10, the
+        // Again each frame: a run's load sets the game's volumes from the player's settings on its way (0.18.11, the
         // user's look: a Back by load into ER0ZY92QYFGU floor 38 played its fight's sounds under the still).
         try { NAudioManager.Instance?.SetSfxVol(0f); }
         catch (Exception ex) { ModEntry.LogError("sound off: " + ex.Message); }

@@ -92,7 +92,7 @@ internal static class ReplayOverlay
         _divergence = UiKit.Label(14, UiKit.Warn, width: Width - 20);
         box.AddChild(_divergence);
 
-        // A floor with a chooser is underlined while its points are offered (0.18.10, the user's look); Back, Play and Step
+        // A floor with a chooser is underlined while its points are offered (0.18.11, the user's look); Back, Play and Step
         // close the chooser and the underline goes back to the replay's floor (DropChooser).
         _strip = new FloorStrip(session.Rooms, (room, point) => _session?.SeekTo(room.Floor, point), Width - 20, room => _strip?.Mark(room.Floor));
         box.AddChild(_strip.Root);
@@ -359,7 +359,7 @@ internal static class ReplayOverlay
     /// deck), the panel moves into the game's UI right under that screen, out of reach of the mouse and the focus, and
     /// comes back when it closes. The map is not one: the panel stays over it. Otherwise the panel lives in the game's own
     /// tree right under the game's tooltips (<c>NGame.HoverTipsContainer</c>, which the game draws in its tree, not on a
-    /// layer): over the run and its screens, under every tooltip (0.18.10, the user's look; 0.18.9 moved it there only
+    /// layer): over the run and its screens, under every tooltip (0.18.11, the user's look; 0.18.9 moved it there only
     /// while a tooltip showed). Its own layer only while a cover is up (drawing off draws Playback's layers alone, so the
     /// panel stays seen over a Back's still) or when the game has no tooltip container.
     /// </summary>
