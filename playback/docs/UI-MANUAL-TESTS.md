@@ -60,6 +60,8 @@ or **fail** (what you saw; a screenshot helps).
 | D8 | Look at the panel during play | Top right, just under the top bar (0.12.0 to 0.18.2 put it off the bottom of the screen) |
 | D9 | Press Escape with the panel shown | The panel stays, under the pause menu's dimming and out of reach (no hover, no click); Resume brings it back over the game; the deck view and settings cover it the same way; the map doesn't |
 | D10 | Seek to another floor from the strip | The whole loading screen shows, with no panel over it; the panel comes back with the run |
+| D11 | Press an arrow key (keyboard-only mode) | A key chiclet under the charm, "F8", in the style of the map's "M" and the deck's; the mouse again hides them all |
+| D12 | Escape, then Resume | The panel stays put while the top bar slides away and back |
 
 ## E. Seeking to a point in a room
 

@@ -26,6 +26,8 @@ internal static class ReplayOverlay
     private static Button? _back, _play, _step, _skip, _floors, _details, _quit;
     private static Control? _charm;
     private static bool _keyDown;
+    private static bool _mouseDown;
+    private static Control? _keyHint, _mapKeyIcon;
     private static Label? _hint, _busy, _divergence, _title, _record, _status, _speedLabel;
     private static HSlider? _speed;
     private static VBoxContainer? _detailsBox;
@@ -201,8 +203,9 @@ internal static class ReplayOverlay
     /// <summary>
     /// The bottom of the game's top bar (the panel sits under it), else 80 px. The bar's row, its right-hand buttons
     /// (<c>RightContainer</c>): the <c>NTopBar</c> node itself spans the whole screen, and under its bottom the panel was
-    /// off the screen (0.12.0 to 0.18.2), or at its foot when the game slid the bar up for the pause menu. A bar slid up
-    /// leaves the panel at the screen's top.
+    /// off the screen (0.12.0 to 0.18.2), or at its foot when the game slid the bar up for the pause menu. Where the bar
+    /// rests, not where its slide has it (0.18.4: the game slides it up and down by the bar's own position as a screen of
+    /// its opens and closes, and the panel went up and down with it).
     /// </summary>
     private static float TopBarBottom()
     {
@@ -210,7 +213,7 @@ internal static class ReplayOverlay
         {
             if (MegaCrit.Sts2.Core.Nodes.NRun.Instance?.GlobalUi?.TopBar is { } bar && GodotObject.IsInstanceValid(bar) && bar.IsVisibleInTree()
                 && bar.RightContainer is { } row && GodotObject.IsInstanceValid(row))
-                return Math.Clamp(row.GetGlobalRect().End.Y, 4f, 200f);
+                return Math.Clamp(row.GetGlobalRect().End.Y - bar.Position.Y, 4f, 200f);
         }
         catch (Exception) { }
         return 80;
@@ -230,7 +233,68 @@ internal static class ReplayOverlay
         parent.AddChild(charm);
         parent.MoveChild(charm, map.GetIndex());
         _charm = charm;
+        AddKeyHint(map, charm);
         charm.GetTree().CreateTimer(3, ignoreTimeScale: true).Timeout += () => CharmCapture.Take(charm, "put in");
+    }
+
+    /// <summary>
+    /// The key's chiclet on the charm (0.18.4): in keyboard-only mode the game shows each top-bar button's key under it
+    /// (the button's <c>HotkeyIcon</c>, its <c>KeyboardIcon</c>: a key cap and a label). The charm gets a copy of the map
+    /// button's own, labelled with the overlay's key, placed as the map's is on the map, and shown exactly when the map's
+    /// is (so the game's rules decide: keyboard-only mode, the bar's state). No chiclet when the map has none.
+    /// </summary>
+    private static void AddKeyHint(Control map, Control charm)
+    {
+        _keyHint = null;
+        _mapKeyIcon = null;
+        if (map.GetNodeOrNull<Control>("Control/HotkeyIcon/KeyboardIcon") is not { } icon) return;
+        if (icon.Duplicate() is not Control hint) return;
+        hint.Name = "CairnKeyHint";
+        hint.Visible = false;
+        hint.MouseBehaviorRecursive = Control.MouseBehaviorRecursiveEnum.Disabled;
+        charm.AddChild(hint);
+        hint.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopLeft);
+        hint.Size = icon.Size;
+        foreach (var label in All(hint).OfType<Label>()) label.Text = ToggleKey == Key.Escape ? "Esc" : ToggleKey.ToString();
+        _keyHint = hint;
+        _mapKeyIcon = icon;
+    }
+
+    private static IEnumerable<Node> All(Node n)
+    {
+        yield return n;
+        foreach (var child in n.GetChildren()) foreach (var d in All(child)) yield return d;
+    }
+
+    /// <summary>The chiclet shows when the map's does, placed on the charm as the map's is on the map.</summary>
+    private static void FollowKeyHint()
+    {
+        if (_keyHint == null || !GodotObject.IsInstanceValid(_keyHint) || _mapKeyIcon == null || !GodotObject.IsInstanceValid(_mapKeyIcon)
+            || _charm == null || !GodotObject.IsInstanceValid(_charm) || _mapKeyIcon.GetParent()?.GetParent()?.GetParent() is not Control map) return;
+        bool shown = _mapKeyIcon.IsVisibleInTree();
+        if (_keyHint.Visible != shown) _keyHint.Visible = shown;
+        if (shown) _keyHint.GlobalPosition = _mapKeyIcon.GlobalPosition - map.GlobalPosition + _charm.GlobalPosition;
+    }
+
+    /// <summary>
+    /// A left click inside the shown panel that the panel's controls did not get is logged with what got it (0.18.4: the
+    /// user's clicks on the floor strip did nothing in a window, and a headless game takes no mouse to test it).
+    /// </summary>
+    private static void WatchClicks()
+    {
+        bool down = Input.IsMouseButtonPressed(MouseButton.Left);
+        if (down && !_mouseDown && PanelShown && _panel!.GetViewport() is { } vp)
+        {
+            var at = _panel.GetGlobalMousePosition();
+            if (_panel.GetGlobalRect().HasPoint(at))
+            {
+                var hovered = vp.GuiGetHoveredControl();
+                if (hovered == null || (hovered != _panel && !_panel.IsAncestorOf(hovered)))
+                    ModEntry.Log($"overlay: a click on the panel at {at} went to {(hovered == null ? "nothing" : $"{hovered.GetPath()} ({hovered.GetType().Name})")}; "
+                        + $"panel {(PanelUnder ? "under the game's screen" : "on its layer")}, layer {(_layer?.Visible == true ? "shown" : "hidden")}, mouse {_panel.MouseBehaviorRecursive}, cull mask {vp.CanvasCullMask}");
+            }
+        }
+        _mouseDown = down;
     }
 
     /// <summary>
@@ -301,6 +365,8 @@ internal static class ReplayOverlay
         FollowLoadingScreen();
         FollowGameScreens();
         KeepCharm();
+        FollowKeyHint();
+        WatchClicks();
         // The overlay's key, read from the key's state each frame: the game handles its own keys in _Input and the
         // window's input signal never saw F8 in a window (2026-12-12), though it does headless.
         bool down = Input.IsKeyPressed(ToggleKey);
@@ -377,7 +443,7 @@ internal static class ReplayOverlay
             $"back {B(_back)}", $"{_play?.AccessibilityName.ToLowerInvariant()} {B(_play)}", $"step {B(_step)}", $"skip {B(_skip)}",
             $"details {(DetailsShown ? "shown" : "hidden")}",
             $"panel {(PanelShown ? "shown" : "hidden")}{PanelPlace()}", $"strip {(StripShown ? "shown" : "hidden")}",
-            $"speed {(_speedRow?.Visible == true ? "shown" : "hidden")}", $"charm {(_charm != null && GodotObject.IsInstanceValid(_charm) ? "on" : "none")}",
+            $"speed {(_speedRow?.Visible == true ? "shown" : "hidden")}", $"charm {(_charm != null && GodotObject.IsInstanceValid(_charm) ? "on" : "none")}{(_keyHint != null && GodotObject.IsInstanceValid(_keyHint) ? (_keyHint.Visible ? " (key shown)" : " (key hidden)") : "")}",
             $"floor marked {_strip?.Marked ?? 0}",
             $"focus {(focus == null ? "none" : UiKit.Contains(_panel, focus) ? focus.Name : "outside:" + focus.Name)}",
         };
