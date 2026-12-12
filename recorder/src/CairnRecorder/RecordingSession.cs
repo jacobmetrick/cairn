@@ -128,6 +128,7 @@ internal sealed partial class RecordingSession
             }
             bool resumed = state.VisitedMapCoords.Count > 0 || state.TotalFloor > 0;
             Current = resumed ? StartResumed(state, loaded) : StartNew(state);
+            Current?.WriteHeldBeforeRun();
         }
         catch (Exception ex)
         {
@@ -289,6 +290,7 @@ internal sealed partial class RecordingSession
     public void End(bool isVictory, int score)
     {
         if (_ended) return;
+        Guarded("mod choice", FlushModChoices);
         WriteBoundary(BoundaryType.RunEnd, includeRng: true);
         FlushReserved();
         _ended = true;
@@ -305,6 +307,7 @@ internal sealed partial class RecordingSession
     public void Detach(string why)
     {
         if (_ended) return;
+        Guarded("mod choice", FlushModChoices);
         _ended = true;
         Unsubscribe();
         if (Current == this) Current = null;
@@ -316,6 +319,8 @@ internal sealed partial class RecordingSession
 
     private long Emit(CborValue record)
     {
+        // A pick on a mod's screen waits for a Choice that would cover it; any other record comes after it.
+        FlushModChoices();
         if (record.GetUInt(0) != (ulong)Records.Session) _inPlaceWritten = false;
         if (_sink.Failed != null && !_disarmed)
         {

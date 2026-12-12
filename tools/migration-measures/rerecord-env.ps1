@@ -36,8 +36,31 @@ $global:LASTEXITCODE = 0
 $envTapes = "envs\$Name\tapes"
 $results = "envs\$Name\results\game"
 function Get-Cairns { @(Get-ChildItem "envs\$Name" -Recurse -Filter *.cairn -File -ErrorAction SilentlyContinue | Where-Object FullName -like '*mod_data*') }
+# A mod's config file a tape was played with and does not carry (sts2-envs regression manifest, an entry's
+# mod_configs: D666EULNXUTP's Act Toggler 2 settings): copied into every role's mod_configs folder for that tape only,
+# as the regression run (tools\Smoke-Check.ps1) does.
+$manifest = 'regression\manifest.json'
+$modConfigs = @{}
+if (Test-Path $manifest) {
+    foreach ($e in (Get-Content $manifest -Raw -Encoding UTF8 | ConvertFrom-Json).entries) {
+        if ($e.mod_configs -and $e.file) { $modConfigs[(Split-Path $e.file -Leaf)] = @($e.mod_configs | ForEach-Object { Join-Path 'regression' $_ }) }
+    }
+}
+$copiedConfigs = New-Object System.Collections.Generic.List[string]
 foreach ($t in $tapes) {
     Get-ChildItem $envTapes -File -ErrorAction SilentlyContinue | Remove-Item
+    foreach ($c in $copiedConfigs) { Remove-Item $c -Force -ErrorAction SilentlyContinue }
+    $copiedConfigs.Clear()
+    foreach ($cfg in @($modConfigs[$t.file] | Where-Object { $_ })) {
+        foreach ($role in 'host', 'joiner') {
+            $dir = "envs\$Name\$role\AppData\Roaming\SlayTheSpire2\mod_configs"
+            if (-not (Test-Path (Split-Path $dir))) { continue }
+            New-Item -ItemType Directory -Force $dir | Out-Null
+            Copy-Item $cfg $dir -Force
+            $copiedConfigs.Add((Join-Path $dir (Split-Path $cfg -Leaf)))
+        }
+        Write-Host "  mod config $(Split-Path $cfg -Leaf) for $($t.file)"
+    }
     Copy-Item $t.path $envTapes
     $beforeC = @(Get-Cairns | ForEach-Object FullName)
     $beforeR = @(Get-ChildItem $results -File -ErrorAction SilentlyContinue | ForEach-Object FullName)

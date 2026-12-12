@@ -54,6 +54,7 @@ static class SelfTest
             Script();
             CoopScript();
             ResumeScript();
+            BlitzScript();
         }
         finally { Directory.Delete(dir, true); }
         Console.WriteLine(_fails == 0 ? $"selftest: OK ({_checks} checks)" : $"selftest: {_fails} of {_checks} checks FAILED");
@@ -246,6 +247,29 @@ static class SelfTest
             == Crc32C.Compute(Encoding.UTF8.GetBytes("CARD.A:1:ENCHANTMENT.E:2\nCARD.B:0:-:0")), "deck checksum: sorted lines");
         var table = NetIdTable.Parse("v0.114.0\n");
         Check(table != null, "net-ID table parses");
+    }
+
+    /// <summary>
+    /// A Blitz purchase written after its effects and after a map vote taken while it finished (J342LPTVTCR2 #80-#86):
+    /// the purchase moves in front of its effects, past the vote, and not past the previous purchase.
+    /// </summary>
+    static void BlitzScript()
+    {
+        CborValue Buy(string entry) => CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "shop_purchase").Set(3, 1).Set(6, entry).Set(7, 0);
+        var records = new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Bnd(1, 4, "MerchantRoom")),
+            Rec(1, Buy("BlitzMerchantRelicEntry")),
+            Rec(2, CborValue.NewMap().Set(0, 22).Set(1, 1).Set(2, 4)),
+            Rec(3, CborValue.NewMap().Set(0, (ulong)Kind.Choice).Set(2, 5).Set(3, 1).Set(4, CborValue.Bin(new byte[] { 6 })).Set(5, 6)),
+            Rec(4, Act("NetVoteForMapCoordAction", 18)),
+            Rec(5, Act("NetMoveToMapCoordAction", 19)),
+            Rec(6, CborValue.NewMap().Set(0, (ulong)Kind.RewardClaim).Set(2, 5).Set(3, 1).Set(6, CborValue.Bool(true)).Set(9, 1)),
+            Rec(7, Buy("BlitzMerchantPrismaticCardRewardEntry")),
+            Rec(8, Bnd(2, 4)),
+        };
+        var order = ReplayScript.Build(records).Steps.Select(s => s.Record.Index).ToList();
+        Check(order.SequenceEqual(new[] { 0, 1, 7, 2, 3, 4, 5, 6, 8 }), $"script: a Blitz purchase moves before its effects past a map vote ({string.Join(",", order)})");
     }
 
     /// <summary>A co-op seat's script (recording seat 1000, teammate 1): the teammate's inputs, the seat's own roles.</summary>

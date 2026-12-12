@@ -3,8 +3,8 @@
 The new Playback (design `../docs/design/next-format.md` 11.1 and 11.3 step 3). Mod ID `CairnPlayback`, as the old one
 (one env never holds both). **Built so far (design 11.3 step 3): open a tape, its index, seek to any room by loading its
 checkpoint save, and replay the meaning-level records after it with checks (state checksums, boundary state), co-op
-seats included (0.4.0), console commands too (0.5.0), resumes too (0.6.0).** Next: raw inputs, step back, mods, the
-overlay and tape browser (design 11.3 steps 4–5). There is no menu entry yet: the unattended check is the only way in.
+seats included (0.4.0), console commands too (0.5.0), resumes too (0.6.0), mod state and mod-screen picks too
+(0.7.0).** Next: raw inputs, step back, the mod build check, the overlay and tape browser (design 11.3 steps 4–5). There is no menu entry yet: the unattended check is the only way in.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -16,7 +16,7 @@ overlay and tape browser (design 11.3 steps 4–5). There is no menu entry yet: 
   seek), `NetIdTable` (header key 110), `DeckCrc`, `CardRewardPlan`. Ported from cairn-old-spgn `playback/src/Spgn`.
 - `src/CairnPlayback/Replay/`: the replay (design 11.1 "ported"), from cairn-old-spgn `playback/src/CairnPlayback`
   (c32aeabb): `ReplayController` (the old step loop, trimmed to the unattended check: no overlay, pause, take over, step
-  back, watching as another seat, mod state or screens, attention), `ConsoleReplay` and `TurnStartConsole` (kinds 15
+  back, watching as another seat, attention), `ConsoleReplay` and `TurnStartConsole` (kinds 15
   and 17: a run-changing command without a co-op action is issued through `DevConsole.ProcessNetCommand` once the
   action executor is idle, with the recorded encounter seed; a refusal goes on when the tape's kind 17 says it was
   refused then too; a command typed during a fight's first turn start runs inside it; other commands are logged and
@@ -68,9 +68,21 @@ tape ("went on after N gap(s)"). The hand-played KPFVKNM6DRN8 (continues, a roll
 run with the save as set up, before its room is entered (a room's entry hooks, such as Lord's Parasol buying a
 shop's stock, are noted, not a wrong landing).
 
-Not handled yet, each refused or noted rather than guessed: mod-screen picks
-(kind 16: the replay stops there with a divergence saying so), mod state (kind 14 and Boundary key 30 are not
-applied or checked), in-progress tails (replayed to their last record), key 7 (mod state), fight-end checkpoints as seek targets (a seek lands on room entries, point 1, or a recording
+**Mods (0.7.0).** Ported from cairn-old-spgn, generic (no mod named): `Mods/ModStateReplay.cs`, `ModStateCore.cs`,
+`ModSaveWalker.cs`, `DeclaredConfigReplay.cs` and `Replay/ModChoiceReplay.cs`. Before the checkpoint loads, a tape that
+keeps state of a mod this game has not loaded is refused, and the first recorded mod config (ModState key 4, declared
+or BaseLib-scanned) is set in memory (the player's values come back after). Each ModState record (kind 14) puts the
+recorded saved properties back on the live models; a change record (occasion 3) is applied at the replay's save point
+of the checkpoint it was written with (the game's saves come in the tape's checkpoint order, matched by floor), not
+when the step loop reaches it: the Recorder writes it with the save it saw the change at, and a dual run's replayer
+can put mod state back between two saves (VW1VLVVB5EQU floor 2's room loaded with the mod's earlier state before).
+Each room entry's mod-state digest (Boundary key 30) is compared with the replay's save there; a difference names the
+first differing saved property and both values. A mod-screen pick (kind 16) waits for a screen of the recorded type
+on the overlay stack, puts back the RNG streams that moved while it was open and completes its task with the recorded
+result (a pick whose screen a later input opens is held until then; one the mod opens on the way to the map leaves the
+room for it). VW1VLVVB5EQU (3 picks) and BMK3VTXB1KD8 replay clean.
+
+Not handled yet, each refused or noted rather than guessed: the mod build check (`ModBuildCheck`), in-progress tails (replayed to their last record), key 7 (mod state per checkpoint: a seek loads the save, which holds it), fight-end checkpoints as seek targets (a seek lands on room entries, point 1, or a recording
 start or resume, point 0).
 
 ## Build

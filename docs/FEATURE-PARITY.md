@@ -1,7 +1,7 @@
 # Feature parity: the old Cairn mods (SPGN) against the new ones (`.cairn`)
 
 Compared 2026-12-11: **old** = `cairn-old-spgn` at `6656db49` (its product code is unchanged since `c32aeabb`: Cairn
-Recorder 0.5.10, Cairn Playback 0.9.119); **new** = `cairn` at `428565a` (Cairn Recorder 1.3.0, Cairn Playback 0.6.0).
+Recorder 0.5.10, Cairn Playback 0.9.119); **new** = `cairn` at `428565a` (Cairn Recorder 1.3.0, Cairn Playback 0.6.0); the mod rows updated for Cairn Recorder 1.4.0 and Cairn Playback 0.7.0.
 Each row is based on the code and docs of both repositories. "(uncertain)" marks a row that was not confirmed in code.
 Written by hand; rewrite the affected rows when a build step of design 11.3 lands.
 
@@ -9,9 +9,9 @@ Written by hand; rewrite the affected rows when a build step of design 11.3 land
 
 | Status | Recorder | Playback | Format and tools | Testing | All |
 |---|---:|---:|---:|---:|---:|
-| Yes | 17 | 13 | 6 | 2 | **38** |
+| Yes | 18 | 16 | 6 | 2 | **42** |
 | Partial | 2 | 8 | 4 | 4 | **18** |
-| No | 7 | 17 | 1 | 1 | **26** |
+| No | 6 | 14 | 1 | 1 | **22** |
 | Replaced | 6 | 5 | 3 | 0 | **14** |
 | Not planned | 3 | 3 | 1 | 0 | **7** |
 
@@ -22,7 +22,7 @@ Written by hand; rewrite the affected rows when a build step of design 11.3 land
 - **Not planned**: decided against (design sections 0, 10 and 11.1, or the no-mod-names rule).
 
 In one line: the recording side and the unattended replay check are at parity or better. Everything a person uses is
-still missing: the tape browser, the overlay, stepping, speed, Back, take over. So are the Playback's mod features,
+still missing: the tape browser, the overlay, stepping, speed, Back, take over. So are the Playback's mod build check,
 the analytics records (decision timing, attention, offers) and the old game builds.
 
 Paths: old `recorder/src/CairnRecorder/...` and `playback/src/CairnPlayback/...`; new `recorder/src/CairnRecorder/...`
@@ -38,13 +38,13 @@ are design 11.3.
 | Preamble and run parameters: seed, version, build hash, model-ID hash, unlocks (per player too), daily (key 5), custom (7), modifiers (8), start time, acts | Yes | Folded into the one header (`GameFacts.cs`; design 4) |
 | NetIdTable record (kind 11) | Replaced | Header key 110, Brotli-compressed with the header |
 | State checksums (kind 7), optional full `NetFullCombatState` dumps (`dump_combat_states`) | Yes | Dumps are stored as bytes, not base64 (`RecordingSession.Events.cs`; design 5.5) |
-| Teammates' net messages (kind 13), mods' messages included, held-before-run messages (key 8) | Yes | `Patches.cs` (`NetMessagePatch`, `HeldMessagesReleasedPatch`), `Mods/ModNetMessages.cs` |
+| Teammates' net messages (kind 13), mods' messages included, held-before-run messages (key 8) | Yes | `Patches.cs` (`NetMessagePatch`, `HeldMessagesReleasedPatch`), `Mods/ModNetMessages.cs`; key 8 (`Mods/HeldBeforeRun.cs`, `LaunchPatch`) since 1.4.0: before, the row said Yes but nothing held a message `RunManager.Launch` released |
 | Co-op: the host's tape holds the teammates' decisions with owners. The teammate needs no mod | Yes | Capability 12. Each seat records its own file (design 8) |
 | Mod inventory, builds, Harmony patch summary (E13 A) | Yes | `Mods/ModBuilds.cs`, `Mods/ModInventory.cs` |
 | Declared mod config (E13 C) and the BaseLib settings scan | Yes | `Mods/DeclaredConfig.cs`, `Mods/BaseLibSettingsScan.cs` |
 | Built-in mod declarations (`ModDeclarations.json`, names specific mods) | Not planned | Product code never names a mod (root `CLAUDE.md`) |
 | Mod state, kind 14 (occasions 1–3, exclusions, privacy and size caps); Boundary key 30 digest | Yes | `Mods/ModState*.cs`, `ModSaveWalker.cs`. Also stored per checkpoint (key 7) |
-| Mod-screen picks, kind 16 (E13 E, `ModChoices`) | No | Step 5. Gap 2 (`VW1VLVVB5EQU`, `BMK3VTXB1KD8`) |
+| Mod-screen picks, kind 16 (E13 E, `ModChoices`) | Yes | `Mods/ModChoices.cs`, `Mods/ModChoiceValues.cs` (1.4.0): a screen a mod pushes, outside a game choice, is watched through its task fields; no call site (key 4) |
 | Console commands and results, kinds 15 and 17 (E14) | Yes | `ConsolePatches.cs` (1.2.0) |
 | Fault records: handler exception, mod-state failure | Yes | `RecordingSession.cs`, `Records.MakeFault` |
 | Fault when Harmony patches change during the run | No | `PatchDrift` is ported in `Mods/ModInventory.cs` but never called (`recorder/CLAUDE.md` "Not ported yet") |
@@ -58,7 +58,7 @@ are design 11.3.
 | Every record flushed to disk; a torn tail is dropped on read | Yes | `FileTapeStorage` fsyncs each append; tail recovery is in `Cairn.Tape` |
 | Settings in `config.json`: `enabled`, `record_checksums`, `dump_combat_states`, `record_unsaved_runs`, `mod_state`, `mod_state_exclude`, `mod_state_changes`, `config_scan` | Yes | `RecorderConfig.cs`. New setting: `repack` |
 | Settings `record_replays` (`_rerecord_` journals), `stale_journal_days`, `write_in_progress_tapes`, `config_version` migration | Replaced | `record_unsaved_runs` records replays. No journals or snapshots are left to configure |
-| Settings `record_attention`, `record_offers`, `min_hover_ms`, `mod_choice_call_site` | No | Go with the E12, E17 and kind 16 rows above |
+| Settings `record_attention`, `record_offers`, `min_hover_ms`, `mod_choice_call_site` | No | Go with the E12 and E17 rows above; `mod_choice_call_site` (a debug option for kind 16 key 4) is not ported |
 | Storage `%APPDATA%\SlayTheSpire2\cairn-recorder\`; first launch migrates the old `spgn-recorder` folder | Replaced | Account-scoped `mod_data/CairnRecorder/` (rule R5). Old files are not migrated (new format) |
 | v0.115 `ModStorage` backend | No | `recorder/CLAUDE.md` "Not ported yet" |
 | Nothing recorded while Cairn Playback replays (`PlaybackStatus.IsReplaying` by reflection) | Replaced | Replays are unsaved runs, which are skipped unless `record_unsaved_runs` is on |
@@ -106,9 +106,9 @@ are design 11.3.
 | Co-op replay as host of an empty lobby; teammates' actions, choices and messages from the tape | Yes | `Replay/CoopReplay.cs` (0.4.0) |
 | Per-player unlocks; overrides in `unlocks/SEED.json` | Partial | Unlocks come with the checkpoint save (`CheckpointLoad.cs`). There is no override file |
 | Mod build check: match, warn, refuse, "Replay anyway" (`ModBuildCheck`) | No | Step 5 (mods) |
-| Mod state replay: saved props put back, key 30 digest checked | No | Kind 14 and key 30 are neither applied nor checked (`playback/CLAUDE.md`). Blocks no route-A tape first (NEW-WORLD-GAPS) |
-| Declared and BaseLib config applied in memory during a replay | No | Step 5 (mods) |
-| Mod-screen picks replayed (kind 16) | No | The replay stops with a divergence there (`ReplayController.cs`). Gap 2 |
+| Mod state replay: saved props put back, key 30 digest checked | Yes | `Mods/ModStateReplay.cs` and the ported core (0.7.0). New: a change record (occasion 3) is applied at its checkpoint's save point, not when the step loop reaches it (`VW1VLVVB5EQU`); a tape with state of a mod not loaded is refused |
+| Declared and BaseLib config applied in memory during a replay | Yes | `Mods/DeclaredConfigReplay.cs` (0.7.0): before the checkpoint loads; the player's values come back after |
+| Mod-screen picks replayed (kind 16) | Yes | `Replay/ModChoiceReplay.cs` (0.7.0): `VW1VLVVB5EQU` and `BMK3VTXB1KD8` replay clean |
 | Teammates' mod net messages handed to the mod's handlers | Yes | `ReplayController.TeammateModMessageAsync` |
 | `docs/UNSUPPORTED-MODS.md` | No | No new list yet. The root `CLAUDE.md` names `playback/docs/UNSUPPORTED-MODS.md` as its place |
 | Daily runs (mode mapping, `CharacterCardsInference`) | Yes | Daily parameters come with the checkpoint save; the act-entry hooks a Neow checkpoint skips (Cursed Run's curse) run after the load (0.6.1): the one daily tape (`25_11_2026_1P`) replays clean |

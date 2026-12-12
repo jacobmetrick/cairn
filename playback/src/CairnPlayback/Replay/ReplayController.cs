@@ -82,6 +82,9 @@ internal sealed class ReplayController
     public List<Divergence> Divergences { get; } = new();
     public bool Finished { get; private set; }
 
+    /// <summary>A pick on a mod's screen (kind 16) whose screen a later input opens; see <see cref="ModChoiceReplay.SettleAsync"/>.</summary>
+    internal ModChoiceReplay.Held? HeldModChoice { get; set; }
+
     /// <summary>
     /// The replay reached a gap (a Session with key 42 = 2: the run was played elsewhere, its decisions are not on the
     /// tape): the record of the point-0 checkpoint after it, which the check loads to go on from there. The replay ends
@@ -144,9 +147,35 @@ internal sealed class ReplayController
                 + $"other players are the tape; decoded {messages.Count - badMessages}/{messages.Count} teammate messages.");
             foreach (var m in messages.Where(m => !m.Ok).Take(20)) Log.Line($"  #{m.Record.Index} {m.Record.TypeName}: {m.Error}");
         }
+        PrepareModState();
         TurnStartConsole.Reset();
         Active = this;
         Hook();
+    }
+
+    /// <summary>The tape's mod state (kind 14, Boundary key 30); null when it has none.</summary>
+    internal ModStateReplay? ModState { get; private set; }
+
+    /// <summary>
+    /// Mod state (E13 parts B and C), before the checkpoint loads: refuses a tape that keeps state of a mod this game has
+    /// not loaded, and applies the first recorded mod config in memory (mods read their config when the run loads).
+    /// </summary>
+    private void PrepareModState()
+    {
+        ModStateReplay.CheckMods(Script);
+        var runParams = CborMap.From(Tape.Tape.Header.Get(5));
+        var e10 = TapeModifierProps.ReadList(runParams.List(8), runParams.List(4)?.Count ?? 0);
+        ModState = ModStateReplay.For(Script, e10);
+        if (ModState is not { } modState) return;
+        Log.Line($"Note: this tape keeps mod state: {modState.Records} ModState record(s), put back at their place by saved properties, "
+            + $"and {modState.Digests} room-entry digest(s), checked against the replay.");
+        if (modState.Excluded.Count > 0)
+            Log.Line($"Note: the recorder left out the state of {string.Join(", ", modState.Excluded)} on purpose (its mod_state_exclude); not recorded, not applied and not in the digests.");
+        if (modState.ConfigValues > 0)
+        {
+            Log.Line($"Mod config on the tape ({modState.ConfigValues} value(s), declared or scanned), applied in memory for the replay:");
+            foreach (string line in modState.ApplyConfigBeforeRun()) Log.Line(line);
+        }
     }
 
     /// <summary>After the run is set up from the checkpoint and before its room loads: checks and the card selector.</summary>
@@ -267,6 +296,7 @@ internal sealed class ReplayController
             snapshot.Alternatives.Add((_combatSetUp, "the state at combat set-up (a loaded combat room rolls its first intents before the room-entered event)"));
         _loadedRoomEntered = true;
         _combatBegan = null;
+        ModState?.OnRoomEntered();
         Observe(BoundaryType.RoomEnter, snapshot);
     }
 
@@ -407,6 +437,7 @@ internal sealed class ReplayController
             if (!ok) { Stop($"stuck at step {step.Number}: {Waiting ?? "see the log"}"); break; }
             Cursor++;
         }
+        if (!_stopped && HeldModChoice != null) await ModChoiceReplay.SettleAsync(this, null);
         CombatReplaySwitch.Restore();
         if (_stopped) return;
         Finished = true;
@@ -416,6 +447,7 @@ internal sealed class ReplayController
         Unhook();
         _selectorScope?.Dispose();
         _selectorScope = null;
+        if (ModState?.Summary() is { } modStateSummary) Log.Line(modStateSummary);
         Log.Line(Status);
         Log.Flush();
         if (Active == this) Active = null;
@@ -423,11 +455,17 @@ internal sealed class ReplayController
 
     private async Task<bool> ExecuteAsync(ReplayStep step)
     {
-        if (step.Role == StepRole.Input) await WaitForActEntryAsync(step);
+        // Kind 16: a pick held for a screen a later input opens must be answered before the replay goes past that input.
+        if (step.Role is not (StepRole.Discarded or StepRole.ResumeEcho) && step.Record is not ModChoiceRecord
+            && !await ModChoiceReplay.SettleAsync(this, step))
+            return false;
+        if (step.Role == StepRole.Input && step.Record is not ModChoiceRecord) await WaitForActEntryAsync(step);
         if (step.Role is StepRole.Input or StepRole.Choice && Script.IsTeammates(step.Record))
             return await TeammateInputAsync(step);
         switch (step.Role)
         {
+            case StepRole.Info when ModState != null && TapeModState.From(step.Record) is { } recordedModState:
+                return await ModState.ApplyAsync(this, step, recordedModState);
             case StepRole.Info when step.Record is ConsoleCommandRecord command:
                 Log.Line($"#{step.Record.Index} step {step.Number}: {ConsoleReplay.Skipped(command)}");
                 return true;
@@ -448,6 +486,9 @@ internal sealed class ReplayController
                 return await ExpectedAsync(step);
             case StepRole.Choice:
                 return await ChoiceAsync(step);
+            case StepRole.Input when step.Record is ModChoiceRecord modChoice:
+                // Kind 16: the screen this answers is waiting, so NoScreenWaitingAsync must not run first.
+                return await ModChoiceReplay.AnswerAsync(this, step, modChoice);
             case StepRole.Input:
                 if (_preExecuted.Contains(step.Record.Index)) return true;
                 if (!await NoScreenWaitingAsync(step)) return false;
@@ -522,6 +563,8 @@ internal sealed class ReplayController
         if (boundary.Type is not { } type) return true;
         var (reached, snapshot) = await ReachBoundaryAsync(step, type, Describe(boundary));
         if (!reached) return false;
+        if (type == BoundaryType.RoomEnter && ModState?.CheckRoomEntry(boundary, _consumedBoundaries[type] - 1) is { } modStateDiff)
+            Diverge(step, Describe(boundary), modStateDiff, pause: false);
         if (snapshot == null) return true;
         // An abandon kills every player, so an abandoned tape's run end records 0 HP; the replay checks the run as it is.
         bool abandonedEnd = type == BoundaryType.RunEnd && RecordedResult == 2;
@@ -632,9 +675,6 @@ internal sealed class ReplayController
                 return await UiDriver.BuyAsync(this, step, buy);
             case ConsoleCommandRecord command:
                 return await ConsoleReplay.IssueAsync(this, step, command);
-            case { KindValue: (int)RecordKind.ModChoice }:
-                Diverge(step, "mod screen choice", "replaying picks on a mod's own screen is not built yet in this Playback (design 11.3 step 5)");
-                return false;
             default:
                 Diverge(step, step.Record.Describe(), "the replayer cannot perform this decision");
                 return false;

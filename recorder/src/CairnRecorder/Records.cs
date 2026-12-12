@@ -178,6 +178,26 @@ internal static class Records
     public static CborValue MakeChoiceReserved(ulong owner, uint choiceId, uint? actionId, uint? resumeActionId) =>
         Start(ChoiceReserved).Set(1, owner).Set(2, choiceId).SetIf(3, actionId).SetIf(4, resumeActionId);
 
+    /// <summary>
+    /// ModChoice (kind 16, registry 3.8, E13 part E): the result of a screen a mod showed itself. Key 6 (the field) only
+    /// when the screen has more than one task; key 8 (the result) only when it completed; key 10 (the outcome) only
+    /// when it did not; keys 9 and 11 only the RNG streams that moved while the screen was open.
+    /// </summary>
+    public static CborValue MakeModChoice(ulong owner, string screen, string? field, CborValue? result, int? outcome,
+        IReadOnlyDictionary<int, long>? runRng, IReadOnlyDictionary<ulong, IReadOnlyDictionary<int, long>>? playerRng)
+    {
+        var m = Start(ModChoice).Set(2, owner).Set(5, screen ?? "").SetIf(6, field);
+        if (result != null) m.Set(8, result);
+        if (runRng is { Count: > 0 }) m.Set(9, RngMap(runRng));
+        m.SetIf(10, outcome);
+        if (playerRng is { Count: > 0 }) m.Set(11, PlayerRngMap(playerRng));
+        return m;
+    }
+
+    /// <summary>A ModChoice result (kind 16 key 8): value type in key 1, the value in key 2, for type 99 its text in key 3.</summary>
+    public static CborValue MakeModChoiceResult(int valueType, object? value = null, string? text = null) =>
+        CborValue.NewMap().Set(1, valueType).SetIf(2, value).SetIf(3, text);
+
     public static CborValue MakeRewardSetBegun(ulong owner, int setId) => Start(RewardSetBegun).Set(1, owner).Set(2, setId);
 
     public static CborValue MakeConsoleCommand(string command, IReadOnlyList<string> args, ulong? issuer, uint? gameActionId,
