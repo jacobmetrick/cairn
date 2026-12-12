@@ -367,7 +367,7 @@ text = (f"Backs that needed a room load: {', '.join(parts)}, stepback-rooms {p1}
 if 'all' in new_back:
     na, nl = int(new_back['all']['n']), int(new_back['loads']['n'])
     text += (f"\nNew (the new Playback's sweep, below): **{nl} of {na}** Backs loaded a checkpoint; every other one was a copy\n"
-             f"written back (or the fight's first copy plus the game's replay).")
+             f"written back (or a fight copy plus the game's replay to the target).")
 w('BACK_LOADS', text)
 print('ok')
 

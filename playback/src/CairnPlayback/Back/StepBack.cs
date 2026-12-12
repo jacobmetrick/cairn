@@ -276,7 +276,7 @@ internal static class StepBack
         ScreenCover.Show();
         var executor = RunManager.Instance.ActionExecutor;
         // The game settles first: a gate can come while the previous decision's effects still run.
-        await rc.WaitUntilAsync(() => !executor.IsRunning, 5);
+        await SettledAsync(rc);
         bool atChoice = step.Role == StepRole.Choice;
         bool inFight = CombatManager.Instance.IsInProgress;
         bool idleInFight = inFight && !executor.IsRunning && !atChoice;
@@ -383,7 +383,7 @@ internal static class StepBack
     /// <summary>The replay is at the target, the game idle there: the Back's time, row and log line.</summary>
     private static async Task ArriveAsync(ReplayController rc, int target)
     {
-        await rc.WaitUntilAsync(() => !RunManager.Instance.ActionExecutor.IsRunning, 5);
+        await SettledAsync(rc);
         double ms = (Stopwatch.GetTimestamp() - _t0) * 1000.0 / Stopwatch.Frequency;
         Target = null;
         TaskHelperRun(ScreenCover.HideAsync());
@@ -391,6 +391,23 @@ internal static class StepBack
         var done = new Done(Path.GetFileNameWithoutExtension(rc.TapePath), _case, _from, target, _path, ms, _detail);
         Backs.Add(done);
         Write(done);
+    }
+
+    /// <summary>
+    /// The game has settled: nothing executing and nothing queued but an action paused for a choice, for a few frames in
+    /// a row. The executor alone is idle for a moment between a choice and the action it resumes (29NTCMDF6R1Q #1604: a
+    /// copy written back while WAH_KI was still to resume, and the replay parted from the tape there).
+    /// </summary>
+    private static async Task SettledAsync(ReplayController rc)
+    {
+        int held = 0;
+        await rc.WaitUntilAsync(() =>
+        {
+            bool quiet = !RunManager.Instance.ActionExecutor.IsRunning && !GameQueues.QueuedActions().Any(a =>
+                a.State != MegaCrit.Sts2.Core.Entities.Actions.GameActionState.GatheringPlayerChoice);
+            held = quiet ? held + 1 : 0;
+            return held >= 3;
+        }, 5);
     }
 
     private static void TaskHelperRun(Task t) => MegaCrit.Sts2.Core.Helpers.TaskHelper.RunSafely(t);

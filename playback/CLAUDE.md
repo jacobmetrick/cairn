@@ -80,7 +80,8 @@ event's copy over the event's fight; inside a fight with no copy of the target (
 (not the earliest, as the old Playback: ER0ZY92QYFGU #1795) and the game replays to it. Everything else is a load (`StepBack.ReloadAsync`): the latest live checkpoint before the
 target (point 0, 1 or 2: a target on a won fight's reward screen loads the fight-end save, point 2, which lands there;
 `ReplayScript.StartingAfter` then leaves out the fight's CombatEnd, recorded after that save), the run torn down in place
-(no main menu) and loaded as a seek loads it, then a new replay to the target. That covers every Back into an earlier
+(no main menu) and loaded as a seek loads it, with the game's asset preloads skipped (`BackLoadNoPreloads`, ported:
+about half the `LoadRun`), then a new replay to the target, with the screen covered. That covers every Back into an earlier
 room and the mid-room cases a copy cannot take (into a fight from its reward screen, at a choice paused inside an
 action, a mini-game's screen, a treasure room). A fight-end checkpoint's key 6 can predate the game's last change (a
 fight won in the enemies' turn counts the turn up after the save: 29NTCMDF6R1Q #1265), so its load takes the leftovers
