@@ -40,7 +40,10 @@ screen's reels at random angles, a Back's reel bigger and in the middle; the gam
 (`Ui/SoundOff`); Stop in the pause menu in place of Give Up and Save and Quit while the replay holds the run
 (`Ui/PauseMenuStop`); a seek to a fight room lifts its loading screen as the fight is set up, so its opening effects are
 seen; a Back never loads the end of a fight inside an event (its save lands on a reward screen the event never shows:
-ER0ZY92QYFGU floor 38, from floor 39, diverged after 30 s). Next: the mod build check, take over.
+ER0ZY92QYFGU floor 38, from floor 39, diverged after 30 s). 0.18.10: the panel lives in the game's tree under its tooltips
+(its own layer only under a cover), more room inside its right and bottom border, the sound effects held silent each
+frame under a cover (a run's load set them back), a Back's load shows the tape with its two reels, and the overlay's
+strip underlines a floor while its chooser is open (Back, Play and Step close it). Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

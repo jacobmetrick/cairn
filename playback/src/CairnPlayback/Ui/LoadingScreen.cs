@@ -4,11 +4,11 @@ namespace CairnPlayback;
 
 /// <summary>
 /// What a replay from the overlay shows while a seek loads (from the main menu or in a run): an opaque screen with a
-/// turning reel, the line of what loads and the tape's name, up until the replay is ready at its first decision, so
+/// turning tape, the line of what loads and the tape's name, up until the replay is ready at its first decision, so
 /// neither the main menu sped up by fast mode nor the half-built run (the map's marker flicking to its X) is seen. It
 /// lives on the scene tree's root under the overlay (layer 119 under 120), so it stays while a load replaces the
 /// scene and Quit stays in reach. A Back that loads keeps the still of the screen (<see cref="ScreenCover"/>), with
-/// the reel alone in the middle (<see cref="ShowSmall"/>).
+/// the tape alone, smaller, in the middle (<see cref="ShowSmall"/>).
 /// </summary>
 internal static class LoadingScreen
 {
@@ -17,23 +17,26 @@ internal static class LoadingScreen
 
     public static bool Shown => _layer != null && GodotObject.IsInstanceValid(_layer);
 
-    /// <summary>The whole screen is up (not the small reel of a Back's load): the overlay hides under it (0.18.3).</summary>
+    /// <summary>The whole screen is up (not the small tape of a Back's load): the overlay hides under it (0.18.3).</summary>
     public static bool FullShown => Shown && !_small;
 
     private static bool _small;
 
-    /// <summary>The whole screen: <paramref name="line"/> under the reel, <paramref name="sub"/> under it.</summary>
+    /// <summary>The whole screen: <paramref name="line"/> under the tape, <paramref name="sub"/> under it.</summary>
     public static void Show(string line, string? sub = null) => Build(line, sub, small: false);
 
-    /// <summary>The reel alone, in the middle of the screen, over everything (a Back's load under the screen's still).</summary>
+    /// <summary>The tape alone, smaller, in the middle of the screen, over everything (a Back's load under the screen's still).</summary>
     public static void ShowSmall() => Build(null, null, small: true);
 
-    /// <summary>Turns a reel about its centre, a turn every <paramref name="seconds"/>; a load that blocks the main thread
-    /// holds it still for that while.</summary>
-    private static void Turn(Control reel, double seconds)
+    /// <summary>
+    /// The tape as the top bar's charm draws it, in white, <paramref name="width"/> wide: its outline and two reels turning
+    /// together, the same way and speed, each from its own random angle (.NET's own random numbers, not the game's).
+    /// </summary>
+    private static Control Tape(float width)
     {
-        var tween = reel.CreateTween().SetLoops().SetIgnoreTimeScale(true);
-        tween.TweenProperty(reel, "rotation", Mathf.Tau, seconds).From(0f);
+        var (deck, reels) = TapeArt.Build(width, Colors.White);
+        foreach (var reel in reels) TapeArt.Spin(reel, 1.4, from: (float)(Random.Shared.NextDouble() * Mathf.Tau));
+        return deck;
     }
 
     public static void SetLine(string line)
@@ -56,22 +59,17 @@ internal static class LoadingScreen
         var tree = (SceneTree)Engine.GetMainLoop();
         _layer = new CanvasLayer { Layer = small ? 129 : 119, Name = "CairnPlaybackLoading" };
         _small = small;
-        // The small reel for a Back's load (the whole screen draws a cassette instead).
-        var reel = new TextureRect
-        {
-            Texture = UiKit.Texture(Glyph.Reel),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            CustomMinimumSize = small ? new Vector2(80, 80) : new Vector2(96, 96),
-            Modulate = Colors.White,
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
         if (small)
         {
-            // In the middle of the screen and bigger (0.18.9, the user's look; it was 40 px in the bottom right corner).
-            reel.SetAnchorsPreset(Control.LayoutPreset.Center);
-            reel.OffsetLeft = -40; reel.OffsetTop = -40; reel.OffsetRight = 40; reel.OffsetBottom = 40;
-            _layer.AddChild(reel);
+            // A Back's load: the same tape, smaller, in the middle of the screen over its still (0.18.10, the user's look; a
+            // lone reel before, in the bottom right corner until 0.18.9).
+            var middle = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            middle.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            var tape = Tape(140);
+            var holder = new CenterContainer { CustomMinimumSize = tape.CustomMinimumSize, MouseFilter = Control.MouseFilterEnum.Ignore };
+            holder.AddChild(tape);
+            middle.AddChild(holder);
+            _layer.AddChild(middle);
         }
         else
         {
@@ -82,11 +80,7 @@ internal static class LoadingScreen
             center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
             box.AddThemeConstantOverride("separation", 18);
-            // The tape as the top bar's charm draws it, in white: its outline and two reels turning together, the same way
-            // and speed, each from its own random angle (0.18.9; .NET's own random numbers, not the game's).
-            var (deck, reels) = TapeArt.Build(240, Colors.White);
-            TapeArt.Spin(reels[0], 1.4, from: (float)(Random.Shared.NextDouble() * Mathf.Tau));
-            TapeArt.Spin(reels[1], 1.4, from: (float)(Random.Shared.NextDouble() * Mathf.Tau));
+            var deck = Tape(240);
             var deckRow = new CenterContainer { CustomMinimumSize = deck.CustomMinimumSize };
             deckRow.AddChild(deck);
             box.AddChild(deckRow);
@@ -105,16 +99,10 @@ internal static class LoadingScreen
             _layer.AddChild(center);
         }
         tree.Root.AddChild(_layer);
-        // The whole screen is opaque: the game under it is not drawn while it is up (0.17.0). The small reel is not a
+        // The whole screen is opaque: the game under it is not drawn while it is up (0.17.0). The small tape is not a
         // cover (a Back's still is, under it), but keeps drawing over one.
         if (small) DrawingOff.Keep(_layer);
         else { DrawingOff.Begin(_layer, "the loading screen"); SoundOff.Begin(_layer); }
-        if (small)
-        {
-            reel.Resized += () => reel.PivotOffset = reel.Size / 2;
-            reel.PivotOffset = reel.CustomMinimumSize / 2;
-            Turn(reel, 1.1);
-        }
         // Never left up: taken off after 90 s at most whatever happens on the way.
         var mine = _layer;
         tree.CreateTimer(90, processAlways: true, processInPhysics: false, ignoreTimeScale: true).Timeout += () =>
