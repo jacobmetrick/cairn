@@ -14,7 +14,7 @@ namespace CairnPlayback.Core
     /// the one reader (`src/Cairn.Tape`), with its index: the stored one on a closed tape, the built one on a tape in
     /// progress. No game types here, so <c>tools/Playback.Check</c> tests it outside the game.
     /// </summary>
-    public sealed class PlaybackTape
+    public sealed partial class PlaybackTape
     {
         public string Path { get; private set; }
         public Tape Tape { get; private set; }
@@ -42,17 +42,8 @@ namespace CairnPlayback.Core
         public bool FightEndLeftoversSettled =>
             Recorder is { } r && (r.Name != "cairn-recorder" || r.Version >= new Version(1, 6, 0));
 
-        /// <summary>Reads <paramref name="path"/> (a copy: Playback never opens the user's tape itself). Throws
-        /// <see cref="TapeFormatException"/> for a file the reader cannot read at all; damage after the header is in
-        /// <see cref="Tape"/>'s problems.</summary>
-        public static PlaybackTape Open(string path)
-        {
-            var sw = Stopwatch.StartNew();
-            byte[] file = File.ReadAllBytes(path);
-            string tailPath = path + ".tail";
-            byte[] tail = File.Exists(tailPath) ? File.ReadAllBytes(tailPath) : null;
-            return Open(file, tail, path, sw);
-        }
+        // Opening a tape by its OS path (Open(string), OpenCached(string)) is in tools/Playback.Check (TapeFilesOnDisk.cs):
+        // the mod reads tapes through its storage (the game side's TapeFiles), never by path.
 
         /// <summary>A tape already read (and its tail, or null); <paramref name="path"/> is its location, for messages.</summary>
         public static PlaybackTape Open(byte[] file, byte[] tail, string path, Stopwatch since = null)
@@ -80,14 +71,6 @@ namespace CairnPlayback.Core
             var opened = Open(file, tail, path, since);
             _last = (path, file, tail, opened);
             return opened;
-        }
-
-        /// <summary><see cref="OpenCached(byte[], byte[], string, Stopwatch)"/> of a file and its `.tail` beside it.</summary>
-        public static PlaybackTape OpenCached(string path)
-        {
-            var sw = Stopwatch.StartNew();
-            string tailPath = path + ".tail";
-            return OpenCached(File.ReadAllBytes(path), File.Exists(tailPath) ? File.ReadAllBytes(tailPath) : null, path, sw);
         }
 
         /// <summary>Forgets the tape <see cref="OpenCached(byte[], byte[], string, Stopwatch)"/> keeps.</summary>

@@ -119,16 +119,23 @@ internal static class CheckRun
         }
     }
 
+    /// <summary>The tapes the command line names: a file, or a folder's <c>.cairn</c> files, each picked by the player
+    /// (<c>OutsideFiles</c>: the only files outside Playback's storage it reads).</summary>
     private static IEnumerable<string> Files(string paths)
     {
+        var outside = Cairn.Mods.OutsideFiles.Current;
         foreach (string raw in paths.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             string path = raw.Trim('"');
-            if (Directory.Exists(path))
-                foreach (string f in Directory.EnumerateFiles(path, "*.cairn").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
-                    yield return f;
-            else if (File.Exists(path)) yield return path;
-            else Write(CheckLine.Format("missing", "-", null, path, "no such file or folder", "-"));
+            if (path.EndsWith(TapeShelf.Extension, StringComparison.OrdinalIgnoreCase))
+            {
+                outside.Pick(path);
+                if (outside.PickedExists(path)) { yield return path; continue; }
+            }
+            var inFolder = outside.PickFolder(path, TapeShelf.Extension);
+            if (inFolder.Count > 0)
+                foreach (string f in inFolder) yield return f;
+            else Write(CheckLine.Format("missing", "-", null, path, "no such tape or folder of tapes", "-"));
         }
     }
 

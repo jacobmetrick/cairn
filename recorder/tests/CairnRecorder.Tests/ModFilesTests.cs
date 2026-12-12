@@ -135,4 +135,58 @@ public sealed class ModFilesTests : IDisposable
         LegacyMigration.Run(legacy, to, new[] { "tapes" }, new[] { "config.json" }, log.Add);
         Assert.False(Directory.Exists(legacy));
     }
+
+    [Fact]
+    public void Outside_reads_stay_narrow()
+    {
+        var outside = new PlainOutsideFiles();
+        string mod = Path.Combine(_dir, "mods", "SomeMod");
+        Directory.CreateDirectory(mod);
+        File.WriteAllText(Path.Combine(mod, "SomeMod.json"), "{\"id\":\"SomeMod\"}");
+        File.WriteAllText(Path.Combine(mod, "a.json"), "{\"id\":\"SomeMod\",\"spgn\":{}}");
+        File.WriteAllText(Path.Combine(mod, "SomeMod.dll"), "dll");
+        File.WriteAllText(Path.Combine(_dir, "mods", "secret.txt"), "not the mod's");
+
+        // The manifest named for the id is the only file read when it is there; another JSON file is not a fallback then.
+        Assert.Null(outside.ReadManifest(mod, "SomeMod", t => t.Contains("spgn")));
+        Assert.Equal("{\"id\":\"SomeMod\"}", outside.ReadManifest(mod, "SomeMod", t => true));
+        File.Delete(Path.Combine(mod, "SomeMod.json"));
+        Assert.Contains("spgn", outside.ReadManifest(mod, "SomeMod", t => t.Contains("spgn")));
+
+        Assert.NotNull(outside.HashModFile(mod, Path.Combine(mod, "SomeMod.dll")));
+        Assert.Null(outside.HashModFile(mod, Path.Combine(_dir, "mods", "secret.txt")));
+        Assert.Null(outside.ReadDeclaredText(mod, "../secret.txt", 1 << 20));
+        Assert.Null(outside.ReadDeclaredText(mod, "SomeMod.dll", 2));
+
+        // A file outside the storage is read only once the player picked it (with its sidecar), or a folder of them.
+        string tape = Path.Combine(_dir, "picked", "x.cairn");
+        Directory.CreateDirectory(Path.GetDirectoryName(tape)!);
+        File.WriteAllText(tape, "tape");
+        File.WriteAllText(tape + TapeFormat.TailSuffix, "tail");
+        Assert.Throws<UnauthorizedAccessException>(() => outside.ReadPicked(tape));
+        Assert.False(outside.PickedExists(tape + TapeFormat.TailSuffix));
+        outside.Pick(tape);
+        Assert.Equal("tape", Encoding.UTF8.GetString(outside.ReadPicked(tape)));
+        Assert.True(outside.PickedExists(tape + TapeFormat.TailSuffix));
+        Assert.Throws<UnauthorizedAccessException>(() => outside.ReadPicked(Path.Combine(_dir, "mods", "secret.txt")));
+        var other = new PlainOutsideFiles();
+        Assert.Equal(new[] { tape }, other.PickFolder(Path.GetDirectoryName(tape)!, ".cairn"));
+        Assert.Equal("tail", Encoding.UTF8.GetString(other.ReadPicked(tape + TapeFormat.TailSuffix)));
+
+        var none = new NoOutsideFiles();
+        Assert.Null(none.HashModFile(mod, Path.Combine(mod, "SomeMod.dll")));
+        Assert.Throws<UnauthorizedAccessException>(() => none.ReadPicked(tape));
+    }
+
+    [Fact]
+    public void Another_mods_storage_is_only_read()
+    {
+        var files = new ReadOnlyModFiles(new PlainModFiles(Path.Combine(_dir, "other", "data"), "mod_data/other/data", tidy: false));
+        Assert.Throws<IOException>(() => files.Write("tapes/a.cairn", new byte[1]));
+        Assert.Throws<IOException>(() => files.Append("tapes/a.cairn", new byte[1]));
+        Assert.Throws<IOException>(() => files.Delete("tapes/a.cairn"));
+        Assert.Throws<IOException>(() => files.CreateFolder("tapes"));
+        Assert.False(Directory.Exists(Path.Combine(_dir, "other")));
+        Assert.Empty(files.List("tapes"));
+    }
 }

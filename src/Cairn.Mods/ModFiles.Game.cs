@@ -3,10 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Godot;
-using MegaCrit.Sts2.Core.Saves;
-#if STS2_0_115_OR_GREATER
 using MegaCrit.Sts2.Core.Modding;
-#endif
+using MegaCrit.Sts2.Core.Saves;
 
 namespace Cairn.Mods
 {
@@ -71,41 +69,36 @@ namespace Cairn.Mods
         }
 
         /// <summary>
-        /// Every other mod's storage, read only (Playback's tape browser looks for <c>tapes/</c> in each). Generic: no
-        /// mod is named. From v0.115 on, the storage of each mod in the game's mod list, through <c>ModStorage</c>
-        /// (a mod no longer in the list is not seen); before, every folder under <c>mod_data</c> with a <c>data</c>
-        /// folder.
+        /// Another Cairn mod's storage, read only (Playback's tape browser lists the Recorder's tapes), or null when that
+        /// mod is not loaded (or, before v0.115, has no folder yet). Only for a mod that opens its own storage in its
+        /// initializer, as Cairn's mods do: from v0.115 on <c>ModStorage.For</c> then hands back the object that mod made,
+        /// so nothing is created and nothing changes. Never call it for any other mod: the first <c>ModStorage.For</c> of a
+        /// mod in a launch empties that mod's <c>scratch/</c> and removes its temp files, and the game has no call that
+        /// reads a mod's storage without making it (nor one that says whether it is made). So no other mod's storage is
+        /// read, on either game build.
         /// </summary>
-        public static IEnumerable<IModFiles> Others(string exceptModId)
+        public static IModFiles SiblingStorage(string modId)
         {
-            var seen = new HashSet<string>(StringComparer.Ordinal) { ModFileNames.FolderNameFor(exceptModId) };
+            if (!IsLoaded(modId)) return null;
 #if STS2_0_115_OR_GREATER
-            var mods = new List<string>();
+            try { return new ReadOnlyModFiles(new GameModFiles(ModStorage.For(modId), LabelFor(modId))); }
+            catch (ArgumentException) { return null; }
+#else
+            string data = Path.Combine(ModDataDir, ModFileNames.FolderNameFor(modId), "data");
+            return Directory.Exists(data) ? new ReadOnlyModFiles(new PlainModFiles(data, LabelFor(modId), tidy: false)) : null;
+#endif
+        }
+
+        /// <summary>Whether the game loaded a mod of this id (its mod list, <c>ModManager.GetLoadedMods</c>).</summary>
+        public static bool IsLoaded(string modId)
+        {
             try
             {
-                foreach (var mod in ModManager.Mods)
-                    if (mod?.manifest?.id is string id && seen.Add(ModFileNames.FolderNameFor(id))) mods.Add(id);
+                foreach (var mod in ModManager.GetLoadedMods())
+                    if (string.Equals(mod?.manifest?.id, modId, StringComparison.Ordinal)) return true;
             }
             catch (Exception e) when (e is InvalidOperationException || e is ArgumentException || e is IndexOutOfRangeException) { }
-            foreach (string id in mods)
-            {
-                IModFiles f = null;
-                try { f = new GameModFiles(ModStorage.For(id), LabelFor(id)); }
-                catch (ArgumentException) { }
-                if (f != null) yield return f;
-            }
-#else
-            if (!Directory.Exists(ModDataDir)) yield break;
-            var dirs = new List<string>(Directory.EnumerateDirectories(ModDataDir));
-            dirs.Sort(StringComparer.Ordinal);
-            foreach (string dir in dirs)
-            {
-                string name = Path.GetFileName(dir);
-                string data = Path.Combine(dir, "data");
-                if (!seen.Add(name) || !Directory.Exists(data)) continue;
-                yield return new PlainModFiles(data, "mod_data/" + name + "/data", tidy: false);
-            }
-#endif
+            return false;
         }
     }
 

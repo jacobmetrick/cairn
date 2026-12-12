@@ -121,18 +121,11 @@ internal sealed class ModStateCapture
 
             try
             {
-                var files = Directory.EnumerateFiles(folder, "*.json", SearchOption.TopDirectoryOnly)
-                    .Where(f => new FileInfo(f).Length <= 256 * 1024)
-                    .OrderBy(f => string.Equals(Path.GetFileNameWithoutExtension(f), id, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
-                    .ThenBy(f => f, StringComparer.Ordinal);
-                foreach (string file in files)
-                {
-                    string text = File.ReadAllText(file);
-                    if (!text.Contains("\"spgn\"", StringComparison.Ordinal) || !DeclaredConfig.HasSpgnKey(text, id)) continue;
-
-                    entries = DeclaredConfig.FromManifest(text, id);
-                    break;
-                }
+                // The game keeps only the manifest's fields it knows (ModManifest), so the "spgn" block is read from the
+                // file, through Cairn.Mods.OutsideFiles (no supported call reads another mod's folder).
+                string? text = Cairn.Mods.OutsideFiles.Current.ReadManifest(folder, id,
+                    t => t.Contains("\"spgn\"", StringComparison.Ordinal) && DeclaredConfig.HasSpgnKey(t, id));
+                if (text != null) entries = DeclaredConfig.FromManifest(text, id);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -205,11 +198,6 @@ internal sealed class LiveConfigSource : IDeclaredConfigSource
     {
         string? root = user ? _userData : _modFolders.GetValueOrDefault(mod);
         if (string.IsNullOrEmpty(root)) return null;
-        string full = Path.GetFullPath(Path.Combine(root, relativePath));
-        string rootFull = Path.GetFullPath(root).TrimEnd('/', '\\') + Path.DirectorySeparatorChar;
-        if (!full.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase)) return null;
-        var info = new FileInfo(full);
-        if (!info.Exists || info.Length > MaxFileBytes) return null;
-        return File.ReadAllText(full);
+        return Cairn.Mods.OutsideFiles.Current.ReadDeclaredText(root, relativePath, MaxFileBytes);
     }
 }

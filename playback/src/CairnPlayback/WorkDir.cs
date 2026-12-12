@@ -6,7 +6,8 @@ namespace CairnPlayback;
 /// <summary>
 /// Where a tape is, as one string (a "location"): <c>mod_data/&lt;folder&gt;/data/&lt;name&gt;</c> (or <c>.../scratch/...</c>)
 /// for a file in a mod's storage (<see cref="IModFiles"/>, its label then the name), else an OS path (a file the player
-/// picked in the import dialog, or a test's <c>--cairn-check</c> argument), which is only ever read, to copy it. A
+/// picked in the import dialog, or a test's <c>--cairn-check</c> argument: <c>OutsideFiles.Current.Pick</c>), which is
+/// only ever read, to copy it. A
 /// location shows no OS user name or account ID, and <see cref="Path.GetFileName(string)"/> gives the tape's file name.
 /// </summary>
 internal static class TapeFiles
@@ -41,17 +42,12 @@ internal static class TapeFiles
     {
         string tail = location + Cairn.Tape.TapeFormat.TailSuffix;
         if (TryStore(tail, out var f, out string n)) return f.Read(n);
-        return File.Exists(tail) ? ReadOutside(tail) : null;
+        return OutsideFiles.Current.PickedExists(tail) ? ReadOutside(tail) : null;
     }
 
-    /// <summary>A file outside Playback's storage, read once to copy it (shared, so a recorder still writing it is fine).</summary>
-    private static byte[] ReadOutside(string path)
-    {
-        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        var b = new byte[fs.Length];
-        fs.ReadExactly(b);
-        return b;
-    }
+    /// <summary>A file outside Playback's storage, read once to copy it: only one the player picked (the game's file
+    /// dialog, or the game's command line for a check), through <see cref="OutsideFiles"/>; anything else is refused.</summary>
+    private static byte[] ReadOutside(string path) => OutsideFiles.Current.ReadPicked(path);
 
     public static PlaybackTape Open(string location)
     {

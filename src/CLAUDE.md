@@ -26,13 +26,39 @@
   `ModStorage` names (at most 72 characters, `/` between folders, no dot-led segment), `PlainModFiles` (plain files
   with `ModStorage`'s whole-file writes and temp names), `FolderTapeStorage` (a folder as the writer's `ITapeStorage`),
   `ModFileNames.FolderNameFor` (the game's folder name for a mod: lower case, then 8 bytes of SHA-256), and
-  `LegacyMigration` (copy, read back, compare, then delete the original).
+  `LegacyMigration` (copy, read back, compare, then delete the original), `ReadOnlyModFiles` (another mod's storage:
+  every write throws).
 - **`ModFiles.Game.cs`** (Godot and the game): `ModFiles.For(modId)` and `ScratchFor`, the game's `ModStorage`
   (`GameModFiles`) with `STS2_0_115_OR_GREATER`, else `PlainModFiles` on the same folder
-  (`mod_data/<folder>/data`, `.../scratch`); `Others(exceptModId)`, every other mod's storage, read only (generic).
-  On v0.115 that is `ModStorage.For` of each mod in the game's mod list: the game makes that mod's storage object then
-  (emptying its `scratch/` and temp files, as it does on the mod's own first call), so a mod no longer in the list is
-  not seen.
+  (`mod_data/<folder>/data`, `.../scratch`); `SiblingStorage(modId)`, another **Cairn** mod's storage, read only,
+  only while that mod is loaded (Playback lists the Recorder's tapes). On v0.115 that is `ModStorage.For`, which hands
+  back the object the Recorder made in its own initializer, so nothing is created or changed. Never use it for any other
+  mod: the first `ModStorage.For` of a mod in a launch empties its `scratch/` and removes its temp files, and the game
+  has no call that reads a mod's storage, or says whether it is made, without that (Playback 0.14.0 to 0.16.0 listed
+  every mod's `tapes/` this way and emptied their `scratch/`; 0.17.0 lists only the Recorder's).
+- **`OutsideFiles.cs`** (game-free; the recorder's unit tests compile it): `IOutsideFiles`, every read either mod makes
+  of a file outside its own storage, behind one interface so they go together (`OutsideFiles.Current =
+  new NoOutsideFiles()`) when Mega Crit enforce rule 5. See "Outside reads" below.
+
+## Outside reads (rule 5)
+
+What each mod reads outside its own storage, and what it uses (2026-12-12, game v0.114 and v0.115; Recorder 1.9.1,
+Playback 0.17.0). The supported calls are the game's `ModStorage` (a mod's own data, scratch and shipped folder),
+`ModHelper` (progress, run history, log, game version, loaded mods, files in the game's and mods' packs) and
+`ModManager` (the mod list: id, manifest fields the game knows, folder, assemblies, source, Workshop id, load state).
+
+| Read | For | Now |
+|---|---|---|
+| The loaded mods, their ids, versions, `affects_gameplay`, source, Workshop id, assemblies, Harmony patches | mod inventory, mod state, declared config | `ModManager.GetLoadedMods()` and Harmony (supported; unchanged) |
+| Each loaded mod's DLL, PCK and other DLLs loaded from its folder, hashed | mod inventory (header key 30) | `IOutsideFiles.HashModFile`: only those files, only inside the mod's folder. No supported call: `ModStorage.For(id).ReadModFolderBytes` reads a mod's folder but makes that mod's storage (above), and nothing hashes a loaded assembly or pack |
+| A loaded mod's manifest JSON, for its `"spgn": {"config": [...]}` block | declared config (Recorder) | `IOutsideFiles.ReadManifest`: `<id>.json` only when it is there, else the first top-level `.json` that is that mod's manifest (256 KiB cap). The game keeps only the manifest fields it knows (`ModManifest`), so the block is not in `ModManager` |
+| Files a mod's declared config names: `mod:<file>` in its folder, `user:<file>` in the game's user data folder (1 MiB cap, path kept inside the folder) | declared config (Recorder records, Playback compares) | `IOutsideFiles.ReadDeclaredText`. No supported call (as above for `mod:`; nothing reads the user data folder) |
+| BaseLib's config registry, by reflection (the standing exception in the root `CLAUDE.md`) | declared and scanned config | unchanged: no file is read |
+| Another mod's storage `tapes/` | Playback's tape browser | gone: only the Cairn Recorder's, through `ModFiles.SiblingStorage` (above) |
+| A tape outside Playback's storage | Playback's Import | `IOutsideFiles.ReadPicked`: only a file the player picked in the game's in-game `FileDialog` (and its `.tail`), or named on the game's command line for a check (`--cairn-check`, the UI script's `import:`); any other path is refused |
+| A tape by its OS path, a folder of tapes | `tools/Playback.Check` | moved out of the mod into the tool (`TapeFilesOnDisk.cs`) |
+| Each mod's own old folder `mod_data/<ModId>/` | the move into the game's storage folder (`LegacyMigration`) | unchanged: the mod's own files, outside its `data/`, which `ModStorage` cannot reach; can go once players have moved |
+| The user's home and AppData folder names | the privacy rule of mod state (a value holding a local path is left out) | unchanged: names only, nothing is read |
 
 ## Cairn.Tape.Check
 

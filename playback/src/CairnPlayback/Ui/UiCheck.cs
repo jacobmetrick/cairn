@@ -91,7 +91,8 @@ internal static class UiCheck
     {
         switch (verb)
         {
-            case "import":
+            case "import": // a path the player wrote into the check script on the game's command line
+                Cairn.Mods.OutsideFiles.Current.Pick(arg);
                 TapeBrowser.Import(arg);
                 return null;
             case "open":
