@@ -30,7 +30,8 @@ button's own key chiclet, shown when the map's is), and a click inside the panel
 with what got it. 0.18.5: the combined build of the two changes both shipped as 0.18.4 (this UI work and the co-op fight-copy and
 choice-ID fixes, "Back" below). 0.18.6: Playback's buttons act on the mouse's press, not its release (in
 a run the game's input handlers can take the release first: the overlay's buttons lit on hover and never fired), and the
-charm's key chiclet is drawn at the map's scale. Next: the mod build check, take over.
+charm's key chiclet is drawn at the map's scale. 0.18.7: a treasure pick is cast for its recorded round ("Back" below). Next: the mod build check,
+take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -168,7 +169,11 @@ copy can't put back. In co-op a teammate's ready is a decision of its own, so a 
 the replay parted from the tape at #116 (an old bug, not of 0.10.0's co-op gate). That Back then loads floor 2's room
 entry, which showed a second old bug, of every load: the checkpoint's choice IDs were set for every slot ([1, 0]), while
 the game's list ends at the last slot that reserved one ([1]), so every checksum of that fight differed after a seek or
-Back there; a load now leaves out trailing zeros (`CheckpointLoad`).
+Back there; a load now leaves out trailing zeros (`CheckpointLoad`). 0.18.7: a treasure pick is cast for its recorded
+round (`GameBuild.WithTreasureRound`; the live round only for a tape from before v0.114, which records none). The live
+round at enqueue time was wrong when a teammate's second-round pick of a Blitz chest was sent before the first round's
+last pick had run, as on a Back's fast-forward after a load: the game discarded it, the second round never ended and
+its relics were never given (UKZK8EKNGQ67 `481:1`, and `rooms:4`, parted at #484: HP 64 for 78, no Mango).
 
 **Card claims (0.16.0, format spec 5.7).** Recorder 1.9.0 writes a RewardClaim's reward set ID and position (keys 10
 and 11) and the local player's card claim right before the pick that completes it. `ReplayScript` makes such a claim
