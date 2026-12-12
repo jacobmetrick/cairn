@@ -281,7 +281,7 @@ as the spec; until then a reader treats it as unknown (spec 6.3).
 
 | Number | Was | Written by | Freed | Why it is safe to reuse |
 |---|---|---|---|---|
-| Record kind 18 | RawInput: the local player's out-of-combat input messages as the game serialized them, key 2 sender, key 40 `[form, type name, bytes]` | Cairn Recorder 1.5.0 and 1.6.0 | 2026-12-12 | The raw layer was compared with the meaning-level driving and taken out (design 6, `docs/RAW-FEED.md`). Every kept new-world tape that had RawInputs was re-recorded with Recorder 1.7.0 the same day (route-A, `tapes\rra16`, and the 17 raw-feed seat tapes); none is kept. |
+| Record kind 18 | RawInput: the local player's out-of-combat input messages as the game serialized them, key 2 sender, key 40 `[form, type name, bytes]` | Cairn Recorder 1.5.0 and 1.6.0 | 2026-12-12 | The raw layer was compared with the meaning-level driving and taken out (design 6, `docs/RAW-FEED.md`). No released Recorder wrote it (the mods are not on the Workshop yet), and the test tapes that had RawInputs were re-recorded with Recorder 1.7.0 the same day: route-A (`tapes\rra17`, after `rra16`) and the v0.115 test tapes (`tapes\v115-r17`); the older copies are superseded test data. |
 | Record key 40 | RawInput's raw form (defined on RawInput only; until 2026-12-11 listed as a key on any record, which no writer wrote) | as kind 18 | 2026-12-12 | as kind 18 |
 | Capability 6 | Raw inputs promised (RawInput records for the local player's messages) | as kind 18 | 2026-12-12 | as kind 18 |
 | Raw input forms 0, 1, 2 | RawInput key 40's form: 0 net action, 1 player choice (the Action and Choice records themselves), 2 net message | as kind 18 | 2026-12-12 | as kind 18; an Action's and a Choice's bytes stay (registry 3.1, 3.2) |

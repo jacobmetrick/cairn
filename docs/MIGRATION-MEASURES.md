@@ -91,11 +91,11 @@ run (a tape is repacked at its env's next launch, so the last of each env may be
 <!-- generated: NEW_SIZE_TABLE -->
 | Tapes | Count | Total | Median | Largest | Median per floor | Median against the old lean `.spgn` |
 |---|---:|---:|---:|---:|---:|---:|
-| All re-recorded | 69 | 2.6 MB | 32.5 KB | 158.2 KB | 3.06 KB | 31% |
-| 48-floor runs | 14 | 0.9 MB | 61.2 KB | 74.0 KB | 1.27 KB | 37% |
-| Solo, no mods | 37 | 1.5 MB | 35.6 KB | 74.0 KB | 1.72 KB | 35% |
-| Co-op (one seat) | 22 | 0.7 MB | 30.7 KB | 36.6 KB | 3.41 KB | 15% |
-| Modded | 10 | 0.4 MB | 34.8 KB | 158.2 KB | 4.67 KB | 5% |
+| All re-recorded | 69 | 2.6 MB | 32.5 KB | 158.1 KB | 3.06 KB | 31% |
+| 48-floor runs | 14 | 0.8 MB | 60.6 KB | 73.5 KB | 1.26 KB | 37% |
+| Solo, no mods | 37 | 1.5 MB | 35.4 KB | 73.5 KB | 1.71 KB | 35% |
+| Co-op (one seat) | 22 | 0.7 MB | 30.6 KB | 36.7 KB | 3.41 KB | 15% |
+| Modded | 10 | 0.4 MB | 34.8 KB | 158.1 KB | 4.66 KB | 5% |
 
 69 of 69 route-A tapes re-recorded.
 <!-- /generated: NEW_SIZE_TABLE -->
@@ -124,6 +124,23 @@ Fed from (Playback 0.10.0, `--cairn-feed=raw`, 2026-12-12): these eleven and six
 2Q8ER2S6B9XM, 9LJM56441HVB ×3, J342LPTVTCR2) replay clean from the start with the out-of-combat inputs fed from their
 RawInputs, as they do meaning-level; no measure changes (the replay coverage below is the meaning-level replay). The
 comparison and the recommendation to remove the layer: `RAW-FEED.md`, design 6.
+
+### Raw inputs taken out (Recorder 1.7.0, 2026-12-12): **slightly better**
+
+The user's decision (design 6, `RAW-FEED.md`): no RawInput records any more (kind 18, key 40 and capability 6 are free,
+registry 7); a RewardClaim carries its reward set's ID and position instead (keys 10 and 11, format spec 5.7), and the
+local player's card claim comes before its pick. All 69 route-A tapes re-recorded with Recorder 1.7.0
+(`rerecord-route-a.ps1 -Out tapes\rra17 -Prefix cn-rmraw -ReplayPrefix rmraw -Parallel 3`, envs `cn-rmraw-p1`–`p3`;
+no tape holds a kind 18), against the Recorder 1.6.0 re-records (`tapes\rra16`) that the table above showed before:
+69 tapes 2,776,794 → 2,767,076 bytes (−0.35%; per tape median −0.28%, from −1.74% to +0.41%), the 48-floor runs
+−0.12% to −0.74% but one (+0.41%, ERFLJ51GL2PP; two re-records differ by about 0.1 KB on their own). The two new claim
+keys give back part of the raw inputs' cost: 0QMW9DE588F4 is 66,561 B at 1.4.0, 67,304 B at 1.6.0 and 66,920 B at 1.7.0.
+The new Playback (0.11.0) replays all 69 clean from the start and from floors 19, 30 and 46, every claim that has its
+set and position clicking that exact reward (a card claim and its pick count as one decision, so the step counts are
+the old ones). D206P7HKQDH4 (co-op, Downfall) was re-recorded with the old Playback 0.9.120
+(`-OldMods` sts2-envs `mod-builds\cn-last6-p0.9.120-v0.114.0`), as in `rra16`: with the script's default 0.9.115 the
+Recorder sees neither of the mod's two `PrismaticConfigMessage`s at the run's start (Recorder 1.6.0 too), and the seat
+replays clean over 33 of the old tape's 35 steps.
 
 ### Old tapes over the whole inventory
 

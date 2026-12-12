@@ -342,6 +342,9 @@ static class SelfTest
         Check(RoleOf(1) == StepRole.Input && RoleOf(2) == StepRole.Choice, "card claim before its pick: the claim opens the reward, the pick answers");
         Check(RoleOf(4) == StepRole.Expected && RoleOf(5) == StepRole.Expected, "card claim after its pick, or with no pick after it: expected");
         Check(script.PickClaims.Count == 1 && script.PickClaims[2] == 1 && script.StartingAfter(0).PickClaims.Count == 1, "the pick's claim is known, after a seek too");
+        int NumberOf(int i) => script.Steps.First(s => s.Record.Index == i).Number;
+        Check(NumberOf(1) == NumberOf(2) && NumberOf(3) == NumberOf(2) + 1 && script.DecisionCount == 2 && script.StartingAfter(2).DecisionsBefore == 1,
+            "a card claim and its pick are one decision (as many as before Recorder 1.7.0)");
         var claim = (RewardClaimRecord)records[1];
         Check(claim.SetId == 3 && claim.Position == 1 && ((RewardClaimRecord)records[4]).SetId == null, "RewardClaim keys 10 and 11");
     }

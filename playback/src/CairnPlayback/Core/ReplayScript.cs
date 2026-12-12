@@ -63,7 +63,7 @@ public sealed class ReplayScript
     {
         Records = records;
         Steps = steps;
-        DecisionCount = steps.Count(s => s.IsDecision);
+        DecisionCount = steps.Where(s => s.IsDecision).Select(s => s.Number).Distinct().Count();
         PlayerIds = playerIds ?? Array.Empty<ulong>();
         RecordingPlayerId = recording;
     }
@@ -140,7 +140,9 @@ public sealed class ReplayScript
         int decision = 0;
         foreach (int i in order)
         {
-            int number = roles[i] is StepRole.Input or StepRole.Choice ? ++decision : decision;
+            // A card claim written before its pick is one decision with that pick (as Back takes them): the pick keeps the
+            // claim's number, so a tape counts as many decisions as before Recorder 1.7.0.
+            int number = roles[i] is StepRole.Input or StepRole.Choice && !pickClaims.ContainsKey(i) ? ++decision : decision;
             steps.Add(new ReplayStep(number, records[i], roles[i]));
         }
         return new ReplayScript(records, steps, coop ? playerIds : null, local) { PickClaims = pickClaims };
@@ -185,7 +187,7 @@ public sealed class ReplayScript
             PickClaims = PickClaims,
             DecisionCount = DecisionCount,
             StartRecord = record,
-            DecisionsBefore = Steps.Count(s => s.IsDecision && s.Record.Index <= record),
+            DecisionsBefore = Steps.Where(s => s.IsDecision && s.Record.Index <= record).Select(s => s.Number).Distinct().Count(),
             LoadSkipsActEntry = actEntry,
             StartsAtFightEnd = fightEnd,
         };

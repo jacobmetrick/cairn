@@ -102,8 +102,9 @@ recorded were to be kept too; the decision below re-recorded them instead, so ki
 
 The user agreed: the raw layer is taken out (Cairn Recorder 1.7.0, Playback 0.11.0, cairn-tool without `raw`), and its
 numbers (kind 18, key 40, capability 6, the raw forms) are freed for reuse, not reserved: registry section 7 says what
-they were and when they were freed. To make that safe every kept new-world tape that carried RawInputs was re-recorded
-without them (route-A, and the 17 seat tapes of this comparison). The `--cairn-feed=raw` code (`RawFeedPlan`,
+they were and when they were freed. To make that safe no released Recorder wrote RawInputs, and the test tapes that
+carried them were re-recorded without them (all 69 route-A tapes in `tapes\rra17`, which covers the runs of the 17
+seat tapes of this comparison, and the v0.115 test tapes in `tapes\v115-r17`). The `--cairn-feed=raw` code (`RawFeedPlan`,
 `RawFeed`) is gone; this note keeps the comparison.
 
 The one gain moved into the meaning layer (format spec 5.7): a RewardClaim carries the reward set's ID and the reward's

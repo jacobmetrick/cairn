@@ -135,8 +135,7 @@ an input (`MarkCardClaimsBeforeTheirPicks`, `PickClaims`): `UiDriver.ClaimReward
 and position on the rewards screen (the screen's `_rewardsSet`; else by type and model, as for every older claim)
 and waits for the card screen, which the pick then answers. So those picks need no look-ahead (`started early
 because choice`); a card reward opened and closed without a pick, and every tape before 1.7.0, still use the look-ahead
-and `CardRewardPlan` (which counts such a claim after its pick). For Back the claim and its pick are one decision, made
-at the claim. The raw feed of 0.10.0 (`--cairn-feed=raw`, RawInputs fed through the game's local methods) was taken
+and `CardRewardPlan` (which counts such a claim after its pick). The claim and its pick are one decision (one number in the count, so a tape has as many as before 1.7.0; for Back, made at the claim). The raw feed of 0.10.0 (`--cairn-feed=raw`, RawInputs fed through the game's local methods) was taken
 out with the raw layer: design 6, `docs/RAW-FEED.md`.
 
 Not handled yet, each refused or noted rather than guessed: the mod build check (`ModBuildCheck`), in-progress tails (replayed to their last record), key 7 (mod state per checkpoint: a seek loads the save, which holds it), fight-end checkpoints as seek targets (a seek lands on room entries, point 1, or a recording

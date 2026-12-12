@@ -322,8 +322,9 @@ gain (a reward's set ID and index, driving a card reward without look-ahead) int
 
 **Taken out (2026-12-12, the user's decision; Cairn Recorder 1.7.0, Playback 0.11.0).** The raw layer is gone: no
 RawInput record, no capability 6, no `--cairn-feed=raw`, no `cairn-tool raw`. Kind 18, key 40, capability 6 and the raw
-forms are **free** for reuse (registry section 7), not reserved: every kept new-world tape that had RawInputs was
-re-recorded without them the same day (route-A and the 17 raw-feed seat tapes). An Action's and a Choice's bytes stay,
+forms are **free** for reuse (registry section 7), not reserved: no released Recorder wrote them, and the test tapes
+that had RawInputs were re-recorded without them the same day (all 69 route-A tapes, `tapes\rra17`, which covers the
+17 raw-feed seat tapes' runs, and the v0.115 test tapes). An Action's and a Choice's bytes stay,
 as they always were the meaning-level records' own; the Recorder's optional round-trip check of them is now
 `check_round_trip`. Its one gain moved into the meaning layer (format spec 5.7): a RewardClaim carries the reward set's ID
 and the reward's position in it when it was selected (keys 10 and 11), and the local player's card reward completed by
