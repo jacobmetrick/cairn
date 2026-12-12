@@ -1,7 +1,7 @@
 # recorder/: Cairn Recorder (the `.cairn` world)
 
 The new Cairn Recorder (design `../docs/design/next-format.md` 11.3 step 2): mod ID `CairnRecorder`, name "Cairn
-Recorder", as the old one (design section 0). Game v0.114.0. It writes `.cairn` tapes (`../format/spec.md`) through
+Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one build per game: `build.ps1 -GamePath`). It writes `.cairn` tapes (`../format/spec.md`) through
 `../src/Cairn.Tape/`, compiled in as source; never copy the reader or writer here.
 
 ## Layout
@@ -17,8 +17,13 @@ Recorder", as the old one (design section 0). Game v0.114.0. It writes `.cairn` 
 ## Where things go
 
 - **Storage** (design 3.3, rule R5): `user://{platform}/{userId}/mod_data/CairnRecorder/` (the folder v0.115's
-  `ModStorage.For` uses), through plain files on v0.114.0: `tapes/<seed>_<character>_<mode>_<start time>.cairn` plus
-  its `.tail` sidecar, and `config.json`. The account folder's name is the Steam ID: never log or print the full path.
+  `ModStorage` keys by mod), through plain files on both builds: `tapes/<seed>_<character>_<mode>_<start time>.cairn`
+  plus its `.tail` sidecar, and `config.json`. The account folder's name is the Steam ID: never log or print the full
+  path. On v0.115 the game's own `ModStorage.For("CairnRecorder")` would keep data in `mod_data/cairnrecorder/data/`
+  (lower case, a `data` subfolder; it also empties its `scratch/` and dot-named temp files at start), and it has no
+  appending stream, only whole-file writes and `AppendBytes`. Not switched (2026-12-12): plain files work on v0.115
+  and stay in the mod's own folder (rule R5), and moving would move players' tapes and the envs' paths
+  (sts2-envs `sts2env.ps1`, `Set-RecorderConfig`). Revisit for Linux, where the folder's case differs.
 - **Config** (`config.json`): `enabled`, `record_checksums`, `dump_combat_states` (cap 8), `record_unsaved_runs`
   (off by default; replays are unsaved runs, so a dual-run env turns it on), `repack`, `mod_state`,
   `mod_state_exclude`, `mod_state_changes`, `config_scan`, `check_raw_inputs` (unset: follows `record_unsaved_runs`).
@@ -67,17 +72,20 @@ Recorder", as the old one (design section 0). Game v0.114.0. It writes `.cairn` 
 ## Not ported yet (later steps of design 11.3)
 
 Decision timing (E12), attention and offers (E17), branched tapes from a Playback hand-off
-(E11), the run-end patch drift Fault, a v0.115 `ModStorage` backend. The old recorder's built-in mod declarations
+(E11), the run-end patch drift Fault, a v0.115 `ModStorage` backend ("Storage" above says why not yet). The old recorder's built-in mod declarations
 (`ModDeclarations.json`) are not ported on purpose: product code never names a mod. Capability 4 is promised at the
 header; a session that later cannot read counters leaves Checkpoint key 5 out (the header cannot be changed then).
 
 ## Build and T0
 
-- `powershell -ExecutionPolicy Bypass -File recorder\t0.ps1` (about 15 s): builds the mod against
-  `sts2-envs\builds\v0.114.0` (warnings are errors) and runs the unit tests (records, the tape sink with crash and
-  resume, rollback, gap and closed-tape plans, the save hash, the CBOR bridge).
+- `powershell -ExecutionPolicy Bypass -File recorder\t0.ps1` (about 20 s): builds the mod against
+  `sts2-envs\builds\v0.114.0` (warnings are errors), runs the unit tests (records, the tape sink with crash and
+  resume, rollback, gap and closed-tape plans, the save hash, the CBOR bridge), then `build.ps1` against every later
+  game build in `sts2-envs\builds` (v0.115.0).
 - `recorder\build.ps1 [-GamePath <game copy>] [-OutDir <dir>]` packages it (and writes `<dir>\CairnRecorder`, the
-  contract of sts2-envs `tools\Build-CairnMods.ps1`). It never installs into the real game.
+  contract of sts2-envs `tools\Build-CairnMods.ps1`), with the manifest's `min_game_version` set to the game copy's
+  (from its folder name, `vX.Y.Z`) and each build's output apart (`bin\vMMMM`, `obj\vMMMM`). It never installs into
+  the real game.
 
 ## Game checks (in sts2-envs, each in its own env, headless and muted)
 
@@ -99,3 +107,11 @@ Resume, rollback, gap and a new mid-run tape were played by hand on 2026-12-11 (
 `PLAYED-RUNS.md` row 27; a headless run cannot save and quit). To repeat them: a **rollback** is the run's older
 `current_run.save` put back while the game is closed; a **new mid-run tape** is the run's tape moved out of
 `mod_data\CairnRecorder\tapes` before a Continue; a **gap** is that tape put back after a stretch played without it.
+
+**v0.115.0** (2026-12-12, Recorder 1.5.0 and Playback 0.8.1 built for it): there are no v0.115 recordings to
+re-record yet, so a `cairn` env with `record_unsaved_runs` (`cn-small-v115rec`, `cn-small-v115rec2`) replayed small
+v0.114 route-A tapes (5GA6, 188, N01X, 9G3V) on v0.115: the replays part from their tapes at Neow (the game changed),
+but the Recorder records what v0.115 played, with no fault and every raw input read back (46 checked, 0 failed). Those
+three tapes (9, 14 and 18 decisions: Neow, a map move, fights, reward claims; one closed by a defeat, two in progress)
+replay clean in a lean v0.115 env (`cn-small-v115play`), where the Recorder with its defaults records nothing: a
+replay is an unsaved run ("This run does not save ... not recorded"), its folder holds only `config.json`.

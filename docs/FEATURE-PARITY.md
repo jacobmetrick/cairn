@@ -60,14 +60,14 @@ are design 11.3.
 | Settings `record_replays` (`_rerecord_` journals), `stale_journal_days`, `write_in_progress_tapes`, `config_version` migration | Replaced | `record_unsaved_runs` records replays. No journals or snapshots are left to configure |
 | Settings `record_attention`, `record_offers`, `min_hover_ms`, `mod_choice_call_site` | No | Go with the E12 and E17 rows above; `mod_choice_call_site` (a debug option for kind 16 key 4) is not ported |
 | Storage `%APPDATA%\SlayTheSpire2\cairn-recorder\`; first launch migrates the old `spgn-recorder` folder | Replaced | Account-scoped `mod_data/CairnRecorder/` (rule R5). Old files are not migrated (new format) |
-| v0.115 `ModStorage` backend | No | `recorder/CLAUDE.md` "Not ported yet" |
+| v0.115 `ModStorage` backend | No | Not needed to record on v0.115 (checked 2026-12-12, Recorder 1.5.0 built for v0.115.0: tapes recorded and replayed clean there). The Recorder's plain files are in its own account folder on both builds; `ModStorage.For` would put them in `mod_data/cairnrecorder/data/` instead (lower case, a `data` subfolder), which means moving players' tapes and the envs' paths. `recorder/CLAUDE.md` "Storage" |
 | Nothing recorded while Cairn Playback replays (`PlaybackStatus.IsReplaying` by reflection) | Replaced | Replays are unsaved runs, which are skipped unless `record_unsaved_runs` is on |
 | Branched tape when a replay is taken over (E11, `TapeBranch`) | No | Waits for take over in Playback (step 5) |
 | Spire Codex journal branch fault | Not planned | Codex and SPGN interop are out of scope (design 0) |
-| Game builds v0.111, v0.113, v0.114 (`GameVersions.props`); unaudited-build flag | Partial | v0.114.0 only, with no unaudited flag (uncertain whether one is planned). Old builds are "Later" (design 13) |
+| Game builds v0.111, v0.113, v0.114 (`GameVersions.props`); unaudited-build flag | Partial | v0.114 and v0.115 (`build.ps1 -GamePath`; v0.115 tapes recorded and replayed clean, 2026-12-12), with no unaudited flag (uncertain whether one is planned). Old builds are "Later" (design 13) |
 | Warning in the log when Spirebird Stats is also loaded | Not planned | Not found in the new code (uncertain whether wanted). The new mods name no other mod |
 | `[Cairn Recorder]` log lines | Yes | `ModEntry.Log` |
-| `build.ps1` with `-GameTarget`, `-Install` | Partial | `build.ps1 -GamePath -OutDir`. It never installs (on purpose) and builds for one game build |
+| `build.ps1` with `-GameTarget`, `-Install` | Partial | `build.ps1 -GamePath -OutDir`: the game copy names the build (manifest `min_game_version`, outputs kept apart per build). It never installs (on purpose); `t0.ps1` builds for every game build from v0.114 on |
 | In-game settings UI, hotkeys, overlay | n/a | Neither recorder had any (not counted) |
 | Raw input capture | n/a | The old recorder had none. New in Recorder 1.5.0: RawInput records (kind 18, key 40), listed under "New in the new world" |
 
@@ -172,7 +172,7 @@ are design 11.3.
 | Live and recorded combat state as JSON at the first differing checksum | `checks/state-RECORD-*.json` (`ReplayController`) |
 | `cairn-tool verify` with exit codes; player-ID masking in every tool's output | `tools/cairn-tool` |
 | Account-scoped storage per Workshop rule R5 | Recorder `RecorderConfig.cs` |
-| Playback builds for v0.115 | `playback/build.ps1` |
+| Playback and Recorder build for v0.115; a v0.115 recording replays clean | `playback/build.ps1`, `recorder/build.ps1`; `recorder/CLAUDE.md` "Game checks" |
 | Dual-run re-recording (old Playback drives, new Recorder records) and the migration measures | `tools/migration-measures`, `docs/MIGRATION-MEASURES.md` |
 | Raw input layer, capture side: the game's own bytes of every input (Action and Choice records; the local player's out-of-combat messages as RawInput, kind 18), each read back with the game's `PacketReader` in test envs | Recorder 1.5.0 (`RawInputs.cs`), format spec 5.7, `cairn-tool raw`. Playback does not feed from it yet; keep or remove it once it does (design 6) |
 | Planned: tape join (design 3.4) | Not built |
@@ -188,7 +188,7 @@ is started yet.
 | Playback UI redo and a seek UI | The old Workshop release waited on these. The new Playback has no UI yet: the overlay, step 5 |
 | Room-level rewind | Done headless: Back (Playback 0.8.0, design 11.4) crosses rooms by checkpoint loads; MIGRATION-MEASURES has its times. Waits on the overlay for a button |
 | Seek on Linux | The new seek loads a checkpoint, so it should carry over; not checked. macOS stays parked |
-| A replay never creates a new recording | Confirm the new Recorder skips replays as the old one did; other mods (journals, outbox tapes) still write their own during a replay |
+| A replay never creates a new recording | Confirmed 2026-12-12 (v0.115.0, lean env `cn-small-v115play`): the new Playback's replay is an unsaved run, so the Recorder with its defaults logs "This run does not save ... not recorded" and its folder keeps only `config.json`. Only `record_unsaved_runs` (test envs) records replays. Other mods (journals, outbox tapes) still write their own during a replay |
 | Full combat-state dumps on request, without editing config | Per run, per env or from Playback; today an env's repro flag is edited by hand |
 | A save setting after Take over | Once Playback has Take over; how a saving taken-over run fits its branched tape (Session records, branched tapes) |
 | Shared replay mode | Players watch together, each a real co-op client on a seat; only the host has controls. Builds on co-op Playback |
