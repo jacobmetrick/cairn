@@ -2,7 +2,7 @@
 
 Design section 6 asks, once Playback feeds from the raw input layer, whether recreating a run through the input stream
 turned out simpler than the meaning-level driving; if not, the raw layer (RawInput, kind 18, capability 6) goes again.
-Playback 0.9.0 feeds from it as an option, `--cairn-feed=raw` (`playback/CLAUDE.md`, "Raw feed"). This note is the
+Playback 0.10.0 feeds from it as an option, `--cairn-feed=raw` (`playback/CLAUDE.md`, "Raw feed"). This note is the
 comparison; the recommendation is at the end, and the decision is the user's.
 
 ## What raw feeding is, on these tapes

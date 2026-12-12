@@ -1,0 +1,242 @@
+using System.Globalization;
+using Godot;
+using MegaCrit.Sts2.Core.Helpers;
+using MegaCrit.Sts2.Core.Nodes.Screens.MainMenu;
+
+namespace CairnPlayback;
+
+/// <summary>
+/// Headless check of the tape browser and the overlay: <c>--cairn-ui=SCRIPT</c> drives them through the same code the
+/// player's input reaches (a button's own <c>pressed</c> signal, or an input action pushed into the viewport for the
+/// focused control: <c>ui_left</c>/<c>ui_right</c>/<c>ui_up</c>/<c>ui_down</c> to move, <c>ui_select</c> to press), and
+/// writes after each action what the panels show (<see cref="TapeBrowser.Describe"/>, <see cref="ReplayOverlay.Describe"/>)
+/// to <c>cairn-playback/checks/ui-TIME.txt</c>; then the game quits. SCRIPT is comma-separated:
+/// <list type="bullet">
+/// <item><c>import:PATH</c> (Import with a file the dialog would give), <c>open</c> (the menu button), <c>pick:TEXT</c>
+/// (select the first row whose file name contains TEXT), <c>start:FLOOR</c> (select that floor's glyph in the browser's
+/// strip), <c>replay</c> (the Replay button);</item>
+/// <item><c>step</c>, <c>play:SECONDS</c>, <c>back</c>, <c>skip</c>, <c>details</c>, <c>floor:FLOOR</c> (the overlay's glyph),
+/// <c>speed:X</c> (decisions a second, the slider), <c>quit</c>: each presses the control and waits for the replay to wait
+/// again (paused at a decision, stuck or at the end; 120 s at most);</item>
+/// <item><c>nav:ACTION</c> (an input action pushed for the focused control, pressed then released), <c>press</c>
+/// (<c>nav:ui_select</c> and the wait), <c>focus:NAME</c> (focus the control of that name in the open panel),
+/// <c>expect:TEXT</c> (the panels' text must contain TEXT; <c>+</c> stands for a space, which would end the launch
+/// argument), <c>stuck</c> (Step, and the next decision waits as a stuck step would, for Skip), <c>wait:SECONDS</c>.</item>
+/// </list>
+/// The result line: <c>UI check: clean</c> or <c>UI check: N failure(s)</c>. Each action's state is also logged.
+/// </summary>
+internal static class UiCheck
+{
+    public const string Argument = "--cairn-ui";
+    private static bool _started;
+    private static string? _output;
+    private static int _failures;
+
+    public static bool Requested => Script is { Length: > 0 };
+
+    private static string? Script =>
+        OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs())
+            .FirstOrDefault(a => a.StartsWith(Argument + "=", StringComparison.Ordinal))?[(Argument.Length + 1)..].Trim('"');
+
+    public static void OnMainMenu(NMainMenu menu)
+    {
+        if (_started || Script is not { Length: > 0 } script) return;
+        _started = true;
+        FocusKeeper.ForceFocus = true;
+        _output = Path.Combine(WorkDir.Sub("checks"), $"ui-{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}.txt");
+        Callable.From(() => { TaskHelper.RunSafely(RunAsync(menu, script)); }).CallDeferred();
+    }
+
+    private static async Task RunAsync(NMainMenu menu, string script)
+    {
+        Write($"Cairn Playback {ModEntry.BuildLabel} UI check: {script}");
+        await MenuSettle.WaitOnceAsync();
+        foreach (string raw in script.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int colon = raw.IndexOf(':');
+            string verb = colon < 0 ? raw : raw[..colon], arg = colon < 0 ? "" : raw[(colon + 1)..];
+            string? error = null;
+            try { error = await DoAsync(menu, verb, arg); }
+            catch (Exception ex) { error = $"{ex.GetType().Name}: {ex.Message}"; ModEntry.LogError(ex.ToString()); }
+            await Frames(2);
+            if (error != null) { _failures++; Write($"FAIL {raw}: {error}"); }
+            Write($"{raw} -> {State()}");
+        }
+        Write(_failures == 0 ? "UI check: clean" : $"UI check: {_failures} failure(s)");
+        ((SceneTree)Engine.GetMainLoop()).Quit();
+    }
+
+    private static string State()
+    {
+        ReplayOverlay.Refresh();
+        var s = ReplaySession.Current;
+        string session = s == null ? "no replay" : $"replay floor {s.Floor}, decision {s.Controller?.CurrentDecision}/{s.Controller?.Script.DecisionCount}, "
+            + (s.Controller?.AtEnd == true ? "at the end" : s.Controller?.Stuck != null ? "stuck" : s.Controller?.PausedAt != null ? "waiting" : "running")
+            + $", {(s.Playing ? "playing" : "paused")}, divergences {s.Controller?.Divergences.Count ?? 0}";
+        return $"{TapeBrowser.Describe()} | {ReplayOverlay.Describe()} | {session}";
+    }
+
+    /// <summary>One action; returns why it failed, or null.</summary>
+    private static async Task<string?> DoAsync(NMainMenu menu, string verb, string arg)
+    {
+        switch (verb)
+        {
+            case "import":
+                TapeBrowser.Import(arg);
+                return null;
+            case "open":
+                if (TapeBrowser.MenuButton is not { } mb) return "no Replay tape button on the main menu";
+                Press(mb);
+                return TapeBrowser.IsOpen ? null : "the browser did not open";
+            case "pick":
+            {
+                int i = TapeBrowser.Rows.ToList().FindIndex(r => r.FileName.Contains(arg, StringComparison.OrdinalIgnoreCase));
+                if (i < 0) return $"no tape matching '{arg}'";
+                var list = Find<ItemList>("CairnTapeList")!;
+                list.Select(i);
+                list.EmitSignal(ItemList.SignalName.ItemSelected, i);
+                await Frames(2);
+                return null;
+            }
+            case "start":
+            {
+                if (TapeBrowser.Strip?.Buttons.FirstOrDefault(b => b.Name == $"CairnFloor{arg}") is not { } g) return $"no floor {arg} in the browser's strip";
+                Press(g);
+                return TapeBrowser.StartFloor?.ToString(CultureInfo.InvariantCulture) == arg ? null : $"start floor is {TapeBrowser.StartFloor}";
+            }
+            case "replay":
+                Press(Find<Button>("Replay", byText: true));
+                return await SettledAsync();
+            case "step": return await PressAndSettle("CairnStep");
+            case "back": return await PressAndSettle("CairnBack");
+            case "skip": return await PressAndSettle("CairnSkip");
+            case "details": Press(Find<Button>("CairnDetails")); return null;
+            case "quit":
+                Press(Find<Button>("CairnQuit"));
+                await WaitAsync(() => ReplaySession.Current == null && TapeBrowser.MenuButton != null, 60);
+                return ReplaySession.Current == null ? null : "the replay did not end";
+            case "play":
+            {
+                double seconds = double.Parse(arg, CultureInfo.InvariantCulture);
+                Press(Find<Button>("CairnPlay"));
+                await WaitAsync(() => false, seconds);
+                Press(Find<Button>("CairnPlay"));
+                return await SettledAsync();
+            }
+            case "speed":
+            {
+                if (Find<HSlider>("CairnSpeed") is not { } slider) return "no speed slider";
+                slider.Value = Core.SpeedScale.ToSlider(double.Parse(arg, CultureInfo.InvariantCulture));
+                return null;
+            }
+            case "floor":
+            {
+                if (ReplayOverlay.Strip?.Buttons.FirstOrDefault(b => b.Name == $"CairnFloor{arg}") is not { } g) return $"no floor {arg} in the overlay's strip";
+                Press(g);
+                await Frames(3);
+                return await SettledAsync();
+            }
+            case "nav":
+                await PushAsync(arg);
+                return null;
+            case "press":
+                await PushAsync("ui_select");
+                await Frames(2);
+                return ReplaySession.Current != null ? await SettledAsync() : null;
+            case "focus":
+            {
+                if (Find<Control>(arg) is not { } c) return $"no control {arg}";
+                c.GrabFocus();
+                return null;
+            }
+            case "expect":
+                arg = arg.Replace('+', ' ');
+                return State().Contains(arg, StringComparison.Ordinal) ? null : $"expected '{arg}'";
+            case "stuck":
+            {
+                if (ReplaySession.Current is not { } rs) return "no replay";
+                rs.TestStuck = true;
+                Press(Find<Button>("CairnStep"));
+                await WaitAsync(() => rs.CanSkip, 60);
+                return rs.CanSkip ? null : "the replay did not stop as stuck";
+            }
+            case "wait":
+                await WaitAsync(() => false, double.Parse(arg, CultureInfo.InvariantCulture));
+                return null;
+            default:
+                return $"unknown action '{verb}'";
+        }
+    }
+
+    private static async Task<string?> PressAndSettle(string name)
+    {
+        if (Find<Button>(name) is not { } b) return $"no button {name}";
+        if (b.Disabled || !b.Visible) return $"{name} is {(b.Disabled ? "disabled" : "hidden")}";
+        Press(b);
+        await Frames(3);
+        return await SettledAsync();
+    }
+
+    /// <summary>The replay waits for the player again (at a decision, stuck or at the tape's end), nothing under way.</summary>
+    private static async Task<string?> SettledAsync()
+    {
+        bool ok = await WaitAsync(() => ReplaySession.Current is { } s && s.Busy == null && StepBack.Target == null
+            && (s.Controller is { } c && (c.PausedAt != null || c.AtEnd) || s.Controller == null && s.Notice != null), 120);
+        return ok ? null : "the replay did not wait again within 120 s";
+    }
+
+    /// <summary>A button pressed as the mouse or a shortcut would: its own <c>pressed</c> signal.</summary>
+    private static void Press(BaseButton? b)
+    {
+        if (b == null) throw new InvalidOperationException("no such button");
+        b.EmitSignal(BaseButton.SignalName.Pressed);
+    }
+
+    /// <summary>An input action pushed into the viewport (pressed, a frame, released), as the game's controller and
+    /// keyboard handling hands it on: the focused control gets it, or the viewport moves the focus.</summary>
+    private static async Task PushAsync(string action)
+    {
+        var vp = ((SceneTree)Engine.GetMainLoop()).Root;
+        vp.PushInput(new InputEventAction { Action = action, Pressed = true });
+        await Frames(1);
+        vp.PushInput(new InputEventAction { Action = action, Pressed = false });
+        await Frames(2);
+    }
+
+    private static T? Find<T>(string name, bool byText = false) where T : Control
+    {
+        var root = ((SceneTree)Engine.GetMainLoop()).Root;
+        return All(root).OfType<T>().FirstOrDefault(c => c.IsVisibleInTree() && (byText ? c is Button b && b.Text == name : c.Name == name));
+    }
+
+    private static IEnumerable<Node> All(Node n)
+    {
+        yield return n;
+        foreach (var child in n.GetChildren()) foreach (var d in All(child)) yield return d;
+    }
+
+    private static async Task<bool> WaitAsync(Func<bool> done, double seconds)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (sw.Elapsed.TotalSeconds < seconds)
+        {
+            if (done()) return true;
+            await Frames(1);
+        }
+        return done();
+    }
+
+    private static async Task Frames(int n)
+    {
+        var tree = (SceneTree)Engine.GetMainLoop();
+        for (int i = 0; i < n; i++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+    }
+
+    private static void Write(string line)
+    {
+        ModEntry.Log("ui check: " + line);
+        if (_output == null) return;
+        try { File.AppendAllText(_output, line + System.Environment.NewLine); }
+        catch (IOException) { }
+    }
+}

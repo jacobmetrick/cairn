@@ -299,7 +299,7 @@ form: mod screens (ModChoice), Crystal Sphere cell clicks, console commands run 
 (decoding RawInputs, Actions and Choices with the game's own `Deserialize` and calling the local methods) turned out
 simpler than Playback's meaning-level driving. If it did not, remove the raw layer again (kind 18 and capability 6).
 
-**Fed and compared (2026-12-12, Playback 0.9.0 `--cairn-feed=raw`; `docs/RAW-FEED.md`).** Raw feeding works: 17 of 17
+**Fed and compared (2026-12-12, Playback 0.10.0 `--cairn-feed=raw`; `docs/RAW-FEED.md`).** Raw feeding works: 17 of 17
 seat tapes with RawInputs replay clean from the start fed from them (833 inputs; only The Architect's option, whose
 message is never sent, stays with its Aux), as they do meaning-level. What it showed:
 
@@ -617,6 +617,6 @@ Later (wanted, not a first priority):
 - **The new mods on the old builds (v0.111.0, v0.113.1)**, as the old mods did with `GameVersions.props`. It would
   bring the 89 route-C scenarios and nearly all of the Spirebird corpus into the new world's gate.
 
-Open, for the user: whether to keep the raw input layer. Playback feeds from it now (0.9.0, `--cairn-feed=raw`), clean
+Open, for the user: whether to keep the raw input layer. Playback feeds from it now (0.10.0, `--cairn-feed=raw`), clean
 on the 17 seat tapes that have it, and the comparison (section 6, `docs/RAW-FEED.md`) recommends removing it: it can
 only sit beside the meaning-level path, never replace it, and needed workarounds of its own.

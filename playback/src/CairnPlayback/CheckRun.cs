@@ -73,6 +73,8 @@ internal static class CheckRun
     public static void OnMainMenu()
     {
         PlaybackStatus.Driving = false;
+        // The UI check drives the browser and the overlay itself; the tapes given to the check are only its tapes folder.
+        if (UiCheck.Requested) return;
         if (_done) return;
         if (_queue == null)
         {
@@ -225,7 +227,7 @@ internal static class CheckRun
     }
 
     /// <summary>The replay of the records after the checkpoint a seek loads.</summary>
-    private static Func<PlaybackTape, Checkpoint, ReplayController> MakeReplay(string copy) => (tape, cp) =>
+    internal static Func<PlaybackTape, Checkpoint, ReplayController> MakeReplay(string copy, ReplaySession? session = null) => (tape, cp) =>
     {
         var records = tape.Tape.Records.Where(x => !x.Superseded).Select(Core.TapeRecord.From).ToList();
         // Co-op: the players in slot order are the checkpoint save's; the replay plays as the tape's own seat.
@@ -234,6 +236,7 @@ internal static class CheckRun
         return new ReplayController(copy, tape, script.StartingAfter((int)cp.Record))
         {
             LeftoversFromCheckpoint = cp.Leftovers.Count > 0,
+            Session = session,
         };
     };
 

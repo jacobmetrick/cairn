@@ -20,6 +20,8 @@ try
         >= 2 when args[0] == "script" => Script(args[1], args.Length >= 3 ? int.Parse(args[2]) : null, false),
         >= 2 when args[0] == "script-raw" => Script(args[1], args.Length >= 3 ? int.Parse(args[2]) : null, true),
         >= 4 when args[0] == "records" => Records(args[1], long.Parse(args[2]), long.Parse(args[3])),
+        >= 2 when args[0] == "strip" => Strip(args[1]),
+        >= 2 when args[0] == "shelf" => Shelf(args[1]),
         _ => Usage(),
     };
 }
@@ -101,5 +103,22 @@ static int Script(string path, int? from, bool raw)
         Console.WriteLine($"raw feed: {plan.Fed} input(s) from raw inputs, {plan.Fallbacks} room part(s) by the meaning-level records");
         foreach (var note in plan.Notes) Console.WriteLine("  " + note);
     }
+    return 0;
+}
+
+static int Strip(string path)
+{
+    var t = PlaybackTape.Open(path);
+    var glyphs = RoomStrip.Of(t);
+    foreach (var g in glyphs) Console.WriteLine($"act {g.Act}  {g.Describe()}" + (g.Checkpoint is long c ? $"  #{c}" : ""));
+    Console.WriteLine($"{glyphs.Count} floor(s), {glyphs.Count(g => g.Seekable)} with a room checkpoint; tape floors {string.Join(",", t.Floors)}");
+    return 0;
+}
+
+static int Shelf(string dir)
+{
+    var rows = TapeShelf.List(new ITapeSource[] { new FolderTapeSource(dir, Path.GetFileName(dir), own: true) });
+    foreach (var r in rows) Console.WriteLine(r.Line);
+    Console.WriteLine($"{rows.Count} tape(s)");
     return 0;
 }

@@ -5,10 +5,11 @@ The new Playback (design `../docs/design/next-format.md` 11.1 and 11.3 step 3). 
 checkpoint save, and replay the meaning-level records after it with checks (state checksums, boundary state), co-op
 seats included (0.4.0), console commands too (0.5.0), resumes too (0.6.0), mod state and mod-screen picks too
 (0.7.0), and Back (0.8.0, design 11.4); Recorder 1.5.0's RawInput records (kind 18) are information, passed over like
-the counter records where a Blitz purchase moves before its effects or a resume's echoes are found (0.8.1), and fed
-from as an option, `--cairn-feed=raw` (0.9.0, below; whether to keep the raw layer is the user's call, design 6).**
-Next: the mod build check, the overlay and tape
-browser (design 11.3 steps 4–5). There is no menu entry yet: the unattended check is the only way in.
+the counter records where a Blitz purchase moves before its effects or a resume's echoes are found (0.8.1); the
+tape browser, the overlay and the floor strip, so a person replays from the game's main menu (0.9.0, design 11.3
+step 5, "The UI" below).** Raw inputs are fed from as an option, `--cairn-feed=raw`
+(0.10.0, below; whether to keep the raw layer is the user's call, design 6). Next: the mod
+build check, the guard against the player's own moves during a replay (old `ReplayInputGuard`), take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -122,11 +123,11 @@ Paths: `fight-copy`, `room-copy-rewards|event|rest|shop`, `event-over-fight`, `f
 `cn-mm-back-coop`) writes `docs/measures/new-back.tsv`, MIGRATION-MEASURES "Back time". By hand:
 `sts2env.ps1 check NAME -PlaybackArgs '--cairn-check-back=191:5'`.
 
-Co-op Back (0.9.0): at a teammate's decision the gate takes a room copy only if the room is idle now and never waits
+Co-op Back (0.10.0): at a teammate's decision the gate takes a room copy only if the room is idle now and never waits
 for the local room (their option is under way until their next messages, the very next steps): it waited 3 s + 5 s per
 teammate message (0HMKWXD21573's `rooms:4` case 82 s, now 17 s, still clean); a Back there loads.
 
-**Raw feed (0.9.0, design 6, `--cairn-feed=raw`).** An option beside the meaning-level driving, for the comparison
+**Raw feed (0.10.0, design 6, `--cairn-feed=raw`).** An option beside the meaning-level driving, for the comparison
 design 6 asks for. `Core/RawFeedPlan.cs` (game-free; `Playback.Check script-raw TAPE` prints it): room by room, the
 local player's RawInputs (kind 18) become the inputs where they pair with the meaning-level records (cairn-tool raw's
 rules: reward messages against taken claims, purchases against ShopBuys and Blitz Auxes, rest messages against kind-10
@@ -197,15 +198,55 @@ per tape and floor, env `cn-mm-seek`), then the tables regenerate. Replay covera
 `cn-mm-replay`: one launch replaying every tape from the start, one replaying each from floors 19, 30 and 46) writes
 `docs/measures/new-replay.tsv`.
 
+**The UI (0.9.0, design 11.3 step 5).** `src/CairnPlayback/Ui/` and `Replay/ReplayControllerUi.cs`; the user's
+choices are in the shared notes' `overlay-proposal.md` (2026-12-12). Plain Godot controls, no script subclasses, every
+control focusable and pressed by the game's confirm (`ui_select`) or `ui_accept` as well as the mouse (`UiKit.Wire`), so
+a controller or the keyboard alone reaches everything; `FocusKeeper` holds a controller's focus in the open panel (the
+game moves it to its own screen's default control). Glyphs are drawn into textures (`UiKit.Texture`), not taken from a
+font.
+- `TapeBrowser`: "Replay tape…" on the main menu (linked below the menu's last button for a controller), a list of
+  `Core/TapeShelf` rows from `PlaybackStorage.Sources()` (`ITapeSource`: imported tapes in the account's
+  `mod_data/CairnPlayback/tapes`, the generic `mod_data/*/tapes` scan, swappable when rule R5 is enforced, and
+  `cairn-playback/tapes/` copies), a floor strip to pick where to start, Replay, Import tape… (an in-game `FileDialog`,
+  never the OS's), Import selected, Copy path (no Open folder: rule R2), Close.
+- `ReplaySession`: one replay from the browser. It seeks, runs the replay with `Session` set, and on its way: a Back by
+  load (`StepBack.ReloadAsync`), a seek to a floor (`StepBack.LoadInPlaceAsync`, the run torn down in place) and a gap
+  start a new replay, as `CheckRun`'s loop does. The replay asks it what to do at each decision (`Next`): wait, go (Step,
+  or Play at `Speed` decisions a second), or Back (`StepBack.UserBackAsync`, the check's own paths). A stuck step waits
+  for Skip (which goes past it) instead of ending the replay, and the tape's end waits for a Back, a seek or Quit. Loads
+  and a Back on its way run fast (`SeekSpeed`, `FastSwitches`); once the replay waits for the player the game runs at
+  the player's settings. A seek asked for while the replay runs happens at its next wait, with the game idle.
+- `ReplayOverlay`: top right; Back, Play/Pause, Step, Skip (only when stuck), Details, Quit; the focused control's
+  name under them; a line for a load, a Back or a stuck step; the divergence line only when there is one; the floor
+  strip (`FloorStrip`: the run's floors with the game's run-history icons, `ImageHelper.GetRoomIconPath`, from the
+  latest room checkpoint's `map_point_history` plus the tape's own boundaries for the floor that save lacks,
+  `Core/RoomStrip`; current floor marked; select one to seek); Details (hidden by default): seed, floor, decision k/N,
+  record, status, the speed slider (0.25–16 a second).
+- `ReplayProgress` (ported): while a session lasts the player's progress is kept and put back, the progress file is
+  not written, and there are no achievements or seen marks. The unattended check has no session and is unchanged.
+
+`--cairn-ui=SCRIPT` (headless, in a `-World cairn` env; `sts2env.ps1 check ENV -PlaybackArgs '--cairn-ui=…'`: the
+check's own tapes are then ignored) drives the browser and the overlay through their buttons' `pressed` signals and
+input actions pushed into the viewport (`nav:ui_left`, `press` = `ui_select`), and writes each action's panel state to
+`checks\ui-TIME.txt`, ending `UI check: clean` or `N failure(s)`. Actions: `import:PATH`, `open`, `pick:TEXT`,
+`start:FLOOR`, `replay`, `step`, `play:SECONDS` (Play, then Pause), `back`, `skip`, `stuck`, `details`, `speed:X`, `floor:FLOOR`,
+`quit`, `nav:ACTION`, `press`, `focus:NAME`, `expect:TEXT` (`+` for a space), `wait:SECONDS` (`Ui/UiCheck.cs`). Run
+2026-12-12 in `cn-ui-1` on 0QMW9DE588F4 and the daily 25_11_2026_1P: browser focus list → strip → Replay, Step, Play,
+Back in a fight (by load) and into the previous room, seeks by the strip both ways, the stuck line and Skip, the tape's
+end and Back from it, Quit; clean. In an env with the Recorder's `record_unsaved_runs` on, the Recorder records these
+replays (as the env asks); a player's Recorder does not.
+
 `Playback.Check script <tape> [record]` prints the replay script (each step's role), `save <tape> <record>` a
 checkpoint's save JSON, `records <tape> FROM TO` the records in CBOR diagnostic notation (saves and dumps by size;
-headers and payloads can hold net IDs: write it to a file in `tapes\`, never into a commit).
+headers and payloads can hold net IDs: write it to a file in `tapes\`, never into a commit). `strip <tape>` prints the
+overlay's floor strip, `shelf <folder>` the browser's rows.
 
 ## T0
 
 `powershell -ExecutionPolicy Bypass -File playback\t0.ps1` (about 10 s): builds `tools\Playback.Check` and runs its
 `selftest` (synthetic tapes written through `Cairn.Tape`: index, floors, room vs fight-end checkpoints, a rollback's
 superseded checkpoint, a tape in progress read with its tail, counters, refused encodings, save facts, check lines,
-a co-op seat's script, Sessions' echoes, a replay from a fight-end checkpoint, a raw-fed script),
+a co-op seat's script, Sessions' echoes, a replay from a fight-end checkpoint, the browser's rows and the floor strip,
+a raw-fed script),
 then `build.ps1` against every sts2-envs game build from v0.114 on (warnings are errors). `Playback.Check info
 <tape>` lists a tape's room checkpoints as a seek sees them.
