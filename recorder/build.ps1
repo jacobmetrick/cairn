@@ -27,7 +27,7 @@ if ($GamePath) {
     $tag = 'v' + $GameVersion.Replace('.', '')
     $bin = Join-Path $PSScriptRoot "src\CairnRecorder\bin\$tag\"
     $obj = Join-Path $PSScriptRoot "src\CairnRecorder\obj\$tag\"
-    $extra += "-p:Sts2Path=$GamePath", "-p:OutputPath=$bin", "-p:IntermediateOutputPath=$obj"
+    $extra += "-p:Sts2Path=$GamePath", "-p:Sts2GameTarget=$GameVersion", "-p:OutputPath=$bin", "-p:IntermediateOutputPath=$obj"
 } else {
     $GameVersion = '0.114'
     $bin = Join-Path $PSScriptRoot 'src\CairnRecorder\bin\Release\net9.0\'

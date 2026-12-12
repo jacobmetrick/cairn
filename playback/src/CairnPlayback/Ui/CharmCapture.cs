@@ -6,7 +6,7 @@ namespace CairnPlayback;
 /// <summary>
 /// What the top bar's charm looks like in a window, for a test (0.13.5, <see cref="PlaybackConfig.DebugCapture"/>): the
 /// charm's place, its parents and neighbours in the log, and a picture of the window in Playback's own
-/// <c>checks</c> folder. Headless the charm sits left of the map, 80 px square, yet in a window it was not seen.
+/// <c>checks</c> folder (its storage). Headless the charm sits left of the map, 80 px square, yet in a window it was not seen.
 /// </summary>
 internal static class CharmCapture
 {
@@ -41,9 +41,9 @@ internal static class CharmCapture
             {
                 var image = charm.GetViewport()?.GetTexture()?.GetImage();
                 if (image == null) return;
-                string file = Path.Combine(WorkDir.Sub("checks"), $"charm-{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}-{_pictures}.png");
-                image.SavePng(file);
-                ModEntry.Log($"charm picture ({why}): {file}");
+                string file = "checks/" + $"charm-{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}-{_pictures}.png";
+                PlaybackStorage.Files.Write(file, image.SavePngToBuffer());
+                ModEntry.Log($"charm picture ({why}): {WorkDir.Where(file)}");
             }
             catch (Exception ex)
             {

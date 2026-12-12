@@ -22,7 +22,6 @@ tests, work on copies in the git-ignored `tapes\` folder.
 | `info TAPE` | Header, sizes by part, record counts and bytes by kind, segments, live checkpoints (with save sizes) and rooms, result, integrity, console summary, SHA-256, reading problems. |
 | `dump TAPE` | One line per record: number (`~` before a superseded one), segment and offset (`s1@233`, or `tail@0`), kind, then fields by the registry's names. |
 | `verify TAPE...` | Every CRC, the Brotli streams, each record's CBOR and the stored index against the records (all `Cairn.Tape`'s checks), what was recovered from the tail, how many bytes were dropped, and each problem by its code (format spec 6.2). |
-| `raw TAPE...` | The raw input layer (format spec 5.7): every RawInput (kind 18) is well formed (sender, form 2, a known message type, bytes), and the local player's RawInputs pair with the meaning-level records of the same inputs. Per room: every RewardClaim taken has a `RewardSelectedMessage`, and the room's extra ones are at most its Choices (a card reward screen closed without a pick); `MerchantEntryPurchasedMessage` against ShopBuys and Blitz `shop_purchase` Auxes; `OptionIndexChosenMessage` in a rest site against RestOptions. In order: each `event_option` Aux is followed by one event message (`OptionIndexChosenMessage` outside a rest site, `VotedForSharedEventOptionMessage`) before the next option, past a room entry too (an option that starts a fight); an option the run ends inside is a note. No Fault from the recorder's round trip (`check_raw_inputs`). Other messages are counted. Exit 1 on any problem. The bytes are the game's: only the recorder, in the game, decodes them. |
 
 `dump` options:
 
@@ -43,7 +42,7 @@ a tag `{"$tag": n, "value": ...}`. `info --json` gives the header, sizes, segmen
 | Code | Meaning |
 |---|---|
 | 0 | OK. For `verify`: no damage (a torn chunk or tail after a crash is a note, not damage). |
-| 1 | `verify`: damaged; records may be missing or wrong. `raw`: a RawInput is malformed, unpaired, or failed the round trip. |
+| 1 | `verify`: damaged; records may be missing or wrong. |
 | 2 | Not a readable tape (wrong magic, unsupported major version, no header, a tail sidecar). |
 | 3 | Wrong usage, or a file that cannot be opened. |
 

@@ -28,7 +28,7 @@ internal static class ModBuilds
                 for (int i = 0; i < 600 && ModManager.State != ModManagerState.Initialized; i++) await Task.Delay(200);
                 foreach (var mod in ModManager.GetLoadedMods().ToList())
                 foreach (string file in FilesOf(mod))
-                    Hash(file);
+                    Hash(mod.path, file);
             }
             catch (Exception ex)
             {
@@ -71,11 +71,11 @@ internal static class ModBuilds
             Source = (int)mod.modSource,
             WorkshopId = mod.modSource == ModSource.SteamWorkshop ? mod.workshopId : null,
             AffectsGameplay = mod.manifest?.affectsGameplay ?? true,
-            DllHash = mod.manifest?.hasDll == true ? Hash(dll) : null,
-            PckHash = mod.manifest?.hasPck == true ? Hash(pck) : null,
+            DllHash = mod.manifest?.hasDll == true ? Hash(mod.path, dll) : null,
+            PckHash = mod.manifest?.hasPck == true ? Hash(mod.path, pck) : null,
             OtherAssemblies = unhashable,
             Patches = patches,
-            OtherDlls = others.Select(Hash).OfType<byte[]>().ToList(),
+            OtherDlls = others.Select(o => Hash(mod.path, o)).OfType<byte[]>().ToList(),
         };
     }
 
@@ -106,9 +106,11 @@ internal static class ModBuilds
         return result.ToList();
     }
 
-    private static byte[]? Hash(string path) => Hashes.GetOrAdd(path, p =>
+    /// <summary>A file the game loaded for the mod, hashed through <see cref="Cairn.Mods.OutsideFiles"/>: the game has no
+    /// call that reads another mod's files (<c>ModStorage.For(id).ReadModFolderBytes</c> would make that mod's storage).</summary>
+    private static byte[]? Hash(string modFolder, string path) => Hashes.GetOrAdd(path, p =>
     {
-        try { return File.Exists(p) ? ModBuildInfo.HashFile(p) : null; }
+        try { return Cairn.Mods.OutsideFiles.Current.HashModFile(modFolder, p); }
         catch (Exception ex)
         {
             ModEntry.LogError($"Could not hash a mod file ({Path.GetFileName(p)}): {ex.Message}");

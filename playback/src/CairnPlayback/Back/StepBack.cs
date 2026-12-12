@@ -159,7 +159,7 @@ internal static class StepBack
     private static ReplayScript Full(ReplayController rc)
     {
         if (_full is { } f && f.Path == rc.TapePath) return f.Script;
-        var s = ReplayScript.Build(rc.Script.Records, rc.Script.IsCoop ? rc.Script.PlayerIds : null, rc.Script.IsCoop ? rc.Script.RecordingPlayerId : null, rc.Script.RawFeed != null);
+        var s = ReplayScript.Build(rc.Script.Records, rc.Script.IsCoop ? rc.Script.PlayerIds : null, rc.Script.IsCoop ? rc.Script.RecordingPlayerId : null);
         _full = (rc.TapePath, s);
         return s;
     }
@@ -172,6 +172,12 @@ internal static class StepBack
         {
             if (steps[k].Record.Index >= here || !steps[k].IsDecision) continue;
             int t = steps[k].Record.Index;
+            // A card pick whose claim comes before it (Recorder 1.9.0 on): the claim opened the reward, and the two are one
+            // decision, made at the claim.
+            // A reward that takes two picks has its claim between them, and the replay starts the claim early for the
+            // first (J342LPTVTCR2 #113, #114, #115): then the decision is that first pick.
+            if (Full(rc).PickClaims.TryGetValue(t, out int opener) && opener < here)
+                return EarlyChoice.TryGetValue((rc.TapePath, opener), out int first) && first < here ? first : opener;
             // An input the replay starts early for the choice or claim before it (a Smith and its card): the two are one
             // decision, made at the choice or claim (0VSKKWZQY9D2 #1327 in the old world).
             if (EarlyChoice.TryGetValue((rc.TapePath, t), out int choice) && choice < here) return choice;
@@ -426,6 +432,9 @@ internal static class StepBack
         Target = null;
         TaskHelperRun(ScreenCover.HideAsync());
         rc.Log.Line($"Back: at record #{target} after {ms:0} ms ({_path}; {_detail}).");
+        // A load's replay to the target is a new replay: its step timings are the fast-forward's.
+        if (_path.StartsWith("load", StringComparison.Ordinal))
+            foreach (string timing in rc.Timings.Lines()) rc.Log.Line("Back: fast-forward " + timing.TrimStart());
         var done = new Done(Path.GetFileNameWithoutExtension(rc.TapePath), _case, _from, target, _path, ms, _detail);
         Backs.Add(done);
         Write(done);
@@ -456,11 +465,11 @@ internal static class StepBack
         {
             if (_file == null)
             {
-                _file = Path.Combine(WorkDir.Sub("checks"), $"back-{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}.tsv");
-                File.AppendAllText(_file, "tape\tcase\tfrom\ttarget\tpath\tms\tdetail" + System.Environment.NewLine);
+                _file = $"checks/back-{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}.tsv";
+                WorkDir.AppendLine(_file, "tape\tcase\tfrom\ttarget\tpath\tms\tdetail");
             }
-            File.AppendAllText(_file, string.Join("\t", d.Tape, d.Case, d.From, d.Target, d.Path,
-                d.Ms.ToString("0.0", CultureInfo.InvariantCulture), d.Detail.Replace('\t', ' ')) + System.Environment.NewLine);
+            WorkDir.AppendLine(_file, string.Join("\t", d.Tape, d.Case, d.From, d.Target, d.Path,
+                d.Ms.ToString("0.0", CultureInfo.InvariantCulture), d.Detail.Replace('\t', ' ')));
         }
         catch (IOException) { }
     }
@@ -469,6 +478,9 @@ internal static class StepBack
 
     /// <summary>A Back's checkpoint is loading: the game's asset preloads are skipped (<see cref="BackLoadNoPreloads"/>).</summary>
     public static bool Loading { get; private set; }
+
+    /// <summary>The last load's teardown of the run in place (<c>RunManager.CleanUp</c>), for its log line.</summary>
+    public static double TeardownMs { get; private set; }
 
     /// <summary>
     /// A Back by load: the run is torn down in place (as the game's own load of a dropped save does: no main menu), the
@@ -500,7 +512,7 @@ internal static class StepBack
     public static async Task<SeekResult> ReloadAsync(string tapeCopy, Reload reload, Func<PlaybackTape, Checkpoint, ReplayController> make)
     {
         var r = await LoadInPlaceAsync(tapeCopy, "#" + reload.Checkpoint, make);
-        r.Replay?.Log.Line($"Back: loaded checkpoint #{reload.Checkpoint} in {r.Seconds * 1000:0} ms (save {r.ReadSaveMs:0} ms, set-up {r.SetUpMs:0} ms, "
+        r.Replay?.Log.Line($"Back: loaded checkpoint #{reload.Checkpoint} in {r.Seconds * 1000:0} ms (teardown before it {TeardownMs:0} ms, open {r.OpenMs:0} ms, script {r.MakeMs:0} ms, decode {r.PrepareMs:0} ms, save {r.ReadSaveMs:0} ms, set-up {r.SetUpMs:0} ms, "
             + $"LoadRun {r.LoadRunMs:0} ms, ready {r.ReadyMs:0} ms); replaying to record #{reload.Target}.");
         _detail += $"; load {r.Seconds * 1000:0} ms (LoadRun {r.LoadRunMs:0} ms)";
         return r;
@@ -512,7 +524,9 @@ internal static class StepBack
     /// </summary>
     public static async Task<SeekResult> LoadInPlaceAsync(string tapeCopy, string target, Func<PlaybackTape, Checkpoint, ReplayController> make)
     {
+        var teardown = Stopwatch.StartNew();
         RunManager.Instance.CleanUp();
+        TeardownMs = teardown.Elapsed.TotalMilliseconds;
         Loading = true;
         try { return await Seek.RunAsync(tapeCopy, target, ModEntry.Log, make); }
         finally { Loading = false; }

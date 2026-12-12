@@ -117,16 +117,15 @@ internal sealed class ChecksumCheck
                 IncludeFields = true, WriteIndented = true, MaxDepth = 128,
                 ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles,
             };
-            string dir = WorkDir.Sub("checks");
-            string stem = Path.Combine(dir, $"state-{record.Index}-{DateTime.Now:HHmmss}");
-            File.WriteAllText(stem + "-live.json", System.Text.Json.JsonSerializer.Serialize(live, opts));
+            string stem = $"checks/state-{record.Index}-{DateTime.Now:HHmmss}";
+            WorkDir.Write(stem + "-live.json", System.Text.Json.JsonSerializer.Serialize(live, opts));
             if (record.Raw.Bytes(5) is not { Length: > 0 } bytes) return;
             var reader = new MegaCrit.Sts2.Core.Multiplayer.Serialization.PacketReader();
             reader.Reset(bytes);
             object recorded = new NetFullCombatState();
             typeof(NetFullCombatState).GetMethod("Deserialize", new[] { reader.GetType() })!.Invoke(recorded, new object[] { reader });
-            File.WriteAllText(stem + "-recorded.json", System.Text.Json.JsonSerializer.Serialize((NetFullCombatState)recorded, opts));
-            _replay.Log.Line($"#{record.Index}: the live and recorded full states are in {stem}-live.json and -recorded.json.");
+            WorkDir.Write(stem + "-recorded.json", System.Text.Json.JsonSerializer.Serialize((NetFullCombatState)recorded, opts));
+            _replay.Log.Line($"#{record.Index}: the live and recorded full states are in {WorkDir.Where(stem)}-live.json and -recorded.json.");
         }
         catch (Exception ex) { _replay.Log.Line($"#{record.Index}: the full states could not be written: {ex.GetType().Name}: {ex.Message}"); }
     }

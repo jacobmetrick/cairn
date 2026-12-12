@@ -46,13 +46,6 @@ public sealed class ModBuildInfo
         if ((a?.Count ?? 0) == 0 || (b?.Count ?? 0) == 0) return (a?.Count ?? 0) == (b?.Count ?? 0);
         return Cbor.Encode(ListToCbor(a!)).AsSpan().SequenceEqual(Cbor.Encode(ListToCbor(b!)));
     }
-
-    /// <summary>First 16 bytes of SHA-256 of a file's contents.</summary>
-    public static byte[] HashFile(string path)
-    {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16);
-        return SHA256.HashData(stream)[..16];
-    }
 }
 
 /// <summary>

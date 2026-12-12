@@ -4,18 +4,25 @@ The new Playback (design `../docs/design/next-format.md` 11.1 and 11.3 step 3). 
 (one env never holds both). **Built so far (design 11.3 step 3): open a tape, its index, seek to any room by loading its
 checkpoint save, and replay the meaning-level records after it with checks (state checksums, boundary state), co-op
 seats included (0.4.0), console commands too (0.5.0), resumes too (0.6.0), mod state and mod-screen picks too
-(0.7.0), and Back (0.8.0, design 11.4); Recorder 1.5.0's RawInput records (kind 18) are information, passed over like
-the counter records where a Blitz purchase moves before its effects or a resume's echoes are found (0.8.1); the
+(0.7.0), and Back (0.8.0, design 11.4); the
 tape browser, the overlay and the floor strip, so a person replays from the game's main menu (0.9.0, design 11.3
-step 5, "The UI" below).** Raw inputs are fed from as an option, `--cairn-feed=raw`
-(0.10.0, below; whether to keep the raw layer is the user's call, design 6). A fight-end checkpoint's own key 6 is
+step 5, "The UI" below).** A fight-end checkpoint's own key 6 is
 used from Recorder 1.6.0 on (0.10.1). The player's own moves are refused during a replay from the overlay (0.11.0,
 `Ui/ReplayInputGuard`). 0.12.0 takes the user's windowed feedback: a loading screen, the overlay hidden and shown (F2, a
 top-bar charm) without taking the focus, seeks to a fight's start or rewards, Back to a map choice with the map open,
 and Back by copy on a tape whose mod state is not live there (0.13.3: the overlay's key is F8, settable; 0.13.4: the loading screen and the charm
 draw the same white tape, `TapeArt`: a rectangle and two turning reels). 0.13.0: `PlaybackStatus.DrivesRun`, public, read by the
 Recorder (1.7.0) by reflection, so it records nothing Playback drives. 0.13.1: a room entry recorded fast checks clean
-at the player's speed (below, "Boundary timing"). Next: the mod build check, take over.
+at the player's speed (below, "Boundary timing"). 0.14.0: its files are in the game's mod storage folder, through
+`ModStorage` on v0.115 ("Storage" below). 0.15.0: a faster fast-forward (`docs/REPLAY-SPEED.md`). A card claim written
+before its pick (Recorder 1.9.0) is an input that opens that reward by its set ID and position (0.16.0, "Card claims"
+below); the raw feed of 0.10.0 is gone again with the raw layer (design 6). 0.17.0: the game is not drawn under a
+Back's or a seek's cover (`Ui/DrawingOff`, the root viewport's canvas cull mask; `docs/REPLAY-SPEED.md` section 7,
+with how to measure it in a window). 0.18.0: the browser lists no other mod's storage but the Recorder's, and every
+read outside its storage goes through `Cairn.Mods.OutsideFiles` (an import reads only the file the player picked;
+`../src/CLAUDE.md` "Outside reads"). 0.18.2: the charm pressed as the game's top-bar buttons are (turned and darkened while held, back as it
+is let go), both reels at one speed, and `debug_capture` in `config.json` (a test setting: the charm's layout in the
+log and pictures of the window in `data/checks/charm-*.png`, `Ui/CharmCapture`; the charm was not seen in a window). Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -46,9 +53,18 @@ at the player's speed (below, "Boundary timing"). Next: the mod build check, tak
   cairn-old-spgn `playback/src/CairnPlayback` at c32aeabb (`SavedRun`, `RunSetup.StartFromSave`, `FastSeek`,
   `TutorialPopups`, `BulkCheck`); read it there, never change it.
 - `Cairn.Tape` is compiled in as source (`src\Cairn.Tape\Cairn.Tape.Sources.props`), never copied.
-- Storage: `user://cairn-playback/` (copies of tapes in `tapes/`, results in `checks/`), as contract 2 of sts2-envs
-  TESTING.md 8.1 expects. Moving to the account-scoped `mod_data\CairnPlayback\` (design 3.3, as the new Recorder does)
-  needs `sts2env.ps1`'s check to read results there; not done yet.
+- Storage (0.14.0; design 3.3, rule R5, Mega Crit's rule 5: `../recorder/CLAUDE.md` "Storage"): the folder the game's
+  `ModStorage` gives this mod, `mod_data/cairnplayback-8a6aec4b9f503a61/` in the account folder, through
+  `src/Cairn.Mods` (the game's `ModStorage` on v0.115 and later, plain files in the same folder on v0.114):
+  `data/tapes/` (imported tapes), `data/config.json` (`PlaybackConfig`), `data/checks/` (results: `check-`, `seek-`, `replay-`, `back-`, `ui-TIME`, state
+  dumps), `data/logs/` (each replay's log), and `scratch/tapes/` (the working copy of each tape a replay reads; the
+  game empties `scratch/` at each start). `Ui/PlaybackStorage.cs` (the folders, the browser's sources, imports and the
+  move of 0.9.0-0.13.3's imports and `config.json` from `mod_data/CairnPlayback/` at start, copy-verify-delete as the Recorder's),
+  `WorkDir.cs` (`TapeFiles`: a tape's location is `mod_data/<folder>/data/<name>` for a file in a mod's storage, else an
+  OS path that is only read to copy it, a picked import or a `--cairn-check` argument, and only once picked: `Cairn.Mods.OutsideFiles`; `WorkDir`: the results). A tape by its OS path (`PlaybackTape.Open(path)`, `FolderTapeSource`) is the tool's only (`tools/Playback.Check/TapeFilesOnDisk.cs`).
+  `user://cairn-playback/`, where 0.11.0 and earlier wrote copies and results, is left alone: the old world's Playback
+  uses it too. sts2-envs `sts2env.ps1 check` reads results from both (`Get-CheckDirs`), as do
+  `tools\migration-measures\parse_new_*.py` (`checks_dirs.py`).
 
 **Co-op (0.4.0, design 8).** Each seat's `.cairn` replays that seat's view, ported from cairn-old-spgn's co-op replay
 (`docs/COOP-PLAN.md` there, "replay as the host of an empty lobby"). The checkpoint is the full multiplayer save; it
@@ -137,21 +153,17 @@ Co-op Back (0.10.0): at a teammate's decision the gate takes a room copy only if
 for the local room (their option is under way until their next messages, the very next steps): it waited 3 s + 5 s per
 teammate message (0HMKWXD21573's `rooms:4` case 82 s, now 17 s, still clean); a Back there loads.
 
-**Raw feed (0.10.0, design 6, `--cairn-feed=raw`).** An option beside the meaning-level driving, for the comparison
-design 6 asks for. `Core/RawFeedPlan.cs` (game-free; `Playback.Check script-raw TAPE` prints it): room by room, the
-local player's RawInputs (kind 18) become the inputs where they pair with the meaning-level records (cairn-tool raw's
-rules: reward messages against taken claims, purchases against ShopBuys and Blitz Auxes, rest messages against kind-10
-RestOptions, each event Aux with its message, moved up to the Aux), and those records become information; a room
-whose counts differ keeps the meaning-level driving (noted in the log). A reward set skipped after the room's map move
-or next-act vote, or right before its exit (a console `fight`), is the game's own; chest opened is an input; rest site
-left, Crystal Sphere rewards and card removed are results. `Replay/RawFeed.cs` decodes each with the game's
-`Deserialize` and calls the local entry point with what the screen's handler adds around it (rewards through the
-decoded reward's button, else `SelectLocalReward`; skip: `SkipLocalRewardsSet` and the screen removed;
-`PurchaseLocalEntry` by entry ID; event `ChooseLocalOption` and the layout cleared; rest `ChooseLocalOption` with
-`DisableOptions`/`AfterSelectingOption`; the chest through its node). Actions and choices are fed from their recorded
-bytes in both modes (`ReceiveReplayChoice` does not reach the local player: the game shows its own screen unless the
-net service is `Replay`, and `WaitForRemoteChoice` throws in single player). Back is not tried with it. Results and
-the comparison: design 6, `docs/RAW-FEED.md`.
+**Card claims (0.16.0, format spec 5.7).** Recorder 1.9.0 writes a RewardClaim's reward set ID and position (keys 10
+and 11) and the local player's card claim right before the pick that completes it. `ReplayScript` makes such a claim
+an input (`MarkCardClaimsBeforeTheirPicks`, `PickClaims`): `UiDriver.ClaimRewardAsync` clicks the reward at that set
+and position on the rewards screen (the screen's `_rewardsSet`; else by type and model, as for every older claim)
+and waits for the card screen, which the pick then answers. So those picks need no look-ahead (`started early
+because choice`); a card reward opened and closed without a pick, and every tape before 1.9.0, still use the look-ahead
+and `CardRewardPlan` (which counts such a claim after its pick). The claim and its pick are one decision (one number in the count, so a tape has as many as before 1.9.0; for Back, made at the claim, or at the first pick when a reward takes two and the claim comes between them: J342LPTVTCR2 #113-#115). So the Back gate takes no
+copy at such a pick (0.18.1): the claim's gate took it, and the rewards screen under the open card screen is never idle,
+so 0.16.0 waited out the copy's 5 s at every card pick (MIGRATION-MEASURES "Back time"). A room copy's wait that times
+out is logged ("the copy's wait timed out"); a normal replay has none. The raw feed of 0.10.0 (`--cairn-feed=raw`, RawInputs fed through the game's local methods) was taken
+out with the raw layer: design 6, `docs/RAW-FEED.md`.
 
 Not handled yet, each refused or noted rather than guessed: the mod build check (`ModBuildCheck`), in-progress tails (replayed to their last record), key 7 (mod state per checkpoint: a seek loads the save, which holds it), fight-end checkpoints as seek targets (a seek lands on room entries, point 1, or a recording
 start or resume, point 0; only Back loads a fight end, point 2), ancient event ends (point 3) as a Back's load.
@@ -166,7 +178,7 @@ v0.115.
 
 ## Check, replay and seek (headless, in a `-World cairn` env)
 
-`--cairn-check <tape or folder[;…]>`: from the main menu, each `.cairn` is copied into `cairn-playback\tapes\` and
+`--cairn-check <tape or folder[;…]>`: from the main menu, each `.cairn` is copied into Playback's `scratch\tapes\` and
 handled, back to the main menu between runs, then the game quits.
 
 - Alone: each tape is **replayed from the start** (its first room's checkpoint) to its end, every check on, as the old
@@ -179,7 +191,14 @@ handled, back to the main menu between runs, then the game quits.
   above, label `TAPE at floor N`). A seek alone writes `clean`, `N-divergences` when it landed on another floor, deck,
   relics or max HP than the checkpoint's save, `stuck` when the room never became ready, `refused`.
 
-The replay runs with fast mode Instant, x25, uncapped frames and `FastSwitches` from before the load to the tape's end.
+The replay runs with fast mode Instant, x25, uncapped frames, vsync off and `FastSwitches` from before the load to the
+tape's end. **Replay speed (0.15.0, `docs/REPLAY-SPEED.md`):** what the old world did, what was measured and what was
+left. A tween the game awaits is run to its end at once (`AwaitedTweensAtOnce`, the game's own
+`FastForwardToCompletion`): a fight's fast-forward took about 70 frames, now about 9, and about 22% less time. `SeekSpeed`
+turns vsync off (the old `FastSeek` did; the port had lost it). A Back's load and a seek during a replay reuse the
+opened tape while its bytes are the same (`PlaybackTape.OpenCached`, through `TapeFiles.Open`). The log has each replay's step timings (wall time
+and frames per kind of step, `Replay/StepTimings.cs`), and each Back by load its load's phases and its fast-forward's
+step timings.
 Counters: the checkpoint's key 5, and before an input action whose recorded game action ID (Action key 6) is ahead
 of the game's next one with nothing queued, the counter moves on to it (`SkipSpentActionIds`, at most 8: IDs the recording's
 game spent on actions the tape has no record of) (choice IDs only once one was reserved: a run that has reserved none keeps an empty
@@ -207,7 +226,7 @@ Test tapes: copies of the new Recorder's tapes (`recorder/CLAUDE.md`, "Game chec
 which wrote no Session in place (key 42 = 3) where the old Playback reset the ID counters: action, hook, choice and
 reward IDs restart at 0 with no Session, and from before that point every later checksum differs (the old
 `0QMW9DE588F4_…_1797000338` at floor 46 and `ER0ZY92QYFGU_…_1797000504` at floor 16; shared notes
-`speed-divergence.md`). Those two were replaced on 2026-12-12 by the Recorder 1.7.0 re-records from `tapes\rra17\`
+`speed-divergence.md`). Those two were replaced on 2026-12-12 by the raw-free re-records from `tapes\rra17\` (Recorder 1.9.0's change, built before the merge numbered it: their header says 1.7.0)
 (`0QMW9DE588F4_…_1797079657`, `ER0ZY92QYFGU_…_1797079908`, clean from floor 1; `rerecord-map.tsv` updated); the old
 ones are in `tapes\playback\superseded-1.1.0\`. For another tape that diverges for good from some floor on, take its
 `tapes\rra17\` re-record. Tapes built by `src\Cairn.Tape.Check
@@ -233,12 +252,24 @@ focus. When the mouse is the input again the overlay lets go of the focus, so ho
 into textures (`UiKit.Texture`), not taken from a font. The user's windowed feedback of 2026-12-12 and what 0.12.0 did
 about it: the shared notes' `overlay-handover.md`; the test lists for a windowed look: `docs/UI-MANUAL-TESTS.md` and `docs/BACK-MANUAL-TESTS.md`.
 - `TapeBrowser`: "Replay tape…" on the main menu (linked below the menu's last button for a controller), a list of
-  `Core/TapeShelf` rows from `PlaybackStorage.Sources()` (`ITapeSource`: imported tapes in the account's
-  `mod_data/CairnPlayback/tapes`, the generic `mod_data/*/tapes` scan, swappable when rule R5 is enforced, and
-  `cairn-playback/tapes/` copies), a floor strip to pick where to start, Replay, Import tape… (an in-game `FileDialog`,
-  never the OS's), Import selected, Copy path (no Open folder: rule R2), Close. A scanned tape's source is its mod
-  folder's name, so two tapes of one name (an env's Recorder records the replays it watches under the tape's name) tell
-  apart.
+  `Core/TapeShelf` rows from `PlaybackStorage.Sources()` (`ITapeSource`: imported tapes in Playback's own storage,
+  the Cairn Recorder's `tapes/` while the Recorder is loaded (`ModFiles.SiblingStorage`, read only), and the working
+  copies in `scratch/tapes/`), a floor strip to pick where to start, Replay, Import tape… (an in-game `FileDialog`,
+  never the OS's; the file picked there is the only file outside the mod's storage an import reads,
+  `OutsideFiles.Current.Pick`), Import selected, Copy path (no Open folder: rule R2), Close. **0.18.0:** no other
+  mod's storage is listed, on either game build (0.14.0-0.17.0 listed every mod's `tapes/` through `ModStorage.For`,
+  which on v0.115 makes a mod's storage the first time and so emptied its `scratch/`; the game has no call that reads
+  a mod's storage without that, `../src/CLAUDE.md` "Outside reads"). The Recorder opens its storage in its own
+  initializer, so `ModStorage.For("CairnRecorder")` hands back that object and changes nothing. Tapes of a Recorder
+  that is not loaded (uninstalled, disabled) and tapes anywhere else come in by Import. Checked on v0.115 (2026-12-12,
+  env `cn-ox-115`, Recorder 1.9.1 and Playback 0.18.0): a marker file in the `scratch/` of BaseLib, its compatibility
+  helper and Spirebird Stats survived a UI script that opened the browser, listed and picked the Recorder's tapes,
+  imported a tape by `import:` and replayed one; with main's Playback 0.16.0 the same listing emptied all three. The
+  same day on v0.115 the three `v115-r17` tapes replayed and were recorded again clean (`Cairn.Tape.Check`), and on
+  v0.114 every `rra17` tape (the 69 route-A tapes and 22 other seats, in their Workshop-mod envs) replayed clean
+  from the start. A scanned tape's source is its mod's storage
+  folder (`<folder>/tapes`), so two tapes of one name (an env's Recorder records the replays it watches under the
+  tape's name) tell apart.
 - `ReplaySession`: one replay from the browser. It seeks, runs the replay with `Session` set, and on its way: a Back by
   load (`StepBack.ReloadAsync`), a seek to a floor (`StepBack.LoadInPlaceAsync`, the run torn down in place) and a gap
   start a new replay, as `CheckRun`'s loop does. The replay asks it what to do at each decision (`Next`): wait, go (Step,
@@ -254,7 +285,8 @@ about it: the shared notes' `overlay-handover.md`; the test lists for a windowed
 - `LoadingScreen` (0.12.0): a seek (from the main menu or in a run) shows an opaque screen with a turning reel, what
   loads and the tape's name until the replay waits at its first decision (the main menu sped up by fast mode and the
   map's marker flicking to its X are not seen); a Back that loads keeps the screen's still (`ScreenCover`) with a small
-  reel in the corner.
+  reel in the corner. While either is up the game's scene is not drawn, only Playback's layers (0.17.0, `DrawingOff`;
+  `draw_under_cover` in `config.json` keeps drawing on); headless a Back's cover is an empty layer.
 - `ReplayOverlay`: top right, under the game's top bar; Back, Play/Pause, Step, Skip (only when stuck), Floors (hide or
   show the strip), Details, Quit; the focused control's name under them; a line for a load, a Back or a stuck step; the
   divergence line only when there is one; the speed slider while playing or with the details; the floor strip
@@ -303,6 +335,6 @@ overlay's floor strip, `shelf <folder>` the browser's rows.
 `selftest` (synthetic tapes written through `Cairn.Tape`: index, floors, room vs fight-end checkpoints, a rollback's
 superseded checkpoint, a tape in progress read with its tail, counters, refused encodings, save facts, check lines,
 a co-op seat's script, Sessions' echoes, a replay from a fight-end checkpoint, the browser's rows and the floor strip,
-a raw-fed script),
+a card claim before its pick),
 then `build.ps1` against every sts2-envs game build from v0.114 on (warnings are errors). `Playback.Check info
 <tape>` lists a tape's room checkpoints as a seek sees them.

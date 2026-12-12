@@ -29,7 +29,7 @@ try {
             }
             # One sweep's results per env: the parser reads every back-*.tsv there.
             Get-ChildItem "envs\$envName" -Recurse -Filter 'back-*.tsv' -ErrorAction SilentlyContinue |
-                Where-Object { $_.FullName -like '*cairn-playback*' } | Remove-Item
+                Where-Object { $_.FullName -match 'cairn-playback|cairnplayback-' } | Remove-Item
             $fresh[$envName] = $true
         }
         $tape = Get-ChildItem $Tapes -Filter "$($row.tape)*.cairn" | Sort-Object Name | Select-Object -First 1
@@ -40,7 +40,7 @@ try {
         Copy-Item $tape.FullName $envTapes
         if (Test-Path "$($tape.FullName).tail") { Copy-Item "$($tape.FullName).tail" $envTapes }
         & .\sts2env.ps1 check $envName -PlaybackArgs "--cairn-check-back=$($row.spec)" | Out-Null
-        $check = Get-ChildItem "envs\$envName" -Recurse -Filter 'check-*.txt' | Where-Object { $_.FullName -like '*cairn-playback*' } |
+        $check = Get-ChildItem "envs\$envName" -Recurse -Filter 'check-*.txt' | Where-Object { $_.FullName -match 'cairn-playback|cairnplayback-' } |
             Sort-Object LastWriteTime | Select-Object -Last 1
         $line = if ($check) { Get-Content $check.FullName | Select-Object -Skip 2 -First 1 } else { 'no check file' }
         if ($line -notlike 'clean*') { $fail++ }

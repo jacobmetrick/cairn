@@ -31,6 +31,8 @@ public static class ModEntry
         }
         new Harmony(HarmonyId).PatchAll(typeof(ModEntry).Assembly);
         Enabled = true;
+        try { PlaybackStorage.Migrate(); }
+        catch (Exception ex) { LogError($"Moving the old folder's tapes failed; they stay there. {ex}"); }
         Log($"{BuildLabel}.x loaded on game {running}.");
     }
 

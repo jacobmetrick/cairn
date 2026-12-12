@@ -72,8 +72,8 @@ internal sealed class ReplaySession
     public static ReplaySession Start(string path, int? floor, Point point = Point.Room)
     {
         if (Current != null) throw new InvalidOperationException("a replay is already running");
-        string copy = WorkDir.CopyTape(path);
-        var tape = PlaybackTape.Open(copy);
+        string copy = TapeFiles.CopyTape(path);
+        var tape = TapeFiles.Open(copy);
         if (tape.Floors.Count == 0) throw new InvalidDataException("the tape holds no room checkpoint to start from");
         List<RoomGlyph> rooms;
         try { rooms = RoomStrip.Of(tape); }
@@ -372,6 +372,7 @@ internal sealed class ReplaySession
         PlaybackStatus.Driving = false;
         ReplayProgress.Guard.Release(why);
         LoadingScreen.Hide();
+        DrawingOff.EndAll("the replay ended");
         ReplayOverlay.Hide();
         if (Current == this) Current = null;
         ModEntry.Log($"replay of {Name} ended ({why})");

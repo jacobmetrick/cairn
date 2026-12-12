@@ -39,8 +39,6 @@ internal sealed partial class ReplayController
     private Dictionary<int, DecodedAction> _actions = new();
     private Dictionary<int, DecodedChoice> _choices = new();
     private Dictionary<int, DecodedMessage> _messages = new();
-    /// <summary>The raw feed's inputs (<see cref="RawFeed"/>): each RawInput the script feeds, decoded.</summary>
-    private readonly Dictionary<int, (MegaCrit.Sts2.Core.Multiplayer.Serialization.INetMessage? Message, string? Error)> _rawInputs = new();
     /// <summary>Co-op: per teammate, the next choice ID not yet answered (see <see cref="TeammateChoiceAsync"/>).</summary>
     private readonly Dictionary<ulong, uint> _teammateChoices = new();
     /// <summary>Co-op: per player, how many of their actions the game resumed after a choice.</summary>
@@ -149,17 +147,6 @@ internal sealed partial class ReplayController
                 + $"other players are the tape; decoded {messages.Count - badMessages}/{messages.Count} teammate messages.");
             foreach (var m in messages.Where(m => !m.Ok).Take(20)) Log.Line($"  #{m.Record.Index} {m.Record.TypeName}: {m.Error}");
         }
-        if (Script.RawFeed is { } plan)
-        {
-            using (new TapeIdScope(netIds))
-                foreach (var s in Script.Steps)
-                    if (s.Role == StepRole.Input && s.Record is RawInputRecord raw) _rawInputs[raw.Index] = RawFeed.Decode(raw);
-            int bad = _rawInputs.Values.Count(d => d.Message == null);
-            Log.Line($"Raw feed: {plan.Fed} input(s) fed from raw inputs (kind 18), {_rawInputs.Count - bad}/{_rawInputs.Count} after the start decoded; "
-                + $"{plan.Fallbacks} room part(s) driven by the meaning-level records.");
-            foreach (var note in plan.Notes.Take(40)) Log.Line("  " + note);
-            foreach (var (index, d) in _rawInputs.Where(d => d.Value.Message == null).Take(20)) Log.Line($"  #{index}: {d.Error}");
-        }
         PrepareModState();
         TurnStartConsole.Reset();
         BackPrepare();
@@ -225,6 +212,9 @@ internal sealed partial class ReplayController
         _selectorScope = GameBuild.UseLocalSelector(new ReplaySelector(_broker, player));
     }
 
+    /// <summary>Wall time and frames per kind of step (<c>Step timings</c> in the log).</summary>
+    internal StepTimings Timings { get; } = new();
+
     public void Stop(string reason)
     {
         if (_stopped) return;
@@ -236,6 +226,7 @@ internal sealed partial class ReplayController
         _selectorScope = null;
         _broker.Clear();
         Log.Line($"Replay stopped: {reason}");
+        foreach (string line in Timings.Lines()) Log.Line(line);
         Log.Flush();
         if (Active == this) Active = null;
     }
@@ -466,7 +457,9 @@ internal sealed partial class ReplayController
             // Back (design 11.4): copies, and the check's Backs, before each decision (Back/ReplayControllerBack.cs).
             if (step.IsDecision && StepBack.Enabled)
             {
+                Timings.Begin();
                 var gate = await BackGateAsync(step);
+                Timings.End("Back gate (copies, and a check's Backs)");
                 if (_stopped || gate == BackGate.Reload) break;
                 if (gate == BackGate.Rewound) continue;
             }
@@ -486,7 +479,9 @@ internal sealed partial class ReplayController
                 try
                 {
                     await TurnStartConsole.BeforeStepAsync(this, Script.Steps, Cursor);
+                    Timings.Begin();
                     ok = await ExecuteAsync(step);
+                    Timings.End(step);
                 }
                 finally { _performing--; _performedUntil = Time.GetTicksMsec() + OwnMoveGraceMs; }
             }
@@ -522,6 +517,7 @@ internal sealed partial class ReplayController
         _selectorScope = null;
         if (ModState?.Summary() is { } modStateSummary) Log.Line(modStateSummary);
         Log.Line(Status);
+        foreach (string line in Timings.Lines()) Log.Line(line);
         Log.Flush();
         if (Active == this) Active = null;
     }
@@ -562,14 +558,6 @@ internal sealed partial class ReplayController
             case StepRole.Input when step.Record is ModChoiceRecord modChoice:
                 // Kind 16: the screen this answers is waiting, so NoScreenWaitingAsync must not run first.
                 return await ModChoiceReplay.AnswerAsync(this, step, modChoice);
-            case StepRole.Input when step.Record is RawInputRecord raw:
-                if (!_rawInputs.TryGetValue(raw.Index, out var fed) || fed.Message == null)
-                {
-                    Diverge(step, raw.TypeName, $"raw input does not decode in this build: {fed.Error ?? "not decoded"}");
-                    return false;
-                }
-                if (!await NoScreenWaitingAsync(step)) return false;
-                return await RawFeed.FeedAsync(this, step, raw, fed.Message);
             case StepRole.Input:
                 if (_preExecuted.Contains(step.Record.Index)) return true;
                 if (!await NoScreenWaitingAsync(step)) return false;
@@ -1058,7 +1046,7 @@ internal sealed partial class ReplayController
             bool started = s.Record switch
             {
                 AuxRecord { AuxType: AuxRecord.RestOption } aux => await UiDriver.ChooseRestOptionAsync(this, s, aux.DataText ?? "", quiet: true),
-                RewardClaimRecord { Type: RewardType.Card } claim => await UiDriver.OpenCardRewardAsync(this, claim.Model),
+                RewardClaimRecord { Type: RewardType.Card } claim => await UiDriver.OpenCardRewardAsync(this, claim.Model, claim),
                 ShopBuyRecord buy => await UiDriver.BuyAsync(this, s, buy, quiet: true),
                 _ => false,
             };
@@ -1088,6 +1076,7 @@ internal sealed partial class ReplayController
         if (offers.Count < 2) return false;
         var events = new List<CardRewardEvent>();
         var claims = new List<int>();
+        CardRewardEvent? beforePick = null;
         int end = Script.Steps.Count;
         for (int i = Cursor; i < Script.Steps.Count; i++)
         {
@@ -1097,6 +1086,15 @@ internal sealed partial class ReplayController
             {
                 if (!_choices.TryGetValue(s.Record.Index, out var d) || d.Result is not { } r || r.type != PlayerChoiceType.Index) { end = i; break; }
                 events.Add(CardRewardEvent.Choice(r.indexes is { Count: > 0 } ix ? ix[0] : null));
+                // A claim written before its pick (Recorder 1.9.0 on) counts, for the plan, where it completes: after it.
+                if (beforePick != null) events.Add(beforePick);
+                beforePick = null;
+                continue;
+            }
+            // That claim is an input of its own, which opens its reward when the replay gets to it.
+            if (s.Record is RewardClaimRecord { Type: RewardType.Card } opener && s.Role == StepRole.Input)
+            {
+                beforePick = CardRewardEvent.Claim(opener.Model);
                 continue;
             }
             if (s.Record is RewardClaimRecord claim)
@@ -1504,8 +1502,7 @@ internal sealed class ReplayLog
 
     public ReplayLog(string tapePath)
     {
-        string dir = WorkDir.Sub("logs");
-        _path = Path.Combine(dir, $"{Path.GetFileNameWithoutExtension(tapePath)}_{DateTime.Now:yyyyMMdd-HHmmss}.log");
+        _path = WorkDir.Name("logs", Path.GetFileNameWithoutExtension(tapePath), $"_{DateTime.Now:yyyyMMdd-HHmmss}.log");
     }
 
     public string FilePath => _path;
@@ -1518,7 +1515,7 @@ internal sealed class ReplayLog
 
     public void Flush()
     {
-        try { File.WriteAllLines(_path, _lines); }
+        try { WorkDir.Write(_path, string.Join(System.Environment.NewLine, _lines) + System.Environment.NewLine); }
         catch (IOException) { }
     }
 }

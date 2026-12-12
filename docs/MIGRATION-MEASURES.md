@@ -91,11 +91,11 @@ run (a tape is repacked at its env's next launch, so the last of each env may be
 <!-- generated: NEW_SIZE_TABLE -->
 | Tapes | Count | Total | Median | Largest | Median per floor | Median against the old lean `.spgn` |
 |---|---:|---:|---:|---:|---:|---:|
-| All re-recorded | 69 | 2.6 MB | 32.5 KB | 158.2 KB | 3.06 KB | 31% |
-| 48-floor runs | 14 | 0.9 MB | 61.2 KB | 74.0 KB | 1.27 KB | 37% |
-| Solo, no mods | 37 | 1.5 MB | 35.6 KB | 74.0 KB | 1.72 KB | 35% |
-| Co-op (one seat) | 22 | 0.7 MB | 30.7 KB | 36.6 KB | 3.41 KB | 15% |
-| Modded | 10 | 0.4 MB | 34.8 KB | 158.2 KB | 4.67 KB | 5% |
+| All re-recorded | 69 | 2.6 MB | 32.5 KB | 158.1 KB | 3.06 KB | 31% |
+| 48-floor runs | 14 | 0.8 MB | 60.6 KB | 73.5 KB | 1.26 KB | 37% |
+| Solo, no mods | 37 | 1.5 MB | 35.4 KB | 73.5 KB | 1.71 KB | 35% |
+| Co-op (one seat) | 22 | 0.7 MB | 30.6 KB | 36.7 KB | 3.41 KB | 15% |
+| Modded | 10 | 0.4 MB | 34.8 KB | 158.1 KB | 4.66 KB | 5% |
 
 69 of 69 route-A tapes re-recorded.
 <!-- /generated: NEW_SIZE_TABLE -->
@@ -124,6 +124,24 @@ Fed from (Playback 0.10.0, `--cairn-feed=raw`, 2026-12-12): these eleven and six
 2Q8ER2S6B9XM, 9LJM56441HVB ×3, J342LPTVTCR2) replay clean from the start with the out-of-combat inputs fed from their
 RawInputs, as they do meaning-level; no measure changes (the replay coverage below is the meaning-level replay). The
 comparison and the recommendation to remove the layer: `RAW-FEED.md`, design 6.
+
+### Raw inputs taken out (Recorder 1.9.0, 2026-12-12): **slightly better**
+
+The user's decision (design 6, `RAW-FEED.md`): no RawInput records any more (kind 18, key 40 and capability 6 are free,
+registry 7); a RewardClaim carries its reward set's ID and position instead (keys 10 and 11, format spec 5.7), and the
+local player's card claim comes before its pick. All 69 route-A tapes re-recorded with the raw-free Recorder
+(built before the merge with main gave the change its number, so the tapes' header says 1.7.0;
+`rerecord-route-a.ps1 -Out tapes\rra17 -Prefix cn-rmraw -ReplayPrefix rmraw -Parallel 3`, envs `cn-rmraw-p1`–`p3`;
+no tape holds a kind 18), against the Recorder 1.6.0 re-records (`tapes\rra16`) that the table above showed before:
+69 tapes 2,776,794 → 2,767,076 bytes (−0.35%; per tape median −0.28%, from −1.74% to +0.41%), the 48-floor runs
+−0.12% to −0.74% but one (+0.41%, ERFLJ51GL2PP; two re-records differ by about 0.1 KB on their own). The two new claim
+keys give back part of the raw inputs' cost: 0QMW9DE588F4 is 66,561 B at 1.4.0, 67,304 B at 1.6.0 and 66,920 B without the raw layer.
+The new Playback (0.16.0's replay) replays all 69 clean from the start and from floors 19, 30 and 46, every claim that has its
+set and position clicking that exact reward (a card claim and its pick count as one decision, so the step counts are
+the old ones). D206P7HKQDH4 (co-op, Downfall) was re-recorded with the old Playback 0.9.120
+(`-OldMods` sts2-envs `mod-builds\cn-last6-p0.9.120-v0.114.0`), as in `rra16`: with the script's default 0.9.115 the
+Recorder sees neither of the mod's two `PrismaticConfigMessage`s at the run's start (Recorder 1.6.0 too), and the seat
+replays clean over 33 of the old tape's 35 steps.
 
 ### Old tapes over the whole inventory
 
@@ -158,13 +176,13 @@ simulator is `-SimSeek FLOOR` (the engine's save). Every replay played to the ta
 <!-- generated: SEEK_TABLE -->
 | Scenario | Floors | Old: fast-forward (cold) | Old: kept game save (warm) | Old: simulator save | New: checkpoint (cold) |
 |---|---|---:|---:|---:|---:|
-| N5WQALPVD6BR | 19 / 30 / 46 / last (48) | 20.1 / 28.4 / 46.7 / 49.0 s | 1.5 / 1.3 / 1.3 / 1.2 s | 1.0 / 1.0 / 1.1* s | 0.9 / 0.9 / 0.9 / 1.0 s |
-| 7X40QM2N7HKV | 19 / 30 / 46 / last (48) | 16.8 / 27.1 / 50.9 / 52.1 s | 1.5 / 1.3 / 1.1 / 1.4 s | 1.0 / 0.9 / 1.1 s | 1.0 / 0.9 / 0.8 / 1.0 s |
+| N5WQALPVD6BR | 19 / 30 / 46 / last (48) | 20.1 / 28.4 / 46.7 / 49.0 s | 1.5 / 1.3 / 1.3 / 1.2 s | 1.0 / 1.0 / 1.1* s | 1.2 / 1.3 / 1.3 / 1.3 s |
+| 7X40QM2N7HKV | 19 / 30 / 46 / last (48) | 16.8 / 27.1 / 50.9 / 52.1 s | 1.5 / 1.3 / 1.1 / 1.4 s | 1.0 / 0.9 / 1.1 s | 1.2 / 1.3 / 1.1 / 1.3 s |
 | ER0ZY92QYFGU | 19 / 30 / 46 / last (48) | 39.7 / 64.8 / 102.5 / 106.8 s | 1.7 / 2.1 / 1.4 / 1.6 s | 1.1 / 1.0 / 1.3 s | — |
 | LHDBKP9JATAT | 19 / 30 / 46 / last (48) | 30.3 / 47.2 / 73.5 / 77.4 s | 1.7 / 1.3 / 1.3 / 1.3 s | 1.2 / 0.9 / 1.1 s | — |
 | L865GRZWSP5A | 19 / 30 / 46 / last (52) | 18.6 / 25.0 / 42.5 / 45.9 s | 2.1 / 1.2 / 1.3 / 1.4 s | 1.3 / 0.9 / 1.4 s | — |
 | 0VSKKWZQY9D2 (first of each launch) | 19 / 30 / 46 / last (48) | 29.7 / 41.8 / 59.8 / 64.0 s | 6.5 / 5.5 / 6.3 / 5.8 s | 5.4 / 4.7 / 4.9 s | — |
-| **Median** (0VSK left out) | | **46.3 s** (max 106.8) | **1.35 s** (max 2.1) | **1.1 s** (max 1.4) | **0.9 s** (max 1) |
+| **Median** (0VSK left out) | | **46.3 s** (max 106.8) | **1.35 s** (max 2.1) | **1.1 s** (max 1.4) | **1.3 s** (max 1.3) |
 <!-- /generated: SEEK_TABLE -->
 
 - The first replay of a launch pays the game's asset warm-up, about 4.5 s: 0VSKKWZQY9D2 was first in every check, so
@@ -195,6 +213,16 @@ simulator is `-SimSeek FLOOR` (the engine's save). Every replay played to the ta
   full, a shop adds 15), which is why HP and gold are only noted.
 - Without the settle, the first seek of a launch shared the machine with the game's preload and took 3.4–4.1 s (the
   first run of this measure).
+- Playback 0.15.0 (2026-12-12, `playback/docs/REPLAY-SPEED.md`) against 0.11.0, the same 8 seeks on the Recorder 1.6.0
+  re-records of the same two runs, envs `cn-spdb-seek` and `cn-spda-seek`: all clean, 2.7–5.3 s before and 2.8–3.7 s
+  after. A cold seek has no fast-forward, and its tape is opened once either way, so 0.15.0 does not change it. Both
+  ran on a machine shared with other sessions' checks: the save read 480–1490 ms (120–135 above) and `LoadRun` 1.9–3.3 s
+  (0.65–0.77 s above), so the table kept the 2026-12-11 figures until the re-measure below.
+- Re-measured 2026-12-12 on a quiet machine (no other game or check running), Playback 0.16.0 (origin/main 4ba8972)
+  on the Recorder 1.9.0 re-records of the same two runs (`tapes\rra17`), env `cn-bt-seek`: the table's New column,
+  1.1–1.3 s, all clean; the save read 150–190 ms, `LoadRun` 0.80–1.05 s. Playback 0.8.1 (d321cab) run alternately
+  with it, twice each on the same tapes (`cn-bt81-seek`): 1.03–1.41 s against 0.16.0's 1.05–1.34 s, `LoadRun` the same.
+  So the 0.3 s over the 2026-12-11 figures is not Playback's code: `LoadRun` itself is slower on this machine today.
 
 ## Replay coverage
 
@@ -263,25 +291,25 @@ load's "at record #N after MS ms". The new Playback's cases are in `design/next-
 <!-- generated: BACK_TABLE -->
 | Path (design 11.4) | Where measured (old) | Old Backs | Old median | Old p90 | Old max | New Backs | New median | New p90 | New max |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Fight copy written back (inside the current fight) | stepback-rooms in-fight | 172 | 39 ms | 46 ms | 62 ms | 128 | 36 ms | 44 ms | 56 ms |
+| Fight copy written back (inside the current fight) | stepback-rooms in-fight | 172 | 39 ms | 46 ms | 62 ms | 127 | 34 ms | 52 ms | 87 ms |
 | | stepback-rooms rewards, after the load into the fight | 51 | 40 ms | 50 ms | 67 ms | | | | |
 | | back-cases | 10 | 42 ms | 51 ms | 58 ms | | | | |
-| Room copy: a won fight's reward screen | stepback-rooms rewards | 48 | 21 ms | 42 ms | 49 ms | 551 | 14 ms | 39 ms | 88 ms |
+| Room copy: a won fight's reward screen | stepback-rooms rewards | 48 | 21 ms | 42 ms | 49 ms | 535 | 13 ms | 27 ms | 240 ms |
 | | back-cases | 8 | 14 ms | 28 ms | 32 ms | | | | |
-| Room copy: event (Neow and ancients included) | back-cases | 6 | 17 ms | 35 ms | 53 ms | 35 | 19 ms | 33 ms | 52 ms |
+| Room copy: event (Neow and ancients included) | back-cases | 6 | 17 ms | 35 ms | 53 ms | 33 | 19 ms | 32 ms | 33 ms |
 | | back-more (Crystal Sphere, its open screen closed first) | 1 | 25 ms | | | | | | |
-| Room copy: rest site | — | | | | | 42 | 26 ms | 28 ms | 72 ms |
-| Room copy: shop | — | | | | | 30 | 14 ms | 21 ms | 28 ms |
-| Event copy written back over its fight | back-more (Battleworn Dummy) | 1 | 33 ms | | | 1 | 38 ms | | |
-| A fight copy before the target (old: the fight's first copy), then the game replays to the target | stepback-rooms in-fight | 31 | 220 ms | 1.32 s | 1.92 s | 10 | 80 ms | 110 ms | 130 ms |
+| Room copy: rest site | — | | | | | 42 | 20 ms | 22 ms | 23 ms |
+| Room copy: shop | — | | | | | 30 | 12 ms | 20 ms | 22 ms |
+| Event copy written back over its fight | back-more (Battleworn Dummy) | 1 | 33 ms | | | 1 | 28 ms | | |
+| A fight copy before the target (old: the fight's first copy), then the game replays to the target | stepback-rooms in-fight | 31 | 220 ms | 1.32 s | 1.92 s | 9 | 70 ms | 148 ms | 230 ms |
 | | stepback-rooms rewards | 25 | 957 ms | 1.52 s | 1.83 s | | | | |
 | | back-cases (`ten-backs`) | 3 | 1.27 s | | 1.31 s | | | | |
-| Room load landing without a fight to replay (an earlier room, the previous floor's reward screen, an act boundary, an event's earlier option) | back-cases | 8 | 546 ms | 701 ms | 957 ms | 173 | 289 ms | 473 ms | 1.86 s |
+| Room load landing without a fight to replay (an earlier room, the previous floor's reward screen, an act boundary, an event's earlier option) | back-cases | 8 | 546 ms | 701 ms | 957 ms | 195 | 373 ms | 5.38 s | 5.66 s |
 | | back-more | 2 | 704 ms | | 737 ms | | | | |
-| Previous room (design 11.4 case 2): its checkpoint, then the replay to the target | — | | | | | 149 | 318 ms | 476 ms | 1.86 s |
-| From a fight's reward screen into the fight: room load, then the fight replayed in the game | stepback-rooms rewards | 2 | 550 ms | | 751 ms | 122 | 1.11 s | 2.21 s | 4.38 s |
+| Previous room (design 11.4 case 2): its checkpoint, then the replay to the target | — | | | | | 147 | 5.23 s | 5.39 s | 5.66 s |
+| From a fight's reward screen into the fight: room load, then the fight replayed in the game | stepback-rooms rewards | 2 | 550 ms | | 751 ms | 120 | 798 ms | 1.73 s | 4.62 s |
 | | stepback-rooms rewards, the fight's state from the engine instead (old only) | 26 | 862 ms | 2.02 s | 2.25 s | n/a | | | |
-| Room load into a fight with no copy (a choice paused inside an action, a fight entered by a load), then the game | stepback-rooms in-fight | 27 | 894 ms | 2.04 s | 3.68 s | 11 | 981 ms | 1.57 s | 1.60 s |
+| Room load into a fight with no copy (a choice paused inside an action, a fight entered by a load), then the game | stepback-rooms in-fight | 27 | 894 ms | 2.04 s | 3.68 s | 11 | 1.01 s | 1.11 s | 1.33 s |
 | | stepback-rooms in-fight, the fight's state from the engine (old only) | 25 | 954 ms | 2.27 s | 2.49 s | n/a | | | |
 | | back-cases, the fight's state from the engine (old only) | 6 | 482 ms | 845 ms | 1.20 s | n/a | | | |
 <!-- /generated: BACK_TABLE -->
@@ -290,7 +318,7 @@ load's "at record #N after MS ms". The new Playback's cases are in `design/next-
 Backs that needed a room load: **back-cases 14 of 41**, back-more 2 of 4, stepback-rooms in-fight 52 of 255 (25 with
 the engine's state, 27 replayed in the game) and rewards 28 of 152 (26 engine, 2 game). Every other Back was a copy
 written back (or a copy plus an in-game replay inside the fight).
-New (the new Playback's sweep, below): **306 of 1103** Backs loaded a checkpoint; every other one was a copy
+New (the new Playback's sweep, below): **326 of 1103** Backs loaded a checkpoint; every other one was a copy
 written back (or a fight copy plus the game's replay to the target).
 <!-- /generated: BACK_LOADS -->
 
@@ -319,6 +347,35 @@ written back (or a fight copy plus the game's replay to the target).
   and 862 ms (the engine's state, old only): the load replays the whole fight in the game, and the old sweep measured
   two short fights. The fight-end checkpoint does not help (it lands after the fight, design 11.4); this is the most
   frequent mid-floor load to shrink next (122 of the 306 loads).
+- **Playback 0.15.0** (2026-12-12, `playback/docs/REPLAY-SPEED.md`): the table's New column is this build's sweep on
+  the Recorder 1.6.0 re-records (`tapes\rra16`), with the same cases run right before each on Playback 0.11.0 (origin/main
+  7b93554), interleaved case by case in envs `cn-spdb-back` and `cn-spda-back`, both clean in every case, solo and co-op.
+  Other sessions' checks shared the machine, so the absolute times run higher than the 2026-12-11 sweep's; the pair is
+  the comparison. From a fight's reward screen into the fight: median 1584 → 1320 ms (−17%), p90 4.5 → 3.2 s, all 122
+  together 272.8 → 209.0 s (−23%); a load into a fight with no copy: 280.4 → 182.3 s (−35%); a load into the room
+  with no fight to replay: unchanged (408 → 413 ms median). The gain is the fast-forward's: awaited tweens finished at
+  once, a fight's replay about 70 frames → 9. These re-records give ER0ZY92QYFGU mod state (kind 14), so every Back on
+  it loaded (playback/CLAUDE.md, "Mods"): 728 of the 1103 Backs loaded, against 306 on the earlier tapes. Measured on
+  0.11.0 with this work, before the merge of Playback 0.12.0-0.14.0, whose `ModStateSpans` takes a copy where a tape's
+  mod state is not live: most of those Backs are copies again.
+- **Playback 0.16.0, re-measured on a quiet machine** (2026-12-12, origin/main 4ba8972, no other game or check running,
+  one case at a time, env `cn-bt-back`, on the Recorder 1.9.0 re-records `tapes\rra17`): the table's New column. Every
+  case clean, solo and co-op, no crash; 326 of the 1103 Backs loaded (`ModStateSpans`: ER0ZY92QYFGU's Backs are copies
+  again). Against the 0.8.1-era sweep (2026-12-11) every path is as fast or faster (from a fight's reward screen into
+  the fight 1111 → 798 ms median, p90 2.2 → 1.7 s; fight copy 36 → 34 ms; reward-screen copy 14 → 13 ms) **except
+  a load into the room before, 318 ms → 5.23 s median** (and the "landing without a fight" row's p90 and max, which
+  share those Backs). **The cause, a regression of 0.16.0 with 1.9.0 tapes:** a card claim written before its pick is
+  now an input that opens the card screen (`MarkCardClaimsBeforeTheirPicks`); the pick after it is still a decision, so
+  the Back gate (`ReplayControllerBack.BackGateAsync`) tries a reward-screen copy there, and
+  `FightCopies.CaptureInRoomAsync` waits for the rewards screen to be idle under the open card screen until its 5 s
+  timeout (log: `#279 claim CardReward` at 12.244, `#280 choice` at 17.258; `Back gate … max 5001 ms`). Every Back
+  whose load replays across a card reward pays it, and so does every card pick of a replay with Back on (a check with
+  `--cairn-check-back`, and every replay from the overlay, `StepBack.Interactive`): `rooms:5` on LHDBKP9JATAT took
+  490 s against 137 s for 0.15.0. Paired on the pre-1.9.0 re-records (`tapes\rra`, no claim before its pick),
+  0.16.0 and 0.8.1 alternating (`rooms-lhdb`, `rooms-0vsk`; envs `cn-btrra-back`, `cn-bt81-back`): into the room before
+  335 / 352 ms against 374 / 377 ms, from a fight's rewards into the fight 1095 / 549 against 1348 / 748 ms, copies
+  equal; no regression there. Fixed in Playback 0.18.1: the gate takes no copy at a pick after its claim (the claim's gate
+  took it) and logs a copy's wait that times out; its times wait for a quiet re-measure.
 - Inside a fight with no copy of the target (a choice), the new Playback writes back the latest fight copy before it and
   the game replays from there (80 ms); the old one took the fight's first copy (220 ms, up to 1.9 s), which here parted
   from the tape when written back several turns before the target (ER0ZY92QYFGU #1795).

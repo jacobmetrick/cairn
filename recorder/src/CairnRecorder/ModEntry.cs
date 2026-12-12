@@ -15,6 +15,8 @@ public static class ModEntry
     {
         try
         {
+            try { RecorderStorage.Migrate(); }
+            catch (Exception ex) { LogError($"Moving the old folder's files failed; they stay there. {ex}"); }
             RecorderConfig.Load();
             ModBuilds.StartHashing();
             new Harmony(HarmonyId).PatchAll(typeof(ModEntry).Assembly);
@@ -31,7 +33,7 @@ public static class ModEntry
             }
             // The account folder holds the Steam ID: log the path inside it only.
             Log($"Loaded {GameFacts.RecorderName} {GameFacts.RecorderVersion} (.cairn {Cairn.Tape.TapeFormat.Major}.{Cairn.Tape.TapeFormat.Minor}). " +
-                $"Tapes go to mod_data/{RecorderStorage.ModId}/tapes in the game's account folder. Nothing is uploaded; this mod makes no network requests.");
+                $"Tapes go to {RecorderStorage.Files.Label}/{RecorderStorage.TapesFolder} in the game's account folder, through {Cairn.Mods.ModFiles.Backend}. Nothing is uploaded; this mod makes no network requests.");
         }
         catch (Exception ex)
         {

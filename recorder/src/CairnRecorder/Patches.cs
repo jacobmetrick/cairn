@@ -134,34 +134,50 @@ internal static class CombatWinningPatch
     private static void Prefix() => RecordingSession.Current?.OnCombatWinning();
 }
 
+/// <summary>
+/// Only when <see cref="RewardSelectedPatch"/> has no target: the local player's reward picks, without their slot
+/// (RewardClaim keys 10 and 11 left out).
+/// </summary>
 [HarmonyPatch(typeof(RewardsSetSynchronizer), nameof(RewardsSetSynchronizer.SelectLocalReward))]
 internal static class SelectRewardPatch
 {
+    private static bool Prepare() => RewardSelectedPatch.Target() == null;
+
     private static void Prefix(Reward reward)
     {
         if (reward != null) RecordingSession.Current?.RecordRewardSelected(reward);
     }
 }
 
-/// <summary>A teammate's reward pick, applied locally (private <c>SelectRewardForPlayer(state, reward)</c>).</summary>
+/// <summary>
+/// Every player's reward pick, applied locally (private <c>SelectRewardForPlayer(RewardsSetState state, Reward
+/// reward)</c>: the local player's from <c>SelectLocalReward</c>, a teammate's from their message), with the set it is in.
+/// </summary>
 [HarmonyPatch]
-internal static class RemoteRewardSelectedPatch
+internal static class RewardSelectedPatch
 {
-    private static MethodBase? Target() => AccessTools.GetDeclaredMethods(typeof(RewardsSetSynchronizer))
+    internal static MethodBase? Target() => AccessTools.GetDeclaredMethods(typeof(RewardsSetSynchronizer))
         .FirstOrDefault(m => m.Name == "SelectRewardForPlayer" && m.GetParameters() is { Length: 2 } p && p[1].ParameterType == typeof(Reward));
+
+    private static FieldInfo? _setField;
 
     private static bool Prepare()
     {
-        if (Target() != null) return true;
+        if (Target() is { } target)
+        {
+            _setField = AccessTools.Field(target.GetParameters()[0].ParameterType, "set");
+            if (_setField == null) ModEntry.LogError("RewardsSetState.set not found; reward claims leave out their set ID and position.");
+            return true;
+        }
         ModEntry.LogError("RewardsSetSynchronizer.SelectRewardForPlayer(state, reward) not found; teammates' reward claims are not recorded.");
         return false;
     }
 
     private static MethodBase TargetMethod() => Target()!;
 
-    private static void Prefix(Reward reward)
+    private static void Prefix(object __0, Reward reward)
     {
-        if (reward != null) RecordingSession.Current?.RecordRemoteRewardSelected(reward);
+        if (reward != null) RecordingSession.Current?.OnRewardSelecting(reward, _setField?.GetValue(__0) as RewardsSet);
     }
 }
 

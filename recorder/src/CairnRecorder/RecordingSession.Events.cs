@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Cairn.Tape;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Actions;
@@ -141,6 +142,9 @@ internal sealed partial class RecordingSession
         _reserved.Remove((player.NetId, choiceId));
         CoverModScreens(player.NetId);
         var bytes = Serialize(result);
+        // The local player's card reward completed by this pick: its claim comes first (spec 5.5), so a replayer meets
+        // the reward (set ID and position, keys 10 and 11) before the pick it opens.
+        if (player.NetId == GameFacts.LocalOwner(_state) && TakeCardClaim(player.NetId, result) is { } claim) Emit(claim);
         Emit(Records.MakeChoice(choiceId, player.NetId, bytes, (int)result.type, GameFacts.CurrentEventPage(_state)));
         CheckRoundTrip(typeof(NetPlayerChoiceResult), bytes);
         if (player.NetId != GameFacts.LocalOwner(_state)) ObserveTeammateChoice(player.NetId, choiceId, result);
@@ -182,17 +186,49 @@ internal sealed partial class RecordingSession
             if (_pendingDeckRewards.TryGetValue(owner, out var deckReward) && indices.Count > 0)
             {
                 _pendingDeckRewards.Remove(owner);
-                Emit(Records.MakeRewardClaim(deckReward.RewardsSetIndex, DeckRewardType(deckReward), owner, deckIndices: indices));
+                Emit(Claim(deckReward, DeckRewardType(deckReward), owner, deckIndices: indices));
                 indices.Clear();
             }
             return;
         }
-        if (result.type != PlayerChoiceType.Index || !_pendingCardRewards.TryGetValue(owner, out var reward)) return;
+        if (TakeCardClaim(owner, result) is { } claim) Emit(claim);
+    }
+
+    /// <summary>The claim of the pending card reward this index choice completes (a card picked), taken off the pending ones.</summary>
+    private CborValue? TakeCardClaim(ulong owner, NetPlayerChoiceResult result)
+    {
+        if (result.type != PlayerChoiceType.Index || !_pendingCardRewards.TryGetValue(owner, out var reward)) return null;
         int index = result.indexes is { Count: > 0 } list ? list[0] : -1;
-        if (CardRewardCards?.GetValue(reward) is not List<CardCreationResult> cards || index < 0 || index >= cards.Count) return;
+        if (CardRewardCards?.GetValue(reward) is not List<CardCreationResult> cards || index < 0 || index >= cards.Count) return null;
         _pendingCardRewards.Remove(owner);
-        if (cards[index]?.Card is { } card)
-            Emit(Records.MakeRewardClaim(reward.RewardsSetIndex, RewardCard, owner, card.Id.ToString(), card.CurrentUpgradeLevel > 0));
+        return cards[index]?.Card is { } card ? Claim(reward, RewardCard, owner, card.Id.ToString(), card.CurrentUpgradeLevel > 0) : null;
+    }
+
+    /// <summary>A reward's set ID and its position among the set's rewards when it was selected (RewardClaim keys 10 and 11).</summary>
+    private sealed record RewardSlot(int SetId, int Position);
+
+    private readonly ConditionalWeakTable<Reward, RewardSlot> _rewardSlots = new();
+
+    /// <summary>
+    /// <c>RewardsSetSynchronizer.SelectRewardForPlayer(state, reward)</c>, every player's (the local one's from
+    /// <c>SelectLocalReward</c>, a teammate's from their message): the slot is noted, then the selection recorded.
+    /// </summary>
+    public void OnRewardSelecting(Reward reward, RewardsSet? set)
+    {
+        Guarded("reward slot", () =>
+        {
+            if (set != null && set.Rewards.IndexOf(reward) is var position and >= 0)
+                _rewardSlots.AddOrUpdate(reward, new RewardSlot(set.Id, position));
+        });
+        if (OwnerOf(reward) is { } owner && owner != GameFacts.LocalOwner(_state)) RecordRemoteRewardSelected(reward);
+        else RecordRewardSelected(reward);
+    }
+
+    private CborValue Claim(Reward reward, int type, ulong owner, string? model = null, bool? upgraded = null, bool skipped = false,
+        int? gold = null, IReadOnlyList<int>? deckIndices = null)
+    {
+        _rewardSlots.TryGetValue(reward, out var slot);
+        return Records.MakeRewardClaim(reward.RewardsSetIndex, type, owner, model, upgraded, skipped, gold, deckIndices, slot?.SetId, slot?.Position);
     }
 
     private void OnRestSiteOptionChosen(RestSiteOption option, bool chosen, ulong playerId) => Guarded("rest option", () =>
@@ -294,18 +330,18 @@ internal sealed partial class RecordingSession
         switch (reward)
         {
             case GoldReward gold:
-                Emit(Records.MakeRewardClaim(gold.RewardsSetIndex, RewardGold, owner, gold: gold.Amount));
+                Emit(Claim(gold, RewardGold, owner, gold: gold.Amount));
                 break;
             case RelicReward relic when relic.Relic != null:
-                Emit(Records.MakeRewardClaim(relic.RewardsSetIndex, RewardRelic, owner, relic.Relic.Id.ToString()));
+                Emit(Claim(relic, RewardRelic, owner, relic.Relic.Id.ToString()));
                 break;
             case PotionReward potion when potion.Potion != null:
-                Emit(Records.MakeRewardClaim(potion.RewardsSetIndex, RewardPotion, owner, potion.Potion.Id.ToString()));
+                Emit(Claim(potion, RewardPotion, owner, potion.Potion.Id.ToString()));
                 break;
             case SpecialCardReward special:
                 var card = special.ToSerializable().SpecialCard;
                 if (card?.Id != null)
-                    Emit(Records.MakeRewardClaim(special.RewardsSetIndex, RewardSpecialCard, owner, card.Id.ToString(), card.CurrentUpgradeLevel > 0));
+                    Emit(Claim(special, RewardSpecialCard, owner, card.Id.ToString(), card.CurrentUpgradeLevel > 0));
                 break;
             case CardRemovalReward removal:
                 _pendingDeckRewards[owner] = removal;
@@ -336,7 +372,7 @@ internal sealed partial class RecordingSession
             CardReward => RewardCard,
             _ => null,
         };
-        if (type is { } t) Emit(Records.MakeRewardClaim(reward.RewardsSetIndex, t, owner, skipped: true));
+        if (type is { } t) Emit(Claim(reward, t, owner, skipped: true));
     });
 
     private static int DeckRewardType(Reward reward) => reward is CardUpgradeReward ? RewardUpgradeCard : RewardRemoveCard;
@@ -584,46 +620,27 @@ internal sealed partial class RecordingSession
     }
 }
 
-// Raw inputs (format spec 5.7): the local player's messages as RawInput records, and the optional round-trip check.
+// The optional round-trip check of the game's bytes an Action or a Choice holds.
 internal sealed partial class RecordingSession
 {
-    private RawRoundTrip? _roundTrip;
-    private readonly Dictionary<string, int> _rawInputCounts = new(StringComparer.Ordinal);
+    private RoundTrip? _roundTrip;
 
     /// <summary>
-    /// The game hands a message to its network service (<c>RawInputPatch</c>): one of the local player's inputs of
-    /// <see cref="Records.RawInputMessageTypes"/>, from the game's own assembly, becomes a RawInput record, written now,
-    /// in order with the rest. Everything else the game sends (and every mod's message type) is ignored here.
-    /// </summary>
-    public void RecordRawInput(INetMessage? message) => Guarded("raw input", () =>
-    {
-        if (message == null) return;
-        var type = message.GetType();
-        if (!Records.RawInputMessageTypes.Contains(type.Name) || type.Assembly != typeof(INetMessage).Assembly) return;
-        var bytes = Serialize(message);
-        Emit(Records.MakeRawInput(GameFacts.LocalOwner(_state), type.Name, bytes));
-        _rawInputCounts[type.Name] = _rawInputCounts.TryGetValue(type.Name, out int n) ? n + 1 : 1;
-        CheckRoundTrip(type, bytes);
-    });
-
-    /// <summary>
-    /// <c>check_raw_inputs</c>: the bytes just written read back with the game's <c>PacketReader</c> and write again
+    /// <c>check_round_trip</c>: the bytes just written read back with the game's <c>PacketReader</c> and write again
     /// the same. A type that fails gets one Fault record (recording goes on) and a log line.
     /// </summary>
     private void CheckRoundTrip(Type type, byte[] bytes)
     {
-        if (!RecorderConfig.Current.CheckRawInputs) return;
-        _roundTrip ??= new RawRoundTrip();
+        if (!RecorderConfig.Current.CheckRoundTrip) return;
+        _roundTrip ??= new RoundTrip();
         if (_roundTrip.Check(type, bytes) is not { } why) return;
-        ModEntry.LogError($"Raw input round trip failed for {type.Name}: {why}");
-        Emit(Records.MakeFault($"raw round trip: {type.Name}: {why}"));
+        ModEntry.LogError($"Round trip failed for {type.Name}: {why}");
+        Emit(Records.MakeFault($"round trip: {type.Name}: {why}"));
     }
 
     private void LogRoundTrips()
     {
-        if (_rawInputCounts.Count > 0)
-            ModEntry.Log("Raw inputs recorded: " + string.Join(", ", _rawInputCounts.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key} {kv.Value}")) + ".");
         if (_roundTrip != null)
-            ModEntry.Log($"Raw round trip (check_raw_inputs): {_roundTrip.Checked} checked, {_roundTrip.Failed} failed.");
+            ModEntry.Log($"Round trip (check_round_trip): {_roundTrip.Checked} checked, {_roundTrip.Failed} failed.");
     }
 }

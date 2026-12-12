@@ -14,7 +14,7 @@ namespace CairnPlayback.Core
     /// the one reader (`src/Cairn.Tape`), with its index: the stored one on a closed tape, the built one on a tape in
     /// progress. No game types here, so <c>tools/Playback.Check</c> tests it outside the game.
     /// </summary>
-    public sealed class PlaybackTape
+    public sealed partial class PlaybackTape
     {
         public string Path { get; private set; }
         public Tape Tape { get; private set; }
@@ -42,18 +42,39 @@ namespace CairnPlayback.Core
         public bool FightEndLeftoversSettled =>
             Recorder is { } r && (r.Name != "cairn-recorder" || r.Version >= new Version(1, 6, 0));
 
-        /// <summary>Reads <paramref name="path"/> (a copy: Playback never opens the user's tape itself). Throws
-        /// <see cref="TapeFormatException"/> for a file the reader cannot read at all; damage after the header is in
-        /// <see cref="Tape"/>'s problems.</summary>
-        public static PlaybackTape Open(string path)
+        // Opening a tape by its OS path (Open(string), OpenCached(string)) is in tools/Playback.Check (TapeFilesOnDisk.cs):
+        // the mod reads tapes through its storage (the game side's TapeFiles), never by path.
+
+        /// <summary>A tape already read (and its tail, or null); <paramref name="path"/> is its location, for messages.</summary>
+        public static PlaybackTape Open(byte[] file, byte[] tail, string path, Stopwatch since = null)
         {
-            var sw = Stopwatch.StartNew();
-            byte[] file = File.ReadAllBytes(path);
-            string tailPath = path + ".tail";
-            byte[] tail = File.Exists(tailPath) ? File.ReadAllBytes(tailPath) : null;
+            since ??= Stopwatch.StartNew();
             var tape = TapeReader.Read(file, tail);
-            return new PlaybackTape { Path = path, Tape = tape, OpenMs = sw.Elapsed.TotalMilliseconds };
+            return new PlaybackTape { Path = path, Tape = tape, OpenMs = since.Elapsed.TotalMilliseconds };
         }
+
+        private static (string Path, byte[] File, byte[] Tail, PlaybackTape Tape)? _last;
+
+        /// <summary>
+        /// <see cref="Open(byte[], byte[], string, Stopwatch)"/>, but the tape opened last is used again while it is the same
+        /// location with the same bytes (tape and `.tail`). A Back by load and a seek during a replay open the same copy
+        /// each time; decoding and indexing it again took about 40 ms of each load (docs/REPLAY-SPEED.md), comparing the
+        /// bytes takes well under one. A tape is read-only once open (its records, header and index are never changed), so
+        /// the one object serves every replay of it. A reuse reports only the read and compare in <see cref="OpenMs"/>.
+        /// </summary>
+        public static PlaybackTape OpenCached(byte[] file, byte[] tail, string path, Stopwatch since = null)
+        {
+            since ??= Stopwatch.StartNew();
+            if (_last is { } last && last.Path == path && file.AsSpan().SequenceEqual(last.File)
+                && (tail == null ? last.Tail == null : last.Tail != null && tail.AsSpan().SequenceEqual(last.Tail)))
+                return new PlaybackTape { Path = path, Tape = last.Tape.Tape, OpenMs = since.Elapsed.TotalMilliseconds };
+            var opened = Open(file, tail, path, since);
+            _last = (path, file, tail, opened);
+            return opened;
+        }
+
+        /// <summary>Forgets the tape <see cref="OpenCached(byte[], byte[], string, Stopwatch)"/> keeps.</summary>
+        public static void ForgetCached() => _last = null;
 
         public static PlaybackTape FromTape(Tape tape, string path = "") => new PlaybackTape { Path = path, Tape = tape };
 

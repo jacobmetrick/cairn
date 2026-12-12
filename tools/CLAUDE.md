@@ -3,7 +3,7 @@
 Tools outside the mods (they may use anything; the Workshop rules bind only the mods).
 
 - `check-touched.ps1`: the repository's T0 runner (root `CLAUDE.md`).
-- `cairn-tool/`: the CLI to inspect tapes (`info`, `dump`, `verify`, `raw`; its `README.md`), on `src/Cairn.Tape` as source.
+- `cairn-tool/`: the CLI to inspect tapes (`info`, `dump`, `verify`; its `README.md`), on `src/Cairn.Tape` as source.
 - `migration-measures/`: the one command behind `docs/MIGRATION-MEASURES.md` and the generated tables of
   `docs/SCENARIO-INVENTORY.md` (its `README.md`). Python through uv.
 - `measure-compression/`: the compression study behind design section 7.2 (results kept beside it).

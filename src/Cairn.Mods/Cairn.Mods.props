@@ -1,0 +1,19 @@
+<Project>
+  <!-- Import this from a mod's .csproj (after Sts2GameTarget may be set) for what both mods share on top of Cairn.Tape:
+         <Import Project="$(CairnRoot)src\Cairn.Mods\Cairn.Mods.props" />
+       1. Sts2GameTarget: the game build's major.minor the mod is compiled for (build.ps1 passes it; default 0.114).
+       2. Compile-time symbols from it, in the style of .NET's NET8_0_OR_GREATER: STS2_0_114_OR_GREATER,
+          STS2_0_115_OR_GREATER, ... and the exact one (STS2_0_115). Keep each #if inside one interface's backends
+          (src/CLAUDE.md "Cairn.Mods"), not scattered through a mod.
+       3. ModFiles (the mod's own storage: plain files before v0.115, the game's ModStorage from v0.115 on). -->
+  <PropertyGroup>
+    <Sts2GameTarget Condition="'$(Sts2GameTarget)' == ''">0.114</Sts2GameTarget>
+    <DefineConstants>$(DefineConstants);STS2_$(Sts2GameTarget.Replace('.', '_'))</DefineConstants>
+    <DefineConstants Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(Sts2GameTarget)', '0.114'))">$(DefineConstants);STS2_0_114_OR_GREATER</DefineConstants>
+    <DefineConstants Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(Sts2GameTarget)', '0.115'))">$(DefineConstants);STS2_0_115_OR_GREATER</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="Sts2GameTarget" Value="$(Sts2GameTarget)" />
+    <Compile Include="$(MSBuildThisFileDirectory)*.cs" LinkBase="Cairn.Mods" />
+  </ItemGroup>
+</Project>

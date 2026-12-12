@@ -13,7 +13,8 @@ namespace CairnPlayback;
 /// the game's own non-interactive mode, no hit stop, no combat replay files and no combat asset preload. They are the
 /// defaults the old Playback measured for its headless checks (cairn-old-spgn <c>FastCheckOptions</c>, c32aeabb, and
 /// its docs/FAST-HEADLESS.md), and the old fast-forward's cover-ups below (cairn-old-spgn <c>FastSeek.cs</c>: card trails,
-/// hand cards, Punch Off's show, the background frame cap, the room fade-in); none changes game logic or a random draw.
+/// hand cards, Punch Off's show, the background frame cap, the room fade-in); since 0.15.0 also awaited tweens finished
+/// at once (<see cref="AwaitedTweensAtOnce"/>, new in the new world). None changes game logic or a random draw.
 /// On while <see cref="On"/> is set (a replay, from before its checkpoint loads; a seek alone keeps the game's own).
 /// </summary>
 internal static class FastSwitches
@@ -245,5 +246,28 @@ internal static class QuickRoomFadeIn
     public static void Postfix(bool __state)
     {
         if (__state && FastSwitches.On) SaveManager.Instance.PrefsSave.FastMode = FastModeType.Instant;
+    }
+}
+
+/// <summary>
+/// A tween the game awaits during a replay runs to its end at once, through the game's own
+/// <c>TweenHelper.FastForwardToCompletion</c> (<c>Tween.CustomStep</c>; the game calls it itself on card, transition
+/// and Vantom tweens), so the await does not wait a frame for it: <c>TweenWait</c> completes at entry for a tween that
+/// is no longer running. The game awaits a tween for each card moved between piles (draws, discards, plays), and each
+/// such await took at least one frame at any game speed: a fight's fast-forward ran about 70 frames, now about 9, and
+/// took about 22% less time (docs/REPLAY-SPEED.md). The tween's steps and callbacks run in their own order and end where
+/// they would have; only the frame in between is gone. Infinitely looping tweens are left alone (a custom step would
+/// never end). On while <see cref="FastSwitches.On"/>.
+/// </summary>
+[HarmonyPatch(typeof(MegaCrit.Sts2.Core.Nodes.GodotExtensions.TweenHelper), nameof(MegaCrit.Sts2.Core.Nodes.GodotExtensions.TweenHelper.AwaitFinished))]
+internal static class AwaitedTweensAtOnce
+{
+    [HarmonyPrefix]
+    public static void Prefix(Tween tween)
+    {
+        if (!FastSwitches.On) return;
+        if (tween == null || !GodotObject.IsInstanceValid(tween) || !tween.IsValid() || !tween.IsRunning()) return;
+        if (tween.GetLoopsLeft() < 0) return;
+        MegaCrit.Sts2.Core.Nodes.GodotExtensions.TweenHelper.FastForwardToCompletion(tween);
     }
 }
