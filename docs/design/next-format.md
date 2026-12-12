@@ -136,6 +136,18 @@ Checked in the game (v0.114.0 and v0.115.0 `sts2.dll`, 2026-12-11):
   moved over the old one) and `AppendBytes`.
 - **v0.114.0 has no `ModStorage`.** On it, the mods write to the same account-scoped folder layout through plain
   `user://` paths, and switch to `ModStorage` on builds that have it, so files are in one place on both.
+- **Done (2026-12-12, Recorder 1.7.0, Playback 0.12.0).** Mega Crit's rules (megacrit.com/sts2-mod-rules, rule 5 "No
+  Global Filesystem Access") encourage mods to move to `ModStorage` now and say new mods will be required to use the
+  dedicated mod storage later. `src/Cairn.Mods/` is one storage interface (`IModFiles`) with two backends, chosen at
+  compile time from the build's game target (`STS2_0_115_OR_GREATER`): the game's `ModStorage` from v0.115, plain
+  files in the same folder on v0.114. The folder is the one `ModStorage` gives a mod,
+  `mod_data/<id in lower case>-<8 bytes of the id's SHA-256 in hex>/data/` (`cairnrecorder-7a75b30c05ff7899`,
+  `cairnplayback-8a6aec4b9f503a61`), the same on every OS. Each mod moves its files from its old `mod_data/<ModId>/`
+  at start (copy, read back, compare, then delete the original). The tape writer maps onto `ModStorage` as it is: it
+  never writes back over earlier bytes (body chunks, then the index and trailer, are appended; a resume's cut of a
+  torn tail and the repack replace the whole file with `WriteBytes`), `AppendBytes` opens, writes and fsyncs per
+  call just as the plain-file sink did (one call per record to the tail sidecar, one per body chunk to the tape), and a
+  torn last chunk is still found by its CRC and dropped.
 - **What Steam Cloud carries** is fixed by the game: at startup it syncs the profile save, each profile's progress,
   `current_run.save`, `current_run_mp.save` and preferences, and the run history (`SaveManager.SyncCloudToLocal`).
   Nothing a mod writes is in that list.

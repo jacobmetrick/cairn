@@ -10,8 +10,8 @@ namespace CairnPlayback.Core
 {
     /// <summary>
     /// Where the tape browser finds tapes. Each source lists <c>.cairn</c> files; the browser never opens them for writing
-    /// (a replay reads a copy). Kept behind this interface so a source can be dropped or swapped when the Workshop's rule
-    /// R5 (no reads outside the mod's own storage) is enforced: the scan of other folders goes, the imported tapes stay.
+    /// (a replay reads a copy). Kept behind this interface so a source can be dropped or swapped if reading other mods'
+    /// storage (the game side's ModFiles.Others, through ModStorage on v0.115) is ever refused: the imported tapes stay.
     /// </summary>
     public interface ITapeSource
     {

@@ -10,7 +10,7 @@ tape browser, the overlay and the floor strip, so a person replays from the game
 step 5, "The UI" below).** Raw inputs are fed from as an option, `--cairn-feed=raw`
 (0.10.0, below; whether to keep the raw layer is the user's call, design 6). A fight-end checkpoint's own key 6 is
 used from Recorder 1.6.0 on (0.10.1). The player's own moves are refused during a replay from the overlay (0.11.0,
-`Ui/ReplayInputGuard`). Next: the mod build check, take over.
+`Ui/ReplayInputGuard`). Its files are in the game's mod storage folder, through `ModStorage` on v0.115 (0.12.0, "Storage" below). Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -41,9 +41,18 @@ used from Recorder 1.6.0 on (0.10.1). The player's own moves are refused during 
   cairn-old-spgn `playback/src/CairnPlayback` at c32aeabb (`SavedRun`, `RunSetup.StartFromSave`, `FastSeek`,
   `TutorialPopups`, `BulkCheck`); read it there, never change it.
 - `Cairn.Tape` is compiled in as source (`src\Cairn.Tape\Cairn.Tape.Sources.props`), never copied.
-- Storage: `user://cairn-playback/` (copies of tapes in `tapes/`, results in `checks/`), as contract 2 of sts2-envs
-  TESTING.md 8.1 expects. Moving to the account-scoped `mod_data\CairnPlayback\` (design 3.3, as the new Recorder does)
-  needs `sts2env.ps1`'s check to read results there; not done yet.
+- Storage (0.12.0; design 3.3, rule R5, Mega Crit's rule 5: `../recorder/CLAUDE.md` "Storage"): the folder the game's
+  `ModStorage` gives this mod, `mod_data/cairnplayback-8a6aec4b9f503a61/` in the account folder, through
+  `src/Cairn.Mods` (the game's `ModStorage` on v0.115 and later, plain files in the same folder on v0.114):
+  `data/tapes/` (imported tapes), `data/checks/` (results: `check-`, `seek-`, `replay-`, `back-`, `ui-TIME`, state
+  dumps), `data/logs/` (each replay's log), and `scratch/tapes/` (the working copy of each tape a replay reads; the
+  game empties `scratch/` at each start). `Ui/PlaybackStorage.cs` (the folders, the browser's sources, imports and the
+  move of 0.9.0-0.11.0's imports from `mod_data/CairnPlayback/tapes` at start, copy-verify-delete as the Recorder's),
+  `WorkDir.cs` (`TapeFiles`: a tape's location is `mod_data/<folder>/data/<name>` for a file in a mod's storage, else an
+  OS path that is only read to copy it, a picked import or a `--cairn-check` argument; `WorkDir`: the results).
+  `user://cairn-playback/`, where 0.11.0 and earlier wrote copies and results, is left alone: the old world's Playback
+  uses it too. sts2-envs `sts2env.ps1 check` reads results from both (`Get-CheckDirs`), as do
+  `tools\migration-measures\parse_new_*.py` (`checks_dirs.py`).
 
 **Co-op (0.4.0, design 8).** Each seat's `.cairn` replays that seat's view, ported from cairn-old-spgn's co-op replay
 (`docs/COOP-PLAN.md` there, "replay as the host of an empty lobby"). The checkpoint is the full multiplayer save; it
@@ -158,7 +167,7 @@ v0.115.
 
 ## Check, replay and seek (headless, in a `-World cairn` env)
 
-`--cairn-check <tape or folder[;…]>`: from the main menu, each `.cairn` is copied into `cairn-playback\tapes\` and
+`--cairn-check <tape or folder[;…]>`: from the main menu, each `.cairn` is copied into Playback's `scratch\tapes\` and
 handled, back to the main menu between runs, then the game quits.
 
 - Alone: each tape is **replayed from the start** (its first room's checkpoint) to its end, every check on, as the old
@@ -207,9 +216,9 @@ a controller or the keyboard alone reaches everything; `FocusKeeper` holds a con
 game moves it to its own screen's default control). Glyphs are drawn into textures (`UiKit.Texture`), not taken from a
 font.
 - `TapeBrowser`: "Replay tape…" on the main menu (linked below the menu's last button for a controller), a list of
-  `Core/TapeShelf` rows from `PlaybackStorage.Sources()` (`ITapeSource`: imported tapes in the account's
-  `mod_data/CairnPlayback/tapes`, the generic `mod_data/*/tapes` scan, swappable when rule R5 is enforced, and
-  `cairn-playback/tapes/` copies), a floor strip to pick where to start, Replay, Import tape… (an in-game `FileDialog`,
+  `Core/TapeShelf` rows from `PlaybackStorage.Sources()` (`ITapeSource`: imported tapes in Playback's own storage,
+  the `tapes/` folder of every other mod's storage (generic: `ModFiles.Others`, through `ModStorage.For` for each mod in the game's mod list on v0.115, every `mod_data/*/data` folder on v0.114), and
+  the working copies in `scratch/tapes/`), a floor strip to pick where to start, Replay, Import tape… (an in-game `FileDialog`,
   never the OS's), Import selected, Copy path (no Open folder: rule R2), Close.
 - `ReplaySession`: one replay from the browser. It seeks, runs the replay with `Session` set, and on its way: a Back by
   load (`StepBack.ReloadAsync`), a seek to a floor (`StepBack.LoadInPlaceAsync`, the run torn down in place) and a gap

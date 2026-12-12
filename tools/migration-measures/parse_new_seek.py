@@ -1,5 +1,5 @@
 """The new Playback's seek times (design 12.1) from an sts2-envs env of the new world: the seek measure files its check
-writes (cairn-playback/checks/seek-*.tsv: tape, floor, target, seconds, result, ...), one seek per launch
+writes (checks/ of Playback's storage, checks_dirs.py: seek-*.tsv: tape, floor, target, seconds, result, ...), one seek per launch
 (run-new-seek.ps1). The time is from opening the tape to the room being ready for its first decision.
 
 Usage: python -I parse_new_seek.py ENV_DIR [OUT_TSV]
@@ -7,12 +7,12 @@ With OUT_TSV writes docs/measures/new-seek.tsv (tape, floor, seconds; floor as a
 launch of each kept); without it prints the rows. A seek that was not clean is left out and reported.
 """
 import csv, glob, os, sys
+from checks_dirs import check_files
 
 env = sys.argv[1]
-checks = os.path.join(env, r'host\AppData\Roaming\SlayTheSpire2\cairn-playback\checks')
 rows = {}
 bad = []
-for f in sorted(glob.glob(os.path.join(checks, 'seek-*.tsv'))):
+for f in sorted(check_files(env, 'seek-*.tsv'), key=os.path.basename):
     with open(f, encoding='utf-8') as fh:
         for r in csv.DictReader(fh, delimiter='\t'):
             if r['result'] != 'clean':

@@ -1,5 +1,5 @@
 """The new Playback's Back times (design 11.4 and 12.1) from sts2-envs envs of the new world: the Back files its check
-writes (cairn-playback/checks/back-*.tsv: tape, case, from, target, path, ms, detail; one row per Back, timed from the
+writes (checks/ of Playback's storage, checks_dirs.py: back-*.tsv: tape, case, from, target, path, ms, detail; one row per Back, timed from the
 request to the game idle at the target), made by run-new-back.ps1 with --cairn-check-back.
 
 Usage: python -I parse_new_back.py ENV_DIR[;ENV_DIR...] [OUT_TSV]
@@ -8,6 +8,7 @@ tables.py BACK_PATHS), n, median_ms, p90_ms, max_ms; then `all` and `loads` (how
 checkpoint). Every back-*.tsv of each env is read (run-new-back.ps1 clears them before a sweep). Without OUT_TSV prints the rows.
 """
 import csv, glob, os, statistics, sys
+from checks_dirs import check_files
 
 # Playback's path names (playback/src/CairnPlayback/Back/StepBack.cs) -> the table's rows.
 FIGHT = 'Fight copy written back (inside the current fight)'
@@ -43,10 +44,9 @@ def main():
     by = {}
     total = loads = 0
     for env in envs:
-        checks = os.path.join(env, 'host', 'AppData', 'Roaming', 'SlayTheSpire2', 'cairn-playback', 'checks')
-        files = sorted(glob.glob(os.path.join(checks, 'back-*.tsv')))
+        files = sorted(check_files(env, 'back-*.tsv'))
         if not files:
-            print(f'no back-*.tsv in {checks}', file=sys.stderr)
+            print(f'no back-*.tsv in {env}\'s checks', file=sys.stderr)
             continue
         for f in files:
             with open(f, encoding='utf-8') as fh:
