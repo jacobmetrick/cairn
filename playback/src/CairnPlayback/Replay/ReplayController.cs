@@ -787,6 +787,7 @@ internal sealed partial class ReplayController
                 break;
             case NetPickRelicAction pick:
                 await UiDriver.OpenTreasureChestAsync(this);
+                await WaitForTreasureAwardsAsync(record.Index);
                 action = GameBuild.WithTreasureRound(pick, TapeDecoder.TreasureRound);
                 break;
             case NetVoteToMoveToNextActAction:
@@ -1291,7 +1292,11 @@ internal sealed partial class ReplayController
             return false;
         }
         var action = decoded.Action!;
-        if (action is NetPickRelicAction pick) action = GameBuild.WithTreasureRound(pick, TapeDecoder.TreasureRound);
+        if (action is NetPickRelicAction pick)
+        {
+            await WaitForTreasureAwardsAsync(record.Index);
+            action = GameBuild.WithTreasureRound(pick, TapeDecoder.TreasureRound);
+        }
         string who = PlayerLabel(record.Owner);
         SetWaiting($"Waiting until the game accepts {who}'s {record.TypeName}");
         var cm = CombatManager.Instance;
@@ -1462,6 +1467,18 @@ internal sealed partial class ReplayController
     }
 
     internal void SetWaiting(string text) => Waiting = text;
+
+    /// <summary>
+    /// Before a treasure pick: waits until the room's last award animation has obtained its relics and set up the
+    /// next round (<see cref="TreasureAwards"/>), as a player waits before picking again.
+    /// </summary>
+    private async Task WaitForTreasureAwardsAsync(int recordIndex)
+    {
+        if (!TreasureAwards.InProgress) return;
+        SetWaiting("Waiting for the treasure room's awards");
+        if (!await WaitUntilAsync(() => !TreasureAwards.InProgress, 20))
+            Log.Line($"#{recordIndex}: the treasure room's awards still animating after 20 s; picking anyway.");
+    }
 
     /// <summary>Polls a condition every frame until it holds or the timeout passes.</summary>
     internal async Task<bool> WaitUntilAsync(Func<bool> condition, double timeoutSeconds)
