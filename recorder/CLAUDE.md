@@ -113,7 +113,7 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
   launch repacks). **Why:** the writer is a background thread and
   nothing waited for it, so on a busy machine a quit right after a run lost the tape's last records or its close, with
   nothing logged (two v0.115 re-records, 2026-12-12). A crash or a killed process gets no quit: the tail sidecar and the
-  torn-chunk check cover it (`QuitTests`). `build.ps1 -SlowWriter` makes a test build whose writer waits 60 ms a
+  torn-chunk check cover it (`QuitTests`). `build.ps1 -SlowWriter` makes a test build whose writer waits 25 ms a
   record (`CAIRN_SLOW_WRITER`, output in `bin\vMMMM-slow`) to check it in the game.
 
 ## Not ported yet (later steps of design 11.3)

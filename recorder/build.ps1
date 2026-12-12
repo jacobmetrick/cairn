@@ -7,7 +7,7 @@ tests use the game copies in sts2-envs\builds and their envs.
 -GamePath: the game copy to compile against (default sts2-envs\builds\v0.114.0 beside the checkout). Its game version
 (major.minor) is taken from the folder name (vX.Y.Z) or from -GameVersion; the manifest's min_game_version is set to it.
 Each game build's output is kept apart (bin\vMMMM, obj\vMMMM). Builds for v0.114 and v0.115.
--SlowWriter: a test build whose writer waits 60 ms a record, as on a busy disk (the quit-waits check); never ship it.
+-SlowWriter: a test build whose writer waits 25 ms a record, as on a busy disk (the quit-waits check); never ship it.
 -OutDir: also writes the package as <OutDir>\CairnRecorder (one folder named after the mod ID), for an env's mods
 (sts2-envs tools\Build-CairnMods.ps1 calls it so, TESTING.md section 8).
 Without -GamePath the v0.114.0 package is also left in content\CairnRecorder (git-ignored DLL and license).

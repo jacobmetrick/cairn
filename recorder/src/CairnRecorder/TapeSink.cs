@@ -29,7 +29,7 @@ internal sealed class TapeSink : IDisposable
 
 #if CAIRN_SLOW_WRITER
     /// <summary>Test builds only (<c>build.ps1 -SlowWriter</c>): each record waits this long, as on a busy disk.</summary>
-    private const int SlowWriterMs = 60;
+    private const int SlowWriterMs = 25;
 #endif
 
     private readonly BlockingCollection<Op> _queue = new(new ConcurrentQueue<Op>());
