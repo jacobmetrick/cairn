@@ -34,29 +34,47 @@ Evidence:
   `ERROR: Condition "!success" is true. at: _ref (core/variant/array.cpp:63)` with the C# backtrace
   `AssetLoadingSession.CheckLoadingStatus`: the engine taking a reference to an `Array` whose count was already 0.
 - Reproduced: sts2-envs `tools/gc-stress-probe` (a test-only mod: a background thread forcing a gen-0 collection and
-  the finalizers every millisecond) beside Playback, headless, eight multi-act `tapes\rra17` tapes (v0.114.0, envs
-  `gcs-a`, `gcs-b`). Without the fix the game crashed in `CheckLoadingStatus` (event 1026 stack as above, the `_ref`
-  error in its log) and at the next preload; with it, no crash in the loader (results below). The same probe with
-  no Cairn mod calling the binding in a loop from its own thread hit nothing in 1.6 million calls, there the
-  temporary stays alive in the caller's frame: it takes the inlined call in the game's own method.
+  running the finalizers every millisecond) beside Playback, headless, eight multi-act `tapes\rra17` tapes per launch
+  set (v0.114.0, Spirebird none, envs `gcs-a`, `gcs-b`, `gco-1`, `gco-2`). Without the fix the game died or hung at
+  the loader, the `_ref` error the last line of its log and event 1026's stack as above (table below). The probe with
+  no Cairn mod, calling the binding in a loop from its own thread, hit nothing in 1.6 million calls: called directly
+  the temporary stays alive in the binding's own frame; the game's call is inlined into its method, where it does not.
+- The same stress showed the second site once the loader was fixed: `Tween.TweenProperty(node, "scale", ...)`, whose
+  binding hands over a temporary `NodePath` made from the string (`FATAL: Index p_index = 0 is out of bounds` at
+  `cowdata.h:187` under `NCardSmithVfx.PlayAnimation` and `CardPileCmd.AppendPileLerpTween`).
 
-Not ours: Playback and the Recorder make no such call; their threads (the Recorder's tape writer, repack and hashing)
-touch no Godot objects. The old per-frame `GetChildren()` polls (0.10.0's raw feed, the old world's `PLAN.md`) only
+Not ours: Playback and the Recorder make no such call on a hot path; their threads (the Recorder's tape writer, repack
+and hashing) touch no Godot objects. Ours only in rate: a fast replay preloads and animates far more per hour than play,
+and allocates about 1.6 GB a tape (0QMW9DE588F4: 261 gen-0, 159 gen-1 and 31 gen-2 collections in its 74 s replay),
+each collection a chance. The old per-frame `GetChildren()` polls (0.10.0's raw feed, the old world's `PLAN.md`) only
 added finalizer work.
 
 ## The fix (0.18.10, `src/CairnPlayback/AssetLoadKeepAlive.cs`)
 
-A Harmony transpiler on the loader's methods that call `LoadThreadedGetStatus` (found by their IL:
-`CheckLoadingStatus`, `ProcessVfxQueue` on v0.114 and v0.115) sends each call through `AssetLoadKeepAlive.Status`,
-which passes an array it holds until the call returns and then frees at once. The status is the same; the progress
-written into the array is unused, as before. Always on while Playback is loaded, replay or not (the bug is the same in
-play). The log says `Asset loader keep-alive: 2 method(s) of the game's loader patched (...)`.
+- `AssetLoadKeepAlive`: a Harmony transpiler on the loader's methods that call `LoadThreadedGetStatus` (found by their
+  IL: `CheckLoadingStatus`, `ProcessVfxQueue` on v0.114 and v0.115) sends each call through
+  `AssetLoadKeepAlive.Status`, which passes an array it holds until the call returns and then frees at once. The
+  status is the same; the progress written into the array is unused, as before. The log says `Asset loader keep-alive:
+  2 method(s) of the game's loader patched (ProcessVfxQueue, CheckLoadingStatus)`.
+- `TweenPropertyKeepAlive`: a postfix on `Tween.TweenProperty` that reads its `NodePath` argument, so the argument
+  lives until the native call has returned.
 
-The other binding temporaries stay: they are in the game's code all over, at the rate of animations rather than of
-frames. Under the stress probe one fixed launch died in `NCardSmithVfx.PlayAnimation` (`TweenProperty` with a string
-property path, `Index p_index = 0 is out of bounds (size() = -86...)`), so a crash a long time apart remains
-possible and `sts2env.ps1 check` keeps its relaunch.
+Both always on while Playback is loaded, replay or not: the bug is the same in play, only rarer. Generic: no mod is
+named, and nothing a run computes changes.
 
-## Results
+## Results (GC stress probe, 2026-12-12)
 
-RESULTS
+| Build | Tape replays | Deaths or hangs | Where |
+|---|---|---|---|
+| 0.18.5 (no fix) | 27 | 9 (5 crashes 0xC0000005, 4 hangs with no CPU) | all at the loader: 8 with the `_ref` error as the log's last line, 1 at the next preload |
+| loader fix only | 15 | 4 | none at the loader: `TweenProperty` twice, a finalizer, heap corruption |
+| 0.18.10 (both) | 16 | 0 | |
+
+The rounds vary (one 0.18.5 round of 8 had none), but no loader death with the fix, and none at all with both.
+Without the probe the rate was about one per long sweep (Windows logged 24 such crashes of headless envs from
+2026-12-06 to 12-12); it is too rare to measure in a day of normal runs, so the stress numbers are the measure.
+
+Still possible: other temporaries of the same kind in the game's code (a finalizer or a Spine call: 9 of the 16
+logged stacks), at the rate of ordinary calls. `sts2env.ps1 check` keeps its relaunch. Not adopted, but measured: a
+256 MB gen-0 budget (`DOTNET_GCgen0size=0x10000000` in the game's environment) cut that tape's gen-0 collections from
+261 to 51; worth trying in sts2env if crashes are still seen.
