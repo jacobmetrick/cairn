@@ -4,24 +4,23 @@ Which route-A tapes (design 12.2; `docs/SCENARIO-INVENTORY.md`) the new world do
 ranked by how many tapes each gap stops first. Clean means: the dual run replayed the old tape clean, the recorded
 seat's `.cairn` has as many steps as the old Playback's replay it recorded, and the new Playback replays it clean from
 the start and from seeks at floors 19, 30 and 46; for a co-op run, every seat's `.cairn` (the coverage table in
-`MIGRATION-MEASURES.md` counts the replay from the start only; both are 67 now).
+`MIGRATION-MEASURES.md` counts the replay from the start only; both are 69 now).
 
 Made 2026-12-11 by `tools/migration-measures/rerecord-route-a.ps1` (its README): every route-A tape re-recorded by
 Cairn Recorder 1.3.0 (Session in place at a resume, console kinds 15 and 17; old Playback 0.9.115 for the dual run),
 the four that needed it by Cairn Recorder 1.4.0 (mod-screen picks: `VW1VLVVB5EQU`, `BMK3VTXB1KD8`, `D206P7HKQDH4`,
 `D666EULNXUTP`), and replayed by Playback 0.7.0 (co-op seats, console commands, resumes, act entry hooks after a Neow
-checkpoint, mod state and mod-screen picks), v0.114.0 headless and muted, lean envs,
+checkpoint, mod state and mod-screen picks; `D206P7HKQDH4`'s dual run with old Playback 0.9.120), v0.114.0 headless and muted, lean envs,
 Workshop mods per tape. The tables are generated from `docs/measures/new-rerecord.tsv`, `new-replay.tsv` and
 `old-resume-reloads.tsv`; a tape's cause is what the Playback says it stopped on (a Session or gap it names counts as
 a resume), else its first unported feature (console, mod screen, mod state, co-op, in that order), else "seek" or
 "other". Rerun the command after a Recorder or Playback change; the prose below is by hand.
 
 <!-- generated: GAPS_TABLE -->
-67 of 69 route-A tapes replay clean in the new world (from the start and from floors 19, 30 and 46); 2 do not.
+69 of 69 route-A tapes replay clean in the new world (from the start and from floors 19, 30 and 46); 0 do not.
 
 | Rank | Gap | Tapes it stops first | Of those, the only gap the tape has | Other gaps the same tapes have |
 |---:|---|---:|---:|---|
-| 1 | Re-record: the dual run made no whole `.cairn` (old Playback or new Recorder) | 2 | 0 | co-op 2, mod state 2 |
 <!-- /generated: GAPS_TABLE -->
 
 ## The gaps, in order
@@ -33,18 +32,8 @@ Co-op is no longer a gap of its own (Playback 0.4.0, 2026-12-11): every seat's `
 clean from the start, and from seeks to floors 5 and 8 as well (a by-hand check in env `cn-coop`: `743C77T9VBXN` and
 `UKZK8EKNGQ67` end before floor 19).
 
-1. **Re-record (2 tapes, one co-op run): `D206P7HKQDH4`** (co-op with Downfall, host and joiner tapes). Every seat's
-   `.cairn` replays clean (33/33, 26 of 26 checksums, with its mod state and Downfall's config applied), but the old
-   Playback's replay counted 35 steps: the two extra are the joiner's two `PrismaticConfigMessage`s (a mod's own net
-   message) right after the run start. In the dual run the old Playback's stand-in net service (`ReplayHostService`)
-   hands a teammate's message straight to the handlers registered with it, never through the game's
-   `NetMessageBus.SendMessageToAllHandlers`, which is where the Recorder sees a mod's messages (generically, as in a
-   real co-op game). So the dual run cannot show them to the Recorder; this is not a Recorder or Playback fault, and
-   both seats replay clean without them. Closing it needs the frozen old Playback to deliver mod-type messages through
-   a real `NetMessageBus` (allowed for re-recording, design 12.2), a new old-Playback build, and a `-Only
-   D206P7HKQDH4` re-record with it.
-
-The last six (2026-12-11, Cairn Recorder 1.4.0 and Playback 0.7.0): four closed, D206 above left.
+No route-A tape is left (2026-12-11). The last six were closed with Cairn Recorder 1.4.0, Playback 0.7.0 and, for
+`D206P7HKQDH4`, the old Playback 0.9.120 in its dual run:
 
 - **Mod-screen picks** (`VW1VLVVB5EQU`, `BMK3VTXB1KD8`): the Recorder writes kind 16 (`Mods/ModChoices.cs`) and
   Playback answers it (`Replay/ModChoiceReplay.cs`), both ported and generic. Re-recorded; clean 203/203 and 3/3.
@@ -61,6 +50,15 @@ The last six (2026-12-11, Cairn Recorder 1.4.0 and Playback 0.7.0): four closed,
   choice (#82) and the purchase itself (#86). `ReplayScript.MovePurchasesBeforeTheirEffects` now looks past a map vote
   and move when an effect of the same purchase comes before them; of the 69 tapes' scripts only J342's changes.
   Playback only, no re-record.
+- **`D206P7HKQDH4`** (co-op with Downfall, host and joiner tapes): every seat replayed clean, but the recorded seat's
+  `.cairn` had 33 steps where the old Playback's replay had 35. The two missing were the joiner's two
+  `PrismaticConfigMessage`s (a mod's own net message) right after the run start: in the dual run the old Playback's
+  stand-in net service handed a teammate's message straight to the handlers registered with it, never through the
+  game's `NetMessageBus.SendMessageToAllHandlers`, where the Recorder sees a mod's messages (as on a real host). Old
+  Playback 0.9.120 (cairn-old-spgn, allowed for re-recording, design 12.2) delivers a mod's message types through a game
+  `NetMessageBus`; re-recorded with it (sts2-envs `mod-builds\cn-last6-p0.9.120-v0.114.0`), the recorded seats replay
+  clean 35/35 and the other seats 33/33, the joiner's mod messages delivered by the new Playback.
+
 The seek gap and the daily run are closed (Playback 0.6.1, 2026-12-11), both in Playback with no Recorder or format
 change. `2Q8ER2S6B9XM` from floor 46: the checkpoint held the right counters, but the player's Ocarina draws a card from
 CombatCardGeneration on turn 1, and after a load the first turn runs before the room-entered event; the room entry
@@ -94,6 +92,4 @@ save before its room is entered (`9LJM56441HVB` floor 46: Lord's Parasol buys th
 <!-- generated: GAPS_TAPES -->
 | Tape | Players | Has | New result (from the start) | First divergence | Cause |
 |---|---:|---|---|---|---|
-| `D206P7HKQDH4_NECROBINDER_Standard_4_v0_114_0_inprogress_host.spgn` | 2 | co-op, mod state | clean 33/33; clean 33/33 | the .cairn has 33 steps, the old tape 35: the Recorder left some out | re-record |
-| `D206P7HKQDH4_NECROBINDER_Standard_4_v0_114_0_inprogress_joiner.spgn` | 2 | co-op, mod state | clean 33/33; clean 33/33 | the .cairn has 33 steps, the old tape 35: the Recorder left some out | re-record |
 <!-- /generated: GAPS_TAPES -->

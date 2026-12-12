@@ -180,10 +180,10 @@ Per-tape results are the `old_replay` column of `scenario-inventory.tsv`.
 <!-- generated: COVERAGE_TABLE -->
 | Build | Scenarios | Old: replayed clean | Old: not clean | Steps in the clean replays | Checksums in the clean replays | New: replayed clean |
 |---|---:|---:|---:|---:|---:|---:|
-| v0.114.0 | 79 | 69 | 10 | 19,603 | 20,883 | 67 |
+| v0.114.0 | 79 | 69 | 10 | 19,603 | 20,883 | 69 |
 | v0.113.1 | 33 | 32 | 1 | 16,882 | 21,836 | 0 |
 | v0.111.0 | 71 | 57 | 14 | 43,220 | 52,526 | 0 |
-| **All** | **183** | **158** | **25** | **79,705** | **95,245** | **67** |
+| **All** | **183** | **158** | **25** | **79,705** | **95,245** | **69** |
 <!-- /generated: COVERAGE_TABLE -->
 
 - Each tape on its own game build (v0.111.0 and v0.113.1 tapes on those builds, with the Playback built for them).
@@ -216,10 +216,10 @@ Per-tape results are the `old_replay` column of `scenario-inventory.tsv`.
 - New, seek and daily (2026-12-11, Playback 0.6.1, same tapes): 63 replay clean from the start and from every seek
   (the daily run 25_11_2026_1P added, 2Q8ER2S6B9XM now clean from floor 46 too; none lost). Playback only: tape sizes
   unchanged.
-- New, the last six (2026-12-11, Cairn Recorder 1.4.0 and Playback 0.7.0): 67 replay clean from the start and from
-  every seek (J342LPTVTCR2, VW1VLVVB5EQU, BMK3VTXB1KD8 and D666EULNXUTP added; none lost). Mod state, mod-screen picks
-  and a Blitz purchase's order in Playback; kind 16 in the Recorder; D666's mod settings file in the dual env. Left:
-  D206P7HKQDH4's host and joiner tapes, clean but two steps short (a dual-run limit, NEW-WORLD-GAPS.md). The re-records
+- New, the last six (2026-12-11, Cairn Recorder 1.4.0 and Playback 0.7.0): all 69 replay clean from the start and from
+  every seek (J342LPTVTCR2, VW1VLVVB5EQU, BMK3VTXB1KD8, D666EULNXUTP and D206P7HKQDH4's two tapes added; none lost). Mod state, mod-screen picks
+  and a Blitz purchase's order in Playback; kind 16 in the Recorder; D666's mod settings file in the dual env. D206's
+  dual run used old Playback 0.9.120, which hands a mod's net messages through a game NetMessageBus. The re-records
   barely move the sizes (modded median 31.2 to 34.7 KB: D666 now holds all 235 steps, not 21).
 - Of the 158, the 69 on v0.114.0 are what the new world must replay clean first; the 89 on older builds wait on the
   decision in SCENARIO-INVENTORY.md (route C).

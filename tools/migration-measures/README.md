@@ -69,7 +69,7 @@ by dual run: `route_a.py plan` finds each old tape in the main checkout's git-ig
 sha256) and groups them into envs (`cn-rra-p1..`: tapes without mods over `-Parallel` envs; `cn-rra-m1..`: one per
 Workshop mod set, the kept mods from sts2-envs `mod-builds\workshop`), and `rerecord-env.ps1` makes each env afresh
 (`-World dual`, lean, the old Playback 0.9.115 from `mod-builds\loader-l865-p0.9.115-v0.114.0`) and runs one headless,
-muted check launch per tape, noting the `.cairn` it adds (a tape whose sts2-envs regression manifest entry has `mod_configs`, such as D666EULNXUTP's Act Toggler 2 settings, gets those files in the profile's `mod_configs` folder for its launch only). The tapes land in `tapes\playback\` (a co-op tape's other seats
+muted check launch per tape, noting the `.cairn` it adds (a tape whose sts2-envs regression manifest entry has `mod_configs`, such as D666EULNXUTP's Act Toggler 2 settings, gets those files in the profile's `mod_configs` folder for its launch only; `-OldMods` picks another old Playback build: D206P7HKQDH4's re-record used 0.9.120, sts2-envs `mod-builds\cn-last6-p0.9.120-v0.114.0`, which hands a mod's net messages through a game `NetMessageBus` so the new Recorder sees them). The tapes land in `tapes\playback\` (a co-op tape's other seats
 in `tapes\playback\extra\`) with `rerecord-map.tsv` (source tape, `.cairn`, size, the old Playback's result). Then
 `route_a.py rerecord` writes `docs/measures/new-rerecord.tsv` (sizes: `NEW_SIZE_TABLE`), `measures.ps1 -Measure newreplay
 -KeepGoing` replays them all, and the tables regenerate, `docs/NEW-WORLD-GAPS.md` with them (`GAPS_TABLE`: causes
