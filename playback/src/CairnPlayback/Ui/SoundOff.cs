@@ -5,7 +5,7 @@ using MegaCrit.Sts2.Core.Saves;
 namespace CairnPlayback;
 
 /// <summary>
-/// The game's sound effects are silent while a cover is up (0.18.8, the user's look: a Back from a reward screen into
+/// The game's sound effects are silent while a cover is up (0.18.9, the user's look: a Back from a reward screen into
 /// its fight played the fight's sounds under the still): a Back's still (<see cref="ScreenCover"/>) or the whole
 /// loading screen. The game's own SFX volume is set to nothing through its audio manager and put back from the player's
 /// setting (<c>SettingsSave.VolumeSfx</c>, never written) when the last cover goes, as <see cref="DrawingOff"/> does

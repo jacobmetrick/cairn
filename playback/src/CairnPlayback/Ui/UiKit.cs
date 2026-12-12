@@ -49,7 +49,7 @@ internal static class UiKit
     public static readonly int[] TipMargins = { 55, 43, 91, 32 };
 
     /// <summary>
-    /// The overlay's panel styled as the game's tooltips (0.18.8, the user's ask): their background, with room inside for
+    /// The overlay's panel styled as the game's tooltips (0.18.9, the user's ask): their background, with room inside for
     /// the panel's rows; the flat panel when the game's texture is not there.
     /// </summary>
     public static StyleBox TipStyle()
@@ -132,7 +132,7 @@ internal static class UiKit
     {
         button.FocusMode = Control.FocusModeEnum.All;
         button.AddThemeStyleboxOverride("focus", FocusStyle());
-        // On the release, as the game's own buttons (0.18.8, the user's look; 0.18.6 and 0.18.7 acted on the press). In a
+        // On the release, as the game's own buttons (0.18.9, the user's look; 0.18.6 and 0.18.7 acted on the press). In a
         // run the game's input handlers can take a left button's release before the GUI sees it, so the overlay's buttons
         // lit on hover and never fired: after a press on the button, the mouse button's own state is watched, and a
         // release over the button that the button did not report fires it once.

@@ -390,7 +390,7 @@ internal sealed class ReplaySession
     /// <summary>
     /// A seek to a fight room's start (a monster, elite or boss room, from its room checkpoint): the loading screen comes
     /// off and the seek's speed ends as the game sets the fight up (<c>CombatManager.CombatSetUp</c>), so its opening
-    /// effects play at the player's speed under their eyes (0.18.8, the user's look: ER0ZY92QYFGU act 3, the Dazeds
+    /// effects play at the player's speed under their eyes (0.18.9, the user's look: ER0ZY92QYFGU act 3, the Dazeds
     /// shuffled in and Twisted Funnel's poison were over before the screen lifted at the first decision). Not for a point
     /// inside a room, which replays decisions to it first.
     /// </summary>

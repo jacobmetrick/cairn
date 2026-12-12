@@ -230,7 +230,7 @@ internal static class StepBack
     /// <summary>
     /// The checkpoint a load for <paramref name="target"/> starts from: the latest live one before it that a load lands
     /// on (a recording start or resume, a room entry, a fight's end). An ancient event's end (point 3) is not used, nor
-    /// (with the records) the end of a fight inside a room that is not a combat room (0.18.8: an event's fight, whose save
+    /// (with the records) the end of a fight inside a room that is not a combat room (0.18.9: an event's fight, whose save
     /// loads onto a reward screen the event never shows, so the replay never reached the event's exit: ER0ZY92QYFGU
     /// floor 38, a Back from floor 39 into it diverged after 30 s); the room's entry is loaded and the fight replayed.
     /// </summary>

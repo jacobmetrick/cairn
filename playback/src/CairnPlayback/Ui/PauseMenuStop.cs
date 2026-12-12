@@ -7,7 +7,7 @@ using MegaCrit.Sts2.Core.Nodes.Screens.PauseMenu;
 namespace CairnPlayback;
 
 /// <summary>
-/// The game's pause menu during a replay (0.18.8, the user's ask): while the replay holds the run (the input guard
+/// The game's pause menu during a replay (0.18.9, the user's ask): while the replay holds the run (the input guard
 /// refuses the player's moves), Give Up and Save and Quit are hidden and a Stop button, a copy of the menu's Settings
 /// button (its style), ends the replay as the overlay's Quit does. When the replay lets go (stuck, the tape's end) the
 /// game's own buttons come back. The game's buttons are found by their names in the menu's <c>%ButtonContainer</c>.

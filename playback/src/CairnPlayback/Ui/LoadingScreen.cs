@@ -68,7 +68,7 @@ internal static class LoadingScreen
         };
         if (small)
         {
-            // In the middle of the screen and bigger (0.18.8, the user's look; it was 40 px in the bottom right corner).
+            // In the middle of the screen and bigger (0.18.9, the user's look; it was 40 px in the bottom right corner).
             reel.SetAnchorsPreset(Control.LayoutPreset.Center);
             reel.OffsetLeft = -40; reel.OffsetTop = -40; reel.OffsetRight = 40; reel.OffsetBottom = 40;
             _layer.AddChild(reel);
@@ -83,7 +83,7 @@ internal static class LoadingScreen
             var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
             box.AddThemeConstantOverride("separation", 18);
             // The tape as the top bar's charm draws it, in white: its outline and two reels turning together, the same way
-            // and speed, each from its own random angle (0.18.8; .NET's own random numbers, not the game's).
+            // and speed, each from its own random angle (0.18.9; .NET's own random numbers, not the game's).
             var (deck, reels) = TapeArt.Build(240, Colors.White);
             TapeArt.Spin(reels[0], 1.4, from: (float)(Random.Shared.NextDouble() * Mathf.Tau));
             TapeArt.Spin(reels[1], 1.4, from: (float)(Random.Shared.NextDouble() * Mathf.Tau));

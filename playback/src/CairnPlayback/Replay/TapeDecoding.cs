@@ -268,8 +268,9 @@ internal static class TapeDecoder
 
     /// <summary>
     /// v0.114 added <c>roundIndex</c> (8 bits) after the optional relic index, for Blitz treasure rooms, which now
-    /// have two pick rounds. Tapes from earlier builds have only the index. The round is set to 0 here; the replayer
-    /// replaces it with the live round when it enqueues the pick (<see cref="TreasureRound"/>).
+    /// have two pick rounds. Tapes from earlier builds have only the index. The round is set to
+    /// <see cref="UnrecordedTreasureRound"/> here; the replayer replaces it with the live round when it enqueues the
+    /// pick (<see cref="TreasureRound"/>). A recorded round is kept as recorded.
     /// </summary>
     private static DecodedAction? DecodeLegacyPickRelic(ActionRecord record)
     {
@@ -280,10 +281,13 @@ internal static class TapeDecoder
             int? index = reader.ReadBool() ? reader.ReadInt(8) : null;
             int leftover = record.Payload.Length * 8 - reader.BitPosition;
             if (leftover < 0 || leftover >= 8) return null;
-            return new DecodedAction { Record = record, Action = new NetPickRelicAction { relicIndex = index }, LeftoverBits = leftover };
+            return new DecodedAction { Record = record, Action = new NetPickRelicAction { relicIndex = index, roundIndex = UnrecordedTreasureRound }, LeftoverBits = leftover };
         }
         catch { return null; }
     }
+
+    /// <summary>The round of a treasure pick decoded from a tape that records none (before v0.114).</summary>
+    public const int UnrecordedTreasureRound = -1;
 
     private static readonly FieldInfo? CurrentRoundField =
         typeof(MegaCrit.Sts2.Core.Multiplayer.Game.TreasureRoomRelicSynchronizer).GetField("_currentRound", BindingFlags.Instance | BindingFlags.NonPublic);

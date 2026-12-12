@@ -63,7 +63,7 @@ internal static class ReplayOverlay
         {
             AnchorLeft = 1, AnchorRight = 1, AnchorTop = 0, AnchorBottom = 0,
             OffsetLeft = -Width - 12, OffsetRight = -12, OffsetTop = TopBarBottom() + 8,
-            // Grown to the left when its content is wider than Width (the tooltip style's margins, 0.18.8): never off the screen.
+            // Grown to the left when its content is wider than Width (the tooltip style's margins, 0.18.9): never off the screen.
             GrowHorizontal = Control.GrowDirection.Begin,
             MouseFilter = Control.MouseFilterEnum.Stop,
             Name = "CairnOverlayPanel",
@@ -94,7 +94,7 @@ internal static class ReplayOverlay
 
         _strip = new FloorStrip(session.Rooms, (room, point) => _session?.SeekTo(room.Floor, point), Width - 20);
         box.AddChild(_strip.Root);
-        // The line for a load, a Back, a stuck step or a refused move: under the strip (0.18.8, the user's look).
+        // The line for a load, a Back, a stuck step or a refused move: under the strip (0.18.9, the user's look).
         _busy = UiKit.Label(14, new Color(0.75f, 0.9f, 1f), width: Width - 20);
         box.AddChild(_busy);
 
@@ -357,7 +357,7 @@ internal static class ReplayOverlay
     /// deck), the panel moves into the game's UI right under that screen, out of reach of the mouse and the focus, and
     /// comes back to the overlay's layer when it closes. The map is not one: the panel stays over it. While one of the
     /// game's tooltips shows (the map's rooms, the top bar's buttons), the panel sits right under the game's tooltips
-    /// (<c>NGame.HoverTipsContainer</c>), still over the rest of the game, so the tooltip is drawn over it (0.18.8, the
+    /// (<c>NGame.HoverTipsContainer</c>), still over the rest of the game, so the tooltip is drawn over it (0.18.9, the
     /// user's look), and goes back to its layer when the tooltip goes; not while a cover is up (drawing off, only
     /// Playback's own layers are drawn).
     /// </summary>
@@ -383,7 +383,7 @@ internal static class ReplayOverlay
 
     /// <summary>
     /// The speed row above the floor strip while playing (it is what Play is about), under it when only the details show
-    /// it (0.18.8, the user's look).
+    /// it (0.18.9, the user's look).
     /// </summary>
     private static void PlaceSpeedRow(bool playing)
     {
