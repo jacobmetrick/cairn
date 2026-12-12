@@ -15,7 +15,7 @@ or **fail** (what you saw; a screenshot helps).
 | A1 | Look at the main menu | "Replay tape…" is bottom left, in the menu's style |
 | A2 | Open it | A list of tapes: date, seed, character, result, last floor, size and source. Same-named tapes show different sources (`imported`, `CairnRecorder`) |
 | A3 | Select a tape | Its line and a floor strip of the run's rooms; the first room is marked |
-| A4 | Pick a fight's floor on the strip | A chooser under the strip: Fight, Rewards (Rewards only if the tape took something there) |
+| A4 | Pick a fight's floor on the strip | A chooser under the strip: Fight, Rewards (Rewards only if the tape took something there); Fight in gold. Pick Rewards, then Fight: the chooser stays up and the gold moves; another floor replaces it |
 | A5 | Pick a "?" room that became a fight or a shop | Its icon is the game's "?" variant, as in run history |
 | A6 | Import tape… | The game's own file dialog, not Windows'. The tape appears as `imported` |
 | A7 | Copy path | The path is on the clipboard (paste it somewhere) |

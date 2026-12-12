@@ -30,8 +30,9 @@ button's own key chiclet, shown when the map's is), and a click inside the panel
 with what got it. 0.18.5: the combined build of the two changes both shipped as 0.18.4 (this UI work and the co-op fight-copy and
 choice-ID fixes, "Back" below). 0.18.6: Playback's buttons act on the mouse's press, not its release (in
 a run the game's input handlers can take the release first: the overlay's buttons lit on hover and never fired), and the
-charm's key chiclet is drawn at the map's scale. 0.18.7: a treasure pick waits for the last round's award animation ("Back" below). Next: the mod build check,
-take over.
+charm's key chiclet is drawn at the map's scale. 0.18.7: the browser's point chooser stays up after a pick, the picked
+point in gold, until another floor is selected. 0.18.8: a treasure pick waits for the last round's award animation
+("Back" below). Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -169,7 +170,7 @@ copy can't put back. In co-op a teammate's ready is a decision of its own, so a 
 the replay parted from the tape at #116 (an old bug, not of 0.10.0's co-op gate). That Back then loads floor 2's room
 entry, which showed a second old bug, of every load: the checkpoint's choice IDs were set for every slot ([1, 0]), while
 the game's list ends at the last slot that reserved one ([1]), so every checksum of that fight differed after a seek or
-Back there; a load now leaves out trailing zeros (`CheckpointLoad`). 0.18.7: a treasure pick (the player's or a
+Back there; a load now leaves out trailing zeros (`CheckpointLoad`). 0.18.8: a treasure pick (the player's or a
 teammate's) waits until the room's last award animation has finished (`Replay/TreasureAwards`, on
 `NTreasureRoomRelicCollection.AnimateRelicAwards`). The game obtains a round's relics at that animation's end, and only
 then drops their holders and numbers the rest for a Blitz chest's second round; a Back's fast-forward after a load fed
