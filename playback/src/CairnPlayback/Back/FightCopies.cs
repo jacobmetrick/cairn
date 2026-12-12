@@ -136,6 +136,7 @@ internal static class FightCopies
             }
             extraRoot = RewardScreen.SetOf(screen);
             kind = CopyKind.Rewards;
+            screenNote = screen;
         }
         else if (RunManager.Instance.DebugOnlyGetState()?.CurrentRoom is MegaCrit.Sts2.Core.Rooms.CombatRoom)
         {
@@ -151,6 +152,7 @@ internal static class FightCopies
             }
             extraRoot = RewardScreen.SetOf(screen);
             kind = CopyKind.Rewards;
+            screenNote = screen;
         }
         else
         {
@@ -190,7 +192,7 @@ internal static class FightCopies
     {
         if (Copies.FirstOrDefault(c => c.Record == record && c.Kind != CopyKind.Fight) is not { } copy
             || CombatManager.Instance.IsInProgress || RunManager.Instance.ActionExecutor.IsRunning) return false;
-        if (copy.Kind == CopyKind.Rewards) return RewardScreenOf() != null;
+        if (copy.Kind == CopyKind.Rewards) return RewardScreenOf() is { } screen && OnItsScreen(copy, screen);
         // Paused on a rewards screen an option offered, for a step back to the option or before it: the screen is
         // skipped first, the option ends, then the copy is written back.
         // A screen the option left open after it ended (a mini-game's) is closed first, too.
@@ -208,7 +210,7 @@ internal static class FightCopies
         if (at < 0) return null;
         var copy = Copies[at];
         NRewardsScreen? screen = null;
-        if (copy.Kind == CopyKind.Rewards ? (screen = RewardScreenOf()) == null : RoomScreens.Kind() != copy.Kind) return null;
+        if (copy.Kind == CopyKind.Rewards ? (screen = RewardScreenOf()) == null || !OnItsScreen(copy, screen) : RoomScreens.Kind() != copy.Kind) return null;
         long t0 = Stopwatch.GetTimestamp();
         if (screen != null && !await RewardScreen.CloseOverAsync(rc, screen)) return null;
         bool skipped = false;
@@ -313,6 +315,17 @@ internal static class FightCopies
             + (renewed > 0 ? $", {renewed} completion source(s) renewed" : "") + $"), event room in {screenMs:F0} ms"
             + (fails.Count > 0 ? $" (screen: {string.Join(", ", fails)})" : "");
     }
+
+    /// <summary>
+    /// A copy taken on a rewards screen is written back only on that screen (the node it was taken on, which the copy
+    /// notes): the copy holds the model, and the screen's buttons are made again from the set that screen shows. A later
+    /// option in the room can offer a rewards screen of its own (a Blitz merchant's second card-rewards purchase): the
+    /// copy of a decision on the first screen written back there left the second screen up, its buttons made from a set
+    /// the copy's run had not made yet (BHZSEBQ0SHYG `700:4`, from #693 to #689, then to #687: a click there threw
+    /// "BOW_SMACK must be added to a RunState", and the replay parted at #689). Such a Back loads instead.
+    /// </summary>
+    private static bool OnItsScreen(Memento copy, NRewardsScreen screen) =>
+        copy.Screen is NRewardsScreen at && ReferenceEquals(at, screen) && GodotObject.IsInstanceValid(at);
 
     /// <summary>The current room's reward screen (a won fight's, or one an option offered), also under a card reward's
     /// pick screen.</summary>

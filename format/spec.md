@@ -221,7 +221,20 @@ registry gives each one's source. Kinds 0 (Preamble) and 11 (NetIdTable) are not
 A Checkpoint holds a save of the run the game can load as is (design 5.4): full saves, never diffs.
 
 - **Where** (key 1, the point): 0 at recording start and at each resume (the save the game loaded); 1 at each map move,
-  at room entry, after the cut; 2 at each fight's end (`pre_finished_room`); 3 when an ancient event ends.
+  at room entry, after the cut; 2 at each fight's end (`pre_finished_room`); 3 when an ancient event ends; 4 when a
+  fight inside an event starts (below).
+- **Event fight start** (point 4): a fight an event starts without leaving the event (the game's
+  `EnterRoomWithoutExitingCurrentRoom`) has no game save at its start, so a reader seeking into it would load the
+  event's room entry and replay the event up to it. The recorder writes one by the rule of a fight's room entry: the
+  save is made as the fight's room is entered, before its hooks, with its monsters not yet made, so a load builds the
+  fight as the game did. It is `ToSave(null)` with the fight as `pre_finished_room`, written as the game writes a combat
+  room, with `is_pre_finished` false, `parent_event_id` the event. The game never writes such a save (it refuses to
+  serialize an unfinished fight inside an event), and its own load enters such a room alone; a reader puts the event
+  under it as the base of the room stack, as the game's load of a finished one does (Cairn Playback
+  `EventFightLoad`). A fight whose monsters already stand in the event before it starts (a combat-layout event) gets
+  none: their rolls are behind the save. It is written in the same body chunk (no cut), the fight's room-enter Boundary
+  names it (key 41), and a reader that does not know point 4 passes over it (it is not a room checkpoint). Key 7 is the
+  save's mod state, read only: mod state change records follow the game's saves alone. A resume never matches it (5.6).
 - **Key 3** says how key 4 is encoded: 0 = the game's `SaveManager.ToJson` of `SerializableRun`, UTF-8. Key 8 is the
   game's save schema version.
 - **Counters** (key 5, design 5.3): `{1: next action ID, 2: next hook ID, 3: {net ID: [next choice ID, next reward set
@@ -254,7 +267,7 @@ Key 42 says what the recorder found (design 3.4):
 
 | Key 42 | Meaning | Key 43 |
 |---|---|---|
-| 0 (or absent) | continue: the save the game loaded is the tape's last checkpoint (save and quit, crash) | record number of that checkpoint |
+| 0 (or absent) | continue: the save the game loaded is the tape's last checkpoint (save and quit, crash); an event fight's start (point 4) is not a save the game loads and is not counted | record number of that checkpoint |
 | 1 | rollback: the loaded save is an earlier checkpoint (an older cloud save won, a backup restored) | record number of that checkpoint |
 | 2 | gap: no checkpoint matches and the save is further on (played elsewhere) | absent |
 | 3 | in place: no reload; the run's ID counters were reset where they stand, as a reload leaves them (a replay of a run that resumed here, recorded while it plays) | absent |

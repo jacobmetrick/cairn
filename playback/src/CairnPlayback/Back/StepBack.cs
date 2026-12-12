@@ -233,9 +233,12 @@ internal static class StepBack
     /// (with the records) the end of a fight inside a room that is not a combat room (0.18.9: an event's fight, whose save
     /// loads onto a reward screen the event never shows, so the replay never reached the event's exit: ER0ZY92QYFGU
     /// floor 38, a Back from floor 39 into it diverged after 30 s); the room's entry is loaded and the fight replayed.
+    /// An event fight's start (point 4, Cairn Recorder 1.10.0) is: its load enters the event and the fight live, as the
+    /// recording did (<see cref="EventFightLoad"/>), so the fight's end goes on into the event; a Back into such a fight
+    /// or from its end, and the overlay's seek to its Fight or Rewards, load it instead of the event's room entry.
     /// </summary>
     internal static Cairn.Tape.CheckpointEntry? CheckpointFor(PlaybackTape tape, int target, IReadOnlyList<TapeRecord>? records = null) =>
-        tape.Index.Checkpoints.Where(c => c.Record < target && c.Point is 0 or 1 or 2 && (c.Point != 2 || records == null || InCombatRoom(records, c.Record)))
+        tape.Index.Checkpoints.Where(c => c.Record < target && c.Point is 0 or 1 or 2 or CheckpointLoad.EventFightStartPoint && (c.Point != 2 || records == null || InCombatRoom(records, c.Record)))
             .OrderByDescending(c => c.Record).FirstOrDefault();
 
     /// <summary>
@@ -475,6 +478,7 @@ internal static class StepBack
         string which = cp.Point switch
         {
             2 => $"floor {cp.Floor}'s fight end",
+            CheckpointLoad.EventFightStartPoint => $"floor {cp.Floor}'s event fight start",
             1 => rc.Tape.Index.Rooms.FirstOrDefault(room => room.Checkpoint == cp.Record) is { } entered ? $"floor {entered.Floor}'s room entry" : $"a room entry from floor {cp.Floor}",
             _ => $"a recording start or resume on floor {cp.Floor}",
         };
@@ -571,9 +575,9 @@ internal static class StepBack
     /// it, as a Back's load goes. Null when no checkpoint comes before it. Timed and written as a Back is (case
     /// <c>overlay-seek</c>).
     /// </summary>
-    public static Reload? GoTo(PlaybackTape tape, int target, string path, string @case = "overlay-seek", string what = "")
+    public static Reload? GoTo(PlaybackTape tape, int target, string path, IReadOnlyList<TapeRecord>? records = null, string @case = "overlay-seek", string what = "")
     {
-        if (CheckpointFor(tape, target) is not { } cp) return null;
+        if (CheckpointFor(tape, target, records) is not { } cp) return null;
         _t0 = Stopwatch.GetTimestamp();
         _from = -1;
         _case = @case;

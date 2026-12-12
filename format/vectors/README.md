@@ -15,6 +15,7 @@ closed file, built otherwise) and whether the built index matches it.
 | Vector | What it checks |
 |---|---|
 | minimal-closed | A whole short run: three body chunks, index, trailer; every new record kind, RewardClaim keys 10 and 11, key 41, Checksum bytes, Checkpoint key 6 |
+| event-fight | A fight inside an event: Checkpoint point 4 at its start, its room entry naming it (key 41), point 2 at its end |
 | in-progress-tail | No trailer; the last room's records only in the tail sidecar |
 | torn-tail | The tail's last record cut short: only it is lost |
 | stale-tail | A crash between a body append and emptying the tail: stale tail records dropped |

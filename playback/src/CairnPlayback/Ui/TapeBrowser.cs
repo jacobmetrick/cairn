@@ -186,7 +186,7 @@ internal static class TapeBrowser
         var rooms = Rooms(row);
         if (rooms.Count > 0)
         {
-            _strip = new FloorStrip(rooms, (room, point) => PickStart(room.Floor, point), 920, room => PickStart(room.Floor));
+            _strip = new FloorStrip(rooms, (room, point) => PickStart(room.Floor, point), 920, room => PickStart(room.Floor), keepChooser: true);
             _stripBox.AddChild(_strip.Root);
             var first = rooms.FirstOrDefault(r => r.Seekable);
             if (first != null) _strip.Mark(first.Floor);

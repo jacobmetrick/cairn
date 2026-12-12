@@ -26,6 +26,9 @@ internal static class CheckpointLoad
     /// <summary>Net ID of the player in a single-player run (<c>NetSingleplayerGameService.NetId</c>).</summary>
     public const ulong SingleplayerNetId = 1;
 
+    /// <summary>Checkpoint key 1 of an event fight's start (registry 3.9; Cairn Recorder 1.10.0).</summary>
+    public const long EventFightStartPoint = 4;
+
     public sealed class Timings
     {
         public double ReadSaveMs, SetUpMs, LoadRunMs;
@@ -63,10 +66,14 @@ internal static class CheckpointLoad
 
         RestoreCombatLeftovers(state, cp);
         t.BeforeRoom = LiveFacts(state);
-        await NGame.Instance.LoadRun(state, save.PreFinishedRoom);
+        // An event fight's start (point 4): its save holds the fight unfinished, which the game's load would enter
+        // alone; EventFightLoad enters the event under it, as the recording had it.
+        EventFightLoad.Loading = cp.Point == EventFightStartPoint;
+        try { await NGame.Instance.LoadRun(state, save.PreFinishedRoom); }
+        finally { EventFightLoad.Loading = false; }
         // A save with its fight finished (a fight-end checkpoint): entering that room set the player's combat state up
-        // again, so the last fight's values go back after it.
-        if (save.PreFinishedRoom != null) RestoreCombatLeftovers(state, cp);
+        // again, so the last fight's values go back after it. An event fight's start has its fight under way.
+        if (save.PreFinishedRoom is { IsPreFinished: true }) RestoreCombatLeftovers(state, cp);
         t.LoadRunMs = sw.Elapsed.TotalMilliseconds;
         return state;
     }

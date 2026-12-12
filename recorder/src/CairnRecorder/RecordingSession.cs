@@ -19,6 +19,7 @@ using MegaCrit.Sts2.Core.Rewards;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves;
+using MegaCrit.Sts2.Core.Saves.Runs;
 
 namespace CairnRecorder;
 
@@ -465,6 +466,50 @@ internal sealed partial class RecordingSession
             _ => Records.PointFightEnd,
         };
         WriteCheckpoint(point, () => RunManager.Instance.ToSave(preFinishedRoom), optional: false);
+    }
+
+    /// <summary>
+    /// A fight inside an event is about to be entered (<c>RunManager.EnterRoomInternal</c> with a combat room whose
+    /// parent is the event): a checkpoint of point 4 (spec 5.4), so a seek or a Back into that fight loads it instead of
+    /// replaying the event. The same rule as a fight's room entry: the save is made before the fight's room is entered,
+    /// its monsters not yet made (their HP rolls are the run's), so the game builds the fight from the save as it did.
+    /// The game has no save here (it refuses to serialize an unfinished event fight), so the save is the run's
+    /// <c>ToSave(null)</c> with that combat room, unfinished, as its pre-finished room, written as the game writes a
+    /// combat room. A fight whose monsters already stand in the event (a combat-layout event) gets none: its HP rolls
+    /// are behind the save, and a seek there loads the event's room entry as before.
+    /// </summary>
+    public void OnEventFightStarting(CombatRoom room) => Guarded("event fight checkpoint", () =>
+    {
+        if (room.Encounter.HaveMonstersBeenGenerated || !room.ShouldCreateCombat) return;
+        var json = Json(EventFightSave(room));
+        FlushReserved();
+        FlushFightEnd();
+        var counters = ReadCounters();
+        var modState = ModStateOf(json);
+        long n = Emit(Records.MakeCheckpoint(Records.PointEventFightStart, _state.TotalFloor, json, SchemaVersion(), counters, modState, ReadLeftovers()));
+        // The fight's room entry names it (Boundary key 41).
+        if (n >= 0) _roomCheckpoint = n;
+    });
+
+    /// <summary>The run's save with <paramref name="room"/>, not finished, as its pre-finished room: the fields of the
+    /// game's <c>CombatRoom.ToSerializable</c>, which throws for an unfinished fight inside an event.</summary>
+    private static SerializableRun EventFightSave(CombatRoom room)
+    {
+        var save = RunManager.Instance.ToSave(null);
+        var serializable = new SerializableRoom
+        {
+            RoomType = room.RoomType,
+            EncounterId = room.Encounter.Id,
+            IsPreFinished = false,
+            GoldProportion = room.GoldProportion,
+            ParentEventId = room.ParentEventId,
+            ShouldResumeParentEvent = room.ShouldResumeParentEventAfterCombat,
+            EncounterState = room.Encounter.SaveCustomState(),
+        };
+        foreach (var (player, rewards) in room.ExtraRewards)
+            serializable.ExtraRewards[player.NetId] = rewards.Select(r => r.ToSerializable()).ToList();
+        save.PreFinishedRoom = serializable;
+        return save;
     }
 
     private void WriteCheckpoint(int point, Func<SerializableRun> save, bool optional) =>

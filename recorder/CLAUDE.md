@@ -71,6 +71,17 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
   side switch (`CombatManager.TurnEnded`), else before the next input record (action, choice, claim, purchase, rest
   option, message, console command, mod pick, Session), checkpoint or room boundary, or at the session's
   end (`RecordingSession.cs`, `_heldFightEnd`).
+- **Event fight start** (1.10.0; format spec 5.4, point 4): a fight an event starts without leaving the event
+  (`RunManager.EnterRoomWithoutExitingCurrentRoom`) has no game save at its start, so a seek to it loaded the event's
+  room entry and replayed the event (ER0ZY92QYFGU floor 38's Battleworn Dummy: 3.5 s). `RoomEnteringPatch` (a prefix on
+  the private `RunManager.EnterRoomInternal`) writes a checkpoint there, before the fight room's hooks and before its
+  monsters are made: `ToSave(null)` with the fight as the save's `pre_finished_room`, not finished
+  (`EventFightSave`: the fields of `CombatRoom.ToSerializable`, which throws for an unfinished event fight). A fight
+  whose monsters already stand in the event (`ShouldCreateCombat` false, a combat-layout event such as Punch Off, or
+  monsters generated) gets none. Same body chunk (no cut), the fight's room-enter Boundary names it (key 41), mod state
+  read only (`ModStateOf`: no digest or change records, which follow the game's saves). A resume never matches it
+  (`TapeCatalog.PlanResume`: a save and quit in that fight continues from the event's room entry). The fight's end
+  already had its fight-end checkpoint (point 2, `SaveRun(combatRoom)` with `parent_event_id`).
 - **Resume** (a save loaded: `RunState.FromSerializable` prefix): the loaded save's hash (JSON without `save_time`,
   `num_reloads`) against the in-progress tapes of the same run key, each checkpoint's save put through the game's own
   load round trip first (`SaveManager.FromJson` then `ToJson`: the game's load is lossy, so a save never equals the

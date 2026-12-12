@@ -67,7 +67,9 @@ internal static class TapeCatalog
             if (RunKey.FromHeader(tape.Header) != key) continue;
             if (tape.Status == TapeStatus.Closed) continue;
             if (tape.Damaged) return new ResumePlan(ResumeAction.NewTape, null, null, $"{name} is damaged; a new tape starts mid-run");
-            var live = tape.BuiltIndex.Checkpoints;
+            // Only the game's own saves can be loaded back: an event fight's start (point 4) is a save the game never
+            // makes, so a save and quit inside that fight continues from the event's room entry (spec 5.6).
+            var live = tape.BuiltIndex.Checkpoints.Where(c => c.Point != Records.PointEventFightStart).ToList();
             if (live.Count == 0) return new ResumePlan(ResumeAction.Gap, name, null, "the tape has no checkpoint");
             var last = live[^1];
             if (HashOf(tape, last.Record, asLoaded) == loadedSaveHash)
