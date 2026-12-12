@@ -112,7 +112,11 @@ internal static class FightCopies
             // A decision on a rewards screen an option offered (an event's, a rest site's): copied as on a fight's
             // reward screen, with the option still waiting for the screen.
             NRewardsScreen? screen = null;
-            if (!await rc.WaitUntilAsync(() => (screen = RewardScreen.Offered()) != null && RewardScreen.Idle(screen), waitSeconds) || screen == null) return;
+            if (!await rc.WaitUntilAsync(() => (screen = RewardScreen.Offered()) != null && RewardScreen.Idle(screen), waitSeconds) || screen == null)
+            {
+                TimedOut(rc, record, waitSeconds, "the option's rewards screen");
+                return;
+            }
             extraRoot = RewardScreen.SetOf(screen);
             kind = CopyKind.Rewards;
         }
@@ -122,7 +126,12 @@ internal static class FightCopies
             // The screen comes up after the fight's victory animation, which the replay doesn't wait for. A decision that
             // isn't a reward's (leaving the room) waits only for a screen that is there: a fight without rewards has none.
             bool there = rewardDecision || UiDriver.FindAll<NRewardsScreen>(MegaCrit.Sts2.Core.Nodes.NRun.Instance).Count > 0;
-            if (!there || !await rc.WaitUntilAsync(() => (screen = RewardScreen.Current()) != null && RewardScreen.Idle(screen), waitSeconds) || screen == null) return;
+            if (!there) return;
+            if (!await rc.WaitUntilAsync(() => (screen = RewardScreen.Current()) != null && RewardScreen.Idle(screen), waitSeconds) || screen == null)
+            {
+                TimedOut(rc, record, waitSeconds, "the fight's rewards screen");
+                return;
+            }
             extraRoot = RewardScreen.SetOf(screen);
             kind = CopyKind.Rewards;
         }
@@ -130,7 +139,11 @@ internal static class FightCopies
         {
             if (RoomScreens.Kind() is not CopyKind k || MegaCrit.Sts2.Core.Nodes.Screens.Overlays.NOverlayStack.Instance?.Peek() != null) return;
             // The previous decision's effects (a rest's animation, a purchase) may still be running.
-            if (!await rc.WaitUntilAsync(() => RoomScreens.Idle(k), waitSeconds)) return;
+            if (!await rc.WaitUntilAsync(() => RoomScreens.Idle(k), waitSeconds))
+            {
+                TimedOut(rc, record, waitSeconds, $"the room ({k})");
+                return;
+            }
             kind = k;
             screenNote = RoomScreens.Note(k);
         }
@@ -146,6 +159,13 @@ internal static class FightCopies
             Trim();
         }
         catch (Exception ex) { ModEntry.LogError($"In-room undo: could not copy the run ({kind}) at record #{record}: {ex.Message}"); }
+    }
+
+    /// <summary>A room copy's wait ran out: no copy here, so a Back to this decision loads. A normal replay never waits one
+    /// out, so it is logged (grep "copy's wait timed out").</summary>
+    private static void TimedOut(ReplayController rc, int record, double waitSeconds, string what)
+    {
+        if (waitSeconds > 0) rc.Log.Line($"#{record}: no room copy: {what} was not idle within {waitSeconds:0.#} s (the copy's wait timed out).");
     }
 
     /// <summary>The room is where a copy outside a fight can be written back now (idle, and of the copy's kind).</summary>

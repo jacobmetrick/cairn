@@ -372,6 +372,7 @@ internal sealed class ReplaySession
         PlaybackStatus.Driving = false;
         ReplayProgress.Guard.Release(why);
         LoadingScreen.Hide();
+        DrawingOff.EndAll("the replay ended");
         ReplayOverlay.Hide();
         if (Current == this) Current = null;
         ModEntry.Log($"replay of {Name} ended ({why})");

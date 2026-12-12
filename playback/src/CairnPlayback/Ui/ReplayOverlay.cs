@@ -120,6 +120,7 @@ internal static class ReplayOverlay
         _panel.AddChild(box);
         _layer.AddChild(_panel);
         tree.Root.AddChild(_layer);
+        DrawingOff.Keep(_layer); // drawn over the loading screen while the game under it is not (Quit stays in reach)
         LinkFocus();
 
         _keeper = new FocusKeeper(_panel, () => _play);
@@ -212,6 +213,7 @@ internal static class ReplayOverlay
         parent.AddChild(charm);
         parent.MoveChild(charm, map.GetIndex());
         _charm = charm;
+        charm.GetTree().CreateTimer(3, ignoreTimeScale: true).Timeout += () => CharmCapture.Take(charm, "put in");
     }
 
     /// <summary>
@@ -246,7 +248,7 @@ internal static class ReplayOverlay
         // The overlay's key, read from the key's state each frame: the game handles its own keys in _Input and the
         // window's input signal never saw F8 in a window (2026-12-12), though it does headless.
         bool down = Input.IsKeyPressed(ToggleKey);
-        if (down && !_keyDown) TogglePanel(fromKey: true, ToggleKey.ToString());
+        if (down && !_keyDown) { TogglePanel(fromKey: true, ToggleKey.ToString()); CharmCapture.Take(_charm, ToggleKey.ToString()); }
         _keyDown = down;
         // The mouse is the input again: the panel lets go of the focus, so hover and tooltips work as they do elsewhere.
         if (!FocusKeeper.WantsFocus() && HasFocus()) _panel!.GetViewport()?.GuiReleaseFocus();

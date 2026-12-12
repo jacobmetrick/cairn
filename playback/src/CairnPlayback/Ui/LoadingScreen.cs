@@ -38,6 +38,7 @@ internal static class LoadingScreen
 
     public static void Hide()
     {
+        DrawingOff.End(_layer);
         if (_layer != null && GodotObject.IsInstanceValid(_layer)) _layer.QueueFree();
         _layer = null;
         _line = null;
@@ -73,11 +74,10 @@ internal static class LoadingScreen
             center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
             box.AddThemeConstantOverride("separation", 18);
-            // The tape as the top bar's charm draws it, in white: its outline and two reels turning, the left one a
-            // little slower (the fuller one).
+            // The tape as the top bar's charm draws it, in white: its outline and two reels turning together.
             var (deck, reels) = TapeArt.Build(240, Colors.White);
-            TapeArt.Spin(reels[0], 1.6);
-            TapeArt.Spin(reels[1], 1.1);
+            TapeArt.Spin(reels[0], 1.4);
+            TapeArt.Spin(reels[1], 1.4);
             var deckRow = new CenterContainer { CustomMinimumSize = deck.CustomMinimumSize };
             deckRow.AddChild(deck);
             box.AddChild(deckRow);
@@ -96,6 +96,10 @@ internal static class LoadingScreen
             _layer.AddChild(center);
         }
         tree.Root.AddChild(_layer);
+        // The whole screen is opaque: the game under it is not drawn while it is up (0.17.0). The small reel is not a
+        // cover (a Back's still is, under it), but keeps drawing over one.
+        if (small) DrawingOff.Keep(_layer);
+        else DrawingOff.Begin(_layer, "the loading screen");
         if (small)
         {
             reel.Resized += () => reel.PivotOffset = reel.Size / 2;

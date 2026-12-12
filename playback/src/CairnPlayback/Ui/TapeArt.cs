@@ -60,13 +60,19 @@ internal static class TapeArt
 /// <summary>
 /// The tape charm in the game's top bar, left of the map (0.13.4), drawn and moving as the game's own top-bar buttons
 /// (<c>NTopBarButton</c>): a white icon with a soft shadow, growing and tilting on hover or focus and settling back after,
-/// greyed for a moment as it is clicked while its reels turn, with no lasting highlight. A plain control that takes the
-/// mouse press itself (<c>gui_input</c>), and the game's confirm or <c>ui_accept</c> when focused: a <c>Button</c> here
-/// took the focus and never reported a click in a window (2026-12-12, the user's look at 0.13.3).
+/// with no lasting highlight. Pressed (0.13.5), it does what the game's buttons do while held: turns a further 24° and
+/// darkens to 40% over a quarter second (<c>AnimPressDown</c>), its reels turning once, and comes back as it is let go.
+/// A plain control that takes the mouse press itself (<c>gui_input</c>), and the game's confirm or <c>ui_accept</c> when
+/// focused: a <c>Button</c> here took the focus and never reported a click in a window (2026-12-12, the user's look at
+/// 0.13.3). The release is read from the mouse button's state each frame as well, as a release may not come through.
 /// </summary>
 internal static class TapeCharm
 {
     public const string NodeName = "CairnCharm";
+
+    /// <summary>The game's <c>NTopBarButton</c>: the press turns the icon by 2π/15 and darkens it to 0.4 in 0.25 s.</summary>
+    private const float PressTurn = Mathf.Tau / 15, PressDark = 0.4f;
+    private const double PressSeconds = 0.25;
 
     public static Control Create(float size, string tooltip, Action onClick)
     {
@@ -87,42 +93,70 @@ internal static class TapeCharm
         charm.AddChild(art);
 
         Tween? pose = null;
+        bool held = false;
+        Tween Pose() { pose?.Kill(); return pose = charm.CreateTween().SetParallel().SetIgnoreTimeScale(true); }
         void Hover(bool on)
         {
-            pose?.Kill();
-            pose = charm.CreateTween().SetParallel().SetIgnoreTimeScale(true);
+            var t = Pose();
             float angle = on ? -Mathf.Pi / 15 : 0, scale = on ? 1.1f : 1f;
             foreach (var c in new[] { art, shadow })
             {
-                pose.TweenProperty(c, "rotation", angle, on ? 0.5 : 1.0).SetTrans(on ? Tween.TransitionType.Back : Tween.TransitionType.Elastic).SetEase(Tween.EaseType.Out);
-                pose.TweenProperty(c, "scale", new Vector2(scale, scale), on ? 0.5 : 1.0).SetTrans(Tween.TransitionType.Expo).SetEase(Tween.EaseType.Out);
+                t.TweenProperty(c, "rotation", angle, on ? 0.5 : 1.0).SetTrans(on ? Tween.TransitionType.Back : Tween.TransitionType.Elastic).SetEase(Tween.EaseType.Out);
+                t.TweenProperty(c, "scale", new Vector2(scale, scale), on ? 0.5 : 1.0).SetTrans(Tween.TransitionType.Expo).SetEase(Tween.EaseType.Out);
             }
+            t.TweenProperty(art, "modulate", Colors.White, PressSeconds);
         }
-        void Click()
+        void Release()
+        {
+            if (!held) return;
+            held = false;
+            Hover(charm.HasFocus() || charm.GetGlobalRect().HasPoint(charm.GetGlobalMousePosition()));
+        }
+        void WatchRelease()
+        {
+            if (!held || !GodotObject.IsInstanceValid(charm) || !charm.IsInsideTree()) return;
+            if (!Input.IsMouseButtonPressed(MouseButton.Left)) { Release(); return; }
+            charm.GetTree().ProcessFrame += WatchReleaseOnce;
+        }
+        void WatchReleaseOnce()
+        {
+            if (GodotObject.IsInstanceValid(charm) && charm.IsInsideTree()) charm.GetTree().ProcessFrame -= WatchReleaseOnce;
+            WatchRelease();
+        }
+        void Press(bool byMouse)
         {
             onClick();
-            charm.Modulate = new Color(0.55f, 0.55f, 0.55f);
-            charm.CreateTween().SetIgnoreTimeScale(true).TweenProperty(charm, "modulate", Colors.White, 0.35);
-            TapeArt.Spin(reels[0], 0.45, 1);
-            TapeArt.Spin(reels[1], 0.3, 1);
+            held = true;
+            var t = Pose();
+            foreach (var c in new[] { art, shadow })
+                t.TweenProperty(c, "rotation", art.Rotation + PressTurn, PressSeconds).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            t.TweenProperty(art, "modulate", new Color(PressDark, PressDark, PressDark), PressSeconds).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            TapeArt.Spin(reels[0], 0.4, 1);
+            TapeArt.Spin(reels[1], 0.4, 1);
+            if (byMouse) charm.GetTree().ProcessFrame += WatchReleaseOnce;
+            else charm.GetTree().CreateTimer(PressSeconds, ignoreTimeScale: true).Timeout += Release;
         }
-        charm.MouseEntered += () => Hover(true);
-        charm.MouseExited += () => { if (!charm.HasFocus()) Hover(false); };
-        charm.FocusEntered += () => Hover(true);
-        charm.FocusExited += () => Hover(false);
+        charm.MouseEntered += () => { if (!held) Hover(true); };
+        charm.MouseExited += () => { if (!held && !charm.HasFocus()) Hover(false); };
+        charm.FocusEntered += () => { if (!held) Hover(true); };
+        charm.FocusExited += () => { if (!held) Hover(false); };
         charm.GuiInput += e =>
         {
-            if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
+            if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } mb)
             {
-                Click();
                 charm.AcceptEvent();
-                // A click leaves no focus behind (the game's own buttons keep no highlight).
-                if (charm.HasFocus()) { charm.ReleaseFocus(); Hover(true); }
+                if (mb.Pressed)
+                {
+                    // A click leaves no focus behind (the game's own buttons keep no highlight).
+                    if (charm.HasFocus()) charm.ReleaseFocus();
+                    Press(byMouse: true);
+                }
+                else Release();
             }
             else if (UiKit.IsConfirm(e))
             {
-                Click();
                 charm.AcceptEvent();
+                Press(byMouse: false);
             }
         };
         return charm;

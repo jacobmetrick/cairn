@@ -74,7 +74,8 @@ internal static class UiCheck
             + (s.Controller?.AtEnd == true ? "at the end" : s.Controller?.Stuck != null ? "stuck" : s.Controller?.PausedAt != null ? "waiting" : "running")
             + $", {(s.Playing ? "playing" : "paused")}, divergences {s.Controller?.Divergences.Count ?? 0}, screen {Screen()}"
             + (LoadingScreen.Shown ? ", loading screen" : "");
-        return $"{TapeBrowser.Describe()} | {ReplayOverlay.Describe()} | {session}";
+        // The game is drawn again once an action settles (0.17.0): never "drawing off" here.
+        return $"{TapeBrowser.Describe()} | {ReplayOverlay.Describe()} | {session}" + (DrawingOff.Off ? " | drawing off" : "");
     }
 
     /// <summary>What the player sees: the map, the overlay screen on top (rewards, a card pick), a fight, else the room.</summary>
@@ -91,7 +92,8 @@ internal static class UiCheck
     {
         switch (verb)
         {
-            case "import":
+            case "import": // a path the player wrote into the check script on the game's command line
+                Cairn.Mods.OutsideFiles.Current.Pick(arg);
                 TapeBrowser.Import(arg);
                 return null;
             case "open":
@@ -200,6 +202,12 @@ internal static class UiCheck
                 charm.EmitSignal(Control.SignalName.GuiInput, new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = charm.Size / 2 });
                 await Frames(2);
                 return null;
+            case "layout": // where the charm sits: its parents up to the window and its neighbours, in the game's log
+            {
+                if (Find<Control>(TapeCharm.NodeName) is not { } tape) return "no charm in the top bar";
+                CharmCapture.LogLayout(tape, "ui check");
+                return null;
+            }
             case "select": // a floor of the browser's strip pressed, the chooser left open (start:FLOOR picks a point too)
             {
                 if (TapeBrowser.Strip?.Buttons.FirstOrDefault(b => b.Name == $"CairnFloor{arg}") is not { } sel) return $"no floor {arg} in the browser's strip";

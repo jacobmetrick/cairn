@@ -40,6 +40,10 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
     bytes is left, and so is the original (logged); a `config.json` already there wins. A crash anywhere leaves the
     original or a verified copy. The log says what moved. This reads the mod's own old folder with plain file calls
     (`ModStorage` reaches only its `data/`); it can go once players have moved.
+  - **Other mods' files** (1.9.1): the mod inventory's file hashes, a mod's manifest for its declared config and the
+    files declared config names are the only reads outside this mod's storage, each through `Cairn.Mods.OutsideFiles`
+    (the game has no supported call for them; `../src/CLAUDE.md` "Outside reads"). The manifest is `<id>.json` alone
+    when the mod has one (before 1.9.1 every top-level JSON file was tried when it had no `spgn` block).
   - **Linux:** the old folder was `CairnRecorder` on a case-sensitive file system, where `ModStorage` would have used
     another folder; the new name is lower case with a hash, the same on every OS, so the case problem is gone.
 - **Config** (`config.json`): `enabled`, `record_checksums`, `dump_combat_states` (cap 8), `record_unsaved_runs`

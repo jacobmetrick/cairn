@@ -23,6 +23,9 @@ namespace CairnPlayback;
 /// </summary>
 internal static class DeclaredConfigReplay
 {
+    /// <summary>The largest declared config file read, as the Recorder's.</summary>
+    private const long MaxFileBytes = 1 << 20;
+
     private sealed record Applied(string Mod, string Name, PropertyInfo Property, object? PlayerValue, object? ReplayValue);
 
     // Properties set by the replay, with the player's own values; one per property, the first value kept.
@@ -161,9 +164,10 @@ internal static class DeclaredConfigReplay
         if (path.Length == 0 || path.Contains(':') || path.StartsWith('/') || path.StartsWith('\\') || path.Split('/', '\\').Any(s => s == ".."))
             return "path refused; not compared";
         string root = user ? Godot.OS.GetUserDataDir() : mod.path;
-        string full = Path.GetFullPath(Path.Combine(root, path));
-        if (!File.Exists(full)) return "the file is missing in this game; not applied (Playback does not write the player's files)";
-        JsonNode? live = JsonNode.Parse(File.ReadAllText(full), documentOptions: new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+        // Through Cairn.Mods.OutsideFiles: the game has no call that reads another mod's folder or the user data folder.
+        string? text = Cairn.Mods.OutsideFiles.Current.ReadDeclaredText(root, path, MaxFileBytes);
+        if (text == null) return "the file is missing in this game (or too big, or outside its folder); not applied (Playback does not write the player's files)";
+        JsonNode? live = JsonNode.Parse(text, documentOptions: new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
         foreach (string raw in pointer.Length == 0 ? Array.Empty<string>() : pointer[1..].Split('/'))
         {
             string token = ModStateJson.Unescape(raw);

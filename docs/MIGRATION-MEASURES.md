@@ -374,7 +374,8 @@ written back (or a fight copy plus the game's replay to the target).
   490 s against 137 s for 0.15.0. Paired on the pre-1.9.0 re-records (`tapes\rra`, no claim before its pick),
   0.16.0 and 0.8.1 alternating (`rooms-lhdb`, `rooms-0vsk`; envs `cn-btrra-back`, `cn-bt81-back`): into the room before
   335 / 352 ms against 374 / 377 ms, from a fight's rewards into the fight 1095 / 549 against 1348 / 748 ms, copies
-  equal; no regression there. Not fixed here.
+  equal; no regression there. Fixed in Playback 0.18.1: the gate takes no copy at a pick after its claim (the claim's gate
+  took it) and logs a copy's wait that times out; its times wait for a quiet re-measure.
 - Inside a fight with no copy of the target (a choice), the new Playback writes back the latest fight copy before it and
   the game replays from there (80 ms); the old one took the fight's first copy (220 ms, up to 1.9 s), which here parted
   from the tape when written back several turns before the target (ER0ZY92QYFGU #1795).
