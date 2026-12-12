@@ -45,7 +45,22 @@ internal static class StepBack
     public static string? Spec { get; } =
         Args.FirstOrDefault(a => a.StartsWith(Argument + "=", StringComparison.Ordinal))?[(Argument.Length + 1)..].Trim('"');
 
-    public static bool Enabled => Spec != null;
+    /// <summary>Back is possible: the check asks for Backs, or a replay runs from the overlay (<see cref="Interactive"/>).</summary>
+    public static bool Enabled => Spec != null || Interactive;
+
+    /// <summary>A replay started from the tape browser (<see cref="ReplaySession"/>): copies are made for the Back button.</summary>
+    public static bool Interactive { get; set; }
+
+    /// <summary>
+    /// The overlay's Back, from the decision the replay is paused at (<paramref name="step"/>): one Back, by the same
+    /// paths as the check's. <see cref="ReplayController.BackGate.Go"/> when there is nothing to go back to.
+    /// </summary>
+    public static async Task<ReplayController.BackGate> UserBackAsync(ReplayController rc, ReplayStep step)
+    {
+        _case = "overlay";
+        _chainLeft = 0;
+        return await BackAsync(rc, step);
+    }
 
     private sealed record Case(string Id, int Record, int Count);
 
@@ -133,7 +148,7 @@ internal static class StepBack
     private static ReplayScript Full(ReplayController rc)
     {
         if (_full is { } f && f.Path == rc.TapePath) return f.Script;
-        var s = ReplayScript.Build(rc.Script.Records, rc.Script.IsCoop ? rc.Script.PlayerIds : null, rc.Script.IsCoop ? rc.Script.RecordingPlayerId : null);
+        var s = ReplayScript.Build(rc.Script.Records, rc.Script.IsCoop ? rc.Script.PlayerIds : null, rc.Script.IsCoop ? rc.Script.RecordingPlayerId : null, rc.Script.RawFeed != null);
         _full = (rc.TapePath, s);
         return s;
     }
@@ -450,14 +465,22 @@ internal static class StepBack
     /// </summary>
     public static async Task<SeekResult> ReloadAsync(string tapeCopy, Reload reload, Func<PlaybackTape, Checkpoint, ReplayController> make)
     {
-        RunManager.Instance.CleanUp();
-        SeekResult r;
-        Loading = true;
-        try { r = await Seek.RunAsync(tapeCopy, "#" + reload.Checkpoint, ModEntry.Log, make); }
-        finally { Loading = false; }
+        var r = await LoadInPlaceAsync(tapeCopy, "#" + reload.Checkpoint, make);
         r.Replay?.Log.Line($"Back: loaded checkpoint #{reload.Checkpoint} in {r.Seconds * 1000:0} ms (save {r.ReadSaveMs:0} ms, set-up {r.SetUpMs:0} ms, "
             + $"LoadRun {r.LoadRunMs:0} ms, ready {r.ReadyMs:0} ms); replaying to record #{reload.Target}.");
         _detail += $"; load {r.Seconds * 1000:0} ms (LoadRun {r.LoadRunMs:0} ms)";
         return r;
+    }
+
+    /// <summary>
+    /// The run torn down in place and <paramref name="target"/> (a seek target: a floor or <c>#RECORD</c>) loaded as a
+    /// seek loads it, the game's asset preloads skipped: a Back's load, and the overlay's seek to a floor during a replay.
+    /// </summary>
+    public static async Task<SeekResult> LoadInPlaceAsync(string tapeCopy, string target, Func<PlaybackTape, Checkpoint, ReplayController> make)
+    {
+        RunManager.Instance.CleanUp();
+        Loading = true;
+        try { return await Seek.RunAsync(tapeCopy, target, ModEntry.Log, make); }
+        finally { Loading = false; }
     }
 }

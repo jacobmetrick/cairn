@@ -299,6 +299,27 @@ form: mod screens (ModChoice), Crystal Sphere cell clicks, console commands run 
 (decoding RawInputs, Actions and Choices with the game's own `Deserialize` and calling the local methods) turned out
 simpler than Playback's meaning-level driving. If it did not, remove the raw layer again (kind 18 and capability 6).
 
+**Fed and compared (2026-12-12, Playback 0.10.0 `--cairn-feed=raw`; `docs/RAW-FEED.md`).** Raw feeding works: 17 of 17
+seat tapes with RawInputs replay clean from the start fed from them (833 inputs; only The Architect's option, whose
+message is never sent, stays with its Aux), as they do meaning-level. What it showed:
+
+- Forms 0 and 1 are fed the same way in both modes: Playback already decodes Actions' and Choices' bytes. The table's
+  `ReceiveReplayChoice` does not reach the local player (the game's choice sites show their own screen unless the net
+  service is `Replay`, and `WaitForRemoteChoice` throws in single player), so choices go through the selector and screens.
+- Only the messages differ, and the local methods do only the game's half of an input: each delivery adds the screen's
+  half (a reward through its button, the skipped screen removed, the event layout cleared, the rest site's options
+  disabled and `AfterSelectingOption`, the chest through its node), and the live rewards set is found by reflection.
+- It needed its own workarounds: a pairing plan per room (fall back where counts differ), an event message moved up to
+  its option (an option that starts a fight sends it after the fight's room entry), and rules for the skips the game
+  sends itself when a room is left (after a next-act vote, before a console `fight`: two stops on the way).
+- It removes the meaning-level look-ahead for these inputs (139 inputs started early for their choice on 11 seats, 0 raw),
+  but the meaning-level path must stay whole: tapes without RawInputs, other game versions, inputs with no raw form.
+  About 420 lines beside about 550 it cannot replace.
+
+**Recommendation: remove the raw layer** (kind 18, capability 6, the raw feed) and keep one path; if wanted, take its one
+gain (a reward's set ID and index, driving a card reward without look-ahead) into the meaning layer. The user decides
+(section 13).
+
 ## 7. Measurements
 
 Tool: `tools/measure-compression` (output in `results-2026-12-10.txt`). Data: copies of the Cairn
@@ -596,4 +617,6 @@ Later (wanted, not a first priority):
 - **The new mods on the old builds (v0.111.0, v0.113.1)**, as the old mods did with `GameVersions.props`. It would
   bring the 89 route-C scenarios and nearly all of the Spirebird corpus into the new world's gate.
 
-Open for later: whether to keep the raw input layer once Playback feeds from it (section 6).
+Open, for the user: whether to keep the raw input layer. Playback feeds from it now (0.10.0, `--cairn-feed=raw`), clean
+on the 17 seat tapes that have it, and the comparison (section 6, `docs/RAW-FEED.md`) recommends removing it: it can
+only sit beside the meaning-level path, never replace it, and needed workarounds of its own.

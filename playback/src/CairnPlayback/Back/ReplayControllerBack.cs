@@ -149,6 +149,17 @@ internal sealed partial class ReplayController
         // A resume's reset of the counters first: a copy taken before it would hold the counters from before the reset,
         // which runs only once (29NTCMDF6R1Q #815 in the old world).
         _resumeReload?.BeforeRecord(step.Record.Index, Log.Line);
+        // A teammate's decision (co-op): the local room is not waited for. Their option can be under way until their next
+        // messages, which are the steps that follow, so waiting for the room to be idle (3 s for an option under way,
+        // 5 s for the copy) only timed out: about 8 s per teammate message (0HMKWXD21573 #5, #7, #9 in the Back sweep).
+        // The copy is taken when the room is idle now; otherwise a Back to this decision loads, as one to a teammate's
+        // choice already does.
+        if (Script.IsTeammates(step.Record))
+        {
+            if (!CombatManager.Instance.IsInProgress && (StepBack.OnRewardScreen(Script, step.Record.Index) || RoomScreens.Kind() != null))
+                await FightCopies.CaptureInRoomAsync(this, step.Record.Index, step.Record is RewardClaimRecord or ChoiceRecord, waitSeconds: 0);
+            return await StepBack.AtGateAsync(this, step);
+        }
         int? insideOption = null;
         bool joined = false;
         if (!CombatManager.Instance.IsInProgress)

@@ -122,7 +122,9 @@ public sealed class ReplayScript
 
     /// <param name="playerIds">Co-op: the run's players in slot order (the checkpoint save's players).</param>
     /// <param name="recording">Co-op: the player whose machine recorded the tape (header key 142).</param>
-    public static ReplayScript Build(IReadOnlyList<TapeRecord> records, IReadOnlyList<ulong>? playerIds = null, ulong? recording = null)
+    /// <param name="rawFeed">Feed the local player's out-of-combat inputs from their raw forms (RawInput, kind 18) where they pair with the
+    /// meaning-level records (<see cref="RawFeedPlan"/>; design 6, `--cairn-feed=raw`).</param>
+    public static ReplayScript Build(IReadOnlyList<TapeRecord> records, IReadOnlyList<ulong>? playerIds = null, ulong? recording = null, bool rawFeed = false)
     {
         bool coop = playerIds is { Count: > 1 } && recording != null;
         if (coop && !playerIds!.Contains(recording!.Value))
@@ -134,7 +136,9 @@ public sealed class ReplayScript
             for (int i = 0; i < roles.Length; i++) roles[i] = ClassifyCoop(records[i], roles[i], me);
         MarkResumeEchoes(records, roles);
         MarkLordsParasolPurchases(records, roles, local);
+        var plan = rawFeed ? RawFeedPlan.Apply(records, roles, local) : null;
         var order = MovePurchasesBeforeTheirEffects(records, roles, local);
+        if (plan != null) RawFeedPlan.MoveEventMessages(order, plan.Moves);
         var steps = new List<ReplayStep>(records.Count);
         int decision = 0;
         foreach (int i in order)
@@ -142,8 +146,11 @@ public sealed class ReplayScript
             int number = roles[i] is StepRole.Input or StepRole.Choice ? ++decision : decision;
             steps.Add(new ReplayStep(number, records[i], roles[i]));
         }
-        return new ReplayScript(records, steps, coop ? playerIds : null, local);
+        return new ReplayScript(records, steps, coop ? playerIds : null, local) { RawFeed = plan };
     }
+
+    /// <summary>The raw feed's plan when the script feeds from raw inputs (<see cref="RawFeedPlan"/>), else null.</summary>
+    public RawFeedPlan.Result? RawFeed { get; private init; }
 
     /// <summary>
     /// This script for a replay that starts from the checkpoint at tape record <paramref name="record"/> (a seek): every
@@ -174,6 +181,7 @@ public sealed class ReplayScript
         }
         return new ReplayScript(Records, steps, PlayerIds, RecordingPlayerId)
         {
+            RawFeed = RawFeed,
             DecisionCount = DecisionCount,
             StartRecord = record,
             DecisionsBefore = Steps.Count(s => s.IsDecision && s.Record.Index <= record),

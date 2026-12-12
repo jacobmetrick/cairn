@@ -8,6 +8,7 @@ using CairnPlayback.Core;
 //   save <tape> N   the save of checkpoint record N, as JSON (for a diff)
 //   script <tape> [N]  the replay script (every step and its role), or from the checkpoint at record N
 //   leftovers <tape>   each fight-end checkpoint's key 6 beside the room's next checkpoint's (players by slot)
+//   script-raw <tape> [N]  the same for a raw-fed replay (`--cairn-feed=raw`), with the raw feed's plan
 var sw = Stopwatch.StartNew();
 int rc;
 try
@@ -18,8 +19,11 @@ try
         >= 2 when args[0] == "info" => Info(args[1]),
         >= 2 when args[0] == "leftovers" => Leftovers(args[1]),
         >= 3 when args[0] == "save" => SaveOf(args[1], long.Parse(args[2])),
-        >= 2 when args[0] == "script" => Script(args[1], args.Length >= 3 ? int.Parse(args[2]) : null),
+        >= 2 when args[0] == "script" => Script(args[1], args.Length >= 3 ? int.Parse(args[2]) : null, false),
+        >= 2 when args[0] == "script-raw" => Script(args[1], args.Length >= 3 ? int.Parse(args[2]) : null, true),
         >= 4 when args[0] == "records" => Records(args[1], long.Parse(args[2]), long.Parse(args[3])),
+        >= 2 when args[0] == "strip" => Strip(args[1]),
+        >= 2 when args[0] == "shelf" => Shelf(args[1]),
         _ => Usage(),
     };
 }
@@ -33,7 +37,7 @@ return rc;
 
 static int Usage()
 {
-    Console.WriteLine("usage: selftest | info <tape.cairn> | save <tape.cairn> <record> | script <tape.cairn> [record]");
+    Console.WriteLine("usage: selftest | info <tape.cairn> | save <tape.cairn> <record> | script[-raw] <tape.cairn> [record]");
     return 2;
 }
 
@@ -112,13 +116,35 @@ static int Records(string path, long from, long to)
     return 0;
 }
 
-static int Script(string path, int? from)
+static int Script(string path, int? from, bool raw)
 {
     var t = PlaybackTape.Open(path);
     var records = t.Tape.Records.Where(r => !r.Superseded).Select(CairnPlayback.Core.TapeRecord.From).ToList();
-    var script = ReplayScript.Build(records);
+    var script = ReplayScript.Build(records, rawFeed: raw);
     if (from is int f) script = script.StartingAfter(f);
     foreach (var s in script.Steps) Console.WriteLine($"{s.Record.Index,6} {s.Number,5} {s.Role,-10} {s.Record.Describe()}");
     Console.WriteLine($"{script.Steps.Count} steps, {script.DecisionCount} decisions" + (from != null ? $", {script.DecisionsBefore} before record {from}" : ""));
+    if (script.RawFeed is { } plan)
+    {
+        Console.WriteLine($"raw feed: {plan.Fed} input(s) from raw inputs, {plan.Fallbacks} room part(s) by the meaning-level records");
+        foreach (var note in plan.Notes) Console.WriteLine("  " + note);
+    }
+    return 0;
+}
+
+static int Strip(string path)
+{
+    var t = PlaybackTape.Open(path);
+    var glyphs = RoomStrip.Of(t);
+    foreach (var g in glyphs) Console.WriteLine($"act {g.Act}  {g.Describe()}" + (g.Checkpoint is long c ? $"  #{c}" : ""));
+    Console.WriteLine($"{glyphs.Count} floor(s), {glyphs.Count(g => g.Seekable)} with a room checkpoint; tape floors {string.Join(",", t.Floors)}");
+    return 0;
+}
+
+static int Shelf(string dir)
+{
+    var rows = TapeShelf.List(new ITapeSource[] { new FolderTapeSource(dir, Path.GetFileName(dir), own: true) });
+    foreach (var r in rows) Console.WriteLine(r.Line);
+    Console.WriteLine($"{rows.Count} tape(s)");
     return 0;
 }

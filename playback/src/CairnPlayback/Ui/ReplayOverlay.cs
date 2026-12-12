@@ -1,0 +1,242 @@
+using CairnPlayback.Core;
+using Godot;
+
+namespace CairnPlayback;
+
+/// <summary>
+/// The replay's panel (design 11.3 step 5), top right, over every screen of the run, for a replay from the tape browser
+/// (<see cref="ReplaySession"/>). Ported in spirit from cairn-old-spgn <c>ReplayOverlay</c>, redone:
+/// <list type="bullet">
+/// <item>CD-player buttons (<see cref="UiKit.GlyphButton"/>): Back |◀, Play ▶ / Pause ‖, Step ▶|, Skip ▶▶ (only when the
+/// replay is stuck), Details ≡, Quit ■; each with its name as tooltip and accessible name, and the focused one's name
+/// shown under the row (a controller has no hover).</item>
+/// <item>The floor strip (<see cref="FloorStrip"/>): the run's rooms, the current one marked; selecting one seeks there.</item>
+/// <item>A line for what is under way (a load, a Back) or why the replay is stuck; a divergence line only when there is one.</item>
+/// <item>Details, hidden until ≡: the tape, floor and decision, the current record, the replay's status, and the speed slider.</item>
+/// </list>
+/// Everything is reachable with a controller or the keyboard alone (focus neighbours, <see cref="FocusKeeper"/>).
+/// </summary>
+internal static class ReplayOverlay
+{
+    private const float Width = 470;
+
+    private static CanvasLayer? _layer;
+    private static PanelContainer? _panel;
+    private static ReplaySession? _session;
+    private static Button? _back, _play, _step, _skip, _details, _quit;
+    private static Label? _hint, _busy, _divergence, _title, _record, _status, _speedLabel;
+    private static HSlider? _speed;
+    private static VBoxContainer? _detailsBox;
+    private static FloorStrip? _strip;
+    private static FocusKeeper? _keeper;
+    private static ulong _lastRefresh;
+    private static bool _frameConnected;
+
+    public static bool Visible => _layer != null && GodotObject.IsInstanceValid(_layer);
+    public static FloorStrip? Strip => _strip;
+    public static bool DetailsShown => _detailsBox?.Visible == true;
+
+    public static void Show(ReplaySession session)
+    {
+        Hide();
+        _session = session;
+        var tree = (SceneTree)Engine.GetMainLoop();
+        _layer = new CanvasLayer { Layer = 120, Name = "CairnPlaybackOverlay" };
+        _panel = new PanelContainer
+        {
+            AnchorLeft = 1, AnchorRight = 1, AnchorTop = 0, AnchorBottom = 0,
+            OffsetLeft = -Width - 12, OffsetRight = -12, OffsetTop = 12,
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            Name = "CairnOverlayPanel",
+        };
+        _panel.AddThemeStyleboxOverride("panel", UiKit.PanelStyle());
+        var box = new VBoxContainer();
+        box.AddThemeConstantOverride("separation", 6);
+
+        var transport = new HBoxContainer();
+        transport.AddThemeConstantOverride("separation", 6);
+        _back = UiKit.GlyphButton(Glyph.Back, "Back", "go back to the previous decision", () => _session?.Back());
+        _play = UiKit.GlyphButton(Glyph.Play, "Play", "play the tape's decisions at the chosen speed", () => _session?.TogglePlay());
+        _step = UiKit.GlyphButton(Glyph.Step, "Step", "perform the next recorded decision", () => _session?.Step());
+        _skip = UiKit.GlyphButton(Glyph.Skip, "Skip", "go past the step the replay is stuck on (do it by hand first if needed)", () => _session?.Skip());
+        _details = UiKit.GlyphButton(Glyph.Details, "Details", "show or hide the replay's status and speed", ToggleDetails);
+        _quit = UiKit.GlyphButton(Glyph.Quit, "Quit", "end the replay and go back to the main menu (nothing is saved)", () => _session?.Quit());
+        foreach (var b in new[] { _back, _play, _step, _skip, _details, _quit }) transport.AddChild(b);
+        box.AddChild(transport);
+
+        _hint = UiKit.Label(13, UiKit.Dim, wrap: false, Width - 20);
+        _hint.ClipText = true;
+        box.AddChild(_hint);
+        _busy = UiKit.Label(14, new Color(0.75f, 0.9f, 1f), width: Width - 20);
+        box.AddChild(_busy);
+        _divergence = UiKit.Label(14, UiKit.Warn, width: Width - 20);
+        box.AddChild(_divergence);
+
+        _strip = new FloorStrip(session.Rooms, room => _session?.SeekTo(room.Floor), Width - 20);
+        box.AddChild(_strip.Root);
+
+        _detailsBox = new VBoxContainer { Visible = false, Name = "CairnOverlayDetails" };
+        _detailsBox.AddThemeConstantOverride("separation", 4);
+        _title = UiKit.Label(16, UiKit.Gold, width: Width - 20);
+        _record = UiKit.Label(13, UiKit.Text, width: Width - 20);
+        _status = UiKit.Label(13, new Color(0.75f, 0.9f, 1f), width: Width - 20);
+        _detailsBox.AddChild(_title);
+        _detailsBox.AddChild(_record);
+        _detailsBox.AddChild(_status);
+        var speedRow = new HBoxContainer();
+        _speedLabel = UiKit.Label(14, UiKit.Text, wrap: false, 130);
+        _speed = new HSlider
+        {
+            MinValue = 0, MaxValue = 1, Step = 0.01,
+            Value = SpeedScale.ToSlider(session.Speed),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            TooltipText = "Speed: decisions a second while playing",
+            FocusMode = Control.FocusModeEnum.All,
+            Name = "CairnSpeed",
+        };
+        _speed.AccessibilityName = "Speed";
+        _speed.AddThemeStyleboxOverride("focus", UiKit.FocusStyle());
+        _speed.ValueChanged += v => { if (_session != null) _session.Speed = SpeedScale.FromSlider(v); Refresh(); };
+        speedRow.AddChild(_speedLabel);
+        speedRow.AddChild(_speed);
+        _detailsBox.AddChild(speedRow);
+        box.AddChild(_detailsBox);
+
+        _panel.AddChild(box);
+        _layer.AddChild(_panel);
+        tree.Root.AddChild(_layer);
+        LinkFocus();
+
+        _keeper = new FocusKeeper(_panel, () => _play);
+        session.Changed += Refresh;
+        tree.ProcessFrame += OnFrame;
+        _frameConnected = true;
+        Refresh();
+        if (FocusKeeper.WantsFocus()) _keeper.Grab();
+    }
+
+    public static void Hide()
+    {
+        var tree = (SceneTree)Engine.GetMainLoop();
+        if (_frameConnected) tree.ProcessFrame -= OnFrame;
+        _frameConnected = false;
+        if (_session != null) _session.Changed -= Refresh;
+        if (_layer != null && GodotObject.IsInstanceValid(_layer)) _layer.QueueFree();
+        _layer = null;
+        _panel = null;
+        _strip = null;
+        _keeper = null;
+        _session = null;
+    }
+
+    public static void ToggleDetails()
+    {
+        if (_detailsBox == null) return;
+        _detailsBox.Visible = !_detailsBox.Visible;
+        LinkFocus();
+        Refresh();
+    }
+
+    /// <summary>
+    /// Up and down between the rows: the buttons go down to the strip's current floor, the strip goes up to Play and
+    /// down to the speed slider when the details show; left and right stay inside each row.
+    /// </summary>
+    private static void LinkFocus()
+    {
+        if (_strip == null || _play == null) return;
+        var transport = new[] { _back!, _play, _step!, _skip!, _details!, _quit! };
+        Control? stripTarget = _strip.ButtonFor(_strip.Marked > 0 ? _strip.Marked : 1);
+        Control? below = DetailsShown ? _speed : null;
+        _strip.LinkNeighbours(_play, below ?? stripTarget);
+        foreach (var b in transport)
+        {
+            b.FocusNeighborTop = b.GetPathTo(b);
+            if (stripTarget != null) b.FocusNeighborBottom = b.GetPathTo(stripTarget);
+        }
+        transport[0].FocusNeighborLeft = transport[0].GetPathTo(transport[0]);
+        transport[^1].FocusNeighborRight = transport[^1].GetPathTo(transport[^1]);
+        if (_speed != null && stripTarget != null)
+        {
+            _speed.FocusNeighborTop = _speed.GetPathTo(stripTarget);
+            _speed.FocusNeighborBottom = _speed.GetPathTo(_speed);
+        }
+    }
+
+    private static void OnFrame()
+    {
+        _keeper?.Frame();
+        if (Time.GetTicksMsec() - _lastRefresh > 250) Refresh();
+        else UpdateHint();
+    }
+
+    public static void Refresh()
+    {
+        _lastRefresh = Time.GetTicksMsec();
+        var s = _session;
+        if (s == null || !Visible) return;
+        var c = s.Controller;
+        int floor = s.Floor;
+        if (floor > 0 && _strip != null && _strip.Marked != floor) { _strip.Mark(floor); LinkFocus(); }
+
+        bool stuck = s.CanSkip;
+        _skip!.Visible = stuck;
+        _back!.Disabled = !s.CanBack;
+        _step!.Disabled = s.Busy != null || c == null || c.AtEnd;
+        _play!.Disabled = s.Busy != null || c == null || c.AtEnd;
+        bool playing = s.Playing;
+        _play.Icon = UiKit.Texture(playing ? Glyph.Pause : Glyph.Play);
+        _play.AccessibilityName = playing ? "Pause" : "Play";
+        _play.TooltipText = playing ? "Pause: stop at the next decision" : "Play: play the tape's decisions at the chosen speed";
+
+        string busy = s.Busy ?? (c?.Stuck is { } why ? $"Stuck: {Shorten(why, 200)}. Skip goes past it." : null) ?? s.Notice ?? "";
+        _busy!.Text = busy;
+        _busy.Visible = busy.Length > 0;
+
+        var divs = c?.Divergences;
+        _divergence!.Visible = divs is { Count: > 0 };
+        if (divs is { Count: > 0 })
+            _divergence.Text = $"Divergence: {Shorten(divs[0].Message, 170)}" + (divs.Count > 1 ? $" ({divs.Count} in all, see the log)" : "");
+
+        if (DetailsShown)
+        {
+            _title!.Text = $"{s.Tape.Seed}   floor {floor}" + (c != null ? $"   decision {c.CurrentDecision} / {c.Script.DecisionCount}" : "");
+            var step = c?.Current;
+            _record!.Text = c == null ? "" : step == null ? $"End of tape ({c.Script.Steps.Count} records)"
+                : $"Record #{step.Record.Index}: {Shorten(step.Record.Describe(), 90)}"
+                  + (c.Script.IsCoop && ReplayScript.OwnerOf(step.Record) is { } owner ? $" [{c.PlayerLabel(owner)}]" : "");
+            _status!.Text = c == null ? (s.Busy ?? "") : (c.Waiting is { } w && c.PausedAt == null ? $"{c.Status}. {w}" : c.PausedAt != null ? (playing ? "Playing" : "Paused at the next decision") : c.Status);
+            _speedLabel!.Text = $"Speed {s.Speed:0.##}/s";
+        }
+        UpdateHint();
+    }
+
+    /// <summary>The focused control's name and what it does, under the buttons: a controller has no hover tooltips.</summary>
+    private static void UpdateHint()
+    {
+        if (_hint == null || _panel == null || !GodotObject.IsInstanceValid(_hint)) return;
+        var focus = _panel.GetViewport()?.GuiGetFocusOwner();
+        string text = focus != null && UiKit.Contains(_panel, focus) ? focus.TooltipText : "";
+        if (_hint.Text != text) _hint.Text = text;
+        _hint.Visible = text.Length > 0;
+    }
+
+    /// <summary>The panel as text (for the headless UI check): what shows, what is enabled, what has focus.</summary>
+    public static string Describe()
+    {
+        if (!Visible || _panel == null) return "overlay: hidden";
+        var focus = _panel.GetViewport()?.GuiGetFocusOwner();
+        string B(Button? b) => b == null ? "-" : !b.Visible ? "hidden" : b.Disabled ? "disabled" : "on";
+        var parts = new List<string>
+        {
+            $"back {B(_back)}", $"{_play?.AccessibilityName.ToLowerInvariant()} {B(_play)}", $"step {B(_step)}", $"skip {B(_skip)}",
+            $"details {(DetailsShown ? "shown" : "hidden")}",
+            $"floor marked {_strip?.Marked ?? 0}",
+            $"focus {(focus == null ? "none" : UiKit.Contains(_panel, focus) ? focus.Name : "outside:" + focus.Name)}",
+        };
+        if (_busy?.Visible == true) parts.Add($"line \"{_busy.Text}\"");
+        if (_divergence?.Visible == true) parts.Add($"divergence \"{_divergence.Text}\"");
+        return "overlay: " + string.Join("; ", parts);
+    }
+
+    private static string Shorten(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
+}

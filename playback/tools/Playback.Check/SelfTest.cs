@@ -57,6 +57,8 @@ static class SelfTest
             FightEndScript();
             FightEndLeftovers(dir);
             BlitzScript();
+            RawFeedScript();
+            Browser(dir);
         }
         finally { Directory.Delete(dir, true); }
         Console.WriteLine(_fails == 0 ? $"selftest: OK ({_checks} checks)" : $"selftest: {_fails} of {_checks} checks FAILED");
@@ -336,6 +338,56 @@ static class SelfTest
         Check(order.SequenceEqual(new[] { 0, 1, 7, 2, 3, 4, 5, 6, 8 }), $"script: a Blitz purchase moves before its effects past RawInputs ({string.Join(",", order)})");
     }
 
+
+    /// <summary>
+    /// The raw feed's script (`--cairn-feed=raw`, RawFeedPlan): RawInputs pair with the meaning-level records room by room;
+    /// paired ones are the inputs and the meaning-level records information; an event message moves up to its option's
+    /// Aux past a fight's room entry; a skip after the map move is the game's own; a room whose counts differ keeps the
+    /// meaning-level driving.
+    /// </summary>
+    static void RawFeedScript()
+    {
+        CborValue Raw(string type) => CborValue.NewMap().Set(0, 18).Set(2, 1)
+            .Set(40, CborValue.Arr(CborValue.UInt(2), CborValue.Str(type), CborValue.Bin(new byte[] { 1 })));
+        CborValue Claim(ulong type) => CborValue.NewMap().Set(0, (ulong)Kind.RewardClaim).Set(2, 0).Set(3, type).Set(9, 1);
+        CborValue Aux(string type, string data) => CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, type).Set(3, 1).Set(4, data).Set(5, 0);
+        var records = new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Bnd(1, 1, "EventRoom")),
+            Rec(1, Aux("event_option", "EVENT.X")),
+            Rec(2, Bnd(1, 1, "CombatRoom")),
+            Rec(3, Raw("OptionIndexChosenMessage")),
+            Rec(4, Claim(2)),
+            Rec(5, Raw("RewardSelectedMessage")),
+            Rec(6, Act("NetVoteForMapCoordAction", 7)),
+            Rec(7, Raw("RewardSetSkippedMessage")),
+            Rec(8, Bnd(1, 2, "RestSiteRoom")),
+            Rec(9, Aux("rest_option", "SMITH")),
+            Rec(10, Raw("OptionIndexChosenMessage")),
+            Rec(11, CborValue.NewMap().Set(0, (ulong)Kind.RestOption).Set(2, "SMITH").Set(5, 1)),
+            Rec(12, Bnd(1, 3, "MerchantRoom")),
+            Rec(13, CborValue.NewMap().Set(0, (ulong)Kind.ShopBuy).Set(2, 1).Set(3, 0).Set(8, 1)),
+            Rec(14, Bnd(1, 4, "TreasureRoom")),
+            Rec(15, Raw("TreasureChestOpenedMessage")),
+            Rec(16, Raw("RewardSetSkippedMessage")),
+            Rec(17, Bnd(2, 4)),
+        };
+        var script = ReplayScript.Build(records, rawFeed: true);
+        StepRole RoleOf(int i) => script.Steps.First(s => s.Record.Index == i).Role;
+        var order = script.Steps.Select(s => s.Record.Index).ToList();
+        Check(order.SequenceEqual(new[] { 0, 1, 3, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 }), $"raw feed: an event's message moves up to its option ({string.Join(",", order)})");
+        Check(RoleOf(1) == StepRole.Info && RoleOf(3) == StepRole.Input, "raw feed: the event message drives, its Aux is information");
+        Check(RoleOf(4) == StepRole.Info && RoleOf(5) == StepRole.Input, "raw feed: a reward's message drives, its claim is information");
+        Check(RoleOf(7) == StepRole.Info, "raw feed: a skip after the map move is the game's own");
+        Check(RoleOf(16) == StepRole.Info, "raw feed: a skip right before the room's exit (a console fight) is the game's own");
+        Check(RoleOf(9) == StepRole.Info && RoleOf(10) == StepRole.Input, "raw feed: a rest site's message drives, its Aux is information");
+        Check(RoleOf(13) == StepRole.Input, "raw feed: a purchase with no message keeps the ShopBuy driving");
+        Check(RoleOf(15) == StepRole.Input, "raw feed: the chest opened is an input");
+        Check(script.RawFeed is { Fed: 4, Fallbacks: 1 }, $"raw feed: 4 fed, 1 room part by the meaning-level records ({script.RawFeed?.Fed}, {script.RawFeed?.Fallbacks})");
+        var plain = ReplayScript.Build(records);
+        Check(plain.RawFeed == null && plain.Steps.First(s => s.Record.Index == 5).Role == StepRole.Info
+              && plain.Steps.First(s => s.Record.Index == 4).Role == StepRole.Input, "without the raw feed RawInputs are information");
+    }
     /// <summary>A co-op seat's script (recording seat 1000, teammate 1): the teammate's inputs, the seat's own roles.</summary>
     static void CoopScript()
     {
@@ -412,5 +464,55 @@ static class SelfTest
         var c = l.Split('\t');
         Check(c.Length == 6 && c[0] == "clean" && c[2] == "1.25" && c[3] == "a.cairn at floor 19" && c[4] == "seek to floor 19 " && c[5] == "-", "check line: " + l);
         Check(CheckLine.Columns.Split('\t').Length == 6, "check line columns");
+    }
+
+    /// <summary>The tape browser's row and the overlay's floor strip (design 11.3 step 5), from a synthetic tape.</summary>
+    static void Browser(string dir)
+    {
+        string History(params string[] points) => "{\"map_point_history\":[[" + string.Join(",", points.Take(2)) + "],[" + string.Join(",", points.Skip(2)) + "]],"
+            + Save("SEEDB", 99, 10)[1..];
+        const string neow = "{\"map_point_type\":\"ancient\",\"rooms\":[{\"room_type\":\"event\",\"model_id\":\"EVENT.NEOW\"}]}";
+        const string unknown = "{\"map_point_type\":\"unknown\",\"rooms\":[{\"room_type\":\"monster\",\"model_id\":\"ENCOUNTER.X\"}]}";
+        const string rest = "{\"map_point_type\":\"rest_site\",\"rooms\":[{\"room_type\":\"rest_site\"}]}";
+        var run = CborValue.NewMap().Set(1, CborValue.Arr(CborValue.Str("CHARACTER.THE_FOOL"))).Set(2, 3).Set(6, 1);
+        var header = CborValue.NewMap().Set(1, "SEEDB").Set(2, "v0.114.0").Set(5, run).Set(8, 1797000000).Set(10, CborValue.Bool(false)).Set(140, 1);
+        var s = new FileTapeStorage(dir);
+        using (var w = TapeWriter.Create(s, "b.cairn", header))
+        {
+            long c1 = w.NextRecord; w.Append(Cp(0, 1, History()));
+            w.Append(Room(1, c1)); w.Append(Action(1));
+            long c2 = w.NextRecord; w.Append(Cp(1, 1, History(neow)));
+            w.Append(Room(2, c2)); w.Append(Action(2));
+            long c3 = w.NextRecord; w.Append(Cp(1, 2, History(neow, unknown)));
+            w.Append(Room(3, c3));
+            // Floor 4, a boss: its room checkpoint's save is made before the move, so its history stops at floor 3.
+            long c4 = w.NextRecord; w.Append(Cp(1, 3, History(neow, unknown, rest)));
+            w.Append(CborValue.NewMap().Set(0, (ulong)Kind.Boundary).Set(2, Cairn.Tape.BoundaryType.CombatStart).Set(5, 4).Set(6, 1).Set(7, "CombatRoom").Set(8, "ENCOUNTER.BIG_BOSS"));
+            w.Append(CborValue.NewMap().Set(0, (ulong)Kind.Boundary).Set(2, Cairn.Tape.BoundaryType.RoomEnter).Set(5, 4).Set(6, 1).Set(7, "CombatRoom").Set(41, (ulong)c4));
+            w.Close(CborValue.NewMap().Set(1, 1));
+        }
+        string path = Path.Combine(dir, "b.cairn");
+        var t = PlaybackTape.Open(path);
+        var strip = RoomStrip.Of(t);
+        Check(strip.Count == 4 && strip.Select(g => g.Floor).SequenceEqual(new[] { 1, 2, 3, 4 }), "strip: floors 1-4: " + string.Join(",", strip.Select(g => g.Floor)));
+        Check(strip[0].MapPointType == "ancient" && strip[0].ModelId == "EVENT.NEOW" && strip[0].Act == 0, "strip: Neow, act 0");
+        Check(strip[1].MapPointType == "unknown" && strip[1].RoomType == "monster" && strip[1].Describe().StartsWith("Floor 2: unknown (monster)"), "strip: an unknown room that was a fight: " + strip[1].Describe());
+        Check(strip[2].MapPointType == "rest_site" && strip[2].Act == 1, "strip: a rest site in act 1");
+        Check(strip[3].RoomType == "boss" && strip[3].ModelId == "ENCOUNTER.BIG_BOSS" && strip[3].Act == 1, "strip: the last floor from the tape's records (a boss)");
+        Check(strip.All(g => g.Seekable) && strip[3].Checkpoint == t.FindRoom(4).Record, "strip: every floor has its room checkpoint");
+        Check(RoomStrip.IndexOf(strip, 3) == 2 && RoomStrip.IndexOf(strip, 99) == 3 && RoomStrip.IndexOf(strip, 0) == -1, "strip: index of a floor");
+
+        var rows = TapeShelf.List(new ITapeSource[] { new FolderTapeSource(dir, "test", own: true), new FolderTapeSource(dir, "again", own: false) });
+        var row = rows.Single(r => r.FileName == "b.cairn");
+        Check(rows.Count(r => r.FileName == "b.cairn") == 1 && row.Source == "test", "shelf: the same tape in two sources is listed once, from the first");
+        Check(row.Seed == "SEEDB" && row.Characters == "The Fool" && row.Ascension == 3 && row.Result == "defeat" && row.LastFloor == 4 && !row.Coop && !row.InProgress,
+            $"shelf: row facts ({row.Line})");
+        Check(row.When == DateTimeOffset.FromUnixTimeSeconds(1797000000).UtcDateTime, "shelf: the recording's start time");
+        File.WriteAllText(Path.Combine(dir, "junk.cairn"), "not a tape");
+        var junk = TapeShelf.Describe(Path.Combine(dir, "junk.cairn"), "test", true);
+        Check(junk.Error != null && junk.Line.Contains("unreadable"), "shelf: an unreadable file is a row with its error");
+        Check(TapeShelf.CharacterName("CHARACTER.IRONCLAD") == "Ironclad" && TapeShelf.Result(2) == "abandoned", "shelf: names");
+        Check(Math.Abs(SpeedScale.FromSlider(0) - 0.25) < 1e-9 && Math.Abs(SpeedScale.FromSlider(1) - 16) < 1e-9
+            && Math.Abs(SpeedScale.FromSlider(SpeedScale.ToSlider(2)) - 2) < 1e-9, "speed slider: 0.25 to 16 a second, log scale");
     }
 }

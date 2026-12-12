@@ -734,7 +734,7 @@ internal static class UiDriver
     /// selection, a card transform, the rewards a Blitz card-rewards entry offers. A fast-forward otherwise bought the
     /// next entry while the last was still running and the game dropped it (UKZK8EKNGQ67, floor 4).
     /// </summary>
-    private static async Task<bool> WaitForPurchaseSlotAsync(ReplayController c, ReplayStep step)
+    internal static async Task<bool> WaitForPurchaseSlotAsync(ReplayController c, ReplayStep step)
     {
         bool Busy() => TryInventory() is { } inv && GameBuild.PurchaseInFlight(inv);
         if (!Busy()) return true;
@@ -756,6 +756,8 @@ internal static class UiDriver
     /// <summary>No shop purchase of the local player in flight and no game action running.</summary>
     private static bool RoomSettled() =>
         !(TryInventory() is { } inv && GameBuild.PurchaseInFlight(inv)) && !RunManager.Instance.ActionExecutor.IsRunning;
+
+    internal static MerchantInventory? Inventory() => TryInventory();
 
     private static MerchantInventory? TryInventory()
     {

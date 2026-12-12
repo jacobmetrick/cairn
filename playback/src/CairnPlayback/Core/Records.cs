@@ -84,6 +84,7 @@ public class TapeRecord
             RecordKind.ConsoleCommand => new ConsoleCommandRecord(index, offset, raw),
             RecordKind.ConsoleResult => new ConsoleResultRecord(index, offset, raw),
             RecordKind.ModChoice => new ModChoiceRecord(index, offset, raw),
+            RecordKind.RawInput => new RawInputRecord(index, offset, raw),
             _ => new TapeRecord(index, offset, raw),
         };
     }
@@ -512,6 +513,34 @@ public sealed class NetMessageRecord : TapeRecord
     public override string Describe() => $"NetMessage {TypeName} ({Payload.Length} bytes)"
         + (Mod != null ? $" from mod {(Mod.Length > 0 ? Mod : "(unknown)")}" : "")
         + (Deferred ? " deferred" : "") + (BeforeRun ? " before the run" : "");
+}
+
+/// <summary>
+/// Kind 18 (format spec 5.7, Recorder 1.5.0): one of the local player's out-of-combat net messages in the game's own
+/// serialized form (key 40 = [2, type name, bytes]), written when the game sent it. Information for the meaning-level
+/// replay; inputs of a raw-fed one (<see cref="RawFeedPlan"/>).
+/// </summary>
+public sealed class RawInputRecord : TapeRecord
+{
+    public RawInputRecord(int index, long offset, CborMap raw) : base(index, offset, raw)
+    {
+        Sender = (ulong)(raw.Long(2) ?? 0);
+        var form = raw.List(40);
+        bool ok = form is { Count: 3 };
+        Form = ok && form![0] is long f ? (int)f : -1;
+        TypeName = ok && form![1] is string t ? t : "";
+        Payload = ok && form![2] is byte[] b ? b : Array.Empty<byte>();
+    }
+
+    /// <summary>The net ID of the player who sent it (the recording player).</summary>
+    public ulong Sender { get; }
+    /// <summary>2 (a net message) on every RawInput.</summary>
+    public int Form { get; }
+    /// <summary>The message class name, such as <c>OptionIndexChosenMessage</c>.</summary>
+    public string TypeName { get; }
+    public byte[] Payload { get; }
+
+    public override string Describe() => $"RawInput {TypeName} ({Payload.Length} bytes)";
 }
 
 // Kinds 15 and 17 (registry 3.8), ported from cairn-old-spgn playback/src/Spgn/ConsoleCommandRecord.cs (c32aeabb).

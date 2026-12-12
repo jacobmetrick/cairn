@@ -1,0 +1,233 @@
+using Godot;
+using MegaCrit.Sts2.Core.ControllerInput;
+
+namespace CairnPlayback;
+
+/// <summary>The overlay's and the browser's button glyphs, CD-player style.</summary>
+internal enum Glyph { Back, Play, Pause, Step, Skip, Details, Quit, Import, Copy, Close }
+
+/// <summary>
+/// The pieces the overlay and the tape browser are built from: plain Godot controls (no script subclasses), every one
+/// focusable and pressed by the game's confirm (<c>ui_select</c>, which the game's own buttons answer) or <c>ui_accept</c>
+/// as well as by the mouse, so a controller or the keyboard alone reaches everything. Glyphs are drawn into textures here,
+/// not taken from a font: the game's fonts need not have the media-control characters.
+/// </summary>
+internal static class UiKit
+{
+    public static readonly Color Panel = new(0.05f, 0.05f, 0.08f, 0.9f);
+    public static readonly Color Gold = new(1f, 0.85f, 0.45f);
+    public static readonly Color Text = new(0.88f, 0.88f, 0.92f);
+    public static readonly Color Warn = new(1f, 0.55f, 0.5f);
+    public static readonly Color Dim = new(0.6f, 0.6f, 0.66f);
+
+    private static readonly Dictionary<Glyph, Texture2D> Textures = new();
+
+    /// <summary>A visible gold frame on the focused control: the game's theme may draw none.</summary>
+    public static StyleBoxFlat FocusStyle()
+    {
+        var style = new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.08f), DrawCenter = true, BorderColor = Gold };
+        style.SetBorderWidthAll(2);
+        style.SetCornerRadiusAll(6);
+        return style;
+    }
+
+    public static StyleBoxFlat PanelStyle(float alpha = 0.9f, int margin = 10)
+    {
+        var style = new StyleBoxFlat { BgColor = new Color(Panel, alpha) };
+        style.SetCornerRadiusAll(8);
+        style.SetContentMarginAll(margin);
+        return style;
+    }
+
+    public static Label Label(int size, Color color, bool wrap = true, float width = 0)
+    {
+        var label = new Label { AutowrapMode = wrap ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off };
+        if (width > 0) label.CustomMinimumSize = new Vector2(width, 0);
+        label.AddThemeFontSizeOverride("font_size", size);
+        label.AddThemeColorOverride("font_color", color);
+        return label;
+    }
+
+    /// <summary>A glyph button: icon only, its name as tooltip and accessible name.</summary>
+    public static Button GlyphButton(Glyph glyph, string name, string tooltip, Action onPressed)
+    {
+        var button = new Button
+        {
+            Icon = Texture(glyph),
+            TooltipText = $"{name}: {tooltip}",
+            CustomMinimumSize = new Vector2(48, 40),
+            IconAlignment = HorizontalAlignment.Center,
+            ExpandIcon = false,
+            Name = "Cairn" + glyph,
+        };
+        button.AccessibilityName = name;
+        Wire(button, onPressed);
+        return button;
+    }
+
+    /// <summary>A text button (the browser's), with an optional glyph before the text.</summary>
+    public static Button TextButton(string text, string tooltip, Action onPressed, Glyph? glyph = null)
+    {
+        var button = new Button { Text = text, TooltipText = tooltip, CustomMinimumSize = new Vector2(80, 40) };
+        if (glyph is { } g) button.Icon = Texture(g);
+        button.AddThemeFontSizeOverride("font_size", 16);
+        button.AccessibilityName = text.TrimEnd('…');
+        Wire(button, onPressed);
+        return button;
+    }
+
+    /// <summary>Focusable, pressed by the mouse (Pressed) and by the game's confirm or ui_accept while focused.</summary>
+    public static void Wire(BaseButton button, Action onPressed)
+    {
+        button.FocusMode = Control.FocusModeEnum.All;
+        button.AddThemeStyleboxOverride("focus", FocusStyle());
+        button.Pressed += onPressed;
+        button.GuiInput += e =>
+        {
+            if (button.Disabled || e is InputEventMouse) return;
+            if (!IsConfirm(e)) return;
+            button.AcceptEvent();
+            onPressed();
+        };
+    }
+
+    /// <summary>The game's confirm (<c>ui_select</c>, a controller's face button or the keyboard's) or Godot's ui_accept.</summary>
+    public static bool IsConfirm(InputEvent e) =>
+        e.IsActionPressed(MegaInput.select, allowEcho: false) || e.IsActionPressed("ui_accept", allowEcho: false);
+
+    /// <summary>A control and all it contains: is the focus owner inside it.</summary>
+    public static bool Contains(Control root, Control? c)
+    {
+        for (Node? n = c; n != null; n = n.GetParent()) if (n == root) return true;
+        return false;
+    }
+
+    // ---------------------------------------------------------------- glyphs
+
+    public static Texture2D Texture(Glyph glyph)
+    {
+        if (Textures.TryGetValue(glyph, out var t)) return t;
+        t = ImageTexture.CreateFromImage(Draw(glyph, 28));
+        Textures[glyph] = t;
+        return t;
+    }
+
+    /// <summary>White shapes on transparent, 4x4 supersampled.</summary>
+    private static Image Draw(Glyph glyph, int size)
+    {
+        var shapes = Shapes(glyph);
+        var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+        const int ss = 4;
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                int hit = 0;
+                for (int sy = 0; sy < ss; sy++)
+                    for (int sx = 0; sx < ss; sx++)
+                    {
+                        float px = (x + (sx + 0.5f) / ss) / size, py = (y + (sy + 0.5f) / ss) / size;
+                        if (shapes.Any(s => s(px, py))) hit++;
+                    }
+                image.SetPixel(x, y, new Color(1, 1, 1, hit / (float)(ss * ss)));
+            }
+        return image;
+    }
+
+    private delegate bool Shape(float x, float y);
+
+    private static Shape Rect(float x0, float y0, float x1, float y1) => (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+
+    private static Shape Tri(float ax, float ay, float bx, float by, float cx, float cy) => (x, y) =>
+    {
+        float d1 = (x - bx) * (ay - by) - (ax - bx) * (y - by);
+        float d2 = (x - cx) * (by - cy) - (bx - cx) * (y - cy);
+        float d3 = (x - ax) * (cy - ay) - (cx - ax) * (y - ay);
+        bool neg = d1 < 0 || d2 < 0 || d3 < 0, pos = d1 > 0 || d2 > 0 || d3 > 0;
+        return !(neg && pos);
+    };
+
+    private static Shape Ring(float cx, float cy, float r0, float r1) => (x, y) =>
+    {
+        float d = MathF.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+        return d >= r0 && d <= r1;
+    };
+
+    private static Shape[] Shapes(Glyph glyph) => glyph switch
+    {
+        // |◀  previous decision
+        Glyph.Back => new[] { Rect(0.2f, 0.22f, 0.3f, 0.78f), Tri(0.8f, 0.22f, 0.8f, 0.78f, 0.32f, 0.5f) },
+        // ▶
+        Glyph.Play => new[] { Tri(0.28f, 0.18f, 0.28f, 0.82f, 0.82f, 0.5f) },
+        // ‖
+        Glyph.Pause => new[] { Rect(0.26f, 0.2f, 0.42f, 0.8f), Rect(0.58f, 0.2f, 0.74f, 0.8f) },
+        // ▶|  next decision
+        Glyph.Step => new[] { Tri(0.2f, 0.22f, 0.2f, 0.78f, 0.68f, 0.5f), Rect(0.7f, 0.22f, 0.8f, 0.78f) },
+        // ▶▶  past a stuck step
+        Glyph.Skip => new[] { Tri(0.12f, 0.24f, 0.12f, 0.76f, 0.5f, 0.5f), Tri(0.5f, 0.24f, 0.5f, 0.76f, 0.88f, 0.5f) },
+        // ≡  details
+        Glyph.Details => new[] { Rect(0.2f, 0.26f, 0.8f, 0.34f), Rect(0.2f, 0.46f, 0.8f, 0.54f), Rect(0.2f, 0.66f, 0.8f, 0.74f) },
+        // ■  stop (quit)
+        Glyph.Quit => new[] { Rect(0.26f, 0.26f, 0.74f, 0.74f) },
+        // ⏏-like: arrow down into a tray (import)
+        Glyph.Import => new[] { Rect(0.44f, 0.14f, 0.56f, 0.5f), Tri(0.26f, 0.46f, 0.74f, 0.46f, 0.5f, 0.7f), Rect(0.18f, 0.78f, 0.82f, 0.86f) },
+        // two sheets (copy)
+        Glyph.Copy => new[] { Rect(0.2f, 0.16f, 0.62f, 0.22f), Rect(0.2f, 0.16f, 0.26f, 0.7f), Rect(0.38f, 0.34f, 0.8f, 0.4f), Rect(0.38f, 0.34f, 0.44f, 0.86f), Rect(0.74f, 0.34f, 0.8f, 0.86f), Rect(0.38f, 0.8f, 0.8f, 0.86f) },
+        // ✕
+        Glyph.Close => new[] { (Shape)((x, y) => MathF.Abs(x - y) < 0.07f && x > 0.22f && x < 0.78f), (x, y) => MathF.Abs(x + y - 1) < 0.07f && x > 0.22f && x < 0.78f },
+        _ => Array.Empty<Shape>(),
+    };
+}
+
+/// <summary>
+/// Keeps a controller's or the keyboard's focus inside one panel while it is up (the overlay during a replay, the tape
+/// browser while open): the game moves focus to its own screen's default control when a screen changes or a controller
+/// is first used, which would leave the panel out of reach without a mouse. While the mouse is the input, nothing is
+/// taken. The last focused control of the panel gets the focus back.
+/// </summary>
+internal sealed class FocusKeeper
+{
+    private readonly Control _root;
+    private readonly Func<Control?> _default;
+    private Control? _last;
+
+    public FocusKeeper(Control root, Func<Control?> fallback)
+    {
+        _root = root;
+        _default = fallback;
+    }
+
+    /// <summary>Holds focus (when the input is a controller or the keyboard alone); once a frame.</summary>
+    public bool Enabled { get; set; } = true;
+
+    public void Frame()
+    {
+        if (!GodotObject.IsInstanceValid(_root) || !_root.IsVisibleInTree()) return;
+        var owner = _root.GetViewport()?.GuiGetFocusOwner();
+        if (owner != null && UiKit.Contains(_root, owner)) { _last = owner; return; }
+        if (!Enabled || !WantsFocus()) return;
+        var target = _last != null && GodotObject.IsInstanceValid(_last) && _last.IsVisibleInTree() && _last.FocusMode != Control.FocusModeEnum.None ? _last : _default();
+        target?.GrabFocus();
+    }
+
+    /// <summary>Focus now (opening the panel).</summary>
+    public void Grab()
+    {
+        var target = _default();
+        target?.GrabFocus();
+        _last = target;
+    }
+
+    /// <summary>A controller or keyboard-only play: the game's own input type, else (headless, no manager) always.</summary>
+    public static bool WantsFocus()
+    {
+        try
+        {
+            var type = MegaCrit.Sts2.Core.Nodes.CommonUi.NControllerManager.Instance?.InputType;
+            return type == null || type != InputType.MouseAndKeyboard || ForceFocus;
+        }
+        catch { return true; }
+    }
+
+    /// <summary>The headless UI check holds focus whatever the input type.</summary>
+    public static bool ForceFocus { get; set; }
+}
