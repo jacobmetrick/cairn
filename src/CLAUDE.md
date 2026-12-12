@@ -1,5 +1,6 @@
-# src/: Cairn.Tape, the one `.cairn` reader and writer
+# src/: Cairn.Tape, the one `.cairn` reader and writer, and Cairn.Mods
 
+- `Cairn.Mods/`: the mods' shared storage and game-build symbols (below).
 - `Cairn.Tape/`: the reader (`TapeReader`), writer (`TapeWriter`, `TapeRepack`), index (`TapeIndex`, `IndexBuilder`),
   CBOR (`Cbor.cs`: value model, decoder, encoder, diagnostic notation), CRC-32C and the container (`TapeFormat.cs`,
   with the `ITapeStorage` the mods implement on the game's mod storage). The format is `../format/spec.md`.
@@ -12,6 +13,26 @@
 - Synchronous and not thread-safe: the recorder calls the writer from one background thread. `FileTapeStorage`
   fsyncs each append, about 1.5 ms per record on this machine (a whole run's records: about 3 s, spread over the run).
 - A format change is one branch with `../format/` (spec, registry, schema, vectors); see `../format/CLAUDE.md`.
+
+## Cairn.Mods (what both mods share on top of Cairn.Tape)
+
+`Cairn.Mods/Cairn.Mods.props`, imported by each mod's `.csproj` after `Cairn.Tape.Sources.props`:
+
+- **Game-build symbols** from `Sts2GameTarget` (the major.minor `build.ps1` passes as `-p:Sts2GameTarget=`; default
+  0.114), in the style of .NET's `NET8_0_OR_GREATER`: `STS2_0_114_OR_GREATER`, `STS2_0_115_OR_GREATER`, and the exact
+  `STS2_0_115`. Add a line there for each new game build. Keep each `#if` inside one interface's backends, as
+  `ModFiles.Game.cs` does, never scattered through a mod. Also the `Sts2GameTarget` assembly metadata.
+- **`ModFiles.cs`** (game-free; the recorder's unit tests compile it): `IModFiles`, a mod's own storage with the game's
+  `ModStorage` names (at most 72 characters, `/` between folders, no dot-led segment), `PlainModFiles` (plain files
+  with `ModStorage`'s whole-file writes and temp names), `FolderTapeStorage` (a folder as the writer's `ITapeStorage`),
+  `ModFileNames.FolderNameFor` (the game's folder name for a mod: lower case, then 8 bytes of SHA-256), and
+  `LegacyMigration` (copy, read back, compare, then delete the original).
+- **`ModFiles.Game.cs`** (Godot and the game): `ModFiles.For(modId)` and `ScratchFor`, the game's `ModStorage`
+  (`GameModFiles`) with `STS2_0_115_OR_GREATER`, else `PlainModFiles` on the same folder
+  (`mod_data/<folder>/data`, `.../scratch`); `Others(exceptModId)`, every other mod's storage, read only (generic).
+  On v0.115 that is `ModStorage.For` of each mod in the game's mod list: the game makes that mod's storage object then
+  (emptying its `scratch/` and temp files, as it does on the mod's own first call), so a mod no longer in the list is
+  not seen.
 
 ## Cairn.Tape.Check
 

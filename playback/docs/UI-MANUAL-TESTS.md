@@ -25,7 +25,7 @@ or **fail** (what you saw; a screenshot helps).
 
 | # | Do | Expect |
 |---|---|---|
-| B1 | Replay from the browser | A dark screen with a turning reel, "Loading floor N…" and the tape's name; no sped-up menu, no flicker of the map's X; it lifts at the first decision |
+| B1 | Replay from the browser | A dark screen with a white tape (a rectangle, two turning reels, as the charm), "Loading floor N…" and the tape's name; no sped-up menu, no flicker of the map's X; it lifts at the first decision |
 | B2 | Seek to another floor from the overlay | The same screen, lifting when the replay waits |
 | B3 | Seek to a fight's rewards | The same, lifting on the reward screen |
 | B4 | Back into an earlier room | The screen's still with a small reel, bottom right, about a second |
@@ -50,11 +50,11 @@ or **fail** (what you saw; a screenshot helps).
 
 | # | Do | Expect |
 |---|---|---|
-| D1 | Look at the top bar | A tape charm left of the map button, in the bar's style |
-| D2 | Click the charm | The panel hides; again, it shows |
-| D3 | Press F2 | With the mouse as input: the panel hides and shows. With keys or a pad: the first F2 focuses the panel (gold frame on Play), the second hides it |
+| D1 | Look at the top bar | A white tape charm left of the map button, in the style of the gear, deck and map; on hover it grows and tilts as they do |
+| D2 | Click the charm | It greys for a moment and its reels turn; the panel hides; again, it shows; no highlight stays on it |
+| D3 | Press F8 (`overlay_key` in Playback's `config.json`) | With the mouse as input: the panel hides and shows. With keys or a pad: the first F8 focuses the panel (gold frame on Play), the second hides it |
 | D4 | Press W, then the map key, with the panel shown | The game's potion bar and map take the keys; the panel doesn't take the focus back |
-| D5 | Arrow keys after F2 | Move along the buttons; down goes to the strip, right and left move along it; Enter presses |
+| D5 | Arrow keys after F8 | Move along the buttons; down goes to the strip, right and left move along it; Enter presses |
 | D6 | Use the keyboard, then the mouse | The gold frame goes away and tooltips show again on hover |
 | D7 | A controller | The game's top-bar navigation reaches the charm; once the panel has the focus, the stick moves through it and the strip |
 

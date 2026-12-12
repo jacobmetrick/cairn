@@ -130,14 +130,18 @@ static class SelfTest
     /// <summary>A tape opened again while its file and tail are unchanged is the same tape (a Back's load reuses it).</summary>
     static void CachedOpen(string dir)
     {
-        string a = Path.Combine(dir, "a.cairn");
+        string a = Path.Combine(dir, "e.cairn");
+        File.Copy(Path.Combine(dir, "a.cairn"), a, true);
         PlaybackTape.ForgetCached();
         var first = PlaybackTape.OpenCached(a);
         var again = PlaybackTape.OpenCached(a);
-        Check(ReferenceEquals(first.Tape, again.Tape) && again.OpenMs == 0, "an unchanged tape is opened once");
+        Check(ReferenceEquals(first.Tape, again.Tape), "an unchanged tape is opened once");
         File.SetLastWriteTimeUtc(a, File.GetLastWriteTimeUtc(a).AddSeconds(2));
-        var touched = PlaybackTape.OpenCached(a);
-        Check(!ReferenceEquals(first.Tape, touched.Tape), "a rewritten tape is read again");
+        Check(ReferenceEquals(first.Tape, PlaybackTape.OpenCached(a).Tape), "the same bytes, touched, are the same tape");
+        File.Copy(Path.Combine(dir, "b.cairn"), a, true);
+        var rewritten = PlaybackTape.OpenCached(a);
+        Check(!ReferenceEquals(first.Tape, rewritten.Tape), "a rewritten tape is read again");
+        File.Delete(a);
         // A tape in progress: its tail decides what it holds.
         var s = new FileTapeStorage(dir);
         var w = TapeWriter.Create(s, "d.cairn", Header());

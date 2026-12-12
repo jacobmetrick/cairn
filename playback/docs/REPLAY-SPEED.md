@@ -1,10 +1,10 @@
-# Replay speed: the fast-forward behind Back, seeks and loads (Playback 0.14.0, 2026-12-12)
+# Replay speed: the fast-forward behind Back, seeks and loads (Playback 0.15.0, 2026-12-12)
 
 A Back that loads a checkpoint (design 11.4) and a seek during a replay land on the checkpoint, then replay the
 recorded decisions to the target as fast as the game allows (the *fast-forward*). The worst Back is from a fight's
 reward screen into the fight: it loads the room's entry and replays the whole fight, 1.1 s median and 4.4 s on the
 floor-48 boss (MIGRATION-MEASURES "Back time", Playback 0.10.0). This page records what the old world did to make its
-fast-forward fast, what the new Playback has of it, what was measured and built in 0.14.0, and what was left and why.
+fast-forward fast, what the new Playback has of it, what was measured and built in 0.15.0, and what was left and why.
 
 All numbers are headless and muted, game v0.114.0, on this PC with other sessions' games often running beside it, so
 comparisons are paired: the same Backs, before and after, run interleaved in the same env.
@@ -35,7 +35,7 @@ the replay's own sleeps. One thing was lost in the port: `SeekSpeed` did not tur
 
 ## 3. Where a Back's time went (0.11.0, measured)
 
-Step timings (new in 0.14.0, `Replay/StepTimings.cs`: wall time and frames per kind of step, logged at a replay's end
+Step timings (new in 0.15.0, `Replay/StepTimings.cs`: wall time and frames per kind of step, logged at a replay's end
 and at each Back's arrival by load as `Back: fast-forward Step timings`) and the load's phases (`Back: loaded
 checkpoint … (teardown, open, script, decode, save, set-up, LoadRun, ready)`), on LHDBKP9JATAT `rooms:5` (246 Backs,
 54 loads):
@@ -54,17 +54,17 @@ checkpoint … (teardown, open, script, decode, save, set-up, LoadRun, ready)`),
 - **The awaits:** most frames of a fight's fast-forward are the game awaiting a tween: each card moved between piles
   (`CardPileCmd.Add` → `GetTweenForCardsChangingPiles` → `TweenHelper.AwaitFinished`), draws, discards and plays.
 
-## 4. What 0.14.0 changed
+## 4. What 0.15.0 changed
 
 | Change | Where | Gain | Exactness |
 |---|---|---|---|
 | **Awaited tweens finished at once** during a replay's fast parts: before the game awaits a tween, it is run to its end with the game's own `TweenHelper.FastForwardToCompletion` (`Tween.CustomStep`, which the game itself uses on card, transition and Vantom tweens); `TweenWait` then completes at entry. Infinitely looping tweens are left alone. | `Replay/FastSwitches.cs` `AwaitedTweensAtOnce` | a fight's fast-forward: frames ÷8 (2330 → about 290 over 54 loads), wall time −22% (three paired rounds: 55.1 → 42.6 s, 61.4 → 48.0 s, 38.4 → 30.1 s) | the tween's steps and callbacks run in their order and end where they would have; only the frame in between goes. Every trial and sweep clean (below). |
 | **Vsync off while seeking** (`SeekSpeed`), the player's mode back after, as the old `FastSeek` did | `CoverUps.cs` | none headless (no vsync there); in a window with the game's default (Adaptive) or On every fast-forward frame waited for the monitor's refresh, and now does not | display only |
-| **The tape opened once per session**: a Back's load and a seek during a replay reuse the opened copy while its file and `.tail` are unchanged (path, size, write time) | `Core/PlaybackTape.OpenCached` (selftest) | about 40 ms of each load | a tape is read-only once open; a changed file is read again |
+| **The tape opened once per session**: a Back's load and a seek during a replay reuse the opened copy while its location and bytes (tape and `.tail`) are the same (the files are in the game's mod storage since 0.14.0, which has no write times; comparing the bytes takes well under a millisecond) | `Core/PlaybackTape.OpenCached`, through `TapeFiles.Open` (selftest) | about 40 ms of each load | a tape is read-only once open; a changed file is read again |
 | Step timings and the load's phases in the log | `Replay/StepTimings.cs`, `Back/StepBack.cs`, `Seek.cs` | — | diagnostics only |
 
 Measured before and after (origin/main 7b93554, Playback 0.11.0, against 0.11.0 with this work, before it was merged
-with Playback 0.12.0-0.13.2: their `ModStateSpans` makes most of ER0ZY92QYFGU's loads below copies again), the Back sweep's cases
+with Playback 0.12.0-0.14.0: their `ModStateSpans` makes most of ER0ZY92QYFGU's loads below copies again), the Back sweep's cases
 (`tools/migration-measures/new-back-cases.tsv`) on the Recorder 1.6.0 re-records (`tapes\rra16`), interleaved case by
 case (envs `cn-spdb-back`, `cn-spda-back`), 1103 Backs a side, every case clean on both, co-op included. Other
 sessions' checks shared the machine, so absolute times run high; the pair is the comparison.
@@ -86,7 +86,7 @@ unchanged); the 73 from the start took 1650 s.
 
 One launch of the after sweep crashed (0xC0000005) while a Back loaded a fight-end checkpoint, right after the env's
 Spirebird recorder resumed its journal, and its relaunch ran clean. The same crash at the same place is in `cn-mm-back`
-on 2026-12-11 (Playback 0.10.0) and in a 0.11.0 run of this work, so it predates 0.14.0 (follow-up, section 6).
+on 2026-12-11 (Playback 0.10.0) and in a 0.11.0 run of this work, so it predates 0.15.0 (follow-up, section 6).
 
 ## 5. Tried or weighed, and left
 
@@ -119,7 +119,7 @@ no longer test the paths a person's replay runs. **Not worth trying:** at most t
 driver.
 
 **Keeping the run alive across a Back** (no teardown and rebuild). It could save at most the load: about 350 ms
-before 0.14.0 (teardown 12, `LoadRun` 202, ready 82, Playback's reread about 60, the reread now mostly gone), and
+before 0.15.0 (teardown 12, `LoadRun` 202, ready 82, Playback's reread about 60, the reread now mostly gone), and
 nothing of the fast-forward, which is most of a Back into a fight. The game has no path to load a save into a live
 run, so it would mean writing a save's state into the live objects. That is option C's problem: in-memory copies are
 tied to the exact objects they were copied from, and a load builds all-new ones (design 11.4, 492c120). A save-into-a-
@@ -130,11 +130,11 @@ at most about 0.25 s, for the riskiest kind of code Playback has.
 
 - Drawing off under the screen cover, with a windowed test (section 5).
 - The UI check (`--cairn-ui`, env `cn-spd-ui`, LHDBKP9JATAT: Step, Play, five Backs in and out of a fight, floor seeks
-  both ways, Quit) is clean on 0.14.0.
+  both ways, Quit) is clean on 0.15.0.
 - Vsync off and tweens at once measured in a window (a player's Back): headless shows the frames, not the draws.
 - The access violation in a Back's load of a fight-end checkpoint (about once per Back sweep since 2026-12-11, always
   right after Spirebird's "Recording resumed run"): find whether it is the game, Godot or the env's mods. Headless
   launches crash with 0xC0000005 in other places too, the old world's sweeps included (stall notes in sts2-envs
   `backload`, `hunt-sweep`, `rooms-o111` from 2026-12-09, and `cn-mm-replay`, `cn-feed-raw`, `cn-ms-replay` since):
-  in a character preload (the Godot preload race of FAST-HEADLESS "Stalls") or mid-fight. The merged 0.14.0 replay
+  in a character preload (the Godot preload race of FAST-HEADLESS "Stalls") or mid-fight. The merged 0.15.0 replay
   check had two (one each), and the env's relaunch replayed the rest clean.

@@ -23,6 +23,14 @@ internal static class LoadingScreen
     /// <summary>The reel alone, small, bottom right, over everything (a Back's load under the screen's still).</summary>
     public static void ShowSmall() => Build(null, null, small: true);
 
+    /// <summary>Turns a reel about its centre, a turn every <paramref name="seconds"/>; a load that blocks the main thread
+    /// holds it still for that while.</summary>
+    private static void Turn(Control reel, double seconds)
+    {
+        var tween = reel.CreateTween().SetLoops().SetIgnoreTimeScale(true);
+        tween.TweenProperty(reel, "rotation", Mathf.Tau, seconds).From(0f);
+    }
+
     public static void SetLine(string line)
     {
         if (_line != null && GodotObject.IsInstanceValid(_line)) _line.Text = line;
@@ -40,13 +48,14 @@ internal static class LoadingScreen
         if (Shown) { if (line != null) SetLine(line); return; }
         var tree = (SceneTree)Engine.GetMainLoop();
         _layer = new CanvasLayer { Layer = small ? 129 : 119, Name = "CairnPlaybackLoading" };
+        // The small reel for a Back's load (the whole screen draws a cassette instead).
         var reel = new TextureRect
         {
             Texture = UiKit.Texture(Glyph.Reel),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             CustomMinimumSize = small ? new Vector2(40, 40) : new Vector2(96, 96),
-            Modulate = UiKit.Gold,
+            Modulate = Colors.White,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         if (small)
@@ -64,9 +73,14 @@ internal static class LoadingScreen
             center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
             box.AddThemeConstantOverride("separation", 18);
-            var reelRow = new CenterContainer();
-            reelRow.AddChild(reel);
-            box.AddChild(reelRow);
+            // The tape as the top bar's charm draws it, in white: its outline and two reels turning, the left one a
+            // little slower (the fuller one).
+            var (deck, reels) = TapeArt.Build(240, Colors.White);
+            TapeArt.Spin(reels[0], 1.6);
+            TapeArt.Spin(reels[1], 1.1);
+            var deckRow = new CenterContainer { CustomMinimumSize = deck.CustomMinimumSize };
+            deckRow.AddChild(deck);
+            box.AddChild(deckRow);
             _line = UiKit.Label(26, UiKit.Text, wrap: false);
             _line.HorizontalAlignment = HorizontalAlignment.Center;
             _line.Text = line ?? "";
@@ -82,11 +96,12 @@ internal static class LoadingScreen
             _layer.AddChild(center);
         }
         tree.Root.AddChild(_layer);
-        // The reel turns about its centre; a load that blocks the main thread holds it still for that while.
-        reel.Resized += () => reel.PivotOffset = reel.Size / 2;
-        reel.PivotOffset = reel.CustomMinimumSize / 2;
-        var tween = reel.CreateTween().SetLoops().SetIgnoreTimeScale(true);
-        tween.TweenProperty(reel, "rotation", Mathf.Tau, 1.1).From(0f);
+        if (small)
+        {
+            reel.Resized += () => reel.PivotOffset = reel.Size / 2;
+            reel.PivotOffset = reel.CustomMinimumSize / 2;
+            Turn(reel, 1.1);
+        }
         // Never left up: taken off after 90 s at most whatever happens on the way.
         var mine = _layer;
         tree.CreateTimer(90, processAlways: true, processInPhysics: false, ignoreTimeScale: true).Timeout += () =>

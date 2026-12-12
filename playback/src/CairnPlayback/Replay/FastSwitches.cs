@@ -13,7 +13,7 @@ namespace CairnPlayback;
 /// the game's own non-interactive mode, no hit stop, no combat replay files and no combat asset preload. They are the
 /// defaults the old Playback measured for its headless checks (cairn-old-spgn <c>FastCheckOptions</c>, c32aeabb, and
 /// its docs/FAST-HEADLESS.md), and the old fast-forward's cover-ups below (cairn-old-spgn <c>FastSeek.cs</c>: card trails,
-/// hand cards, Punch Off's show, the background frame cap, the room fade-in); since 0.14.0 also awaited tweens finished
+/// hand cards, Punch Off's show, the background frame cap, the room fade-in); since 0.15.0 also awaited tweens finished
 /// at once (<see cref="AwaitedTweensAtOnce"/>, new in the new world). None changes game logic or a random draw.
 /// On while <see cref="On"/> is set (a replay, from before its checkpoint loads; a seek alone keeps the game's own).
 /// </summary>

@@ -10,8 +10,8 @@ namespace CairnPlayback.Core
 {
     /// <summary>
     /// Where the tape browser finds tapes. Each source lists <c>.cairn</c> files; the browser never opens them for writing
-    /// (a replay reads a copy). Kept behind this interface so a source can be dropped or swapped when the Workshop's rule
-    /// R5 (no reads outside the mod's own storage) is enforced: the scan of other folders goes, the imported tapes stay.
+    /// (a replay reads a copy). Kept behind this interface so a source can be dropped or swapped if reading other mods'
+    /// storage (the game side's ModFiles.Others, through ModStorage on v0.115) is ever refused: the imported tapes stay.
     /// </summary>
     public interface ITapeSource
     {
@@ -19,9 +19,12 @@ namespace CairnPlayback.Core
         string Label { get; }
         /// <summary>True for Playback's own storage (imports, copies): nothing outside the mod's folder is read.</summary>
         bool Own { get; }
+        /// <summary>The tapes' locations (an OS path, or a place in a mod's storage: the game side's <c>TapeFiles</c>).</summary>
         IEnumerable<string> Files();
-        /// <summary>The label of one of its files: by default <see cref="Label"/>.</summary>
-        string LabelOf(string file) => Label;
+        byte[] Read(string file);
+        bool HasTail(string file);
+        /// <summary>The file's last write (UTC), when the source can tell; a tape's header usually says when it started.</summary>
+        DateTime? Modified(string file);
     }
 
     /// <summary>The <c>.cairn</c> files of one folder.</summary>
@@ -33,32 +36,9 @@ namespace CairnPlayback.Core
         public bool Own { get; }
         public IEnumerable<string> Files() =>
             Directory.Exists(_dir) ? Directory.EnumerateFiles(_dir, "*" + TapeShelf.Extension) : Enumerable.Empty<string>();
-    }
-
-    /// <summary>
-    /// Every <c>mod_data/*/tapes/</c> folder of the player's account: where a recorder that keeps its tapes in its own
-    /// storage writes them. Generic (no mod is named); the folder of Playback itself is left out (it is a source of its own).
-    /// </summary>
-    public sealed class ModDataTapeSource : ITapeSource
-    {
-        private readonly string _modData, _except;
-        public ModDataTapeSource(string modDataDir, string exceptModId) { _modData = modDataDir; _except = exceptModId; }
-        public string Label => "mod_data/*/tapes";
-        /// <summary>The folder name of the mod whose storage holds the file, so two tapes of one name tell apart.</summary>
-        public string LabelOf(string file) =>
-            System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(file))) ?? Label;
-        public bool Own => false;
-        public IEnumerable<string> Files()
-        {
-            if (!Directory.Exists(_modData)) yield break;
-            foreach (string mod in Directory.EnumerateDirectories(_modData).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
-            {
-                if (string.Equals(System.IO.Path.GetFileName(mod), _except, StringComparison.OrdinalIgnoreCase)) continue;
-                string tapes = System.IO.Path.Combine(mod, "tapes");
-                if (!Directory.Exists(tapes)) continue;
-                foreach (string f in Directory.EnumerateFiles(tapes, "*" + TapeShelf.Extension)) yield return f;
-            }
-        }
+        public byte[] Read(string file) => File.ReadAllBytes(file);
+        public bool HasTail(string file) => File.Exists(file + ".tail");
+        public DateTime? Modified(string file) => File.GetLastWriteTimeUtc(file);
     }
 
     /// <summary>One row of the tape browser.</summary>
@@ -98,28 +78,29 @@ namespace CairnPlayback.Core
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
                 foreach (string f in files)
                 {
-                    long size;
-                    try { size = new FileInfo(f).Length; }
-                    catch (IOException) { continue; }
+                    var row = Describe(source, f);
                     // The same tape in Playback's storage and where it came from: the first source (Playback's own) wins.
-                    if (!seen.Add((System.IO.Path.GetFileName(f).ToLowerInvariant(), size))) continue;
-                    rows.Add(Describe(f, source.LabelOf(f), source.Own));
+                    if (row.Error == null && !seen.Add((row.FileName.ToLowerInvariant(), row.Size))) continue;
+                    rows.Add(row);
                 }
             }
             return rows.OrderByDescending(r => r.When).ThenBy(r => r.FileName, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
         /// <summary>A tape's row from its header and stored index; a tape in progress has no stored index.</summary>
-        public static TapeRow Describe(string path, string source, bool own)
+        public static TapeRow Describe(string path, string source, bool own) =>
+            Describe(new FolderTapeSource(System.IO.Path.GetDirectoryName(path), source, own), path);
+
+        public static TapeRow Describe(ITapeSource source, string path)
         {
-            var row = new TapeRow { Path = path, Source = source, Own = own };
+            var row = new TapeRow { Path = path, Source = source.Label, Own = source.Own };
             try
             {
-                var info = new FileInfo(path);
-                row.Size = info.Length;
-                row.When = info.LastWriteTimeUtc;
-                var (header, index) = TapeReader.ReadSummary(File.ReadAllBytes(path));
-                Fill(row, header, index, File.Exists(path + ".tail"));
+                byte[] file = source.Read(path);
+                row.Size = file.Length;
+                row.When = source.Modified(path) ?? DateTime.MinValue;
+                var (header, index) = TapeReader.ReadSummary(file);
+                Fill(row, header, index, source.HasTail(path));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or TapeFormatException or InvalidDataException)
             {

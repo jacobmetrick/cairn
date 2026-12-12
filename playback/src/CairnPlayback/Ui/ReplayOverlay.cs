@@ -23,7 +23,9 @@ internal static class ReplayOverlay
     private static CanvasLayer? _layer;
     private static PanelContainer? _panel;
     private static ReplaySession? _session;
-    private static Button? _back, _play, _step, _skip, _floors, _details, _quit, _charm;
+    private static Button? _back, _play, _step, _skip, _floors, _details, _quit;
+    private static Control? _charm;
+    private static bool _keyDown;
     private static Label? _hint, _busy, _divergence, _title, _record, _status, _speedLabel;
     private static HSlider? _speed;
     private static VBoxContainer? _detailsBox;
@@ -37,14 +39,16 @@ internal static class ReplayOverlay
     public static FloorStrip? Strip => _strip;
     public static bool DetailsShown => _detailsBox?.Visible == true;
 
-    /// <summary>The panel shows (F2 or the top bar's tape charm hide and show it; the replay goes on either way).</summary>
+    /// <summary>The panel shows (its key, F8 by default, or the top bar's tape charm hide and show it; the replay goes on
+    /// either way).</summary>
     public static bool PanelShown => _panel?.Visible == true;
 
     /// <summary>The floor strip shows (the Floors button hides and shows it).</summary>
     public static bool StripShown => _strip?.Root.Visible == true;
 
-    /// <summary>The key that hides and shows the panel. The game binds letters, digits, Tab and Escape, no function keys.</summary>
-    public const Key ToggleKey = Key.F2;
+    /// <summary>The key that hides and shows the panel: <c>overlay_key</c> in Playback's <c>config.json</c>, F8 by default
+    /// (the game binds F2 to its feedback screen).</summary>
+    public static Key ToggleKey => PlaybackConfig.Current.OverlayKeyCode;
 
     public static void Show(ReplaySession session)
     {
@@ -121,7 +125,6 @@ internal static class ReplayOverlay
         _keeper = new FocusKeeper(_panel, () => _play);
         session.Changed += Refresh;
         tree.ProcessFrame += OnFrame;
-        tree.Root.WindowInput += OnWindowInput;
         _frameConnected = true;
         Refresh();
         if (FocusKeeper.WantsFocus()) _keeper.Grab();
@@ -130,7 +133,7 @@ internal static class ReplayOverlay
     public static void Hide()
     {
         var tree = (SceneTree)Engine.GetMainLoop();
-        if (_frameConnected) { tree.ProcessFrame -= OnFrame; tree.Root.WindowInput -= OnWindowInput; }
+        if (_frameConnected) tree.ProcessFrame -= OnFrame;
         if (_charm != null && GodotObject.IsInstanceValid(_charm)) _charm.QueueFree();
         _charm = null;
         _frameConnected = false;
@@ -160,13 +163,14 @@ internal static class ReplayOverlay
     }
 
     /// <summary>
-    /// F2 (and a controller's way in, the charm): with a controller or the keyboard, a shown panel without the focus
+    /// The overlay's key (and a controller's way in, the charm): with a controller or the keyboard, a shown panel without the focus
     /// takes it, a focused one hides; with the mouse it hides or shows. A hidden panel gives the focus back to the game's
     /// screen. The panel never takes the focus by itself: the game's own keys (W for the potions, the map's) keep working.
     /// </summary>
-    public static void TogglePanel(bool fromKey)
+    public static void TogglePanel(bool fromKey, string from = "key")
     {
-        if (_panel == null || _keeper == null) return;
+        if (_panel == null || _keeper == null) { ModEntry.Log($"overlay: {from} pressed with no panel"); return; }
+        ModEntry.Log($"overlay: {from} pressed (panel {(_panel.Visible ? "shown" : "hidden")}, input {(FocusKeeper.WantsFocus() ? "keys" : "mouse")})");
         bool keys = FocusKeeper.WantsFocus();
         if (_panel.Visible && keys && fromKey && !HasFocus()) { _keeper.Grab(); Refresh(); return; }
         _panel.Visible = !_panel.Visible;
@@ -181,11 +185,6 @@ internal static class ReplayOverlay
     }
 
     private static bool HasFocus() => _panel?.GetViewport()?.GuiGetFocusOwner() is { } f && UiKit.Contains(_panel, f);
-
-    private static void OnWindowInput(InputEvent e)
-    {
-        if (e is InputEventKey { Pressed: true, Echo: false } k && k.Keycode == ToggleKey) TogglePanel(fromKey: true);
-    }
 
     /// <summary>The bottom of the game's top bar (the panel sits under it), else 80 px.</summary>
     private static float TopBarBottom()
@@ -209,12 +208,7 @@ internal static class ReplayOverlay
         _charm = null;
         var bar = MegaCrit.Sts2.Core.Nodes.NRun.Instance?.GlobalUi?.TopBar;
         if (bar == null || !GodotObject.IsInstanceValid(bar) || bar.Map is not { } map || map.GetParent() is not Container parent) return;
-        var charm = UiKit.GlyphButton(Glyph.Tape, "Replay", "show or hide the replay's panel (F2)", () => TogglePanel(fromKey: false));
-        charm.Name = "CairnCharm";
-        charm.Flat = true;
-        charm.CustomMinimumSize = new Vector2(Math.Max(48, map.Size.Y), Math.Max(48, map.Size.Y));
-        charm.ExpandIcon = true;
-        charm.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        var charm = TapeCharm.Create(Math.Max(48, map.Size.Y), $"Replay: show or hide the replay's panel ({ToggleKey})", () => TogglePanel(fromKey: false, "charm"));
         parent.AddChild(charm);
         parent.MoveChild(charm, map.GetIndex());
         _charm = charm;
@@ -249,6 +243,11 @@ internal static class ReplayOverlay
     private static void OnFrame()
     {
         KeepCharm();
+        // The overlay's key, read from the key's state each frame: the game handles its own keys in _Input and the
+        // window's input signal never saw F8 in a window (2026-12-12), though it does headless.
+        bool down = Input.IsKeyPressed(ToggleKey);
+        if (down && !_keyDown) TogglePanel(fromKey: true, ToggleKey.ToString());
+        _keyDown = down;
         // The mouse is the input again: the panel lets go of the focus, so hover and tooltips work as they do elsewhere.
         if (!FocusKeeper.WantsFocus() && HasFocus()) _panel!.GetViewport()?.GuiReleaseFocus();
         if (Time.GetTicksMsec() - _lastRefresh > 250) Refresh();

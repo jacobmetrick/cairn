@@ -43,7 +43,7 @@ internal static class UiCheck
         if (_started || Script is not { Length: > 0 } script) return;
         _started = true;
         FocusKeeper.ForceFocus = true;
-        _output = Path.Combine(WorkDir.Sub("checks"), $"ui-{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}.txt");
+        _output = $"checks/ui-{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}.txt";
         Callable.From(() => { TaskHelper.RunSafely(RunAsync(menu, script)); }).CallDeferred();
     }
 
@@ -195,8 +195,10 @@ internal static class UiCheck
                 return null;
             }
             case "charm": // the tape charm in the game's top bar
-                if (Find<Button>("CairnCharm") is not { } charm) return "no charm in the top bar";
-                Press(charm);
+                // A left click as the mouse makes it, through the charm's own gui_input (it is no Button).
+                if (Find<Control>(TapeCharm.NodeName) is not { } charm) return "no charm in the top bar";
+                charm.EmitSignal(Control.SignalName.GuiInput, new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = charm.Size / 2 });
+                await Frames(2);
                 return null;
             case "select": // a floor of the browser's strip pressed, the chooser left open (start:FLOOR picks a point too)
             {
@@ -336,7 +338,7 @@ internal static class UiCheck
     {
         ModEntry.Log("ui check: " + line);
         if (_output == null) return;
-        try { File.AppendAllText(_output, line + System.Environment.NewLine); }
+        try { WorkDir.AppendLine(_output, line); }
         catch (IOException) { }
     }
 }

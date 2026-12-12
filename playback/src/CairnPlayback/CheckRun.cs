@@ -79,11 +79,10 @@ internal static class CheckRun
         if (_queue == null)
         {
             if (RequestedPaths() is not { Length: > 0 } paths) return;
-            string dir = WorkDir.Sub("checks");
             string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-            _output = Path.Combine(dir, $"check-{stamp}.txt");
-            _measure = Path.Combine(dir, $"seek-{stamp}.tsv");
-            _replayMeasure = Path.Combine(dir, $"replay-{stamp}.tsv");
+            _output = $"checks/check-{stamp}.txt";
+            _measure = $"checks/seek-{stamp}.tsv";
+            _replayMeasure = $"checks/replay-{stamp}.tsv";
             string? given = SeekSpec();
             _replay = given == null || Args().Contains(ReplayArgument);
             string spec = given ?? SeekTargets.Start;
@@ -95,9 +94,9 @@ internal static class CheckRun
                 : _replay ? $"seek ({SeekArgument}={spec}), then replay to the end of the tape" : $"seek by checkpoint ({SeekArgument}={spec})";
             Write($"Cairn Playback {ModEntry.BuildLabel} check of {files.Count} tape(s), {_total} run(s) from {paths}: {what}, then back to the main menu.");
             Write(CheckLine.Columns);
-            File.AppendAllText(_measure, "tape\tfloor\ttarget\tseconds\tresult\trecord\troom\topen_ms\tsave_ms\tsetup_ms\tloadrun_ms\tready_ms" + System.Environment.NewLine);
+            WorkDir.AppendLine(_measure, "tape\tfloor\ttarget\tseconds\tresult\trecord\troom\topen_ms\tsave_ms\tsetup_ms\tloadrun_ms\tready_ms");
             if (_replay)
-                File.AppendAllText(_replayMeasure, "tape\tfrom_floor\tfrom_record\tresult\tsteps\tdecisions_replayed\tchecksums_compared\tchecksums_recorded\tchecksums_differing\tseconds\tfirst_divergence" + System.Environment.NewLine);
+                WorkDir.AppendLine(_replayMeasure, "tape\tfrom_floor\tfrom_record\tresult\tsteps\tdecisions_replayed\tchecksums_compared\tchecksums_recorded\tchecksums_differing\tseconds\tfirst_divergence");
         }
         // From a fresh frame: the main menu is still being built.
         Callable.From(() => { TaskHelper.RunSafely(NextAsync()); }).CallDeferred();
@@ -113,7 +112,7 @@ internal static class CheckRun
             {
                 if (!part.Equals(SeekTargets.All, StringComparison.OrdinalIgnoreCase)) { yield return (file, part); continue; }
                 List<int>? floors = null;
-                try { floors = PlaybackTape.OpenCached(WorkDir.CopyTape(file)).Floors.ToList(); }
+                try { floors = TapeFiles.Open(TapeFiles.CopyTape(file)).Floors.ToList(); }
                 catch (Exception ex) { Write(CheckLine.Format("refused", "-", null, Path.GetFileName(file), $"the tape could not be read: {ex.Message}", "-")); }
                 if (floors != null) foreach (int f in floors) yield return (file, f.ToString(CultureInfo.InvariantCulture));
             }
@@ -155,7 +154,7 @@ internal static class CheckRun
         SeekSpeed? speed = null;
         try
         {
-            string copy = tapeCopy = WorkDir.CopyTape(file);
+            string copy = tapeCopy = TapeFiles.CopyTape(file);
             if (_replay)
             {
                 // The replay's speed holds from the load to the tape's end (the seek keeps it rather than make its own).
@@ -285,7 +284,7 @@ internal static class CheckRun
         string line = string.Join("\t", Path.GetFileNameWithoutExtension(file), seek.Floor, seek.Record, result, $"{c.CurrentDecision}/{c.Script.DecisionCount}",
             c.CurrentDecision - decisionsBefore, compared, expected, differing,
             seconds.ToString("0.0", CultureInfo.InvariantCulture), c.Divergences.Count > 0 ? c.Divergences[0].Message.Replace('\t', ' ') : "-");
-        try { File.AppendAllText(_replayMeasure, line + System.Environment.NewLine); }
+        try { WorkDir.AppendLine(_replayMeasure, line); }
         catch (IOException) { }
     }
 
@@ -295,7 +294,7 @@ internal static class CheckRun
         string F(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
         string line = string.Join("\t", Path.GetFileNameWithoutExtension(file), r.Floor, target, r.Seconds.ToString("0.000", CultureInfo.InvariantCulture),
             r.Result, r.Record, r.Room, F(r.OpenMs), F(r.ReadSaveMs), F(r.SetUpMs), F(r.LoadRunMs), F(r.ReadyMs));
-        try { File.AppendAllText(_measure, line + System.Environment.NewLine); }
+        try { WorkDir.AppendLine(_measure, line); }
         catch (IOException) { }
     }
 
@@ -303,7 +302,7 @@ internal static class CheckRun
     {
         ModEntry.Log("check: " + line);
         if (_output == null) return;
-        try { File.AppendAllText(_output, line + System.Environment.NewLine); }
+        try { WorkDir.AppendLine(_output, line); }
         catch (IOException) { }
     }
 }

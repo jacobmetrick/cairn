@@ -459,11 +459,11 @@ internal static class StepBack
         {
             if (_file == null)
             {
-                _file = Path.Combine(WorkDir.Sub("checks"), $"back-{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}.tsv");
-                File.AppendAllText(_file, "tape\tcase\tfrom\ttarget\tpath\tms\tdetail" + System.Environment.NewLine);
+                _file = $"checks/back-{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}.tsv";
+                WorkDir.AppendLine(_file, "tape\tcase\tfrom\ttarget\tpath\tms\tdetail");
             }
-            File.AppendAllText(_file, string.Join("\t", d.Tape, d.Case, d.From, d.Target, d.Path,
-                d.Ms.ToString("0.0", CultureInfo.InvariantCulture), d.Detail.Replace('\t', ' ')) + System.Environment.NewLine);
+            WorkDir.AppendLine(_file, string.Join("\t", d.Tape, d.Case, d.From, d.Target, d.Path,
+                d.Ms.ToString("0.0", CultureInfo.InvariantCulture), d.Detail.Replace('\t', ' ')));
         }
         catch (IOException) { }
     }

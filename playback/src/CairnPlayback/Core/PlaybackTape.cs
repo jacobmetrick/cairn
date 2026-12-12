@@ -51,45 +51,47 @@ namespace CairnPlayback.Core
             byte[] file = File.ReadAllBytes(path);
             string tailPath = path + ".tail";
             byte[] tail = File.Exists(tailPath) ? File.ReadAllBytes(tailPath) : null;
-            var tape = TapeReader.Read(file, tail);
-            return new PlaybackTape { Path = path, Tape = tape, OpenMs = sw.Elapsed.TotalMilliseconds };
+            return Open(file, tail, path, sw);
         }
 
-        private static (string Key, PlaybackTape Tape)? _last;
+        /// <summary>A tape already read (and its tail, or null); <paramref name="path"/> is its location, for messages.</summary>
+        public static PlaybackTape Open(byte[] file, byte[] tail, string path, Stopwatch since = null)
+        {
+            since ??= Stopwatch.StartNew();
+            var tape = TapeReader.Read(file, tail);
+            return new PlaybackTape { Path = path, Tape = tape, OpenMs = since.Elapsed.TotalMilliseconds };
+        }
+
+        private static (string Path, byte[] File, byte[] Tail, PlaybackTape Tape)? _last;
 
         /// <summary>
-        /// <see cref="Open"/>, but the tape opened last is used again while its file (and `.tail`) is unchanged: same
-        /// path, size and write time. A Back by load and a seek during a replay open the same copy each time; reading
-        /// and indexing it again took about 40 ms of each load (docs/REPLAY-SPEED.md). A tape is read-only once open
-        /// (its records, header and index are never changed), so the one object serves every replay of it. The reuse
-        /// reports an <see cref="OpenMs"/> of 0.
+        /// <see cref="Open(byte[], byte[], string, Stopwatch)"/>, but the tape opened last is used again while it is the same
+        /// location with the same bytes (tape and `.tail`). A Back by load and a seek during a replay open the same copy
+        /// each time; decoding and indexing it again took about 40 ms of each load (docs/REPLAY-SPEED.md), comparing the
+        /// bytes takes well under one. A tape is read-only once open (its records, header and index are never changed), so
+        /// the one object serves every replay of it. A reuse reports only the read and compare in <see cref="OpenMs"/>.
         /// </summary>
-        public static PlaybackTape OpenCached(string path)
+        public static PlaybackTape OpenCached(byte[] file, byte[] tail, string path, Stopwatch since = null)
         {
-            string key = FileKey(path);
-            if (key != null && _last is { } last && last.Key == key)
-                return new PlaybackTape { Path = last.Tape.Path, Tape = last.Tape.Tape, OpenMs = 0 };
-            var opened = Open(path);
-            _last = key == null ? null : (key, opened);
+            since ??= Stopwatch.StartNew();
+            if (_last is { } last && last.Path == path && file.AsSpan().SequenceEqual(last.File)
+                && (tail == null ? last.Tail == null : last.Tail != null && tail.AsSpan().SequenceEqual(last.Tail)))
+                return new PlaybackTape { Path = path, Tape = last.Tape.Tape, OpenMs = since.Elapsed.TotalMilliseconds };
+            var opened = Open(file, tail, path, since);
+            _last = (path, file, tail, opened);
             return opened;
         }
 
-        /// <summary>Forgets the tape <see cref="OpenCached"/> keeps.</summary>
-        public static void ForgetCached() => _last = null;
-
-        private static string FileKey(string path)
+        /// <summary><see cref="OpenCached(byte[], byte[], string, Stopwatch)"/> of a file and its `.tail` beside it.</summary>
+        public static PlaybackTape OpenCached(string path)
         {
-            try
-            {
-                var f = new FileInfo(path);
-                if (!f.Exists) return null;
-                var t = new FileInfo(path + ".tail");
-                return string.Join("|", f.FullName, f.Length, f.LastWriteTimeUtc.Ticks,
-                    t.Exists ? t.Length : -1, t.Exists ? t.LastWriteTimeUtc.Ticks : -1);
-            }
-            catch (IOException) { return null; }
-            catch (UnauthorizedAccessException) { return null; }
+            var sw = Stopwatch.StartNew();
+            string tailPath = path + ".tail";
+            return OpenCached(File.ReadAllBytes(path), File.Exists(tailPath) ? File.ReadAllBytes(tailPath) : null, path, sw);
         }
+
+        /// <summary>Forgets the tape <see cref="OpenCached(byte[], byte[], string, Stopwatch)"/> keeps.</summary>
+        public static void ForgetCached() => _last = null;
 
         public static PlaybackTape FromTape(Tape tape, string path = "") => new PlaybackTape { Path = path, Tape = tape };
 
