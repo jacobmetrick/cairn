@@ -316,8 +316,9 @@ internal sealed partial class ReplayController
     }
     private void OnRoomEntered()
     {
-        // The event put back under its fight by an event fight's load (point 4): not a room entry of the recording's.
-        if (EventFightLoad.RestoringBase) return;
+        // The event put back under its fight by an event fight's load (point 4, or the game's own for its end, point 2):
+        // not a room entry of the recording's.
+        if (EventFightLoad.EnteringBase) return;
         var snapshot = CaptureNow(nameof(BoundaryType.RoomEnter));
         bool combatRoom = RunManager.Instance.DebugOnlyGetState()?.CurrentRoom is MegaCrit.Sts2.Core.Rooms.CombatRoom;
         // Both may apply to a loaded combat room, and either may be the one that matches: a turn-1 relic that draws from

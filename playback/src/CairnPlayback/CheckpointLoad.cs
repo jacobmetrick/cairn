@@ -68,9 +68,11 @@ internal static class CheckpointLoad
         t.BeforeRoom = LiveFacts(state);
         // An event fight's start (point 4): its save holds the fight unfinished, which the game's load would enter
         // alone; EventFightLoad enters the event under it, as the recording had it.
+        // An event fight's end (point 2, the fight's parent the event): the game's load puts the event under it itself.
         EventFightLoad.Loading = cp.Point == EventFightStartPoint;
+        EventFightLoad.LoadingFightEnd = save.PreFinishedRoom is { IsPreFinished: true, ParentEventId: not null };
         try { await NGame.Instance.LoadRun(state, save.PreFinishedRoom); }
-        finally { EventFightLoad.Loading = false; }
+        finally { EventFightLoad.Loading = false; EventFightLoad.LoadingFightEnd = false; }
         // A save with its fight finished (a fight-end checkpoint): entering that room set the player's combat state up
         // again, so the last fight's values go back after it. An event fight's start has its fight under way.
         if (save.PreFinishedRoom is { IsPreFinished: true }) RestoreCombatLeftovers(state, cp);

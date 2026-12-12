@@ -123,14 +123,25 @@ if (-not $SkipRecord) {
     }
     $wsOf = @{}
     foreach ($g in $groups) { $wsOf[$g.Name] = (@($g.Group[0].workshop | Where-Object { $_ }) -join ';') }
+    # A tape's name is its seed, character, mode and start time in seconds, so two envs that start the same seed in the
+    # same second (9LJM56441HVB's victory and defeat tapes in rra18) record two tapes of one name, and the second copy
+    # took the first's place. Such a name gets the old tape's sha256 prefix, in the folder and in the map.
+    $used = @{}
+    foreach ($k in $keep) { $used[($k -split "`t")[3]] = $true }
     $final = foreach ($r in $allRows) {
         $f = @($r -split "`t") + @($wsOf[($r -split "`t")[2]])
         if ($f[3]) {
             $src = Get-Item $f[3]
             $dest = if ($f[4] -eq '1') { $Out } else { Join-Path $Out 'extra' }
-            Copy-Item $src.FullName $dest -Force
-            if (Test-Path "$($src.FullName).tail") { Copy-Item "$($src.FullName).tail" $dest -Force }
-            $f[3] = $src.BaseName; $f[5] = $src.Length
+            $name = $src.BaseName
+            if ($used.ContainsKey($name)) {
+                $name = "$name-$($f[0].Substring(0, [Math]::Min(8, $f[0].Length)))"
+                Write-Host "two re-records named $($src.BaseName): the one of $($f[1]) is $name"
+            }
+            $used[$name] = $true
+            Copy-Item $src.FullName (Join-Path $dest "$name.cairn") -Force
+            if (Test-Path "$($src.FullName).tail") { Copy-Item "$($src.FullName).tail" (Join-Path $dest "$name.cairn.tail") -Force }
+            $f[3] = $name; $f[5] = $src.Length
         }
         $f -join "`t"
     }

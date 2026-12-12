@@ -181,6 +181,12 @@ public sealed class ReplayScript
             // reward screen without ending a fight (only a Back loads one: StepBack).
             if (fightEnd && s.Record is BoundaryRecord { Type: BoundaryType.CombatEnd })
                 steps[i] = s with { Role = StepRole.Discarded };
+            // An event's fight with no rewards (Battleworn Dummy): the fight-end save's load rebuilds the event under the
+            // finished fight and goes on into it (CombatRoom.StartPreFinishedCombat: ProceedWithoutRewards, the event's
+            // Resume) inside the load, so the combat room's exit back into the event (the room left on, key 7) is the
+            // load's and comes before the replay starts (ER0ZY92QYFGU #2774 after a load of #2772).
+            if (fightEnd && s.Record is BoundaryRecord { Type: BoundaryType.RoomExit, Room: "EventRoom" })
+                steps[i] = s with { Role = StepRole.Discarded };
         }
         return new ReplayScript(Records, steps, PlayerIds, RecordingPlayerId)
         {

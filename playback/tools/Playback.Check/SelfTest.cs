@@ -236,6 +236,25 @@ static class SelfTest
             "fight end: a replay from it does not expect the fight's CombatEnd; the map vote is its first decision");
         var fromEntry = script.StartingAfter(0);
         Check(!fromEntry.StartsAtFightEnd && fromEntry.Steps.First(s => s.Record.Index == 6).Role == StepRole.Checkpoint, "fight end: from the room's entry the CombatEnd is checked");
+
+        // An event's fight with no rewards (Battleworn Dummy, ER0ZY92QYFGU #2772-#2775): the load of its end goes back
+        // into the event itself, so the combat room's exit into the event is not waited for; the event's exit is.
+        var inEvent = new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Cp(1, 3, Save("SEEDX", 99, 10))),
+            Rec(1, Bnd(1, 4, "EventRoom", 0)),
+            Rec(2, Bnd(4, 4, "CombatRoom")),
+            Rec(3, Act("NetPlayCardAction", 0)),
+            Rec(4, Cp(2, 4, Save("SEEDX", 120, 11))),
+            Rec(5, Bnd(5, 4, "CombatRoom")),
+            Rec(6, Bnd(2, 4, "EventRoom")),
+            Rec(7, Act("NetVoteForMapCoordAction", 1)),
+            Rec(8, Bnd(2, 4, "")),
+        };
+        var eventEnd = ReplayScript.Build(inEvent).StartingAfter(4);
+        Check(eventEnd.Steps.First(s => s.Record.Index == 6).Role == StepRole.Discarded && eventEnd.Steps.First(s => s.Record.Index == 8).Role != StepRole.Discarded
+            && ReplayScript.Build(inEvent).StartingAfter(0).Steps.First(s => s.Record.Index == 6).Role != StepRole.Discarded,
+            "event fight end: a replay from it does not expect the combat room's exit into the event, which its load made");
     }
 
     /// <summary>Whose fight-end key 6 is read once the fight's end settled (Cairn Recorder 1.6.0 on): older tapes' loads

@@ -25,6 +25,16 @@ internal static class EventFightLoad
     /// not the recording's (the recording entered the event once, before the checkpoint), and a replay ignores it.</summary>
     public static bool RestoringBase { get; private set; }
 
+    /// <summary>Set by <see cref="CheckpointLoad"/> while an event fight's end loads (point 2 whose fight has the event as
+    /// its parent, 0.20.0): the game's own load (<c>EnterMapPointInternal</c>) enters the event again as the room stack's
+    /// base, then the finished fight on top, and a fight with no rewards goes on into the event inside the load.</summary>
+    public static bool LoadingFightEnd { get; set; }
+
+    /// <summary>The room just entered is the event put back under its fight by a load (point 4 here, or the game's own
+    /// load of an event fight's end): its <c>RoomEntered</c> is the load's, not the recording's, and a replay ignores it.</summary>
+    public static bool EnteringBase =>
+        RestoringBase || LoadingFightEnd && RunManager.Instance.DebugOnlyGetState() is { CurrentRoom: EventRoom, CurrentRoomCount: 1 };
+
     private static readonly MethodInfo? EnterInternal = AccessTools.Method(typeof(RunManager), "EnterRoomInternal");
     private static readonly MethodInfo? ExitRooms = AccessTools.Method(typeof(RunManager), "ExitCurrentRooms");
 

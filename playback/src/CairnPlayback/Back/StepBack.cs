@@ -229,29 +229,21 @@ internal static class StepBack
 
     /// <summary>
     /// The checkpoint a load for <paramref name="target"/> starts from: the latest live one before it that a load lands
-    /// on (a recording start or resume, a room entry, a fight's end). An ancient event's end (point 3) is not used, nor
-    /// (with the records) the end of a fight inside a room that is not a combat room (0.18.9: an event's fight, whose save
-    /// loads onto a reward screen the event never shows, so the replay never reached the event's exit: ER0ZY92QYFGU
-    /// floor 38, a Back from floor 39 into it diverged after 30 s); the room's entry is loaded and the fight replayed.
-    /// An event fight's start (point 4, Cairn Recorder 1.10.0) is: its load enters the event and the fight live, as the
-    /// recording did (<see cref="EventFightLoad"/>), so the fight's end goes on into the event; a Back into such a fight
-    /// or from its end, and the overlay's seek to its Fight or Rewards, load it instead of the event's room entry.
+    /// on (a recording start or resume, a room entry, a fight's end, an event fight's start). An ancient event's end
+    /// (point 3) is not used.
+    /// <para>
+    /// An event fight's start (point 4, Cairn Recorder 1.10.0): its load enters the event and the fight live, as the
+    /// recording did (<see cref="EventFightLoad"/>). An event fight's end (point 2 with the event as the fight's parent,
+    /// 0.20.0): the game's own load rebuilds the event under the finished fight, and the fight's end goes on into the
+    /// event inside the load when the fight gives no rewards (Battleworn Dummy), or from its reward screen. 0.18.9 to
+    /// 0.19.x passed it over, taking ER0ZY92QYFGU floor 38's divergence for a reward screen the event never shows; it was
+    /// the combat room's exit back into the event, made by the load and then waited for by the replay
+    /// (<see cref="ReplayScript.StartingAfter"/> now leaves it out).
+    /// </para>
     /// </summary>
-    internal static Cairn.Tape.CheckpointEntry? CheckpointFor(PlaybackTape tape, int target, IReadOnlyList<TapeRecord>? records = null) =>
-        tape.Index.Checkpoints.Where(c => c.Record < target && c.Point is 0 or 1 or 2 or CheckpointLoad.EventFightStartPoint && (c.Point != 2 || records == null || InCombatRoom(records, c.Record)))
+    internal static Cairn.Tape.CheckpointEntry? CheckpointFor(PlaybackTape tape, int target) =>
+        tape.Index.Checkpoints.Where(c => c.Record < target && c.Point is 0 or 1 or 2 or CheckpointLoad.EventFightStartPoint)
             .OrderByDescending(c => c.Record).FirstOrDefault();
-
-    /// <summary>
-    /// The floor of record <paramref name="record"/> is a combat room (or nothing is known): the floor's first room entry,
-    /// as a fight inside an event enters a combat room of its own after the event's entry.
-    /// </summary>
-    private static bool InCombatRoom(IReadOnlyList<TapeRecord> records, long record)
-    {
-        var last = records.OfType<BoundaryRecord>().LastOrDefault(b => b.Index < record && b.Type == BoundaryType.RoomEnter);
-        if (last?.TotalFloor is not int floor) return last?.Room is not { } r || r == "CombatRoom";
-        var first = records.OfType<BoundaryRecord>().FirstOrDefault(b => b.Type == BoundaryType.RoomEnter && b.TotalFloor == floor);
-        return first?.Room is not { } room || room == "CombatRoom";
-    }
 
     // ---------------------------------------------------------------- at each decision
 
@@ -414,7 +406,7 @@ internal static class StepBack
             return ReplayController.BackGate.Rewound;
         }
         // 5. A load of the latest checkpoint before the target, then the replay to it.
-        if (CheckpointFor(rc.Tape, target, rc.Script.Records) is not { } cp)
+        if (CheckpointFor(rc.Tape, target) is not { } cp)
         {
             rc.Log.Line($"Back: no checkpoint before record #{target} to load.");
             return Failed(rc, target, "load");
@@ -521,9 +513,9 @@ internal static class StepBack
     /// it, as a Back's load goes. Null when no checkpoint comes before it. Timed and written as a Back is (case
     /// <c>overlay-seek</c>).
     /// </summary>
-    public static Reload? GoTo(PlaybackTape tape, int target, string path, IReadOnlyList<TapeRecord>? records = null)
+    public static Reload? GoTo(PlaybackTape tape, int target, string path)
     {
-        if (CheckpointFor(tape, target, records) is not { } cp) return null;
+        if (CheckpointFor(tape, target) is not { } cp) return null;
         _t0 = Stopwatch.GetTimestamp();
         _from = -1;
         _case = "overlay-seek";

@@ -22,7 +22,8 @@ namespace CairnPlayback.Core
         public long? FightStart, FightEnd;
 
         /// <summary>The reward screen after the fight has a decision on the tape (a reward claimed or a card picked before
-        /// the room's exit): only then is it a point to go to. An event's fight with nothing taken goes on in the event.</summary>
+        /// the room's exit): only then is it a point to go to. An event's fight's end always is (0.20.0): the event goes on
+        /// from there, its page after the fight when the fight gives nothing.</summary>
         public bool RewardsDecided;
 
         /// <summary>A fight inside a room that is not a combat room (an event's fight): its start is a point of its own.</summary>
@@ -85,7 +86,14 @@ namespace CairnPlayback.Core
                 if (type is 1 or 2) afterFight = null; // a room's entry or exit: the reward screen is over
                 if (r.Value.GetInt(5) is not long floor || !byFloor.TryGetValue((int)floor, out var g)) continue;
                 if (type == 4) g.FightStart = (long)r.Number;
-                else if (type == 5) { g.FightEnd = (long)r.Number; afterFight = g; }
+                else if (type == 5)
+                {
+                    g.FightEnd = (long)r.Number;
+                    afterFight = g;
+                    // An event's fight (0.20.0): its end is a point of its own, the event going on from the fight's end
+                    // (a reward screen, or the event's page after it), as its checkpoint (point 2) loads inside the event.
+                    if (g.FightInRoom) g.RewardsDecided = true;
+                }
             }
         }
 
