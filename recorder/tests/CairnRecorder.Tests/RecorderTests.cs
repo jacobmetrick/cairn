@@ -219,6 +219,27 @@ public class SessionTapeTests
         Assert.Equal(ResumeAction.NewTape, TapeCatalog.PlanResume(mem, names, Key with { StartTime = 1 }, SaveHash.Of(Save(1, 5))).Action);
     }
 
+    // An event fight's start (point 4) is a save the game never makes: a save and quit inside that fight loads the
+    // event's room entry, which is then the tape's last game save, a continue (not a rollback).
+    [Fact]
+    public void Event_fight_start_checkpoint_is_not_a_resume_point()
+    {
+        var mem = new MemoryTapeStorage();
+        var sink = TapeSink.Create(mem, TapeCatalog.NewName(Key, mem.Files.Keys), Header(Key), _ => { });
+        WriteRoom(sink, 1, 1);
+        long cp2 = WriteRoom(sink, 2, 1);
+        sink.Append(Records.MakeCheckpoint(Records.PointEventFightStart, 2, Save(3, 77), 8, null, null));
+        sink.Append(Records.MakeAction(1, 1, new byte[] { 9 }, "NetPlayCardAction", 9));
+        sink.Detach();
+        sink.Drain(TimeSpan.FromSeconds(10));
+        var names = mem.Files.Keys.ToList();
+        var plan = TapeCatalog.PlanResume(mem, names, Key, SaveHash.Of(Save(2, 999)));
+        Assert.Equal(ResumeAction.Continue, plan.Action);
+        Assert.Equal(cp2, plan.Checkpoint);
+        // Its save is never matched, even when it is the loaded one.
+        Assert.Equal(ResumeAction.Gap, TapeCatalog.PlanResume(mem, names, Key, SaveHash.Of(Save(3, 77))).Action);
+    }
+
     // Found in a played save and quit (2026-12-11): the game's load is not a faithful round trip (a map point saved
     // without can_modify loads with it true), so the loaded save never equalled the checkpoint and every continue
     // was recorded as a gap. The plan compares checkpoints after the game's round trip.

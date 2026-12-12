@@ -48,6 +48,26 @@ internal static class GameSavingPatch
     }
 }
 
+/// <summary>
+/// A room is entered (the game's private <c>RunManager.EnterRoomInternal</c>, before its hooks): a fight pushed on top
+/// of an event (<c>EnterRoomWithoutExitingCurrentRoom</c>) gets an event fight checkpoint (point 4). A load's rebuild of
+/// the room stack (<c>isRestoringRoomStackBase</c>) and a finished fight (its reward screen loading) are not one.
+/// </summary>
+[HarmonyPatch(typeof(RunManager), "EnterRoomInternal")]
+internal static class RoomEnteringPatch
+{
+    private static void Prefix(AbstractRoom room, bool isRestoringRoomStackBase)
+    {
+        try
+        {
+            if (isRestoringRoomStackBase || room is not CombatRoom { ParentEventId: not null, IsPreFinished: false } fight) return;
+            if (RunManager.Instance.DebugOnlyGetState() is not { CurrentRoom: EventRoom, CurrentRoomCount: 1 }) return;
+            RecordingSession.Current?.OnEventFightStarting(fight);
+        }
+        catch (Exception ex) { ModEntry.LogError($"Room-entry hook failed (game unaffected): {ex}"); }
+    }
+}
+
 [HarmonyPatch(typeof(PlayerChoiceSynchronizer), nameof(PlayerChoiceSynchronizer.ReserveChoiceId))]
 internal static class ChoiceReservedPatch
 {

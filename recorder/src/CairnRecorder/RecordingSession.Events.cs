@@ -593,6 +593,28 @@ internal sealed partial class RecordingSession
         }
     }
 
+    /// <summary>
+    /// Key 7 of a checkpoint that is not one of the game's saves (an event fight's start, point 4): the save's mod state,
+    /// read only. The room digest, the change records and the occasion records follow the game's saves alone, as a
+    /// replay meets them (Playback matches change records to the game's saves).
+    /// </summary>
+    private Dictionary<string, byte[]>? ModStateOf(byte[] json)
+    {
+        if (_modState == null || _modStateOff) return null;
+        try
+        {
+            var snapshot = _modState.FromJson(System.Text.Encoding.UTF8.GetString(json));
+            if (snapshot.Entries.Count == 0) return null;
+            return snapshot.Entries.GroupBy(e => e.Mod ?? "").ToDictionary(g => g.Key,
+                g => Cbor.Encode(g.Select(e => (object?)e.ToCbor()).ToList()));
+        }
+        catch (Exception ex)
+        {
+            ModEntry.LogError($"Mod state of an event fight's checkpoint could not be read; key 7 left out. {ex.Message}");
+            return null;
+        }
+    }
+
     private void WriteModState(int occasion, ModStateSnapshot snapshot)
     {
         var entries = snapshot.Entries;

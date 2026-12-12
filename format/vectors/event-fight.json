@@ -1,0 +1,95 @@
+{
+  "description": "A fight inside an event, closed: the event's room entry (point 1), its option, the event fight's start (Checkpoint point 4, after the option and before the fight's combat start), the fight's room entry naming it (key 41), the fight's end (point 2) and the event's exit. The index lists point 4 with the others; its room entry names it.",
+  "build": [
+    {
+      "op": "create",
+      "header": "{1: \"VECTORSEED02\", 2: \"v0.114.0\", 3: [], 5: {1: [\"CHARACTER.SILENT\"], 2: 0, 3: 1, 4: [], 5: false, 6: 1, 7: false, 9: 1765400000, 10: [\"ACT.OVERGROWTH\", \"ACT.HIVE\", \"ACT.GLORY\"]}, 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 8: 1765400000, 10: false, 100: 2271560481, 101: \"a7b9a9c0\", 103: \"net:v0.114.0\", 122: {1: \"Windows\", 2: -1918903744}, 140: 1, 141: [1, 2, 3, 4, 5, 7]}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 0, 5: 0, 6: 0, 7: \"\"}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 20, 1: 0, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a307d', 5: {1: 0, 2: 0, 3: {1: [0, 0]}}, 8: 13}"
+    },
+    {
+      "op": "cut"
+    },
+    {
+      "op": "append",
+      "record": "{0: 20, 1: 1, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a317d', 5: {1: 1, 2: 0, 3: {1: [0, 0]}}, 8: 13}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 1, 5: 1, 6: 0, 7: \"EventRoom\", 10: \"EVENT.VECTOR_EVENT\", 41: 2}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 5, 2: \"event_option\", 3: 1, 4: \"EVENT.VECTOR_EVENT\", 5: 0, 6: \"VECTOR_EVENT.pages.INITIAL.options.FIGHT\"}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 20, 1: 4, 2: 1, 3: 0, 4: h'7b22666c6f6f72223a312c226669676874223a317d', 5: {1: 1, 2: 0, 3: {1: [0, 0]}}, 8: 13}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 4, 5: 1, 6: 0, 7: \"CombatRoom\", 8: \"ENCOUNTER.VECTOR_EVENT_ENCOUNTER\"}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 1, 5: 1, 6: 0, 7: \"CombatRoom\", 41: 5}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 1, 2: 5, 3: 1, 4: h'0a1b2c', 5: \"NetPlayCardAction\", 6: 1}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 5, 5: 1, 6: 0, 7: \"CombatRoom\"}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 20, 1: 2, 2: 1, 3: 0, 4: h'7b22666c6f6f72223a317d', 5: {1: 3, 2: 0, 3: {1: [0, 0]}}, 6: {1: [1, 0, 2, 0]}, 8: 13}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 2, 5: 1, 6: 0, 7: \"EventRoom\"}"
+    },
+    {
+      "op": "close",
+      "claims": "{1: 0, 2: 1, 3: 10, 4: 0}"
+    }
+  ],
+  "expect": {
+    "status": "closed",
+    "version": "0.1",
+    "header": "{1: \"VECTORSEED02\", 2: \"v0.114.0\", 3: [], 5: {1: [\"CHARACTER.SILENT\"], 2: 0, 3: 1, 4: [], 5: false, 6: 1, 7: false, 9: 1765400000, 10: [\"ACT.OVERGROWTH\", \"ACT.HIVE\", \"ACT.GLORY\"]}, 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 8: 1765400000, 10: false, 100: 2271560481, 101: \"a7b9a9c0\", 103: \"net:v0.114.0\", 122: {1: \"Windows\", 2: -1918903744}, 140: 1, 141: [1, 2, 3, 4, 5, 7]}",
+    "chunks": [
+      "8 header r0 len 204",
+      "228 body+ r0 len 53",
+      "297 body r2 len 216",
+      "529 index r12 len 141"
+    ],
+    "valid_length": 706,
+    "records": [
+      "0 s0@0 {0: 3, 2: 0, 5: 0, 6: 0, 7: \"\"}",
+      "1 s0@11 {0: 20, 1: 0, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a307d', 5: {1: 0, 2: 0, 3: {1: [0, 0]}}, 8: 13}",
+      "2 s0@47 {0: 20, 1: 1, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a317d', 5: {1: 1, 2: 0, 3: {1: [0, 0]}}, 8: 13}",
+      "3 s0@83 {0: 3, 2: 1, 5: 1, 6: 0, 7: \"EventRoom\", 10: \"EVENT.VECTOR_EVENT\", 41: 2}",
+      "4 s0@126 {0: 5, 2: \"event_option\", 3: 1, 4: \"EVENT.VECTOR_EVENT\", 5: 0, 6: \"VECTOR_EVENT.pages.INITIAL.options.FIGHT\"}",
+      "5 s0@210 {0: 20, 1: 4, 2: 1, 3: 0, 4: h'7b22666c6f6f72223a312c226669676874223a317d', 5: {1: 1, 2: 0, 3: {1: [0, 0]}}, 8: 13}",
+      "6 s0@256 {0: 3, 2: 4, 5: 1, 6: 0, 7: \"CombatRoom\", 8: \"ENCOUNTER.VECTOR_EVENT_ENCOUNTER\"}",
+      "7 s0@312 {0: 3, 2: 1, 5: 1, 6: 0, 7: \"CombatRoom\", 41: 5}",
+      "8 s0@336 {0: 1, 2: 5, 3: 1, 4: h'0a1b2c', 5: \"NetPlayCardAction\", 6: 1}",
+      "9 s0@369 {0: 3, 2: 5, 5: 1, 6: 0, 7: \"CombatRoom\"}",
+      "10 s0@390 {0: 20, 1: 2, 2: 1, 3: 0, 4: h'7b22666c6f6f72223a317d', 5: {1: 3, 2: 0, 3: {1: [0, 0]}}, 6: {1: [1, 0, 2, 0]}, 8: 13}",
+      "11 s0@434 {0: 3, 2: 2, 5: 1, 6: 0, 7: \"EventRoom\"}"
+    ],
+    "tail_records": 0,
+    "stale_tail_records": 0,
+    "problems": [],
+    "index": "{1: 12, 2: [[228, 0, 454]], 3: [[1, 0, 11, 0, 0], [2, 0, 47, 1, 0], [5, 0, 210, 4, 1], [10, 0, 390, 2, 1]], 4: [[3, 0, 83, 1, \"EventRoom\", 2], [7, 0, 312, 1, \"CombatRoom\", 5]], 5: h'c160a795ab0b394ba083359651153cdb6f32894483e6e2c64080bc00b6fdc974', 7: {1: 0, 2: 1, 3: 10, 4: 0}, 9: {1: 1, 2: 0, 3: 0, 4: false, 5: 0, 6: false, 10: 0}}",
+    "index_built_matches": true
+  }
+}

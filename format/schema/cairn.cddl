@@ -119,7 +119,7 @@ console-result = { 0 => 17, ? 2 => bool, ? 3 => tstr, ? 4 => uint, ? 5 => tstr, 
 
 checkpoint = {
   0 => 20,
-  1 => 0..3,                          ; point
+  1 => 0..4,                          ; point
   2 => uint,                          ; floor
   3 => uint,                          ; save encoding
   4 => bstr,                          ; save

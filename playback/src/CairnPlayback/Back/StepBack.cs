@@ -229,10 +229,12 @@ internal static class StepBack
 
     /// <summary>
     /// The checkpoint a load for <paramref name="target"/> starts from: the latest live one before it that a load lands
-    /// on (a recording start or resume, a room entry, a fight's end). An ancient event's end (point 3) is not used.
+    /// on (a recording start or resume, a room entry, a fight's end, an event fight's start: point 4, Cairn Recorder
+    /// 1.10.0, which a seek to an event's Fight and a Back into that fight load instead of replaying the event). An
+    /// ancient event's end (point 3) is not used.
     /// </summary>
     internal static Cairn.Tape.CheckpointEntry? CheckpointFor(PlaybackTape tape, int target) =>
-        tape.Index.Checkpoints.Where(c => c.Record < target && c.Point is 0 or 1 or 2).OrderByDescending(c => c.Record).FirstOrDefault();
+        tape.Index.Checkpoints.Where(c => c.Record < target && c.Point is 0 or 1 or 2 or CheckpointLoad.EventFightStartPoint).OrderByDescending(c => c.Record).FirstOrDefault();
 
     // ---------------------------------------------------------------- at each decision
 
@@ -411,6 +413,7 @@ internal static class StepBack
         string which = cp.Point switch
         {
             2 => $"floor {cp.Floor}'s fight end",
+            CheckpointLoad.EventFightStartPoint => $"floor {cp.Floor}'s event fight start",
             1 => rc.Tape.Index.Rooms.FirstOrDefault(room => room.Checkpoint == cp.Record) is { } entered ? $"floor {entered.Floor}'s room entry" : $"a room entry from floor {cp.Floor}",
             _ => $"a recording start or resume on floor {cp.Floor}",
         };

@@ -20,7 +20,8 @@ internal static class Records
         AuxActionCancelled = "action_cancelled";
 
     // Checkpoint points (registry 3.9).
-    public const int PointStart = 0, PointRoom = 1, PointFightEnd = 2, PointEventEnd = 3;
+    // Point 4 (1.10.0): a fight inside an event as it starts; its save is not one the game makes (spec 5.4).
+    public const int PointStart = 0, PointRoom = 1, PointFightEnd = 2, PointEventEnd = 3, PointEventFightStart = 4;
     /// <summary>Session key 42 (spec 5.6): 3 = in place, a replayer reset the counters without a reload.</summary>
     public const int ResumeInPlace = 3;
 
