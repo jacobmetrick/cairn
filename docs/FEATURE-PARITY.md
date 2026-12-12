@@ -1,7 +1,7 @@
 # Feature parity: the old Cairn mods (SPGN) against the new ones (`.cairn`)
 
 Compared 2026-12-11: **old** = `cairn-old-spgn` at `6656db49` (its product code is unchanged since `c32aeabb`: Cairn
-Recorder 0.5.10, Cairn Playback 0.9.119); **new** = `cairn` at `428565a` (Cairn Recorder 1.3.0, Cairn Playback 0.6.0); the mod rows updated for Cairn Recorder 1.4.0 and Cairn Playback 0.7.0, the Back rows for Cairn Playback 0.8.0.
+Recorder 0.5.10, Cairn Playback 0.9.119); **new** = `cairn` at `428565a` (Cairn Recorder 1.3.0, Cairn Playback 0.6.0); the mod rows updated for Cairn Recorder 1.4.0 and Cairn Playback 0.7.0, the Back rows for Cairn Playback 0.8.0, the UI rows (tape browser, overlay, controls, seek UI) for Cairn Playback 0.9.0.
 Each row is based on the code and docs of both repositories. "(uncertain)" marks a row that was not confirmed in code.
 Written by hand; rewrite the affected rows when a build step of design 11.3 lands.
 
@@ -9,9 +9,9 @@ Written by hand; rewrite the affected rows when a build step of design 11.3 land
 
 | Status | Recorder | Playback | Format and tools | Testing | All |
 |---|---:|---:|---:|---:|---:|
-| Yes | 18 | 16 | 6 | 3 | **43** |
-| Partial | 2 | 10 | 4 | 4 | **20** |
-| No | 6 | 11 | 1 | 0 | **18** |
+| Yes | 18 | 20 | 6 | 3 | **47** |
+| Partial | 2 | 8 | 4 | 4 | **18** |
+| No | 6 | 8 | 1 | 0 | **15** |
 | Replaced | 6 | 6 | 3 | 0 | **15** |
 | Not planned | 3 | 3 | 1 | 0 | **7** |
 
@@ -21,9 +21,10 @@ Written by hand; rewrite the affected rows when a build step of design 11.3 land
 - **Replaced**: the new world does the job a different way, usually through checkpoints.
 - **Not planned**: decided against (design sections 0, 10 and 11.1, or the no-mod-names rule).
 
-In one line: the recording side and the unattended replay check are at parity or better. Everything a person uses is
-still missing: the tape browser, the overlay, stepping, speed, take over; Back works headless (Playback 0.8.0) but has no button yet. So are the Playback's mod build check,
-the analytics records (decision timing, attention, offers) and the old game builds.
+In one line: the recording side and the unattended replay check are at parity or better, and since Playback 0.9.0 a
+person can replay from the game: the tape browser, the overlay (Step, Play/Pause, speed, Skip, Back) and a floor strip
+to seek. Still missing: take over, the guard against the player's own moves during a replay, the Playback's mod build
+check, the analytics records (decision timing, attention, offers) and the old game builds.
 
 Paths: old `recorder/src/CairnRecorder/...` and `playback/src/CairnPlayback/...`; new `recorder/src/CairnRecorder/...`
 and `playback/src/CairnPlayback/...`. Gaps are the ranked list in [`NEW-WORLD-GAPS.md`](NEW-WORLD-GAPS.md); build steps
@@ -75,23 +76,23 @@ are design 11.3.
 
 | Feature (old) | New | Where (new) / what's missing |
 |---|---|---|
-| Tape browser: "Replay tape…" on the main menu, list of tapes from every known folder, in-progress labels, Open folder | No | "No menu entry yet: the unattended check is the only way in" (`playback/CLAUDE.md`). Step 5 |
+| Tape browser: "Replay tape…" on the main menu, list of tapes from every known folder, in-progress labels, Open folder | Yes | Playback 0.9.0 (`Ui/TapeBrowser.cs`, `Core/TapeShelf.cs`): "Replay tape…" on the main menu; tapes from tape sources behind `ITapeSource` (imported tapes in Playback's own `mod_data/CairnPlayback/tapes`, a generic `mod_data/*/tapes` scan, Playback's copies), each row from the header and stored index (seed, characters, ascension, co-op, result or in progress, last floor); a floor strip to pick where to start. Open folder replaced (rule R2): the folder's path is shown with Copy path, and Import copies a tape picked in an in-game file dialog (or a row from another source) into Playback's storage. Controller and keyboard only |
 | A tape is copied before it is read; originals are never written | Yes | `CheckRun.cs`, `WorkDir.cs` (`cairn-playback/tapes/`) |
 | "Watch as" any co-op seat (`CoopView`) | Replaced | Each seat's own tape is that seat's view. `CoopView` is not ported |
-| "Fast-forward to floor" box | Replaced | Checkpoint seek (`Seek.cs`, `--cairn-check-seek`). There is no interactive seek UI yet (step 5) |
+| "Fast-forward to floor" box | Replaced | Checkpoint seek (`Seek.cs`, `--cairn-check-seek`), from the overlay's floor strip (`Ui/FloorStrip.cs`: the run's rooms with the game's run-history icons, current floor marked; select one to load its room checkpoint, forwards or back) and from the browser's strip (where to start) |
 | Damage and cut-short warnings (`RecordingDamage`) | Partial | `Cairn.Tape` reports problems and recovers torn tails, and `cairn-tool verify` shows them. There is no in-game warning or refusal UI (uncertain how a damaged tape shows in a check) |
 | Replay driving: combat and map actions through `PacketReader` and `RequestEnqueue` | Yes | `Replay/TapeDecoding.cs` |
 | Choices, events, rest sites, rewards, treasure, shop, Crystal Sphere, several card rewards on one screen, a mod's own card screen | Yes | `Replay/ReplayChoices.cs`, `UiDriver.cs`, `Core/CardRewardPlan.cs`, `ScreenAnswer.cs` |
 | Timing and ID fixes: `ActEntry`, `CombatEndOrder`, `TurnStartConsole`, `ChoiceIdSettle`, `CancelledActionIds` | Yes | The first three are ported. The ID inference is replaced by recorded counters plus `SkipSpentActionIds` |
 | Tutorial popups suppressed | Yes | `CoverUps.cs` (`TutorialPopups`) |
-| Profile and save protection: no run save, progress, achievements, seen marks or `latest.mcr` | Partial | `SavedRun.cs` never writes the run save, `PrefsGuard` restores settings, FTUE marks are covered. No `ProfileGuards` or `ReplayProgress` port found for progress and achievements (uncertain) |
+| Profile and save protection: no run save, progress, achievements, seen marks or `latest.mcr` | Partial | `SavedRun.cs` never writes the run save, `PrefsGuard` restores settings, FTUE marks are covered. A replay from the browser (0.9.0, `Ui/ReplayProgress.cs`, ported): progress kept and put back, the progress file not written, no achievements or seen marks. Not ported: `ReplayCombatFile` (`latest.mcr` is written while a replay plays at the player's speed; off while it fast-forwards) |
 | Run timer shows the recorded play time (`HandOffRunTime`) | Partial | The checkpoint save carries run time into `SavedRun`. No hand-off timer (uncertain) |
-| Player's own moves refused during a replay (`ReplayInputGuard`) | No | No interactive replay yet (step 5) |
+| Player's own moves refused during a replay (`ReplayInputGuard`) | No | Not ported in 0.9.0: during a replay from the browser the mouse can still act in the game's screens (a controller's focus stays in the overlay, `FocusKeeper`). Next |
 | Public API for other mods: `PlaybackStatus.IsReplaying`, `HandedOff` event | No | `PlaybackStatus.Driving` is internal |
-| Overlay: status, current record, step k/N, first divergence, notices | No | Step 5 (overlay) |
-| Step, Play/Pause, Skip, Quit buttons; speed slider 0.25–16 decisions/s | No | Step 5 |
+| Overlay: status, current record, step k/N, first divergence, notices | Yes | Playback 0.9.0 (`Ui/ReplayOverlay.cs`): status, record and decision k/N under Details (hidden by default); a line for a load, a Back or a stuck step; the first divergence and the count only when there is one |
+| Step, Play/Pause, Skip, Quit buttons; speed slider 0.25–16 decisions/s | Yes | Playback 0.9.0: CD-player glyph buttons (Back, Play/Pause, Step, Skip only when stuck, Details, Quit) with tooltips and accessible names; the speed slider under Details. The replay waits at each decision (`ReplaySession`, `Replay/ReplayControllerUi.cs`); a stuck step waits for Skip instead of ending. Headless: `--cairn-ui=SCRIPT` |
 | Take over / Resume replay; hand-off at an in-progress tape's resume point | No | Step 5 |
-| Back / step back: fight copies, room copies, event-over-fight, room load plus fast-forward with the screen covered (`StepBack`, `FightCopies`, `RoomScreens`, `ScreenCover`) | Partial | Playback 0.8.0 (`Back/`, design 11.4): the old copies ported, every load from the tape's checkpoints (no engine, no kept saves); a reward-screen target loads the fight-end checkpoint. Driven by the check only (no overlay button); a Back during autoplay (`:auto`) not built. Co-op works, a teammate's choice by load; on a tape with mod state every Back loads (VW1VLVVB5EQU clean through 70). MIGRATION-MEASURES "Back time" |
+| Back / step back: fight copies, room copies, event-over-fight, room load plus fast-forward with the screen covered (`StepBack`, `FightCopies`, `RoomScreens`, `ScreenCover`) | Yes | Playback 0.8.0 (`Back/`, design 11.4): the old copies ported, every load from the tape's checkpoints (no engine, no kept saves); a reward-screen target loads the fight-end checkpoint. The overlay's Back button (0.9.0) from any decision, a stuck step or the tape's end; pressed while playing it pauses and goes back. The check's `:auto` case (a Back during the check's autoplay) is not built. Co-op works, a teammate's choice by load; on a tape with mod state every Back loads (VW1VLVVB5EQU clean through 70). MIGRATION-MEASURES "Back time" |
 | Seek by fast-forward (`FastSeek`) | Replaced | Checkpoint seek: 0.9 s median cold, against 46 s (old cold) and 1.35 s (old warm) |
 | Seek by simulator (`SimSeek`, native `cairn_sim`) | Not planned | No engine or native code (design 11.1). Checkpoints are faster |
 | Seek from the game's kept saves (`GameSeekCache`, `--cairn-game-seek`); `.cairnstart.json` start points; `RunHistoryLookup` | Replaced | The saves are in the tape (checkpoints, point-0 checkpoint of a mid-run tape) |
@@ -185,8 +186,8 @@ is started yet.
 
 | Wanted | Notes |
 |---|---|
-| Playback UI redo and a seek UI | The old Workshop release waited on these. The new Playback has no UI yet: the overlay, step 5 |
-| Room-level rewind | Done headless: Back (Playback 0.8.0, design 11.4) crosses rooms by checkpoint loads; MIGRATION-MEASURES has its times. Waits on the overlay for a button |
+| Playback UI redo and a seek UI | Done in Playback 0.9.0: tape browser, overlay, floor strip; awaits the user's windowed look |
+| Room-level rewind | Done: Back (Playback 0.8.0, design 11.4) crosses rooms by checkpoint loads; MIGRATION-MEASURES has its times. The overlay's Back button since 0.9.0 |
 | Seek on Linux | The new seek loads a checkpoint, so it should carry over; not checked. macOS stays parked |
 | A replay never creates a new recording | Confirm the new Recorder skips replays as the old one did; other mods (journals, outbox tapes) still write their own during a replay |
 | Full combat-state dumps on request, without editing config | Per run, per env or from Playback; today an env's repro flag is edited by hand |
