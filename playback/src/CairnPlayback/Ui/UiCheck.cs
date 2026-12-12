@@ -198,6 +198,13 @@ internal static class UiCheck
                 if (Find<Button>("CairnCharm") is not { } charm) return "no charm in the top bar";
                 Press(charm);
                 return null;
+            case "select": // a floor of the browser's strip pressed, the chooser left open (start:FLOOR picks a point too)
+            {
+                if (TapeBrowser.Strip?.Buttons.FirstOrDefault(b => b.Name == $"CairnFloor{arg}") is not { } sel) return $"no floor {arg} in the browser's strip";
+                Press(sel);
+                await Frames(2);
+                return null;
+            }
             case "point": // a button of the open chooser under a strip: Room, Fight, Rewards
                 return await PickPoint(arg);
             case "floors":

@@ -185,7 +185,7 @@ internal static class TapeBrowser
         var rooms = Rooms(row);
         if (rooms.Count > 0)
         {
-            _strip = new FloorStrip(rooms, (room, point) => PickStart(room.Floor, point), 920);
+            _strip = new FloorStrip(rooms, (room, point) => PickStart(room.Floor, point), 920, room => PickStart(room.Floor));
             _stripBox.AddChild(_strip.Root);
             var first = rooms.FirstOrDefault(r => r.Seekable);
             if (first != null) _strip.Mark(first.Floor);
@@ -319,7 +319,7 @@ internal static class TapeBrowser
         var focus = _panel!.GetViewport()?.GuiGetFocusOwner();
         var sel = Selected;
         return $"browser: {_rows.Count} tape(s); selected {(sel == null ? "none" : sel.FileName)}; start {(_startFloor?.ToString() ?? "first room")}; "
-            + $"strip {_strip?.Buttons.Count ?? 0} floor(s); focus {(focus == null ? "none" : UiKit.Contains(_panel, focus) ? focus.Name : "outside:" + focus.Name)}"
+            + $"strip {_strip?.Buttons.Count ?? 0} floor(s), marked {_strip?.Marked ?? 0}{(_strip?.Choosing != null ? ", chooser open" : "")}; point {_startPoint}; focus {(focus == null ? "none" : UiKit.Contains(_panel, focus) ? focus.Name : "outside:" + focus.Name)}"
             + (_status?.Text is { Length: > 0 } st ? $"; status \"{st}\"" : "");
     }
 }
