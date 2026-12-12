@@ -16,7 +16,9 @@ Recorder (1.7.0) by reflection, so it records nothing Playback drives. 0.13.1: a
 at the player's speed (below, "Boundary timing"). 0.14.0: its files are in the game's mod storage folder, through
 `ModStorage` on v0.115 ("Storage" below). 0.15.0: a faster fast-forward (`docs/REPLAY-SPEED.md`). A card claim written
 before its pick (Recorder 1.9.0) is an input that opens that reward by its set ID and position (0.16.0, "Card claims"
-below); the raw feed of 0.10.0 is gone again with the raw layer (design 6). Next: the mod build check, take over.
+below); the raw feed of 0.10.0 is gone again with the raw layer (design 6). 0.17.0: the game is not drawn under a
+Back's or a seek's cover (`Ui/DrawingOff`, the root viewport's canvas cull mask; `docs/REPLAY-SPEED.md` section 7,
+with how to measure it in a window). Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -265,7 +267,8 @@ about it: the shared notes' `overlay-handover.md`; the test lists for a windowed
 - `LoadingScreen` (0.12.0): a seek (from the main menu or in a run) shows an opaque screen with a turning reel, what
   loads and the tape's name until the replay waits at its first decision (the main menu sped up by fast mode and the
   map's marker flicking to its X are not seen); a Back that loads keeps the screen's still (`ScreenCover`) with a small
-  reel in the corner.
+  reel in the corner. While either is up the game's scene is not drawn, only Playback's layers (0.17.0, `DrawingOff`;
+  `draw_under_cover` in `config.json` keeps drawing on); headless a Back's cover is an empty layer.
 - `ReplayOverlay`: top right, under the game's top bar; Back, Play/Pause, Step, Skip (only when stuck), Floors (hide or
   show the strip), Details, Quit; the focused control's name under them; a line for a load, a Back or a stuck step; the
   divergence line only when there is one; the speed slider while playing or with the details; the floor strip
