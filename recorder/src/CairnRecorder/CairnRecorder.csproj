@@ -8,7 +8,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>CairnRecorder</AssemblyName>
     <RootNamespace>CairnRecorder</RootNamespace>
-    <Version>1.9.1</Version>
+    <Version>1.9.2</Version>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
@@ -32,6 +32,11 @@
   <ItemGroup>
     <InternalsVisibleTo Include="CairnRecorder.Tests" />
   </ItemGroup>
+  <!-- Test builds only (build.ps1 -SlowWriter): each record waits as on a busy disk, to check the quit waits for the
+       writer (TapeSink, GameExit). Never in a package that ships. -->
+  <PropertyGroup Condition="'$(CairnSlowWriter)' == 'true'">
+    <DefineConstants>$(DefineConstants);CAIRN_SLOW_WRITER</DefineConstants>
+  </PropertyGroup>
   <Target Name="CheckGameReferences" BeforeTargets="ResolveReferences">
     <Error Condition="!Exists('$(GameDataPath)/sts2.dll')" Text="Game assembly not found at $(GameDataPath). Pass -p:Sts2Path=PATH_TO_GAME (an sts2-envs build)." />
   </Target>

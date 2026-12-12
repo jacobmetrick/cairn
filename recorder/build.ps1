@@ -7,11 +7,12 @@ tests use the game copies in sts2-envs\builds and their envs.
 -GamePath: the game copy to compile against (default sts2-envs\builds\v0.114.0 beside the checkout). Its game version
 (major.minor) is taken from the folder name (vX.Y.Z) or from -GameVersion; the manifest's min_game_version is set to it.
 Each game build's output is kept apart (bin\vMMMM, obj\vMMMM). Builds for v0.114 and v0.115.
+-SlowWriter: a test build whose writer waits 60 ms a record, as on a busy disk (the quit-waits check); never ship it.
 -OutDir: also writes the package as <OutDir>\CairnRecorder (one folder named after the mod ID), for an env's mods
 (sts2-envs tools\Build-CairnMods.ps1 calls it so, TESTING.md section 8).
 Without -GamePath the v0.114.0 package is also left in content\CairnRecorder (git-ignored DLL and license).
 #>
-param([Alias('Sts2Path')][string]$GamePath, [Alias('Out')][string]$OutDir, [string]$GameVersion)
+param([Alias('Sts2Path')][string]$GamePath, [Alias('Out')][string]$OutDir, [string]$GameVersion, [switch]$SlowWriter)
 $ErrorActionPreference = 'Stop'
 $project = Join-Path $PSScriptRoot 'src\CairnRecorder\CairnRecorder.csproj'
 $extra = @()
@@ -25,12 +26,17 @@ if ($GamePath) {
     }
     if ($GameVersion -notmatch '^\d+\.\d+$') { $GameVersion = ($GameVersion.TrimStart('v') -split '\.')[0..1] -join '.' }
     $tag = 'v' + $GameVersion.Replace('.', '')
+    if ($SlowWriter) { $tag += '-slow' }
     $bin = Join-Path $PSScriptRoot "src\CairnRecorder\bin\$tag\"
     $obj = Join-Path $PSScriptRoot "src\CairnRecorder\obj\$tag\"
     $extra += "-p:Sts2Path=$GamePath", "-p:Sts2GameTarget=$GameVersion", "-p:OutputPath=$bin", "-p:IntermediateOutputPath=$obj"
 } else {
     $GameVersion = '0.114'
     $bin = Join-Path $PSScriptRoot 'src\CairnRecorder\bin\Release\net9.0\'
+}
+if ($SlowWriter) {
+    if (-not $GamePath) { throw '-SlowWriter needs -GamePath (a test build, kept apart in bin\vMMMM-slow).' }
+    $extra += '-p:CairnSlowWriter=true'
 }
 dotnet build $project -c Release --nologo -v q @extra
 if ($LASTEXITCODE -ne 0) { throw 'Cairn Recorder build failed.' }

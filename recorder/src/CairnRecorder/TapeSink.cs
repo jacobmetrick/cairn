@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using Cairn.Tape;
 
 namespace CairnRecorder;
@@ -8,6 +9,12 @@ namespace CairnRecorder;
 /// for the game thread). The game thread encodes a record and queues its bytes; this thread appends it with
 /// <see cref="TapeWriter"/> (encoder plus tail sidecar), cuts at room entries, closes and repacks at the run's end.
 /// An I/O failure stops the sink and is reported through <see cref="Failed"/>; the game is never affected.
+/// <para>
+/// The thread is a background thread, so the process does not wait for it on its own: the game's quit
+/// (<see cref="FinishAll(TimeSpan, TimeSpan, Action{string})"/>, called from <c>GameExit</c>) waits for every sink's backlog,
+/// close and repack, while they make progress. Before 1.9.2 nothing waited, and a busy machine lost the last records of a tape,
+/// or its close, at a quit (v0.115 re-records, 2026-12-12).
+/// </para>
 /// </summary>
 internal sealed class TapeSink : IDisposable
 {
@@ -17,6 +24,14 @@ internal sealed class TapeSink : IDisposable
     private sealed record CloseOp(CborValue? Claims, bool Repack) : Op;
     private sealed record DrainOp(ManualResetEventSlim Done) : Op;
 
+    /// <summary>Every sink whose thread is still running (the game's quit waits for them).</summary>
+    private static readonly ConcurrentDictionary<TapeSink, byte> Live = new();
+
+#if CAIRN_SLOW_WRITER
+    /// <summary>Test builds only (<c>build.ps1 -SlowWriter</c>): each record waits this long, as on a busy disk.</summary>
+    private const int SlowWriterMs = 60;
+#endif
+
     private readonly BlockingCollection<Op> _queue = new(new ConcurrentQueue<Op>());
     private readonly Thread _thread;
     private readonly Func<TapeWriter> _open;
@@ -24,6 +39,9 @@ internal sealed class TapeSink : IDisposable
     private readonly Action<string> _log;
     private TapeWriter? _writer;
     private volatile string? _failed;
+    private volatile bool _closed;
+    private volatile bool _repacking;
+    private long _steps;
 
     public string Name { get; }
 
@@ -36,6 +54,9 @@ internal sealed class TapeSink : IDisposable
     /// <summary>Records written by this sink (closed tape's index: its record count).</summary>
     public long Written { get; private set; }
 
+    /// <summary>The close was asked for and is durable (the index chunk and trailer are written).</summary>
+    public bool Closed => _closed;
+
     private TapeSink(ITapeStorage storage, string name, long firstRecord, Func<TapeWriter> open, Action<string> log)
     {
         _storage = storage;
@@ -44,6 +65,7 @@ internal sealed class TapeSink : IDisposable
         _open = open;
         _log = log;
         _thread = new Thread(Run) { IsBackground = true, Name = "Cairn Recorder tape writer" };
+        Live[this] = 0;
         _thread.Start();
     }
 
@@ -92,18 +114,74 @@ internal sealed class TapeSink : IDisposable
         return done.Wait(timeout);
     }
 
+    /// <summary>Records and other steps queued and not yet taken by the writer thread.</summary>
+    public int Pending => _queue.Count;
+
+    /// <summary>
+    /// The game is quitting: every live sink stops taking records (a sink still open stays in progress, as at a save
+    /// and quit) and the calling thread waits for each to write its backlog, its close and its repack. It waits as long
+    /// as the writers make progress (a busy disk is slow, not stuck), but gives up once none has finished a step for
+    /// <paramref name="stall"/>, or after <paramref name="cap"/> in all, so a disk that does not answer cannot hang the
+    /// game's quit; it then logs what was left and returns false. A repack cut short is harmless (it replaces the file
+    /// at once; the next launch repacks the closed quality-5 tape).
+    /// </summary>
+    public static bool FinishAll(TimeSpan stall, TimeSpan cap, Action<string> log) => FinishAll(Live.Keys.ToList(), stall, cap, log);
+
+    internal static bool FinishAll(IReadOnlyList<TapeSink> sinks, TimeSpan stall, TimeSpan cap, Action<string> log)
+    {
+        foreach (var sink in sinks)
+        {
+            if (sink._queue.IsAddingCompleted) continue;
+            try { sink._queue.CompleteAdding(); } catch (ObjectDisposedException) { }
+        }
+        var clock = Stopwatch.StartNew();
+        var lastProgress = TimeSpan.Zero;
+        long progress = sinks.Sum(s => Interlocked.Read(ref s._steps));
+        var waiting = sinks.ToList();
+        string why = "";
+        while (waiting.Count > 0)
+        {
+            waiting.RemoveAll(s => !s._thread.IsAlive);
+            if (waiting.Count == 0) break;
+            waiting[0]._thread.Join(TimeSpan.FromMilliseconds(50));
+            long now = sinks.Sum(s => Interlocked.Read(ref s._steps));
+            if (now != progress) { progress = now; lastProgress = clock.Elapsed; }
+            if (clock.Elapsed - lastProgress >= stall) { why = $"no step finished for {stall.TotalSeconds:0.#} s (a stuck disk)"; break; }
+            if (clock.Elapsed >= cap) { why = $"still writing after {cap.TotalSeconds:0.#} s (a very busy disk)"; break; }
+        }
+        waiting.RemoveAll(s => !s._thread.IsAlive);
+        foreach (var sink in waiting)
+        {
+            if (sink._closed && sink._repacking)
+                log($"The game quit while tapes/{sink.Name} was being repacked; it is closed, and the next launch repacks it.");
+            else
+                log($"The game quit before tapes/{sink.Name} was written: {sink._queue.Count} step(s) still queued, {why}. " +
+                    "What was written reads back; the rest is lost.");
+        }
+        return waiting.Count == 0;
+    }
+
     private void Run()
+    {
+        try { RunOps(); }
+        finally { Live.TryRemove(this, out _); }
+    }
+
+    private void RunOps()
     {
         foreach (var op in _queue.GetConsumingEnumerable())
         {
             if (op is DrainOp d) { d.Done.Set(); continue; }
-            if (_failed != null) continue;
+            if (_failed != null) { Interlocked.Increment(ref _steps); continue; }
             try
             {
                 _writer ??= _open();
                 switch (op)
                 {
                     case AppendOp a:
+#if CAIRN_SLOW_WRITER
+                        Thread.Sleep(SlowWriterMs);
+#endif
                         _writer.Append(a.Record);
                         Written++;
                         break;
@@ -114,10 +192,13 @@ internal sealed class TapeSink : IDisposable
                         _writer.Close(c.Claims);
                         _writer.Dispose();
                         _writer = null;
+                        _closed = true;
                         if (c.Repack)
                         {
+                            _repacking = true;
                             try { TapeRepack.Repack(_storage, Name); }
                             catch (Exception ex) { _log($"Repacking {Name} failed; the quality-5 tape stays, just as valid. {ex.Message}"); }
+                            finally { _repacking = false; }
                         }
                         break;
                 }
@@ -129,6 +210,7 @@ internal sealed class TapeSink : IDisposable
                 try { _writer?.Dispose(); } catch { /* nothing more to do */ }
                 _writer = null;
             }
+            Interlocked.Increment(ref _steps);
         }
         _writer?.Dispose();
         _writer = null;
