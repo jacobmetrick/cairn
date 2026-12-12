@@ -28,7 +28,9 @@ loading screen, and goes under the game's capstone screens (pause menu, settings
 stays where the bar rests while the game slides it, the charm shows its key in keyboard-only mode (a copy of the map
 button's own key chiclet, shown when the map's is), and a click inside the panel that its controls did not get is logged
 with what got it. 0.18.5: the combined build of the two changes both shipped as 0.18.4 (this UI work and the co-op fight-copy and
-choice-ID fixes, "Back" below). Next: the mod build check, take over.
+choice-ID fixes, "Back" below). 0.18.6: the headless 0xC0000005 crash about once per sweep was a
+use-after-free in Godot's C# binding of `ResourceLoader.LoadThreadedGetStatus`, called by the game's asset loader every
+frame; `AssetLoadKeepAlive` passes that call an array held until it returns (`docs/HEADLESS-CRASH.md`). Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
