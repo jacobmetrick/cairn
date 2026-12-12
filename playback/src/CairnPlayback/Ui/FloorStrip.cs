@@ -30,16 +30,27 @@ internal sealed class FloorStrip
     private readonly List<ColorRect> _marks = new();
     private int _marked = -1;
     private readonly HBoxContainer _choices;
+    private readonly ScrollContainer _chooser;
     private readonly Action<RoomGlyph, ReplaySession.Point> _onPick;
     private readonly Action<RoomGlyph>? _onChoose;
+    private readonly Func<RoomGlyph, FightSpan?>? _turnsOf;
+    private readonly Action<FightSpan, int>? _onTurn;
+    private readonly List<Button> _ticks = new();
+    private FightSpan? _tickFight;
+    private int _tickMarked = -1;
 
     /// <param name="onChoose">Called when a floor with a chooser is selected, before a point is picked (the browser takes
     /// the floor at once, its room's start, and marks it; the overlay seeks only on a point).</param>
-    public FloorStrip(IReadOnlyList<RoomGlyph> rooms, Action<RoomGlyph, ReplaySession.Point> onPick, float width, Action<RoomGlyph>? onChoose = null)
+    /// <param name="turnsOf">The overlay's: a fight floor's turns, offered in the chooser as ticks between the fight's
+    /// start and its rewards (<see cref="FightTurns"/>); <paramref name="onTurn"/> is called with the turn picked.</param>
+    public FloorStrip(IReadOnlyList<RoomGlyph> rooms, Action<RoomGlyph, ReplaySession.Point> onPick, float width, Action<RoomGlyph>? onChoose = null,
+        Func<RoomGlyph, FightSpan?>? turnsOf = null, Action<FightSpan, int>? onTurn = null)
     {
         _rooms = rooms;
         _onPick = onPick;
         _onChoose = onChoose;
+        _turnsOf = turnsOf;
+        _onTurn = onTurn;
         Root = new VBoxContainer { Name = "CairnFloorStripBox" };
         Root.AddThemeConstantOverride("separation", 4);
         Scroll = new ScrollContainer
@@ -54,9 +65,20 @@ internal sealed class FloorStrip
         row.AddThemeConstantOverride("separation", 2);
         Scroll.AddChild(row);
         Root.AddChild(Scroll);
-        _choices = new HBoxContainer { Visible = false, Name = "CairnPointChooser" };
+        _choices = new HBoxContainer { Name = "CairnPointChooser" };
         _choices.AddThemeConstantOverride("separation", 6);
-        Root.AddChild(_choices);
+        // Scrolled sideways when a long fight's turn ticks are wider than the panel, following the focus.
+        _chooser = new ScrollContainer
+        {
+            Visible = false,
+            CustomMinimumSize = new Vector2(width, 52),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Auto,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            FollowFocus = true,
+            Name = "CairnPointChooserScroll",
+        };
+        _chooser.AddChild(_choices);
+        Root.AddChild(_chooser);
         int act = rooms.Count > 0 ? rooms[0].Act : 0;
         foreach (var room in rooms)
         {
@@ -98,14 +120,20 @@ internal sealed class FloorStrip
 
     /// <summary>
     /// A floor selected: one with a single point goes there; one with a fight's start or rewards besides the room's start
-    /// opens the chooser under the strip (focused when the floor was chosen with the keys or a controller).
+    /// opens the chooser under the strip (focused when the floor was chosen with the keys or a controller). In the
+    /// overlay a fight's turns are ticks in it too, between the fight's start and its rewards: Fight, 1 … N, Rewards, so
+    /// left and right move by turn; a tick picked leaves the chooser up, the turn marked, for the next one.
     /// </summary>
     public void Select(RoomGlyph room)
     {
         var points = ReplaySession.PointsOf(room);
-        if (points.Count <= 1) { CloseChooser(); _onPick(room, ReplaySession.Point.Room); return; }
+        var fight = room.Seekable ? _turnsOf?.Invoke(room) : null;
+        if (points.Count <= 1 && fight == null) { CloseChooser(); _onPick(room, ReplaySession.Point.Room); return; }
         _onChoose?.Invoke(room);
         foreach (var child in _choices.GetChildren()) { _choices.RemoveChild(child); child.QueueFree(); }
+        _ticks.Clear();
+        _tickFight = fight;
+        _tickMarked = -1;
         var label = UiKit.Label(13, UiKit.Dim, wrap: false);
         label.Text = $"Floor {room.Floor}:";
         _choices.AddChild(label);
@@ -113,9 +141,26 @@ internal sealed class FloorStrip
         // user's look); another floor replaces it. The overlay's pick seeks at once and closes it.
         bool stay = _onChoose != null;
         var buttons = new List<Button>();
+        void AddTicks()
+        {
+            if (fight == null || _onTurn == null) return;
+            for (int k = 1; k <= fight.Turns.Count; k++)
+            {
+                int turn = k;
+                var tick = UiKit.TextButton(k.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    $"Turn {k}: go to the start of turn {k} of the fight", () => _onTurn(fight, turn));
+                tick.CustomMinimumSize = new Vector2(34, 40);
+                tick.Name = $"CairnPointTurn{k}";
+                tick.AccessibilityName = $"Turn {k}";
+                _choices.AddChild(tick);
+                buttons.Add(tick);
+                _ticks.Add(tick);
+            }
+        }
         foreach (var point in points)
         {
             var p = point;
+            if (p == ReplaySession.Point.Rewards) AddTicks();
             string text = ReplaySession.Describe(p, room);
             var b = UiKit.TextButton(text, p switch
             {
@@ -127,11 +172,13 @@ internal sealed class FloorStrip
             _choices.AddChild(b);
             buttons.Add(b);
         }
+        if (!points.Contains(ReplaySession.Point.Rewards)) AddTicks();
         var floorButton = ButtonFor(room.Floor);
         bool keys = floorButton != null && floorButton.HasFocus();
         Choosing = room;
-        _choices.Visible = true;
+        _chooser.Visible = true;
         if (stay && points.Count > 0) MarkPoint(buttons, points[0]);
+        MarkTurn(_current);
         Callable.From(() =>
         {
             for (int i = 0; i < buttons.Count; i++)
@@ -144,9 +191,34 @@ internal sealed class FloorStrip
                 b.FocusNeighborBottom = b.GetPathTo(b);
             }
             if (floorButton != null && buttons.Count > 0) floorButton.FocusNeighborBottom = floorButton.GetPathTo(buttons[0]);
-            if (keys && buttons.Count > 0) buttons[0].GrabFocus();
+            // With the keys, the focus starts on the current turn's tick when the chooser is the current fight's.
+            var first = _tickMarked >= 0 && _tickMarked < _ticks.Count ? _ticks[_tickMarked] : buttons.Count > 0 ? buttons[0] : null;
+            if (keys && first != null) first.GrabFocus();
         }).CallDeferred();
     }
+
+    private (FightSpan Fight, int Turn)? _current;
+
+    /// <summary>The replay's fight and turn now: that turn's tick is drawn in gold when the chooser shows that fight.</summary>
+    public void MarkTurn((FightSpan Fight, int Turn)? current)
+    {
+        _current = current;
+        int want = current is { } c && c.Fight == _tickFight && _chooser.Visible ? c.Turn - 1 : -1;
+        if (want == _tickMarked) return;
+        if (_tickMarked >= 0 && _tickMarked < _ticks.Count && GodotObject.IsInstanceValid(_ticks[_tickMarked])) Gold(_ticks[_tickMarked], false);
+        _tickMarked = want;
+        if (want >= 0 && want < _ticks.Count && GodotObject.IsInstanceValid(_ticks[want])) Gold(_ticks[want], true);
+    }
+
+    /// <summary>For the UI check: the turn ticks the chooser shows, and the marked one.</summary>
+    public string TicksFacts() => _ticks.Count == 0 || !_chooser.Visible ? "no turn ticks" : $"{_ticks.Count} turn ticks, turn {_tickMarked + 1} marked";
+
+    private static void Gold(Button b, bool on)
+    {
+        if (on) { b.AddThemeColorOverride("font_color", UiKit.Gold); b.AddThemeColorOverride("font_focus_color", UiKit.Gold); b.AddThemeColorOverride("font_hover_color", UiKit.Gold); }
+        else { b.RemoveThemeColorOverride("font_color"); b.RemoveThemeColorOverride("font_focus_color"); b.RemoveThemeColorOverride("font_hover_color"); }
+    }
+
 
     /// <summary>The picked point's button in gold, the others as they were.</summary>
     private static void MarkPoint(List<Button> buttons, ReplaySession.Point picked)
@@ -162,7 +234,8 @@ internal sealed class FloorStrip
     public void CloseChooser()
     {
         Choosing = null;
-        _choices.Visible = false;
+        _chooser.Visible = false;
+        MarkTurn(_current);
     }
 
     /// <summary>After the strip is in the tree: left and right neighbours by path (paths need the tree).</summary>

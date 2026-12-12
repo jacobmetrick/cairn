@@ -81,6 +81,13 @@ internal sealed partial class ReplayController
                         var gate = await s.BackAsync(this, step);
                         if (gate != BackGate.Go) return gate;
                         break;
+                    case ReplaySession.Command.Turn:
+                        // A turn seek: a copy written back or a load (as a Back), or forward, where this step is performed
+                        // and the replay plays on to the turn's first decision.
+                        var (turnGate, forward) = await s.TurnAsync(this, step);
+                        if (forward) return BackGate.Go;
+                        if (turnGate != BackGate.Go) return turnGate;
+                        break;
                 }
                 await NextFrameAsync();
             }
@@ -105,9 +112,15 @@ internal sealed partial class ReplayController
         {
             while (!_stopped)
             {
-                if (s.Next(this, stuck: false) == ReplaySession.Command.Back && Script.Steps.Count > 0)
+                var command = s.Next(this, stuck: false);
+                if (command == ReplaySession.Command.Back && Script.Steps.Count > 0)
                 {
                     var gate = await s.BackAsync(this, Script.Steps[^1]);
+                    if (gate != BackGate.Go) return gate;
+                }
+                else if (command == ReplaySession.Command.Turn && Script.Steps.Count > 0)
+                {
+                    var (gate, _) = await s.TurnAsync(this, Script.Steps[^1]);
                     if (gate != BackGate.Go) return gate;
                 }
                 await NextFrameAsync();

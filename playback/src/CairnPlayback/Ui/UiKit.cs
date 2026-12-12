@@ -4,7 +4,7 @@ using MegaCrit.Sts2.Core.ControllerInput;
 namespace CairnPlayback;
 
 /// <summary>The overlay's and the browser's button glyphs, CD-player style.</summary>
-internal enum Glyph { Back, Play, Pause, Step, Skip, Details, Quit, Import, Copy, Close, Floors, Tape, Reel, Cassette, TapeFrame }
+internal enum Glyph { Back, Play, Pause, Step, Skip, Details, Quit, Import, Copy, Close, Floors, Tape, Reel, Cassette, TapeFrame, PrevTurn, NextTurn }
 
 /// <summary>
 /// The pieces the overlay and the tape browser are built from: plain Godot controls (no script subclasses), every one
@@ -243,6 +243,10 @@ internal static class UiKit
     {
         // |◀  previous decision
         Glyph.Back => new[] { Rect(0.2f, 0.22f, 0.3f, 0.78f), Tri(0.8f, 0.22f, 0.8f, 0.78f, 0.32f, 0.5f) },
+        // |◀◀  the start of this turn, or the turn before
+        Glyph.PrevTurn => new[] { Rect(0.1f, 0.24f, 0.18f, 0.76f), Tri(0.54f, 0.24f, 0.54f, 0.76f, 0.2f, 0.5f), Tri(0.88f, 0.24f, 0.88f, 0.76f, 0.54f, 0.5f) },
+        // ▶▶|  the start of the next turn
+        Glyph.NextTurn => new[] { Tri(0.12f, 0.24f, 0.12f, 0.76f, 0.46f, 0.5f), Tri(0.46f, 0.24f, 0.46f, 0.76f, 0.8f, 0.5f), Rect(0.82f, 0.24f, 0.9f, 0.76f) },
         // ▶
         Glyph.Play => new[] { Tri(0.28f, 0.18f, 0.28f, 0.82f, 0.82f, 0.5f) },
         // ‖

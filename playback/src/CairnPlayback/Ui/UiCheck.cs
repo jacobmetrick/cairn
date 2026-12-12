@@ -132,6 +132,8 @@ internal static class UiCheck
                 return await SettledAsync();
             case "step": return await PressAndSettle("CairnStep");
             case "back": return await PressAndSettle("CairnBack");
+            case "prevturn": return await PressAndSettle("CairnPrevTurn");
+            case "nextturn": return await PressAndSettle("CairnNextTurn");
             case "skip": return await PressAndSettle("CairnSkip");
             case "details": Press(Find<Button>("CairnDetails")); return null;
             case "quit":

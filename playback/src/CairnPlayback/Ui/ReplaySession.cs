@@ -21,7 +21,7 @@ internal sealed class ReplaySession
 {
     public static ReplaySession? Current { get; private set; }
 
-    public enum Command { Wait, Go, Back }
+    public enum Command { Wait, Go, Back, Turn }
 
     /// <summary>Where in a room a seek lands: the room's start, its fight's start (a fight inside an event), its rewards.</summary>
     public enum Point { Room, Fight, Rewards }
@@ -52,7 +52,9 @@ internal sealed class ReplaySession
     private bool _back, _skip, _quit;
     private int? _seekFloor;
     private (int Floor, Point Point)? _seekPoint;
+    private (int Target, string What)? _turn;
     private ReplayScript? _lookup;
+    private List<FightSpan>? _fights;
     private ulong _lastGo;
     private SeekSpeed? _fast;
 
@@ -192,6 +194,129 @@ internal sealed class ReplaySession
         Raise();
     }
 
+    // ---------------------------------------------------------------- turns
+
+    /// <summary>The tape's fights and the first decision of each of their turns (<see cref="FightTurns"/>).</summary>
+    public IReadOnlyList<FightSpan> Fights => _fights ??= FightTurns.Of(_lookup ??= Lookup());
+
+    /// <summary>The fight of <paramref name="room"/>'s floor, or null when it has none (or none with a turn).</summary>
+    public FightSpan? FightOf(RoomGlyph room) =>
+        room.FightStart is long start && Fights.FirstOrDefault(f => f.Start == start) is { Turns.Count: > 0 } fight ? fight : null;
+
+    /// <summary>The fight the replay is in and its turn there (0 before turn 1), from the decision it waits at or is
+    /// about to perform; null between fights.</summary>
+    public (FightSpan Fight, int Turn)? CurrentTurn
+    {
+        get
+        {
+            if ((Controller?.PausedAt ?? Controller?.Current) is not { } step) return null;
+            if (FightTurns.At(Fights, step.Record.Index) is not { } fight) return null;
+            return (fight, fight.TurnOf(step.Record.Index));
+        }
+    }
+
+    /// <summary>The overlay's previous-turn button goes to: the start of this turn when the replay waits after it,
+    /// else the start of the turn before. Null when there is none, or the replay does not wait at a decision.</summary>
+    public int? PreviousTurnTarget
+    {
+        get
+        {
+            if (Controller?.PausedAt is not { } step || FightTurns.At(Fights, step.Record.Index) is not { } fight) return null;
+            int here = step.Record.Index, turn = fight.TurnOf(here);
+            if (turn == 0) return null;
+            return fight.Turns[turn - 1] < here ? fight.Turns[turn - 1] : fight.TurnStart(turn - 1);
+        }
+    }
+
+    /// <summary>The overlay's next-turn button goes to: the start of the next turn of this fight, or null.</summary>
+    public int? NextTurnTarget
+    {
+        get
+        {
+            if (Controller?.PausedAt is not { } step || FightTurns.At(Fights, step.Record.Index) is not { } fight) return null;
+            return fight.TurnStart(fight.TurnOf(step.Record.Index) + 1);
+        }
+    }
+
+    /// <summary>A turn seek can be asked for: the replay waits at a decision or at the tape's end, or could not start
+    /// (then the seek loads), and nothing else is under way.</summary>
+    public bool CanTurn => !Ended && Busy == null && (Controller is not { } c || c.PausedAt != null || c.AtEnd);
+
+    /// <summary>The previous-turn button: to the start of this turn, or of the one before.</summary>
+    public void PreviousTurn()
+    {
+        if (PreviousTurnTarget is int target && CurrentTurn is { } at) SeekRecord(at.Fight, target);
+    }
+
+    /// <summary>The next-turn button: to the start of the next turn of this fight.</summary>
+    public void NextTurn()
+    {
+        if (NextTurnTarget is int target && CurrentTurn is { } at) SeekRecord(at.Fight, target);
+    }
+
+    /// <summary>A turn tick of the floor chooser: to the start of turn <paramref name="turn"/> of <paramref name="fight"/>.</summary>
+    public void SeekTurn(FightSpan fight, int turn)
+    {
+        if (fight.TurnStart(turn) is int target) SeekRecord(fight, target);
+    }
+
+    private void SeekRecord(FightSpan fight, int target)
+    {
+        if (!CanTurn) return;
+        int turn = fight.TurnOf(target);
+        Playing = false;
+        _turn = (target, $"turn {turn} of floor {fight.Floor}'s fight");
+        Busy = $"Going to turn {turn}…";
+        Notice = null;
+        ModEntry.Log($"overlay: turn seek asked for: turn {turn} of floor {fight.Floor}'s fight (record #{target})");
+        Raise();
+    }
+
+    /// <summary>The replay waits at <paramref name="step"/> and a turn seek was asked for: by a copy, forward, or a load
+    /// (<see cref="StepBack.TurnAsync"/>).</summary>
+    internal async Task<(ReplayController.BackGate Gate, bool Forward)> TurnAsync(ReplayController rc, ReplayStep step)
+    {
+        var (target, what) = _turn!.Value;
+        _turn = null;
+        FastOn();
+        var r = await StepBack.TurnAsync(rc, step, target, what);
+        if (r.Gate == ReplayController.BackGate.Go && !r.Forward)
+        {
+            FastOff();
+            Busy = null;
+            Raise();
+        }
+        else if (r.Gate == ReplayController.BackGate.Reload && rc.PendingReload is { } reload)
+        {
+            long? floor = Tape.Index.Checkpoints.FirstOrDefault(c => c.Record == reload.Checkpoint)?.Floor;
+            Busy = $"Going to {what}: loading floor {floor}…";
+            // Another room: the whole loading screen, as a seek to a floor; within the room a Back's small reel.
+            if (reload.Path.Contains("room", StringComparison.Ordinal) && !reload.Path.Contains("in-room", StringComparison.Ordinal)) LoadingScreen.Show(Busy, Name);
+            else LoadingScreen.ShowSmall();
+        }
+        return r;
+    }
+
+    /// <summary>A turn seek with no replay waiting (it could not start, or stopped): the checkpoint before the turn's
+    /// first decision loaded and the replay to it.</summary>
+    private async Task<SeekResult> TurnLoadAsync()
+    {
+        var (target, what) = _turn!.Value;
+        _turn = null;
+        if (StepBack.GoTo(Tape, target, "turn-load", "overlay-turn", what) is not { } plan)
+            return new SeekResult { Result = "refused", Detail = $"no checkpoint before record #{target}" };
+        Busy = $"Going to {what}…";
+        LoadingScreen.Show(Busy, Name);
+        FastOn();
+        try { return await StepBack.ReloadAsync(TapeCopy, plan, CheckRun.MakeReplay(TapeCopy, this)); }
+        catch (Exception ex)
+        {
+            ModEntry.LogError(ex.ToString());
+            StepBack.ForgetTarget();
+            return new SeekResult { Result = "refused", Detail = ex.Message };
+        }
+    }
+
     /// <summary>The UI check: the next decision waits as a stuck step (<see cref="UiCheck"/>).</summary>
     internal bool TestStuck { get; set; }
 
@@ -220,6 +345,7 @@ internal sealed class ReplaySession
     {
         if (_seekFloor is int seek) { rc.Stop($"seek to floor {seek} from the overlay"); return Command.Wait; }
         if (_seekPoint is { } sp) { rc.Stop($"seek to floor {sp.Floor}'s {sp.Point} from the overlay"); return Command.Wait; }
+        if (_turn != null) return Command.Turn;
         if (FastForward) FastOff();
         if (Busy != null) { Busy = null; Raise(); }
         // The run is up and the replay waits: the loading screen (or a Back's reel) comes off.
@@ -286,9 +412,9 @@ internal sealed class ReplaySession
                 Raise();
                 ModEntry.Log("replay: " + Notice);
                 // Wait for a floor to seek to or Quit.
-                while (!_quit && _seekFloor == null && _seekPoint == null) await NextFrameAsync();
+                while (!_quit && _seekFloor == null && _seekPoint == null && _turn == null) await NextFrameAsync();
                 if (_quit) break;
-                r = _seekPoint != null ? await PointAsync() : await LoadAsync("#" + Tape.FindRoom(_seekFloor!.Value)!.Record, _seekFloor);
+                r = _turn != null ? await TurnLoadAsync() : _seekPoint != null ? await PointAsync() : await LoadAsync("#" + Tape.FindRoom(_seekFloor!.Value)!.Record, _seekFloor);
                 continue;
             }
             Controller = replay;
@@ -304,6 +430,11 @@ internal sealed class ReplaySession
             if (_seekPoint != null)
             {
                 r = await PointAsync();
+                continue;
+            }
+            if (_turn != null)
+            {
+                r = await TurnLoadAsync();
                 continue;
             }
             if (_seekFloor is int floor)
@@ -322,7 +453,7 @@ internal sealed class ReplaySession
             Notice = replay.Status;
             LoadingScreen.Hide();
             Raise();
-            while (!_quit && _seekFloor == null && _seekPoint == null) await NextFrameAsync();
+            while (!_quit && _seekFloor == null && _seekPoint == null && _turn == null) await NextFrameAsync();
         }
         FastOff();
         Controller = null;

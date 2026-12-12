@@ -23,7 +23,7 @@ internal static class ReplayOverlay
     private static CanvasLayer? _layer;
     private static PanelContainer? _panel;
     private static ReplaySession? _session;
-    private static Button? _back, _play, _step, _skip, _floors, _details, _quit;
+    private static Button? _back, _prevTurn, _play, _step, _nextTurn, _skip, _floors, _details, _quit;
     private static Control? _charm;
     private static bool _keyDown;
     private static bool _mouseDown;
@@ -77,13 +77,15 @@ internal static class ReplayOverlay
         var transport = new HBoxContainer();
         transport.AddThemeConstantOverride("separation", 6);
         _back = UiKit.GlyphButton(Glyph.Back, "Back", "go back to the previous decision", () => _session?.Back());
+        _prevTurn = UiKit.GlyphButton(Glyph.PrevTurn, "Previous turn", "go to the start of this turn of the fight, or of the turn before", () => _session?.PreviousTurn());
         _play = UiKit.GlyphButton(Glyph.Play, "Play", "play the tape's decisions at the chosen speed", () => _session?.TogglePlay());
         _step = UiKit.GlyphButton(Glyph.Step, "Step", "perform the next recorded decision", () => _session?.Step());
+        _nextTurn = UiKit.GlyphButton(Glyph.NextTurn, "Next turn", "go to the start of the next turn of the fight", () => _session?.NextTurn());
         _skip = UiKit.GlyphButton(Glyph.Skip, "Skip", "go past the step the replay is stuck on (do it by hand first if needed)", () => _session?.Skip());
         _floors = UiKit.GlyphButton(Glyph.Floors, "Floors", "show or hide the floor strip", ToggleStrip);
         _details = UiKit.GlyphButton(Glyph.Details, "Details", "show or hide the replay's status and speed", ToggleDetails);
         _quit = UiKit.GlyphButton(Glyph.Quit, "Quit", "end the replay and go back to the main menu (nothing is saved)", () => _session?.Quit());
-        foreach (var b in new[] { _back, _play, _step, _skip, _floors, _details, _quit }) transport.AddChild(b);
+        foreach (var b in new[] { _prevTurn, _back, _play, _step, _nextTurn, _skip, _floors, _details, _quit }) transport.AddChild(b);
         box.AddChild(transport);
 
         _hint = UiKit.Label(13, UiKit.Dim, wrap: false, Width - 20);
@@ -92,7 +94,8 @@ internal static class ReplayOverlay
         _divergence = UiKit.Label(14, UiKit.Warn, width: Width - 20);
         box.AddChild(_divergence);
 
-        _strip = new FloorStrip(session.Rooms, (room, point) => _session?.SeekTo(room.Floor, point), Width - 20);
+        _strip = new FloorStrip(session.Rooms, (room, point) => _session?.SeekTo(room.Floor, point), Width - 20,
+            turnsOf: room => _session?.FightOf(room), onTurn: (fight, turn) => _session?.SeekTurn(fight, turn));
         box.AddChild(_strip.Root);
         // The line for a load, a Back, a stuck step or a refused move: under the strip (0.18.9, the user's look).
         _busy = UiKit.Label(14, new Color(0.75f, 0.9f, 1f), width: Width - 20);
@@ -321,7 +324,7 @@ internal static class ReplayOverlay
     private static void LinkFocus()
     {
         if (_strip == null || _play == null) return;
-        var transport = new[] { _back!, _play, _step!, _skip!, _floors!, _details!, _quit! };
+        var transport = new[] { _prevTurn!, _back!, _play, _step!, _nextTurn!, _skip!, _floors!, _details!, _quit! };
         bool speedShown = _speedRow?.Visible == true;
         Control? stripTarget = StripShown ? _strip.ButtonFor(_strip.Marked > 0 ? _strip.Marked : 1) : speedShown ? _speed : null;
         Control? below = speedShown ? _speed : null;
@@ -432,6 +435,10 @@ internal static class ReplayOverlay
         bool stuck = s.CanSkip;
         _skip!.Visible = stuck;
         _back!.Disabled = !s.CanBack;
+        var at = s.CurrentTurn;
+        _prevTurn!.Disabled = !s.CanTurn || s.PreviousTurnTarget == null;
+        _nextTurn!.Disabled = !s.CanTurn || s.NextTurnTarget == null;
+        _strip?.MarkTurn(at is { } t ? (t.Fight, t.Turn) : null);
         _step!.Disabled = s.Busy != null || c == null || c.AtEnd;
         _play!.Disabled = s.Busy != null || c == null || c.AtEnd;
         bool playing = s.Playing;
@@ -483,11 +490,15 @@ internal static class ReplayOverlay
         string B(Button? b) => b == null ? "-" : !b.Visible ? "hidden" : b.Disabled ? "disabled" : "on";
         var parts = new List<string>
         {
-            $"back {B(_back)}", $"{_play?.AccessibilityName.ToLowerInvariant()} {B(_play)}", $"step {B(_step)}", $"skip {B(_skip)}",
+            $"prev turn {B(_prevTurn)}", $"back {B(_back)}", $"{_play?.AccessibilityName.ToLowerInvariant()} {B(_play)}", $"step {B(_step)}",
+            $"next turn {B(_nextTurn)}", $"skip {B(_skip)}",
             $"details {(DetailsShown ? "shown" : "hidden")}",
             $"panel {(PanelShown ? "shown" : "hidden")}{PanelPlace()}", $"strip {(StripShown ? "shown" : "hidden")}",
             $"speed {(_speedRow?.Visible == true ? "shown" : "hidden")}", $"charm {(_charm != null && GodotObject.IsInstanceValid(_charm) ? "on" : "none")}{(_keyHint != null && GodotObject.IsInstanceValid(_keyHint) ? (_keyHint.Visible ? " (key shown)" : " (key hidden)") : "")}",
             $"floor marked {_strip?.Marked ?? 0}",
+            _strip?.TicksFacts() ?? "no strip",
+            _session?.CurrentTurn is { } turn ? $"turn {turn.Turn} of {turn.Fight.Turns.Count}" : "no fight",
+            _session?.Controller?.PausedAt is { } paused ? $"at #{paused.Record.Index}" : _session?.Controller?.AtEnd == true ? "at the end" : "running",
             $"focus {(focus == null ? "none" : UiKit.Contains(_panel, focus) ? focus.Name : "outside:" + focus.Name)}",
         };
         if (_busy?.Visible == true) parts.Add($"line \"{_busy.Text}\"");
