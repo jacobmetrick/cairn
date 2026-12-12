@@ -94,9 +94,8 @@ on 2026-12-11 (Playback 0.10.0) and in a 0.11.0 run of this work, so it predates
 - **No Back copies during a Back's fast-forward** (they cost about 2.5 ms per fight action): the into-fight Backs
   gained within the noise, and every later Back inside that fight became a load (31 fight-copy Backs of 40 ms became
   loads of 1.8 s). Left.
-- **Turning drawing off under the screen cover** (`RenderingServer.RenderLoopEnabled`). The cover is a still image,
-  so nothing new needs drawing while it is up; in a window this would save each frame's draw. Headless has no drawing,
-  so it cannot be measured here, and a mistake would freeze a player's screen: left for a windowed test (follow-up).
+- **Turning drawing off under the screen cover** with `RenderingServer.RenderLoopEnabled`: it stops the cover's own
+  reel too, and a mistake would freeze a player's screen. Built in 0.17.0 another way (section 7).
 - **The game's per-frame node work** (pool signal disconnects, card visuals, rich-text effects, Spine): the game's own
   code; skipping any of it changes what the screen holds at the target or reaches game logic (`CombatStateChanged`
   also recalculates enchantment values). Left.
