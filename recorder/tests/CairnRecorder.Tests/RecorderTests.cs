@@ -80,15 +80,10 @@ public class RecordsTests
         Assert.Equal(31ul, r.GetUInt(4));
         Assert.Null(Records.MakeChoiceReserved(1, 6, null, null).Get(3));
         Assert.Equal(22ul, Records.MakeRewardSetBegun(1, 0).GetUInt(0));
-        var raw = Records.MakeRawInput(7, "RewardSelectedMessage", new byte[] { 1, 2 });
-        Assert.Equal(18ul, raw.GetUInt(0));
-        Assert.Equal(7ul, raw.GetUInt(2));
-        var form = raw.Get(40)!;
-        Assert.Equal(3, form.Items.Count);
-        Assert.Equal(2ul, form.Items[0].U);
-        Assert.Equal("RewardSelectedMessage", form.Items[1].Text);
-        Assert.Equal(new byte[] { 1, 2 }, form.Items[2].Bytes);
-        Assert.Equal(9, Records.RawInputMessageTypes.Count);
+        var claim = Records.MakeRewardClaim(5, 1, 7, "CARD.X", setId: 3, position: 1);
+        Assert.Equal(3ul, claim.GetUInt(10));
+        Assert.Equal(1ul, claim.GetUInt(11));
+        Assert.Null(Records.MakeRewardClaim(1, 2, 7, gold: 10).Get(10));
     }
 
     [Fact]

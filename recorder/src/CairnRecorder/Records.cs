@@ -10,7 +10,7 @@ internal static class Records
 {
     public const int Action = 1, Choice = 2, Boundary = 3, Session = 4, Aux = 5, Fault = 6, Checksum = 7, RewardClaim = 8,
         ShopBuy = 9, RestOption = 10, PlayResolved = 12, NetMessage = 13, ModState = 14, ConsoleCommand = 15,
-        ModChoice = 16, ConsoleResult = 17, RawInput = 18, Checkpoint = 20, ChoiceReserved = 21, RewardSetBegun = 22;
+        ModChoice = 16, ConsoleResult = 17, Checkpoint = 20, ChoiceReserved = 21, RewardSetBegun = 22;
 
     // Aux types (registry 3.5).
     public const string AuxEventOption = "event_option", AuxRestOption = "rest_option", AuxTreasureRelic = "treasure_relic",
@@ -119,13 +119,13 @@ internal static class Records
 
     /// <summary>RewardClaim (registry 3.7). Types: 1 card, 2 gold, 3 potion, 4 relic, 5 card removal, 6 special card, 7 upgrade.</summary>
     public static CborValue MakeRewardClaim(int setIndex, int type, ulong owner, string? model = null, bool? upgraded = null,
-        bool skipped = false, int? gold = null, IReadOnlyList<int>? deckIndices = null)
+        bool skipped = false, int? gold = null, IReadOnlyList<int>? deckIndices = null, int? setId = null, int? position = null)
     {
         var m = Start(RewardClaim).Set(2, setIndex).Set(3, type).SetIf(4, model).SetIf(5, upgraded);
         if (skipped) m.Set(6, true);
         m.SetIf(7, gold);
         if (deckIndices is { Count: > 0 }) m.Set(8, Ints(deckIndices.Select(i => (long)i)));
-        return m.Set(9, owner);
+        return m.Set(9, owner).SetIf(10, setId).SetIf(11, position);
     }
 
     /// <summary>ShopBuy (registry 3.7). Kinds: 0 character card, 1 colorless card, 2 relic, 3 potion, 4 card removal.</summary>
@@ -199,26 +199,7 @@ internal static class Records
         CborValue.NewMap().Set(1, valueType).SetIf(2, value).SetIf(3, text);
 
     public static CborValue MakeRewardSetBegun(ulong owner, int setId) => Start(RewardSetBegun).Set(1, owner).Set(2, setId);
-
-    // Raw inputs (spec 5.7): forms 0 and 1 are the Action and Choice records themselves; a RawInput holds form 2.
-    public const int RawFormNetAction = 0, RawFormPlayerChoice = 1, RawFormNetMessage = 2;
-
-    /// <summary>
-    /// The game's message types that are the local player's inputs (design 6's table, v0.114.0): the messages a
-    /// RawInput holds. Anything else the game sends (checksums, flavor, the action queue's own messages) is not an input,
-    /// and mods' message types are never on this list (E1 records teammates' ones).
-    /// </summary>
-    public static readonly IReadOnlySet<string> RawInputMessageTypes = new HashSet<string>(StringComparer.Ordinal)
-    {
-        "RewardSelectedMessage", "RewardSetSkippedMessage", "MerchantEntryPurchasedMessage", "CardRemovedMessage",
-        "OptionIndexChosenMessage", "VotedForSharedEventOptionMessage", "RestSiteSkippedMessage",
-        "TreasureChestOpenedMessage", "CrystalSphereRewardsMessage",
-    };
-
-    /// <summary>RawInput (kind 18, registry 3.11): the local player's message, key 40 = [form, type name, bytes].</summary>
-    public static CborValue MakeRawInput(ulong sender, string typeName, byte[] bytes) =>
-        Start(RawInput).Set(2, sender).Set(40, CborValue.Arr(CborValue.Int(RawFormNetMessage), CborValue.Str(typeName), CborValue.Bin(bytes)));
-
+
     public static CborValue MakeConsoleCommand(string command, IReadOnlyList<string> args, ulong? issuer, uint? gameActionId,
         bool? networked, bool? debugOnly)
     {

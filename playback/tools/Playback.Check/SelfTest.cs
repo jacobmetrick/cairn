@@ -57,7 +57,7 @@ static class SelfTest
             FightEndScript();
             FightEndLeftovers(dir);
             BlitzScript();
-            RawFeedScript();
+            CardClaimBeforeItsPick();
             Browser(dir);
         }
         finally { Directory.Delete(dir, true); }
@@ -317,77 +317,35 @@ static class SelfTest
         };
         var order = ReplayScript.Build(records).Steps.Select(s => s.Record.Index).ToList();
         Check(order.SequenceEqual(new[] { 0, 1, 7, 2, 3, 4, 5, 6, 8 }), $"script: a Blitz purchase moves before its effects past a map vote ({string.Join(",", order)})");
-
-        // Recorder 1.5.0's RawInputs (kind 18) among the effects: its own purchase message and a reward pick's
-        // (UKZK8EKNGQ67's joiner seat #319-#329). The purchase still moves to the previous purchase.
-        CborValue Raw(string type) => CborValue.NewMap().Set(0, 18).Set(2, 1)
-            .Set(40, CborValue.Arr(CborValue.UInt(2), CborValue.Str(type), CborValue.Bin(new byte[] { 1 })));
-        records = new List<CairnPlayback.Core.TapeRecord>
-        {
-            Rec(0, Bnd(1, 4, "MerchantRoom")),
-            Rec(1, Buy("BlitzMerchantCardTransformEntry")),
-            Rec(2, Raw("MerchantEntryPurchasedMessage")),
-            Rec(3, CborValue.NewMap().Set(0, 22).Set(1, 1).Set(2, 2)),
-            Rec(4, Raw("RewardSelectedMessage")),
-            Rec(5, CborValue.NewMap().Set(0, (ulong)Kind.Choice).Set(2, 7).Set(3, 1).Set(4, CborValue.Bin(new byte[] { 6 })).Set(5, 6)),
-            Rec(6, CborValue.NewMap().Set(0, (ulong)Kind.RewardClaim).Set(2, 5).Set(3, 1).Set(4, "CARD.TAUNT").Set(9, 1)),
-            Rec(7, Buy("BlitzMerchantCardRewardsEntry")),
-            Rec(8, Bnd(2, 4)),
-        };
-        order = ReplayScript.Build(records).Steps.Select(s => s.Record.Index).ToList();
-        Check(order.SequenceEqual(new[] { 0, 1, 7, 2, 3, 4, 5, 6, 8 }), $"script: a Blitz purchase moves before its effects past RawInputs ({string.Join(",", order)})");
     }
 
 
-    /// <summary>
-    /// The raw feed's script (`--cairn-feed=raw`, RawFeedPlan): RawInputs pair with the meaning-level records room by room;
-    /// paired ones are the inputs and the meaning-level records information; an event message moves up to its option's
-    /// Aux past a fight's room entry; a skip after the map move is the game's own; a room whose counts differ keeps the
-    /// meaning-level driving.
-    /// </summary>
-    static void RawFeedScript()
+    /// <summary>A card claim before its pick (Recorder 1.7.0, format spec 5.7) drives the replay; one after it is expected.</summary>
+    static void CardClaimBeforeItsPick()
     {
-        CborValue Raw(string type) => CborValue.NewMap().Set(0, 18).Set(2, 1)
-            .Set(40, CborValue.Arr(CborValue.UInt(2), CborValue.Str(type), CborValue.Bin(new byte[] { 1 })));
-        CborValue Claim(ulong type) => CborValue.NewMap().Set(0, (ulong)Kind.RewardClaim).Set(2, 0).Set(3, type).Set(9, 1);
-        CborValue Aux(string type, string data) => CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, type).Set(3, 1).Set(4, data).Set(5, 0);
+        CborValue Claim(ulong owner, bool slot) =>
+            slot ? CborValue.NewMap().Set(0, (ulong)Kind.RewardClaim).Set(2, 5).Set(3, 1).Set(4, "CARD.X").Set(9, owner).Set(10, 3).Set(11, 1)
+                 : CborValue.NewMap().Set(0, (ulong)Kind.RewardClaim).Set(2, 5).Set(3, 1).Set(4, "CARD.X").Set(9, owner);
+        CborValue Pick(ulong owner) => CborValue.NewMap().Set(0, (ulong)Kind.Choice).Set(2, 7).Set(3, owner).Set(4, CborValue.Bin(new byte[] { 6 })).Set(5, 6);
         var records = new List<CairnPlayback.Core.TapeRecord>
         {
-            Rec(0, Bnd(1, 1, "EventRoom")),
-            Rec(1, Aux("event_option", "EVENT.X")),
-            Rec(2, Bnd(1, 1, "CombatRoom")),
-            Rec(3, Raw("OptionIndexChosenMessage")),
-            Rec(4, Claim(2)),
-            Rec(5, Raw("RewardSelectedMessage")),
-            Rec(6, Act("NetVoteForMapCoordAction", 7)),
-            Rec(7, Raw("RewardSetSkippedMessage")),
-            Rec(8, Bnd(1, 2, "RestSiteRoom")),
-            Rec(9, Aux("rest_option", "SMITH")),
-            Rec(10, Raw("OptionIndexChosenMessage")),
-            Rec(11, CborValue.NewMap().Set(0, (ulong)Kind.RestOption).Set(2, "SMITH").Set(5, 1)),
-            Rec(12, Bnd(1, 3, "MerchantRoom")),
-            Rec(13, CborValue.NewMap().Set(0, (ulong)Kind.ShopBuy).Set(2, 1).Set(3, 0).Set(8, 1)),
-            Rec(14, Bnd(1, 4, "TreasureRoom")),
-            Rec(15, Raw("TreasureChestOpenedMessage")),
-            Rec(16, Raw("RewardSetSkippedMessage")),
-            Rec(17, Bnd(2, 4)),
+            Rec(0, Bnd(1, 1, "CombatRoom")),
+            Rec(1, Claim(1, true)),   // Recorder 1.7.0: the claim, then its pick
+            Rec(2, Pick(1)),
+            Rec(3, Pick(1)),          // before 1.7.0: the pick, then its claim
+            Rec(4, Claim(1, false)),
+            Rec(5, Claim(1, true)),   // a claim with its slot not followed by a pick stays expected
+            Rec(6, Bnd(2, 1)),
         };
-        var script = ReplayScript.Build(records, rawFeed: true);
+        var script = ReplayScript.Build(records);
         StepRole RoleOf(int i) => script.Steps.First(s => s.Record.Index == i).Role;
-        var order = script.Steps.Select(s => s.Record.Index).ToList();
-        Check(order.SequenceEqual(new[] { 0, 1, 3, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 }), $"raw feed: an event's message moves up to its option ({string.Join(",", order)})");
-        Check(RoleOf(1) == StepRole.Info && RoleOf(3) == StepRole.Input, "raw feed: the event message drives, its Aux is information");
-        Check(RoleOf(4) == StepRole.Info && RoleOf(5) == StepRole.Input, "raw feed: a reward's message drives, its claim is information");
-        Check(RoleOf(7) == StepRole.Info, "raw feed: a skip after the map move is the game's own");
-        Check(RoleOf(16) == StepRole.Info, "raw feed: a skip right before the room's exit (a console fight) is the game's own");
-        Check(RoleOf(9) == StepRole.Info && RoleOf(10) == StepRole.Input, "raw feed: a rest site's message drives, its Aux is information");
-        Check(RoleOf(13) == StepRole.Input, "raw feed: a purchase with no message keeps the ShopBuy driving");
-        Check(RoleOf(15) == StepRole.Input, "raw feed: the chest opened is an input");
-        Check(script.RawFeed is { Fed: 4, Fallbacks: 1 }, $"raw feed: 4 fed, 1 room part by the meaning-level records ({script.RawFeed?.Fed}, {script.RawFeed?.Fallbacks})");
-        var plain = ReplayScript.Build(records);
-        Check(plain.RawFeed == null && plain.Steps.First(s => s.Record.Index == 5).Role == StepRole.Info
-              && plain.Steps.First(s => s.Record.Index == 4).Role == StepRole.Input, "without the raw feed RawInputs are information");
+        Check(RoleOf(1) == StepRole.Input && RoleOf(2) == StepRole.Choice, "card claim before its pick: the claim opens the reward, the pick answers");
+        Check(RoleOf(4) == StepRole.Expected && RoleOf(5) == StepRole.Expected, "card claim after its pick, or with no pick after it: expected");
+        Check(script.PickClaims.Count == 1 && script.PickClaims[2] == 1 && script.StartingAfter(0).PickClaims.Count == 1, "the pick's claim is known, after a seek too");
+        var claim = (RewardClaimRecord)records[1];
+        Check(claim.SetId == 3 && claim.Position == 1 && ((RewardClaimRecord)records[4]).SetId == null, "RewardClaim keys 10 and 11");
     }
+
     /// <summary>A co-op seat's script (recording seat 1000, teammate 1): the teammate's inputs, the seat's own roles.</summary>
     static void CoopScript()
     {

@@ -275,34 +275,23 @@ CombatStart boundary, as that fight is set up, before its first record; otherwis
 After a resume, the recorder writes a point-0 Checkpoint of the loaded save and the game's echo of the room entry, as
 usual for a room entry.
 
-### 5.7 Inputs in two layers (RawInput, key 40)
+### 5.7 Inputs and reward claims
 
-Beside the meaning-level input records (Action, Choice, RewardClaim, ShopBuy, RestOption, Aux), a tape holds the game's
-own serialized form of each input, the bytes written with the game's `PacketWriter` (design 6), in one of three forms:
+Inputs are the meaning-level records: Action, Choice, RewardClaim, ShopBuy, RestOption, the input Auxes (an
+`event_option`, a Blitz `shop_purchase`), ConsoleCommand and ModChoice. An Action and a Choice also hold the game's own
+serialized form of the input, written with the game's `PacketWriter` (Action key 5 the type name and key 4 the bytes,
+Choice key 4), which a replayer on the build named in the header (keys 2, 101, 103, 122) may decode with the game's
+own `Deserialize`. A tape holds no other raw form: the RawInput record (kind 18, key 40) and capability 6, the local
+player's out-of-combat messages, were taken out again on 2026-12-12 (design 6) and their numbers are free (registry).
 
-| Form | What | Where it is on the tape |
-|---|---|---|
-| 0 | net action (`INetAction`) | the Action record itself: key 5 the type name, key 4 the bytes |
-| 1 | player choice (`NetPlayerChoiceResult`) | the Choice record itself: key 4 the bytes |
-| 2 | net message (`INetMessage`) the local player sends | a **RawInput** record (kind 18): key 2 the sender's net ID, key 40 = `[2, type name, bytes]` |
-
-Every net action (all of combat, potions, map moves, the next act, the treasure relic pick, networked console
-commands) and every player choice is already its own record with its bytes, so forms 0 and 1 are not written again.
-Form 2 covers the inputs the game sends as messages, even in single player, where the send goes nowhere: a reward
-taken, a reward set skipped, a shop purchase, a shop card removal, an event option or a shared-event vote, a rest-site
-option, a rest site left with options remaining, a treasure chest opened, Crystal Sphere rewards (design 6's table).
-A RawInput is written when the message is sent, in order with every other record. It is not attached to the
-meaning-level record of the same input, which may come just before it (an `event_option` Aux), after it (a RewardClaim,
-ShopBuy or RestOption; a card reward's RewardClaim only after its Choice) or not at all (a rest site left, a chest
-opened, a reward set skipped). Teammates' messages are NetMessage records (kind 13), not RawInputs, and a mod's own
-message types are never RawInputs (E1).
-
-A reader skips a RawInput whose form it does not know. The raw layer is tied to the game build named in the header
-(keys 2, 101, 103, 122): a replayer on another build uses the meaning layer; one on the same build may decode the bytes
-with the game's own `Deserialize` of the type named and pass the input to the game's local method (design 6).
-
-Inputs with no raw form: a mod's screen pick (ModChoice), a Crystal Sphere cell click (a local minigame step; its
-outcome is the CrystalSphereRewardsMessage), and console commands the game runs without an action.
+A RewardClaim names the reward as the game's reward set held it when it was selected: key 10 the set's ID (the one a
+RewardSetBegun, kind 22, gave it) and key 11 the reward's position among the set's rewards, so a replayer can select
+exactly that reward. Both are absent when the writer never saw the selection (a reward skipped without being opened;
+tapes before Cairn Recorder 1.7.0). A card reward completed by the local player's pick has its RewardClaim right
+**before** that pick's Choice, so a replayer meets the reward it is to open before the pick; a teammate's card claim,
+and every card claim before Recorder 1.7.0, comes after its Choice. A card reward screen closed without a pick has no
+claim then (a skipped claim, key 6, follows when the room is left). Removal and upgrade rewards keep their claim after
+the Choice that holds the deck indices.
 
 ### 5.8 Full dumps
 

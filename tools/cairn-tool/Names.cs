@@ -8,7 +8,7 @@ public static class Names
     {
         [1] = "Action", [2] = "Choice", [3] = "Boundary", [4] = "Session", [5] = "Aux", [6] = "Fault", [7] = "Checksum",
         [8] = "RewardClaim", [9] = "ShopBuy", [10] = "RestOption", [12] = "PlayResolved", [13] = "NetMessage",
-        [14] = "ModState", [15] = "ConsoleCommand", [16] = "ModChoice", [17] = "ConsoleResult", [18] = "RawInput", [20] = "Checkpoint",
+        [14] = "ModState", [15] = "ConsoleCommand", [16] = "ModChoice", [17] = "ConsoleResult", [20] = "Checkpoint",
         [21] = "ChoiceReserved", [22] = "RewardSetBegun",
     };
 
@@ -40,7 +40,7 @@ public static class Names
         [6] = Keys((2, "message")),
         [7] = Keys((2, "id"), (3, "value"), (4, "context"), (5, "fullState")),
         [8] = Keys((2, "setIndex"), (3, "type"), (4, "model"), (5, "upgraded"), (6, "skipped"), (7, "gold"),
-            (8, "deckIndices"), (9, "owner")),
+            (8, "deckIndices"), (9, "owner"), (10, "setId"), (11, "position")),
         [9] = Keys((2, "entry"), (3, "slot"), (4, "model"), (5, "price"), (6, "upgraded"), (7, "deckIndices"), (8, "buyer")),
         [10] = Keys((2, "option"), (3, "deckIndices"), (4, "success"), (5, "player")),
         [12] = Keys((2, "cardIndex"), (3, "model")),
@@ -53,7 +53,6 @@ public static class Names
             (7, "modState"), (8, "saveSchema")),
         [21] = Keys((1, "owner"), (2, "choiceId"), (3, "actionId"), (4, "resumeActionId")),
         [22] = Keys((1, "owner"), (2, "setId")),
-        [18] = Keys((2, "sender"), (40, "raw")),
     };
 
     static readonly Dictionary<ulong, string> AnyRecordKeys = Keys((22, "thinkMs"), (23, "sinceMs"), (24, "clockStart"),

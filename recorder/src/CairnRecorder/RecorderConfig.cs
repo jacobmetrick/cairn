@@ -76,14 +76,14 @@ internal sealed class RecorderConfig
     [JsonPropertyName("config_scan")] public bool ConfigScan { get; set; } = true;
 
     /// <summary>
-    /// Read back every raw form as it is written (an Action's net action, a Choice's result, a RawInput's message) with the
-    /// game's <c>PacketReader</c> and check it writes the same bytes again; a failing type gets one Fault record. Off by
+    /// Read back the game's bytes as they are written (an Action's net action, a Choice's result) with the game's
+    /// <c>PacketReader</c> and check they write the same bytes again; a failing type gets one Fault record. Off by
     /// default for players; unset, it follows <c>record_unsaved_runs</c>, so the dual-run test envs (which turn that on to
-    /// re-record replays) check every raw form they write.
+    /// re-record replays) check every one they write. Named <c>check_raw_inputs</c> before 1.7.0.
     /// </summary>
-    [JsonPropertyName("check_raw_inputs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? CheckRawInputsSetting { get; set; }
+    [JsonPropertyName("check_round_trip"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? CheckRoundTripSetting { get; set; }
 
-    [JsonIgnore] public bool CheckRawInputs => CheckRawInputsSetting ?? RecordUnsavedRuns;
+    [JsonIgnore] public bool CheckRoundTrip => CheckRoundTripSetting ?? RecordUnsavedRuns;
 
     public static void Load()
     {

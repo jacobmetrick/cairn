@@ -92,13 +92,8 @@ foreach (var dir in args)
     long[] Numbers(params string[] a) =>
         Json(new[] { "dump", tape, "--json" }.Concat(a).ToArray())["records"]!.AsArray().Select(r => (long)r!["n"]!).ToArray();
     Ok(Numbers("--from", "3", "--to", "5").SequenceEqual(new long[] { 3, 4, 5 }), "dump --from --to");
-    Ok(Numbers("--kind", "checkpoint").SequenceEqual(new long[] { 1, 2, 10, 13 }), "dump --kind by name");
-    Ok(Numbers("--kind", "20,reward-claim", "--from", "11").SequenceEqual(new long[] { 12, 13 }), "dump --kind by number and name");
-    Ok(Numbers("--kind", "raw-input").SequenceEqual(new long[] { 11, 15 }), "dump --kind raw-input");
-    var raw = Tool("raw", tape);
-    Ok(raw.code == Exit.Ok && raw.text.Contains("2 raw inputs") && raw.text.Contains("reward    1 raw, 1 meaning-level")
-        && raw.text.Contains("rest      1 raw, 1 meaning-level"), "raw pairs the vector's RawInputs");
-    Ok(Tool("raw", Path.Combine(args[0], "coop-console.cairn")).code == Exit.Ok, "raw on a tape without RawInputs");
+    Ok(Numbers("--kind", "checkpoint").SequenceEqual(new long[] { 1, 2, 10, 12 }), "dump --kind by name");
+    Ok(Numbers("--kind", "20,reward-claim", "--from", "11").SequenceEqual(new long[] { 11, 12 }), "dump --kind by number and name");
 
     var cp = Json("dump", tape, "--json", "--from", "1", "--to", "1")["records"]![0]!["fields"]!;
     Ok((string?)cp["point"] == "start/resume" && (int?)cp["save"]?["$bytes"] == 11 && cp["save"]!["hex"] == null, "named fields, bytes as a length");

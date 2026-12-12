@@ -148,7 +148,7 @@ internal static class StepBack
     private static ReplayScript Full(ReplayController rc)
     {
         if (_full is { } f && f.Path == rc.TapePath) return f.Script;
-        var s = ReplayScript.Build(rc.Script.Records, rc.Script.IsCoop ? rc.Script.PlayerIds : null, rc.Script.IsCoop ? rc.Script.RecordingPlayerId : null, rc.Script.RawFeed != null);
+        var s = ReplayScript.Build(rc.Script.Records, rc.Script.IsCoop ? rc.Script.PlayerIds : null, rc.Script.IsCoop ? rc.Script.RecordingPlayerId : null);
         _full = (rc.TapePath, s);
         return s;
     }
@@ -161,6 +161,9 @@ internal static class StepBack
         {
             if (steps[k].Record.Index >= here || !steps[k].IsDecision) continue;
             int t = steps[k].Record.Index;
+            // A card pick whose claim comes before it (Recorder 1.7.0 on): the claim opened the reward, and the two are one
+            // decision, made at the claim.
+            if (Full(rc).PickClaims.TryGetValue(t, out int opener) && opener < here) return opener;
             // An input the replay starts early for the choice or claim before it (a Smith and its card): the two are one
             // decision, made at the choice or claim (0VSKKWZQY9D2 #1327 in the old world).
             if (EarlyChoice.TryGetValue((rc.TapePath, t), out int choice) && choice < here) return choice;

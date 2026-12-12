@@ -232,7 +232,7 @@ internal static class CheckRun
         var records = tape.Tape.Records.Where(x => !x.Superseded).Select(Core.TapeRecord.From).ToList();
         // Co-op: the players in slot order are the checkpoint save's; the replay plays as the tape's own seat.
         var players = tape.Multiplayer ? SaveFacts.FromSaveJson(cp.SaveJson).Players.Select(p => p.NetId).ToList() : null;
-        var script = ReplayScript.Build(records, players, tape.Multiplayer ? tape.LocalNetId : null, RawFeed.Requested);
+        var script = ReplayScript.Build(records, players, tape.Multiplayer ? tape.LocalNetId : null);
         return new ReplayController(copy, tape, script.StartingAfter((int)cp.Record))
         {
             LeftoversFromCheckpoint = cp.Leftovers.Count > 0,

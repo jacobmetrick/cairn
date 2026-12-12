@@ -199,7 +199,6 @@ internal sealed partial class RecordingSession
         if (resume == null)
         {
             var caps = new List<int>(BaseCapabilities) { 4 };
-            if (RawInputPatch.Active) caps.Add(6);
             if (RecorderConfig.Current.DumpCombatStates) caps.Add(8);
             if (GameFacts.IsMultiplayer(state)) caps.Add(12);
             caps.Sort();
@@ -362,7 +361,7 @@ internal sealed partial class RecordingSession
         {
             case Records.Action: case Records.Choice: case Records.Session: case Records.RewardClaim: case Records.ShopBuy:
             case Records.RestOption: case Records.NetMessage: case Records.ConsoleCommand: case Records.ModChoice:
-            case Records.RawInput: case Records.Checkpoint:
+            case Records.Checkpoint:
                 return true;
             case Records.Boundary:
                 return record.GetUInt(2) is not ((ulong)BoundaryType.CombatEnd or (ulong)BoundaryType.TurnStart);

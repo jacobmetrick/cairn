@@ -122,9 +122,7 @@ public sealed class ReplayScript
 
     /// <param name="playerIds">Co-op: the run's players in slot order (the checkpoint save's players).</param>
     /// <param name="recording">Co-op: the player whose machine recorded the tape (header key 142).</param>
-    /// <param name="rawFeed">Feed the local player's out-of-combat inputs from their raw forms (RawInput, kind 18) where they pair with the
-    /// meaning-level records (<see cref="RawFeedPlan"/>; design 6, `--cairn-feed=raw`).</param>
-    public static ReplayScript Build(IReadOnlyList<TapeRecord> records, IReadOnlyList<ulong>? playerIds = null, ulong? recording = null, bool rawFeed = false)
+    public static ReplayScript Build(IReadOnlyList<TapeRecord> records, IReadOnlyList<ulong>? playerIds = null, ulong? recording = null)
     {
         bool coop = playerIds is { Count: > 1 } && recording != null;
         if (coop && !playerIds!.Contains(recording!.Value))
@@ -136,9 +134,8 @@ public sealed class ReplayScript
             for (int i = 0; i < roles.Length; i++) roles[i] = ClassifyCoop(records[i], roles[i], me);
         MarkResumeEchoes(records, roles);
         MarkLordsParasolPurchases(records, roles, local);
-        var plan = rawFeed ? RawFeedPlan.Apply(records, roles, local) : null;
+        var pickClaims = MarkCardClaimsBeforeTheirPicks(records, roles, local);
         var order = MovePurchasesBeforeTheirEffects(records, roles, local);
-        if (plan != null) RawFeedPlan.MoveEventMessages(order, plan.Moves);
         var steps = new List<ReplayStep>(records.Count);
         int decision = 0;
         foreach (int i in order)
@@ -146,11 +143,15 @@ public sealed class ReplayScript
             int number = roles[i] is StepRole.Input or StepRole.Choice ? ++decision : decision;
             steps.Add(new ReplayStep(number, records[i], roles[i]));
         }
-        return new ReplayScript(records, steps, coop ? playerIds : null, local) { RawFeed = plan };
+        return new ReplayScript(records, steps, coop ? playerIds : null, local) { PickClaims = pickClaims };
     }
 
-    /// <summary>The raw feed's plan when the script feeds from raw inputs (<see cref="RawFeedPlan"/>), else null.</summary>
-    public RawFeedPlan.Result? RawFeed { get; private init; }
+    /// <summary>
+    /// The local player's card reward picks whose claim comes right before them (Cairn Recorder 1.7.0 on, format spec
+    /// 5.7): the Choice's record number to its claim's. The claim is the input that opens the reward (by its set ID and
+    /// position) and the pick answers it; the two are one decision for Back (<c>StepBack.PreviousDecision</c>).
+    /// </summary>
+    public IReadOnlyDictionary<int, int> PickClaims { get; private init; } = new Dictionary<int, int>();
 
     /// <summary>
     /// This script for a replay that starts from the checkpoint at tape record <paramref name="record"/> (a seek): every
@@ -181,7 +182,7 @@ public sealed class ReplayScript
         }
         return new ReplayScript(Records, steps, PlayerIds, RecordingPlayerId)
         {
-            RawFeed = RawFeed,
+            PickClaims = PickClaims,
             DecisionCount = DecisionCount,
             StartRecord = record,
             DecisionsBefore = Steps.Count(s => s.IsDecision && s.Record.Index <= record),
@@ -291,11 +292,30 @@ public sealed class ReplayScript
         // On a joiner's tape the host's reward picks and the purchase itself are the host's messages (UKZK8EKNGQ67).
         NetMessageRecord { TypeName: "RewardSelectedMessage" or "RewardSetSkippedMessage" or "MerchantEntryPurchasedMessage" } => true,
         AuxRecord { AuxType: AuxRecord.CardSelect or AuxRecord.RewardObtained or AuxRecord.RewardSkipped or AuxRecord.HookAction } => true,
-        // The new Recorder's records written with a reward set or a settled choice, and its raw inputs (format spec 5.7, kind
-        // 18: a reward pick inside a Blitz purchase sends its message among the purchase's effects).
-        { KindValue: (int)RecordKind.RewardSetBegun or (int)RecordKind.ChoiceReserved or (int)RecordKind.RawInput } => true,
+        // The new Recorder's records written with a reward set or a settled choice.
+        { KindValue: (int)RecordKind.RewardSetBegun or (int)RecordKind.ChoiceReserved } => true,
         _ => false,
     };
+
+    /// <summary>
+    /// A card claim that comes right before the Choice of the same player (Cairn Recorder 1.7.0 on: the local player's
+    /// card reward completed by that pick, format spec 5.7) is an input: the replay opens that reward and the Choice
+    /// picks. Earlier tapes, and teammates' claims, write the claim after its pick, where it stays expected.
+    /// </summary>
+    internal static Dictionary<int, int> MarkCardClaimsBeforeTheirPicks(IReadOnlyList<TapeRecord> records, StepRole[] roles, ulong? local)
+    {
+        var pickClaims = new Dictionary<int, int>();
+        for (int i = 0; i + 1 < records.Count; i++)
+        {
+            if (records[i] is not RewardClaimRecord { Type: RewardType.Card, Skipped: false, SetId: not null } claim
+                || records[i + 1] is not ChoiceRecord pick || roles[i] != StepRole.Expected || roles[i + 1] != StepRole.Choice) continue;
+            if (claim.Owner is { } owner && owner != pick.Owner) continue;
+            if (local is { } me && pick.Owner != me) continue;
+            roles[i] = StepRole.Input;
+            pickClaims[pick.Index] = claim.Index;
+        }
+        return pickClaims;
+    }
 
     /// <summary>
     /// After a Session record of a reload (a continue, rollback or gap, format spec 5.6), the boundaries the game emits
@@ -312,7 +332,7 @@ public sealed class ReplayScript
             for (int i = s + 1; i < records.Count; i++)
             {
                 if (records[i] is ChecksumRecord || records[i].KindValue is (int)RecordKind.Checkpoint
-                    or (int)RecordKind.ChoiceReserved or (int)RecordKind.RewardSetBegun or (int)RecordKind.RawInput) continue;
+                    or (int)RecordKind.ChoiceReserved or (int)RecordKind.RewardSetBegun) continue;
                 if (records[i] is BoundaryRecord { Type: BoundaryType.RunStart or BoundaryType.CombatStart or BoundaryType.RoomEnter or BoundaryType.ActEnter })
                     roles[i] = StepRole.ResumeEcho;
                 else break;

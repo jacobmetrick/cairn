@@ -91,7 +91,7 @@ namespace Cairn.Tape
     {
         public const int Action = 1, Choice = 2, Boundary = 3, Session = 4, Aux = 5, Fault = 6, Checksum = 7,
             RewardClaim = 8, ShopBuy = 9, RestOption = 10, PlayResolved = 12, NetMessage = 13, ModState = 14,
-            ConsoleCommand = 15, ModChoice = 16, ConsoleResult = 17, RawInput = 18, Checkpoint = 20, ChoiceReserved = 21,
+            ConsoleCommand = 15, ModChoice = 16, ConsoleResult = 17, Checkpoint = 20, ChoiceReserved = 21,
             RewardSetBegun = 22;
     }
 

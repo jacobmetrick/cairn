@@ -92,7 +92,7 @@ can be a platform account ID, so tools must not print it). Text model IDs are `C
 | 15 | ConsoleCommand | E14 |
 | 16 | ModChoice | E13 E |
 | 17 | ConsoleResult | E14 B |
-| 18 | RawInput | design 6, spec 5.7 |
+| 18 | free (RawInput until 2026-12-12: section 7) | |
 | 19 | free | |
 | 20 | Checkpoint | design 5.2 |
 | 21 | ChoiceReserved | design 5.2 |
@@ -182,6 +182,8 @@ name; aux types `event_option`, `rest_option`, `treasure_relic`, `card_select`, 
 | 8 | 7 | uint | *opt* Gold. | core 6.9 |
 | 8 | 8 | array of uint | *opt* Deck indices. | core 6.9 |
 | 8 | 9 | uint | Owner net ID. | E2 |
+| 8 | 10 | uint | *opt* Reward set ID when the reward was selected (the ID kind 22 gave the set). | spec 5.7 |
+| 8 | 11 | uint | *opt* The reward's position among the set's rewards when it was selected. | spec 5.7 |
 | 9 | 2 | uint | Entry kind: 0 character card, 1 colorless card, 2 relic, 3 potion, 4 card removal. | core 6.10 |
 | 9 | 3 | int | Slot. | core 6.10 |
 | 9 | 4 | text | *opt* Model ID. | core 6.10 |
@@ -237,17 +239,6 @@ yet) is left out, and key 6 with them when no player has one.
 A ChoiceReserved records a choice the game reserved and settled by itself (`CardSelectCmd.FromHand` with no more cards
 than must be picked), written at the next record.
 
-### 3.11 RawInput (18)
-
-| Key | Type | Content | Cap | Source |
-|---|---|---|---|---|
-| 2 | uint | Sender net ID (the local player). | 6 | spec 5.7 |
-| 40 | `[form, type name, bytes]` | The game's serialized form: form 2, the `INetMessage`'s class name, its `Serialize` through `PacketWriter`. | 6 | design 6 |
-
-Forms 0 and 1 are the Action (keys 5 and 4) and the Choice (key 4) themselves and are not written as RawInputs (spec
-5.7). Key 40 is defined on RawInput only; until 2026-12-11 the registry listed it as a key on any record, which no
-writer ever wrote.
-
 ## 4. Index keys
 
 1 record count, 2 segments, 3 checkpoints, 4 rooms, 5 SHA-256, 6 repacked, 7 claims (core 4.3), 9 integrity (core 4.4:
@@ -262,7 +253,6 @@ integrity are not used), 132 console summary (E14). Spec section 4 has the layou
 | Chunk kinds | 1 header, 2 body, 3 tail, 4 index |
 | Body cflags | bit 0 segment start |
 | Header cflags | bit 0 payload Brotli-compressed |
-| Raw input forms (RawInput key 40) | 0 net action (on the Action itself), 1 player choice (on the Choice itself), 2 net message (the only form a RawInput holds) |
 | Session key 42 | 0 continue, 1 rollback, 2 gap, 3 in place |
 | Checkpoint key 1 | 0 start or resume, 1 map move / room entry, 2 fight end, 3 ancient event end |
 | Checkpoint key 3 | 0 game JSON, UTF-8 |
@@ -276,10 +266,22 @@ integrity are not used), 132 console summary (E14). Spec section 4 has the layou
 | 3 | Choice IDs and settled choices (Choice 2, kind 21). |
 | 4 | Reward set IDs (kind 22) and counters (Checkpoint 5). |
 | 5 | Checkpoints (kind 20, Boundary 41, Session 42–43). |
-| 6 | Raw inputs: RawInput records (kind 18) for the local player's messages (spec 5.7). |
+| 6 | free (raw inputs until 2026-12-12: section 7) |
 | 7 | Checksums (kind 7). |
 | 8 | Full-state dumps (Checksum 5). |
 | 9 | Decision timing (keys 22–28). |
 | 10 | Attention and offers (keys 33, 34). |
 | 11 | Mod state (kind 14, Boundary 30, Checkpoint 7). |
 | 12 | Co-op seat logs (NetMessage 13 for teammates, every player's state). |
+
+## 7. Freed numbers
+
+Numbers a writer once used and gave up. A freed number may be taken again for something new, here, in the same change
+as the spec; until then a reader treats it as unknown (spec 6.3).
+
+| Number | Was | Written by | Freed | Why it is safe to reuse |
+|---|---|---|---|---|
+| Record kind 18 | RawInput: the local player's out-of-combat input messages as the game serialized them, key 2 sender, key 40 `[form, type name, bytes]` | Cairn Recorder 1.5.0 and 1.6.0 | 2026-12-12 | The raw layer was compared with the meaning-level driving and taken out (design 6, `docs/RAW-FEED.md`). Every kept new-world tape that had RawInputs was re-recorded with Recorder 1.7.0 the same day (route-A, `tapes\rra16`, and the 17 raw-feed seat tapes); none is kept. |
+| Record key 40 | RawInput's raw form (defined on RawInput only; until 2026-12-11 listed as a key on any record, which no writer wrote) | as kind 18 | 2026-12-12 | as kind 18 |
+| Capability 6 | Raw inputs promised (RawInput records for the local player's messages) | as kind 18 | 2026-12-12 | as kind 18 |
+| Raw input forms 0, 1, 2 | RawInput key 40's form: 0 net action, 1 player choice (the Action and Choice records themselves), 2 net message | as kind 18 | 2026-12-12 | as kind 18; an Action's and a Choice's bytes stay (registry 3.1, 3.2) |

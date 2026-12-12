@@ -39,8 +39,6 @@ internal sealed partial class ReplayController
     private Dictionary<int, DecodedAction> _actions = new();
     private Dictionary<int, DecodedChoice> _choices = new();
     private Dictionary<int, DecodedMessage> _messages = new();
-    /// <summary>The raw feed's inputs (<see cref="RawFeed"/>): each RawInput the script feeds, decoded.</summary>
-    private readonly Dictionary<int, (MegaCrit.Sts2.Core.Multiplayer.Serialization.INetMessage? Message, string? Error)> _rawInputs = new();
     /// <summary>Co-op: per teammate, the next choice ID not yet answered (see <see cref="TeammateChoiceAsync"/>).</summary>
     private readonly Dictionary<ulong, uint> _teammateChoices = new();
     /// <summary>Co-op: per player, how many of their actions the game resumed after a choice.</summary>
@@ -148,17 +146,6 @@ internal sealed partial class ReplayController
             Log.Line($"Co-op: replaying as {PlayerLabel(Script.RecordingPlayerId!.Value)} of {Script.PlayerIds.Count}, the host of a lobby whose "
                 + $"other players are the tape; decoded {messages.Count - badMessages}/{messages.Count} teammate messages.");
             foreach (var m in messages.Where(m => !m.Ok).Take(20)) Log.Line($"  #{m.Record.Index} {m.Record.TypeName}: {m.Error}");
-        }
-        if (Script.RawFeed is { } plan)
-        {
-            using (new TapeIdScope(netIds))
-                foreach (var s in Script.Steps)
-                    if (s.Role == StepRole.Input && s.Record is RawInputRecord raw) _rawInputs[raw.Index] = RawFeed.Decode(raw);
-            int bad = _rawInputs.Values.Count(d => d.Message == null);
-            Log.Line($"Raw feed: {plan.Fed} input(s) fed from raw inputs (kind 18), {_rawInputs.Count - bad}/{_rawInputs.Count} after the start decoded; "
-                + $"{plan.Fallbacks} room part(s) driven by the meaning-level records.");
-            foreach (var note in plan.Notes.Take(40)) Log.Line("  " + note);
-            foreach (var (index, d) in _rawInputs.Where(d => d.Value.Message == null).Take(20)) Log.Line($"  #{index}: {d.Error}");
         }
         PrepareModState();
         TurnStartConsole.Reset();
@@ -530,14 +517,6 @@ internal sealed partial class ReplayController
             case StepRole.Input when step.Record is ModChoiceRecord modChoice:
                 // Kind 16: the screen this answers is waiting, so NoScreenWaitingAsync must not run first.
                 return await ModChoiceReplay.AnswerAsync(this, step, modChoice);
-            case StepRole.Input when step.Record is RawInputRecord raw:
-                if (!_rawInputs.TryGetValue(raw.Index, out var fed) || fed.Message == null)
-                {
-                    Diverge(step, raw.TypeName, $"raw input does not decode in this build: {fed.Error ?? "not decoded"}");
-                    return false;
-                }
-                if (!await NoScreenWaitingAsync(step)) return false;
-                return await RawFeed.FeedAsync(this, step, raw, fed.Message);
             case StepRole.Input:
                 if (_preExecuted.Contains(step.Record.Index)) return true;
                 if (!await NoScreenWaitingAsync(step)) return false;
@@ -1046,6 +1025,7 @@ internal sealed partial class ReplayController
         if (offers.Count < 2) return false;
         var events = new List<CardRewardEvent>();
         var claims = new List<int>();
+        CardRewardEvent? beforePick = null;
         int end = Script.Steps.Count;
         for (int i = Cursor; i < Script.Steps.Count; i++)
         {
@@ -1055,6 +1035,15 @@ internal sealed partial class ReplayController
             {
                 if (!_choices.TryGetValue(s.Record.Index, out var d) || d.Result is not { } r || r.type != PlayerChoiceType.Index) { end = i; break; }
                 events.Add(CardRewardEvent.Choice(r.indexes is { Count: > 0 } ix ? ix[0] : null));
+                // A claim written before its pick (Recorder 1.7.0 on) counts, for the plan, where it completes: after it.
+                if (beforePick != null) events.Add(beforePick);
+                beforePick = null;
+                continue;
+            }
+            // That claim is an input of its own, which opens its reward when the replay gets to it.
+            if (s.Record is RewardClaimRecord { Type: RewardType.Card } opener && s.Role == StepRole.Input)
+            {
+                beforePick = CardRewardEvent.Claim(opener.Model);
                 continue;
             }
             if (s.Record is RewardClaimRecord claim)

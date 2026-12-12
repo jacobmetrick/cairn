@@ -236,28 +236,61 @@ internal static class UiDriver
     /// <summary>True in a shop, the Fake Merchant event's included.</summary>
     public static bool IsInShop => TryInventory() != null;
 
-    public static Task<bool> ClaimRewardAsync(ReplayController c, ReplayStep step, RewardClaimRecord claim) =>
-        ClaimRewardAsync(c, step, claim.Type, claim.Model);
+    /// <summary>
+    /// Claims the reward on the rewards screen: the one the claim names by set ID and position (keys 10 and 11, Cairn
+    /// Recorder 1.7.0 on) when the screen shows that set, else by type and model. A card claim before its pick (an input,
+    /// <see cref="ReplayScript.PickClaims"/>) opens the card reward and waits for its screen to ask; the pick answers it.
+    /// </summary>
+    public static async Task<bool> ClaimRewardAsync(ReplayController c, ReplayStep step, RewardClaimRecord claim)
+    {
+        if (!await ClaimRewardAsync(c, step, claim.Type, claim.Model, claim)) return false;
+        if (claim.Type != RewardType.Card) return true;
+        if (await c.WaitUntilAsync(() => FindPendingCardReward() != null, 5)) return true;
+        c.Diverge(step, "rewards", $"the card reward {claim.Model} opened no card screen");
+        return false;
+    }
 
-    /// <summary>Clicks the reward of this type (and model, when given) on the rewards screen.</summary>
-    public static async Task<bool> ClaimRewardAsync(ReplayController c, ReplayStep step, RewardType type, string? model)
+    private static readonly FieldInfo? ScreenRewardsSet =
+        typeof(NRewardsScreen).GetField("_rewardsSet", BindingFlags.Instance | BindingFlags.NonPublic);
+
+    /// <summary>The reward the claim names by set ID and position, when the rewards screen shows that set; else null.</summary>
+    private static Reward? RewardAtSlot(NRewardsScreen screen, RewardClaimRecord? claim)
+    {
+        if (claim?.SetId is not { } id || claim.Position is not { } position) return null;
+        if (ScreenRewardsSet?.GetValue(screen) is not RewardsSet set || set.Id != id) return null;
+        var rewards = set.Rewards.ToList();
+        return position >= 0 && position < rewards.Count ? rewards[position] : null;
+    }
+
+    /// <summary>
+    /// Clicks the reward of this type (and model, when given) on the rewards screen; the one at the claim's slot first
+    /// (<see cref="RewardAtSlot"/>).
+    /// </summary>
+    public static async Task<bool> ClaimRewardAsync(ReplayController c, ReplayStep step, RewardType type, string? model, RewardClaimRecord? claim = null)
     {
         c.SetWaiting($"Waiting for the {type} reward");
         NRewardButton? target = null;
+        bool exact = false;
         bool found = await c.WaitUntilAsync(() =>
-            (target = RewardsScreen is { } screen
-                ? FindAll<NRewardButton>(screen).Where(b => Usable(b) && Matches(b.Reward, type, model))
-                    // Of several card rewards, the one offering the card the tape says was taken (see OpenCardRewardAsync).
-                    .OrderBy(b => b.Reward is CardReward cr && model != null && cr.Cards.Any(card => card.Id.ToString() == model) ? 0 : 1)
-                    .FirstOrDefault()
-                : null) != null, 20);
+        {
+            if (RewardsScreen is not { } screen) return false;
+            var slot = RewardAtSlot(screen, claim);
+            target = FindAll<NRewardButton>(screen).Where(b => Usable(b) && Matches(b.Reward, type, model))
+                .OrderBy(b => slot != null && ReferenceEquals(b.Reward, slot) ? 0 : 1)
+                // Of several card rewards, the one offering the card the tape says was taken (see OpenCardRewardAsync).
+                .ThenBy(b => b.Reward is CardReward cr && model != null && cr.Cards.Any(card => card.Id.ToString() == model) ? 0 : 1)
+                .FirstOrDefault();
+            exact = target != null && slot != null && ReferenceEquals(target.Reward, slot);
+            return target != null;
+        }, 20);
         if (!found)
         {
             var offered = RewardsScreen is { } s ? FindAll<NRewardButton>(s).Select(b => DescribeReward(b.Reward)) : Array.Empty<string>();
             c.Diverge(step, "rewards", $"no {type} reward {model} on screen (offered: {string.Join(", ", offered)})");
             return false;
         }
-        c.Log.Line($"#{step.Record.Index} step {step.Number}: claim {DescribeReward(target!.Reward)}");
+        c.Log.Line($"#{step.Record.Index} step {step.Number}: claim {DescribeReward(target!.Reward)}"
+                   + (exact ? $" (set #{claim!.SetId} reward {claim.Position})" : claim?.SetId != null ? " (not at its recorded slot)" : ""));
         target!.ForceClick();
         return true;
     }
