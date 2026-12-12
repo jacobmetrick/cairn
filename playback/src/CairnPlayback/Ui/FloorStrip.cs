@@ -1,0 +1,142 @@
+using CairnPlayback.Core;
+using Godot;
+using MegaCrit.Sts2.Core.Helpers;
+using MegaCrit.Sts2.Core.Map;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Rooms;
+
+namespace CairnPlayback;
+
+/// <summary>
+/// A horizontal, scrollable strip of the run's floors, each drawn with the icon the game's run-history screen uses for
+/// it (<see cref="ImageHelper.GetRoomIconPath"/>; a boss's or an ancient's own icon), in order, acts apart, the current
+/// floor marked. Scrolled by the mouse wheel (the container scrolls sideways when it has no vertical bar), and by focus:
+/// a controller's stick or the arrow keys move along it and the container follows the focus. Selecting a floor calls
+/// back (the overlay seeks there; the browser takes it as the floor to start at). A floor with no room checkpoint on the
+/// tape is shown dimmed and does nothing.
+/// </summary>
+internal sealed class FloorStrip
+{
+    public ScrollContainer Root { get; }
+    public IReadOnlyList<Button> Buttons => _buttons;
+
+    private readonly IReadOnlyList<RoomGlyph> _rooms;
+    private readonly List<Button> _buttons = new();
+    private readonly List<ColorRect> _marks = new();
+    private int _marked = -1;
+
+    public FloorStrip(IReadOnlyList<RoomGlyph> rooms, Action<RoomGlyph> onSelect, float width)
+    {
+        _rooms = rooms;
+        Root = new ScrollContainer
+        {
+            CustomMinimumSize = new Vector2(width, 74),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Auto,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            FollowFocus = true,
+            Name = "CairnFloorStrip",
+        };
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 2);
+        Root.AddChild(row);
+        int act = rooms.Count > 0 ? rooms[0].Act : 0;
+        foreach (var room in rooms)
+        {
+            if (room.Act != act)
+            {
+                act = room.Act;
+                row.AddChild(new VSeparator { CustomMinimumSize = new Vector2(8, 0) });
+            }
+            var cell = new VBoxContainer();
+            cell.AddThemeConstantOverride("separation", 1);
+            var button = new Button
+            {
+                Flat = true,
+                CustomMinimumSize = new Vector2(40, 40),
+                ExpandIcon = true,
+                IconAlignment = HorizontalAlignment.Center,
+                TooltipText = room.Describe(),
+                Name = $"CairnFloor{room.Floor}",
+            };
+            button.AccessibilityName = room.Describe();
+            button.AddThemeStyleboxOverride("focus", UiKit.FocusStyle());
+            if (Icon(room) is { } icon) button.Icon = icon;
+            else button.Text = room.Floor.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (!room.Seekable) button.Modulate = new Color(1, 1, 1, 0.35f);
+            var r = room;
+            UiKit.Wire(button, () => { if (r.Seekable) onSelect(r); });
+            cell.AddChild(button);
+            var mark = new ColorRect { Color = UiKit.Gold, CustomMinimumSize = new Vector2(40, 3), Visible = false };
+            cell.AddChild(mark);
+            var number = UiKit.Label(11, UiKit.Dim, wrap: false);
+            number.Text = room.Floor.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            number.HorizontalAlignment = HorizontalAlignment.Center;
+            cell.AddChild(number);
+            row.AddChild(cell);
+            _buttons.Add(button);
+            _marks.Add(mark);
+        }
+    }
+
+    /// <summary>After the strip is in the tree: left and right neighbours by path (paths need the tree).</summary>
+    public void LinkNeighbours(Control? up, Control? down)
+    {
+        for (int i = 0; i < _buttons.Count; i++)
+        {
+            var b = _buttons[i];
+            b.FocusNeighborLeft = b.GetPathTo(_buttons[Math.Max(0, i - 1)]);
+            b.FocusNeighborRight = b.GetPathTo(_buttons[Math.Min(_buttons.Count - 1, i + 1)]);
+            if (up != null) b.FocusNeighborTop = b.GetPathTo(up);
+            if (down != null) b.FocusNeighborBottom = b.GetPathTo(down);
+        }
+    }
+
+    /// <summary>The button of <paramref name="floor"/>'s glyph (or the nearest floor below), else the first.</summary>
+    public Button? ButtonFor(int floor)
+    {
+        if (_buttons.Count == 0) return null;
+        int i = RoomStrip.IndexOf(_rooms, floor);
+        return _buttons[Math.Max(0, i)];
+    }
+
+    /// <summary>Marks <paramref name="floor"/> as the current one and, unless the player is moving along the strip,
+    /// scrolls it into view.</summary>
+    public void Mark(int floor)
+    {
+        int i = RoomStrip.IndexOf(_rooms, floor);
+        if (i == _marked) return;
+        if (_marked >= 0 && _marked < _marks.Count) _marks[_marked].Visible = false;
+        _marked = i;
+        if (i < 0) return;
+        _marks[i].Visible = true;
+        var focus = Root.GetViewport()?.GuiGetFocusOwner();
+        if (focus == null || !UiKit.Contains(Root, focus))
+            Callable.From(() => { if (GodotObject.IsInstanceValid(Root) && GodotObject.IsInstanceValid(_buttons[i])) Root.EnsureControlVisible(_buttons[i]); }).CallDeferred();
+    }
+
+    public int Marked => _marked >= 0 && _marked < _rooms.Count ? _rooms[_marked].Floor : 0;
+
+    /// <summary>The game's run-history icon for a floor, or null (the floor's number is shown then).</summary>
+    private static Texture2D? Icon(RoomGlyph room)
+    {
+        try
+        {
+            if (!TryEnum(room.MapPointType, out MapPointType point)) return null;
+            if (!TryEnum(room.RoomType.Length > 0 ? room.RoomType : room.MapPointType, out RoomType type)) return null;
+            ModelId? model = point is MapPointType.Boss or MapPointType.Ancient && room.ModelId is { } id && id.IndexOf('.') is int dot and > 0
+                ? new ModelId(id[..dot], id[(dot + 1)..])
+                : null;
+            string? path = ImageHelper.GetRoomIconPath(point, type, model);
+            return path != null && ResourceLoader.Exists(path) ? ResourceLoader.Load<Texture2D>(path) : null;
+        }
+        catch (Exception ex)
+        {
+            ModEntry.LogError($"floor strip: no icon for floor {room.Floor} ({room.MapPointType}/{room.RoomType}): {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>The save's snake_case names (<c>rest_site</c>) as the game's enums (<c>RestSite</c>).</summary>
+    private static bool TryEnum<T>(string name, out T value) where T : struct, Enum =>
+        Enum.TryParse(name.Replace("_", ""), ignoreCase: true, out value);
+}

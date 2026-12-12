@@ -18,6 +18,8 @@ try
         >= 3 when args[0] == "save" => SaveOf(args[1], long.Parse(args[2])),
         >= 2 when args[0] == "script" => Script(args[1], args.Length >= 3 ? int.Parse(args[2]) : null),
         >= 4 when args[0] == "records" => Records(args[1], long.Parse(args[2]), long.Parse(args[3])),
+        >= 2 when args[0] == "strip" => Strip(args[1]),
+        >= 2 when args[0] == "shelf" => Shelf(args[1]),
         _ => Usage(),
     };
 }
@@ -94,5 +96,22 @@ static int Script(string path, int? from)
     if (from is int f) script = script.StartingAfter(f);
     foreach (var s in script.Steps) Console.WriteLine($"{s.Record.Index,6} {s.Number,5} {s.Role,-10} {s.Record.Describe()}");
     Console.WriteLine($"{script.Steps.Count} steps, {script.DecisionCount} decisions" + (from != null ? $", {script.DecisionsBefore} before record {from}" : ""));
+    return 0;
+}
+
+static int Strip(string path)
+{
+    var t = PlaybackTape.Open(path);
+    var glyphs = RoomStrip.Of(t);
+    foreach (var g in glyphs) Console.WriteLine($"act {g.Act}  {g.Describe()}" + (g.Checkpoint is long c ? $"  #{c}" : ""));
+    Console.WriteLine($"{glyphs.Count} floor(s), {glyphs.Count(g => g.Seekable)} with a room checkpoint; tape floors {string.Join(",", t.Floors)}");
+    return 0;
+}
+
+static int Shelf(string dir)
+{
+    var rows = TapeShelf.List(new ITapeSource[] { new FolderTapeSource(dir, Path.GetFileName(dir), own: true) });
+    foreach (var r in rows) Console.WriteLine(r.Line);
+    Console.WriteLine($"{rows.Count} tape(s)");
     return 0;
 }

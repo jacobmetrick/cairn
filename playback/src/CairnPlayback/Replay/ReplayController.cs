@@ -92,8 +92,8 @@ internal sealed partial class ReplayController
     /// </summary>
     public int? GapCheckpoint { get; private set; }
 
-    /// <summary>A check runs at full speed (always, for now: the check is the only way in).</summary>
-    public bool Seeking => true;
+    /// <summary>Full speed: a check always; a replay from the overlay while it fast-forwards (a load, a Back on its way).</summary>
+    public bool Seeking => Session?.FastForward ?? true;
 
     public ReplayStep? Current => Cursor < Script.Steps.Count ? Script.Steps[Cursor] : null;
 
@@ -412,6 +412,7 @@ internal sealed partial class ReplayController
             }
         }
         BackRunStarts();
+    again:
         while (!_stopped && Cursor < Script.Steps.Count)
         {
             var step = Script.Steps[Cursor];
@@ -429,6 +430,13 @@ internal sealed partial class ReplayController
                 if (_stopped || gate == BackGate.Reload) break;
                 if (gate == BackGate.Rewound) continue;
             }
+            // The overlay (Replay/ReplayControllerUi.cs): paused, stepping or playing at its speed.
+            if (Session != null && step.IsDecision)
+            {
+                var go = await UiGateAsync(step);
+                if (_stopped || go == BackGate.Reload) break;
+                if (go == BackGate.Rewound) continue;
+            }
             bool ok;
             try
             {
@@ -444,10 +452,20 @@ internal sealed partial class ReplayController
                 ok = false;
             }
             if (_stopped) break;
+            if (!ok && Session != null && !_stopped)
+            {
+                // From the overlay a stuck step waits for Skip (or a Back, a seek, Quit) instead of ending the replay.
+                var go = await UiStuckAsync(step);
+                if (_stopped || go == BackGate.Reload) break;
+                if (go == BackGate.Rewound) continue;
+                ok = true;
+            }
             if (!ok) { Stop($"stuck at step {step.Number}: {Waiting ?? "see the log"}"); break; }
             Cursor++;
         }
         if (!_stopped && HeldModChoice != null) await ModChoiceReplay.SettleAsync(this, null);
+        // From the overlay the end of the tape waits too: a Back from there goes on in this replay.
+        if (!_stopped && Session != null && GapCheckpoint == null && await UiAtEndAsync() == BackGate.Rewound) goto again;
         CombatReplaySwitch.Restore();
         if (_stopped) return;
         Finished = true;
