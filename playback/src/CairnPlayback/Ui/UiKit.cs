@@ -80,6 +80,10 @@ internal static class UiKit
     public static void Wire(BaseButton button, Action onPressed)
     {
         button.FocusMode = Control.FocusModeEnum.All;
+        // On the press, not the release (0.18.6): in a run the game's own input handlers can take a left button's
+        // release before the GUI sees it, so the overlay's buttons lit on hover and never fired (the user's look in a
+        // window, as the top-bar charm before 0.13.4). The press comes through.
+        button.ActionMode = BaseButton.ActionModeEnum.Press;
         button.AddThemeStyleboxOverride("focus", FocusStyle());
         button.Pressed += onPressed;
         button.GuiInput += e =>

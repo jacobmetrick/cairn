@@ -254,7 +254,7 @@ internal static class ReplayOverlay
         hint.MouseBehaviorRecursive = Control.MouseBehaviorRecursiveEnum.Disabled;
         charm.AddChild(hint);
         hint.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopLeft);
-        hint.Size = icon.Size;
+        hint.ResetSize();
         foreach (var label in All(hint).OfType<Label>()) label.Text = ToggleKey == Key.Escape ? "Esc" : ToggleKey.ToString();
         _keyHint = hint;
         _mapKeyIcon = icon;
@@ -266,6 +266,10 @@ internal static class ReplayOverlay
         foreach (var child in n.GetChildren()) foreach (var d in All(child)) yield return d;
     }
 
+    /// <summary>For the UI check's layout: the map's chiclet and the charm's, size and scale on screen.</summary>
+    public static string KeyHintFacts() => _keyHint == null || _mapKeyIcon == null || !GodotObject.IsInstanceValid(_keyHint) || !GodotObject.IsInstanceValid(_mapKeyIcon) ? "no key hint"
+        : $"map key {_mapKeyIcon.Size} scale {_mapKeyIcon.GetGlobalTransform().Scale} shown {_mapKeyIcon.IsVisibleInTree()}; charm key {_keyHint.Size} scale {_keyHint.GetGlobalTransform().Scale} shown {_keyHint.IsVisibleInTree()}";
+
     /// <summary>The chiclet shows when the map's does, placed on the charm as the map's is on the map.</summary>
     private static void FollowKeyHint()
     {
@@ -273,7 +277,14 @@ internal static class ReplayOverlay
             || _charm == null || !GodotObject.IsInstanceValid(_charm) || _mapKeyIcon.GetParent()?.GetParent()?.GetParent() is not Control map) return;
         bool shown = _mapKeyIcon.IsVisibleInTree();
         if (_keyHint.Visible != shown) _keyHint.Visible = shown;
-        if (shown) _keyHint.GlobalPosition = _mapKeyIcon.GlobalPosition - map.GlobalPosition + _charm.GlobalPosition;
+        if (!shown) return;
+        // The map's chiclet is drawn scaled (its HotkeyIcon's scale): the copy takes the same size on screen (0.18.6: it
+        // was a fair bit larger than the map's).
+        var scale = _mapKeyIcon.GetGlobalTransform().Scale / _charm.GetGlobalTransform().Scale;
+        if (_keyHint.Scale != scale) _keyHint.Scale = scale;
+        // Its own size (its key's label, not the map's), centred where the map's is on the map.
+        var centre = _mapKeyIcon.GetGlobalRect().GetCenter() - map.GlobalPosition + _charm.GlobalPosition;
+        _keyHint.GlobalPosition = centre - _keyHint.Size * scale / 2;
     }
 
     /// <summary>

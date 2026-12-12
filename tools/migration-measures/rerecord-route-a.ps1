@@ -37,7 +37,14 @@ $mainRepo = Split-Path ((git -C $repo rev-parse --path-format=absolute --git-com
 if (-not $Tapes) { $Tapes = Join-Path $mainRepo 'tapes' }
 if (-not $Out) { $Out = Join-Path $Tapes 'playback' }
 if (-not $Sts2Envs) { $Sts2Envs = Join-Path (Split-Path $mainRepo -Parent) 'sts2-envs' }
+$oldModsGiven = [bool]$OldMods
 if (-not $OldMods) { $OldMods = Join-Path $Sts2Envs 'mod-builds\loader-l865-p0.9.115-v0.114.0' }
+# Seeds the default old Playback can't re-record faithfully, with the old build that can (in sts2-envs). Their tapes get
+# an env of their own (group <group>o<n>). A given -OldMods still applies to every tape.
+$oldModsBySeed = @{
+    # 0.9.115 never hands the joiner's two mod net messages to the Recorder; 0.9.120 does (through a NetMessageBus)
+    'D206P7HKQDH4' = 'mod-builds\cn-last6-p0.9.120-v0.114.0'
+}
 $game = Join-Path $Sts2Envs 'builds\v0.114.0'
 $inv = Join-Path $repo 'docs\scenario-inventory.tsv'
 $mapFile = Join-Path $Out 'rerecord-map.tsv'
@@ -68,17 +75,31 @@ if (-not $SkipRecord) {
     New-Item -ItemType Directory -Force $work | Out-Null
 
     # One child PowerShell per env (rerecord-env.ps1), at most -Parallel at once.
+    if (-not $oldModsGiven) {
+        foreach ($t in $plan) {
+            # A short tag per build (o1, o2, ...) keeps the env names plain.
+            if ($oldModsBySeed.ContainsKey($t.seed)) {
+                $builds = @($oldModsBySeed.Values | Sort-Object -Unique)
+                $t.group = "$($t.group)o$([array]::IndexOf($builds, $oldModsBySeed[$t.seed]) + 1)"
+            }
+        }
+    }
     $groups = @($plan | Group-Object { $_.group })
     $procs = @()
     foreach ($g in $groups) {
         while (@($procs | Where-Object { -not $_.P.HasExited }).Count -ge $Parallel) { Start-Sleep 10 }
         $ws = @($g.Group[0].workshop | Where-Object { $_ })
+        $envOld = $OldMods
+        if (-not $oldModsGiven -and $oldModsBySeed.ContainsKey($g.Group[0].seed)) {
+            $envOld = Join-Path $Sts2Envs $oldModsBySeed[$g.Group[0].seed]
+            Write-Host "$($g.Name): old Playback from $envOld (its seed needs that build)"
+        }
         $gp = Join-Path $work "$($g.Name).json"
         ConvertTo-Json @($g.Group) -Depth 4 | Set-Content $gp -Encoding UTF8
         $log = Join-Path $work "$($g.Name).log"
         Write-Host "start $($g.Name): $($g.Count) tape(s)$(if ($ws) { ' with ' + ($ws -join ', ') }); log $log"
         $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $here 'rerecord-env.ps1') + '"'), '-Group', $g.Name,
-               '-Plan', "`"$gp`"", '-Sts2Envs', "`"$Sts2Envs`"", '-OldMods', "`"$OldMods`"", '-RecorderMods', "`"$RecorderMods`"",
+               '-Plan', "`"$gp`"", '-Sts2Envs', "`"$Sts2Envs`"", '-OldMods', "`"$envOld`"", '-RecorderMods', "`"$RecorderMods`"",
                '-Name', "$Prefix-$($g.Name)", '-Rows', ('"' + (Join-Path $work "$($g.Name).rows") + '"'))
         $p = Start-Process powershell -ArgumentList $a -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError "$log.err"
         $null = $p.Handle   # keeps the exit code readable after the process ends

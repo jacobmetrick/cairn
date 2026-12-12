@@ -28,7 +28,9 @@ loading screen, and goes under the game's capstone screens (pause menu, settings
 stays where the bar rests while the game slides it, the charm shows its key in keyboard-only mode (a copy of the map
 button's own key chiclet, shown when the map's is), and a click inside the panel that its controls did not get is logged
 with what got it. 0.18.5: the combined build of the two changes both shipped as 0.18.4 (this UI work and the co-op fight-copy and
-choice-ID fixes, "Back" below). Next: the mod build check, take over.
+choice-ID fixes, "Back" below). 0.18.6: Playback's buttons act on the mouse's press, not its release (in
+a run the game's input handlers can take the release first: the overlay's buttons lit on hover and never fired), and the
+charm's key chiclet is drawn at the map's scale. Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

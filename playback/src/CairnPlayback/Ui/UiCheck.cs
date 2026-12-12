@@ -208,6 +208,7 @@ internal static class UiCheck
             {
                 if (Find<Control>(TapeCharm.NodeName) is not { } tape) return "no charm in the top bar";
                 CharmCapture.LogLayout(tape, "ui check");
+                ModEntry.Log("ui layout: " + ReplayOverlay.KeyHintFacts());
                 return null;
             }
             case "select": // a floor of the browser's strip pressed, the chooser left open (start:FLOOR picks a point too)
