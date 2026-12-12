@@ -30,7 +30,8 @@ button's own key chiclet, shown when the map's is), and a click inside the panel
 with what got it. 0.18.5: the combined build of the two changes both shipped as 0.18.4 (this UI work and the co-op fight-copy and
 choice-ID fixes, "Back" below). 0.18.6: Playback's buttons act on the mouse's press, not its release (in
 a run the game's input handlers can take the release first: the overlay's buttons lit on hover and never fired), and the
-charm's key chiclet is drawn at the map's scale. Next: the mod build check, take over.
+charm's key chiclet is drawn at the map's scale. 0.18.7: the browser's point chooser stays up after a pick, the picked
+point in gold, until another floor is selected. Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

@@ -109,6 +109,9 @@ internal sealed class FloorStrip
         var label = UiKit.Label(13, UiKit.Dim, wrap: false);
         label.Text = $"Floor {room.Floor}:";
         _choices.AddChild(label);
+        // The browser keeps the chooser up after a pick, the picked point marked, so the other can be picked (0.18.7, the
+        // user's look); another floor replaces it. The overlay's pick seeks at once and closes it.
+        bool stay = _onChoose != null;
         var buttons = new List<Button>();
         foreach (var point in points)
         {
@@ -119,7 +122,7 @@ internal sealed class FloorStrip
                 ReplaySession.Point.Fight => "go to the start of the fight",
                 ReplaySession.Point.Rewards => "go to the reward screen after the fight",
                 _ => "go to the start of the room",
-            }, () => { CloseChooser(); _onPick(room, p); });
+            }, () => { if (stay) MarkPoint(buttons, p); else CloseChooser(); _onPick(room, p); });
             b.Name = $"CairnPoint{p}";
             _choices.AddChild(b);
             buttons.Add(b);
@@ -128,6 +131,7 @@ internal sealed class FloorStrip
         bool keys = floorButton != null && floorButton.HasFocus();
         Choosing = room;
         _choices.Visible = true;
+        if (stay && points.Count > 0) MarkPoint(buttons, points[0]);
         Callable.From(() =>
         {
             for (int i = 0; i < buttons.Count; i++)
@@ -142,6 +146,17 @@ internal sealed class FloorStrip
             if (floorButton != null && buttons.Count > 0) floorButton.FocusNeighborBottom = floorButton.GetPathTo(buttons[0]);
             if (keys && buttons.Count > 0) buttons[0].GrabFocus();
         }).CallDeferred();
+    }
+
+    /// <summary>The picked point's button in gold, the others as they were.</summary>
+    private static void MarkPoint(List<Button> buttons, ReplaySession.Point picked)
+    {
+        foreach (var b in buttons)
+        {
+            if (!GodotObject.IsInstanceValid(b)) continue;
+            if (b.Name == $"CairnPoint{picked}") { b.AddThemeColorOverride("font_color", UiKit.Gold); b.AddThemeColorOverride("font_focus_color", UiKit.Gold); b.AddThemeColorOverride("font_hover_color", UiKit.Gold); }
+            else { b.RemoveThemeColorOverride("font_color"); b.RemoveThemeColorOverride("font_focus_color"); b.RemoveThemeColorOverride("font_hover_color"); }
+        }
     }
 
     public void CloseChooser()
