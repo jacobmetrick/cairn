@@ -231,32 +231,37 @@ event fight, 4 Backs). Every room and case played on clean to its end. Times are
 load's "at record #N after MS ms". The new Playback's cases are in `design/next-format.md` section 11.4.
 
 <!-- generated: BACK_TABLE -->
-| Path (design 11.4) | Where measured | Backs | Old median | Old p90 | Old max | New |
-|---|---|---:|---:|---:|---:|---:|
-| Fight copy written back (inside the current fight) | stepback-rooms in-fight | 172 | 39 ms | 46 ms | 62 ms | — |
-| | stepback-rooms rewards, after the load into the fight | 51 | 40 ms | 50 ms | 67 ms | — |
-| | back-cases | 10 | 42 ms | 51 ms | 58 ms | — |
-| Room copy: a won fight's reward screen | stepback-rooms rewards | 48 | 21 ms | 42 ms | 49 ms | — |
-| | back-cases | 8 | 14 ms | 28 ms | 32 ms | — |
-| Room copy: event (Neow and ancients included) | back-cases | 6 | 17 ms | 35 ms | 53 ms | — |
-| | back-more (Crystal Sphere, its open screen closed first) | 1 | 25 ms | | | — |
-| Event copy written back over its fight | back-more (Battleworn Dummy) | 1 | 33 ms | | | — |
-| Fight's first copy, then the game replays to the target | stepback-rooms in-fight | 31 | 220 ms | 1.32 s | 1.92 s | — |
-| | stepback-rooms rewards | 25 | 957 ms | 1.52 s | 1.83 s | — |
-| | back-cases (`ten-backs`) | 3 | 1.27 s | | 1.31 s | — |
-| Room load landing without a fight to replay (an earlier room, the previous floor's reward screen, an act boundary, an event's earlier option) | back-cases | 8 | 546 ms | 701 ms | 957 ms | — |
-| | back-more | 2 | 704 ms | | 737 ms | — |
-| From a fight's reward screen into the fight: room load, then the fight replayed in the game | stepback-rooms rewards | 2 | 550 ms | | 751 ms | — |
-| | stepback-rooms rewards, the fight's state from the engine instead (old only) | 26 | 862 ms | 2.02 s | 2.25 s | n/a |
-| Room load into a fight with no copy (a choice paused inside an action, a fight entered by a load), then the game | stepback-rooms in-fight | 27 | 894 ms | 2.04 s | 3.68 s | — |
-| | stepback-rooms in-fight, the fight's state from the engine (old only) | 25 | 954 ms | 2.27 s | 2.49 s | n/a |
-| | back-cases, the fight's state from the engine (old only) | 6 | 482 ms | 845 ms | 1.20 s | n/a |
+| Path (design 11.4) | Where measured (old) | Old Backs | Old median | Old p90 | Old max | New Backs | New median | New p90 | New max |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Fight copy written back (inside the current fight) | stepback-rooms in-fight | 172 | 39 ms | 46 ms | 62 ms | 128 | 36 ms | 44 ms | 56 ms |
+| | stepback-rooms rewards, after the load into the fight | 51 | 40 ms | 50 ms | 67 ms | | | | |
+| | back-cases | 10 | 42 ms | 51 ms | 58 ms | | | | |
+| Room copy: a won fight's reward screen | stepback-rooms rewards | 48 | 21 ms | 42 ms | 49 ms | 551 | 14 ms | 39 ms | 88 ms |
+| | back-cases | 8 | 14 ms | 28 ms | 32 ms | | | | |
+| Room copy: event (Neow and ancients included) | back-cases | 6 | 17 ms | 35 ms | 53 ms | 35 | 19 ms | 33 ms | 52 ms |
+| | back-more (Crystal Sphere, its open screen closed first) | 1 | 25 ms | | | | | | |
+| Room copy: rest site | — | | | | | 42 | 26 ms | 28 ms | 72 ms |
+| Room copy: shop | — | | | | | 30 | 14 ms | 21 ms | 28 ms |
+| Event copy written back over its fight | back-more (Battleworn Dummy) | 1 | 33 ms | | | 1 | 38 ms | | |
+| A fight copy before the target (old: the fight's first copy), then the game replays to the target | stepback-rooms in-fight | 31 | 220 ms | 1.32 s | 1.92 s | 10 | 80 ms | 110 ms | 130 ms |
+| | stepback-rooms rewards | 25 | 957 ms | 1.52 s | 1.83 s | | | | |
+| | back-cases (`ten-backs`) | 3 | 1.27 s | | 1.31 s | | | | |
+| Room load landing without a fight to replay (an earlier room, the previous floor's reward screen, an act boundary, an event's earlier option) | back-cases | 8 | 546 ms | 701 ms | 957 ms | 173 | 289 ms | 473 ms | 1.86 s |
+| | back-more | 2 | 704 ms | | 737 ms | | | | |
+| Previous room (design 11.4 case 2): its checkpoint, then the replay to the target | — | | | | | 149 | 318 ms | 476 ms | 1.86 s |
+| From a fight's reward screen into the fight: room load, then the fight replayed in the game | stepback-rooms rewards | 2 | 550 ms | | 751 ms | 122 | 1.11 s | 2.21 s | 4.38 s |
+| | stepback-rooms rewards, the fight's state from the engine instead (old only) | 26 | 862 ms | 2.02 s | 2.25 s | n/a | | | |
+| Room load into a fight with no copy (a choice paused inside an action, a fight entered by a load), then the game | stepback-rooms in-fight | 27 | 894 ms | 2.04 s | 3.68 s | 11 | 981 ms | 1.57 s | 1.60 s |
+| | stepback-rooms in-fight, the fight's state from the engine (old only) | 25 | 954 ms | 2.27 s | 2.49 s | n/a | | | |
+| | back-cases, the fight's state from the engine (old only) | 6 | 482 ms | 845 ms | 1.20 s | n/a | | | |
 <!-- /generated: BACK_TABLE -->
 
 <!-- generated: BACK_LOADS -->
 Backs that needed a room load: **back-cases 14 of 41**, back-more 2 of 4, stepback-rooms in-fight 52 of 255 (25 with
 the engine's state, 27 replayed in the game) and rewards 28 of 152 (26 engine, 2 game). Every other Back was a copy
 written back (or a copy plus an in-game replay inside the fight).
+New (the new Playback's sweep, below): **306 of 1103** Backs loaded a checkpoint; every other one was a copy
+written back (or a fight copy plus the game's replay to the target).
 <!-- /generated: BACK_LOADS -->
 
 - The engine rows are the old world only: the new mods have no engine (design 11.1), so their room loads into a fight
@@ -267,3 +272,23 @@ written back (or a copy plus an in-game replay inside the fight).
   the remaining spread is machine load and which rooms each sweep hits.
 - Previous floor (design 11.4 case 2): the `into-rewards` case is it (LHDBKP9JATAT, from floor 5's first decision to
   floor 4's rewards): one room load of 598 ms landing on the reward screen, then two room copies (28 and 10 ms).
+- **New** (2026-12-11, Cairn Playback 0.7.0, game v0.114.0, this PC, headless and muted, env `cn-mm-back`;
+  `measures.ps1 -Measure newback`): the cases of `tools/migration-measures/new-back-cases.tsv` on route-A re-records
+  (`tapes\rra`), one launch each: `rooms:5` on LHDBKP9JATAT, 0VSKKWZQY9D2, ER0ZY92QYFGU and 29NTCMDF6R1Q (5 Backs
+  from every room's way out), `first:2` on N5WQALPVD6BR (into the room before from every room's first decision), and
+  three hand-picked cases (a choice inside an action, Battleworn Dummy's event fight, Crystal Sphere). Every case
+  played on clean to its tape's end after its Backs, every recorded checksum equal; so did the two co-op cases
+  (0HMKWXD21573 and 743C77T9VBXN, one seat each, env `cn-mm-back-coop`, not timed: their teammate messages replay
+  slowly). A Back is timed from its request to the game idle at the target; a load's time includes the replay from the
+  checkpoint to the target. Another session's checks shared the machine during the sweep.
+- Copies write back as fast as the old world's (fight copy 36 ms, reward screen 14 ms). Loads are faster: the
+  checkpoint is always in the tape, so a Back into the room before loads that room's fight-end or entry save and replays
+  only the few decisions after it (318 ms median against the old 546–704 ms room loads), with the game's asset preloads
+  skipped as in the old Playback 0.9.117 (a load 881 → 404 ms on ER0ZY92QYFGU floor 25).
+- Slower: **from a fight's reward screen into the fight**, 1.11 s median (max 4.4 s) against the old 550 ms (two Backs)
+  and 862 ms (the engine's state, old only): the load replays the whole fight in the game, and the old sweep measured
+  two short fights. The fight-end checkpoint does not help (it lands after the fight, design 11.4); this is the most
+  frequent mid-floor load to shrink next (122 of the 306 loads).
+- Inside a fight with no copy of the target (a choice), the new Playback writes back the latest fight copy before it and
+  the game replays from there (80 ms); the old one took the fight's first copy (220 ms, up to 1.9 s), which here parted
+  from the tape when written back several turns before the target (ER0ZY92QYFGU #1795).
