@@ -145,6 +145,17 @@ internal static class StepBack
     }
 
     /// <summary>The whole tape's script (a replay from a checkpoint has the steps before it discarded).</summary>
+    private static (string Path, List<(int From, int To)> Spans)? _spans;
+
+    /// <summary>Where the tape's mod state is live (<see cref="ModStateSpans"/>), worked out once per tape.</summary>
+    private static List<(int From, int To)> Spans(ReplayController rc)
+    {
+        if (_spans is { } s && s.Path == rc.TapePath) return s.Spans;
+        var spans = ModStateSpans.Of(rc.Script.Records);
+        _spans = (rc.TapePath, spans);
+        return spans;
+    }
+
     private static ReplayScript Full(ReplayController rc)
     {
         if (_full is { } f && f.Path == rc.TapePath) return f.Script;
@@ -161,7 +172,7 @@ internal static class StepBack
         {
             if (steps[k].Record.Index >= here || !steps[k].IsDecision) continue;
             int t = steps[k].Record.Index;
-            // A card pick whose claim comes before it (Recorder 1.7.0 on): the claim opened the reward, and the two are one
+            // A card pick whose claim comes before it (Recorder 1.8.0 on): the claim opened the reward, and the two are one
             // decision, made at the claim.
             if (Full(rc).PickClaims.TryGetValue(t, out int opener) && opener < here) return opener;
             // An input the replay starts early for the choice or claim before it (a Smith and its card): the two are one
@@ -316,8 +327,9 @@ internal static class StepBack
         noCopy |= rc.IsCancelledChoice(target) && !CombatManager.Instance.IsInProgress;
         // A tape that keeps mod state (kind 14): a copy holds the game's models, not a mod's own state outside them, so
         // writing one back parted from the tape on the next room's exit (VW1VLVVB5EQU at Neow). A checkpoint's save holds
-        // the mods' saved properties and the mod-state replay puts the recorded ones back: every Back there loads.
-        noCopy |= rc.ModState is { Records: > 0 };
+        // the mods' saved properties and the mod-state replay puts the recorded ones back: a Back loads where mod state is
+        // live between the target and here (ModStateSpans); elsewhere on the tape a copy is as good as on any other.
+        noCopy |= rc.ModState is { Records: > 0 } && ModStateSpans.LiveBetween(Spans(rc), target, here);
         // 1. Inside the current fight, from the copy taken before the target's action. Not at a choice paused inside an
         // action: a write-back there leaves that action waiting (LHDBKP9JATAT #910 in the old world).
         if (!noCopy && idleInFight && FightCopies.HasFight(target))
@@ -466,6 +478,28 @@ internal static class StepBack
     /// checkpoint loads as a seek loads it (<see cref="Seek.RunAsync"/>, target <c>#RECORD</c>) and the new replay runs
     /// from it; it stops at the target (<see cref="AtGateAsync"/>). Returns the seek's result and the new replay.
     /// </summary>
+    /// <summary>
+    /// The overlay's seek to a point inside a room (a fight's start, its reward screen): a load of the latest checkpoint
+    /// before decision <paramref name="target"/> (a fight end's checkpoint lands on the rewards itself), then the replay to
+    /// it, as a Back's load goes. Null when no checkpoint comes before it. Timed and written as a Back is (case
+    /// <c>overlay-seek</c>).
+    /// </summary>
+    public static Reload? GoTo(PlaybackTape tape, int target, string path)
+    {
+        if (CheckpointFor(tape, target) is not { } cp) return null;
+        _t0 = Stopwatch.GetTimestamp();
+        _from = -1;
+        _case = "overlay-seek";
+        _path = path;
+        _detail = $"checkpoint #{cp.Record} (point {cp.Point}), the replay to the target";
+        _chainLeft = 0;
+        Target = target;
+        return new Reload(target, cp.Record, cp.Point, path, -1);
+    }
+
+    /// <summary>A seek to a point was given up (the load failed): no target is waited for.</summary>
+    public static void ForgetTarget() => Target = null;
+
     public static async Task<SeekResult> ReloadAsync(string tapeCopy, Reload reload, Func<PlaybackTape, Checkpoint, ReplayController> make)
     {
         var r = await LoadInPlaceAsync(tapeCopy, "#" + reload.Checkpoint, make);

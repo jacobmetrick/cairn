@@ -320,7 +320,7 @@ message is never sent, stays with its Aux), as they do meaning-level. What it sh
 gain (a reward's set ID and index, driving a card reward without look-ahead) into the meaning layer. The user decides
 (section 13).
 
-**Taken out (2026-12-12, the user's decision; Cairn Recorder 1.7.0, Playback 0.11.0).** The raw layer is gone: no
+**Taken out (2026-12-12, the user's decision; Cairn Recorder 1.8.0, Playback 0.14.0).** The raw layer is gone: no
 RawInput record, no capability 6, no `--cairn-feed=raw`, no `cairn-tool raw`. Kind 18, key 40, capability 6 and the raw
 forms are **free** for reuse (registry section 7), not reserved: no released Recorder wrote them, and the test tapes
 that had RawInputs were re-recorded without them the same day (all 69 route-A tapes, `tapes\rra17`, which covers the
@@ -328,7 +328,7 @@ that had RawInputs were re-recorded without them the same day (all 69 route-A ta
 as they always were the meaning-level records' own; the Recorder's optional round-trip check of them is now
 `check_round_trip`. Its one gain moved into the meaning layer (format spec 5.7): a RewardClaim carries the reward set's ID
 and the reward's position in it when it was selected (keys 10 and 11), and the local player's card reward completed by
-a pick has its claim written **before** that pick's Choice. Playback 0.11.0 drives such a claim as an input (the reward
+a pick has its claim written **before** that pick's Choice. Playback 0.14.0 drives such a claim as an input (the reward
 at that set and position, then the pick answers its screen), so these picks need no look-ahead; older tapes keep the
 look-ahead and `CardRewardPlan`.
 
@@ -510,6 +510,19 @@ Rules carried over:
   shrink, most frequent first. A Back from a fight's reward screen into the fight is the common one: today it is a
   room-entry load plus a replay of the fight (median 1.08 s headless); the fight-end checkpoint does not help it,
   since it lands after the fight.
+  Weighed on 2026-12-12 (the user's decisions):
+  - **Parked: write a copy back over the ended fight and restart its turn loop** (the private
+    `CombatManager` loop, the combat screen revived). The old world parked it for the same reasons
+    (cairn-old-spgn `UNDO-VIA-SIMULATOR.md` §8.18): the end hooks have run and the loop is the game's own.
+  - **Tried and stopped: keep the fight's copies through the room load and write the nearest one back.** A copy
+    is written back into the objects it was taken from (`Memento`), and the load builds new ones: on LHDBKP9JATAT's
+    27 Backs from a reward screen into its fight, the copy at the target and the live state after the load and
+    replay had equal checksums every time, but shared only 60-68 of their 2,400-10,300 objects (the singletons).
+    Writing it back would change the torn-down run, not the live one. Making it fit means pairing every object of
+    the old fight with the new one (objects made during the fight have no partner) or making the old objects live
+    again with their room rebuilt and the turn loop restarted, which is the parked option above. Too much work for
+    at most the fight replay's share of the 1.1 s median: the load (about 0.25 s) would stay.
+  - **Open: a quicker fight replay** after the load (its own session).
 - **Cover, never leave the run.** A load keeps the old cover-ups (the screen covered during the load and the
   fast-forward, the load skipping the game's asset preloads, the fast-forward run with a check's switches; old
   Playback 0.9.117, UNDO-VIA-SIMULATOR.md §8.38). A Back never returns to the main menu.

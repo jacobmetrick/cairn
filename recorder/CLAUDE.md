@@ -26,7 +26,11 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
   (sts2-envs `sts2env.ps1`, `Set-RecorderConfig`). Revisit for Linux, where the folder's case differs.
 - **Config** (`config.json`): `enabled`, `record_checksums`, `dump_combat_states` (cap 8), `record_unsaved_runs`
   (off by default; replays are unsaved runs, so a dual-run env turns it on), `repack`, `mod_state`,
-  `mod_state_exclude`, `mod_state_changes`, `config_scan`, `check_round_trip` (unset: follows `record_unsaved_runs`; `check_raw_inputs` before 1.7.0).
+  `mod_state_exclude`, `mod_state_changes`, `config_scan`, `check_round_trip` (unset: follows `record_unsaved_runs`;
+  `check_raw_inputs` before 1.8.0), `record_replays` (1.7.0, a test option, off: a run the new Cairn Playback drives,
+  `PlaybackLink` reading its `PlaybackStatus.DrivesRun` by reflection, is never recorded, whatever `record_unsaved_runs`
+  says; sts2-envs turns it on for a `rerecord` launch only. The old Playback has no `DrivesRun`, so route-A re-records
+  follow `record_unsaved_runs`).
 
 ## What a session writes
 
@@ -63,14 +67,14 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
   Crystal Sphere), Choice, Boundary, Checksum (dumps as bytes), RewardClaim, ShopBuy, RestOption, PlayResolved,
   NetMessage (teammates', mods'; a mod's message the bus releases inside `RunManager.Launch`, before the session starts, is held and written after the start records with key 8: `Mods/HeldBeforeRun.cs`, 1.4.0), ModState (occasions 1-3), ModChoice (16, 1.4.0: `Mods/ModChoices.cs`; a screen pushed onto the overlay stack by a mod's code, outside `CardSelectCmd` and `PlayerChoiceSynchronizer`, is watched through its `TaskCompletionSource` fields, and a completed task's result is written with the RNG streams that moved while it was open, unless a Choice of the same player covers it), ConsoleCommand and ConsoleResult (15, 17: `ConsolePatches`, every command through `DevConsole.ProcessCommand(Player, string, string[])` before its effects, then the game's answer and a seedless `fight`'s encounter seed; a co-op `ConsoleCmdGameAction`'s ID as key 5). New: ChoiceReserved (21; a reserved choice no player made,
   written when its action resumes, or before the next checkpoint outside combat) and RewardSetBegun (22).
-- **Reward claims** (1.7.0; format spec 5.7): a RewardClaim carries the reward set's ID and the reward's position in it
+- **Reward claims** (1.8.0; format spec 5.7): a RewardClaim carries the reward set's ID and the reward's position in it
   when it was selected (keys 10 and 11), from one prefix on the game's private `SelectRewardForPlayer(state, reward)`,
   which every player's pick goes through (`RewardSelectedPatch`; without it the local picks come from
   `SelectLocalReward`, without the slot). The local player's card reward completed by a pick has its claim written
   **before** that pick's Choice (`TakeCardClaim`), so Playback opens that reward and lets the pick answer it.
 - **Round trip** (`check_round_trip`, `RoundTrip.cs`): an Action's and a Choice's bytes are read back with the game's
   `PacketReader` and must write the same bytes; a failing type gets one Fault.
-- **Raw inputs** (1.5.0 to 1.6.0; taken out in 1.7.0, design 6, `docs/RAW-FEED.md`): the local player's out-of-combat
+- **Raw inputs** (1.5.0 to 1.7.0; taken out in 1.8.0, design 6, `docs/RAW-FEED.md`): the local player's out-of-combat
   messages were RawInput records (kind 18, key 40), captured by a transpiler on the synchronizers' `SendMessage<T>`
   calls. **Never patch `SendMessage<T>` itself** if anything like it comes back: the message classes share one compiled
   generic body and Harmony's replacement casts every call to the instantiation it was made from

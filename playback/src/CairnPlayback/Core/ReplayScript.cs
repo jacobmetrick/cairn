@@ -141,7 +141,7 @@ public sealed class ReplayScript
         foreach (int i in order)
         {
             // A card claim written before its pick is one decision with that pick (as Back takes them): the pick keeps the
-            // claim's number, so a tape counts as many decisions as before Recorder 1.7.0.
+            // claim's number, so a tape counts as many decisions as before Recorder 1.8.0.
             int number = roles[i] is StepRole.Input or StepRole.Choice && !pickClaims.ContainsKey(i) ? ++decision : decision;
             steps.Add(new ReplayStep(number, records[i], roles[i]));
         }
@@ -149,7 +149,7 @@ public sealed class ReplayScript
     }
 
     /// <summary>
-    /// The local player's card reward picks whose claim comes right before them (Cairn Recorder 1.7.0 on, format spec
+    /// The local player's card reward picks whose claim comes right before them (Cairn Recorder 1.8.0 on, format spec
     /// 5.7): the Choice's record number to its claim's. The claim is the input that opens the reward (by its set ID and
     /// position) and the pick answers it; the two are one decision for Back (<c>StepBack.PreviousDecision</c>).
     /// </summary>
@@ -300,7 +300,7 @@ public sealed class ReplayScript
     };
 
     /// <summary>
-    /// A card claim that comes right before the Choice of the same player (Cairn Recorder 1.7.0 on: the local player's
+    /// A card claim that comes right before the Choice of the same player (Cairn Recorder 1.8.0 on: the local player's
     /// card reward completed by that pick, format spec 5.7) is an input: the replay opens that reward and the Choice
     /// picks. Earlier tapes, and teammates' claims, write the claim after its pick, where it stays expected.
     /// </summary>

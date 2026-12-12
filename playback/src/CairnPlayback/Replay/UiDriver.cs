@@ -238,7 +238,7 @@ internal static class UiDriver
 
     /// <summary>
     /// Claims the reward on the rewards screen: the one the claim names by set ID and position (keys 10 and 11, Cairn
-    /// Recorder 1.7.0 on) when the screen shows that set, else by type and model. A card claim before its pick (an input,
+    /// Recorder 1.8.0 on) when the screen shows that set, else by type and model. A card claim before its pick (an input,
     /// <see cref="ReplayScript.PickClaims"/>) opens the card reward and waits for its screen to ask; the pick answers it.
     /// </summary>
     public static async Task<bool> ClaimRewardAsync(ReplayController c, ReplayStep step, RewardClaimRecord claim)

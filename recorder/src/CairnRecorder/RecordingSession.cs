@@ -121,6 +121,11 @@ internal sealed partial class RecordingSession
             Current?.Detach("a new run started while a session was open");
             var config = RecorderConfig.Current;
             if (!config.Enabled) return;
+            if (PlaybackLink.DrivesRun && !config.RecordReplays)
+            {
+                ModEntry.Log("Cairn Playback drives this run (a replay of a tape), so it is not recorded (record_replays is off).");
+                return;
+            }
             if (!RunManager.Instance.ShouldSave && !config.RecordUnsavedRuns)
             {
                 ModEntry.Log("This run does not save (a replay, for example), so it is not recorded (record_unsaved_runs is off).");

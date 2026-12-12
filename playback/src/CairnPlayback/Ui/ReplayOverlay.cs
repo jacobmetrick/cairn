@@ -23,10 +23,11 @@ internal static class ReplayOverlay
     private static CanvasLayer? _layer;
     private static PanelContainer? _panel;
     private static ReplaySession? _session;
-    private static Button? _back, _play, _step, _skip, _details, _quit;
+    private static Button? _back, _play, _step, _skip, _floors, _details, _quit, _charm;
     private static Label? _hint, _busy, _divergence, _title, _record, _status, _speedLabel;
     private static HSlider? _speed;
     private static VBoxContainer? _detailsBox;
+    private static HBoxContainer? _speedRow;
     private static FloorStrip? _strip;
     private static FocusKeeper? _keeper;
     private static ulong _lastRefresh;
@@ -35,6 +36,17 @@ internal static class ReplayOverlay
     public static bool Visible => _layer != null && GodotObject.IsInstanceValid(_layer);
     public static FloorStrip? Strip => _strip;
     public static bool DetailsShown => _detailsBox?.Visible == true;
+
+    /// <summary>The panel shows (its key, F8 by default, or the top bar's tape charm hide and show it; the replay goes on
+    /// either way).</summary>
+    public static bool PanelShown => _panel?.Visible == true;
+
+    /// <summary>The floor strip shows (the Floors button hides and shows it).</summary>
+    public static bool StripShown => _strip?.Root.Visible == true;
+
+    /// <summary>The key that hides and shows the panel: <c>overlay_key</c> in Playback's <c>config.json</c>, F8 by default
+    /// (the game binds F2 to its feedback screen).</summary>
+    public static Key ToggleKey => PlaybackConfig.Current.OverlayKeyCode;
 
     public static void Show(ReplaySession session)
     {
@@ -45,7 +57,7 @@ internal static class ReplayOverlay
         _panel = new PanelContainer
         {
             AnchorLeft = 1, AnchorRight = 1, AnchorTop = 0, AnchorBottom = 0,
-            OffsetLeft = -Width - 12, OffsetRight = -12, OffsetTop = 12,
+            OffsetLeft = -Width - 12, OffsetRight = -12, OffsetTop = TopBarBottom() + 8,
             MouseFilter = Control.MouseFilterEnum.Stop,
             Name = "CairnOverlayPanel",
         };
@@ -59,9 +71,10 @@ internal static class ReplayOverlay
         _play = UiKit.GlyphButton(Glyph.Play, "Play", "play the tape's decisions at the chosen speed", () => _session?.TogglePlay());
         _step = UiKit.GlyphButton(Glyph.Step, "Step", "perform the next recorded decision", () => _session?.Step());
         _skip = UiKit.GlyphButton(Glyph.Skip, "Skip", "go past the step the replay is stuck on (do it by hand first if needed)", () => _session?.Skip());
+        _floors = UiKit.GlyphButton(Glyph.Floors, "Floors", "show or hide the floor strip", ToggleStrip);
         _details = UiKit.GlyphButton(Glyph.Details, "Details", "show or hide the replay's status and speed", ToggleDetails);
         _quit = UiKit.GlyphButton(Glyph.Quit, "Quit", "end the replay and go back to the main menu (nothing is saved)", () => _session?.Quit());
-        foreach (var b in new[] { _back, _play, _step, _skip, _details, _quit }) transport.AddChild(b);
+        foreach (var b in new[] { _back, _play, _step, _skip, _floors, _details, _quit }) transport.AddChild(b);
         box.AddChild(transport);
 
         _hint = UiKit.Label(13, UiKit.Dim, wrap: false, Width - 20);
@@ -72,7 +85,7 @@ internal static class ReplayOverlay
         _divergence = UiKit.Label(14, UiKit.Warn, width: Width - 20);
         box.AddChild(_divergence);
 
-        _strip = new FloorStrip(session.Rooms, room => _session?.SeekTo(room.Floor), Width - 20);
+        _strip = new FloorStrip(session.Rooms, (room, point) => _session?.SeekTo(room.Floor, point), Width - 20);
         box.AddChild(_strip.Root);
 
         _detailsBox = new VBoxContainer { Visible = false, Name = "CairnOverlayDetails" };
@@ -83,7 +96,7 @@ internal static class ReplayOverlay
         _detailsBox.AddChild(_title);
         _detailsBox.AddChild(_record);
         _detailsBox.AddChild(_status);
-        var speedRow = new HBoxContainer();
+        _speedRow = new HBoxContainer { Visible = false, Name = "CairnSpeedRow" };
         _speedLabel = UiKit.Label(14, UiKit.Text, wrap: false, 130);
         _speed = new HSlider
         {
@@ -97,9 +110,9 @@ internal static class ReplayOverlay
         _speed.AccessibilityName = "Speed";
         _speed.AddThemeStyleboxOverride("focus", UiKit.FocusStyle());
         _speed.ValueChanged += v => { if (_session != null) _session.Speed = SpeedScale.FromSlider(v); Refresh(); };
-        speedRow.AddChild(_speedLabel);
-        speedRow.AddChild(_speed);
-        _detailsBox.AddChild(speedRow);
+        _speedRow.AddChild(_speedLabel);
+        _speedRow.AddChild(_speed);
+        box.AddChild(_speedRow);
         box.AddChild(_detailsBox);
 
         _panel.AddChild(box);
@@ -110,6 +123,7 @@ internal static class ReplayOverlay
         _keeper = new FocusKeeper(_panel, () => _play);
         session.Changed += Refresh;
         tree.ProcessFrame += OnFrame;
+        tree.Root.WindowInput += OnWindowInput;
         _frameConnected = true;
         Refresh();
         if (FocusKeeper.WantsFocus()) _keeper.Grab();
@@ -118,7 +132,9 @@ internal static class ReplayOverlay
     public static void Hide()
     {
         var tree = (SceneTree)Engine.GetMainLoop();
-        if (_frameConnected) tree.ProcessFrame -= OnFrame;
+        if (_frameConnected) { tree.ProcessFrame -= OnFrame; tree.Root.WindowInput -= OnWindowInput; }
+        if (_charm != null && GodotObject.IsInstanceValid(_charm)) _charm.QueueFree();
+        _charm = null;
         _frameConnected = false;
         if (_session != null) _session.Changed -= Refresh;
         if (_layer != null && GodotObject.IsInstanceValid(_layer)) _layer.QueueFree();
@@ -137,6 +153,78 @@ internal static class ReplayOverlay
         Refresh();
     }
 
+    public static void ToggleStrip()
+    {
+        if (_strip == null) return;
+        _strip.Root.Visible = !_strip.Root.Visible;
+        LinkFocus();
+        Refresh();
+    }
+
+    /// <summary>
+    /// The overlay's key (and a controller's way in, the charm): with a controller or the keyboard, a shown panel without the focus
+    /// takes it, a focused one hides; with the mouse it hides or shows. A hidden panel gives the focus back to the game's
+    /// screen. The panel never takes the focus by itself: the game's own keys (W for the potions, the map's) keep working.
+    /// </summary>
+    public static void TogglePanel(bool fromKey)
+    {
+        if (_panel == null || _keeper == null) return;
+        bool keys = FocusKeeper.WantsFocus();
+        if (_panel.Visible && keys && fromKey && !HasFocus()) { _keeper.Grab(); Refresh(); return; }
+        _panel.Visible = !_panel.Visible;
+        if (_panel.Visible) { if (keys) _keeper.Grab(); }
+        else if (HasFocus())
+        {
+            _panel.GetViewport()?.GuiReleaseFocus();
+            try { MegaCrit.Sts2.Core.Nodes.Screens.ScreenContext.ActiveScreenContext.Instance.FocusOnDefaultControl(); }
+            catch (Exception ex) { ModEntry.LogError("overlay: " + ex.Message); }
+        }
+        Refresh();
+    }
+
+    private static bool HasFocus() => _panel?.GetViewport()?.GuiGetFocusOwner() is { } f && UiKit.Contains(_panel, f);
+
+    private static void OnWindowInput(InputEvent e)
+    {
+        if (e is InputEventKey { Pressed: true, Echo: false } k && k.Keycode == ToggleKey) TogglePanel(fromKey: true);
+    }
+
+    /// <summary>The bottom of the game's top bar (the panel sits under it), else 80 px.</summary>
+    private static float TopBarBottom()
+    {
+        try
+        {
+            if (MegaCrit.Sts2.Core.Nodes.NRun.Instance?.GlobalUi?.TopBar is { } bar && GodotObject.IsInstanceValid(bar) && bar.IsVisibleInTree())
+                return bar.GetGlobalRect().End.Y;
+        }
+        catch (Exception) { }
+        return 80;
+    }
+
+    /// <summary>
+    /// The tape charm in the game's top bar, left of the map, as the map and settings are: shows and hides the panel. Put
+    /// back whenever the run's top bar is new (a load builds another).
+    /// </summary>
+    private static void KeepCharm()
+    {
+        if (_charm != null && GodotObject.IsInstanceValid(_charm) && _charm.IsInsideTree()) return;
+        _charm = null;
+        var bar = MegaCrit.Sts2.Core.Nodes.NRun.Instance?.GlobalUi?.TopBar;
+        if (bar == null || !GodotObject.IsInstanceValid(bar) || bar.Map is not { } map || map.GetParent() is not Container parent) return;
+        var charm = UiKit.GlyphButton(Glyph.Tape, "Replay", $"show or hide the replay's panel ({ToggleKey})", () => TogglePanel(fromKey: false));
+        // Acts on the press: in the top bar the release never came through as a click (2026-12-12, the user's windowed
+        // look: the charm took the focus, its gold frame, and did nothing).
+        charm.ActionMode = BaseButton.ActionModeEnum.Press;
+        charm.Name = "CairnCharm";
+        charm.Flat = true;
+        charm.CustomMinimumSize = new Vector2(Math.Max(48, map.Size.Y), Math.Max(48, map.Size.Y));
+        charm.ExpandIcon = true;
+        charm.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        parent.AddChild(charm);
+        parent.MoveChild(charm, map.GetIndex());
+        _charm = charm;
+    }
+
     /// <summary>
     /// Up and down between the rows: the buttons go down to the strip's current floor, the strip goes up to Play and
     /// down to the speed slider when the details show; left and right stay inside each row.
@@ -144,9 +232,10 @@ internal static class ReplayOverlay
     private static void LinkFocus()
     {
         if (_strip == null || _play == null) return;
-        var transport = new[] { _back!, _play, _step!, _skip!, _details!, _quit! };
-        Control? stripTarget = _strip.ButtonFor(_strip.Marked > 0 ? _strip.Marked : 1);
-        Control? below = DetailsShown ? _speed : null;
+        var transport = new[] { _back!, _play, _step!, _skip!, _floors!, _details!, _quit! };
+        bool speedShown = _speedRow?.Visible == true;
+        Control? stripTarget = StripShown ? _strip.ButtonFor(_strip.Marked > 0 ? _strip.Marked : 1) : speedShown ? _speed : null;
+        Control? below = speedShown ? _speed : null;
         _strip.LinkNeighbours(_play, below ?? stripTarget);
         foreach (var b in transport)
         {
@@ -155,16 +244,18 @@ internal static class ReplayOverlay
         }
         transport[0].FocusNeighborLeft = transport[0].GetPathTo(transport[0]);
         transport[^1].FocusNeighborRight = transport[^1].GetPathTo(transport[^1]);
-        if (_speed != null && stripTarget != null)
+        if (_speed != null && (StripShown ? stripTarget : _play) is { } above)
         {
-            _speed.FocusNeighborTop = _speed.GetPathTo(stripTarget);
+            _speed.FocusNeighborTop = _speed.GetPathTo(above);
             _speed.FocusNeighborBottom = _speed.GetPathTo(_speed);
         }
     }
 
     private static void OnFrame()
     {
-        _keeper?.Frame();
+        KeepCharm();
+        // The mouse is the input again: the panel lets go of the focus, so hover and tooltips work as they do elsewhere.
+        if (!FocusKeeper.WantsFocus() && HasFocus()) _panel!.GetViewport()?.GuiReleaseFocus();
         if (Time.GetTicksMsec() - _lastRefresh > 250) Refresh();
         else UpdateHint();
     }
@@ -184,6 +275,10 @@ internal static class ReplayOverlay
         _step!.Disabled = s.Busy != null || c == null || c.AtEnd;
         _play!.Disabled = s.Busy != null || c == null || c.AtEnd;
         bool playing = s.Playing;
+        bool speed = playing || DetailsShown;
+        if (_speedRow!.Visible != speed) { _speedRow.Visible = speed; LinkFocus(); }
+        if (_speedLabel != null) _speedLabel.Text = $"Speed {s.Speed:0.##}/s";
+        if (_panel != null) _panel.OffsetTop = TopBarBottom() + 8;
         _play.Icon = UiKit.Texture(playing ? Glyph.Pause : Glyph.Play);
         _play.AccessibilityName = playing ? "Pause" : "Play";
         _play.TooltipText = playing ? "Pause: stop at the next decision" : "Play: play the tape's decisions at the chosen speed";
@@ -205,7 +300,6 @@ internal static class ReplayOverlay
                 : $"Record #{step.Record.Index}: {Shorten(step.Record.Describe(), 90)}"
                   + (c.Script.IsCoop && ReplayScript.OwnerOf(step.Record) is { } owner ? $" [{c.PlayerLabel(owner)}]" : "");
             _status!.Text = c == null ? (s.Busy ?? "") : (c.Waiting is { } w && c.PausedAt == null ? $"{c.Status}. {w}" : c.PausedAt != null ? (playing ? "Playing" : "Paused at the next decision") : c.Status);
-            _speedLabel!.Text = $"Speed {s.Speed:0.##}/s";
         }
         UpdateHint();
     }
@@ -230,6 +324,8 @@ internal static class ReplayOverlay
         {
             $"back {B(_back)}", $"{_play?.AccessibilityName.ToLowerInvariant()} {B(_play)}", $"step {B(_step)}", $"skip {B(_skip)}",
             $"details {(DetailsShown ? "shown" : "hidden")}",
+            $"panel {(PanelShown ? "shown" : "hidden")}", $"strip {(StripShown ? "shown" : "hidden")}",
+            $"speed {(_speedRow?.Visible == true ? "shown" : "hidden")}", $"charm {(_charm != null && GodotObject.IsInstanceValid(_charm) ? "on" : "none")}",
             $"floor marked {_strip?.Marked ?? 0}",
             $"focus {(focus == null ? "none" : UiKit.Contains(_panel, focus) ? focus.Name : "outside:" + focus.Name)}",
         };
