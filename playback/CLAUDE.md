@@ -40,7 +40,9 @@ screen's reels at random angles, a Back's reel bigger and in the middle; the gam
 (`Ui/SoundOff`); Stop in the pause menu in place of Give Up and Save and Quit while the replay holds the run
 (`Ui/PauseMenuStop`); a seek to a fight room lifts its loading screen as the fight is set up, so its opening effects are
 seen; a Back never loads the end of a fight inside an event (its save lands on a reward screen the event never shows:
-ER0ZY92QYFGU floor 38, from floor 39, diverged after 30 s). Next: the mod build check, take over.
+ER0ZY92QYFGU floor 38, from floor 39, diverged after 30 s). 0.19.0: an event fight's start (Checkpoint point 4,
+Cairn Recorder 1.10.0) is loaded for a seek to an event's Fight or Rewards and for a Back into that fight, instead of
+the event's room entry and a replay of the event ("Back" below, `EventFightLoad`). Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -198,6 +200,17 @@ copy at such a pick (0.18.1): the claim's gate took it, and the rewards screen u
 so 0.16.0 waited out the copy's 5 s at every card pick (MIGRATION-MEASURES "Back time"). A room copy's wait that times
 out is logged ("the copy's wait timed out"); a normal replay has none. The raw feed of 0.10.0 (`--cairn-feed=raw`, RawInputs fed through the game's local methods) was taken
 out with the raw layer: design 6, `docs/RAW-FEED.md`.
+
+**Event fight starts (0.19.0, format spec 5.4 point 4).** Cairn Recorder 1.10.0 writes a checkpoint as a fight
+inside an event is entered: the run's save with the fight, unfinished, as its pre-finished room. The game's load
+enters such a room alone (it rebuilds the event under a fight only when the fight is finished), so `EventFightLoad`
+(a prefix on `RunManager.EnterRoom`, armed by `CheckpointLoad` for point 4 only) enters the event again as the room
+stack's base (`isRestoringRoomStackBase`: no screen, no room hooks; the `RoomEntered` it raises is not compared,
+`ReplayController.OnRoomEntered`) and then the fight on top of it with its hooks, as the recording did; the fight's end
+then goes on into the event. `StepBack.CheckpointFor` takes point 4, so a Back into that fight or from its end and the
+overlay's seek to its Fight or Rewards (`StepBack.GoTo`, now with the records, so an event fight's end, point 2, is
+passed over there as for a Back) load it. Tapes without point 4 go on as before (the event's room entry). The combat
+leftovers go back after the load only for a finished fight (a fight-end save), not for a fight under way.
 
 Not handled yet, each refused or noted rather than guessed: the mod build check (`ModBuildCheck`), in-progress tails (replayed to their last record), key 7 (mod state per checkpoint: a seek loads the save, which holds it), fight-end checkpoints as seek targets (a seek lands on room entries, point 1, or a recording
 start or resume, point 0; only Back loads a fight end, point 2), ancient event ends (point 3) as a Back's load.
