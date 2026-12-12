@@ -12,7 +12,8 @@ step 5, "The UI" below).** Raw inputs are fed from as an option, `--cairn-feed=r
 used from Recorder 1.6.0 on (0.10.1). The player's own moves are refused during a replay from the overlay (0.11.0,
 `Ui/ReplayInputGuard`). 0.12.0 takes the user's windowed feedback: a loading screen, the overlay hidden and shown (F2, a
 top-bar charm) without taking the focus, seeks to a fight's start or rewards, Back to a map choice with the map open,
-and Back by copy on a tape whose mod state is not live there. Next: the mod build check, take over.
+and Back by copy on a tape whose mod state is not live there. 0.13.0: `PlaybackStatus.DrivesRun`, public, read by the
+Recorder (1.7.0) by reflection, so it records nothing Playback drives. Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -268,7 +269,7 @@ own, `card` or `endturn`, that the guard must refuse or let through), `nav:ACTIO
 daily 25_11_2026_1P and ER0ZY92QYFGU (floor 38's Battleworn Dummy, an event's fight): browser focus list → strip →
 Replay, Step, Play, Back in a fight and into the previous room's map choice (map open), seeks by the strip both ways and
 to a fight's rewards, to an event's fight and back into the event, F2 and the charm, the stuck line and Skip, the
-tape's end and Back from it, Quit; clean. In an env with the Recorder's `record_unsaved_runs` on (`sts2env.ps1` sets
+tape's end and Back from it, Quit; clean. Before Recorder 1.7.0 and Playback 0.13.0, in an env with the Recorder's `record_unsaved_runs` on (`sts2env.ps1` sets
 it at each launch), the Recorder records these replays under the tape's name: pick the tape by its source
 (`pick:0QMW@imported`).
 

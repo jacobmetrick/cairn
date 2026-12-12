@@ -9,10 +9,10 @@ Written by hand; rewrite the affected rows when a build step of design 11.3 land
 
 | Status | Recorder | Playback | Format and tools | Testing | All |
 |---|---:|---:|---:|---:|---:|
-| Yes | 18 | 21 | 6 | 3 | **48** |
+| Yes | 19 | 21 | 6 | 3 | **49** |
 | Partial | 2 | 8 | 4 | 4 | **18** |
 | No | 6 | 7 | 1 | 0 | **14** |
-| Replaced | 6 | 6 | 3 | 0 | **15** |
+| Replaced | 5 | 6 | 3 | 0 | **14** |
 | Not planned | 3 | 3 | 1 | 0 | **7** |
 
 - **Yes**: the new world has it.
@@ -58,11 +58,11 @@ are design 11.3.
 | Journal, then finalize to `.spgn` at the run's end; `_inprogress.spgn` snapshots; `failed/` folder; stale-journal sweep; same-key finalize | Replaced | One `.cairn` that is valid at every moment, plus its `.tail` sidecar. Repacked at q11 at the end (`TapeSink.cs`; `Cairn.Tape`) |
 | Every record flushed to disk; a torn tail is dropped on read | Yes | `FileTapeStorage` fsyncs each append; tail recovery is in `Cairn.Tape` |
 | Settings in `config.json`: `enabled`, `record_checksums`, `dump_combat_states`, `record_unsaved_runs`, `mod_state`, `mod_state_exclude`, `mod_state_changes`, `config_scan` | Yes | `RecorderConfig.cs`. New setting: `repack` |
-| Settings `record_replays` (`_rerecord_` journals), `stale_journal_days`, `write_in_progress_tapes`, `config_version` migration | Replaced | `record_unsaved_runs` records replays. No journals or snapshots are left to configure |
+| Settings `record_replays` (`_rerecord_` journals), `stale_journal_days`, `write_in_progress_tapes`, `config_version` migration | Replaced | `record_unsaved_runs` records the old Playback's replays; `record_replays` (1.7.0) the new Playback's. No journals or snapshots are left to configure |
 | Settings `record_attention`, `record_offers`, `min_hover_ms`, `mod_choice_call_site` | No | Go with the E12 and E17 rows above; `mod_choice_call_site` (a debug option for kind 16 key 4) is not ported |
 | Storage `%APPDATA%\SlayTheSpire2\cairn-recorder\`; first launch migrates the old `spgn-recorder` folder | Replaced | Account-scoped `mod_data/CairnRecorder/` (rule R5). Old files are not migrated (new format) |
 | v0.115 `ModStorage` backend | No | Not needed to record on v0.115 (checked 2026-12-12, Recorder 1.5.0 built for v0.115.0: tapes recorded and replayed clean there). The Recorder's plain files are in its own account folder on both builds; `ModStorage.For` would put them in `mod_data/cairnrecorder/data/` instead (lower case, a `data` subfolder), which means moving players' tapes and the envs' paths. `recorder/CLAUDE.md` "Storage" |
-| Nothing recorded while Cairn Playback replays (`PlaybackStatus.IsReplaying` by reflection) | Replaced | Replays are unsaved runs, which are skipped unless `record_unsaved_runs` is on |
+| Nothing recorded while Cairn Playback replays (`PlaybackStatus.IsReplaying` by reflection) | Yes | Recorder 1.7.0 (`PlaybackLink.cs`): the new Playback's `PlaybackStatus.DrivesRun` by reflection; a run it drives is never recorded unless the test option `record_replays` is on (sts2-envs `rerecord`). The old Playback's replays (route-A re-records) follow `record_unsaved_runs`. The old hand-off at Take over waits for Take over |
 | Branched tape when a replay is taken over (E11, `TapeBranch`) | No | Waits for take over in Playback (step 5) |
 | Spire Codex journal branch fault | Not planned | Codex and SPGN interop are out of scope (design 0) |
 | Game builds v0.111, v0.113, v0.114 (`GameVersions.props`); unaudited-build flag | Partial | v0.114 and v0.115 (`build.ps1 -GamePath`; v0.115 tapes recorded and replayed clean, 2026-12-12), with no unaudited flag (uncertain whether one is planned). Old builds are "Later" (design 13) |
@@ -194,6 +194,7 @@ is started yet.
 | A save setting after Take over | Once Playback has Take over; how a saving taken-over run fits its branched tape (Session records, branched tapes) |
 | Shared replay mode | Players watch together, each a real co-op client on a seat; only the host has controls. Builds on co-op Playback |
 | Take over (Playback) | Hand the replayed run to the player at any point, with its branched tape. Not in the first overlay (2026-12-12); wanted later |
+| Show the paths a reload undid (Playback) | A save and quit or a rollback marks what the reload undid as superseded, and a replay skips it (format spec 5.6), so a replay follows the path that went on. Wanted later: a toggle in Details to watch the undone paths too, rejoining the trunk at the reload. Parked 2026-12-12 |
 | Attention display toggle | Show what the recording player looked at and was offered (old E17). Needs the Recorder to write it first; wanted later |
 | Choose the seat to watch | Watch a co-op tape as any seat, not only the recorded one. Not in the first overlay; wanted later |
 | Import RunReplays logs and Retry the Spire snapshots | Converting them to `.cairn` would be a `cairn-tool` job |

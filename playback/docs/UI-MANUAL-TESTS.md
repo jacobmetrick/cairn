@@ -60,6 +60,11 @@ or **fail** (what you saw; a screenshot helps).
 
 ## E. Seeking to a point in a room
 
+Events with fights need a careful look: a seek into the event's fight and a Back out of it each cross the event's own
+screens. Use ER0ZY92QYFGU floor 38 and 9LJM56441HVB floor 45 (both Battleworn Dummy). On these two re-recorded tapes
+a Step into the fight from the overlay currently diverges (a separate session is finding why); judge the screens, not
+the divergence line.
+
 | # | Do | Expect |
 |---|---|---|
 | E1 | Floor of a fight → Rewards | Lands on the reward screen, paused, in about a second |
@@ -67,6 +72,9 @@ or **fail** (what you saw; a screenshot helps).
 | E3 | Event with a fight (Battleworn Dummy) → Fight | In the fight at its first decision |
 | E4 | Then Back | The event's option that started the fight |
 | E5 | Same floor → Event | The event's first option |
+| E6 | From E5, Step into the fight, then Back twice | Back over the fight's first card, then into the event's option, each looking as when you got there forward |
+| E7 | From E3, Play at speed 1 to the fight's end | The fight plays out, then the event goes on as recorded |
+| E8 | The same on 9LJM56441HVB floor 45 | As E3 to E6 |
 
 ## F. Input guard
 
