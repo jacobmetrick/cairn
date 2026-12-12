@@ -254,7 +254,13 @@ about it: the shared notes' `overlay-handover.md`; the test lists for a windowed
   which on v0.115 makes a mod's storage the first time and so emptied its `scratch/`; the game has no call that reads
   a mod's storage without that, `../src/CLAUDE.md` "Outside reads"). The Recorder opens its storage in its own
   initializer, so `ModStorage.For("CairnRecorder")` hands back that object and changes nothing. Tapes of a Recorder
-  that is not loaded (uninstalled, disabled) and tapes anywhere else come in by Import. A scanned tape's source is its mod's storage
+  that is not loaded (uninstalled, disabled) and tapes anywhere else come in by Import. Checked on v0.115 (2026-12-12,
+  env `cn-ox-115`, Recorder 1.9.1 and Playback 0.17.0): a marker file in the `scratch/` of BaseLib, its compatibility
+  helper and Spirebird Stats survived a UI script that opened the browser, listed and picked the Recorder's tapes,
+  imported a tape by `import:` and replayed one; with main's Playback 0.16.0 the same listing emptied all three. The
+  same day on v0.115 the three `v115-r17` tapes replayed and were recorded again clean (`Cairn.Tape.Check`), and on
+  v0.114 every `rra17` tape (the 69 route-A tapes and 22 other seats, in their Workshop-mod envs) replayed clean
+  from the start. A scanned tape's source is its mod's storage
   folder (`<folder>/tapes`), so two tapes of one name (an env's Recorder records the replays it watches under the
   tape's name) tell apart.
 - `ReplaySession`: one replay from the browser. It seeks, runs the replay with `Session` set, and on its way: a Back by
