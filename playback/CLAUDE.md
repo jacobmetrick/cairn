@@ -265,7 +265,7 @@ about it: the shared notes' `overlay-handover.md`; the test lists for a windowed
 check's own tapes are then ignored) drives the browser and the overlay through their buttons' `pressed` signals and
 input actions pushed into the viewport (`nav:ui_left`, `press` = `ui_select`), and writes each action's panel state to
 `checks\ui-TIME.txt` (with the screen shown: `map`, the overlay screen on top, `combat`, else the room), ending `UI
-check: clean` or `N failure(s)`. Actions: `import:PATH`, `open`, `pick:TEXT` or `pick:TEXT@SOURCE`, `start:FLOOR[:POINT]`, `select:FLOOR` (the browser's glyph alone: 0.13.1 takes the floor at once and marks it, the chooser left open),
+check: clean` or `N failure(s)`. Actions: `import:PATH`, `open`, `pick:TEXT` or `pick:TEXT@SOURCE`, `start:FLOOR[:POINT]`, `select:FLOOR` (the browser's glyph alone: 0.13.2 takes the floor at once and marks it, the chooser left open),
 `replay`, `step`, `play:SECONDS` (Play, then Pause), `back`, `skip`, `stuck`, `details`, `speed:X`, `floor:FLOOR[:POINT]`
 (`POINT` `Room`, `Fight`, `Rewards`: the chooser's button; without one the room's start), `point:POINT`, `floors`,
 `key:KEY` (through the game's input: `key:F2`), `charm`, `quit`, `try:MOVE` and `tryok:MOVE` (a move of the player's
