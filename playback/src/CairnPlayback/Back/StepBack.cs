@@ -156,7 +156,7 @@ internal static class StepBack
         return spans;
     }
 
-    private static ReplayScript Full(ReplayController rc)
+    internal static ReplayScript Full(ReplayController rc)
     {
         if (_full is { } f && f.Path == rc.TapePath) return f.Script;
         var s = ReplayScript.Build(rc.Script.Records, rc.Script.IsCoop ? rc.Script.PlayerIds : null, rc.Script.IsCoop ? rc.Script.RecordingPlayerId : null);
@@ -317,6 +317,54 @@ internal static class StepBack
             _chainLeft = 0;
             return ReplayController.BackGate.Go;
         }
+        return await ToAsync(rc, step, target, "");
+    }
+
+    /// <summary>
+    /// The overlay's seek to a turn of a fight (<see cref="ReplaySession.SeekTurn"/>): the replay, waiting at
+    /// <paramref name="step"/> (the decision it is paused at, or the tape's last step at its end), goes to decision
+    /// <paramref name="target"/>, the first of that turn. Later in the same room: the replay plays on to it, fast and
+    /// covered (<c>turn-forward</c>; the copies are taken on the way). Earlier: the paths of a Back, to that decision
+    /// instead of the previous one: the fight copy taken before it (<c>turn-fight-copy</c>, the turn loop at the same
+    /// point, 0.18.4), the latest fight copy before it and the game replays to it (<c>turn-fight-copy+game</c>), else a
+    /// load of the latest checkpoint before it and the replay to it (<c>turn-load-…</c>), as for a later room too. Timed
+    /// and written as a Back is (case <c>overlay-turn</c> in <c>back-*.tsv</c>), and logged as "Turn seek".
+    /// </summary>
+    /// <returns>The gate, and whether the replay plays on to the target (the step at the gate is performed).</returns>
+    public static async Task<(ReplayController.BackGate Gate, bool Forward)> TurnAsync(ReplayController rc, ReplayStep step, int target, string what)
+    {
+        _case = "overlay-turn";
+        _chainLeft = 0;
+        _what = what;
+        int here = step.Record.Index;
+        if (target == here && rc.PausedAt == step)
+        {
+            rc.Log.Line($"Turn seek: already at {what} (record #{target}).");
+            return (ReplayController.BackGate.Go, false);
+        }
+        if (target > here && rc.PausedAt == step && SameRoom(rc.Script, here, target) && rc.Script.Steps.Any(s => s.Record.Index == target))
+        {
+            _t0 = Stopwatch.GetTimestamp();
+            _from = here;
+            _settledAt = -1;
+            ScreenCover.Show();
+            Target = target;
+            _path = "turn-forward";
+            _detail = $"the replay played on from record #{here} to the target";
+            rc.Log.Line($"Turn seek: from record #{here} to {what} (record #{target}), forward in the room: the replay plays on to it.");
+            return (ReplayController.BackGate.Go, true);
+        }
+        rc.Log.Line($"Turn seek: from record #{here} to {what} (record #{target}).");
+        return (await ToAsync(rc, step, target, "turn-"), false);
+    }
+
+    private static string _what = "";
+
+    /// <summary>From the decision at <paramref name="step"/> to the earlier decision <paramref name="target"/> (or, by a
+    /// load, a later one in another room): a Back's paths. <paramref name="prefix"/> goes before the path's name.</summary>
+    private static async Task<ReplayController.BackGate> ToAsync(ReplayController rc, ReplayStep step, int target, string prefix)
+    {
+        int here = step.Record.Index;
         _t0 = Stopwatch.GetTimestamp();
         _from = here;
         ScreenCover.Show();
@@ -383,11 +431,11 @@ internal static class StepBack
             if (!rc.BackRewind(target))
             {
                 rc.Log.Line($"Back: {line}; but the replay has no step for record #{target}.");
-                return Failed(rc, target, path);
+                return Failed(rc, target, prefix + path);
             }
             rc.Log.Line($"Back: {line}; at record #{target}.");
             Target = target;
-            _path = path;
+            _path = prefix + path;
             _detail = line;
             await ArriveAsync(rc, target, settle: false);
             return ReplayController.BackGate.Rewound;
@@ -401,7 +449,7 @@ internal static class StepBack
         {
             rc.Log.Line($"Back: {firstLine}; the game replays from record #{first} to #{target}.");
             Target = target;
-            _path = "fight-copy+game";
+            _path = prefix + "fight-copy+game";
             _detail = $"from the fight's copy of record #{first}, the decisions to the target replayed in the game";
             return ReplayController.BackGate.Rewound;
         }
@@ -409,16 +457,16 @@ internal static class StepBack
         if (CheckpointFor(rc.Tape, target) is not { } cp)
         {
             rc.Log.Line($"Back: no checkpoint before record #{target} to load.");
-            return Failed(rc, target, "load");
+            return Failed(rc, target, prefix + "load");
         }
-        bool sameRoom = SameRoom(rc.Script, target, here);
+        bool sameRoom = target < here ? SameRoom(rc.Script, target, here) : SameRoom(rc.Script, here, target);
         bool targetInFight = !OnRewardScreen(rc.Script, target) && rc.Script.Records.Any(r => r.Index < target && r.Index > cp.Record && r is BoundaryRecord { Type: BoundaryType.CombatStart });
-        path = !sameRoom ? "load-previous-room"
+        path = !sameRoom ? (target < here ? "load-previous-room" : "load-later-room")
             : OnRewardScreen(rc.Script, here) && targetInFight ? "load-rewards-into-fight"
             : inFight ? "load-in-fight"
             : "load-in-room";
         Target = target;
-        _path = path;
+        _path = prefix + path;
         string which = cp.Point switch
         {
             2 => $"floor {cp.Floor}'s fight end",
@@ -428,7 +476,7 @@ internal static class StepBack
         };
         _detail = $"checkpoint #{cp.Record} ({which})" + (targetInFight ? ", the fight replayed to the target" : "");
         rc.Log.Line($"Back: from record #{here} to #{target} by a load ({path}): {_detail}.");
-        rc.PendingReload = new Reload(target, cp.Record, cp.Point, path, here);
+        rc.PendingReload = new Reload(target, cp.Record, cp.Point, prefix + path, here);
         rc.Stop($"Back to record #{target}: loading checkpoint #{cp.Record}");
         return ReplayController.BackGate.Reload;
     }
@@ -452,8 +500,14 @@ internal static class StepBack
         Target = null;
         TaskHelperRun(ScreenCover.HideAsync());
         rc.Log.Line($"Back: at record #{target} after {ms:0} ms ({_path}; {_detail}).");
+        if (_case == "overlay-turn")
+        {
+            string turnLine = $"Turn seek: at {_what} (record #{target}, from #{_from}) after {ms:0} ms by {_path} ({_detail}); {FightCopies.Facts()} kept.";
+            rc.Log.Line(turnLine);
+            ModEntry.Log(turnLine);
+        }
         // A load's replay to the target is a new replay: its step timings are the fast-forward's.
-        if (_path.StartsWith("load", StringComparison.Ordinal))
+        if (_path.Contains("load", StringComparison.Ordinal))
             foreach (string timing in rc.Timings.Lines()) rc.Log.Line("Back: fast-forward " + timing.TrimStart());
         var done = new Done(Path.GetFileNameWithoutExtension(rc.TapePath), _case, _from, target, _path, ms, _detail);
         Backs.Add(done);
@@ -513,12 +567,13 @@ internal static class StepBack
     /// it, as a Back's load goes. Null when no checkpoint comes before it. Timed and written as a Back is (case
     /// <c>overlay-seek</c>).
     /// </summary>
-    public static Reload? GoTo(PlaybackTape tape, int target, string path)
+    public static Reload? GoTo(PlaybackTape tape, int target, string path, string @case = "overlay-seek", string what = "")
     {
         if (CheckpointFor(tape, target) is not { } cp) return null;
         _t0 = Stopwatch.GetTimestamp();
         _from = -1;
-        _case = "overlay-seek";
+        _case = @case;
+        _what = what;
         _path = path;
         _detail = $"checkpoint #{cp.Record} (point {cp.Point}), the replay to the target";
         _chainLeft = 0;

@@ -56,6 +56,7 @@ static class SelfTest
             CoopScript();
             ResumeScript();
             FightEndScript();
+            FightTurnsScript();
             FightEndLeftovers(dir);
             BlitzScript();
             CardClaimBeforeItsPick();
@@ -211,6 +212,35 @@ static class SelfTest
         (bad, _) = a.Compare(SaveFacts.FromSaveJson(Save("S2", 50, 12, hp: 60)));
         Check(bad.Count == 1 && bad[0].Contains("seed"), "a seed that differs is a mismatch");
     }
+
+    /// <summary>A fight's turns for the overlay's turn seeks: the player's turns are the turn starts with a decision after
+    /// them (the enemies' turn start has none), each turn's first decision its seek target.</summary>
+    static void FightTurnsScript()
+    {
+        var records = new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Bnd(4, 2, "CombatRoom")),
+            Rec(1, Bnd(1, 2, "CombatRoom", 0)),
+            Rec(2, Bnd(6, 2, "CombatRoom")),
+            Rec(3, Act("NetPlayCardAction", 0)),
+            Rec(4, Act("NetPlayCardAction", 0)),
+            Rec(5, Act("NetEndPlayerTurnAction", 0)),
+            Rec(6, Act("NetReadyToBeginEnemyTurnAction", 0)),
+            Rec(7, Bnd(6, 2, "CombatRoom")),
+            Rec(8, Bnd(6, 2, "CombatRoom")),
+            Rec(9, Act("NetPlayCardAction", 0)),
+            Rec(10, Bnd(5, 2, "CombatRoom")),
+            Rec(11, Act("NetVoteForMapCoordAction", 1)),
+        };
+        var fights = FightTurns.Of(ReplayScript.Build(records));
+        Check(fights.Count == 1 && fights[0].Floor == 2 && fights[0].Start == 0 && fights[0].End == 10, "turns: one fight, floor 2, #0 to #10");
+        var f = fights[0];
+        Check(f.Turns.SequenceEqual(new[] { 3, 9 }), "turns: turn 1 at #3, turn 2 at #9 (the enemies' turn start has no decision): " + string.Join(",", f.Turns));
+        Check(f.TurnOf(4) == 1 && f.TurnOf(5) == 1 && f.TurnOf(9) == 2 && f.TurnOf(2) == 0, "turns: a record's turn");
+        Check(f.TurnStart(2) == 9 && f.TurnStart(3) == null && f.TurnStart(0) == null, "turns: a turn's first decision");
+        Check(FightTurns.At(fights, 9) == f && FightTurns.At(fights, 11) == null, "turns: the map vote after the fight is in none");
+    }
+
 
     /// <summary>Back's load of a fight-end checkpoint (point 2): saved before the fight's CombatEnd is written, so a
     /// replay from it does not expect that boundary; a room entry's checkpoint keeps it.</summary>

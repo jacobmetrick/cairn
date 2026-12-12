@@ -22,6 +22,7 @@ try
         >= 4 when args[0] == "records" => Records(args[1], long.Parse(args[2]), long.Parse(args[3])),
         >= 2 when args[0] == "strip" => Strip(args[1]),
         >= 2 when args[0] == "shelf" => Shelf(args[1]),
+        >= 2 when args[0] == "fights" => Fights(args.Skip(1).ToArray()),
         _ => Usage(),
     };
 }
@@ -122,6 +123,40 @@ static int Script(string path, int? from)
     if (from is int f) script = script.StartingAfter(f);
     foreach (var s in script.Steps) Console.WriteLine($"{s.Record.Index,6} {s.Number,5} {s.Role,-10} {s.Record.Describe()}");
     Console.WriteLine($"{script.Steps.Count} steps, {script.DecisionCount} decisions" + (from != null ? $", {script.DecisionsBefore} before record {from}" : ""));
+    return 0;
+}
+
+static int Fights(string[] paths)
+{
+    var files = paths.SelectMany(p => Directory.Exists(p) ? Directory.GetFiles(p, "*.cairn") : new[] { p }).OrderBy(f => f, StringComparer.Ordinal).ToList();
+    var all = new List<(string Tape, int Floor, int Decisions, int Turns, int MaxPerTurn)>();
+    foreach (var f in files)
+    {
+        PlaybackTape t;
+        try { t = PlaybackTape.Open(f); } catch (Exception e) { Console.WriteLine($"{Path.GetFileName(f)}: {e.Message}"); continue; }
+        var records = t.Tape.Records.Where(r => !r.Superseded).Select(CairnPlayback.Core.TapeRecord.From).ToList();
+        var script = ReplayScript.Build(records);
+        var decisions = script.Steps.Where(s => s.IsDecision).GroupBy(s => s.Number).Select(g => g.First().Record.Index).ToList();
+        foreach (var fight in FightTurns.Of(script))
+        {
+            var inFight = decisions.Where(fight.Holds).ToList();
+            var perTurn = Enumerable.Range(1, fight.Turns.Count).Select(k => inFight.Count(d => fight.TurnOf(d) == k)).ToList();
+            all.Add((Path.GetFileNameWithoutExtension(f), fight.Floor, inFight.Count, fight.Turns.Count, perTurn.Count == 0 ? 0 : perTurn.Max()));
+            if (files.Count == 1)
+                Console.WriteLine($"  floor {fight.Floor,2} fight #{fight.Start}-#{fight.End}: {inFight.Count} decisions, turns at " + string.Join(" ", fight.Turns.Select(r => "#" + r)));
+        }
+    }
+    foreach (var x in all.OrderByDescending(x => x.Decisions).Take(15))
+        Console.WriteLine($"  {x.Decisions,4} decisions {x.Turns,3} turns (max {x.MaxPerTurn,2} a turn)  {x.Tape} floor {x.Floor}");
+    if (all.Count == 0) return 0;
+    var d = all.Select(x => x.Decisions).OrderBy(x => x).ToList();
+    int Q(double q) => d[(int)Math.Min(d.Count - 1, Math.Floor(q * d.Count))];
+    Console.WriteLine($"{all.Count} fights in {files.Count} tapes: decisions median {Q(0.5)}, p90 {Q(0.9)}, p99 {Q(0.99)}, max {d[^1]}; over 80: {d.Count(x => x > 80)}, over 120: {d.Count(x => x > 120)}, over 160: {d.Count(x => x > 160)}");
+    var tu = all.Select(x => x.Turns).OrderBy(x => x).ToList();
+    Console.WriteLine($"turns median {tu[tu.Count / 2]}, max {tu[^1]}; decisions a turn max {all.Max(x => x.MaxPerTurn)}");
+    int[] edges = { 0, 10, 20, 40, 80, 120, 160, int.MaxValue };
+    for (int i = 0; i + 1 < edges.Length; i++)
+        Console.WriteLine($"  {edges[i],3}-{(edges[i + 1] == int.MaxValue ? "" : (edges[i + 1] - 1).ToString()),-4} {d.Count(x => x >= edges[i] && x < edges[i + 1]),5}");
     return 0;
 }
 

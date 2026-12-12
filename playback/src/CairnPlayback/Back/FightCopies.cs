@@ -13,7 +13,7 @@ namespace CairnPlayback;
 /// idle, the run's model is copied in place (<see cref="Memento"/>: exact, 3,897 of 3,897 write-backs in §8.2). A step
 /// back to a decision of the current fight that has a copy writes that copy back, rebuilds the combat screen and moves
 /// the replay's cursor there: no main menu, no room load. Copies are kept for the current fight only (§8.2: keeping
-/// every copy of a run costs over a gigabyte), at most <see cref="Max"/>.
+/// every copy of a run costs over a gigabyte), inside a memory budget (<see cref="BudgetBytes"/>).
 /// <para>A copy holds the model, not the screen: after a write-back every creature's node is made again from the
 /// model, the hand's card nodes are matched to the hand, the pile counts and end-turn button are set
 /// (<see cref="CombatScreen.Refresh"/>), and the combat state's change event is raised for the counters that
@@ -21,7 +21,6 @@ namespace CairnPlayback;
 /// </summary>
 internal static class FightCopies
 {
-    public const int Max = 80;
     private static readonly List<Memento> Copies = new();
     private static readonly MethodInfo? Notify =
         typeof(CombatStateTracker).GetMethod("NotifyCombatStateChanged", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -44,14 +43,32 @@ internal static class FightCopies
         else Copies.Clear();
     }
 
-    /// <summary>Keeps at most <see cref="Max"/> copies: the oldest fight copy goes first, so a long event fight keeps
-    /// the event's copies taken before it.</summary>
+    /// <summary>
+    /// The copy policy (0.19.0; numbers in <c>docs/TURN-SEEKS.md</c>): a copy before every decision of the current fight, with
+    /// no cap on their number, inside a memory budget of <see cref="BudgetBytes"/> (the copies' own estimate,
+    /// <see cref="Memento.EstimatedBytes"/>, within 10% of the heap they keep). Over it, the oldest copy that is not a turn's
+    /// first decision goes first, so every turn of a long fight stays a write-back for a turn seek; then the oldest fight
+    /// copy. An event's copies kept over its fight go last. Route A's longest fights (112 decisions in a 4-seat co-op
+    /// fight, 77 in a final boss at about 1.6 MB a copy) stay whole under it. <see cref="MaxCount"/> is a backstop.
+    /// </summary>
+    public const long BudgetBytes = 256L * 1024 * 1024;
+    public const int MaxCount = 1000;
+
+    /// <summary>Copies kept now, and their estimated bytes (for the log and the UI check).</summary>
+    public static string Facts() => $"{Copies.Count} copies, {Copies.Sum(c => c.EstimatedBytes) / 1048576.0:0.0} MB";
+
     private static void Trim()
     {
-        while (Copies.Count > Max)
+        if (CopyMeasure.On) return;
+        long bytes = Copies.Sum(c => c.EstimatedBytes);
+        while (Copies.Count > 1 && (bytes > BudgetBytes || Copies.Count > MaxCount))
         {
-            int k = Copies.FindIndex(c => c.Kind == CopyKind.Fight);
-            Copies.RemoveAt(k >= 0 ? k : 0);
+            // The newest copy stays: it was just taken for the decision at hand.
+            int k = Copies.FindIndex(c => c.Kind == CopyKind.Fight && !c.TurnStart && c != Copies[^1]);
+            if (k < 0) k = Copies.FindIndex(c => c.Kind == CopyKind.Fight && c != Copies[^1]);
+            if (k < 0) k = 0;
+            bytes -= Copies[k].EstimatedBytes;
+            Copies.RemoveAt(k);
         }
     }
 
@@ -355,18 +372,34 @@ internal static class FightCopies
         return copyStage == null || liveStage == null || copyStage == liveStage;
     }
 
+    private static (string Path, HashSet<int> Starts)? _turnStarts;
+
+    /// <summary>The records that start a turn on the replay's tape (its whole script's fights), worked out once per tape.</summary>
+    private static HashSet<int> TurnStarts(ReplayController rc)
+    {
+        if (_turnStarts is { } t && t.Path == rc.TapePath) return t.Starts;
+        var starts = Core.FightTurns.Starts(Core.FightTurns.Of(StepBack.Full(rc)));
+        _turnStarts = (rc.TapePath, starts);
+        return starts;
+    }
+
     /// <summary>Before a fight action is issued, with the game idle.</summary>
     public static void Capture(ReplayController rc, int record)
     {
         if (!On(rc) || !CombatManager.Instance.IsInProgress || Has(record)) return;
         try
         {
+            CopyMeasure.Before();
+            long t0 = Stopwatch.GetTimestamp();
             var copy = Memento.Capture(Memento.Roots(), Memento.LiveChecksum());
+            double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
             copy.Record = record;
             copy.Mark = rc.TakeMark();
             copy.Turn = TurnStage();
+            copy.TurnStart = TurnStarts(rc).Contains(record);
             Copies.Add(copy);
             Trim();
+            CopyMeasure.After(rc, copy, ms, Copies.Count);
         }
         catch (Exception ex) { ModEntry.LogError($"In-room undo: could not copy the run at record #{record}: {ex.Message}"); }
     }
