@@ -29,6 +29,19 @@ namespace CairnPlayback.Core
         /// on a Steam run it is a Steam ID.</summary>
         public ulong? LocalNetId => Tape.Header.GetUInt(142);
 
+        /// <summary>The producer (header key 6, <c>[name, version]</c>), or null.</summary>
+        public (string Name, Version Version)? Recorder =>
+            Tape.Header.Get(6) is { IsArray: true, Items: { Count: >= 2 } items } && items[0].Text is { } name
+            && Version.TryParse(items[1].Text ?? "", out var v) ? (name, v) : null;
+
+        /// <summary>
+        /// A fight-end checkpoint's key 6 is the players' combat state once the fight's end settled: Cairn Recorder
+        /// 1.6.0 on. Earlier ones read it at the save, before a fight won as the enemies' turn ends counts the turn up
+        /// (29NTCMDF6R1Q #1265), so a load of one takes the room's next checkpoint's key 6 instead.
+        /// </summary>
+        public bool FightEndLeftoversSettled =>
+            Recorder is { } r && (r.Name != "cairn-recorder" || r.Version >= new Version(1, 6, 0));
+
         /// <summary>Reads <paramref name="path"/> (a copy: Playback never opens the user's tape itself). Throws
         /// <see cref="TapeFormatException"/> for a file the reader cannot read at all; damage after the header is in
         /// <see cref="Tape"/>'s problems.</summary>

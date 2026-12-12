@@ -251,6 +251,7 @@ internal sealed partial class RecordingSession
         cm.CombatSetUp += OnCombatSetUp;
         cm.CombatEnded += OnCombatEnded;
         cm.TurnStarted += OnTurnStarted;
+        cm.TurnEnded += OnTurnEnded;
         if (RecorderConfig.Current.RecordChecksums && rm.ChecksumTracker is { IsEnabled: true } tracker)
         {
             _checksums = tracker;
@@ -280,6 +281,7 @@ internal sealed partial class RecordingSession
             cm.CombatSetUp -= OnCombatSetUp;
             cm.CombatEnded -= OnCombatEnded;
             cm.TurnStarted -= OnTurnStarted;
+            cm.TurnEnded -= OnTurnEnded;
         }
         catch (Exception ex)
         {
@@ -292,6 +294,7 @@ internal sealed partial class RecordingSession
     {
         if (_ended) return;
         Guarded("mod choice", FlushModChoices);
+        Guarded("fight-end checkpoint", FlushFightEnd);
         WriteBoundary(BoundaryType.RunEnd, includeRng: true);
         FlushReserved();
         _ended = true;
@@ -310,6 +313,7 @@ internal sealed partial class RecordingSession
     {
         if (_ended) return;
         Guarded("mod choice", FlushModChoices);
+        Guarded("fight-end checkpoint", FlushFightEnd);
         _ended = true;
         Unsubscribe();
         if (Current == this) Current = null;
@@ -325,12 +329,63 @@ internal sealed partial class RecordingSession
         // A pick on a mod's screen waits for a Choice that would cover it; any other record comes after it.
         FlushModChoices();
         if (record.GetUInt(0) != (ulong)Records.Session) _inPlaceWritten = false;
+        if (_heldFightEnd != null)
+        {
+            if (!SettlesFightEnd(record)) { _heldAfter.Add(record); return -1; }
+            FlushFightEnd();
+        }
+        return Append(record);
+    }
+
+    private long Append(CborValue record)
+    {
         if (_sink.Failed != null && !_disarmed)
         {
             _disarmed = true;
             ModEntry.LogError($"The tape writer stopped ({_sink.Failed}); nothing more is recorded this session.");
         }
         return _sink.Append(record);
+    }
+
+    // A fight-end checkpoint (point 2) waits for the fight's end to settle before its key 6 is read (1.6.0): the game
+    // saves inside its combat end, and a fight won as the enemies' turn ends switches sides after that (CombatManager
+    // EndEnemyTurn: its IsCombatEnding guard is false once the combat is over), counting the players' turn up. Its save,
+    // counters and mod state are taken at the save; the records after it wait with it, in order, so the tape reads as
+    // before. Written at the side switch (CombatManager.TurnEnded), else before the next record a player's input makes,
+    // the next checkpoint or room change, or the session's end.
+    private Func<CborValue>? _heldFightEnd;
+    private readonly List<CborValue> _heldAfter = new();
+
+    private static bool SettlesFightEnd(CborValue record)
+    {
+        switch ((int)(record.GetUInt(0) ?? 0))
+        {
+            case Records.Action: case Records.Choice: case Records.Session: case Records.RewardClaim: case Records.ShopBuy:
+            case Records.RestOption: case Records.NetMessage: case Records.ConsoleCommand: case Records.ModChoice:
+            case Records.RawInput: case Records.Checkpoint:
+                return true;
+            case Records.Boundary:
+                return record.GetUInt(2) is not ((ulong)BoundaryType.CombatEnd or (ulong)BoundaryType.TurnStart);
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>Writes a held fight-end checkpoint, with the players' combat state as it stands now, and the records after it.</summary>
+    private void FlushFightEnd()
+    {
+        if (_heldFightEnd is not { } make) return;
+        _heldFightEnd = null;
+        var held = _heldAfter.ToList();
+        _heldAfter.Clear();
+        Append(make());
+        foreach (var r in held) Append(r);
+    }
+
+    /// <summary>The game switched sides (<c>CombatManager.TurnEnded</c>): after a fight's end, its last change to the turn.</summary>
+    private void OnTurnEnded(CombatState _)
+    {
+        if (_heldFightEnd != null) Guarded("fight-end checkpoint", FlushFightEnd);
     }
 
     // A replayer's in-place reset (spec 5.6, Session key 42 = 3): one Session per reset, however many counters it sets.
@@ -364,6 +419,8 @@ internal sealed partial class RecordingSession
             _faults++;
             _disarmed = true;
             ModEntry.LogError($"Recorder fault in {what}; recording stops for this session and the tape is marked incomplete. {ex}");
+            try { if (_heldFightEnd != null) FlushFightEnd(); }
+            catch { /* the fault below still goes in */ }
             try { _sink.Append(Records.MakeFault($"{what}: {ex.GetType().Name}: {ex.Message}")); }
             catch { /* nothing more to do */ }
         }
@@ -419,9 +476,21 @@ internal sealed partial class RecordingSession
             return;
         }
         FlushReserved();
+        FlushFightEnd();
         if (point is Records.PointRoom) _sink.Cut();
         var counters = ReadCounters();
         var modState = ModStateAt(point, json);
+        if (point == Records.PointFightEnd)
+        {
+            // Key 6 once the fight's end settles (_heldFightEnd above).
+            FlushModChoices();
+            _inPlaceWritten = false;
+            int floor = _state.TotalFloor, schema = SchemaVersion();
+            _heldFightEnd = () => Records.MakeCheckpoint(point, floor, json, schema, counters, modState, ReadLeftovers());
+            _heldAfter.AddRange(_afterCheckpoint);
+            _afterCheckpoint.Clear();
+            return;
+        }
         long n = Emit(Records.MakeCheckpoint(point, _state.TotalFloor, json, SchemaVersion(), counters, modState, ReadLeftovers()));
         foreach (var r in _afterCheckpoint) Emit(r);
         _afterCheckpoint.Clear();

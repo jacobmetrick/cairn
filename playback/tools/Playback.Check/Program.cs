@@ -7,6 +7,7 @@ using CairnPlayback.Core;
 //   info <tape>     a tape's floors and room checkpoints, as a seek sees them (run it on copies in tapes\)
 //   save <tape> N   the save of checkpoint record N, as JSON (for a diff)
 //   script <tape> [N]  the replay script (every step and its role), or from the checkpoint at record N
+//   leftovers <tape>   each fight-end checkpoint's key 6 beside the room's next checkpoint's (players by slot)
 var sw = Stopwatch.StartNew();
 int rc;
 try
@@ -15,6 +16,7 @@ try
     {
         >= 1 when args[0] == "selftest" => SelfTest.Run(),
         >= 2 when args[0] == "info" => Info(args[1]),
+        >= 2 when args[0] == "leftovers" => Leftovers(args[1]),
         >= 3 when args[0] == "save" => SaveOf(args[1], long.Parse(args[2])),
         >= 2 when args[0] == "script" => Script(args[1], args.Length >= 3 ? int.Parse(args[2]) : null),
         >= 4 when args[0] == "records" => Records(args[1], long.Parse(args[2]), long.Parse(args[3])),
@@ -51,6 +53,30 @@ static int Info(string path)
             + (facts.Seed != t.Seed ? $"  SEED {facts.Seed}" : ""));
     }
     return t.Tape.Damaged ? 1 : 0;
+}
+
+// Each fight-end checkpoint's (point 2) key 6 and the next checkpoint's: equal from Cairn Recorder 1.6.0 on (key 6 read
+// once the fight's end settles); before it, a fight won as the enemies' turn ends shows the turn one lower at the fight end.
+static int Leftovers(string path)
+{
+    var t = PlaybackTape.Open(path);
+    var all = t.Index.Checkpoints.OrderBy(c => c.Record).ToList();
+    string Show(Checkpoint cp) => cp.Leftovers.Count == 0 ? "-"
+        : string.Join(" ", cp.Leftovers.OrderBy(kv => kv.Key).Select((kv, i) => $"p{i}:turn {kv.Value.Turn} phase {kv.Value.Phase} energy {kv.Value.Energy} stars {kv.Value.Stars}"));
+    Console.WriteLine($"{Path.GetFileName(path)}: recorder {t.Recorder?.Name} {t.Recorder?.Version}; fight-end key 6 settled: {t.FightEndLeftoversSettled}");
+    int ends = 0, differ = 0;
+    for (int i = 0; i < all.Count; i++)
+    {
+        if (all[i].Point != 2) continue;
+        ends++;
+        var cp = t.Load(all[i]);
+        var next = i + 1 < all.Count ? t.Load(all[i + 1]) : null;
+        bool same = next == null || Show(cp) == Show(next);
+        if (!same) differ++;
+        Console.WriteLine($"  floor {all[i].Floor,2} #{all[i].Record,-5} {Show(cp)}" + (next == null ? "  (no later checkpoint)" : same ? "  = next" : $"  DIFFERS from #{next.Record}: {Show(next)}"));
+    }
+    Console.WriteLine($"  {ends} fight end(s), {differ} with key 6 other than the next checkpoint's");
+    return 0;
 }
 
 static int SaveOf(string path, long record)

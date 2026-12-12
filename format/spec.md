@@ -229,7 +229,11 @@ A Checkpoint holds a save of the run the game can load as is (design 5.4): full 
   every counter between checkpoints is "one past the highest seen". A writer that cannot read a counter leaves key 5
   out and clears capability 4 (registry 6).
 - **Combat leftovers** (key 6): `{net ID: [turn number, turn phase, energy, stars]}`, read at the save point from each
-  player's combat state. The game keeps these from a fight's end until the next fight and its state checksum reads them
+  player's combat state; at a fight's end (point 2), once the fight's end has settled (the game can still change them
+  after that save: a fight won as the enemies' turn ends counts the players' turn up). A writer that waits holds the
+  checkpoint and the records after it and writes them in their order, so the record order is the save's. Cairn Recorder
+  before 1.6.0 read a fight end's at the save: a reader loading one of its fight-end checkpoints takes the room's next
+  checkpoint's key 6 (header key 6 names the producer). The game keeps these from a fight's end until the next fight and its state checksum reads them
   (the full combat state's player entries), but its save does not hold them: a reader that loads a checkpoint after a
   fight puts them back on the players, or the first checksum there differs. Players with no combat state (no fight yet)
   are left out, and key 6 with them when no player has one. The old Playback's saves held the same as

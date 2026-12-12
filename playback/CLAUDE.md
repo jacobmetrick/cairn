@@ -5,7 +5,8 @@ The new Playback (design `../docs/design/next-format.md` 11.1 and 11.3 step 3). 
 checkpoint save, and replay the meaning-level records after it with checks (state checksums, boundary state), co-op
 seats included (0.4.0), console commands too (0.5.0), resumes too (0.6.0), mod state and mod-screen picks too
 (0.7.0), and Back (0.8.0, design 11.4); Recorder 1.5.0's RawInput records (kind 18) are information, passed over like
-the counter records where a Blitz purchase moves before its effects or a resume's echoes are found (0.8.1).** Next:
+the counter records where a Blitz purchase moves before its effects or a resume's echoes are found (0.8.1); a fight-end
+checkpoint's own key 6 from Recorder 1.6.0 on (0.8.2).** Next:
 feeding from raw inputs (and then deciding whether to keep them, design 6), the mod build check, the overlay and tape
 browser (design 11.3 steps 4–5). There is no menu entry yet: the unattended check is the only way in.
 
@@ -99,9 +100,10 @@ target (point 0, 1 or 2: a target on a won fight's reward screen loads the fight
 (no main menu) and loaded as a seek loads it, with the game's asset preloads skipped (`BackLoadNoPreloads`, ported:
 about half the `LoadRun`), then a new replay to the target, with the screen covered. That covers every Back into an earlier
 room and the mid-room cases a copy cannot take (into a fight from its reward screen, at a choice paused inside an
-action, a mini-game's screen, a treasure room). A fight-end checkpoint's key 6 can predate the game's last change (a
+action, a mini-game's screen, a treasure room). A fight-end checkpoint's key 6 from Cairn Recorder before 1.6.0 can predate the game's last change (a
 fight won in the enemies' turn counts the turn up after the save: 29NTCMDF6R1Q #1265), so its load takes the leftovers
-of the room's next checkpoint (`Seek.LeftoversAfterFightEnd`). Co-op: a Back to a teammate's choice loads (writing a
+of the room's next checkpoint (`Seek.LeftoversAfterFightEnd`); 1.6.0 on reads it once the fight's end settles, and the
+load uses the checkpoint's own (0.8.2, `PlaybackTape.FightEndLeftoversSettled`, header key 6). Co-op: a Back to a teammate's choice loads (writing a
 copy back and delivering their choice again completed a game task twice, 0HMKWXD21573 #157). Mods: on a tape that keeps mod state
 (kind 14) every Back loads (a copy holds the game's models, not a mod's own state; the checkpoint's save and the
 mod-state replay put it back); the mod-state replay's progress and a held mod-screen pick go back with a copy too
@@ -178,7 +180,9 @@ per tape and floor, env `cn-mm-seek`), then the tables regenerate. Replay covera
 
 `Playback.Check script <tape> [record]` prints the replay script (each step's role), `save <tape> <record>` a
 checkpoint's save JSON, `records <tape> FROM TO` the records in CBOR diagnostic notation (saves and dumps by size;
-headers and payloads can hold net IDs: write it to a file in `tapes\`, never into a commit).
+headers and payloads can hold net IDs: write it to a file in `tapes\`, never into a commit), `leftovers <tape>` each
+fight-end checkpoint's key 6 beside the next checkpoint's (players by slot; from Recorder 1.6.0 on they agree except
+across a resume, which resets them).
 
 ## T0
 

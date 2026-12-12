@@ -37,7 +37,14 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
   is `ToSave(preFinishedRoom)` as JSON, with counters (public `NextActionId`, `NextHookId`, `ChoiceIds`,
   `GetNextRewardIds()`), combat leftovers (key 6: each player's turn number, phase, energy and stars from the last
   fight, which the state checksum reads and the save lacks; absent before the first fight), mod state (key 7) and the
-  save schema version. The room-entry Boundary's key 41 names it.
+  save schema version. The room-entry Boundary's key 41 names it. A fight end's checkpoint (1.6.0) reads key 6 once
+  the fight's end settles: the game saves inside its combat end, and a fight won as the enemies' turn ends switches
+  sides after that save, counting the turn up (`CombatManager.EndEnemyTurn`: its `IsCombatEnding` guard is false once
+  the combat is over; 29NTCMDF6R1Q #1265 had turn 2, the room's next checkpoint turn 3). So the checkpoint (save,
+  counters and mod state taken at the save) and the records after it are held and written in their order at the
+  side switch (`CombatManager.TurnEnded`), else before the next input record (action, choice, claim, purchase, rest
+  option, message, console command, mod pick, raw input, Session), checkpoint or room boundary, or at the session's
+  end (`RecordingSession.cs`, `_heldFightEnd`).
 - **Resume** (a save loaded: `RunState.FromSerializable` prefix): the loaded save's hash (JSON without `save_time`,
   `num_reloads`) against the in-progress tapes of the same run key, each checkpoint's save put through the game's own
   load round trip first (`SaveManager.FromJson` then `ToJson`: the game's load is lossy, so a save never equals the

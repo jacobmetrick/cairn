@@ -161,7 +161,7 @@ are design 11.3.
 | Checkpoints: the game's full save at every room entry, fight end, event end, recording start and resume (kind 20) | Recorder 1.0.0+, `RecordingSession.Events.cs`; format spec |
 | Seek to any room in 0.9 s median from a cold start (old: 46 s cold, 1.35 s from a kept save); every room of two tapes landed clean | `playback/Seek.cs`; MIGRATION-MEASURES "Seek to a room" |
 | Recorded counters (Checkpoint key 5), ChoiceReserved (21), RewardSetBegun (22): no ID inference | Recorder; `format/registry.md` |
-| Combat leftovers per checkpoint (key 6); Boundary key 41 naming the room's checkpoint | Recorder 1.1.0 |
+| Combat leftovers per checkpoint (key 6), a fight end's read once the fight's end settles (1.6.0); Boundary key 41 naming the room's checkpoint | Recorder 1.1.0, 1.6.0; `Playback.Check leftovers` compares each fight end's with the next checkpoint's |
 | Tape size: a 48-floor run is 60–61 KB repacked, 37–41% of the old lean tape, with over 6 MB of saves inside | MIGRATION-MEASURES "Tape size" |
 | One file valid at every moment: no finalizer; a crash loses at most the current record; tested by a crash at every byte and 3,000 damaged copies | `src/Cairn.Tape`, `Cairn.Tape.Check selftest` |
 | Segments and Session records with key 42 (continue, rollback, gap, in place); superseded records kept for analysis | Recorder 1.3.0, Playback 0.6.0; format spec 5.6 |

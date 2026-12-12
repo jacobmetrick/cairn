@@ -55,6 +55,7 @@ static class SelfTest
             CoopScript();
             ResumeScript();
             FightEndScript();
+            FightEndLeftovers(dir);
             BlitzScript();
         }
         finally { Directory.Delete(dir, true); }
@@ -202,6 +203,23 @@ static class SelfTest
             "fight end: a replay from it does not expect the fight's CombatEnd; the map vote is its first decision");
         var fromEntry = script.StartingAfter(0);
         Check(!fromEntry.StartsAtFightEnd && fromEntry.Steps.First(s => s.Record.Index == 6).Role == StepRole.Checkpoint, "fight end: from the room's entry the CombatEnd is checked");
+    }
+
+    /// <summary>Whose fight-end key 6 is read once the fight's end settled (Cairn Recorder 1.6.0 on): older tapes' loads
+    /// take the room's next checkpoint's instead.</summary>
+    static void FightEndLeftovers(string dir)
+    {
+        var s = new FileTapeStorage(dir);
+        foreach (var (name, version, settled) in new (string?, string?, bool)[]
+                 { (null, null, false), ("cairn-recorder", "1.5.0", false), ("cairn-recorder", "1.6.0", true), ("cairn-recorder", "1.10.1", true) })
+        {
+            var header = Header();
+            if (name != null) header.Set(6, CborValue.Arr(CborValue.Str(name), CborValue.Str(version!)));
+            string file = $"k6-{version ?? "none"}.cairn";
+            using (var w = TapeWriter.Create(s, file, header)) { w.Append(Cp(0, 1, Save("SEEDX", 99, 10))); w.Close(null); }
+            var t = PlaybackTape.Open(Path.Combine(dir, file));
+            Check(t.FightEndLeftoversSettled == settled, $"fight-end key 6 settled for recorder {version ?? "(none)"}: {settled}");
+        }
     }
 
     static CairnPlayback.Core.TapeRecord Rec(long n, CborValue v) =>

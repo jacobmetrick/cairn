@@ -215,7 +215,7 @@ As their sources, without key 1 (anchor):
 | 3 | uint | Save encoding: 0 = `SaveManager.ToJson` of `SerializableRun`, UTF-8. | 5 | design 5.2 |
 | 4 | bytes | The save. | 5 | design 5.2 |
 | 5 | map | *opt* Counters: `{1: next action ID, 2: next hook ID, 3: {net ID: [next choice ID, next reward set ID]}}`. | 4 | design 5.3 |
-| 6 | map | *opt* Combat leftovers: `{net ID: [turn number, turn phase, energy, stars]}`, each player's combat state as the last fight left it, read at the save point (spec 5.4). | 5 | design 5.2 |
+| 6 | map | *opt* Combat leftovers: `{net ID: [turn number, turn phase, energy, stars]}`, each player's combat state as the last fight left it, read at the save point (a fight end's: once the fight's end settles; spec 5.4). | 5 | design 5.2 |
 | 7 | map mod ID → bytes | *opt* Mod state (E13 part B's records). | 11 | design 5.2 |
 | 8 | uint | The game's save schema version. | 5 | design 5.2 |
 
