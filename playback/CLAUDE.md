@@ -203,7 +203,11 @@ starts after a 6 s settle at the main menu (`--cairn-check-settle=SECONDS`), so 
 timed with it.
 
 Test tapes: copies of the new Recorder's tapes (`recorder/CLAUDE.md`, "Game checks") in the git-ignored
-`tapes\playback\` (the measure used its N5WQALPVD6BR and 7X40QM2N7HKV re-records). Tapes built by `src\Cairn.Tape.Check
+`tapes\playback\` (the measure used its N5WQALPVD6BR and 7X40QM2N7HKV re-records). The re-records there by Cairn Recorder before 1.3.0
+(`0QMW9DE588F4_…_1797000338`, `ER0ZY92QYFGU_…_1797000504`, both 1.1.0) lack the Session in place (key 42 = 3) where the
+old Playback reset the ID counters (0QMW floor 46, ER0ZY floor 16: action, hook, choice and reward IDs restart at 0 with
+no Session), so from before that point every later checksum differs; use the current re-records (`tapes\rra17\`, Recorder
+1.7.0, clean from floor 1; shared notes `speed-divergence.md`). Tapes built by `src\Cairn.Tape.Check
 size` from copies of an old tape and its kept room-entry saves (`src/CLAUDE.md`) seek the same. Never commit tapes or
 saves.
 
