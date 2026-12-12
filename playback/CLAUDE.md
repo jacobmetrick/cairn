@@ -154,7 +154,7 @@ Paths: `fight-copy`, `room-copy-rewards|event|rest|shop`, `event-over-fight`, `f
 Co-op Back (0.10.0): at a teammate's decision the gate takes a room copy only if the room is idle now and never waits
 for the local room (their option is under way until their next messages, the very next steps): it waited 3 s + 5 s per
 teammate message (0HMKWXD21573's `rooms:4` case 82 s, now 17 s, still clean); a Back there loads.
-0.18.3: a fight copy is written back only where the fight's turn loop waits as it did at the copy
+0.18.4: a fight copy is written back only where the fight's turn loop waits as it did at the copy
 (`FightCopies.TurnStage`: for the turn's end, or between end-turn phase one and two for every player's ready to begin
 the enemies' turn); else the Back loads. The loop is a running task and its signals are completion sources, which a
 copy can't put back. In co-op a teammate's ready is a decision of its own, so a gate waits in that window: 743C77T9VBXN
