@@ -103,6 +103,18 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
   (`InvalidCastException`; the reward screens stopped opening). Kind 18 and key 40 are free (registry 7).
 - **End:** `RunManager.OnEnded` postfix: run-end Boundary, close with claims, repack at q11 (background thread).
   `RunManager.CleanUp` (save and quit) leaves the tape in progress.
+- **The game's quit** (1.9.2, `GameExit.cs`): every exit (the menu's Quit, the window's close button and Alt-F4 through
+  `NGame._Notification` and `NGame.Quit`, the game's error quits, another mod's `SceneTree.Quit` such as the Playback
+  check) ends in `SceneTree.Quit`; Godot then takes the tree down on the main thread while .NET still runs. A plain
+  `Node` under the root (no script of ours), added deferred so it leaves before the game's own nodes, hears
+  `tree_exiting`: the open session is detached as at a save and quit (held records written, tape in progress), and
+  `TapeSink.FinishAll` waits for every writer's backlog, close and repack while they make progress: it gives up, and
+  logs what is left, after 5 s with no step done (a stuck disk) or 30 s in all (a repack cut short is harmless: the next
+  launch repacks). **Why:** the writer is a background thread and
+  nothing waited for it, so on a busy machine a quit right after a run lost the tape's last records or its close, with
+  nothing logged (two v0.115 re-records, 2026-12-12). A crash or a killed process gets no quit: the tail sidecar and the
+  torn-chunk check cover it (`QuitTests`). `build.ps1 -SlowWriter` makes a test build whose writer waits 25 ms a
+  record (`CAIRN_SLOW_WRITER`, output in `bin\vMMMM-slow`) to check it in the game.
 
 ## Not ported yet (later steps of design 11.3)
 
@@ -114,7 +126,7 @@ header; a session that later cannot read counters leaves Checkpoint key 5 out (t
 ## Build and T0
 
 - `powershell -ExecutionPolicy Bypass -File recorder\t0.ps1` (about 20 s): builds the mod against
-  `sts2-envs\builds\v0.114.0` (warnings are errors), runs the unit tests (records, the tape sink with crash and
+  `sts2-envs\builds\v0.114.0` (warnings are errors), runs the unit tests (records, the tape sink with crash, the quit's wait and
   resume, rollback, gap and closed-tape plans, the save hash, the CBOR bridge, `src/Cairn.Mods` storage: names, a run
   written through plain files with a torn append, the move of old files), then `build.ps1` against every later
   game build in `sts2-envs\builds` (v0.115.0).

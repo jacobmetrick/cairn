@@ -21,6 +21,7 @@ public static class ModEntry
             ModBuilds.StartHashing();
             new Harmony(HarmonyId).PatchAll(typeof(ModEntry).Assembly);
             RunManager.Instance.RunStarted += RecordingSession.OnRunStarted;
+            GameExit.Watch();
             if (RecorderConfig.Current.Repack)
             {
                 var names = RecorderStorage.TapeNames();
