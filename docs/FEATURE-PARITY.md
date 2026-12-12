@@ -192,6 +192,9 @@ is started yet.
 | Full combat-state dumps on request, without editing config | Per run, per env or from Playback; today an env's repro flag is edited by hand |
 | A save setting after Take over | Once Playback has Take over; how a saving taken-over run fits its branched tape (Session records, branched tapes) |
 | Shared replay mode | Players watch together, each a real co-op client on a seat; only the host has controls. Builds on co-op Playback |
+| Take over (Playback) | Hand the replayed run to the player at any point, with its branched tape. Not in the first overlay (2026-12-12); wanted later |
+| Attention display toggle | Show what the recording player looked at and was offered (old E17). Needs the Recorder to write it first; wanted later |
+| Choose the seat to watch | Watch a co-op tape as any seat, not only the recorded one. Not in the first overlay; wanted later |
 | Import RunReplays logs and Retry the Spire snapshots | Converting them to `.cairn` would be a `cairn-tool` job |
 | Headless stalls | Only if they recur; the new lane already relaunches after a stall |
 
