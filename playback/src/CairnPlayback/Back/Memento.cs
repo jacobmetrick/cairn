@@ -38,6 +38,8 @@ internal sealed class Memento
     public object? Screen { get; set; }
     /// <summary>The replay's own state at the copy (<see cref="ReplayController.Mark"/>).</summary>
     public object? Mark { get; set; }
+    /// <summary>Where the fight's turn loop waited at a fight copy (<see cref="FightCopies.TurnStage"/>), or null.</summary>
+    public string? Turn { get; set; }
 
     private static readonly Dictionary<Type, FieldInfo[]> FieldCache = new();
     private static readonly Dictionary<Type, bool> SkipCache = new();

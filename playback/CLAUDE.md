@@ -146,6 +146,12 @@ Paths: `fight-copy`, `room-copy-rewards|event|rest|shop`, `event-over-fight`, `f
 Co-op Back (0.10.0): at a teammate's decision the gate takes a room copy only if the room is idle now and never waits
 for the local room (their option is under way until their next messages, the very next steps): it waited 3 s + 5 s per
 teammate message (0HMKWXD21573's `rooms:4` case 82 s, now 17 s, still clean); a Back there loads.
+0.16.1: a fight copy is written back only where the fight's turn loop waits as it did at the copy
+(`FightCopies.TurnStage`: for the turn's end, or between end-turn phase one and two for every player's ready to begin
+the enemies' turn); else the Back loads. The loop is a running task and its signals are completion sources, which a
+copy can't put back. In co-op a teammate's ready is a decision of its own, so a gate waits in that window: 743C77T9VBXN
+`113:2` wrote the copy of #112 (before the turn's end) back there, the end turn replayed again ran no phase one, and
+the replay parted from the tape at #116 (an old bug, not of 0.10.0's co-op gate).
 
 **Card claims (0.16.0, format spec 5.7).** Recorder 1.9.0 writes a RewardClaim's reward set ID and position (keys 10
 and 11) and the local player's card claim right before the pick that completes it. `ReplayScript` makes such a claim

@@ -289,6 +289,39 @@ internal static class FightCopies
     /// <summary>The record of the fight's latest copy before <paramref name="record"/>, or null.</summary>
     public static int? LatestBefore(int record) => Copies.LastOrDefault(c => c.Kind == CopyKind.Fight && c.Record < record)?.Record;
 
+    private static readonly FieldInfo? TurnStateField = typeof(CombatManager).GetField("_turnState", BindingFlags.Instance | BindingFlags.NonPublic);
+
+    /// <summary>
+    /// Where the fight's turn loop waits: for every player to end the turn, or (between end-turn phase one and two) for
+    /// every player to be ready to begin the enemies' turn. The loop is a running task whose await can't be written back,
+    /// and its two signals are completion sources, which a copy doesn't hold. In single player the second wait passes at
+    /// once, but in co-op a teammate's ready message is a decision of its own (743C77T9VBXN #115): a copy from before the
+    /// turn's end written back there left the loop past that end, so the end turn replayed again ran no phase one (no
+    /// discard, no ready of the local player's) and the replay parted from the tape at #116. Null when the game has no
+    /// such state (then copies are used as before).
+    /// </summary>
+    internal static string? TurnStage()
+    {
+        try
+        {
+            if (TurnStateField?.GetValue(CombatManager.Instance) is not { } ts) return null;
+            var t = ts.GetType();
+            string Of(string name) => t.GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(ts) is not { } src ? "none"
+                : src.GetType().GetProperty("Task")?.GetValue(src) is Task { IsCompleted: true } ? "signalled" : "awaited";
+            return $"turn end {Of("EndTurnSignalSource")}, enemy turn {Of("BeginEnemyTurnSignalSource")}";
+        }
+        catch (Exception) { return null; }
+    }
+
+    /// <summary>The fight copy of <paramref name="record"/> was taken with the turn loop waiting where it waits now (or
+    /// either is unknown): only then can it be written back.</summary>
+    public static bool SameTurnStage(int record, out string? copyStage, out string? liveStage)
+    {
+        copyStage = Copies.LastOrDefault(c => c.Record == record && c.Kind == CopyKind.Fight)?.Turn;
+        liveStage = TurnStage();
+        return copyStage == null || liveStage == null || copyStage == liveStage;
+    }
+
     /// <summary>Before a fight action is issued, with the game idle.</summary>
     public static void Capture(ReplayController rc, int record)
     {
@@ -298,6 +331,7 @@ internal static class FightCopies
             var copy = Memento.Capture(Memento.Roots(), Memento.LiveChecksum());
             copy.Record = record;
             copy.Mark = rc.TakeMark();
+            copy.Turn = TurnStage();
             Copies.Add(copy);
             Trim();
         }
