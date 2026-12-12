@@ -173,7 +173,7 @@ internal sealed class ReplaySession
     private StepBack.Reload? PlanPoint(int floor, Point point)
     {
         if (TargetOf(floor, point) is not int target) return null;
-        return StepBack.GoTo(Tape, target, point == Point.Fight ? "seek-fight" : "seek-rewards");
+        return StepBack.GoTo(Tape, target, point == Point.Fight ? "seek-fight" : "seek-rewards", _lookup?.Records);
     }
 
     /// <summary>Loads <paramref name="floor"/>'s room checkpoint, paused at its first decision; or, for a fight's start or

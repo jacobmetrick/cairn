@@ -34,7 +34,8 @@ internal sealed class Memento
     public int Record { get; set; }
     /// <summary>Where the copy was taken (<see cref="FightCopies"/>): in a fight, or on a room's screen outside it.</summary>
     public CopyKind Kind { get; set; }
-    /// <summary>What of the room's screen was noted with the copy (<see cref="RoomScreens.Screen"/>), or null.</summary>
+    /// <summary>What of the room's screen was noted with the copy (<see cref="RoomScreens.Screen"/>; for a copy on a
+    /// rewards screen, that screen's node), or null.</summary>
     public object? Screen { get; set; }
     /// <summary>The replay's own state at the copy (<see cref="ReplayController.Mark"/>).</summary>
     public object? Mark { get; set; }

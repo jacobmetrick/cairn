@@ -136,7 +136,7 @@ at most about 0.25 s, for the riskiest kind of code Playback has.
   launches crash with 0xC0000005 in other places too, the old world's sweeps included (stall notes in sts2-envs
   `backload`, `hunt-sweep`, `rooms-o111` from 2026-12-09, and `cn-mm-replay`, `cn-feed-raw`, `cn-ms-replay` since):
   in a character preload (the Godot preload race of FAST-HEADLESS "Stalls") or mid-fight. The merged 0.15.0 replay
-  check had two (one each), and the env's relaunch replayed the rest clean. **Found (0.18.10):** a use-after-free in Godot's C#
+  check had two (one each), and the env's relaunch replayed the rest clean. **Found (0.19.1):** a use-after-free in Godot's C#
   binding of `ResourceLoader.LoadThreadedGetStatus`, which the game's asset loader calls every frame while it
   preloads (every run, act and room start; a Back's load skips them, the replay after it does not); `docs/HEADLESS-CRASH.md`.
 

@@ -32,11 +32,15 @@ internal sealed class FloorStrip
     private readonly HBoxContainer _choices;
     private readonly Action<RoomGlyph, ReplaySession.Point> _onPick;
     private readonly Action<RoomGlyph>? _onChoose;
+    private readonly bool _keepChooser;
 
     /// <param name="onChoose">Called when a floor with a chooser is selected, before a point is picked (the browser takes
     /// the floor at once, its room's start, and marks it; the overlay seeks only on a point).</param>
-    public FloorStrip(IReadOnlyList<RoomGlyph> rooms, Action<RoomGlyph, ReplaySession.Point> onPick, float width, Action<RoomGlyph>? onChoose = null)
+    /// <param name="keepChooser">The chooser stays up after a pick, the picked point in gold (the browser, 0.18.7); else a
+    /// pick closes it (the overlay, whose pick seeks).</param>
+    public FloorStrip(IReadOnlyList<RoomGlyph> rooms, Action<RoomGlyph, ReplaySession.Point> onPick, float width, Action<RoomGlyph>? onChoose = null, bool keepChooser = false)
     {
+        _keepChooser = keepChooser;
         _rooms = rooms;
         _onPick = onPick;
         _onChoose = onChoose;
@@ -111,7 +115,7 @@ internal sealed class FloorStrip
         _choices.AddChild(label);
         // The browser keeps the chooser up after a pick, the picked point marked, so the other can be picked (0.18.7, the
         // user's look); another floor replaces it. The overlay's pick seeks at once and closes it.
-        bool stay = _onChoose != null;
+        bool stay = _keepChooser;
         var buttons = new List<Button>();
         foreach (var point in points)
         {

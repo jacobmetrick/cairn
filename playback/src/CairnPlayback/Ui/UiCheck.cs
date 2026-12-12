@@ -213,7 +213,7 @@ internal static class UiCheck
             }
             case "select": // a floor of the browser's strip pressed, the chooser left open (start:FLOOR picks a point too)
             {
-                if (TapeBrowser.Strip?.Buttons.FirstOrDefault(b => b.Name == $"CairnFloor{arg}") is not { } sel) return $"no floor {arg} in the browser's strip";
+                if ((TapeBrowser.IsOpen ? TapeBrowser.Strip : ReplayOverlay.Strip)?.Buttons.FirstOrDefault(b => b.Name == $"CairnFloor{arg}") is not { } sel) return $"no floor {arg} in the strip";
                 Press(sel);
                 await Frames(2);
                 return null;

@@ -40,10 +40,14 @@ screen's reels at random angles, a Back's reel bigger and in the middle; the gam
 (`Ui/SoundOff`); Stop in the pause menu in place of Give Up and Save and Quit while the replay holds the run
 (`Ui/PauseMenuStop`); a seek to a fight room lifts its loading screen as the fight is set up, so its opening effects are
 seen; a Back never loads the end of a fight inside an event (its save lands on a reward screen the event never shows:
-ER0ZY92QYFGU floor 38, from floor 39, diverged after 30 s). 0.18.10: the headless 0xC0000005 crash about once per sweep
-is a use-after-free in Godot's C# bindings (a temporary handed to a native call can be freed by the finalizer thread
-during it); `AssetLoadKeepAlive` holds the temporaries of the game's asset loader and of `Tween.TweenProperty` until
-their calls return (`docs/HEADLESS-CRASH.md`). Next: the mod build check, take over.
+ER0ZY92QYFGU floor 38, from floor 39, diverged after 30 s). 0.18.10: a copy on a rewards screen is written back only on
+that screen ("Back" below). 0.18.11: the panel lives in the game's tree under its tooltips
+(its own layer only under a cover), more room inside its right and bottom border, the sound effects held silent each
+frame under a cover (a run's load set them back), a Back's load shows the tape with its two reels, and the overlay's
+strip underlines a floor while its chooser is open (Back, Play and Step close it). 0.19.0: an event fight's start (Checkpoint point 4, Cairn Recorder 1.10.0) is loaded for a seek to an event's Fight or Rewards and for a Back into that fight, instead of the event's room entry and a replay of the event ("Back" below, `EventFightLoad`). 0.19.1: the headless 0xC0000005
+crash about once per sweep is a use-after-free in Godot's C# bindings (a temporary handed to a native call can be
+freed by the finalizer thread during it); `AssetLoadKeepAlive` holds the temporaries of the game's asset loader and
+of `Tween.TweenProperty` until their calls return (`docs/HEADLESS-CRASH.md`). Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -189,6 +193,12 @@ the second round's picks while the first round's animation ran, the second award
 round's holders, hit one already freed and threw before obtaining anything (UKZK8EKNGQ67 `481:1`, and `rooms:4`,
 parted at #484: HP 64 for 78, no Mango; an old bug, a race the plain replay won). A pick is also cast for its recorded
 round (`GameBuild.WithTreasureRound`), the live round only for a tape from before v0.114, which records none.
+0.18.10: a room copy taken on a rewards screen notes that screen's node and is written back only while that node is the
+rewards screen up (`FightCopies.OnItsScreen`); else the Back loads. A room's options can offer one rewards screen after
+another (a Blitz merchant's card-rewards purchases, floor 20 of BHZSEBQ0SHYG): the copy of a claim on the first screen
+was written back with the second still up, its buttons rebuilt from a set the copy's run had not made yet, and the next
+claim threw ("BOW_SMACK must be added to a RunState") and parted at #689 (`rooms:4`; smallest `693:2`). An old bug: the
+plain replay and the treasure fix of 0.18.8 never touched it.
 
 **Card claims (0.16.0, format spec 5.7).** Recorder 1.9.0 writes a RewardClaim's reward set ID and position (keys 10
 and 11) and the local player's card claim right before the pick that completes it. `ReplayScript` makes such a claim
@@ -201,6 +211,17 @@ copy at such a pick (0.18.1): the claim's gate took it, and the rewards screen u
 so 0.16.0 waited out the copy's 5 s at every card pick (MIGRATION-MEASURES "Back time"). A room copy's wait that times
 out is logged ("the copy's wait timed out"); a normal replay has none. The raw feed of 0.10.0 (`--cairn-feed=raw`, RawInputs fed through the game's local methods) was taken
 out with the raw layer: design 6, `docs/RAW-FEED.md`.
+
+**Event fight starts (0.19.0, format spec 5.4 point 4).** Cairn Recorder 1.10.0 writes a checkpoint as a fight
+inside an event is entered: the run's save with the fight, unfinished, as its pre-finished room. The game's load
+enters such a room alone (it rebuilds the event under a fight only when the fight is finished), so `EventFightLoad`
+(a prefix on `RunManager.EnterRoom`, armed by `CheckpointLoad` for point 4 only) enters the event again as the room
+stack's base (`isRestoringRoomStackBase`: no screen, no room hooks; the `RoomEntered` it raises is not compared,
+`ReplayController.OnRoomEntered`) and then the fight on top of it with its hooks, as the recording did; the fight's end
+then goes on into the event. `StepBack.CheckpointFor` takes point 4, so a Back into that fight or from its end and the
+overlay's seek to its Fight or Rewards (`StepBack.GoTo`, now with the records, so an event fight's end, point 2, is
+passed over there as for a Back) load it. Tapes without point 4 go on as before (the event's room entry). The combat
+leftovers go back after the load only for a finished fight (a fight-end save), not for a fight under way.
 
 Not handled yet, each refused or noted rather than guessed: the mod build check (`ModBuildCheck`), in-progress tails (replayed to their last record), key 7 (mod state per checkpoint: a seek loads the save, which holds it), fight-end checkpoints as seek targets (a seek lands on room entries, point 1, or a recording
 start or resume, point 0; only Back loads a fight end, point 2), ancient event ends (point 3) as a Back's load.

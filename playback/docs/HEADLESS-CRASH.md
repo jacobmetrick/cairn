@@ -1,4 +1,4 @@
-# The headless 0xC0000005 crash (Playback 0.18.10)
+# The headless 0xC0000005 crash (Playback 0.19.1)
 
 About once per long sweep or route-A run a headless game died with 0xC0000005 (sometimes heap corruption,
 0xC0000374), and `sts2env.ps1 check` relaunched it for the remaining tapes. Seen since the old world (2026-12-06 and
@@ -49,7 +49,7 @@ and allocates about 1.6 GB a tape (0QMW9DE588F4: 261 gen-0, 159 gen-1 and 31 gen
 each collection a chance. The old per-frame `GetChildren()` polls (0.10.0's raw feed, the old world's `PLAN.md`) only
 added finalizer work.
 
-## The fix (0.18.10, `src/CairnPlayback/AssetLoadKeepAlive.cs`)
+## The fix (0.19.1, `src/CairnPlayback/AssetLoadKeepAlive.cs`)
 
 - `AssetLoadKeepAlive`: a Harmony transpiler on the loader's methods that call `LoadThreadedGetStatus` (found by their
   IL: `CheckLoadingStatus`, `ProcessVfxQueue` on v0.114 and v0.115) sends each call through
@@ -68,7 +68,7 @@ named, and nothing a run computes changes.
 |---|---|---|---|
 | 0.18.5 (no fix) | 27 | 9 (5 crashes 0xC0000005, 4 hangs with no CPU) | all at the loader: 8 with the `_ref` error as the log's last line, 1 at the next preload |
 | loader fix only | 15 | 4 | none at the loader: `TweenProperty` twice, a finalizer, heap corruption |
-| 0.18.10 (both) | 16 | 0 | |
+| 0.19.1 (both) | 16 | 0 | |
 
 The rounds vary (one 0.18.5 round of 8 had none), but no loader death with the fix, and none at all with both.
 Without the probe the rate was about one per long sweep (Windows logged 24 such crashes of headless envs from

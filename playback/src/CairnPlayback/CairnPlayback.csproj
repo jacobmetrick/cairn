@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <!-- Cairn Playback for .cairn tapes. Build with ..\..\build.ps1 -GamePath <a game copy> -OutDir <dir>; it compiles
        against that copy's sts2.dll and never installs into the real game. -->
   <PropertyGroup>
@@ -8,7 +8,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>CairnPlayback</AssemblyName>
     <RootNamespace>CairnPlayback</RootNamespace>
-    <Version>0.18.10</Version>
+    <Version>0.19.1</Version>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- build.ps1 keeps each game build's output apart (bin\vMMMM, obj\vMMMM): none of it is source. -->

@@ -76,9 +76,9 @@ internal static class ReplayOverlay
 
         var transport = new HBoxContainer();
         transport.AddThemeConstantOverride("separation", 6);
-        _back = UiKit.GlyphButton(Glyph.Back, "Back", "go back to the previous decision", () => _session?.Back());
-        _play = UiKit.GlyphButton(Glyph.Play, "Play", "play the tape's decisions at the chosen speed", () => _session?.TogglePlay());
-        _step = UiKit.GlyphButton(Glyph.Step, "Step", "perform the next recorded decision", () => _session?.Step());
+        _back = UiKit.GlyphButton(Glyph.Back, "Back", "go back to the previous decision", () => { DropChooser(); _session?.Back(); });
+        _play = UiKit.GlyphButton(Glyph.Play, "Play", "play the tape's decisions at the chosen speed", () => { DropChooser(); _session?.TogglePlay(); });
+        _step = UiKit.GlyphButton(Glyph.Step, "Step", "perform the next recorded decision", () => { DropChooser(); _session?.Step(); });
         _skip = UiKit.GlyphButton(Glyph.Skip, "Skip", "go past the step the replay is stuck on (do it by hand first if needed)", () => _session?.Skip());
         _floors = UiKit.GlyphButton(Glyph.Floors, "Floors", "show or hide the floor strip", ToggleStrip);
         _details = UiKit.GlyphButton(Glyph.Details, "Details", "show or hide the replay's status and speed", ToggleDetails);
@@ -92,7 +92,9 @@ internal static class ReplayOverlay
         _divergence = UiKit.Label(14, UiKit.Warn, width: Width - 20);
         box.AddChild(_divergence);
 
-        _strip = new FloorStrip(session.Rooms, (room, point) => _session?.SeekTo(room.Floor, point), Width - 20);
+        // A floor with a chooser is underlined while its points are offered (0.18.11, the user's look); Back, Play and Step
+        // close the chooser and the underline goes back to the replay's floor (DropChooser).
+        _strip = new FloorStrip(session.Rooms, (room, point) => _session?.SeekTo(room.Floor, point), Width - 20, room => _strip?.Mark(room.Floor));
         box.AddChild(_strip.Root);
         // The line for a load, a Back, a stuck step or a refused move: under the strip (0.18.9, the user's look).
         _busy = UiKit.Label(14, new Color(0.75f, 0.9f, 1f), width: Width - 20);
@@ -355,11 +357,11 @@ internal static class ReplayOverlay
     /// <summary>
     /// Under the game's own screens (0.18.3): while one of its capstone screens is open (the pause menu, settings, the
     /// deck), the panel moves into the game's UI right under that screen, out of reach of the mouse and the focus, and
-    /// comes back to the overlay's layer when it closes. The map is not one: the panel stays over it. While one of the
-    /// game's tooltips shows (the map's rooms, the top bar's buttons), the panel sits right under the game's tooltips
-    /// (<c>NGame.HoverTipsContainer</c>), still over the rest of the game, so the tooltip is drawn over it (0.18.9, the
-    /// user's look), and goes back to its layer when the tooltip goes; not while a cover is up (drawing off, only
-    /// Playback's own layers are drawn).
+    /// comes back when it closes. The map is not one: the panel stays over it. Otherwise the panel lives in the game's own
+    /// tree right under the game's tooltips (<c>NGame.HoverTipsContainer</c>, which the game draws in its tree, not on a
+    /// layer): over the run and its screens, under every tooltip (0.18.11, the user's look; 0.18.9 moved it there only
+    /// while a tooltip showed). Its own layer only while a cover is up (drawing off draws Playback's layers alone, so the
+    /// panel stays seen over a Back's still) or when the game has no tooltip container.
     /// </summary>
     private static void FollowGameScreens()
     {
@@ -367,7 +369,7 @@ internal static class ReplayOverlay
         bool under = cap != null && GodotObject.IsInstanceValid(cap) && cap.IsInsideTree() && cap.InUse && cap.GetParent() is Control;
         var tips = MegaCrit.Sts2.Core.Nodes.NGame.Instance?.HoverTipsContainer;
         bool belowTips = !under && !DrawingOff.Off && tips != null && GodotObject.IsInstanceValid(tips) && tips.IsInsideTree()
-            && tips.GetParent() is Control && tips.GetChildren().OfType<CanvasItem>().Any(c => c.Visible);
+            && tips.GetParent() is Control;
         Node want = under ? cap!.GetParent() : belowTips ? tips!.GetParent() : _layer!;
         if (_panel!.GetParent() == want) return;
         bool wasUnder = _panel.MouseBehaviorRecursive == Control.MouseBehaviorRecursiveEnum.Disabled;
@@ -392,6 +394,15 @@ internal static class ReplayOverlay
         if (playing && row > strip) box.MoveChild(_speedRow, strip);
         else if (!playing && row < strip) box.MoveChild(_speedRow, _busy != null && _busy.GetParent() == box ? _busy.GetIndex() : strip); // just after the line under the strip (the row leaves its place before it)
         else return;
+        LinkFocus();
+    }
+
+    /// <summary>The strip's chooser closed and its underline back on the replay's floor (Back, Play, Step).</summary>
+    private static void DropChooser()
+    {
+        if (_strip?.Choosing == null) return;
+        _strip.CloseChooser();
+        if (_session?.Floor is int floor && floor > 0) _strip.Mark(floor);
         LinkFocus();
     }
 
@@ -427,7 +438,7 @@ internal static class ReplayOverlay
         if (s == null || !Visible) return;
         var c = s.Controller;
         int floor = s.Floor;
-        if (floor > 0 && _strip != null && _strip.Marked != floor) { _strip.Mark(floor); LinkFocus(); }
+        if (floor > 0 && _strip != null && _strip.Choosing == null && _strip.Marked != floor) { _strip.Mark(floor); LinkFocus(); }
 
         bool stuck = s.CanSkip;
         _skip!.Visible = stuck;
@@ -487,7 +498,7 @@ internal static class ReplayOverlay
             $"details {(DetailsShown ? "shown" : "hidden")}",
             $"panel {(PanelShown ? "shown" : "hidden")}{PanelPlace()}", $"strip {(StripShown ? "shown" : "hidden")}",
             $"speed {(_speedRow?.Visible == true ? "shown" : "hidden")}", $"charm {(_charm != null && GodotObject.IsInstanceValid(_charm) ? "on" : "none")}{(_keyHint != null && GodotObject.IsInstanceValid(_keyHint) ? (_keyHint.Visible ? " (key shown)" : " (key hidden)") : "")}",
-            $"floor marked {_strip?.Marked ?? 0}",
+            $"floor marked {_strip?.Marked ?? 0}{(_strip?.Choosing != null ? ", chooser open" : "")}",
             $"focus {(focus == null ? "none" : UiKit.Contains(_panel, focus) ? focus.Name : "outside:" + focus.Name)}",
         };
         if (_busy?.Visible == true) parts.Add($"line \"{_busy.Text}\"");
