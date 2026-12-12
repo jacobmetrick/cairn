@@ -12,8 +12,8 @@ step 5, "The UI" below).** Raw inputs are fed from as an option, `--cairn-feed=r
 used from Recorder 1.6.0 on (0.10.1). The player's own moves are refused during a replay from the overlay (0.11.0,
 `Ui/ReplayInputGuard`). 0.12.0 takes the user's windowed feedback: a loading screen, the overlay hidden and shown (F2, a
 top-bar charm) without taking the focus, seeks to a fight's start or rewards, Back to a map choice with the map open,
-and Back by copy on a tape whose mod state is not live there (0.13.3: the overlay's key is F8, settable; the loading screen
-draws a cassette with two reels). 0.13.0: `PlaybackStatus.DrivesRun`, public, read by the
+and Back by copy on a tape whose mod state is not live there (0.13.3: the overlay's key is F8, settable; 0.13.4: the loading screen and the charm
+draw the same white tape, `TapeArt`: a rectangle and two turning reels). 0.13.0: `PlaybackStatus.DrivesRun`, public, read by the
 Recorder (1.7.0) by reflection, so it records nothing Playback drives. 0.13.1: a room entry recorded fast checks clean
 at the player's speed (below, "Boundary timing"). 0.14.0: its files are in the game's mod storage folder, through
 `ModStorage` on v0.115 ("Storage" below). Next: the mod build check, take over.
@@ -235,7 +235,9 @@ control focusable and pressed by the game's confirm (`ui_select`) or `ui_accept`
 a controller or the keyboard alone reaches everything. The browser holds a controller's focus while open
 (`FocusKeeper`); the overlay never takes it by itself (0.12.0: it snapped focus back from the game's own keys, W for
 the potions): its key (0.13.3: `overlay_key` in Playback's `config.json`, F8 by default; the game binds F2 to its
-feedback screen and its rebinding lists only its own actions) or the top bar's tape charm (acting on the press: in the
+feedback screen and its rebinding lists only its own actions; 0.13.4 reads the key's state each frame, as the window's input
+signal never saw it in a window) or the top bar's tape charm (0.13.4: `TapeCharm`, a plain control drawn and moving as the
+game's top-bar buttons, taking the mouse press itself; a `Button` there took the focus and never reported a click; in the
 top bar a click's release never came through) shows and hides it, and with keys or a controller the key first gives it the
 focus. When the mouse is the input again the overlay lets go of the focus, so hover and tooltips work. Glyphs are drawn
 into textures (`UiKit.Texture`), not taken from a font. The user's windowed feedback of 2026-12-12 and what 0.12.0 did
