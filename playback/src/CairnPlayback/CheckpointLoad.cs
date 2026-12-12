@@ -29,6 +29,9 @@ internal static class CheckpointLoad
     public sealed class Timings
     {
         public double ReadSaveMs, SetUpMs, LoadRunMs;
+        /// <summary>The run's facts as set up from the save, before its room is entered (whose entry hooks can change
+        /// them: Lord's Parasol buys a shop's stock on entry).</summary>
+        public SaveFacts? BeforeRoom;
     }
 
     /// <param name="afterSetUp">Called once the run is set up and before its room loads (a replay attaches its checks
@@ -59,6 +62,7 @@ internal static class CheckpointLoad
         sw.Restart();
 
         RestoreCombatLeftovers(state, cp);
+        t.BeforeRoom = LiveFacts(state);
         await NGame.Instance.LoadRun(state, save.PreFinishedRoom);
         // A save with its fight finished (a fight-end checkpoint): entering that room set the player's combat state up
         // again, so the last fight's values go back after it.

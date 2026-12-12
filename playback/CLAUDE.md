@@ -3,8 +3,8 @@
 The new Playback (design `../docs/design/next-format.md` 11.1 and 11.3 step 3). Mod ID `CairnPlayback`, as the old one
 (one env never holds both). **Built so far (design 11.3 step 3): open a tape, its index, seek to any room by loading its
 checkpoint save, and replay the meaning-level records after it with checks (state checksums, boundary state), co-op
-seats included (0.4.0), console commands too (0.5.0).** Next: raw inputs, step back, mods, the overlay and tape browser
-(design 11.3 steps 4–5). There is no menu entry yet: the unattended check is the only way in.
+seats included (0.4.0), console commands too (0.5.0), resumes too (0.6.0).** Next: raw inputs, step back, mods, the
+overlay and tape browser (design 11.3 steps 4–5). There is no menu entry yet: the unattended check is the only way in.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -53,9 +53,23 @@ choice that comes before its reservation), else the latest reserved one. Boundar
 labelled "player N" by slot (never a net ID: Steam IDs). Not ported: watching a tape as another seat (`CoopView`): each
 seat's own tape is that seat's view. Results: `docs/NEW-WORLD-GAPS.md`.
 
+**Resumes (0.6.0, format spec 5.6).** `Replay/ResumeReload.cs`, ported from cairn-old-spgn: at a continue or
+rollback (Session key 42 = 0 or 1) and at a Session in place (42 = 3: a dual run's old Playback reset the counters
+there, Cairn Recorder 1.3.0 on) the replay resets what the game's reload resets (next action, hook and choice IDs,
+the reward sets, the players' combat state out of a fight), when the resume's fight is set up for a resume into a
+fight, else before the record after it. The room entry a reload echoes (`StepRole.ResumeEcho`) is taken as the
+boundary the replay itself raised (the room entry it performed before the resume, or the load of a seek's point-0
+checkpoint) and not compared; before 0.6.0 it was passed over, so after a seek to a point-0 checkpoint every later
+boundary was compared with the previous room's snapshot (the "run RNG drift past a resume" of KPFVKNM6DRN8). A gap
+(42 = 2) ends the replay (`ReplayController.GapCheckpoint`); `CheckRun` loads the gap's point-0 checkpoint (seek
+target `#RECORD`; a fight-end save loads pre-finished and counts as ready) and goes on, one check line for the whole
+tape ("went on after N gap(s)"). The hand-played KPFVKNM6DRN8 (continues, a rollback, two gaps; sts2-envs
+`regression\cairn-manifest.json`) replays clean from the start and from floors 8, 13, 16 and 20. A seek compares the
+run with the save as set up, before its room is entered (a room's entry hooks, such as Lord's Parasol buying a
+shop's stock, are noted, not a wrong landing).
+
 Not handled yet, each refused or noted rather than guessed: mod-screen picks
-(kind 16: the replay stops there with a divergence saying so), resumes (a Session record's echoed boundaries are passed over, but the counters a resume resets are not, as the
-old `ResumeReload` did; a tape with a Session may diverge after it), mod state (kind 14 and Boundary key 30 are not
+(kind 16: the replay stops there with a divergence saying so), mod state (kind 14 and Boundary key 30 are not
 applied or checked), in-progress tails (replayed to their last record), key 7 (mod state), fight-end checkpoints as seek targets (a seek lands on room entries, point 1, or a recording
 start or resume, point 0).
 
@@ -89,7 +103,7 @@ game spent on actions the tape has no record of) (choice IDs only once one was r
 list, which is in the state checksum). Combat leftovers: the checkpoint's key 6 (Cairn Recorder 1.1.0 on: the
 last fight's turn, phase, energy and stars, put back before the room loads), else the save's own `cairn_player_combat`
 key, else `CombatLeftovers` settles them by a search at the first differing checksum out of a fight (older tapes).
-The replay's log says which. Act entry (0.5.1): the first room of a run that starts with Neow is saved inside
+The replay's log says which. Act entry (0.6.1): the first room of a run that starts with Neow is saved inside
 `EnterAct`, before `Hook.AfterActEntered`, which a load never runs; when the tape's act entry comes after the
 checkpoint and before the first decision (`ReplayScript.LoadSkipsActEntry`), the replay runs that hook before its first
 step (daily 25_11_2026_1P: Cursed Run's curse). Boundary timing: a boundary snapshot may carry several alternatives
@@ -112,13 +126,14 @@ per tape and floor, env `cn-mm-seek`), then the tables regenerate. Replay covera
 `docs/measures/new-replay.tsv`.
 
 `Playback.Check script <tape> [record]` prints the replay script (each step's role), `save <tape> <record>` a
-checkpoint's save JSON.
+checkpoint's save JSON, `records <tape> FROM TO` the records in CBOR diagnostic notation (saves and dumps by size;
+headers and payloads can hold net IDs: write it to a file in `tapes\`, never into a commit).
 
 ## T0
 
 `powershell -ExecutionPolicy Bypass -File playback\t0.ps1` (about 10 s): builds `tools\Playback.Check` and runs its
 `selftest` (synthetic tapes written through `Cairn.Tape`: index, floors, room vs fight-end checkpoints, a rollback's
 superseded checkpoint, a tape in progress read with its tail, counters, refused encodings, save facts, check lines,
-a co-op seat's script),
+a co-op seat's script, Sessions' echoes),
 then `build.ps1` against every sts2-envs game build from v0.114 on (warnings are errors). `Playback.Check info
 <tape>` lists a tape's room checkpoints as a seek sees them.

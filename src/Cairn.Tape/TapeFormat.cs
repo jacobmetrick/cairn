@@ -114,7 +114,7 @@ namespace Cairn.Tape
     /// <summary>Session key 42.</summary>
     public static class ResumeKind
     {
-        public const ulong Continue = 0, Rollback = 1, Gap = 2;
+        public const ulong Continue = 0, Rollback = 1, Gap = 2, InPlace = 3;
     }
 
     public sealed class TapeFormatException : Exception

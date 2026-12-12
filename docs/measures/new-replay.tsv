@@ -1,70 +1,70 @@
 sha256	result	tape	checksums	from_19	from_30	from_46	divergence
-4b09fb8adf6e1e02	1-divergences 88/88; 1-divergences 87/87	0HMKWXD21573_CHARACTER_SILENT_1_1797000806	70/70	—; —	—; —	—; —	record #181 (step 75) state checksum: after After player turn start the game's state differs from the recording (checksum 3380705776, recorded 2614186297, record #181); later differences are counted in the log
-a1b447f425d77d26	1-divergences 88/88; 1-divergences 87/87	0HMKWXD21573_CHARACTER_SILENT_1_1797000818	70/70	—; —	—; —	—; —	record #181 (step 75) state checksum: after After player turn start the game's state differs from the recording (checksum 3380705776, recorded 2614186297, record #181); later differences are counted in the log
-73e7ee1009966923	1-divergences 87/87; 1-divergences 88/88	0HMKWXD21573_CHARACTER_SILENT_1_1797000865	70/70	—; —	—; —	—; —	record #181 (step 74) state checksum: after After player turn start the game's state differs from the recording (checksum 3380705776, recorded 2614186297, record #181); later differences are counted in the log
-8b6655cd02b16562	1-divergences 87/87; 1-divergences 88/88	0HMKWXD21573_CHARACTER_SILENT_1_1797000890	70/70	—; —	—; —	—; —	record #181 (step 74) state checksum: after After player turn start the game's state differs from the recording (checksum 3380705776, recorded 2614186297, record #181); later differences are counted in the log
-58f987a1d02ecc28	1-divergences 845/845	0QMW9DE588F4_CHARACTER_IRONCLAD_1_1797000338	1090/1092	1-divergences 845/845	1-divergences 845/845	1-divergences 845/845	record #2404 (step 752) state checksum: after After player turn start the game's state differs from the recording (checksum 2022434648, recorded 2248018632, record #2404); later differences are counted in the log
-885ba71681abb63a	clean 701/701	0VSKKWZQY9D2_CHARACTER_FOOL_1_1797000392	862/862	clean 701/701	clean 701/701	clean 701/701	
-43faaf4422dff3bf	clean 76/76	17LQB799MZ2F_CHARACTER_WATCHER_1_1797000971	98/98	—	—	—	
-4998c22b5f043c3b	clean 111/111	188_CHARACTER_REGENT_1_1797021368	48/48	clean 111/111	—	—	
-78fbbc61e12caf82	clean 15/15	188_CHARACTER_REGENT_1_1797021451	4/4	—	—	—	
-6d66b26b7998236f	7-divergences 18/117	25_11_2026_1P_CHARACTER_DEFECT_2_1797000338	22/174	—	—	—	record #10 (step 3) state checksum: after Exiting event room EVENT.NEOW the game's state differs from the recording (checksum 2434908392, recorded 206956805, record #10); later differences are counted in the log
-7fb3481e658d58d4	clean 717/717	29DK4U7SKR7L_CHARACTER_FOOL_1_1797000339	852/852	clean 717/717	clean 717/717	clean 717/717	
-de0774f13ff01987	1-divergences 667/667	29NTCMDF6R1Q_CHARACTER_FOOL_1_1797000389	773/773	1-divergences 667/667	clean 667/667	clean 667/667	record #872 (step 280) state checksum: after Exiting rest site room the game's state differs from the recording (checksum 2059322783, recorded 3003373707, record #872); later differences are counted in the log
-accfa10810dbe1cd	clean 651/651	2Q8ER2S6B9XM_CHARACTER_FOOL_1_1797000446	822/822	clean 651/651	clean 651/651	1-divergences 651/651	from floor 46: record #1927 (step 593) RoomEnter floor 46 CombatRoom: run RNG CombatCardGeneration counter 3, recorded 2
-3af89707f2bb2597	clean 83/83	366_CHARACTER_FOOL_1_1797021368	29/29	clean 83/83	—	—	
-9a8034e8814db929	clean 392/392	380_CHARACTER_SILENT_1_1797000788	492/492	clean 392/392	—	—	
-d79d5785e415f361	1-divergences 68/68	4B4ZBNTFM1FB_CHARACTER_NECROBINDER_1_1797001172	110/110	—	—	—	record #189 (step 49) state checksum: after After player turn start the game's state differs from the recording (checksum 1825498929, recorded 477674838, record #189); later differences are counted in the log
-1e491c790b58ae43	1-divergences 328/328; 1-divergences 328/328	4G3Q4R4AM4TA_CHARACTER_IRONCLAD_1_1797000660	299/299	—; —	—; —	—; —	record #695 (step 282) state checksum: after After player turn start the game's state differs from the recording (checksum 1680126642, recorded 2943378851, record #695); later differences are counted in the log
-386081b26b92201e	clean 9/9	5GA605Z88E8V_CHARACTER_SILENT_1_1797000619	35/35	—	—	—	
-5bf5eb2bd7d7f34c	clean 169/169; clean 173/173	743C77T9VBXN_CHARACTER_IRONCLAD_1_1797000828	138/138	—; —	—; —	—; —	
-6bdc78eb55d8dedc	clean 173/173; clean 169/169	743C77T9VBXN_CHARACTER_IRONCLAD_1_1797000840	138/138	—; —	—; —	—; —	
-b1cabe968934db24	clean 169/169; clean 173/173	743C77T9VBXN_CHARACTER_IRONCLAD_1_1797000890	138/138	—; —	—; —	—; —	
-244253b9bd099e10	clean 173/173; clean 169/169	743C77T9VBXN_CHARACTER_IRONCLAD_1_1797000917	138/138	—; —	—; —	—; —	
-7fe5ed7bb39c0923	1-divergences 873/873	753HAH1CM4TA_CHARACTER_REGENT_1_1797000442	1130/1148	1-divergences 873/873	clean 873/873	—	record #1804 (step 546) state checksum: after After player turn start the game's state differs from the recording (checksum 1127525119, recorded 3735284589, record #1804); later differences are counted in the log
-446b1796842c060d	clean 657/657	7X40QM2N7HKV_CHARACTER_REGENT_1_1797000359	821/821	clean 657/657	clean 657/657	clean 657/657	
-a264caa2b7df0ca9	clean 21/21	9CA8VNJCMAEZ_CHARACTER_FOOL_1_1797000996	29/29	—	—	—	
-b3219e55c915ff48	clean 3/3	9G3VEMF03ZAB_CHARACTER_IRONCLAD_1_1797000734	2/2	—	—	—	
-291c16d9f72f4515	1-divergences 740/740	9LJM56441HVB_CHARACTER_NECROBINDER_1_1797000412	917/917	1-divergences 740/740	1-divergences 740/740	2-divergences 0/740	record #1549 (step 486) state checksum: after After player turn start the game's state differs from the recording (checksum 286833580, recorded 3437050709, record #1549); later differences are counted in the log
-5878c155ed1580af	clean 42/42	9LJM56441HVB_CHARACTER_NECROBINDER_1_1797021395	15/15	—	—	—	
-47c526ad94bc743b	clean 48/48	9LJM56441HVB_CHARACTER_NECROBINDER_1_1797021416	65/65	—	—	—	
-154e5a80a1887bbf	1-divergences 83/83	ATG47Z09J41Q_CHARACTER_GUARDIAN_GUARDIAN_1_1797001	127/127	—	—	—	record #293 (step 77) state checksum: after After player turn start the game's state differs from the recording (checksum 3285738213, recorded 3050404950, record #293); later differences are counted in the log
-d526f399ccbdc011	clean 273/273	BHZSEBQ0SHYG_CHARACTER_FOOL_4_1797000466	297/297	clean 273/273	—	—	
-93c01d629b9620f8	clean 2/2	BMK3VTXB1KD8_CHARACTER_NECROBINDER_1_1797001003	0/0	—	—	—	
-12b3812c5c68048f	1-divergences 217/217	CBT4L75XT6UB_CHARACTER_REGENT_1_1797000503	310/310	—	—	—	record #189 (step 51) state checksum: after After player turn start the game's state differs from the recording (checksum 999363770, recorded 284997104, record #189); later differences are counted in the log
-7b891d5157dff714	clean 33/33; clean 33/33	D206P7HKQDH4_CHARACTER_NECROBINDER_1_1797001025	26/26	—; —	—; —	—; —	
-a13313eae0200479	clean 33/33; clean 33/33	D206P7HKQDH4_CHARACTER_NECROBINDER_1_1797001051	26/26	—; —	—; —	—; —	
-0f1260ab83f667f8	clean 21/21	D666EULNXUTP_CHARACTER_DEFECT_1_1797001052	29/29	—	—	—	
-08f6bb823ffe88de	clean 844/844	D6GZXMY4FSE9_CHARACTER_REGENT_1_1797000503	977/977	clean 844/844	clean 844/844	clean 844/844	
-f9da77cb1ab77d38	1-divergences 120/120; 1-divergences 118/118	DWSUAJT21GCM_CHARACTER_DEFECT_1_1797001075	101/101	—; —	—; —	—; —	record #224 (step 89) state checksum: after After player turn start the game's state differs from the recording (checksum 2292600045, recorded 1748978298, record #224); later differences are counted in the log
-ce607168d87cf403	1-divergences 118/118; 1-divergences 120/120	DWSUAJT21GCM_CHARACTER_DEFECT_1_1797001103	101/101	—; —	—; —	—; —	record #224 (step 88) state checksum: after After player turn start the game's state differs from the recording (checksum 2292600045, recorded 1748978298, record #224); later differences are counted in the log
-5b5ae3bf57fca9b0	1-divergences 1354/1354	ER0ZY92QYFGU_CHARACTER_SILENT_1_1797000504	1391/1425	1-divergences 1354/1354	clean 1354/1354	clean 1354/1354	record #1090 (step 386) state checksum: after After player turn start the game's state differs from the recording (checksum 3218190962, recorded 3520948534, record #1090); later differences are counted in the log
-c4ef02dd61bb2287	clean 588/588	ERFLJ51GL2PP_CHARACTER_FOOL_1_1797000559	711/711	clean 588/588	clean 588/588	clean 588/588	
-c9777c1523c8cb41	1-divergences 75/75	F575183ZBYHX_CHARACTER_REGENT_1_1797001086	112/112	—	—	—	record #148 (step 39) state checksum: after After player turn start the game's state differs from the recording (checksum 4065363235, recorded 762783622, record #148); later differences are counted in the log
-f8787b1d55628b94	1-divergences 861/861	F93W0Y8BBTWQ_CHARACTER_DEFECT_1_1797000582	1033/1033	clean 861/861	clean 861/861	clean 861/861	record #667 (step 216) state checksum: after After player turn start the game's state differs from the recording (checksum 2515306457, recorded 1827541203, record #667); later differences are counted in the log
-55fc0b78aa110ff9	1-divergences 210/210; 1-divergences 210/210	GF3JAA623YPV_CHARACTER_SILENT_1_1797000701	156/156	—; —	—; —	—; —	record #494 (step 210) state checksum: after After player turn start the game's state differs from the recording (checksum 2878701855, recorded 4034803340, record #494); later differences are counted in the log
-e3e24adb11309aa9	1-divergences 210/210; 1-divergences 209/209	GF3JAA623YPV_CHARACTER_SILENT_1_1797000720	156/156	—; —	—; —	—; —	record #490 (step 210) state checksum: after After player turn start the game's state differs from the recording (checksum 2878701855, recorded 4034803340, record #490); later differences are counted in the log
-1c55c0186eef5032	1-divergences 210/210; 1-divergences 209/209	GF3JAA623YPV_CHARACTER_SILENT_1_1797000875	156/156	—; —	—; —	—; —	record #490 (step 210) state checksum: after After player turn start the game's state differs from the recording (checksum 2878701855, recorded 4034803340, record #490); later differences are counted in the log
-241c7b5bde3cb9eb	1-divergences 210/210; 1-divergences 210/210	GF3JAA623YPV_CHARACTER_SILENT_1_1797000951	156/156	—; —	—; —	—; —	record #494 (step 210) state checksum: after After player turn start the game's state differs from the recording (checksum 2878701855, recorded 4034803340, record #494); later differences are counted in the log
-72666cdd20620b6b	clean 0/0	GG5MCDR9KWVH_CHARACTER_NECROBINDER_1_1797000640	0/0	—	—	—	
-3d9d275dc8cc9310	1-divergences 131/131	H6X4CRBL4B9A_CHARACTER_GUARDIAN_GUARDIAN_1_1797001	165/165	—	—	—	record #326 (step 94) state checksum: after After player turn start the game's state differs from the recording (checksum 4051635870, recorded 1827756950, record #326); later differences are counted in the log
-178fceeb5aacd7fe	1-divergences 25/200	J342LPTVTCR2_CHARACTER_FOOL_4_1797000609	19/259	—	—	—	record #82 (step 25) choice: the tape has a choice (index [3]) but the game is not asking for one
-7aea9e7a490b8eff	clean 115/115	L865GRZWSP5A_CHARACTER_SILENT_1_1797021368	139/139	—	—	—	
-58dffbb051cc478a	clean 71/71	L865GRZWSP5A_CHARACTER_SILENT_1_1797021397	86/86	—	—	—	
-8a60f2d91b790662	clean 546/546	L865GRZWSP5A_CHARACTER_SILENT_1_1797021398	293/293	clean 546/546	clean 546/546	clean 546/546	
-513aade10c96eb95	clean 948/948	LHDBKP9JATAT_CHARACTER_FOOL_1_1797000532	1296/1296	clean 948/948	clean 948/948	clean 948/948	
-0b90e85cde8057c2	1-divergences 189/189	N01X283TK851_CHARACTER_FOOL_1_1797000767	285/285	—	—	—	record #588 (step 162) state checksum: after After player turn start the game's state differs from the recording (checksum 3278143630, recorded 992924026, record #588); later differences are counted in the log
-473a158957865748	clean 31/31	N01X283TK851_CHARACTER_FOOL_1_1797000790	41/41	—	—	—	
-dea32f4534fed803	clean 630/630	N5WQALPVD6BR_CHARACTER_DEFECT_1_1797000654	666/666	clean 630/630	clean 630/630	clean 630/630	
-7ce696a9ff971de4	clean 162/162	TP82NXS6L4Y2_CHARACTER_DEFECT_3_1797021419	185/185	clean 162/162	—	—	
-fb297ceff7be0e45	clean 51/51	U06H12P1TCXE_CHARACTER_FOOL_1_1797021444	79/79	—	—	—	
-69dd4166246852c5	clean 659/659	U8212Q653QEF_CHARACTER_NECROBINDER_1_1797000703	845/845	clean 659/659	clean 659/659	clean 659/659	
-5faf7fb3dd161239	clean 342/342; clean 350/350	UKZK8EKNGQ67_CHARACTER_IRONCLAD_4_1797000771	317/317	—; —	—; —	—; —	
-85eaff355b5c2f63	clean 350/350; clean 342/342	UKZK8EKNGQ67_CHARACTER_IRONCLAD_4_1797000845	317/317	—; —	—; —	—; —	
-c68e73e554c73ece	clean 342/342; clean 350/350	UKZK8EKNGQ67_CHARACTER_IRONCLAD_4_1797000927	317/317	—; —	—; —	—; —	
-2add1103e62f7f75	clean 350/350; clean 342/342	UKZK8EKNGQ67_CHARACTER_IRONCLAD_4_1797000983	317/317	—; —	—; —	—; —	
-dbadf8fdca241b58	1-divergences 103/103	VA5WX19WNGX0_CHARACTER_IRONCLAD_1_1797000599	156/156	—	—	—	record #307 (step 80) state checksum: after After player turn start the game's state differs from the recording (checksum 1658222241, recorded 3631218237, record #307); later differences are counted in the log
-15101b5e0e202917	clean 72/72	VA5WX19WNGX0_CHARACTER_IRONCLAD_1_1797021464	105/105	—	—	—	
-c2909848e04cca99	1-divergences 3/200	VW1VLVVB5EQU_CHARACTER_NECROBINDER_1_1797001020	0/260	—	—	—	record #11 (step 3) mod screen: HextechRuneSelectionScreen is waiting for a choice the tape does not have (_completionSource); the replay stops here rather than close it
-a2a3e71f58014873	clean 18/18	X8B4MJULDAGS_CHARACTER_WATCHER_WATCHER_1_179700105	20/20	—	—	—	
-9423e42e228b98ce	1-divergences 237/237; 1-divergences 237/237	XR89EH8MLT1J_CHARACTER_IRONCLAD_1_1797000682	201/201	—; —	—; —	—; —	record #453 (step 183) state checksum: after After player turn start the game's state differs from the recording (checksum 1653303568, recorded 2171662602, record #453); later differences are counted in the log
+4b09fb8adf6e1e02	clean 88/88; clean 87/87	0HMKWXD21573_CHARACTER_SILENT_1_1797030217	70/70	—; —	—; —	—; —	
+a1b447f425d77d26	clean 88/88; clean 87/87	0HMKWXD21573_CHARACTER_SILENT_1_1797030224	70/70	—; —	—; —	—; —	
+73e7ee1009966923	clean 87/87; clean 88/88	0HMKWXD21573_CHARACTER_SILENT_1_1797030271	70/70	—; —	—; —	—; —	
+8b6655cd02b16562	clean 87/87; clean 88/88	0HMKWXD21573_CHARACTER_SILENT_1_1797030290	70/70	—; —	—; —	—; —	
+58f987a1d02ecc28	clean 845/845	0QMW9DE588F4_CHARACTER_IRONCLAD_1_1797029772	1092/1092	clean 845/845	clean 845/845	clean 845/845	
+885ba71681abb63a	clean 701/701	0VSKKWZQY9D2_CHARACTER_FOOL_1_1797029829	862/862	clean 701/701	clean 701/701	clean 701/701	
+43faaf4422dff3bf	clean 76/76	17LQB799MZ2F_CHARACTER_WATCHER_1_1797030364	98/98	—	—	—	
+4998c22b5f043c3b	clean 111/111	188_CHARACTER_REGENT_1_1797030060	48/48	clean 111/111	—	—	
+78fbbc61e12caf82	clean 15/15	188_CHARACTER_REGENT_1_1797030164	4/4	—	—	—	
+6d66b26b7998236f	7-divergences 18/117	25_11_2026_1P_CHARACTER_DEFECT_2_1797029772	22/174	—	—	—	record #10 (step 3) state checksum: after Exiting event room EVENT.NEOW the game's state differs from the recording (checksum 2434908392, recorded 206956805, record #10); later differences are counted in the log
+7fb3481e658d58d4	clean 717/717	29DK4U7SKR7L_CHARACTER_FOOL_1_1797029773	852/852	clean 717/717	clean 717/717	clean 717/717	
+de0774f13ff01987	clean 667/667	29NTCMDF6R1Q_CHARACTER_FOOL_1_1797029829	773/773	clean 667/667	clean 667/667	clean 667/667	
+accfa10810dbe1cd	clean 651/651	2Q8ER2S6B9XM_CHARACTER_FOOL_1_1797029884	822/822	clean 651/651	clean 651/651	1-divergences 651/651	from floor 46: record #1927 (step 593) RoomEnter floor 46 CombatRoom: run RNG CombatCardGeneration counter 3, recorded 2
+3af89707f2bb2597	clean 83/83	366_CHARACTER_FOOL_1_1797030178	29/29	clean 83/83	—	—	
+9a8034e8814db929	clean 392/392	380_CHARACTER_SILENT_1_1797030197	492/492	clean 392/392	—	—	
+d79d5785e415f361	clean 68/68	4B4ZBNTFM1FB_CHARACTER_NECROBINDER_1_1797030585	110/110	—	—	—	
+1e491c790b58ae43	clean 328/328; clean 328/328	4G3Q4R4AM4TA_CHARACTER_IRONCLAD_1_1797030079	299/299	—; —	—; —	—; —	
+386081b26b92201e	clean 9/9	5GA605Z88E8V_CHARACTER_SILENT_1_1797030038	35/35	—	—	—	
+5bf5eb2bd7d7f34c	clean 169/169; clean 173/173	743C77T9VBXN_CHARACTER_IRONCLAD_1_1797030238	138/138	—; —	—; —	—; —	
+6bdc78eb55d8dedc	clean 173/173; clean 169/169	743C77T9VBXN_CHARACTER_IRONCLAD_1_1797030245	138/138	—; —	—; —	—; —	
+b1cabe968934db24	clean 169/169; clean 173/173	743C77T9VBXN_CHARACTER_IRONCLAD_1_1797030294	138/138	—; —	—; —	—; —	
+244253b9bd099e10	clean 173/173; clean 169/169	743C77T9VBXN_CHARACTER_IRONCLAD_1_1797030313	138/138	—; —	—; —	—; —	
+7fe5ed7bb39c0923	clean 873/873	753HAH1CM4TA_CHARACTER_REGENT_1_1797029881	1148/1148	clean 873/873	clean 873/873	—	
+446b1796842c060d	clean 657/657	7X40QM2N7HKV_CHARACTER_REGENT_1_1797029793	821/821	clean 657/657	clean 657/657	clean 657/657	
+a264caa2b7df0ca9	clean 21/21	9CA8VNJCMAEZ_CHARACTER_FOOL_1_1797030387	29/29	—	—	—	
+b3219e55c915ff48	clean 3/3	9G3VEMF03ZAB_CHARACTER_IRONCLAD_1_1797030149	2/2	—	—	—	
+291c16d9f72f4515	clean 740/740	9LJM56441HVB_CHARACTER_NECROBINDER_1_1797029851	917/917	clean 740/740	clean 740/740	clean 740/740	
+5878c155ed1580af	clean 42/42	9LJM56441HVB_CHARACTER_NECROBINDER_1_1797030327	15/15	—	—	—	
+47c526ad94bc743b	clean 48/48	9LJM56441HVB_CHARACTER_NECROBINDER_1_1797030341	65/65	—	—	—	
+154e5a80a1887bbf	clean 83/83	ATG47Z09J41Q_CHARACTER_GUARDIAN_GUARDIAN_1_1797030	127/127	—	—	—	
+d526f399ccbdc011	clean 273/273	BHZSEBQ0SHYG_CHARACTER_FOOL_4_1797029902	297/297	clean 273/273	—	—	
+93c01d629b9620f8	clean 2/2	BMK3VTXB1KD8_CHARACTER_NECROBINDER_1_1797030395	0/0	—	—	—	
+12b3812c5c68048f	clean 217/217	CBT4L75XT6UB_CHARACTER_REGENT_1_1797029934	310/310	—	—	—	
+7b891d5157dff714	clean 33/33; clean 33/33	D206P7HKQDH4_CHARACTER_NECROBINDER_1_1797030409	26/26	—; —	—; —	—; —	
+a13313eae0200479	clean 33/33; clean 33/33	D206P7HKQDH4_CHARACTER_NECROBINDER_1_1797030431	26/26	—; —	—; —	—; —	
+0f1260ab83f667f8	clean 21/21	D666EULNXUTP_CHARACTER_DEFECT_1_1797030448	29/29	—	—	—	
+08f6bb823ffe88de	clean 844/844	D6GZXMY4FSE9_CHARACTER_REGENT_1_1797029936	977/977	clean 844/844	clean 844/844	clean 844/844	
+f9da77cb1ab77d38	clean 120/120; clean 118/118	DWSUAJT21GCM_CHARACTER_DEFECT_1_1797030463	101/101	—; —	—; —	—; —	
+ce607168d87cf403	clean 118/118; clean 120/120	DWSUAJT21GCM_CHARACTER_DEFECT_1_1797030496	101/101	—; —	—; —	—; —	
+5b5ae3bf57fca9b0	clean 1354/1354	ER0ZY92QYFGU_CHARACTER_SILENT_1_1797029935	1425/1425	clean 1354/1354	clean 1354/1354	clean 1354/1354	
+c4ef02dd61bb2287	clean 588/588	ERFLJ51GL2PP_CHARACTER_FOOL_1_1797029987	711/711	clean 588/588	clean 588/588	clean 588/588	
+c9777c1523c8cb41	clean 75/75	F575183ZBYHX_CHARACTER_REGENT_1_1797030486	112/112	—	—	—	
+f8787b1d55628b94	clean 861/861	F93W0Y8BBTWQ_CHARACTER_DEFECT_1_1797030006	1033/1033	clean 861/861	clean 861/861	clean 861/861	
+55fc0b78aa110ff9	clean 210/210; clean 210/210	GF3JAA623YPV_CHARACTER_SILENT_1_1797030119	156/156	—; —	—; —	—; —	
+e3e24adb11309aa9	clean 210/210; clean 209/209	GF3JAA623YPV_CHARACTER_SILENT_1_1797030133	156/156	—; —	—; —	—; —	
+1c55c0186eef5032	clean 210/210; clean 209/209	GF3JAA623YPV_CHARACTER_SILENT_1_1797030278	156/156	—; —	—; —	—; —	
+241c7b5bde3cb9eb	clean 210/210; clean 210/210	GF3JAA623YPV_CHARACTER_SILENT_1_1797030346	156/156	—; —	—; —	—; —	
+72666cdd20620b6b	clean 0/0	GG5MCDR9KWVH_CHARACTER_NECROBINDER_1_1797030059	0/0	—	—	—	
+3d9d275dc8cc9310	clean 131/131	H6X4CRBL4B9A_CHARACTER_GUARDIAN_GUARDIAN_1_1797030	165/165	—	—	—	
+178fceeb5aacd7fe	1-divergences 25/200	J342LPTVTCR2_CHARACTER_FOOL_4_1797030032	19/259	—	—	—	record #82 (step 25) choice: the tape has a choice (index [3]) but the game is not asking for one
+8a60f2d91b790662	clean 546/546	L865GRZWSP5A_CHARACTER_SILENT_1_1797030053	293/293	clean 546/546	clean 546/546	clean 546/546	
+7aea9e7a490b8eff	clean 115/115	L865GRZWSP5A_CHARACTER_SILENT_1_1797030164	139/139	—	—	—	
+58dffbb051cc478a	clean 71/71	L865GRZWSP5A_CHARACTER_SILENT_1_1797030166	86/86	—	—	—	
+513aade10c96eb95	clean 948/948	LHDBKP9JATAT_CHARACTER_FOOL_1_1797029958	1296/1296	clean 948/948	clean 948/948	clean 948/948	
+0b90e85cde8057c2	clean 189/189	N01X283TK851_CHARACTER_FOOL_1_1797030181	285/285	—	—	—	
+473a158957865748	clean 31/31	N01X283TK851_CHARACTER_FOOL_1_1797030202	41/41	—	—	—	
+dea32f4534fed803	clean 630/630	N5WQALPVD6BR_CHARACTER_DEFECT_1_1797030072	666/666	clean 630/630	clean 630/630	clean 630/630	
+7ce696a9ff971de4	clean 162/162	TP82NXS6L4Y2_CHARACTER_DEFECT_3_1797030227	185/185	clean 162/162	—	—	
+fb297ceff7be0e45	clean 51/51	U06H12P1TCXE_CHARACTER_FOOL_1_1797030310	79/79	—	—	—	
+69dd4166246852c5	clean 659/659	U8212Q653QEF_CHARACTER_NECROBINDER_1_1797030120	845/845	clean 659/659	clean 659/659	clean 659/659	
+5faf7fb3dd161239	clean 342/342; clean 350/350	UKZK8EKNGQ67_CHARACTER_IRONCLAD_4_1797030182	317/317	—; —	—; —	—; —	
+85eaff355b5c2f63	clean 350/350; clean 342/342	UKZK8EKNGQ67_CHARACTER_IRONCLAD_4_1797030249	317/317	—; —	—; —	—; —	
+c68e73e554c73ece	clean 342/342; clean 350/350	UKZK8EKNGQ67_CHARACTER_IRONCLAD_4_1797030326	317/317	—; —	—; —	—; —	
+2add1103e62f7f75	clean 350/350; clean 342/342	UKZK8EKNGQ67_CHARACTER_IRONCLAD_4_1797030375	317/317	—; —	—; —	—; —	
+dbadf8fdca241b58	clean 103/103	VA5WX19WNGX0_CHARACTER_IRONCLAD_1_1797030019	156/156	—	—	—	
+15101b5e0e202917	clean 72/72	VA5WX19WNGX0_CHARACTER_IRONCLAD_1_1797030415	105/105	—	—	—	
+c2909848e04cca99	1-divergences 3/200	VW1VLVVB5EQU_CHARACTER_NECROBINDER_1_1797030411	0/260	—	—	—	record #11 (step 3) mod screen: HextechRuneSelectionScreen is waiting for a choice the tape does not have (_completionSource); the replay stops here rather than close it
+a2a3e71f58014873	clean 18/18	X8B4MJULDAGS_CHARACTER_WATCHER_WATCHER_1_179703044	20/20	—	—	—	
+9423e42e228b98ce	clean 237/237; clean 237/237	XR89EH8MLT1J_CHARACTER_IRONCLAD_1_1797030098	201/201	—; —	—; —	—; —	

@@ -386,8 +386,8 @@ def features(t):
 
 def cause(text, f, seek_only=False):
     """The first divergence's cause: what the Playback says it stopped on, else the tape's first unported feature (in
-    this order: a console command the Recorder does not record yet changes the game wherever it was typed; a resume's
-    counters; mod state), else a seek-only difference, else other."""
+    this order: a console command the Recorder does not record yet changes the game wherever it was typed; mod state),
+    else a seek-only difference, else other. A resume is the cause only when the Playback names a Session or a gap."""
     x = text.lower()
     if 'console command' in x:
         return 'console'
@@ -395,8 +395,11 @@ def cause(text, f, seek_only=False):
         return 'mod-screen'
     if 'co-op' in x:
         return 'co-op'
-    # Co-op seats replay (Playback 0.4.0): a co-op tape's other unported features come first, co-op itself last.
-    for c in ('console', 'mod-screen', 'resume', 'mod state', 'co-op'):
+    # Co-op seats replay (Playback 0.4.0) and resumes reset as a reload does (Playback 0.6.0, Recorder 1.3.0's Session
+    # in place): neither is blamed by default; a co-op tape's other unported features come first, co-op itself last.
+    if 'session' in x or 'gap' in x and 'checkpoint #' in x:
+        return 'resume'
+    for c in ('console', 'mod-screen', 'mod state', 'co-op'):
         if c in f:
             return c
     return 'seek' if seek_only else 'other'

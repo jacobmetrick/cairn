@@ -250,18 +250,21 @@ public sealed class ReplayScript
     };
 
     /// <summary>
-    /// After a Session record (a resume, format spec 5.6), the boundaries the game emits while loading back into the
-    /// room (run start, combat start, room enter, act enter) are echoes: the replayed run never left the room. The
-    /// point-0 checkpoint the recorder writes there and checksums in between are passed over.
+    /// After a Session record of a reload (a continue, rollback or gap, format spec 5.6), the boundaries the game emits
+    /// while loading back into the room (run start, combat start, room enter, act enter) are echoes of the room entry
+    /// the save was made at, not new boundaries (the replay takes them as the ones it raised itself, without comparing).
+    /// The point-0 checkpoint the recorder writes there, checksums and the counter records (kinds 21, 22) in between are
+    /// passed over. A Session in place (key 42 = 3) reloads nothing, so nothing after it is an echo.
     /// </summary>
     internal static void MarkResumeEchoes(IReadOnlyList<TapeRecord> records, StepRole[] roles)
     {
         for (int s = 0; s < records.Count; s++)
         {
-            if (records[s] is not SessionRecord) continue;
+            if (records[s] is not SessionRecord session || session.InPlace) continue;
             for (int i = s + 1; i < records.Count; i++)
             {
-                if (records[i] is ChecksumRecord || records[i].KindValue == (int)RecordKind.Checkpoint) continue;
+                if (records[i] is ChecksumRecord || records[i].KindValue is (int)RecordKind.Checkpoint
+                    or (int)RecordKind.ChoiceReserved or (int)RecordKind.RewardSetBegun) continue;
                 if (records[i] is BoundaryRecord { Type: BoundaryType.RunStart or BoundaryType.CombatStart or BoundaryType.RoomEnter or BoundaryType.ActEnter })
                     roles[i] = StepRole.ResumeEcho;
                 else break;

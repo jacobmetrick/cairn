@@ -309,3 +309,57 @@ internal static class CrystalSpherePatches
         if (clickedCell != null) RecordingSession.Current?.RecordCrystalSphereClick(__instance, clickedCell);
     }
 }
+
+// A replayer resets the run's ID counters where they stand (spec 5.6, Session key 42 = 3): the old Playback does it at
+// an old tape's resume (cairn-old-spgn ResumeReload), as the game's reload would have, without loading anything. The game
+// itself calls these fast-forwards only from its multiplayer test scene, and a replayer's load sets them on fresh
+// synchronizers, upwards; a counter set lower than it stands during a recorded run is that in-place reset.
+
+[HarmonyPatch(typeof(ActionQueueSet), nameof(ActionQueueSet.FastForwardNextActionId))]
+internal static class ActionIdLoweredPatch
+{
+    private static void Prefix(ActionQueueSet __instance, uint nextId)
+    {
+        try
+        {
+            if (nextId < __instance.NextActionId && ReferenceEquals(__instance, RunManager.Instance.ActionQueueSet))
+                RecordingSession.Current?.OnCountersLowered($"next action ID {__instance.NextActionId} -> {nextId}");
+        }
+        catch (Exception ex) { ModEntry.LogError($"Counter hook failed (game unaffected): {ex}"); }
+    }
+}
+
+[HarmonyPatch(typeof(ActionQueueSynchronizer), nameof(ActionQueueSynchronizer.FastForwardHookId))]
+internal static class HookIdLoweredPatch
+{
+    private static void Prefix(ActionQueueSynchronizer __instance, uint hookId)
+    {
+        try
+        {
+            if (hookId < __instance.NextHookId && ReferenceEquals(__instance, RunManager.Instance.ActionQueueSynchronizer))
+                RecordingSession.Current?.OnCountersLowered($"next hook ID {__instance.NextHookId} -> {hookId}");
+        }
+        catch (Exception ex) { ModEntry.LogError($"Counter hook failed (game unaffected): {ex}"); }
+    }
+}
+
+[HarmonyPatch(typeof(PlayerChoiceSynchronizer), nameof(PlayerChoiceSynchronizer.FastForwardChoiceIds))]
+internal static class ChoiceIdsLoweredPatch
+{
+    private static void Prefix(PlayerChoiceSynchronizer __instance, List<uint> choiceIds)
+    {
+        try
+        {
+            if (choiceIds == null || !ReferenceEquals(__instance, RunManager.Instance.PlayerChoiceSynchronizer)) return;
+            var now = __instance.ChoiceIds;
+            for (int i = 0; i < now.Count; i++)
+            {
+                uint next = i < choiceIds.Count ? choiceIds[i] : 0;
+                if (next >= now[i]) continue;
+                RecordingSession.Current?.OnCountersLowered($"next choice IDs [{string.Join(",", now)}] -> [{string.Join(",", choiceIds)}]");
+                return;
+            }
+        }
+        catch (Exception ex) { ModEntry.LogError($"Counter hook failed (game unaffected): {ex}"); }
+    }
+}

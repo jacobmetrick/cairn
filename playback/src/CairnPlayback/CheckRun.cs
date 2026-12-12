@@ -35,6 +35,23 @@ internal static class CheckRun
     private static int _total, _clean;
     private static bool _done;
 
+    /// <summary>
+    /// A replay that reached a gap (format spec 5.6: the run was played elsewhere) goes on from the gap's point-0
+    /// checkpoint, loaded as a seek loads (target <c>#RECORD</c>, back through the main menu), as one check line: what
+    /// the earlier parts of it found is carried here.
+    /// </summary>
+    private sealed class Carry
+    {
+        public string Label = "";
+        public SeekResult First = new();
+        public int DecisionsBefore, Compared, Expected, Differing;
+        public double Seconds;
+        public List<Divergence> Divergences = new();
+        public List<long> Gaps = new();
+    }
+
+    private static Carry? _carry;
+
     private static List<string> Args() => OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()).ToList();
 
     private static string? RequestedPaths()
@@ -123,6 +140,8 @@ internal static class CheckRun
         }
         var (file, target) = _queue.Dequeue();
         string name = Path.GetFileName(file);
+        var carry = target.StartsWith('#') ? _carry : null;
+        _carry = null;
         double waited = await MenuSettle.WaitOnceAsync();
         if (waited > 0.05) ModEntry.Log($"check: settled {waited:0.0} s at the main menu before the first seek ({MenuSettle.Argument})");
         SeekResult r;
@@ -143,13 +162,20 @@ internal static class CheckRun
             r = new SeekResult { Result = "refused", Detail = ex.Message };
             ModEntry.LogError(ex.ToString());
         }
-        Measure(file, target, r);
-        string label = r.Floor > 0 ? CheckLine.SeekLabel(name, r.Floor) : $"{name} at {target}";
+        if (carry == null) Measure(file, target, r);
+        string label = carry?.Label ?? (r.Floor > 0 ? CheckLine.SeekLabel(name, r.Floor) : $"{name} at {target}");
         if (r.Replay is { } replay)
         {
+            if (carry != null) replay.Divergences.InsertRange(0, carry.Divergences);
             if (r.Result == "clean") await replay.RunAsync();
             else replay.Stop($"the seek was {r.Result}: {r.Detail}");
-            ReplayLine(file, label, r, replay);
+            if (r.Result == "clean" && replay.Finished && replay.GapCheckpoint is int gap)
+            {
+                // The rest of the tape after the gap: from its checkpoint, next, before any other run.
+                _carry = CarryOn(carry, label, r, replay, gap);
+                _queue = new Queue<(string, string)>(new[] { (file, "#" + gap) }.Concat(_queue));
+            }
+            else ReplayLine(file, label, r, replay, carry);
         }
         else
         {
@@ -181,24 +207,42 @@ internal static class CheckRun
         };
     };
 
+    private static Carry CarryOn(Carry? before, string label, SeekResult seek, ReplayController c, long gap)
+    {
+        var next = before ?? new Carry { Label = label, First = seek, DecisionsBefore = c.Script.DecisionsBefore, Expected = c.Checksums?.Expected ?? 0 };
+        next.Compared += c.Checksums?.Compared ?? 0;
+        next.Differing += c.Checksums?.Differing ?? 0;
+        next.Seconds += seek.Seconds + c.ElapsedSeconds;
+        next.Divergences = c.Divergences.ToList();
+        next.Gaps.Add(gap);
+        return next;
+    }
+
     /// <summary>A replay's check line: <c>clean</c>, <c>N-divergences</c> or <c>stuck</c>, steps done/total (the whole
     /// tape's decisions), the time from the seek's start, and the first divergence or why it stopped.</summary>
-    private static void ReplayLine(string file, string label, SeekResult seek, ReplayController c)
+    private static void ReplayLine(string file, string label, SeekResult seekNow, ReplayController c, Carry? carry = null)
     {
-        string result = c.Divergences.Count > 0 ? $"{c.Divergences.Count}-divergences" : c.Finished ? "clean" : seek.Result != "clean" ? seek.Result : "stuck";
+        // After a gap the line is the whole replay's: from the first seek, every part's checksums and time.
+        var seek = carry?.First ?? seekNow;
+        int decisionsBefore = carry?.DecisionsBefore ?? c.Script.DecisionsBefore;
+        string result = c.Divergences.Count > 0 ? $"{c.Divergences.Count}-divergences" : c.Finished ? "clean" : seekNow.Result != "clean" ? seekNow.Result : "stuck";
+        if (seekNow.Result != "clean" && result == "clean") result = seekNow.Result;
         if (result == "clean") _clean++;
         var checks = c.Checksums;
-        string summary = $"from floor {seek.Floor} (checkpoint #{seek.Record}): {c.CurrentDecision - c.Script.DecisionsBefore} of {c.Script.DecisionCount - c.Script.DecisionsBefore} decisions replayed"
-            + (checks != null ? $", {checks.Compared} of {checks.Expected} recorded checksums compared ({checks.Differing} differ)" : "")
+        int compared = (carry?.Compared ?? 0) + (checks?.Compared ?? 0), differing = (carry?.Differing ?? 0) + (checks?.Differing ?? 0);
+        int expected = carry?.Expected ?? checks?.Expected ?? 0;
+        string summary = $"from floor {seek.Floor} (checkpoint #{seek.Record}): {c.CurrentDecision - decisionsBefore} of {c.Script.DecisionCount - decisionsBefore} decisions replayed"
+            + (checks != null || carry != null ? $", {compared} of {expected} recorded checksums compared ({differing} differ)" : "")
+            + (carry != null ? $"; went on after {carry.Gaps.Count} gap(s) from checkpoint {string.Join(", ", carry.Gaps.Select(g => "#" + g))}" : "")
             + (checks?.Settled is { } settled ? $"; the last fight's leftovers settled from the first checksum ({settled})"
                 : c.LeftoversFromCheckpoint ? "; the last fight's leftovers from the checkpoint (key 6)" : "");
         string detail = c.Divergences.Count > 0 ? c.Divergences[0].ToString() + "; " + summary
-            : c.Finished ? summary : (seek.Result != "clean" ? seek.Detail : c.Status) + "; " + summary;
-        double seconds = seek.Seconds + c.ElapsedSeconds;
+            : c.Finished ? summary : (seekNow.Result != "clean" ? seekNow.Detail : c.Status) + "; " + summary;
+        double seconds = (carry?.Seconds ?? 0) + seekNow.Seconds + c.ElapsedSeconds;
         Write(CheckLine.Format(result, $"{c.CurrentDecision}/{c.Script.DecisionCount}", seconds, label, detail, "-"));
         if (_replayMeasure == null) return;
         string line = string.Join("\t", Path.GetFileNameWithoutExtension(file), seek.Floor, seek.Record, result, $"{c.CurrentDecision}/{c.Script.DecisionCount}",
-            c.CurrentDecision - c.Script.DecisionsBefore, checks?.Compared ?? 0, checks?.Expected ?? 0, checks?.Differing ?? 0,
+            c.CurrentDecision - decisionsBefore, compared, expected, differing,
             seconds.ToString("0.0", CultureInfo.InvariantCulture), c.Divergences.Count > 0 ? c.Divergences[0].Message.Replace('\t', ' ') : "-");
         try { File.AppendAllText(_replayMeasure, line + System.Environment.NewLine); }
         catch (IOException) { }

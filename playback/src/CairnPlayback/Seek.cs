@@ -51,11 +51,16 @@ internal static class Seek
         if (tape.Tape.Damaged) log($"the tape reports damage: {string.Join("; ", tape.Tape.Problems.Where(p => p.Damage))}");
         // A co-op seat's tape loads as the host of an empty lobby whose other players are the tape (ReplayHostService).
         if (tape.Multiplayer && tape.LocalNetId == null) { r.Detail = "a co-op tape that does not say whose seat recorded it (header key 142)"; return r; }
-        int floor = target.Equals("last", StringComparison.OrdinalIgnoreCase) ? tape.LastFloor
+        // "#RECORD": that checkpoint itself (a gap's point-0 checkpoint, which a replay goes on from: CheckRun).
+        long? byRecord = target.StartsWith('#') && long.TryParse(target[1..], out long rec) ? rec : null;
+        var byRecordEntry = byRecord is { } want ? tape.Index.Checkpoints.FirstOrDefault(c => c.Record == want) : null;
+        int floor = byRecord != null ? RoomFloorOf(tape, byRecord.Value)
+            : target.Equals("last", StringComparison.OrdinalIgnoreCase) ? tape.LastFloor
             : target.Equals(SeekTargets.Start, StringComparison.OrdinalIgnoreCase) ? tape.Floors.FirstOrDefault()
             : int.TryParse(target, out int f) ? f : 0;
         r.Floor = floor;
-        var entry = tape.FindRoom(floor);
+        var entry = byRecord != null ? byRecordEntry : tape.FindRoom(floor);
+        if (byRecord != null && entry == null) { r.Detail = $"no live checkpoint at record #{byRecord}"; return r; }
         if (entry == null)
         {
             r.Detail = tape.Floors.Count == 0 ? "the tape holds no room checkpoint" : $"no room checkpoint at floor {floor} (the tape has floors {tape.Floors.Min()}-{tape.LastFloor})";
@@ -104,15 +109,25 @@ internal static class Seek
             return r;
         }
         var problems = new List<string>();
-        if (state.TotalFloor != floor) problems.Add($"the run is on floor {state.TotalFloor}");
-        var (mismatches, notes) = expected.Compare(CheckpointLoad.LiveFacts(state));
+        if (state.TotalFloor != floor && byRecord == null) problems.Add($"the run is on floor {state.TotalFloor}");
+        if (byRecord != null) r.Floor = floor = state.TotalFloor;
+        // The run as set up from the save must match it; what the room's entry then changed is noted, not a mismatch
+        // (room-entered hooks run inside the room's Enter: Lord's Parasol buys a shop's whole stock, 9LJM56441HVB floor 46).
+        var (mismatches, notes) = expected.Compare(t.BeforeRoom ?? CheckpointLoad.LiveFacts(state));
         problems.AddRange(mismatches);
+        if (t.BeforeRoom != null)
+            notes.AddRange(expected.Compare(CheckpointLoad.LiveFacts(state)).Mismatches.Select(m => $"after the room's entry: {m}"));
         r.Result = problems.Count == 0 ? "clean" : $"{problems.Count}-divergences";
         r.Detail = (problems.Count == 0 ? $"seek to floor {floor} ({r.Room}) from checkpoint #{cp.Record} in {r.Seconds:0.00} s"
                 : $"seek to floor {floor} from checkpoint #{cp.Record} landed on a different run state: {string.Join("; ", problems)}")
             + (notes.Count > 0 ? $" (noted: {string.Join("; ", notes)})" : "") + $"; {phases}";
         return r;
     }
+
+    /// <summary>The floor of the room a checkpoint's save opens: the room entry naming it (Boundary key 41), else its own.</summary>
+    private static int RoomFloorOf(PlaybackTape tape, long record) =>
+        tape.Index.Rooms.FirstOrDefault(room => room.Checkpoint == record)?.Floor is { } f ? (int)f
+            : (int)(tape.Index.Checkpoints.FirstOrDefault(c => c.Record == record)?.Floor ?? 0);
 
     /// <summary>
     /// The room is up and the game waits for a decision: no room change under way, nothing executing, and in a fight
@@ -141,8 +156,9 @@ internal static class Seek
         var rm = RunManager.Instance;
         if (GameBuild.IsChangingRooms || rm.ActionExecutor.IsRunning || state.CurrentRoom == null) return false;
         var cm = CombatManager.Instance;
-        // A room entry into a fight is ready once the fight is on (a seek loads room entries only, never fight ends).
-        if (!cm.IsInProgress) return state.CurrentRoom is not MegaCrit.Sts2.Core.Rooms.CombatRoom;
+        // A room entry into a fight is ready once the fight is on. A fight's end (a gap's point-0 checkpoint can be one:
+        // the reload of a combat-end save, CheckRun) loads the room pre-finished, with no fight.
+        if (!cm.IsInProgress) return state.CurrentRoom is not MegaCrit.Sts2.Core.Rooms.CombatRoom || state.CurrentRoom.IsPreFinished;
         if (cm.EndingPlayerTurnPhaseOne || cm.EndingPlayerTurnPhaseTwo || cm.PlayerActionsDisabled) return false;
         return cm.DebugOnlyGetState()?.CurrentSide == CombatSide.Player;
     }

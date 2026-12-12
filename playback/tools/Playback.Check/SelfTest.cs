@@ -53,6 +53,7 @@ static class SelfTest
             Lines();
             Script();
             CoopScript();
+            ResumeScript();
         }
         finally { Directory.Delete(dir, true); }
         Console.WriteLine(_fails == 0 ? $"selftest: OK ({_checks} checks)" : $"selftest: {_fails} of {_checks} checks FAILED");
@@ -284,6 +285,37 @@ static class SelfTest
         Check(!ReplayScript.Build(records).IsCoop && ReplayScript.Build(records).Steps.First(s => s.Record.Index == 9).Role == StepRole.Info,
             "without players, a message is information (single-player script)");
         Throws<ArgumentException>(() => ReplayScript.Build(records, new[] { mate, me }, 7), "a recording seat that is not one of the players is refused");
+    }
+
+    /// <summary>Sessions (format spec 5.6): a reload's room entry is an echo, a Session in place echoes nothing.</summary>
+    static void ResumeScript()
+    {
+        CborValue Session(int kind) => CborValue.NewMap().Set(0, (ulong)Kind.Session).Set(2, 1).Set(42, (ulong)kind);
+        CborValue Rsb() => CborValue.NewMap().Set(0, (ulong)Kind.RewardSetBegun).Set(1, 1).Set(2, 0);
+        // Boundary types: 1 room enter, 4 combat start (registry 3.3).
+        var records = new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Bnd(0, 0)),
+            Rec(1, Cp(1, 0, Save("SEEDX", 99, 10))),
+            Rec(2, Session(0)),
+            Rec(3, Cp(0, 0, Save("SEEDX", 99, 10))),
+            Rec(4, Rsb()),
+            Rec(5, Bnd(4, 1, "CombatRoom")),
+            Rec(6, Bnd(1, 1, "CombatRoom", 3)),
+            Rec(7, Session(3)),
+            Rec(8, Bnd(4, 2, "CombatRoom")),
+            Rec(9, Bnd(1, 2, "CombatRoom")),
+            Rec(10, Session(2)),
+            Rec(11, Cp(0, 5, Save("SEEDX", 99, 10))),
+            Rec(12, Bnd(1, 6, "EventRoom", 11)),
+        };
+        var script = ReplayScript.Build(records);
+        StepRole Role(int record) => script.Steps.First(s => s.Record.Index == record).Role;
+        Check(Role(5) == StepRole.ResumeEcho && Role(6) == StepRole.ResumeEcho, "resume script: a continue's room entry is echoed, past its checkpoint and counter records");
+        Check(Role(8) == StepRole.Checkpoint && Role(9) == StepRole.Checkpoint, "resume script: nothing after a Session in place is an echo");
+        Check(Role(12) == StepRole.ResumeEcho, "resume script: a gap's room entry is echoed (the load of its checkpoint raises it)");
+        var s2 = (SessionRecord)records[7];
+        Check(s2.InPlace && !s2.Reloaded && ((SessionRecord)records[2]).Reloaded && ((SessionRecord)records[10]).IsGap, "resume script: Session kinds");
     }
 
     static void Lines()

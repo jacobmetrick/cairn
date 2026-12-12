@@ -147,7 +147,7 @@ can be a platform account ID, so tools must not print it). Text model IDs are `C
 | 20 | map | *opt* Unlocks per player, from the resumed save. | | E9 |
 | 30 | array | *opt* Mod inventory, when it differs from header key 130. | | E13 A |
 | 32 | map | *opt* Console settings at the resume (as header 133). | | E14 |
-| 42 | uint | Resume kind: 0 continue, 1 rollback, 2 gap (spec 5.6). Absent = 0. | 5 | design 3.4 |
+| 42 | uint | Resume kind: 0 continue, 1 rollback, 2 gap, 3 in place (spec 5.6). Absent = 0. | 5 | design 3.4 |
 | 43 | uint | *opt* Record number of the checkpoint the game loaded. Absent on a gap. | 5 | design 3.4 |
 
 ### 3.5 Aux (5)
@@ -252,7 +252,7 @@ integrity are not used), 132 console summary (E14). Spec section 4 has the layou
 | Body cflags | bit 0 segment start |
 | Header cflags | bit 0 payload Brotli-compressed |
 | Raw input forms (key 40) | 0 net action, 1 player choice, 2 net message |
-| Session key 42 | 0 continue, 1 rollback, 2 gap |
+| Session key 42 | 0 continue, 1 rollback, 2 gap, 3 in place |
 | Checkpoint key 1 | 0 start or resume, 1 map move / room entry, 2 fight end, 3 ancient event end |
 | Checkpoint key 3 | 0 game JSON, UTF-8 |
 

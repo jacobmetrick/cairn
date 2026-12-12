@@ -17,6 +17,7 @@ try
         >= 2 when args[0] == "info" => Info(args[1]),
         >= 3 when args[0] == "save" => SaveOf(args[1], long.Parse(args[2])),
         >= 2 when args[0] == "script" => Script(args[1], args.Length >= 3 ? int.Parse(args[2]) : null),
+        >= 4 when args[0] == "records" => Records(args[1], long.Parse(args[2]), long.Parse(args[3])),
         _ => Usage(),
     };
 }
@@ -57,6 +58,31 @@ static int SaveOf(string path, long record)
     var t = PlaybackTape.Open(path);
     var entry = t.Index.Checkpoints.FirstOrDefault(c => c.Record == record) ?? throw new ArgumentException($"no live checkpoint at record {record}");
     Console.WriteLine(t.Load(entry).SaveJson);
+    return 0;
+}
+
+// Records FROM..TO in CBOR diagnostic notation (a checkpoint's save, key 4, and a checksum's full dump, key 5, shown
+// by their sizes). Header and payloads may hold net IDs: print to a file in tapes\, never into a commit.
+static int Records(string path, long from, long to)
+{
+    var t = PlaybackTape.Open(path);
+    foreach (var r in t.Tape.Records.Where(r => r.Number >= from && r.Number <= to))
+    {
+        var v = r.Value;
+        string text;
+        if (v.IsMap && (r.Kind == (long)RecordKind.Checkpoint || r.Kind == (long)RecordKind.Checksum))
+        {
+            var parts = new List<string>();
+            foreach (var kv in v.Pairs)
+            {
+                bool big = kv.Key.Type == CborType.UInt && kv.Key.U is 4 or 5 && kv.Value.Type == CborType.Bytes;
+                parts.Add($"{CborDiag.Print(kv.Key)}: " + (big ? $"<{kv.Value.Bytes.Length} bytes>" : CborDiag.Print(kv.Value)));
+            }
+            text = "{" + string.Join(", ", parts) + "}";
+        }
+        else text = CborDiag.Print(v);
+        Console.WriteLine($"#{r.Number}{(r.Superseded ? " (superseded)" : "")} {text}");
+    }
     return 0;
 }
 
