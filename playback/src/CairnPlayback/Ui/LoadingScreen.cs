@@ -17,6 +17,11 @@ internal static class LoadingScreen
 
     public static bool Shown => _layer != null && GodotObject.IsInstanceValid(_layer);
 
+    /// <summary>The whole screen is up (not the small reel of a Back's load): the overlay hides under it (0.18.3).</summary>
+    public static bool FullShown => Shown && !_small;
+
+    private static bool _small;
+
     /// <summary>The whole screen: <paramref name="line"/> under the reel, <paramref name="sub"/> under it.</summary>
     public static void Show(string line, string? sub = null) => Build(line, sub, small: false);
 
@@ -49,6 +54,7 @@ internal static class LoadingScreen
         if (Shown) { if (line != null) SetLine(line); return; }
         var tree = (SceneTree)Engine.GetMainLoop();
         _layer = new CanvasLayer { Layer = small ? 129 : 119, Name = "CairnPlaybackLoading" };
+        _small = small;
         // The small reel for a Back's load (the whole screen draws a cassette instead).
         var reel = new TextureRect
         {

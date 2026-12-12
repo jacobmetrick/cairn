@@ -22,7 +22,9 @@ with how to measure it in a window). 0.18.0: the browser lists no other mod's st
 read outside its storage goes through `Cairn.Mods.OutsideFiles` (an import reads only the file the player picked;
 `../src/CLAUDE.md` "Outside reads"). 0.18.2: the charm pressed as the game's top-bar buttons are (turned and darkened while held, back as it
 is let go), both reels at one speed, and `debug_capture` in `config.json` (a test setting: the charm's layout in the
-log and pictures of the window in `data/checks/charm-*.png`, `Ui/CharmCapture`; the charm was not seen in a window). Next: the mod build check, take over.
+log and pictures of the window in `data/checks/charm-*.png`, `Ui/CharmCapture`; the charm was not seen in a window). 0.18.3: the panel sits under the top bar's row (it had been placed under the
+whole-screen `NTopBar` node, off the screen, or at its foot when the pause menu slid the bar up), hides under the whole
+loading screen, and goes under the game's capstone screens (pause menu, settings, deck) out of reach of mouse and focus. Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

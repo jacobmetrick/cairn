@@ -59,6 +59,8 @@ internal static class UiCheck
             try { error = await DoAsync(menu, verb, arg); }
             catch (Exception ex) { error = $"{ex.GetType().Name}: {ex.Message}"; ModEntry.LogError(ex.ToString()); }
             await Frames(2);
+            // A shown panel must be on the screen (0.18.3: it sat under the whole-screen top bar node, off the screen).
+            if (error == null && State() is var st && st.Contains("off the screen")) error = "the overlay's panel is off the screen";
             if (error != null) { _failures++; Write($"FAIL {raw}: {error}"); }
             Write($"{raw} -> {State()}");
         }
