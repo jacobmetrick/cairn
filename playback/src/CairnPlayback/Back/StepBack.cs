@@ -174,7 +174,10 @@ internal static class StepBack
             int t = steps[k].Record.Index;
             // A card pick whose claim comes before it (Recorder 1.8.0 on): the claim opened the reward, and the two are one
             // decision, made at the claim.
-            if (Full(rc).PickClaims.TryGetValue(t, out int opener) && opener < here) return opener;
+            // A reward that takes two picks has its claim between them, and the replay starts the claim early for the
+            // first (J342LPTVTCR2 #113, #114, #115): then the decision is that first pick.
+            if (Full(rc).PickClaims.TryGetValue(t, out int opener) && opener < here)
+                return EarlyChoice.TryGetValue((rc.TapePath, opener), out int first) && first < here ? first : opener;
             // An input the replay starts early for the choice or claim before it (a Smith and its card): the two are one
             // decision, made at the choice or claim (0VSKKWZQY9D2 #1327 in the old world).
             if (EarlyChoice.TryGetValue((rc.TapePath, t), out int choice) && choice < here) return choice;
