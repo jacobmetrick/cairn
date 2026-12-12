@@ -54,6 +54,7 @@ static class SelfTest
             Script();
             CoopScript();
             ResumeScript();
+            FightEndScript();
             BlitzScript();
         }
         finally { Directory.Delete(dir, true); }
@@ -175,6 +176,32 @@ static class SelfTest
         Check(bad.Count == 1 && bad[0].Contains("deck"), "a deck that differs is a mismatch");
         (bad, _) = a.Compare(SaveFacts.FromSaveJson(Save("S2", 50, 12, hp: 60)));
         Check(bad.Count == 1 && bad[0].Contains("seed"), "a seed that differs is a mismatch");
+    }
+
+    /// <summary>Back's load of a fight-end checkpoint (point 2): saved before the fight's CombatEnd is written, so a
+    /// replay from it does not expect that boundary; a room entry's checkpoint keeps it.</summary>
+    static void FightEndScript()
+    {
+        var records = new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Cp(1, 3, Save("SEEDX", 99, 10))),
+            Rec(1, Bnd(4, 4, "CombatRoom")),
+            Rec(2, Bnd(1, 4, "CombatRoom", 0)),
+            Rec(3, Act("NetPlayCardAction", 0)),
+            Rec(4, Cp(2, 4, Save("SEEDX", 120, 11))),
+            Rec(5, CborValue.NewMap().Set(0, 22).Set(1, 1).Set(2, 3)),
+            Rec(6, Bnd(5, 4, "CombatRoom")),
+            Rec(7, CborValue.NewMap().Set(0, (ulong)Kind.RewardClaim).Set(2, 0).Set(3, 1).Set(4, "GoldReward")),
+            Rec(8, Act("NetVoteForMapCoordAction", 1)),
+        };
+        var script = ReplayScript.Build(records);
+        Check(script.IsFightEndCheckpoint(4) && !script.IsFightEndCheckpoint(0) && !script.IsFightEndCheckpoint(3), "fight end: point 2 is a fight's end, point 1 and an action are not");
+        var fromEnd = script.StartingAfter(4);
+        Check(fromEnd.StartsAtFightEnd && fromEnd.Steps.First(s => s.Record.Index == 6).Role == StepRole.Discarded
+            && fromEnd.Steps.First(s => s.Record.Index == 8).Role == StepRole.Input && fromEnd.DecisionsBefore == 1,
+            "fight end: a replay from it does not expect the fight's CombatEnd; the map vote is its first decision");
+        var fromEntry = script.StartingAfter(0);
+        Check(!fromEntry.StartsAtFightEnd && fromEntry.Steps.First(s => s.Record.Index == 6).Role == StepRole.Checkpoint, "fight end: from the room's entry the CombatEnd is checked");
     }
 
     static CairnPlayback.Core.TapeRecord Rec(long n, CborValue v) =>

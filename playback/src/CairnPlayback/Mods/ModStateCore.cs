@@ -401,6 +401,9 @@ internal sealed class ModStateBuiltUp
     /// <summary>The state so far; empty before the first record.</summary>
     public List<SaveEntry> State { get; private set; } = new();
 
+    /// <summary>Back: the state as it was at a copy (each Apply makes a new list, so the old one is unchanged).</summary>
+    internal void Restore(List<SaveEntry> state) => State = state;
+
     /// <summary>Takes in the next ModState record of the tape. Records of an unknown occasion change nothing.</summary>
     public void Apply(TapeModState record)
     {

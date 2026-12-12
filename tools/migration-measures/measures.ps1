@@ -16,12 +16,14 @@ Remaking the data itself takes the git-ignored tapes and hours of game runs, so 
                                           mods built from cairn-old-spgn at its frozen commit (README.md).
   -Inventory                              rebuild docs\scenario-inventory.tsv from tapes\ (inventory.py; needs
                                           -SpgnInfo and -SolomonReplays, and reads the extra checks' results).
+  -Measure newseek|newreplay|newback      the new Playback's measures in -World cairn envs (README.md); newback runs
+                                          new-back-cases.tsv (run-new-back.ps1) into docs\measures\new-back.tsv.
 
 Python runs through uv (uv run --no-project python -I), as in sts2-envs.
 #>
 param(
     [switch]$Check,
-    [ValidateSet('seek', 'back', 'extra', 'newseek', 'newreplay')][string[]]$Measure = @(),
+    [ValidateSet('seek', 'back', 'extra', 'newseek', 'newreplay', 'newback')][string[]]$Measure = @(),
     [string]$OldMods,
     [switch]$Inventory,
     [string]$Tapes,
@@ -111,6 +113,15 @@ if ('newreplay' -in $Measure) {
     } else {
         Invoke-Py @pa
     }
+}
+if ('newback' -in $Measure) {
+    # The new Playback's Back sweep (run-new-back.ps1, cases in new-back-cases.tsv): solo cases timed in cn-PREFIX-back,
+    # co-op cases checked in cn-PREFIX-back-coop. The route-A re-records: NewTapes, else tapes\rra when there is no tapes\playback.
+    $backTapes = if ($NewTapes -and (Test-Path $NewTapes)) { $NewTapes } elseif (Test-Path (Join-Path $Tapes 'rra')) { Join-Path $Tapes 'rra' } else { $NewTapes }
+    & (Join-Path $here 'run-new-back.ps1') -Mods $NewMods -Tapes $backTapes -Sts2Envs $Sts2Envs -Name "cn-$Prefix-back"
+    $backClean = $LASTEXITCODE
+    Invoke-Py (Join-Path $here 'parse_new_back.py') (Join-Path $envs "cn-$Prefix-back") (Join-Path $data 'new-back.tsv')
+    if ($backClean -and -not $KeepGoing) { throw 'a Back case was not clean (run-new-back.ps1); -KeepGoing regenerates the tables anyway' }
 }
 if ($Measure | Where-Object { $_ -notlike 'new*' }) {
     if (-not $OldMods -or -not (Test-Path $OldMods)) { throw '-Measure seek, back or extra needs -OldMods: a folder of the old mods built from cairn-old-spgn (README.md).' }

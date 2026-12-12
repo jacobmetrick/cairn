@@ -156,6 +156,7 @@ public sealed class ReplayScript
     {
         var steps = Steps.Select(s => s.Record.Index <= record && s.Role != StepRole.Discarded ? s with { Role = StepRole.Discarded } : s).ToList();
         bool actEntry = false;
+        bool fightEnd = IsFightEndCheckpoint(record);
         for (int i = 0; i < steps.Count; i++)
         {
             var s = steps[i];
@@ -166,6 +167,10 @@ public sealed class ReplayScript
                 steps[i] = s with { Role = StepRole.Discarded };
                 actEntry = true;
             }
+            // A fight-end checkpoint (point 2) is saved before the fight's CombatEnd is written; its load lands on the
+            // reward screen without ending a fight (only a Back loads one: StepBack).
+            if (fightEnd && s.Record is BoundaryRecord { Type: BoundaryType.CombatEnd })
+                steps[i] = s with { Role = StepRole.Discarded };
         }
         return new ReplayScript(Records, steps, PlayerIds, RecordingPlayerId)
         {
@@ -173,7 +178,19 @@ public sealed class ReplayScript
             StartRecord = record,
             DecisionsBefore = Steps.Count(s => s.IsDecision && s.Record.Index <= record),
             LoadSkipsActEntry = actEntry,
+            StartsAtFightEnd = fightEnd,
         };
+    }
+
+    /// <summary>The replay starts from a fight-end checkpoint (point 2): its load puts the run on the fight's reward screen.</summary>
+    public bool StartsAtFightEnd { get; private init; }
+
+    /// <summary>True when the record at <paramref name="record"/> is a Checkpoint of point 2 (a fight's end).</summary>
+    public bool IsFightEndCheckpoint(int record)
+    {
+        foreach (var r in Records)
+            if (r.Index == record) return r.KindValue == (int)RecordKind.Checkpoint && r.Raw.Int(1) == 2;
+        return false;
     }
 
     /// <summary>
