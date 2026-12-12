@@ -17,6 +17,10 @@ internal sealed class PlaybackConfig
     /// default: the game binds F2 to its feedback screen and F1, F3 to F7, F9 and F10 to debug keys, F11 to its console.</summary>
     [JsonPropertyName("overlay_key")] public string OverlayKey { get; set; } = "F8";
 
+    /// <summary>Draw the game under a Back's or a seek's cover (0.17.0, <see cref="DrawingOff"/>): false by default, so
+    /// the game's scene is not drawn while the cover is up; true keeps drawing on, for a windowed comparison.</summary>
+    [JsonPropertyName("draw_under_cover")] public bool DrawUnderCover { get; set; }
+
     private static PlaybackConfig? _current;
 
     public static PlaybackConfig Current => _current ??= Load();
