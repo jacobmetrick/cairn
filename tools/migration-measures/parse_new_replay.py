@@ -15,6 +15,7 @@ old check's column; tape, checksums and divergence are the first seat's that was
 Without OUT_TSV prints the rows. Exits 1 when a replay was not clean.
 """
 import csv, glob, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script folder out
 from checks_dirs import check_files
 
 args = sys.argv[1:]

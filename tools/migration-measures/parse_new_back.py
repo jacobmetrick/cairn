@@ -8,6 +8,7 @@ tables.py BACK_PATHS), n, median_ms, p90_ms, max_ms; then `all` and `loads` (how
 checkpoint). Every back-*.tsv of each env is read (run-new-back.ps1 clears them before a sweep). Without OUT_TSV prints the rows.
 """
 import csv, glob, os, statistics, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script folder out
 from checks_dirs import check_files
 
 # Playback's path names (playback/src/CairnPlayback/Back/StepBack.cs) -> the table's rows.

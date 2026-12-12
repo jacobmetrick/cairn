@@ -7,6 +7,7 @@ With OUT_TSV writes docs/measures/new-seek.tsv (tape, floor, seconds; floor as a
 launch of each kept); without it prints the rows. A seek that was not clean is left out and reported.
 """
 import csv, glob, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script folder out
 from checks_dirs import check_files
 
 env = sys.argv[1]
