@@ -40,7 +40,8 @@ screen's reels at random angles, a Back's reel bigger and in the middle; the gam
 (`Ui/SoundOff`); Stop in the pause menu in place of Give Up and Save and Quit while the replay holds the run
 (`Ui/PauseMenuStop`); a seek to a fight room lifts its loading screen as the fight is set up, so its opening effects are
 seen; a Back never loads the end of a fight inside an event (its save lands on a reward screen the event never shows:
-ER0ZY92QYFGU floor 38, from floor 39, diverged after 30 s). Next: the mod build check, take over.
+ER0ZY92QYFGU floor 38, from floor 39, diverged after 30 s). 0.18.10: a copy on a rewards screen is written back only on
+that screen ("Back" below). Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -186,6 +187,12 @@ the second round's picks while the first round's animation ran, the second award
 round's holders, hit one already freed and threw before obtaining anything (UKZK8EKNGQ67 `481:1`, and `rooms:4`,
 parted at #484: HP 64 for 78, no Mango; an old bug, a race the plain replay won). A pick is also cast for its recorded
 round (`GameBuild.WithTreasureRound`), the live round only for a tape from before v0.114, which records none.
+0.18.10: a room copy taken on a rewards screen notes that screen's node and is written back only while that node is the
+rewards screen up (`FightCopies.OnItsScreen`); else the Back loads. A room's options can offer one rewards screen after
+another (a Blitz merchant's card-rewards purchases, floor 20 of BHZSEBQ0SHYG): the copy of a claim on the first screen
+was written back with the second still up, its buttons rebuilt from a set the copy's run had not made yet, and the next
+claim threw ("BOW_SMACK must be added to a RunState") and parted at #689 (`rooms:4`; smallest `693:2`). An old bug: the
+plain replay and the treasure fix of 0.18.8 never touched it.
 
 **Card claims (0.16.0, format spec 5.7).** Recorder 1.9.0 writes a RewardClaim's reward set ID and position (keys 10
 and 11) and the local player's card claim right before the pick that completes it. `ReplayScript` makes such a claim
