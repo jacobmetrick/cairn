@@ -3,8 +3,9 @@
 The new Playback (design `../docs/design/next-format.md` 11.1 and 11.3 step 3). Mod ID `CairnPlayback`, as the old one
 (one env never holds both). **Built so far (design 11.3 step 3): open a tape, its index, seek to any room by loading its
 checkpoint save, and replay the meaning-level records after it with checks (state checksums, boundary state), co-op
-seats included (0.4.0), console commands too (0.5.0), resumes too (0.6.0).** Next: raw inputs, step back, mods, the
-overlay and tape browser (design 11.3 steps 4–5). There is no menu entry yet: the unattended check is the only way in.
+seats included (0.4.0), console commands too (0.5.0), resumes too (0.6.0), and Back (0.7.0, design 11.4).** Next: raw
+inputs, mods, the overlay and tape browser (design 11.3 steps 4–5). There is no menu entry yet: the unattended check is
+the only way in.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -15,8 +16,8 @@ overlay and tape browser (design 11.3 steps 4–5). There is no menu entry yet: 
   values), `ReplayScript` (each live record's role: input, choice, expected, check, info; `StartingAfter(record)` for a
   seek), `NetIdTable` (header key 110), `DeckCrc`, `CardRewardPlan`. Ported from cairn-old-spgn `playback/src/Spgn`.
 - `src/CairnPlayback/Replay/`: the replay (design 11.1 "ported"), from cairn-old-spgn `playback/src/CairnPlayback`
-  (c32aeabb): `ReplayController` (the old step loop, trimmed to the unattended check: no overlay, pause, take over, step
-  back, watching as another seat, mod state or screens, attention), `ConsoleReplay` and `TurnStartConsole` (kinds 15
+  (c32aeabb): `ReplayController` (the old step loop, trimmed to the unattended check: no overlay, pause, take over,
+  watching as another seat, mod state or screens, attention), `ConsoleReplay` and `TurnStartConsole` (kinds 15
   and 17: a run-changing command without a co-op action is issued through `DevConsole.ProcessNetCommand` once the
   action executor is idle, with the recorded encounter seed; a refusal goes on when the tape's kind 17 says it was
   refused then too; a command typed during a fight's first turn start runs inside it; other commands are logged and
@@ -68,10 +69,40 @@ tape ("went on after N gap(s)"). The hand-played KPFVKNM6DRN8 (continues, a roll
 run with the save as set up, before its room is entered (a room's entry hooks, such as Lord's Parasol buying a
 shop's stock, are noted, not a wrong landing).
 
+**Back (0.7.0, design 11.4).** `src/CairnPlayback/Back/`: Back goes to the previous decision (`StepBack.PreviousDecision`,
+ported: a choice inside an event's or rest site's option is one decision with it, an input started early for its choice
+is that choice). Within the current room it writes back an in-memory copy, ported from cairn-old-spgn (c32aeabb,
+BACK-ROOM-LOADS.md steps 1–4): `FightCopies` (a `Memento` of the run before each fight action, and outside a fight
+before each decision on a won fight's reward screen, in a rest site, shop or event), with `ReplayController.Mark` (the
+replay's own bookkeeping at the copy: actions and boundaries seen, checksums matched, inputs started early, resumes still
+to reset) written back with it, then the screen made to follow (`CombatScreen`, `RoomScreens`, `RewardScreen`); an
+event's copy over the event's fight; inside a fight with no copy of the target (a choice), the fight's first copy and
+the game replays to it. Everything else is a load (`StepBack.ReloadAsync`): the latest live checkpoint before the
+target (point 0, 1 or 2: a target on a won fight's reward screen loads the fight-end save, point 2, which lands there;
+`ReplayScript.StartingAfter` then leaves out the fight's CombatEnd, recorded after that save), the run torn down in place
+(no main menu) and loaded as a seek loads it, then a new replay to the target. That covers every Back into an earlier
+room and the mid-room cases a copy cannot take (into a fight from its reward screen, at a choice paused inside an
+action, a mini-game's screen, a treasure room). A fight-end checkpoint's key 6 can predate the game's last change (a
+fight won in the enemies' turn counts the turn up after the save: 29NTCMDF6R1Q #1265), so its load takes the leftovers
+of the room's next checkpoint (`Seek.LeftoversAfterFightEnd`). Co-op: a Back to a teammate's choice loads (writing a
+copy back and delivering their choice again completed a game task twice, 0HMKWXD21573 #157). Copies are made only
+while Back is possible (`StepBack.Enabled`). The replay loop calls in at four places (`Back/ReplayControllerBack.cs`).
+
+`--cairn-check-back=SPEC` (with `--cairn-check`, a replay from the start): `RECORD:COUNT` (at the first decision at or
+after RECORD, COUNT Backs in a row, then the replay plays on to the end with every check on), `rooms:COUNT` (at every
+room's way out), `first:COUNT` (at every room's first decision: into the room before); comma-separated. Each Back is
+timed from its request to the game idle at the target: `checks\back-TIME.tsv` (tape, case, from, target, path, ms,
+detail), and the check line adds "N Back(s): path n (median)"; `back-incomplete` when a Back never reached its target.
+Paths: `fight-copy`, `room-copy-rewards|event|rest|shop`, `event-over-fight`, `fight-first-copy+game`,
+`load-previous-room`, `load-rewards-into-fight`, `load-in-fight`, `load-in-room`. The sweep:
+`tools\migration-measures\measures.ps1 -Measure newback` (`new-back-cases.tsv`, env `cn-mm-back`, co-op in
+`cn-mm-back-coop`) writes `docs/measures/new-back.tsv`, MIGRATION-MEASURES "Back time". By hand:
+`sts2env.ps1 check NAME -PlaybackArgs '--cairn-check-back=191:5'`.
+
 Not handled yet, each refused or noted rather than guessed: mod-screen picks
 (kind 16: the replay stops there with a divergence saying so), mod state (kind 14 and Boundary key 30 are not
 applied or checked), in-progress tails (replayed to their last record), key 7 (mod state), fight-end checkpoints as seek targets (a seek lands on room entries, point 1, or a recording
-start or resume, point 0).
+start or resume, point 0; only Back loads a fight end, point 2), ancient event ends (point 3) as a Back's load.
 
 ## Build
 
@@ -134,6 +165,6 @@ headers and payloads can hold net IDs: write it to a file in `tapes\`, never int
 `powershell -ExecutionPolicy Bypass -File playback\t0.ps1` (about 10 s): builds `tools\Playback.Check` and runs its
 `selftest` (synthetic tapes written through `Cairn.Tape`: index, floors, room vs fight-end checkpoints, a rollback's
 superseded checkpoint, a tape in progress read with its tail, counters, refused encodings, save facts, check lines,
-a co-op seat's script, Sessions' echoes),
+a co-op seat's script, Sessions' echoes, a replay from a fight-end checkpoint),
 then `build.ps1` against every sts2-envs game build from v0.114 on (warnings are errors). `Playback.Check info
 <tape>` lists a tape's room checkpoints as a seek sees them.

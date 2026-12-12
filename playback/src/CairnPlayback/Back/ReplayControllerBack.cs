@@ -184,4 +184,9 @@ internal sealed partial class ReplayController
         _roomOpener = (step.Record.Index, floor);
         return null;
     }
+
+    /// <summary>The tape's choice at <paramref name="record"/> chose nothing: a screen the player opened and cancelled (a
+    /// Smith closed without upgrading, a shop's card removal).</summary>
+    internal bool IsCancelledChoice(int record) =>
+        _choices.TryGetValue(record, out var d) && d.Ok && d.Result is { } r && IsEmpty(r);
 }

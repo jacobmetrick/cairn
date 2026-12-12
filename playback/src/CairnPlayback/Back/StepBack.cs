@@ -285,17 +285,21 @@ internal static class StepBack
         // Co-op: a teammate's choice is answered by their message, which completes a task of the game's once. A copy from
         // before it written back does not make that task again (0HMKWXD21573 #157, a teammate's card reward: "a task
         // already completed" when the choice was delivered again), so such a target is reached by a load.
-        bool teammatesChoice = rc.Script.IsTeammates(Full(rc).Steps.First(s => s.Record.Index == target).Record)
+        bool noCopy = rc.Script.IsTeammates(Full(rc).Steps.First(s => s.Record.Index == target).Record)
             && Full(rc).Steps.First(s => s.Record.Index == target).Role == StepRole.Choice;
+        // A choice that cancelled a screen the player opened (a Smith closed without upgrading): the room's copy from
+        // before it does not bring back what the cancel then re-enables (LHDBKP9JATAT #1931: after the write-back and
+        // the Smith opened and cancelled again, DIG was not available). Reached by a load too.
+        noCopy |= rc.IsCancelledChoice(target) && !CombatManager.Instance.IsInProgress;
         // 1. Inside the current fight, from the copy taken before the target's action. Not at a choice paused inside an
         // action: a write-back there leaves that action waiting (LHDBKP9JATAT #910 in the old world).
-        if (!teammatesChoice && idleInFight && FightCopies.HasFight(target))
+        if (!noCopy && idleInFight && FightCopies.HasFight(target))
         {
             line = await FightCopies.RestoreAsync(rc, target);
             path = "fight-copy";
         }
         // 2. Outside a fight, in the current room, from the copy taken there.
-        if (line == null && !teammatesChoice && FightCopies.HasInRoom(target) && FightCopies.CanRestoreInRoom(target))
+        if (line == null && !noCopy && FightCopies.HasInRoom(target) && FightCopies.CanRestoreInRoom(target))
         {
             var kind = FightCopies.KindAt(target);
             line = await FightCopies.RestoreInRoomAsync(rc, target);
@@ -308,7 +312,7 @@ internal static class StepBack
             };
         }
         // 3. From an event's fight to a decision of the event before it.
-        if (line == null && !teammatesChoice && !atChoice && FightCopies.CanRestoreOverEventFight(target))
+        if (line == null && !noCopy && !atChoice && FightCopies.CanRestoreOverEventFight(target))
         {
             line = await FightCopies.RestoreOverEventFightAsync(rc, target);
             path = "event-over-fight";
@@ -329,7 +333,7 @@ internal static class StepBack
         }
         // 4. Inside the fight without a copy of the target (a choice paused inside an action): the fight's earliest
         // copy, and the game replays the decisions from there to the target.
-        if (!teammatesChoice && idleInFight && FightCopies.Earliest is int first && first < target && SameFight(rc.Script, first, target)
+        if (!noCopy && idleInFight && FightCopies.Earliest is int first && first < target && SameFight(rc.Script, first, target)
             && await FightCopies.RestoreAsync(rc, first) is { } firstLine && rc.BackRewind(first))
         {
             rc.Log.Line($"Back: {firstLine}; the game replays from record #{first} to #{target}.");
