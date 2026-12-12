@@ -73,11 +73,10 @@ internal static class LoadingScreen
             center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
             box.AddThemeConstantOverride("separation", 18);
-            // The tape as the top bar's charm draws it, in white: its outline and two reels turning, the left one a
-            // little slower (the fuller one).
+            // The tape as the top bar's charm draws it, in white: its outline and two reels turning together.
             var (deck, reels) = TapeArt.Build(240, Colors.White);
-            TapeArt.Spin(reels[0], 1.6);
-            TapeArt.Spin(reels[1], 1.1);
+            TapeArt.Spin(reels[0], 1.4);
+            TapeArt.Spin(reels[1], 1.4);
             var deckRow = new CenterContainer { CustomMinimumSize = deck.CustomMinimumSize };
             deckRow.AddChild(deck);
             box.AddChild(deckRow);

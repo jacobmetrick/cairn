@@ -200,6 +200,12 @@ internal static class UiCheck
                 charm.EmitSignal(Control.SignalName.GuiInput, new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = charm.Size / 2 });
                 await Frames(2);
                 return null;
+            case "layout": // where the charm sits: its parents up to the window and its neighbours, in the game's log
+            {
+                if (Find<Control>(TapeCharm.NodeName) is not { } tape) return "no charm in the top bar";
+                CharmCapture.LogLayout(tape, "ui check");
+                return null;
+            }
             case "select": // a floor of the browser's strip pressed, the chooser left open (start:FLOOR picks a point too)
             {
                 if (TapeBrowser.Strip?.Buttons.FirstOrDefault(b => b.Name == $"CairnFloor{arg}") is not { } sel) return $"no floor {arg} in the browser's strip";

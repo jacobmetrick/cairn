@@ -16,6 +16,12 @@ internal sealed class PlaybackConfig
     /// default: the game binds F2 to its feedback screen and F1, F3 to F7, F9 and F10 to debug keys, F11 to its console.</summary>
     [JsonPropertyName("overlay_key")] public string OverlayKey { get; set; } = "F8";
 
+    /// <summary>A test setting, off by default and not written: the top bar's charm logs where it sits and a picture of the
+    /// window goes to <c>checks\charm-*.png</c> as it is put in and at each press of the overlay's key, six at most a
+    /// launch (0.13.5: in a window the charm was not seen where it sits headless).</summary>
+    [JsonPropertyName("debug_capture"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DebugCapture { get; set; }
+
     private static PlaybackConfig? _current;
 
     public static PlaybackConfig Current => _current ??= Load();
