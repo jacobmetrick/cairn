@@ -151,7 +151,10 @@ teammate message (0HMKWXD21573's `rooms:4` case 82 s, now 17 s, still clean); a 
 the enemies' turn); else the Back loads. The loop is a running task and its signals are completion sources, which a
 copy can't put back. In co-op a teammate's ready is a decision of its own, so a gate waits in that window: 743C77T9VBXN
 `113:2` wrote the copy of #112 (before the turn's end) back there, the end turn replayed again ran no phase one, and
-the replay parted from the tape at #116 (an old bug, not of 0.10.0's co-op gate).
+the replay parted from the tape at #116 (an old bug, not of 0.10.0's co-op gate). That Back then loads floor 2's room
+entry, which showed a second old bug, of every load: the checkpoint's choice IDs were set for every slot ([1, 0]), while
+the game's list ends at the last slot that reserved one ([1]), so every checksum of that fight differed after a seek or
+Back there; a load now leaves out trailing zeros (`CheckpointLoad`).
 
 **Card claims (0.16.0, format spec 5.7).** Recorder 1.9.0 writes a RewardClaim's reward set ID and position (keys 10
 and 11) and the local player's card claim right before the pick that completes it. `ReplayScript` makes such a claim

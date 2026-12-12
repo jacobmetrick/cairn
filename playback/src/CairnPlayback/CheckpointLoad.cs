@@ -96,7 +96,11 @@ internal static class CheckpointLoad
             // A run that has reserved no choice yet keeps an empty list (NetFullCombatState.nextChoiceIds is [] in the
             // recording, and [0] after a fast-forward to 0, which changes every state checksum: 5GA605Z88E8V from
             // floor 1). So the choice IDs are set only once one was reserved; the reward set IDs are listed from the start.
-            if (choices.Any(c => c > 0)) rm.PlayerChoiceSynchronizer.FastForwardChoiceIds(choices);
+            // The game's list grows only up to the slot of the player who reserved (PlayerChoiceSynchronizer.ReserveChoiceId),
+            // so it never ends in a 0: trailing slots that reserved none are left out too (co-op 743C77T9VBXN floor 2,
+            // after only player 1's Neow choice: [1], not [1, 0], else every checksum of the fight after a load differs).
+            while (choices.Count > 0 && choices[^1] == 0) choices.RemoveAt(choices.Count - 1);
+            if (choices.Count > 0) rm.PlayerChoiceSynchronizer.FastForwardChoiceIds(choices);
             rm.RewardsSetSynchronizer.FastForwardRewardIds(rewards);
         }
         log($"counters from checkpoint #{cp.Record}: action {Show(cp.NextActionId)}, hook {Show(cp.NextHookId)}, "
