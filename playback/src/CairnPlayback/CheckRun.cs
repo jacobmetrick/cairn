@@ -113,7 +113,7 @@ internal static class CheckRun
             {
                 if (!part.Equals(SeekTargets.All, StringComparison.OrdinalIgnoreCase)) { yield return (file, part); continue; }
                 List<int>? floors = null;
-                try { floors = PlaybackTape.Open(WorkDir.CopyTape(file)).Floors.ToList(); }
+                try { floors = PlaybackTape.OpenCached(WorkDir.CopyTape(file)).Floors.ToList(); }
                 catch (Exception ex) { Write(CheckLine.Format("refused", "-", null, Path.GetFileName(file), $"the tape could not be read: {ex.Message}", "-")); }
                 if (floors != null) foreach (int f in floors) yield return (file, f.ToString(CultureInfo.InvariantCulture));
             }

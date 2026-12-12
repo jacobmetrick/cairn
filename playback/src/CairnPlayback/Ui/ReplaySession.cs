@@ -68,7 +68,7 @@ internal sealed class ReplaySession
     {
         if (Current != null) throw new InvalidOperationException("a replay is already running");
         string copy = WorkDir.CopyTape(path);
-        var tape = PlaybackTape.Open(copy);
+        var tape = PlaybackTape.OpenCached(copy);
         if (tape.Floors.Count == 0) throw new InvalidDataException("the tape holds no room checkpoint to start from");
         List<RoomGlyph> rooms;
         try { rooms = RoomStrip.Of(tape); }

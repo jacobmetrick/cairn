@@ -48,6 +48,7 @@ static class SelfTest
         {
             Closed(dir);
             InProgressWithTail(dir);
+            CachedOpen(dir);
             FloorLeft(dir);
             Facts();
             Lines();
@@ -125,6 +126,32 @@ static class SelfTest
     }
 
     /// <summary>A tape in progress: its last room is only in the tail sidecar, which Open reads beside it.</summary>
+
+    /// <summary>A tape opened again while its file and tail are unchanged is the same tape (a Back's load reuses it).</summary>
+    static void CachedOpen(string dir)
+    {
+        string a = Path.Combine(dir, "a.cairn");
+        PlaybackTape.ForgetCached();
+        var first = PlaybackTape.OpenCached(a);
+        var again = PlaybackTape.OpenCached(a);
+        Check(ReferenceEquals(first.Tape, again.Tape) && again.OpenMs == 0, "an unchanged tape is opened once");
+        File.SetLastWriteTimeUtc(a, File.GetLastWriteTimeUtc(a).AddSeconds(2));
+        var touched = PlaybackTape.OpenCached(a);
+        Check(!ReferenceEquals(first.Tape, touched.Tape), "a rewritten tape is read again");
+        // A tape in progress: its tail decides what it holds.
+        var s = new FileTapeStorage(dir);
+        var w = TapeWriter.Create(s, "d.cairn", Header());
+        w.Append(Cp(0, 1, Save("SEEDD", 99, 10))); w.Append(Room(1, 0));
+        w.Cut();
+        long cp = w.NextRecord;
+        w.Append(Cp(1, 2, Save("SEEDD", 101, 10))); w.Append(Room(2, cp));
+        string d = Path.Combine(dir, "d.cairn");
+        Check(PlaybackTape.OpenCached(d).FindRoom(2)?.Record == cp, "cached: floor 2 from the tail");
+        File.Delete(d + ".tail");
+        Check(PlaybackTape.OpenCached(d).FindRoom(2) == null, "cached: the tail gone, the tape is read again");
+        PlaybackTape.ForgetCached();
+    }
+
     static void InProgressWithTail(string dir)
     {
         var s = new FileTapeStorage(dir);

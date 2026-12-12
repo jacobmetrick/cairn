@@ -16,7 +16,7 @@ internal sealed class SeekResult
     public int Floor;
     public long Record = -1;
     public double Seconds;
-    public double OpenMs, ReadSaveMs, SetUpMs, LoadRunMs, ReadyMs;
+    public double OpenMs, MakeMs, PrepareMs, ReadSaveMs, SetUpMs, LoadRunMs, ReadyMs;
     public string Room = "";
     /// <summary>The replay made before the load (<see cref="Seek.RunAsync"/>'s <c>replay</c>), ready to run once the
     /// seek is clean; null when none was asked for or the seek did not get as far as the load.</summary>
@@ -45,7 +45,7 @@ internal static class Seek
         // A replay keeps its own speed on from before the seek to its end (CheckRun).
         using var speed = SeekSpeed.Current == null ? new SeekSpeed() : null;
         PlaybackTape tape;
-        try { tape = PlaybackTape.Open(tapeCopy); }
+        try { tape = PlaybackTape.OpenCached(tapeCopy); }
         catch (Exception ex) { r.Detail = $"the tape could not be read: {ex.Message}"; return r; }
         r.OpenMs = tape.OpenMs;
         if (tape.Tape.Damaged) log($"the tape reports damage: {string.Join("; ", tape.Tape.Problems.Where(p => p.Damage))}");
@@ -85,7 +85,8 @@ internal static class Seek
 
         if (replay != null)
         {
-            try { r.Replay = replay(tape, cp); r.Replay.Prepare(); }
+            var prep = Stopwatch.StartNew();
+            try { r.Replay = replay(tape, cp); r.MakeMs = prep.Elapsed.TotalMilliseconds; r.Replay.Prepare(); r.PrepareMs = prep.Elapsed.TotalMilliseconds - r.MakeMs; }
             catch (Exception ex) { r.Replay?.Stop("not started"); r.Replay = null; r.Detail = $"the replay could not start: {ex.Message}"; return r; }
         }
         var t = new CheckpointLoad.Timings();

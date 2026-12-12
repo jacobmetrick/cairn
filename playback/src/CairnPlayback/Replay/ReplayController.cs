@@ -225,6 +225,9 @@ internal sealed partial class ReplayController
         _selectorScope = GameBuild.UseLocalSelector(new ReplaySelector(_broker, player));
     }
 
+    /// <summary>Wall time and frames per kind of step (<c>Step timings</c> in the log).</summary>
+    internal StepTimings Timings { get; } = new();
+
     public void Stop(string reason)
     {
         if (_stopped) return;
@@ -236,6 +239,7 @@ internal sealed partial class ReplayController
         _selectorScope = null;
         _broker.Clear();
         Log.Line($"Replay stopped: {reason}");
+        foreach (string line in Timings.Lines()) Log.Line(line);
         Log.Flush();
         if (Active == this) Active = null;
     }
@@ -439,7 +443,9 @@ internal sealed partial class ReplayController
             // Back (design 11.4): copies, and the check's Backs, before each decision (Back/ReplayControllerBack.cs).
             if (step.IsDecision && StepBack.Enabled)
             {
+                Timings.Begin();
                 var gate = await BackGateAsync(step);
+                Timings.End("Back gate (copies, and a check's Backs)");
                 if (_stopped || gate == BackGate.Reload) break;
                 if (gate == BackGate.Rewound) continue;
             }
@@ -456,7 +462,9 @@ internal sealed partial class ReplayController
                 CombatReplaySwitch.Apply();
                 _resumeReload?.BeforeRecord(step.Record.Index, Log.Line);
                 await TurnStartConsole.BeforeStepAsync(this, Script.Steps, Cursor);
+                Timings.Begin();
                 ok = await ExecuteAsync(step);
+                Timings.End(step);
             }
             catch (Exception ex)
             {
@@ -490,6 +498,7 @@ internal sealed partial class ReplayController
         _selectorScope = null;
         if (ModState?.Summary() is { } modStateSummary) Log.Line(modStateSummary);
         Log.Line(Status);
+        foreach (string line in Timings.Lines()) Log.Line(line);
         Log.Flush();
         if (Active == this) Active = null;
     }

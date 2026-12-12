@@ -55,6 +55,42 @@ namespace CairnPlayback.Core
             return new PlaybackTape { Path = path, Tape = tape, OpenMs = sw.Elapsed.TotalMilliseconds };
         }
 
+        private static (string Key, PlaybackTape Tape)? _last;
+
+        /// <summary>
+        /// <see cref="Open"/>, but the tape opened last is used again while its file (and `.tail`) is unchanged: same
+        /// path, size and write time. A Back by load and a seek during a replay open the same copy each time; reading
+        /// and indexing it again took about 40 ms of each load (docs/REPLAY-SPEED.md). A tape is read-only once open
+        /// (its records, header and index are never changed), so the one object serves every replay of it. The reuse
+        /// reports an <see cref="OpenMs"/> of 0.
+        /// </summary>
+        public static PlaybackTape OpenCached(string path)
+        {
+            string key = FileKey(path);
+            if (key != null && _last is { } last && last.Key == key)
+                return new PlaybackTape { Path = last.Tape.Path, Tape = last.Tape.Tape, OpenMs = 0 };
+            var opened = Open(path);
+            _last = key == null ? null : (key, opened);
+            return opened;
+        }
+
+        /// <summary>Forgets the tape <see cref="OpenCached"/> keeps.</summary>
+        public static void ForgetCached() => _last = null;
+
+        private static string FileKey(string path)
+        {
+            try
+            {
+                var f = new FileInfo(path);
+                if (!f.Exists) return null;
+                var t = new FileInfo(path + ".tail");
+                return string.Join("|", f.FullName, f.Length, f.LastWriteTimeUtc.Ticks,
+                    t.Exists ? t.Length : -1, t.Exists ? t.LastWriteTimeUtc.Ticks : -1);
+            }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+        }
+
         public static PlaybackTape FromTape(Tape tape, string path = "") => new PlaybackTape { Path = path, Tape = tape };
 
         /// <summary>The checkpoints a seek to a room can start from: room entries (point 1), and recording starts or

@@ -28,6 +28,7 @@ internal sealed class SeekSpeed : IDisposable
     private readonly FastModeType _fastMode;
     private readonly double _timeScale;
     private readonly int _maxFps;
+    private readonly DisplayServer.VSyncMode? _vsync;
 
     public FastModeType PlayersFastMode => _fastMode;
 
@@ -41,6 +42,15 @@ internal sealed class SeekSpeed : IDisposable
         SaveManager.Instance.PrefsSave.FastMode = FastModeType.Instant;
         Engine.TimeScale = TimeScale;
         Engine.MaxFps = 0;
+        // Vsync off too, as the old FastSeek did (cairn-old-spgn 0.9.4, "frame rate uncapped and vsync off"): with the
+        // game's default (Adaptive) or On, each frame of a fast-forward in a window waits for the monitor's refresh. A
+        // headless game has no vsync; there the call does nothing.
+        try
+        {
+            _vsync = DisplayServer.WindowGetVsyncMode();
+            if (_vsync != DisplayServer.VSyncMode.Disabled) DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+        }
+        catch (Exception) { _vsync = null; }
     }
 
     public void Dispose()
@@ -50,6 +60,11 @@ internal sealed class SeekSpeed : IDisposable
         SaveManager.Instance.PrefsSave.FastMode = _fastMode;
         Engine.TimeScale = _timeScale;
         Engine.MaxFps = _maxFps;
+        try
+        {
+            if (_vsync is { } v && v != DisplayServer.VSyncMode.Disabled) DisplayServer.WindowSetVsyncMode(v);
+        }
+        catch (Exception) { }
     }
 }
 
