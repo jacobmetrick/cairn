@@ -1462,8 +1462,7 @@ internal sealed class ReplayLog
 
     public ReplayLog(string tapePath)
     {
-        string dir = WorkDir.Sub("logs");
-        _path = Path.Combine(dir, $"{Path.GetFileNameWithoutExtension(tapePath)}_{DateTime.Now:yyyyMMdd-HHmmss}.log");
+        _path = WorkDir.Name("logs", Path.GetFileNameWithoutExtension(tapePath), $"_{DateTime.Now:yyyyMMdd-HHmmss}.log");
     }
 
     public string FilePath => _path;
@@ -1476,7 +1475,7 @@ internal sealed class ReplayLog
 
     public void Flush()
     {
-        try { File.WriteAllLines(_path, _lines); }
+        try { WorkDir.Write(_path, string.Join(System.Environment.NewLine, _lines) + System.Environment.NewLine); }
         catch (IOException) { }
     }
 }

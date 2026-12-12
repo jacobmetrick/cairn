@@ -103,7 +103,7 @@ namespace Cairn.Mods
                 string name = Path.GetFileName(dir);
                 string data = Path.Combine(dir, "data");
                 if (!seen.Add(name) || !Directory.Exists(data)) continue;
-                yield return new PlainModFiles(data, "mod_data/" + name + "/data");
+                yield return new PlainModFiles(data, "mod_data/" + name + "/data", tidy: false);
             }
 #endif
         }
@@ -129,6 +129,7 @@ namespace Cairn.Mods
         public void Write(string name, byte[] data) => Ok(_s.WriteBytes(name, data), "write", name);
         public void Delete(string name) => Ok(_s.Delete(name), "delete", name);
         public IReadOnlyList<string> List(string folder) => _s.List(folder);
+        public void CreateFolder(string folder) => Ok(_s.CreateFolder(folder), "create the folder", folder);
     }
 #endif
 }

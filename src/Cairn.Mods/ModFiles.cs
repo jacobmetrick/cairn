@@ -35,6 +35,8 @@ namespace Cairn.Mods
         /// <summary>Every file under <paramref name="folder"/> and its subfolders, as names (starting with
         /// <paramref name="folder"/> and <c>/</c>), sorted ordinally. Empty when there is no such folder.</summary>
         IReadOnlyList<string> List(string folder);
+        /// <summary>Makes the subfolder (and its parents) if it is not there.</summary>
+        void CreateFolder(string folder);
     }
 
     public static class ModFileNames
@@ -98,14 +100,16 @@ namespace Cairn.Mods
         /// <param name="dir">The data folder (OS path).</param>
         /// <param name="label">For messages.</param>
         /// <param name="clear">Empty the folder first (the game's scratch storage, cleared at each start).</param>
-        public PlainModFiles(string dir, string label, bool clear = false)
+        /// <param name="tidy">Delete the temp files an interrupted write left (as the game does when a mod's storage is
+        /// opened). False for another mod's storage, which is only read.</param>
+        public PlainModFiles(string dir, string label, bool clear = false, bool tidy = true)
         {
             _dir = Path.GetFullPath(dir);
             Label = label;
             try
             {
                 if (clear && Directory.Exists(_dir)) Directory.Delete(_dir, true);
-                else if (Directory.Exists(_dir))
+                else if (tidy && Directory.Exists(_dir))
                     foreach (string f in Directory.EnumerateFiles(_dir, ".*.tmp", SearchOption.AllDirectories))
                         if (ModFileNames.IsTempName(Path.GetFileName(f))) File.Delete(f);
             }
@@ -171,6 +175,8 @@ namespace Cairn.Mods
                 File.Delete(Path.Combine(Path.GetDirectoryName(p), ModFileNames.TempNameFor(Path.GetFileName(p))));
             }
         }
+
+        public void CreateFolder(string folder) => Directory.CreateDirectory(PathOf(folder));
 
         public IReadOnlyList<string> List(string folder)
         {

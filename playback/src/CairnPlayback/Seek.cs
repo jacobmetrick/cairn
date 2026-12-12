@@ -45,7 +45,7 @@ internal static class Seek
         // A replay keeps its own speed on from before the seek to its end (CheckRun).
         using var speed = SeekSpeed.Current == null ? new SeekSpeed() : null;
         PlaybackTape tape;
-        try { tape = PlaybackTape.Open(tapeCopy); }
+        try { tape = TapeFiles.Open(tapeCopy); }
         catch (Exception ex) { r.Detail = $"the tape could not be read: {ex.Message}"; return r; }
         r.OpenMs = tape.OpenMs;
         if (tape.Tape.Damaged) log($"the tape reports damage: {string.Join("; ", tape.Tape.Problems.Where(p => p.Damage))}");

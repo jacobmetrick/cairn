@@ -126,7 +126,7 @@ internal static class TapeBrowser
         foreach (var b in new[] { _replay, import, _importSelected, copy, _close }) row1.AddChild(b);
         box.AddChild(row1);
         var where = UiKit.Label(12, UiKit.Dim);
-        where.Text = "Imported tapes are kept in " + ShortPath(PlaybackStorage.TapesDir);
+        where.Text = "Imported tapes are kept in â€¦/" + PlaybackStorage.Files.Label + "/" + PlaybackStorage.TapesFolder;
         box.AddChild(where);
 
         _panel.AddChild(box);
@@ -203,7 +203,7 @@ internal static class TapeBrowser
         string key = row.Path + "|" + row.Size;
         if (RoomsCache.TryGetValue(key, out var cached)) return cached;
         IReadOnlyList<RoomGlyph> rooms;
-        try { rooms = RoomStrip.Of(PlaybackTape.Open(row.Path)); }
+        try { rooms = RoomStrip.Of(TapeFiles.Open(row.Path)); }
         catch (Exception ex)
         {
             ModEntry.LogError($"tape browser: floors of {row.FileName}: {ex.Message}");
@@ -288,15 +288,15 @@ internal static class TapeBrowser
         _rows = TapeShelf.List(PlaybackStorage.Sources());
         _list.Clear();
         foreach (var row in _rows) _list.AddItem(row.Line);
-        int i = _rows.FindIndex(r => Path.GetFullPath(r.Path).Equals(Path.GetFullPath(select), StringComparison.OrdinalIgnoreCase));
+        int i = _rows.FindIndex(r => r.Path.Equals(select, StringComparison.OrdinalIgnoreCase));
         if (i < 0) i = 0;
         if (_rows.Count > 0) { _list.Select(i); _list.EnsureCurrentIsVisible(); Select(i); }
     }
 
     private static void CopyPath()
     {
-        Directory.CreateDirectory(PlaybackStorage.TapesDir);
-        DisplayServer.ClipboardSet(PlaybackStorage.TapesDir);
+        PlaybackStorage.Files.CreateFolder(PlaybackStorage.TapesFolder);
+        DisplayServer.ClipboardSet(PlaybackStorage.TapesDirForPlayer);
         if (_status != null) _status.Text = "Copied the path of Playback's tape folder.";
     }
 
