@@ -195,8 +195,10 @@ internal static class UiCheck
                 return null;
             }
             case "charm": // the tape charm in the game's top bar
-                if (Find<Button>("CairnCharm") is not { } charm) return "no charm in the top bar";
-                Press(charm);
+                // A left click as the mouse makes it, through the charm's own gui_input (it is no Button).
+                if (Find<Control>(TapeCharm.NodeName) is not { } charm) return "no charm in the top bar";
+                charm.EmitSignal(Control.SignalName.GuiInput, new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = charm.Size / 2 });
+                await Frames(2);
                 return null;
             case "select": // a floor of the browser's strip pressed, the chooser left open (start:FLOOR picks a point too)
             {

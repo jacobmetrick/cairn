@@ -4,7 +4,7 @@ using MegaCrit.Sts2.Core.ControllerInput;
 namespace CairnPlayback;
 
 /// <summary>The overlay's and the browser's button glyphs, CD-player style.</summary>
-internal enum Glyph { Back, Play, Pause, Step, Skip, Details, Quit, Import, Copy, Close, Floors, Tape, Reel, Cassette }
+internal enum Glyph { Back, Play, Pause, Step, Skip, Details, Quit, Import, Copy, Close, Floors, Tape, Reel, Cassette, TapeFrame }
 
 /// <summary>
 /// The pieces the overlay and the tape browser are built from: plain Godot controls (no script subclasses), every one
@@ -107,7 +107,7 @@ internal static class UiKit
     public static Texture2D Texture(Glyph glyph)
     {
         if (Textures.TryGetValue(glyph, out var t)) return t;
-        t = ImageTexture.CreateFromImage(Draw(glyph, glyph switch { Glyph.Reel => 96, Glyph.Cassette => 256, _ => 28 }));
+        t = ImageTexture.CreateFromImage(Draw(glyph, glyph switch { Glyph.Reel => 96, Glyph.Cassette or Glyph.TapeFrame => 256, _ => 28 }));
         Textures[glyph] = t;
         return t;
     }
@@ -185,6 +185,8 @@ internal static class UiKit
             Rect(0.12f, 0.27f, 0.88f, 0.285f), Rect(0.12f, 0.27f, 0.135f, 0.36f), Rect(0.865f, 0.27f, 0.88f, 0.36f),
             Rect(0.2f, 0.37f, 0.8f, 0.385f), Rect(0.2f, 0.615f, 0.8f, 0.63f), Rect(0.2f, 0.37f, 0.215f, 0.63f), Rect(0.785f, 0.37f, 0.8f, 0.63f),
             Rect(0.34f, 0.585f, 0.66f, 0.6f), Rect(0.3f, 0.7f, 0.7f, 0.715f) },
+        // the tape's outline alone, drawn square and stretched to TapeArt.Aspect (1.6), so its sides are thinner here
+        Glyph.TapeFrame => new[] { Rect(0f, 0f, 1f, 0.1f), Rect(0f, 0.9f, 1f, 1f), Rect(0f, 0f, 0.0625f, 1f), Rect(0.9375f, 0f, 1f, 1f) },
         // a reel with a gap, turned while loading
         Glyph.Reel => new[] { (Shape)((x, y) => Ring(0.5f, 0.5f, 0.36f, 0.46f)(x, y) && !(x > 0.5f && y < 0.5f)), Ring(0.5f, 0.5f, 0.07f, 0.13f),
             Ring(0.3f, 0.5f, 0.05f, 0.1f), Ring(0.6f, 0.33f, 0.05f, 0.1f), Ring(0.6f, 0.67f, 0.05f, 0.1f) },

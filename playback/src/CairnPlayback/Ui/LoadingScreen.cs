@@ -55,7 +55,7 @@ internal static class LoadingScreen
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             CustomMinimumSize = small ? new Vector2(40, 40) : new Vector2(96, 96),
-            Modulate = UiKit.Gold,
+            Modulate = Colors.White,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         if (small)
@@ -73,31 +73,12 @@ internal static class LoadingScreen
             center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
             box.AddThemeConstantOverride("separation", 18);
-            // A video cassette: its body, and two reels turning in its window, the left one a little slower (it is
-            // the fuller one).
-            const float size = 256;
-            var deck = new Control { CustomMinimumSize = new Vector2(size, size * 0.62f), MouseFilter = Control.MouseFilterEnum.Ignore };
-            var body = new TextureRect
-            {
-                Texture = UiKit.Texture(Glyph.Cassette), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                StretchMode = TextureRect.StretchModeEnum.Scale, Modulate = UiKit.Gold,
-                Position = new Vector2(0, -size * 0.19f), Size = new Vector2(size, size), MouseFilter = Control.MouseFilterEnum.Ignore,
-            };
-            deck.AddChild(body);
-            foreach (var (x, seconds) in new[] { (0.34f, 1.6), (0.66f, 1.1) })
-            {
-                float d = size * 0.24f;
-                var r = new TextureRect
-                {
-                    Texture = UiKit.Texture(Glyph.Reel), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                    StretchMode = TextureRect.StretchModeEnum.Scale, Modulate = UiKit.Gold,
-                    Position = new Vector2(size * x - d / 2, size * 0.31f - d / 2), Size = new Vector2(d, d),
-                    PivotOffset = new Vector2(d / 2, d / 2), MouseFilter = Control.MouseFilterEnum.Ignore,
-                };
-                deck.AddChild(r);
-                Turn(r, seconds);
-            }
-            var deckRow = new CenterContainer();
+            // The tape as the top bar's charm draws it, in white: its outline and two reels turning, the left one a
+            // little slower (the fuller one).
+            var (deck, reels) = TapeArt.Build(240, Colors.White);
+            TapeArt.Spin(reels[0], 1.6);
+            TapeArt.Spin(reels[1], 1.1);
+            var deckRow = new CenterContainer { CustomMinimumSize = deck.CustomMinimumSize };
             deckRow.AddChild(deck);
             box.AddChild(deckRow);
             _line = UiKit.Label(26, UiKit.Text, wrap: false);
