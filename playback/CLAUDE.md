@@ -12,7 +12,8 @@ step 5, "The UI" below).** Raw inputs are fed from as an option, `--cairn-feed=r
 used from Recorder 1.6.0 on (0.10.1). The player's own moves are refused during a replay from the overlay (0.11.0,
 `Ui/ReplayInputGuard`). 0.12.0 takes the user's windowed feedback: a loading screen, the overlay hidden and shown (F2, a
 top-bar charm) without taking the focus, seeks to a fight's start or rewards, Back to a map choice with the map open,
-and Back by copy on a tape whose mod state is not live there. 0.13.0: `PlaybackStatus.DrivesRun`, public, read by the
+and Back by copy on a tape whose mod state is not live there (0.13.3: the overlay's key is F8, settable; the loading screen
+draws a cassette with two reels). 0.13.0: `PlaybackStatus.DrivesRun`, public, read by the
 Recorder (1.7.0) by reflection, so it records nothing Playback drives. 0.13.1: a room entry recorded fast checks clean
 at the player's speed (below, "Boundary timing"). 0.14.0: its files are in the game's mod storage folder, through
 `ModStorage` on v0.115 ("Storage" below). Next: the mod build check, take over.
@@ -49,10 +50,10 @@ at the player's speed (below, "Boundary timing"). 0.14.0: its files are in the g
 - Storage (0.14.0; design 3.3, rule R5, Mega Crit's rule 5: `../recorder/CLAUDE.md` "Storage"): the folder the game's
   `ModStorage` gives this mod, `mod_data/cairnplayback-8a6aec4b9f503a61/` in the account folder, through
   `src/Cairn.Mods` (the game's `ModStorage` on v0.115 and later, plain files in the same folder on v0.114):
-  `data/tapes/` (imported tapes), `data/checks/` (results: `check-`, `seek-`, `replay-`, `back-`, `ui-TIME`, state
+  `data/tapes/` (imported tapes), `data/config.json` (`PlaybackConfig`), `data/checks/` (results: `check-`, `seek-`, `replay-`, `back-`, `ui-TIME`, state
   dumps), `data/logs/` (each replay's log), and `scratch/tapes/` (the working copy of each tape a replay reads; the
   game empties `scratch/` at each start). `Ui/PlaybackStorage.cs` (the folders, the browser's sources, imports and the
-  move of 0.9.0-0.11.0's imports from `mod_data/CairnPlayback/tapes` at start, copy-verify-delete as the Recorder's),
+  move of 0.9.0-0.13.3's imports and `config.json` from `mod_data/CairnPlayback/` at start, copy-verify-delete as the Recorder's),
   `WorkDir.cs` (`TapeFiles`: a tape's location is `mod_data/<folder>/data/<name>` for a file in a mod's storage, else an
   OS path that is only read to copy it, a picked import or a `--cairn-check` argument; `WorkDir`: the results).
   `user://cairn-playback/`, where 0.11.0 and earlier wrote copies and results, is left alone: the old world's Playback
@@ -212,7 +213,14 @@ starts after a 6 s settle at the main menu (`--cairn-check-settle=SECONDS`), so 
 timed with it.
 
 Test tapes: copies of the new Recorder's tapes (`recorder/CLAUDE.md`, "Game checks") in the git-ignored
-`tapes\playback\` (the measure used its N5WQALPVD6BR and 7X40QM2N7HKV re-records). Tapes built by `src\Cairn.Tape.Check
+`tapes\playback\` (the measure used its N5WQALPVD6BR and 7X40QM2N7HKV re-records). Most of the re-records there are by Cairn Recorder 1.1.0,
+which wrote no Session in place (key 42 = 3) where the old Playback reset the ID counters: action, hook, choice and
+reward IDs restart at 0 with no Session, and from before that point every later checksum differs (the old
+`0QMW9DE588F4_…_1797000338` at floor 46 and `ER0ZY92QYFGU_…_1797000504` at floor 16; shared notes
+`speed-divergence.md`). Those two were replaced on 2026-12-12 by the Recorder 1.7.0 re-records from `tapes\rra17\`
+(`0QMW9DE588F4_…_1797079657`, `ER0ZY92QYFGU_…_1797079908`, clean from floor 1; `rerecord-map.tsv` updated); the old
+ones are in `tapes\playback\superseded-1.1.0\`. For another tape that diverges for good from some floor on, take its
+`tapes\rra17\` re-record. Tapes built by `src\Cairn.Tape.Check
 size` from copies of an old tape and its kept room-entry saves (`src/CLAUDE.md`) seek the same. Never commit tapes or
 saves.
 
@@ -226,7 +234,9 @@ choices are in the shared notes' `overlay-proposal.md` (2026-12-12). Plain Godot
 control focusable and pressed by the game's confirm (`ui_select`) or `ui_accept` as well as the mouse (`UiKit.Wire`), so
 a controller or the keyboard alone reaches everything. The browser holds a controller's focus while open
 (`FocusKeeper`); the overlay never takes it by itself (0.12.0: it snapped focus back from the game's own keys, W for
-the potions): F2 or the top bar's tape charm shows and hides it, and with keys or a controller F2 first gives it the
+the potions): its key (0.13.3: `overlay_key` in Playback's `config.json`, F8 by default; the game binds F2 to its
+feedback screen and its rebinding lists only its own actions) or the top bar's tape charm (acting on the press: in the
+top bar a click's release never came through) shows and hides it, and with keys or a controller the key first gives it the
 focus. When the mouse is the input again the overlay lets go of the focus, so hover and tooltips work. Glyphs are drawn
 into textures (`UiKit.Texture`), not taken from a font. The user's windowed feedback of 2026-12-12 and what 0.12.0 did
 about it: the shared notes' `overlay-handover.md`; the test lists for a windowed look: `docs/UI-MANUAL-TESTS.md` and `docs/BACK-MANUAL-TESTS.md`.
@@ -276,10 +286,10 @@ about it: the shared notes' `overlay-handover.md`; the test lists for a windowed
 check's own tapes are then ignored) drives the browser and the overlay through their buttons' `pressed` signals and
 input actions pushed into the viewport (`nav:ui_left`, `press` = `ui_select`), and writes each action's panel state to
 `checks\ui-TIME.txt` (with the screen shown: `map`, the overlay screen on top, `combat`, else the room), ending `UI
-check: clean` or `N failure(s)`. Actions: `import:PATH`, `open`, `pick:TEXT` or `pick:TEXT@SOURCE`, `start:FLOOR[:POINT]`,
+check: clean` or `N failure(s)`. Actions: `import:PATH`, `open`, `pick:TEXT` or `pick:TEXT@SOURCE`, `start:FLOOR[:POINT]`, `select:FLOOR` (the browser's glyph alone: 0.13.2 takes the floor at once and marks it, the chooser left open),
 `replay`, `step`, `play:SECONDS` (Play, then Pause), `back`, `skip`, `stuck`, `details`, `speed:X`, `floor:FLOOR[:POINT]`
 (`POINT` `Room`, `Fight`, `Rewards`: the chooser's button; without one the room's start), `point:POINT`, `floors`,
-`key:KEY` (through the game's input: `key:F2`), `charm`, `quit`, `try:MOVE` and `tryok:MOVE` (a move of the player's
+`key:KEY` (through the game's input: `key:F8`), `charm`, `quit`, `try:MOVE` and `tryok:MOVE` (a move of the player's
 own, `card` or `endturn`, that the guard must refuse or let through), `nav:ACTION`, `press`, `focus:NAME`,
 `expect:TEXT` (`+` for a space), `wait:SECONDS` (`Ui/UiCheck.cs`). Run 2026-12-12 in `cn-ui-1` on 0QMW9DE588F4, the
 daily 25_11_2026_1P and ER0ZY92QYFGU (floor 38's Battleworn Dummy, an event's fight): browser focus list → strip →

@@ -31,11 +31,15 @@ internal sealed class FloorStrip
     private int _marked = -1;
     private readonly HBoxContainer _choices;
     private readonly Action<RoomGlyph, ReplaySession.Point> _onPick;
+    private readonly Action<RoomGlyph>? _onChoose;
 
-    public FloorStrip(IReadOnlyList<RoomGlyph> rooms, Action<RoomGlyph, ReplaySession.Point> onPick, float width)
+    /// <param name="onChoose">Called when a floor with a chooser is selected, before a point is picked (the browser takes
+    /// the floor at once, its room's start, and marks it; the overlay seeks only on a point).</param>
+    public FloorStrip(IReadOnlyList<RoomGlyph> rooms, Action<RoomGlyph, ReplaySession.Point> onPick, float width, Action<RoomGlyph>? onChoose = null)
     {
         _rooms = rooms;
         _onPick = onPick;
+        _onChoose = onChoose;
         Root = new VBoxContainer { Name = "CairnFloorStripBox" };
         Root.AddThemeConstantOverride("separation", 4);
         Scroll = new ScrollContainer
@@ -100,6 +104,7 @@ internal sealed class FloorStrip
     {
         var points = ReplaySession.PointsOf(room);
         if (points.Count <= 1) { CloseChooser(); _onPick(room, ReplaySession.Point.Room); return; }
+        _onChoose?.Invoke(room);
         foreach (var child in _choices.GetChildren()) { _choices.RemoveChild(child); child.QueueFree(); }
         var label = UiKit.Label(13, UiKit.Dim, wrap: false);
         label.Text = $"Floor {room.Floor}:";

@@ -37,14 +37,16 @@ internal static class ReplayOverlay
     public static FloorStrip? Strip => _strip;
     public static bool DetailsShown => _detailsBox?.Visible == true;
 
-    /// <summary>The panel shows (F2 or the top bar's tape charm hide and show it; the replay goes on either way).</summary>
+    /// <summary>The panel shows (its key, F8 by default, or the top bar's tape charm hide and show it; the replay goes on
+    /// either way).</summary>
     public static bool PanelShown => _panel?.Visible == true;
 
     /// <summary>The floor strip shows (the Floors button hides and shows it).</summary>
     public static bool StripShown => _strip?.Root.Visible == true;
 
-    /// <summary>The key that hides and shows the panel. The game binds letters, digits, Tab and Escape, no function keys.</summary>
-    public const Key ToggleKey = Key.F2;
+    /// <summary>The key that hides and shows the panel: <c>overlay_key</c> in Playback's <c>config.json</c>, F8 by default
+    /// (the game binds F2 to its feedback screen).</summary>
+    public static Key ToggleKey => PlaybackConfig.Current.OverlayKeyCode;
 
     public static void Show(ReplaySession session)
     {
@@ -160,7 +162,7 @@ internal static class ReplayOverlay
     }
 
     /// <summary>
-    /// F2 (and a controller's way in, the charm): with a controller or the keyboard, a shown panel without the focus
+    /// The overlay's key (and a controller's way in, the charm): with a controller or the keyboard, a shown panel without the focus
     /// takes it, a focused one hides; with the mouse it hides or shows. A hidden panel gives the focus back to the game's
     /// screen. The panel never takes the focus by itself: the game's own keys (W for the potions, the map's) keep working.
     /// </summary>
@@ -209,7 +211,10 @@ internal static class ReplayOverlay
         _charm = null;
         var bar = MegaCrit.Sts2.Core.Nodes.NRun.Instance?.GlobalUi?.TopBar;
         if (bar == null || !GodotObject.IsInstanceValid(bar) || bar.Map is not { } map || map.GetParent() is not Container parent) return;
-        var charm = UiKit.GlyphButton(Glyph.Tape, "Replay", "show or hide the replay's panel (F2)", () => TogglePanel(fromKey: false));
+        var charm = UiKit.GlyphButton(Glyph.Tape, "Replay", $"show or hide the replay's panel ({ToggleKey})", () => TogglePanel(fromKey: false));
+        // Acts on the press: in the top bar the release never came through as a click (2026-12-12, the user's windowed
+        // look: the charm took the focus, its gold frame, and did nothing).
+        charm.ActionMode = BaseButton.ActionModeEnum.Press;
         charm.Name = "CairnCharm";
         charm.Flat = true;
         charm.CustomMinimumSize = new Vector2(Math.Max(48, map.Size.Y), Math.Max(48, map.Size.Y));

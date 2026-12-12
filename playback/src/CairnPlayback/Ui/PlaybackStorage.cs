@@ -35,13 +35,14 @@ internal static class PlaybackStorage
         return list;
     }
 
-    /// <summary>Moves the imports of Playback before 0.14.0 (<c>mod_data/CairnPlayback/tapes</c>, this mod's own old
-    /// folder) into <see cref="Files"/>, each copy verified before its original goes.</summary>
+    /// <summary>Moves the imports and <c>config.json</c> (0.13.3) of Playback before 0.14.0
+    /// (<c>mod_data/CairnPlayback/</c>, this mod's own old folder) into <see cref="Files"/>, each copy verified before
+    /// its original goes; a <c>config.json</c> already there wins.</summary>
     public static void Migrate()
     {
-        var r = LegacyMigration.Run(ModFiles.LegacyDir(ModId), Files, new[] { TapesFolder }, Array.Empty<string>(),
-            m => ModEntry.LogError("Moving the old folder's tapes: " + m));
-        if (r.Moved + r.AlreadyThere + r.Kept > 0) ModEntry.Log($"Moved the imported tapes of mod_data/{ModId} to {Files.Label}: {r}.");
+        var r = LegacyMigration.Run(ModFiles.LegacyDir(ModId), Files, new[] { TapesFolder }, new[] { PlaybackConfig.FileName },
+            m => ModEntry.LogError("Moving the old folder's files: " + m), keepNewer: new[] { PlaybackConfig.FileName });
+        if (r.Moved + r.AlreadyThere + r.Kept > 0) ModEntry.Log($"Moved the files of mod_data/{ModId} to {Files.Label}: {r}.");
     }
 
     /// <summary>
