@@ -27,6 +27,9 @@ a resume), else its first unported feature (console, mod screen, mod state, co-o
 
 ## The gaps, in order
 
+These are replay-coverage gaps only. The features the new mods don't have yet (the overlay, Back, the tape browser,
+the Playback's mod features) are listed in [`FEATURE-PARITY.md`](FEATURE-PARITY.md).
+
 Co-op is no longer a gap of its own (Playback 0.4.0, 2026-12-11): every seat's `.cairn` of the co-op runs replays
 clean from the start, and from seeks to floors 5 and 8 as well (a by-hand check in env `cn-coop`: `743C77T9VBXN` and
 `UKZK8EKNGQ67` end before floor 19). The co-op runs still not clean stop on a re-record that lost steps
