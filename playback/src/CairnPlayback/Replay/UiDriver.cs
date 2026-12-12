@@ -321,12 +321,14 @@ internal static class UiDriver
     /// is the order their cards enter the deck; taking them in screen order changed the next fight's draw
     /// (UKZK8EKNGQ67, floor 4).
     /// </summary>
-    public static async Task<bool> OpenCardRewardAsync(ReplayController c, string? model = null)
+    public static async Task<bool> OpenCardRewardAsync(ReplayController c, string? model = null, RewardClaimRecord? claim = null)
     {
         var screen = RewardsScreen;
         if (screen == null || NOverlayStack.Instance?.Peek() != screen) return false;
         var buttons = FindAll<NRewardButton>(screen).Where(b => Usable(b) && b.Reward is CardReward).ToList();
-        var button = (model == null ? null : buttons.FirstOrDefault(b => ((CardReward)b.Reward!).Cards.Any(card => card.Id.ToString() == model)))
+        // The claim's recorded slot first (keys 10 and 11: a card reward opened, then skipped, has it too).
+        var slot = RewardAtSlot(screen, claim);
+        var button = buttons.FirstOrDefault(b => slot != null && ReferenceEquals(b.Reward, slot)) ?? (model == null ? null : buttons.FirstOrDefault(b => ((CardReward)b.Reward!).Cards.Any(card => card.Id.ToString() == model)))
             ?? buttons.FirstOrDefault();
         if (button == null) return false;
         button.ForceClick();

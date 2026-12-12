@@ -177,7 +177,7 @@ One CBOR map, keys from one registry (section 5.1). It holds what today is split
 extensions, all known at recording start:
 
 - schema version (uint) and **capability flags** (array of uint): 1 action IDs, 2 hook IDs, 3 choice IDs and settled
-  choices, 4 reward set IDs, 5 checkpoints, 6 raw inputs, 7 checksums, 8 full-state dumps, 9 decision timing (E12),
+  choices, 4 reward set IDs, 5 checkpoints, 6 raw inputs (taken out again 2026-12-12: free, section 6), 7 checksums, 8 full-state dumps, 9 decision timing (E12),
   10 attention and offers (E17), 11 mod state (E13 B), 12 co-op seat logs. **Until the first Workshop release**
   every reader handles every capability, so writers set the flags and readers don't check them. From that release on,
   anything added where SPGN would have added an extension gets a new flag, and readers test flags, not recorder
@@ -211,7 +211,7 @@ extensions. SPGN's `core.md` and `cairn.md` stay as they are, describing `.spgn`
 | 21 | ChoiceReserved | 1 owner net ID; 2 choice ID; 3 action ID of the action it was made in (absent outside combat); 4 action ID its resume took. A choice the game reserved and settled by itself (`CardSelectCmd.FromHand` with no more cards than must be picked), written at the next record. |
 | 22 | RewardSetBegun | 1 owner net ID; 2 reward set ID (`RewardsSetSynchronizer.BeginRewardsSet`), empty sets included (rest-site heal). |
 
-New keys: **40** raw input (6; built as kind 18 RawInput's key, see 6), **41** a checkpoint reference on a Boundary record (the record
+New keys: **40** raw input (6; built as kind 18 RawInput's key, taken out again 2026-12-12 and free, see 6), **41** a checkpoint reference on a Boundary record (the record
 number of the room's checkpoint, so a tool that walks rooms finds it without the index).
 
 ### 5.3 Counters
@@ -320,6 +320,17 @@ message is never sent, stays with its Aux), as they do meaning-level. What it sh
 gain (a reward's set ID and index, driving a card reward without look-ahead) into the meaning layer. The user decides
 (section 13).
 
+**Taken out (2026-12-12, the user's decision; Cairn Recorder 1.7.0, Playback 0.11.0).** The raw layer is gone: no
+RawInput record, no capability 6, no `--cairn-feed=raw`, no `cairn-tool raw`. Kind 18, key 40, capability 6 and the raw
+forms are **free** for reuse (registry section 7), not reserved: every kept new-world tape that had RawInputs was
+re-recorded without them the same day (route-A and the 17 raw-feed seat tapes). An Action's and a Choice's bytes stay,
+as they always were the meaning-level records' own; the Recorder's optional round-trip check of them is now
+`check_round_trip`. Its one gain moved into the meaning layer (format spec 5.7): a RewardClaim carries the reward set's ID
+and the reward's position in it when it was selected (keys 10 and 11), and the local player's card reward completed by
+a pick has its claim written **before** that pick's Choice. Playback 0.11.0 drives such a claim as an input (the reward
+at that set and position, then the pick answers its screen), so these picks need no look-ahead; older tapes keep the
+look-ahead and `CardRewardPlan`.
+
 ## 7. Measurements
 
 Tool: `tools/measure-compression` (output in `results-2026-12-10.txt`). Data: copies of the Cairn
@@ -427,14 +438,14 @@ recorded counters. What carries over, rewritten against the new reader:
 - **Recorder:** the Harmony capture points (`Patches.cs`, `SidePatches.cs`, `ConsolePatches.cs`), game facts
   (`GameFacts.cs`), mod inventory, declared config and mod state (`ModBuilds`, `ModStateCapture`, `ModSaveWalker`,
   `ModChoices`, `ModNetMessages`), decision timing and attention (`FocusWatch`, `SideData`). New: the writer (3.1),
-  checkpoints and counters (5.3, 5.4), the raw input layer's twelve capture points (6).
+  checkpoints and counters (5.3, 5.4), the raw input layer's twelve capture points (6; built, then taken out again).
 - **Playback:** the game-side load path (`SavedRun`, `RunSetup`, `LoadGuard`, `ResumeReload`), checksum and state
   checks (`ChecksumCheck`, `StateCheck`, `CombatDump`), screen driving for tapes without a usable raw layer
   (`UiDriver`, `ScreenAnswer`, `RewardScreen`, `RoomScreens`, `ReplayChoices`), the overlay and tape browser, co-op
   replay, mod replay (`ModStateReplay`, `ModChoiceReplay`, `DeclaredConfigReplay`), console replay, step back.
   New: seek by checkpoint as the only seek (GAME-SEEK.md (c) with the saves in the tape), feeding raw inputs
   (net actions enqueued without synchronizing, choices through `ReceiveReplayChoice`, messages through the local
-  methods of section 6).
+  methods of section 6; built as an option, then taken out again with the raw layer).
 - **Tools:** one `cairn-tool` (info, dump, verify, later import and export) on the shared reader, replacing
   `tape-convert` and `spgn-info`/`spgn-dump`.
 - **Spec:** a new spec for `.cairn` (container, registry, CBOR profile, vectors with a CDDL schema), written from this
@@ -470,7 +481,8 @@ One build, in dependency order, each step with its own tests:
 2. Recorder: header, meaning-level records, checkpoints and counters, writer on a background thread.
 3. Playback: open, index, seek by checkpoint, replay by meaning-level records with checks; this already beats the
    current Playback's cold seek.
-4. Raw input layer in both (capture, then feeding), checked against the meaning layer on the same tapes.
+4. Raw input layer in both (capture, then feeding), checked against the meaning layer on the same tapes. Done, and
+   taken out again on 2026-12-12 (section 6).
 5. Step back (11.4), co-op, mods, console, overlay polish; then `cairn-tool`. Exporter and Spirebird import
    afterwards.
 
@@ -617,6 +629,9 @@ Later (wanted, not a first priority):
 - **The new mods on the old builds (v0.111.0, v0.113.1)**, as the old mods did with `GameVersions.props`. It would
   bring the 89 route-C scenarios and nearly all of the Spirebird corpus into the new world's gate.
 
-Open, for the user: whether to keep the raw input layer. Playback feeds from it now (0.10.0, `--cairn-feed=raw`), clean
-on the 17 seat tapes that have it, and the comparison (section 6, `docs/RAW-FEED.md`) recommends removing it: it can
-only sit beside the meaning-level path, never replace it, and needed workarounds of its own.
+Settled 2026-12-12:
+
+- **The raw input layer is taken out** (section 6, `docs/RAW-FEED.md`): Playback fed from it clean on the 17 seat
+  tapes that had it, but it can only sit beside the meaning-level path, never replace it, and needed workarounds of
+  its own. Its numbers are freed for reuse (registry section 7), the tapes that carried them re-recorded, and its one
+  gain (a reward's set ID and position, a card claim before its pick) is in the meaning layer.

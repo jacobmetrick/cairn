@@ -995,7 +995,7 @@ internal sealed partial class ReplayController
             bool started = s.Record switch
             {
                 AuxRecord { AuxType: AuxRecord.RestOption } aux => await UiDriver.ChooseRestOptionAsync(this, s, aux.DataText ?? "", quiet: true),
-                RewardClaimRecord { Type: RewardType.Card } claim => await UiDriver.OpenCardRewardAsync(this, claim.Model),
+                RewardClaimRecord { Type: RewardType.Card } claim => await UiDriver.OpenCardRewardAsync(this, claim.Model, claim),
                 ShopBuyRecord buy => await UiDriver.BuyAsync(this, s, buy, quiet: true),
                 _ => false,
             };

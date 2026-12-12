@@ -4,11 +4,11 @@ The new Playback (design `../docs/design/next-format.md` 11.1 and 11.3 step 3). 
 (one env never holds both). **Built so far (design 11.3 step 3): open a tape, its index, seek to any room by loading its
 checkpoint save, and replay the meaning-level records after it with checks (state checksums, boundary state), co-op
 seats included (0.4.0), console commands too (0.5.0), resumes too (0.6.0), mod state and mod-screen picks too
-(0.7.0), and Back (0.8.0, design 11.4); Recorder 1.5.0's RawInput records (kind 18) are information, passed over like
-the counter records where a Blitz purchase moves before its effects or a resume's echoes are found (0.8.1); the
+(0.7.0), and Back (0.8.0, design 11.4); the
 tape browser, the overlay and the floor strip, so a person replays from the game's main menu (0.9.0, design 11.3
-step 5, "The UI" below).** Raw inputs are fed from as an option, `--cairn-feed=raw`
-(0.10.0, below; whether to keep the raw layer is the user's call, design 6). A fight-end checkpoint's own key 6 is
+step 5, "The UI" below).** A card claim written before its pick (Recorder 1.7.0) is an input that
+opens that reward by its set ID and position (0.11.0, "Card claims" below); the raw feed of 0.10.0 is gone again with the
+raw layer (design 6). A fight-end checkpoint's own key 6 is
 used from Recorder 1.6.0 on (0.10.1). Next: the mod
 build check, the guard against the player's own moves during a replay (old `ReplayInputGuard`), take over.
 
@@ -129,21 +129,15 @@ Co-op Back (0.10.0): at a teammate's decision the gate takes a room copy only if
 for the local room (their option is under way until their next messages, the very next steps): it waited 3 s + 5 s per
 teammate message (0HMKWXD21573's `rooms:4` case 82 s, now 17 s, still clean); a Back there loads.
 
-**Raw feed (0.10.0, design 6, `--cairn-feed=raw`).** An option beside the meaning-level driving, for the comparison
-design 6 asks for. `Core/RawFeedPlan.cs` (game-free; `Playback.Check script-raw TAPE` prints it): room by room, the
-local player's RawInputs (kind 18) become the inputs where they pair with the meaning-level records (cairn-tool raw's
-rules: reward messages against taken claims, purchases against ShopBuys and Blitz Auxes, rest messages against kind-10
-RestOptions, each event Aux with its message, moved up to the Aux), and those records become information; a room
-whose counts differ keeps the meaning-level driving (noted in the log). A reward set skipped after the room's map move
-or next-act vote, or right before its exit (a console `fight`), is the game's own; chest opened is an input; rest site
-left, Crystal Sphere rewards and card removed are results. `Replay/RawFeed.cs` decodes each with the game's
-`Deserialize` and calls the local entry point with what the screen's handler adds around it (rewards through the
-decoded reward's button, else `SelectLocalReward`; skip: `SkipLocalRewardsSet` and the screen removed;
-`PurchaseLocalEntry` by entry ID; event `ChooseLocalOption` and the layout cleared; rest `ChooseLocalOption` with
-`DisableOptions`/`AfterSelectingOption`; the chest through its node). Actions and choices are fed from their recorded
-bytes in both modes (`ReceiveReplayChoice` does not reach the local player: the game shows its own screen unless the
-net service is `Replay`, and `WaitForRemoteChoice` throws in single player). Back is not tried with it. Results and
-the comparison: design 6, `docs/RAW-FEED.md`.
+**Card claims (0.11.0, format spec 5.7).** Recorder 1.7.0 writes a RewardClaim's reward set ID and position (keys 10
+and 11) and the local player's card claim right before the pick that completes it. `ReplayScript` makes such a claim
+an input (`MarkCardClaimsBeforeTheirPicks`, `PickClaims`): `UiDriver.ClaimRewardAsync` clicks the reward at that set
+and position on the rewards screen (the screen's `_rewardsSet`; else by type and model, as for every older claim)
+and waits for the card screen, which the pick then answers. So those picks need no look-ahead (`started early
+because choice`); a card reward opened and closed without a pick, and every tape before 1.7.0, still use the look-ahead
+and `CardRewardPlan` (which counts such a claim after its pick). For Back the claim and its pick are one decision, made
+at the claim. The raw feed of 0.10.0 (`--cairn-feed=raw`, RawInputs fed through the game's local methods) was taken
+out with the raw layer: design 6, `docs/RAW-FEED.md`.
 
 Not handled yet, each refused or noted rather than guessed: the mod build check (`ModBuildCheck`), in-progress tails (replayed to their last record), key 7 (mod state per checkpoint: a seek loads the save, which holds it), fight-end checkpoints as seek targets (a seek lands on room entries, point 1, or a recording
 start or resume, point 0; only Back loads a fight end, point 2), ancient event ends (point 3) as a Back's load.
@@ -251,6 +245,6 @@ overlay's floor strip, `shelf <folder>` the browser's rows.
 `selftest` (synthetic tapes written through `Cairn.Tape`: index, floors, room vs fight-end checkpoints, a rollback's
 superseded checkpoint, a tape in progress read with its tail, counters, refused encodings, save facts, check lines,
 a co-op seat's script, Sessions' echoes, a replay from a fight-end checkpoint, the browser's rows and the floor strip,
-a raw-fed script),
+a card claim before its pick),
 then `build.ps1` against every sts2-envs game build from v0.114 on (warnings are errors). `Playback.Check info
 <tape>` lists a tape's room checkpoints as a seek sees them.

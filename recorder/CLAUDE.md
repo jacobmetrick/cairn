@@ -26,11 +26,11 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
   (sts2-envs `sts2env.ps1`, `Set-RecorderConfig`). Revisit for Linux, where the folder's case differs.
 - **Config** (`config.json`): `enabled`, `record_checksums`, `dump_combat_states` (cap 8), `record_unsaved_runs`
   (off by default; replays are unsaved runs, so a dual-run env turns it on), `repack`, `mod_state`,
-  `mod_state_exclude`, `mod_state_changes`, `config_scan`, `check_raw_inputs` (unset: follows `record_unsaved_runs`).
+  `mod_state_exclude`, `mod_state_changes`, `config_scan`, `check_round_trip` (unset: follows `record_unsaved_runs`; `check_raw_inputs` before 1.7.0).
 
 ## What a session writes
 
-- **New run:** header (registry 1; caps 1 2 3 4 5 6 7 11, plus 8 with dumps and 12 in co-op), Boundary run start,
+- **New run:** header (registry 1; caps 1 2 3 4 5 7 11, plus 8 with dumps and 12 in co-op), Boundary run start,
   point-0 Checkpoint (`RunManager.ToSave(null)` at `RunStarted`; skipped if the game cannot save there yet).
 - **Every save the game makes** (`SaveManager.SaveRun` prefix, called whether or not the run saves, so replays get
   them too): point 1 at a map move (a body-chunk cut first), 2 at a fight's end, 3 when an event room ends. The save
@@ -43,7 +43,7 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
   the combat is over; 29NTCMDF6R1Q #1265 had turn 2, the room's next checkpoint turn 3). So the checkpoint (save,
   counters and mod state taken at the save) and the records after it are held and written in their order at the
   side switch (`CombatManager.TurnEnded`), else before the next input record (action, choice, claim, purchase, rest
-  option, message, console command, mod pick, raw input, Session), checkpoint or room boundary, or at the session's
+  option, message, console command, mod pick, Session), checkpoint or room boundary, or at the session's
   end (`RecordingSession.cs`, `_heldFightEnd`).
 - **Resume** (a save loaded: `RunState.FromSerializable` prefix): the loaded save's hash (JSON without `save_time`,
   `num_reloads`) against the in-progress tapes of the same run key, each checkpoint's save put through the game's own
@@ -63,16 +63,18 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
   Crystal Sphere), Choice, Boundary, Checksum (dumps as bytes), RewardClaim, ShopBuy, RestOption, PlayResolved,
   NetMessage (teammates', mods'; a mod's message the bus releases inside `RunManager.Launch`, before the session starts, is held and written after the start records with key 8: `Mods/HeldBeforeRun.cs`, 1.4.0), ModState (occasions 1-3), ModChoice (16, 1.4.0: `Mods/ModChoices.cs`; a screen pushed onto the overlay stack by a mod's code, outside `CardSelectCmd` and `PlayerChoiceSynchronizer`, is watched through its `TaskCompletionSource` fields, and a completed task's result is written with the RNG streams that moved while it was open, unless a Choice of the same player covers it), ConsoleCommand and ConsoleResult (15, 17: `ConsolePatches`, every command through `DevConsole.ProcessCommand(Player, string, string[])` before its effects, then the game's answer and a seedless `fight`'s encounter seed; a co-op `ConsoleCmdGameAction`'s ID as key 5). New: ChoiceReserved (21; a reserved choice no player made,
   written when its action resumes, or before the next checkpoint outside combat) and RewardSetBegun (22).
-- **Raw inputs** (1.5.0; format spec 5.7, design 6): an Action's and a Choice's bytes are already the game's raw forms 0
-  and 1; the local player's out-of-combat inputs the game sends as messages (reward taken, set skipped, shop purchase,
-  card removed, event option or vote, rest option, rest site left, chest opened, Crystal Sphere rewards: `Records.RawInputMessageTypes`)
-  are RawInput records (kind 18, key 40 = `[2, type, bytes]`), written when the game hands
-  the message to its network service (`RawInputs.cs`: a transpiler on the six synchronizers' methods and async state
-  machines that send one, turning that `SendMessage<T>` call into a helper that records, then sends). **Never patch
-  `SendMessage<T>` itself**: the message classes share one compiled generic body and Harmony's replacement casts every
-  call to the instantiation it was made from (`InvalidCastException`; the reward screens stopped opening). With
-  `check_raw_inputs` every raw form is read back with the game's `PacketReader` and must write the same bytes; a failing
-  type gets one Fault. `cairn-tool raw` checks the tapes (pairs with the meaning-level records per room).
+- **Reward claims** (1.7.0; format spec 5.7): a RewardClaim carries the reward set's ID and the reward's position in it
+  when it was selected (keys 10 and 11), from one prefix on the game's private `SelectRewardForPlayer(state, reward)`,
+  which every player's pick goes through (`RewardSelectedPatch`; without it the local picks come from
+  `SelectLocalReward`, without the slot). The local player's card reward completed by a pick has its claim written
+  **before** that pick's Choice (`TakeCardClaim`), so Playback opens that reward and lets the pick answer it.
+- **Round trip** (`check_round_trip`, `RoundTrip.cs`): an Action's and a Choice's bytes are read back with the game's
+  `PacketReader` and must write the same bytes; a failing type gets one Fault.
+- **Raw inputs** (1.5.0 to 1.6.0; taken out in 1.7.0, design 6, `docs/RAW-FEED.md`): the local player's out-of-combat
+  messages were RawInput records (kind 18, key 40), captured by a transpiler on the synchronizers' `SendMessage<T>`
+  calls. **Never patch `SendMessage<T>` itself** if anything like it comes back: the message classes share one compiled
+  generic body and Harmony's replacement casts every call to the instantiation it was made from
+  (`InvalidCastException`; the reward screens stopped opening). Kind 18 and key 40 are free (registry 7).
 - **End:** `RunManager.OnEnded` postfix: run-end Boundary, close with claims, repack at q11 (background thread).
   `RunManager.CleanUp` (save and quit) leaves the tape in progress.
 
@@ -118,7 +120,7 @@ Resume, rollback, gap and a new mid-run tape were played by hand on 2026-12-11 (
 **v0.115.0** (2026-12-12, Recorder 1.5.0 and Playback 0.8.1 built for it): there are no v0.115 recordings to
 re-record yet, so a `cairn` env with `record_unsaved_runs` (`cn-small-v115rec`, `cn-small-v115rec2`) replayed small
 v0.114 route-A tapes (5GA6, 188, N01X, 9G3V) on v0.115: the replays part from their tapes at Neow (the game changed),
-but the Recorder records what v0.115 played, with no fault and every raw input read back (46 checked, 0 failed). Those
+but the Recorder records what v0.115 played, with no fault and every raw form read back (46 checked, 0 failed; Recorder 1.5.0). Those
 three tapes (9, 14 and 18 decisions: Neow, a map move, fights, reward claims; one closed by a defeat, two in progress)
 replay clean in a lean v0.115 env (`cn-small-v115play`), where the Recorder with its defaults records nothing: a
 replay is an unsaved run ("This run does not save ... not recorded"), its folder holds only `config.json`.

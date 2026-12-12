@@ -95,9 +95,18 @@ the same kind of workarounds the meaning-level path has. Its one real gain (the 
 message before its choice) could, if wanted, be taken into the meaning layer instead (for example the reward's set ID
 and index on RewardClaim, and driving a card reward from it rather than the look-ahead), with no second path.
 
-Kept either way: Action and Choice records' bytes (forms 0 and 1), which both modes feed from, and the RawInput tapes
-already recorded (a reader that does not know kind 18 passes over it as information).
+Kept either way: Action and Choice records' bytes (forms 0 and 1), which both modes feed from. (The RawInput tapes already
+recorded were to be kept too; the decision below re-recorded them instead, so kind 18 could be freed.)
 
-Nothing is removed yet: the parent session asks the user first. Removing it touches format (spec 5.7, registry 3.11,
-schema, vectors), `src/Cairn.Tape` (if it names kind 18), Recorder (`RawInputs.cs`, capability 6, `check_raw_inputs`),
-Playback (`RawFeed.cs`, `RawFeedPlan.cs`, the option), cairn-tool `raw`, and the docs.
+## Decision (2026-12-12)
+
+The user agreed: the raw layer is taken out (Cairn Recorder 1.7.0, Playback 0.11.0, cairn-tool without `raw`), and its
+numbers (kind 18, key 40, capability 6, the raw forms) are freed for reuse, not reserved: registry section 7 says what
+they were and when they were freed. To make that safe every kept new-world tape that carried RawInputs was re-recorded
+without them (route-A, and the 17 seat tapes of this comparison). The `--cairn-feed=raw` code (`RawFeedPlan`,
+`RawFeed`) is gone; this note keeps the comparison.
+
+The one gain moved into the meaning layer (format spec 5.7): a RewardClaim carries the reward set's ID and the reward's
+position when it was selected (keys 10 and 11), and the local player's card reward completed by a pick has its claim
+written before that pick's Choice. Playback drives such a claim as an input: it clicks the reward at that set and
+position and the pick answers the card screen, with no look-ahead. Older tapes keep the look-ahead and `CardRewardPlan`.
