@@ -63,8 +63,29 @@ checkpoint … (teardown, open, script, decode, save, set-up, LoadRun, ready)`),
 | **The tape opened once per session**: a Back's load and a seek during a replay reuse the opened copy while its file and `.tail` are unchanged (path, size, write time) | `Core/PlaybackTape.OpenCached` (selftest) | about 40 ms of each load | a tape is read-only once open; a changed file is read again |
 | Step timings and the load's phases in the log | `Replay/StepTimings.cs`, `Back/StepBack.cs`, `Seek.cs` | — | diagnostics only |
 
-Measured before and after (origin/main 7b93554, Playback 0.11.0, against this build), interleaved case by case:
-BACK_RESULTS
+Measured before and after (origin/main 7b93554, Playback 0.11.0, against this build), the Back sweep's cases
+(`tools/migration-measures/new-back-cases.tsv`) on the Recorder 1.6.0 re-records (`tapes\rra16`), interleaved case by
+case (envs `cn-spdb-back`, `cn-spda-back`), 1103 Backs a side, every case clean on both, co-op included. Other
+sessions' checks shared the machine, so absolute times run high; the pair is the comparison.
+
+| Back path | Before: median, p90, total | After: median, p90, total | Total |
+|---|---|---|---:|
+| From a fight's reward screen into the fight (122) | 1584 ms, 4.50 s, 272.8 s | 1320 ms, 3.19 s, 209.0 s | −23% |
+| A load into a fight with no copy (73) | 2150 ms, 8.22 s, 280.4 s | 1817 ms, 6.92 s, 182.3 s | −35% |
+| A load into the room, no fight to replay (533) | 408 ms, 856 ms | 413 ms, 734 ms | ≈ 0 |
+| Copies (fight, reward screen, event, rest, shop) | unchanged | unchanged | ≈ 0 |
+
+Whole check launches of the sweep (each a tape replayed to its end with its Backs): LHDBKP9JATAT `rooms:5` 179 → 137 s,
+0VSKKWZQY9D2 282 → 222 s, ER0ZY92QYFGU 655 → 477 s, 29NTCMDF6R1Q 131 → 110 s, N5WQALPVD6BR `first:2` 115 → 107 s.
+
+Seeks (cold, one launch each, 8 per side): unchanged (no fast-forward in a cold seek), 2.7–5.3 s before and 2.8–3.7 s
+after on the busy machine. Route-A: all 73 tapes (69 runs, every co-op seat) replay clean from the start and from
+every seek at floors 19, 30 and 46 (`measures.ps1 -Measure newreplay`, env `cn-spda-replay`; `new-replay.tsv`
+unchanged); the 73 from the start took 1650 s.
+
+One launch of the after sweep crashed (0xC0000005) while a Back loaded a fight-end checkpoint, right after the env's
+Spirebird recorder resumed its journal, and its relaunch ran clean. The same crash at the same place is in `cn-mm-back`
+on 2026-12-11 (Playback 0.10.0) and in a 0.11.0 run of this work, so it predates 0.12.0 (follow-up, section 6).
 
 ## 5. Tried or weighed, and left
 
@@ -107,4 +128,8 @@ at most about 0.25 s, for the riskiest kind of code Playback has.
 ## 6. Follow-ups
 
 - Drawing off under the screen cover, with a windowed test (section 5).
+- The UI check (`--cairn-ui`, env `cn-spd-ui`, LHDBKP9JATAT: Step, Play, five Backs in and out of a fight, floor seeks
+  both ways, Quit) is clean on 0.12.0.
 - Vsync off and tweens at once measured in a window (a player's Back): headless shows the frames, not the draws.
+- The access violation in a Back's load of a fight-end checkpoint (about once per Back sweep since 2026-12-11, always
+  right after Spirebird's "Recording resumed run"): find whether it is the game, Godot or the env's mods.
