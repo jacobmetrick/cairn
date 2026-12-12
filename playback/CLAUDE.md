@@ -10,7 +10,7 @@ tape browser, the overlay and the floor strip, so a person replays from the game
 step 5, "The UI" below).** Raw inputs are fed from as an option, `--cairn-feed=raw`
 (0.10.0, below; whether to keep the raw layer is the user's call, design 6). A fight-end checkpoint's own key 6 is
 used from Recorder 1.6.0 on (0.10.1). The player's own moves are refused during a replay from the overlay (0.11.0,
-`Ui/ReplayInputGuard`). Next: the mod build check, take over.
+`Ui/ReplayInputGuard`). A faster fast-forward (0.12.0, `docs/REPLAY-SPEED.md`). Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -171,7 +171,14 @@ handled, back to the main menu between runs, then the game quits.
   above, label `TAPE at floor N`). A seek alone writes `clean`, `N-divergences` when it landed on another floor, deck,
   relics or max HP than the checkpoint's save, `stuck` when the room never became ready, `refused`.
 
-The replay runs with fast mode Instant, x25, uncapped frames and `FastSwitches` from before the load to the tape's end.
+The replay runs with fast mode Instant, x25, uncapped frames, vsync off and `FastSwitches` from before the load to the
+tape's end. **Replay speed (0.12.0, `docs/REPLAY-SPEED.md`):** what the old world did, what was measured and what was
+left. A tween the game awaits is run to its end at once (`AwaitedTweensAtOnce`, the game's own
+`FastForwardToCompletion`): a fight's fast-forward took about 70 frames, now about 9, and about 22% less time. `SeekSpeed`
+turns vsync off (the old `FastSeek` did; the port had lost it). A Back's load and a seek during a replay reuse the
+opened tape while its file is unchanged (`PlaybackTape.OpenCached`). The log has each replay's step timings (wall time
+and frames per kind of step, `Replay/StepTimings.cs`), and each Back by load its load's phases and its fast-forward's
+step timings.
 Counters: the checkpoint's key 5, and before an input action whose recorded game action ID (Action key 6) is ahead
 of the game's next one with nothing queued, the counter moves on to it (`SkipSpentActionIds`, at most 8: IDs the recording's
 game spent on actions the tape has no record of) (choice IDs only once one was reserved: a run that has reserved none keeps an empty
