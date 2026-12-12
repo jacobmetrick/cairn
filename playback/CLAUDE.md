@@ -76,8 +76,8 @@ BACK-ROOM-LOADS.md steps 1–4): `FightCopies` (a `Memento` of the run before ea
 before each decision on a won fight's reward screen, in a rest site, shop or event), with `ReplayController.Mark` (the
 replay's own bookkeeping at the copy: actions and boundaries seen, checksums matched, inputs started early, resumes still
 to reset) written back with it, then the screen made to follow (`CombatScreen`, `RoomScreens`, `RewardScreen`); an
-event's copy over the event's fight; inside a fight with no copy of the target (a choice), the fight's first copy and
-the game replays to it. Everything else is a load (`StepBack.ReloadAsync`): the latest live checkpoint before the
+event's copy over the event's fight; inside a fight with no copy of the target (a choice), the latest fight copy before it
+(not the earliest, as the old Playback: ER0ZY92QYFGU #1795) and the game replays to it. Everything else is a load (`StepBack.ReloadAsync`): the latest live checkpoint before the
 target (point 0, 1 or 2: a target on a won fight's reward screen loads the fight-end save, point 2, which lands there;
 `ReplayScript.StartingAfter` then leaves out the fight's CombatEnd, recorded after that save), the run torn down in place
 (no main menu) and loaded as a seek loads it, then a new replay to the target. That covers every Back into an earlier
@@ -93,7 +93,7 @@ after RECORD, COUNT Backs in a row, then the replay plays on to the end with eve
 room's way out), `first:COUNT` (at every room's first decision: into the room before); comma-separated. Each Back is
 timed from its request to the game idle at the target: `checks\back-TIME.tsv` (tape, case, from, target, path, ms,
 detail), and the check line adds "N Back(s): path n (median)"; `back-incomplete` when a Back never reached its target.
-Paths: `fight-copy`, `room-copy-rewards|event|rest|shop`, `event-over-fight`, `fight-first-copy+game`,
+Paths: `fight-copy`, `room-copy-rewards|event|rest|shop`, `event-over-fight`, `fight-copy+game`,
 `load-previous-room`, `load-rewards-into-fight`, `load-in-fight`, `load-in-room`. The sweep:
 `tools\migration-measures\measures.ps1 -Measure newback` (`new-back-cases.tsv`, env `cn-mm-back`, co-op in
 `cn-mm-back-coop`) writes `docs/measures/new-back.tsv`, MIGRATION-MEASURES "Back time". By hand:

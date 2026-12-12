@@ -285,7 +285,7 @@ BACK_PATHS = [
     ('Room copy: shop', []),
     ('Event copy written back over its fight', [
         ('event copy written back over its fight (back-more)', 'back-more (Battleworn Dummy)')]),
-    ("Fight's first copy, then the game replays to the target", [
+    ("A fight copy before the target (old: the fight's first copy), then the game replays to the target", [
         ("fight's first copy, then the game replays to the target (stepback-rooms, in-fight)", 'stepback-rooms in-fight'),
         ("fight's first copy, then the game replays to the target (stepback-rooms, rewards)", 'stepback-rooms rewards'),
         ("fight's first copy, then the game replays to the target (back-cases)", 'back-cases (`ten-backs`)')]),

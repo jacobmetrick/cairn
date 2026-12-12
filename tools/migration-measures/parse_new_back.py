@@ -16,14 +16,14 @@ EVENT = 'Room copy: event (Neow and ancients included)'
 REST = 'Room copy: rest site'
 SHOP = 'Room copy: shop'
 OVER = 'Event copy written back over its fight'
-FIRST = "Fight's first copy, then the game replays to the target"
+FIRST = "A fight copy before the target (old: the fight's first copy), then the game replays to the target"
 NOFIGHT = ("Room load landing without a fight to replay (an earlier room, the previous floor's reward screen, an act "
            "boundary, an event's earlier option)")
 PREVIOUS = 'Previous room (design 11.4 case 2): its checkpoint, then the replay to the target'
 INTO = "From a fight's reward screen into the fight: room load, then the fight replayed in the game"
 INFIGHT = 'Room load into a fight with no copy (a choice paused inside an action, a fight entered by a load), then the game'
 COPIES = {'fight-copy': FIGHT, 'room-copy-rewards': REWARDS, 'room-copy-event': EVENT, 'room-copy-rest': REST,
-          'room-copy-shop': SHOP, 'event-over-fight': OVER, 'fight-first-copy+game': FIRST,
+          'room-copy-shop': SHOP, 'event-over-fight': OVER, 'fight-copy+game': FIRST, 'fight-first-copy+game': FIRST,
           'load-rewards-into-fight': INTO, 'load-in-fight': INFIGHT}
 
 

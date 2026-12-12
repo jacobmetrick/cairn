@@ -13,8 +13,8 @@ namespace CairnPlayback;
 /// <item>Within the current room, from an in-memory copy (ported from cairn-old-spgn <c>StepBack</c>, its
 /// BACK-ROOM-LOADS.md steps 1–4): the fight copy taken before the target's action; outside a fight the room copy (reward
 /// screen, rest site, shop, event, Neow included); from an event's fight back to the event, the event's copy over the
-/// ended fight; inside a fight with no copy of the target, the fight's earliest copy and the game replays to the
-/// target.</item>
+/// ended fight; inside a fight with no copy of the target, the latest fight copy before it and the game replays to
+/// the target.</item>
 /// <item>Everything else loads a checkpoint from the tape: the latest live one before the target (a fight-end save when
 /// the target is on that fight's reward screen or after it, else the room's entry save) and replays to the target, as a
 /// seek does (<see cref="ReloadAsync"/>). This is every Back into an earlier room, and the mid-room cases a copy cannot
@@ -331,15 +331,17 @@ internal static class StepBack
             await ArriveAsync(rc, target);
             return ReplayController.BackGate.Rewound;
         }
-        // 4. Inside the fight without a copy of the target (a choice paused inside an action): the fight's earliest
-        // copy, and the game replays the decisions from there to the target.
-        if (!noCopy && idleInFight && FightCopies.Earliest is int first && first < target && SameFight(rc.Script, first, target)
+        // 4. Inside the fight without a copy of the target (a choice paused inside an action, a fight copy trimmed): the
+        // latest fight copy before it, and the game replays from there to the target. The old Playback took the fight's
+        // earliest copy; written back three turns before a choice it parted from the tape at its first card
+        // (ER0ZY92QYFGU #1795 to #1897), while a copy one decision back holds in hundreds of Backs.
+        if (!noCopy && idleInFight && FightCopies.LatestBefore(target) is int first && SameFight(rc.Script, first, target)
             && await FightCopies.RestoreAsync(rc, first) is { } firstLine && rc.BackRewind(first))
         {
             rc.Log.Line($"Back: {firstLine}; the game replays from record #{first} to #{target}.");
             Target = target;
-            _path = "fight-first-copy+game";
-            _detail = $"from the fight's first copy (record #{first}), the decisions replayed in the game";
+            _path = "fight-copy+game";
+            _detail = $"from the fight's copy of record #{first}, the decisions to the target replayed in the game";
             return ReplayController.BackGate.Rewound;
         }
         // 5. A load of the latest checkpoint before the target, then the replay to it.
