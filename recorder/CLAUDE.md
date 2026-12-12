@@ -56,7 +56,7 @@ Recorder", as the old one (design section 0). Game v0.114.0. It writes `.cairn` 
 
 ## Not ported yet (later steps of design 11.3)
 
-Raw inputs (key 40, step 4), decision timing (E12), attention and offers (E17), mod screen choices (E13 E, kind 16), held-before-run mod messages (E1 key 8), branched tapes from a Playback hand-off
+Raw inputs (key 40, step 4), decision timing (E12), attention and offers (E17), mod screen choices (E13 E, kind 16), branched tapes from a Playback hand-off
 (E11), the run-end patch drift Fault, a v0.115 `ModStorage` backend. The old recorder's built-in mod declarations
 (`ModDeclarations.json`) are not ported on purpose: product code never names a mod. Capability 4 is promised at the
 header; a session that later cannot read counters leaves Checkpoint key 5 out (the header cannot be changed then).

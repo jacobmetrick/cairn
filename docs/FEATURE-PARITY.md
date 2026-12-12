@@ -38,7 +38,7 @@ are design 11.3.
 | Preamble and run parameters: seed, version, build hash, model-ID hash, unlocks (per player too), daily (key 5), custom (7), modifiers (8), start time, acts | Yes | Folded into the one header (`GameFacts.cs`; design 4) |
 | NetIdTable record (kind 11) | Replaced | Header key 110, Brotli-compressed with the header |
 | State checksums (kind 7), optional full `NetFullCombatState` dumps (`dump_combat_states`) | Yes | Dumps are stored as bytes, not base64 (`RecordingSession.Events.cs`; design 5.5) |
-| Teammates' net messages (kind 13), mods' messages included, held-before-run messages (key 8) | Yes | `Patches.cs` (`NetMessagePatch`, `HeldMessagesReleasedPatch`), `Mods/ModNetMessages.cs`. `recorder/CLAUDE.md` still lists key 8 as not ported, but the code writes it |
+| Teammates' net messages (kind 13), mods' messages included, held-before-run messages (key 8) | Yes | `Patches.cs` (`NetMessagePatch`, `HeldMessagesReleasedPatch`), `Mods/ModNetMessages.cs` |
 | Co-op: the host's tape holds the teammates' decisions with owners. The teammate needs no mod | Yes | Capability 12. Each seat records its own file (design 8) |
 | Mod inventory, builds, Harmony patch summary (E13 A) | Yes | `Mods/ModBuilds.cs`, `Mods/ModInventory.cs` |
 | Declared mod config (E13 C) and the BaseLib settings scan | Yes | `Mods/DeclaredConfig.cs`, `Mods/BaseLibSettingsScan.cs` |
@@ -174,3 +174,25 @@ are design 11.3.
 | Playback builds for v0.115 | `playback/build.ps1` |
 | Dual-run re-recording (old Playback drives, new Recorder records) and the migration measures | `tools/migration-measures`, `docs/MIGRATION-MEASURES.md` |
 | Planned: raw input layer (key 40, step 4), tape join (design 3.4) | Not built |
+
+## Also wanted: the old world's parked list
+
+The old world kept a parked backlog (its coordinator's memory and sts2-envs `STATUS.md`, "Parked"). The user decided
+on 2026-12-11 which of those the new world still wants. They join the No and Partial rows above as work to cover; none
+is started yet.
+
+| Wanted | Notes |
+|---|---|
+| Playback UI redo and a seek UI | The old Workshop release waited on these. The new Playback has no UI yet: the overlay, step 5 |
+| Room-level rewind | Back / step back in the new world (step 5, design 11.4); the Back-time measure needs it |
+| Seek on Linux | The new seek loads a checkpoint, so it should carry over; not checked. macOS stays parked |
+| A replay never creates a new recording | Confirm the new Recorder skips replays as the old one did; other mods (journals, outbox tapes) still write their own during a replay |
+| Full combat-state dumps on request, without editing config | Per run, per env or from Playback; today an env's repro flag is edited by hand |
+| A save setting after Take over | Once Playback has Take over; how a saving taken-over run fits its branched tape (Session records, branched tapes) |
+| Shared replay mode | Players watch together, each a real co-op client on a seat; only the host has controls. Builds on co-op Playback |
+| Import RunReplays logs and Retry the Spire snapshots | Converting them to `.cairn` would be a `cairn-tool` job |
+| Headless stalls | Only if they recur; the new lane already relaunches after a stall |
+
+Not carried over: co-op in the simulator (the new seek loads checkpoints, it does not simulate), the SPGN spec work
+(CDDL and Kaitai checks, spec questions for Spirebird's author, Spirebird's reset-policy entry: `.cairn` has its own
+spec, schema and vectors), and the Spire Codex and mentor items (other projects).
