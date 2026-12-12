@@ -64,13 +64,11 @@ internal sealed class StateSnapshot
     /// <summary>
     /// The same boundary's state at another moment the recording may have been written at, where the replay's timing
     /// differs from the recording player's: a boss's combat end at CombatEnded, after the replay rolled the rewards, and
-    /// a combat room's entry when the combat began, before the replay's first turn (see ReplayController). The boundary
-    /// passes if it matches either.
+    /// a combat room's entry when the combat began, before the replay's first turn, or at combat set-up after a load
+    /// (see ReplayController). The boundary passes if it matches this snapshot or any of these, each with a note for
+    /// the log.
     /// </summary>
-    public StateSnapshot? Alternative { get; set; }
-
-    /// <summary>What <see cref="Alternative"/> is, for the log.</summary>
-    public string? AlternativeNote { get; set; }
+    public List<(StateSnapshot Snapshot, string Note)> Alternatives { get; } = new();
 
     public ulong PlayerNetId => Local.NetId;
 

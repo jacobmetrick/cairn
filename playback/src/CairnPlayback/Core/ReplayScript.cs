@@ -149,25 +149,41 @@ public sealed class ReplayScript
     /// This script for a replay that starts from the checkpoint at tape record <paramref name="record"/> (a seek): every
     /// step up to it becomes <see cref="StepRole.Discarded"/>, and the rest keep their roles. Decision numbers stay the
     /// whole tape's. A load enters the saved room through <c>RunManager.LoadIntoLatestMapCoord</c> and never runs
-    /// <c>EnterAct</c>, so an act entry recorded between the checkpoint and the room's first decision does not come again.
+    /// <c>EnterAct</c>, so an act entry recorded between the checkpoint and the room's first decision does not come again
+    /// (<see cref="LoadSkipsActEntry"/>).
     /// </summary>
     public ReplayScript StartingAfter(int record)
     {
         var steps = Steps.Select(s => s.Record.Index <= record && s.Role != StepRole.Discarded ? s with { Role = StepRole.Discarded } : s).ToList();
+        bool actEntry = false;
         for (int i = 0; i < steps.Count; i++)
         {
             var s = steps[i];
             if (s.Record.Index <= record || s.Role is StepRole.Discarded or StepRole.ResumeEcho) continue;
             if (s.IsDecision) break;
-            if (s.Record is BoundaryRecord { Type: BoundaryType.ActEnter }) steps[i] = s with { Role = StepRole.Discarded };
+            if (s.Record is BoundaryRecord { Type: BoundaryType.ActEnter })
+            {
+                steps[i] = s with { Role = StepRole.Discarded };
+                actEntry = true;
+            }
         }
         return new ReplayScript(Records, steps, PlayerIds, RecordingPlayerId)
         {
             DecisionCount = DecisionCount,
             StartRecord = record,
             DecisionsBefore = Steps.Count(s => s.IsDecision && s.Record.Index <= record),
+            LoadSkipsActEntry = actEntry,
         };
     }
+
+    /// <summary>
+    /// True when the checkpoint was saved inside the game's <c>EnterAct</c>, before the act's entry finished: the act
+    /// entry was recorded after it and before the first decision. That is the first room of a run that starts with Neow
+    /// (<c>EnterAct</c> enters it through <c>EnterMapCoord</c>, which saves, then raises <c>ActEntered</c> and runs
+    /// <c>Hook.AfterActEntered</c>). A load never runs that hook, so whatever the act's entry adds (the Cursed Run
+    /// modifier's curse, daily 25_11_2026_1P) would be missing; the replay runs it before the first step.
+    /// </summary>
+    public bool LoadSkipsActEntry { get; private init; }
 
     /// <summary>True when the tape's record before <paramref name="record"/> is a fight's CombatEnd boundary, or the
     /// checkpoint at <paramref name="record"/> is a fight end's (point 2): a load puts the run back on its reward screen.</summary>

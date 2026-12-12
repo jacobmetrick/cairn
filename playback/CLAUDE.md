@@ -89,7 +89,13 @@ game spent on actions the tape has no record of) (choice IDs only once one was r
 list, which is in the state checksum). Combat leftovers: the checkpoint's key 6 (Cairn Recorder 1.1.0 on: the
 last fight's turn, phase, energy and stars, put back before the room loads), else the save's own `cairn_player_combat`
 key, else `CombatLeftovers` settles them by a search at the first differing checksum out of a fight (older tapes).
-The replay's log says which. The seek measure is in `checks\seek-TIME.tsv` (seconds and
+The replay's log says which. Act entry (0.5.1): the first room of a run that starts with Neow is saved inside
+`EnterAct`, before `Hook.AfterActEntered`, which a load never runs; when the tape's act entry comes after the
+checkpoint and before the first decision (`ReplayScript.LoadSkipsActEntry`), the replay runs that hook before its first
+step (daily 25_11_2026_1P: Cursed Run's curse). Boundary timing: a boundary snapshot may carry several alternatives
+(`StateSnapshot.Alternatives`), and it passes when it or any of them matches; a loaded combat room's entry has both the
+state at combat set-up and the state when the combat began (2Q8ER2S6B9XM floor 46: Ocarina's turn-1 card had drawn
+CombatCardGeneration before the room-entered event). The seek measure is in `checks\seek-TIME.tsv` (seconds and
 phases: open, save, set-up, `LoadRun`, ready). With sts2-envs: `sts2env.ps1 check NAME -PlaybackArgs
 '--cairn-check-seek=19'`. The seek's time runs from opening the tape to the room ready for its first decision; the first seek of a launch
 starts after a 6 s settle at the main menu (`--cairn-check-settle=SECONDS`), so the game's own start-up loads are not

@@ -240,16 +240,13 @@ internal sealed class ReplayController
     {
         var snapshot = CaptureNow(nameof(BoundaryType.RoomEnter));
         bool combatRoom = RunManager.Instance.DebugOnlyGetState()?.CurrentRoom is MegaCrit.Sts2.Core.Rooms.CombatRoom;
+        // Both may apply to a loaded combat room, and either may be the one that matches: a turn-1 relic that draws from
+        // CombatCardGeneration before the hand (Ocarina) ran before the room-entered event, while the AfterRoomEntered
+        // hooks' draws came before CombatBegan (2Q8ER2S6B9XM floor 46: only the CombatBegan state matches).
         if (snapshot != null && _combatBegan != null && combatRoom)
-        {
-            snapshot.Alternative = _combatBegan;
-            snapshot.AlternativeNote = "the state when the combat began (the replay's first turn ran before the room-entered event)";
-        }
+            snapshot.Alternatives.Add((_combatBegan, "the state when the combat began (the replay's first turn ran before the room-entered event)"));
         if (snapshot != null && Script.StartRecord != null && !_loadedRoomEntered && _combatSetUp != null && combatRoom)
-        {
-            snapshot.Alternative = _combatSetUp;
-            snapshot.AlternativeNote = "the state at combat set-up (a loaded combat room rolls its first intents before the room-entered event)";
-        }
+            snapshot.Alternatives.Add((_combatSetUp, "the state at combat set-up (a loaded combat room rolls its first intents before the room-entered event)"));
         _loadedRoomEntered = true;
         _combatBegan = null;
         Observe(BoundaryType.RoomEnter, snapshot);
@@ -278,8 +275,8 @@ internal sealed class ReplayController
         // matches.
         if (_combatWon != null && room.RoomType == MegaCrit.Sts2.Core.Rooms.RoomType.Boss)
         {
-            _combatWon.Alternative = CaptureNow("boss combat ended");
-            _combatWon.AlternativeNote = "the state after the boss rewards were rolled (recorded under Fast speed)";
+            if (CaptureNow("boss combat ended") is { } ended)
+                _combatWon.Alternatives.Add((ended, "the state after the boss rewards were rolled (recorded under Fast speed)"));
         }
         Observe(BoundaryType.CombatEnd, _combatWon);
         _combatWon = null;
@@ -351,6 +348,19 @@ internal sealed class ReplayController
     {
         Status = "Running";
         Log.Line($"Replaying from record #{(Script.StartRecord ?? -1) + 1} (decision {Script.DecisionsBefore + 1} of {Script.DecisionCount}).");
+        if (Script.LoadSkipsActEntry && RunManager.Instance.DebugOnlyGetState() is { } enteredRun)
+        {
+            // The checkpoint was saved inside EnterAct, before Hook.AfterActEntered (ReplayScript.LoadSkipsActEntry).
+            try
+            {
+                await MegaCrit.Sts2.Core.Hooks.Hook.AfterActEntered(enteredRun);
+                Log.Line("Ran the act's entry hooks (AfterActEntered) the load skipped: the checkpoint was saved while the act was being entered.");
+            }
+            catch (Exception ex)
+            {
+                ModEntry.LogError($"AfterActEntered after the load failed: {ex}");
+            }
+        }
         while (!_stopped && Cursor < Script.Steps.Count)
         {
             var step = Script.Steps[Cursor];
@@ -458,11 +468,13 @@ internal sealed class ReplayController
         bool abandonedEnd = type == BoundaryType.RunEnd && RecordedResult == 2;
         Func<ulong, string>? label = Script.IsCoop ? PlayerLabel : null;
         var diffs = StateCheck.Compare(boundary, snapshot, label, abandonedEnd);
-        if (diffs.Count > 0 && snapshot.Alternative is { } other && StateCheck.Compare(boundary, other, label, abandonedEnd).Count == 0)
-        {
-            Log.Line($"#{boundary.Index}: {Describe(boundary)} matches {snapshot.AlternativeNote}.");
-            return true;
-        }
+        if (diffs.Count > 0)
+            foreach (var (other, note) in snapshot.Alternatives)
+                if (StateCheck.Compare(boundary, other, label, abandonedEnd).Count == 0)
+                {
+                    Log.Line($"#{boundary.Index}: {Describe(boundary)} matches {note}.");
+                    return true;
+                }
         foreach (string diff in diffs)
             Diverge(step, Describe(boundary), diff, pause: false);
         return true;
