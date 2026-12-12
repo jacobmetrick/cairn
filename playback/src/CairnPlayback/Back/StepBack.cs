@@ -74,6 +74,8 @@ internal static class StepBack
     private static string _path = "", _case = "", _detail = "";
     private static int _from;
     private static int _chainLeft;
+    /// <summary>The record where the last Back arrived with the game settled, or -1.</summary>
+    private static int _settledAt = -1;
     private static readonly HashSet<string> Started = new();
 
     /// <summary>One row per Back, for the check line and <c>back-*.tsv</c>.</summary>
@@ -234,6 +236,7 @@ internal static class StepBack
             rc.Log.Line($"Back check: {c.Count} Back(s) from record #{here} ({c.Id}).");
             return await BackAsync(rc, step);
         }
+        _settledAt = -1;
         return ReplayController.BackGate.Go;
     }
 
@@ -275,8 +278,10 @@ internal static class StepBack
         _from = here;
         ScreenCover.Show();
         var executor = RunManager.Instance.ActionExecutor;
-        // The game settles first: a gate can come while the previous decision's effects still run.
-        await SettledAsync(rc);
+        // The game settles first (a gate can come while the previous decision's effects still run), unless the replay is at
+        // the target of the Back before, where it settled already.
+        if (_settledAt != here) await SettledAsync(rc);
+        _settledAt = -1;
         bool atChoice = step.Role == StepRole.Choice;
         bool inFight = CombatManager.Instance.IsInProgress;
         bool idleInFight = inFight && !executor.IsRunning && !atChoice;
@@ -328,7 +333,7 @@ internal static class StepBack
             Target = target;
             _path = path;
             _detail = line;
-            await ArriveAsync(rc, target);
+            await ArriveAsync(rc, target, settle: false);
             return ReplayController.BackGate.Rewound;
         }
         // 4. Inside the fight without a copy of the target (a choice paused inside an action, a fight copy trimmed): the
@@ -381,9 +386,11 @@ internal static class StepBack
     }
 
     /// <summary>The replay is at the target, the game idle there: the Back's time, row and log line.</summary>
-    private static async Task ArriveAsync(ReplayController rc, int target)
+    private static async Task ArriveAsync(ReplayController rc, int target, bool settle = true)
     {
-        await SettledAsync(rc);
+        // A copy written back is of a quiet gate: nothing to wait for. After the game replayed to the target, it settles.
+        if (settle) await SettledAsync(rc);
+        _settledAt = target;
         double ms = (Stopwatch.GetTimestamp() - _t0) * 1000.0 / Stopwatch.Frequency;
         Target = null;
         TaskHelperRun(ScreenCover.HideAsync());
