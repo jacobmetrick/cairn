@@ -497,6 +497,19 @@ Rules carried over:
   shrink, most frequent first. A Back from a fight's reward screen into the fight is the common one: today it is a
   room-entry load plus a replay of the fight (median 1.08 s headless); the fight-end checkpoint does not help it,
   since it lands after the fight.
+  Weighed on 2026-12-12 (the user's decisions):
+  - **Parked: write a copy back over the ended fight and restart its turn loop** (the private
+    `CombatManager` loop, the combat screen revived). The old world parked it for the same reasons
+    (cairn-old-spgn `UNDO-VIA-SIMULATOR.md` §8.18): the end hooks have run and the loop is the game's own.
+  - **Tried and stopped: keep the fight's copies through the room load and write the nearest one back.** A copy
+    is written back into the objects it was taken from (`Memento`), and the load builds new ones: on LHDBKP9JATAT's
+    27 Backs from a reward screen into its fight, the copy at the target and the live state after the load and
+    replay had equal checksums every time, but shared only 60-68 of their 2,400-10,300 objects (the singletons).
+    Writing it back would change the torn-down run, not the live one. Making it fit means pairing every object of
+    the old fight with the new one (objects made during the fight have no partner) or making the old objects live
+    again with their room rebuilt and the turn loop restarted, which is the parked option above. Too much work for
+    at most the fight replay's share of the 1.1 s median: the load (about 0.25 s) would stay.
+  - **Open: a quicker fight replay** after the load (its own session).
 - **Cover, never leave the run.** A load keeps the old cover-ups (the screen covered during the load and the
   fast-forward, the load skipping the game's asset preloads, the fast-forward run with a check's switches; old
   Playback 0.9.117, UNDO-VIA-SIMULATOR.md §8.38). A Back never returns to the main menu.
