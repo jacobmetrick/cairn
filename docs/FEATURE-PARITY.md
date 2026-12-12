@@ -1,7 +1,7 @@
 # Feature parity: the old Cairn mods (SPGN) against the new ones (`.cairn`)
 
 Compared 2026-12-11: **old** = `cairn-old-spgn` at `6656db49` (its product code is unchanged since `c32aeabb`: Cairn
-Recorder 0.5.10, Cairn Playback 0.9.119); **new** = `cairn` at `428565a` (Cairn Recorder 1.3.0, Cairn Playback 0.6.0); the mod rows updated for Cairn Recorder 1.4.0 and Cairn Playback 0.7.0, the Back rows for Cairn Playback 0.8.0.
+Recorder 0.5.10, Cairn Playback 0.9.119); **new** = `cairn` at `428565a` (Cairn Recorder 1.3.0, Cairn Playback 0.6.0); the mod rows updated for Cairn Recorder 1.4.0 and Cairn Playback 0.7.0.
 Each row is based on the code and docs of both repositories. "(uncertain)" marks a row that was not confirmed in code.
 Written by hand; rewrite the affected rows when a build step of design 11.3 lands.
 
@@ -9,10 +9,10 @@ Written by hand; rewrite the affected rows when a build step of design 11.3 land
 
 | Status | Recorder | Playback | Format and tools | Testing | All |
 |---|---:|---:|---:|---:|---:|
-| Yes | 18 | 16 | 6 | 3 | **43** |
-| Partial | 2 | 10 | 4 | 4 | **20** |
-| No | 6 | 11 | 1 | 0 | **18** |
-| Replaced | 6 | 6 | 3 | 0 | **15** |
+| Yes | 18 | 16 | 6 | 2 | **42** |
+| Partial | 2 | 8 | 4 | 4 | **18** |
+| No | 6 | 14 | 1 | 1 | **22** |
+| Replaced | 6 | 5 | 3 | 0 | **14** |
 | Not planned | 3 | 3 | 1 | 0 | **7** |
 
 - **Yes**: the new world has it.
@@ -22,7 +22,7 @@ Written by hand; rewrite the affected rows when a build step of design 11.3 land
 - **Not planned**: decided against (design sections 0, 10 and 11.1, or the no-mod-names rule).
 
 In one line: the recording side and the unattended replay check are at parity or better. Everything a person uses is
-still missing: the tape browser, the overlay, stepping, speed, take over; Back works headless (Playback 0.8.0) but has no button yet. So are the Playback's mod build check,
+still missing: the tape browser, the overlay, stepping, speed, Back, take over. So are the Playback's mod build check,
 the analytics records (decision timing, attention, offers) and the old game builds.
 
 Paths: old `recorder/src/CairnRecorder/...` and `playback/src/CairnPlayback/...`; new `recorder/src/CairnRecorder/...`
@@ -69,7 +69,7 @@ are design 11.3.
 | `[Cairn Recorder]` log lines | Yes | `ModEntry.Log` |
 | `build.ps1` with `-GameTarget`, `-Install` | Partial | `build.ps1 -GamePath -OutDir`. It never installs (on purpose) and builds for one game build |
 | In-game settings UI, hotkeys, overlay | n/a | Neither recorder had any (not counted) |
-| Raw input capture | n/a | Neither has it yet. The new world plans key 40 (step 4; listed under "New in the new world") |
+| Raw input capture | n/a | The old recorder had none. New in Recorder 1.5.0: RawInput records (kind 18, key 40), listed under "New in the new world" |
 
 ## Playback
 
@@ -91,16 +91,16 @@ are design 11.3.
 | Overlay: status, current record, step k/N, first divergence, notices | No | Step 5 (overlay) |
 | Step, Play/Pause, Skip, Quit buttons; speed slider 0.25–16 decisions/s | No | Step 5 |
 | Take over / Resume replay; hand-off at an in-progress tape's resume point | No | Step 5 |
-| Back / step back: fight copies, room copies, event-over-fight, room load plus fast-forward with the screen covered (`StepBack`, `FightCopies`, `RoomScreens`, `ScreenCover`) | Partial | Playback 0.8.0 (`Back/`, design 11.4): the old copies ported, every load from the tape's checkpoints (no engine, no kept saves); a reward-screen target loads the fight-end checkpoint. Driven by the check only (no overlay button); a Back during autoplay (`:auto`) not built. Co-op works, a teammate's choice by load; on a tape with mod state every Back loads (VW1VLVVB5EQU clean through 70). MIGRATION-MEASURES "Back time" |
+| Back / step back: fight copies, room copies, event-over-fight, room load plus fast-forward with the screen covered (`StepBack`, `FightCopies`, `RoomScreens`, `ScreenCover`) | No | Step 5, design 11.4. The Back-time column of MIGRATION-MEASURES is empty |
 | Seek by fast-forward (`FastSeek`) | Replaced | Checkpoint seek: 0.9 s median cold, against 46 s (old cold) and 1.35 s (old warm) |
 | Seek by simulator (`SimSeek`, native `cairn_sim`) | Not planned | No engine or native code (design 11.1). Checkpoints are faster |
 | Seek from the game's kept saves (`GameSeekCache`, `--cairn-game-seek`); `.cairnstart.json` start points; `RunHistoryLookup` | Replaced | The saves are in the tape (checkpoints, point-0 checkpoint of a mid-run tape) |
 | Divergence checks: boundary snapshots (`StateCheck`), per-action checksums (`ChecksumCheck`) | Yes | `Replay/StateCheck.cs`, `ChecksumCheck.cs`. Every player in co-op |
-| `--cairn-check PATH[;…]` headless check; `checks/check-*.txt`; results `clean`, `N-divergences`, `stuck`, `refused` | Yes | `CheckRun.cs`. Adds `replay-*.tsv` and `seek-*.tsv`. Adds `back-*.tsv` and `back-incomplete` (0.8.0). Old results not produced: `taken-over`, `attention-*` |
+| `--cairn-check PATH[;…]` headless check; `checks/check-*.txt`; results `clean`, `N-divergences`, `stuck`, `refused` | Yes | `CheckRun.cs`. Adds `replay-*.tsv` and `seek-*.tsv`. Old results not produced: `taken-over`, `back-incomplete`, `attention-*` |
 | `--cairn-check-simseek=`, `--cairn-check-gameseek=` | Replaced | `--cairn-check-seek=SPEC` (floors, `last`, `start`, `all`), with `--cairn-check-replay` to replay from each seek |
-| `--cairn-check-handoff`, `-takeover=`, `-back=`, `-attention` | Partial | `--cairn-check-back=RECORD:COUNT` (0.8.0), plus `rooms:N` and `first:N`; not `:auto`. Hand-off, take over and attention go with those features (step 5) |
+| `--cairn-check-handoff`, `-takeover=`, `-back=`, `-attention` | No | They go with take over, Back and attention (step 5) |
 | `fast-check.json` speed options | Partial | The same switches are always on during a check (`Replay/FastSwitches.cs`, `SeekSpeed`), but they can't be configured |
-| Undo, Back and dump measurement flags (`--cairn-measure-*`), Back tuning flags, `CAIRN_BACK_LOAD` | Replaced | The Back measure is built into the check (`back-*.tsv`, every Back timed), as the seek measure is (`seek-*.tsv`); the engine's tuning flags have nothing to tune |
+| Undo, Back and dump measurement flags (`--cairn-measure-*`), Back tuning flags, `CAIRN_BACK_LOAD` | No | They go with Back (step 5). The seek measure is built in (`seek-*.tsv`) |
 | `TimerProbe` (`CAIRN_CHECK_TIMER`), `StepTimings` per-step breakdown | No | Not ported |
 | Resumes: records a reload undid are skipped; `ResumeReload` | Yes | `Replay/ResumeReload.cs` (0.6.0). Gaps are new (below) |
 | Co-op replay as host of an empty lobby; teammates' actions, choices and messages from the tape | Yes | `Replay/CoopReplay.cs` (0.4.0) |
@@ -147,9 +147,9 @@ are design 11.3.
 | Feature (old) | New | Where (new) / what's missing |
 |---|---|---|
 | Recorder unit tests (28 files, real tapes byte for byte, co-op) | Partial | `recorder/tests` has 16 game-free tests (records, sink crash and resume, rollback, gap, save hash) |
-| Playback xUnit suite (about 50 classes: reader, vectors, co-op, mods, console, Back, seek) | Partial | `Playback.Check selftest` covers the index, checkpoints, tails, counters, the co-op script, Session echoes and a replay from a fight-end checkpoint (Back's loads). Back itself is tested in the game (the Back sweep); there are no mod tests |
+| Playback xUnit suite (about 50 classes: reader, vectors, co-op, mods, console, Back, seek) | Partial | `Playback.Check selftest` covers the index, checkpoints, tails, counters, the co-op script and Session echoes. There are no mod or Back tests (those features don't exist yet) |
 | Spec vectors | Yes | `format/vectors`, checked by `format/t0.ps1` |
-| Back, step-back and loader sweeps (`Invoke-Sweep.ps1`) with committed baselines | Yes | The Back sweep: `tools/migration-measures` `new-back-cases.tsv` (solo and co-op cases), `measures.ps1 -Measure newback`, its baseline `docs/measures/new-back.tsv`. No loader sweep: there is no engine loader |
+| Back, step-back and loader sweeps (`Invoke-Sweep.ps1`) with committed baselines | No | They go with Back (step 5). MIGRATION-MEASURES keeps the old Back baselines |
 | Regression over the scenario tapes (sts2-envs manifest, solomon CI) | Partial | `migration-measures` (`-Measure newreplay`, `newseek`) and `rerecord-route-a.ps1` over the 69 route-A tapes; sts2-envs `regression\cairn-manifest.json`. A CI lane for the new world is not confirmed (uncertain) |
 | Tests read real tapes from the git-ignored `tapes/` | Yes | `tapes\playback\`, re-records in `tapes\` |
 | Multi-build T0 (`check-all-targets.ps1`) | Partial | As under Format and tools |
@@ -165,7 +165,6 @@ are design 11.3.
 | Tape size: a 48-floor run is 60–61 KB repacked, 37–41% of the old lean tape, with over 6 MB of saves inside | MIGRATION-MEASURES "Tape size" |
 | One file valid at every moment: no finalizer; a crash loses at most the current record; tested by a crash at every byte and 3,000 damaged copies | `src/Cairn.Tape`, `Cairn.Tape.Check selftest` |
 | Segments and Session records with key 42 (continue, rollback, gap, in place); superseded records kept for analysis | Recorder 1.3.0, Playback 0.6.0; format spec 5.6 |
-| Back into any earlier room from the tape alone: a checkpoint load and a replay to the target, never the main menu, the engine or a save kept from an earlier session | Playback 0.8.0, `Back/StepBack.cs`; MIGRATION-MEASURES "Back time" |
 | A replay crosses a gap by loading its point-0 checkpoint and goes on | `Replay/ReplayController.GapCheckpoint`, `CheckRun.cs` |
 | Mid-run tapes (Recorder installed mid-run, tape lost) that replay and seek with no run history or engine | `TapeCatalog.cs` (header 143) |
 | Seek check with a landing check (floor, deck, relics, max HP) and timed phases | `--cairn-check-seek`, `checks/seek-*.tsv` |
@@ -174,7 +173,8 @@ are design 11.3.
 | Account-scoped storage per Workshop rule R5 | Recorder `RecorderConfig.cs` |
 | Playback builds for v0.115 | `playback/build.ps1` |
 | Dual-run re-recording (old Playback drives, new Recorder records) and the migration measures | `tools/migration-measures`, `docs/MIGRATION-MEASURES.md` |
-| Planned: raw input layer (key 40, step 4), tape join (design 3.4) | Not built |
+| Raw input layer, capture side: the game's own bytes of every input (Action and Choice records; the local player's out-of-combat messages as RawInput, kind 18), each read back with the game's `PacketReader` in test envs | Recorder 1.5.0 (`RawInputs.cs`), format spec 5.7, `cairn-tool raw`. Playback does not feed from it yet; keep or remove it once it does (design 6) |
+| Planned: tape join (design 3.4) | Not built |
 
 ## Also wanted: the old world's parked list
 
@@ -185,7 +185,7 @@ is started yet.
 | Wanted | Notes |
 |---|---|
 | Playback UI redo and a seek UI | The old Workshop release waited on these. The new Playback has no UI yet: the overlay, step 5 |
-| Room-level rewind | Done headless: Back (Playback 0.8.0, design 11.4) crosses rooms by checkpoint loads; MIGRATION-MEASURES has its times. Waits on the overlay for a button |
+| Room-level rewind | Back / step back in the new world (step 5, design 11.4); the Back-time measure needs it |
 | Seek on Linux | The new seek loads a checkpoint, so it should carry over; not checked. macOS stays parked |
 | A replay never creates a new recording | Confirm the new Recorder skips replays as the old one did; other mods (journals, outbox tapes) still write their own during a replay |
 | Full combat-state dumps on request, without editing config | Per run, per env or from Playback; today an env's repro flag is edited by hand |

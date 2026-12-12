@@ -25,7 +25,7 @@ static class TapeCheck
     {
         [1] = "Action", [2] = "Choice", [3] = "Boundary", [4] = "Session", [5] = "Aux", [6] = "Fault", [7] = "Checksum",
         [8] = "RewardClaim", [9] = "ShopBuy", [10] = "RestOption", [12] = "PlayResolved", [13] = "NetMessage", [14] = "ModState",
-        [15] = "ConsoleCommand", [16] = "ModChoice", [17] = "ConsoleResult", [20] = "Checkpoint", [21] = "ChoiceReserved",
+        [15] = "ConsoleCommand", [16] = "ModChoice", [17] = "ConsoleResult", [18] = "RawInput", [20] = "Checkpoint", [21] = "ChoiceReserved",
         [22] = "RewardSetBegun",
     };
 

@@ -131,30 +131,6 @@ internal sealed class ModStateReplay
     /// <summary>Change records applied at their save point, ahead of their place in the step loop.</summary>
     private readonly HashSet<int> _appliedAtSave = new();
 
-    /// <summary>
-    /// Back (<see cref="StepBack"/>): this replay's own progress at a copy (the saves still to come and the changes
-    /// applied at them, the saves taken, the tape's state built up so far), written back with the copy. Without it a
-    /// Back over a change record applied it again at the wrong save (VW1VLVVB5EQU #10, Neow).
-    /// </summary>
-    private sealed record BackSaved((int Record, int Floor, TapeModState? Change)[] Points, int[] Applied, string? Since, int Saves,
-        TapeModState? Last, List<SaveEntry> State);
-
-    internal object SaveForBack() =>
-        new BackSaved(_savePoints.ToArray(), _appliedAtSave.ToArray(), _sinceRoomEntry, _roomEntrySaves.Count, _lastRecorded, _builtUp.State);
-
-    internal void RestoreForBack(object saved)
-    {
-        if (saved is not BackSaved b) return;
-        _savePoints.Clear();
-        foreach (var p in b.Points) _savePoints.Enqueue(p);
-        _appliedAtSave.Clear();
-        _appliedAtSave.UnionWith(b.Applied);
-        _sinceRoomEntry = b.Since;
-        if (_roomEntrySaves.Count > b.Saves) _roomEntrySaves.RemoveRange(b.Saves, _roomEntrySaves.Count - b.Saves);
-        _lastRecorded = b.Last;
-        _builtUp.Restore(b.State);
-    }
-
     private ModStateReplay WithSavePoints(ReplayScript script)
     {
         var records = script.Records;
@@ -196,10 +172,6 @@ internal sealed class ModStateReplay
         try { _sinceRoomEntry = JsonSerializationUtility.ToJson(RunManager.Instance.ToSave(preFinishedRoom)); }
         catch (Exception ex) { ModEntry.LogError($"Mod state: could not take the run's save: {ex.Message}"); }
     }
-
-    /// <summary>A replay from a fight-end checkpoint (only Back loads one): the room entry its load raised is not the
-    /// tape's (<see cref="ReplayController"/> drops it from its boundaries), so its save is not a room entry's either.</summary>
-    internal void ForgetLoadRoomEntry() => _roomEntrySaves.Clear();
 
     /// <summary>Called on each room entry, before the boundary is observed: the latest save is that room's entry save.</summary>
     public void OnRoomEntered()

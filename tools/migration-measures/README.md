@@ -34,7 +34,7 @@ Each new column reads `—` until its file exists in `docs/measures/` (tab-separ
 |---|---|---|
 | `new-seek.tsv` | `tape` (seed first), `floor` (19, 30, 46 or `last`), `seconds` | "New: checkpoint (cold)" per scenario and its median |
 | `new-replay.tsv` | `sha256` (the inventory's, of the old tape the `.cairn` was re-recorded from), `result` (`clean …`, `taken-over …` or anything else); also `tape`, `checksums`, `from_19`, `from_30`, `from_46` (replays from seeks) | "New: replayed clean" per build |
-| `new-back.tsv` | `path` (a row label of `tables.py` `BACK_PATHS`, or `all` / `loads`: how many Backs, how many loaded a checkpoint), `n`, `median_ms`, `p90_ms`, `max_ms` | "New" per Back path (engine rows stay `n/a`) and the new sentence under the table |
+| `new-back.tsv` | `case` (an old case name from `old-back.tsv`, for the same path), `n`, `median_ms`, `p90_ms`, `max_ms` | "New" per Back path (engine rows stay `n/a`) |
 
 `new-seek.tsv` is made by `measures.ps1 -Measure newseek [-NewTapes DIR] [-NewMods DIR]`: it builds the new Playback
 from this checkout (`playback\build.ps1` against sts2-envs `builds\v0.114.0`, unless `-NewMods` names a build), then
@@ -84,14 +84,8 @@ run its own re-record beside another's. With Cairn Recorder 1.3.0 the old Playba
 tape (a Session in place, format spec 5.6), and the new Playback resets there. Rerun the whole command after a
 Recorder or Playback change.
 
-`new-back.tsv` is made by `measures.ps1 -Measure newback [-NewTapes DIR] [-NewMods DIR] [-KeepGoing]`: `run-new-back.ps1`
-runs each row of `new-back-cases.tsv` as one headless check launch (the row's tape, the first `.cairn` of its seed in
-`-NewTapes`, else `tapes\playback`, else `tapes\rra`, replayed from its start with `--cairn-check-back=SPEC`, then on to
-its end; `playback/CLAUDE.md` "Back"), solo rows one after another in env `cn-PREFIX-back` and co-op rows in
-`cn-PREFIX-back-coop` (checked, not timed: a co-op replay's teammate messages are slow), and every case must be clean.
-`parse_new_back.py` reads every `back-*.tsv` of the solo env: one row per Back, timed from the request to the game idle
-at the target, grouped into the table's paths (a load into the room before counts in its own row and in the old world's
-"landing without a fight" or "into a fight" row). A change that makes a measure worse says so in its commit message
+Whoever lands the new Playback's Back measurement writes its file (a parser beside the old ones, run
+from `measures.ps1`) and reruns the command; a change that makes a measure worse says so in its commit message
 (`CLAUDE.md`, "Migration measures").
 
 ## Remaking the old baseline

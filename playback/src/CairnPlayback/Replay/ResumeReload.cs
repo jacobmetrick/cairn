@@ -175,14 +175,4 @@ internal sealed class ResumeReload
         if (player.PlayerCombatState == null) return;
         CombatStateProperty?.GetSetMethod(nonPublic: true)?.Invoke(player, new object?[] { null });
     }
-    /// <summary>What is still to reset, for a Back that writes back a copy from before a reset (<see cref="StepBack"/>).</summary>
-    internal (int[] ApplyAt, KeyValuePair<int, int>[] FightAt) Save() => (_applyAt.ToArray(), _fightAt.ToArray());
-
-    internal void Restore((int[] ApplyAt, KeyValuePair<int, int>[] FightAt) saved)
-    {
-        _applyAt.Clear();
-        _applyAt.UnionWith(saved.ApplyAt);
-        _fightAt.Clear();
-        foreach (var (k, v) in saved.FightAt) _fightAt[k] = v;
-    }
 }

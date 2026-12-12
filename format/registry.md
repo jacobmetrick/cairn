@@ -69,7 +69,6 @@ can be a platform account ID, so tools must not print it). Text model IDs are `C
 | 22–28 | | Decision timing: 22 think time, 23 ms since previous record, 24 segment clock start (Unix ms), 25 paused ms, 26 unfocused ms, 27 input lag, 28 game speed. | 9 | E12 |
 | 33 | array | Attention since the previous record. | 10 | E17 |
 | 34 | array | Offers shown since the previous record. | 10 | E17 |
-| 40 | `[form, type name, bytes]` | Raw input: the game's serialized form (spec 5.7). Form 0 net action, 1 player choice, 2 net message. | 6 | design 6 |
 
 ## 3. Record kinds and their keys
 
@@ -93,7 +92,8 @@ can be a platform account ID, so tools must not print it). Text model IDs are `C
 | 15 | ConsoleCommand | E14 |
 | 16 | ModChoice | E13 E |
 | 17 | ConsoleResult | E14 B |
-| 18, 19 | free | |
+| 18 | RawInput | design 6, spec 5.7 |
+| 19 | free | |
 | 20 | Checkpoint | design 5.2 |
 | 21 | ChoiceReserved | design 5.2 |
 | 22 | RewardSetBegun | design 5.2 |
@@ -237,6 +237,17 @@ yet) is left out, and key 6 with them when no player has one.
 A ChoiceReserved records a choice the game reserved and settled by itself (`CardSelectCmd.FromHand` with no more cards
 than must be picked), written at the next record.
 
+### 3.11 RawInput (18)
+
+| Key | Type | Content | Cap | Source |
+|---|---|---|---|---|
+| 2 | uint | Sender net ID (the local player). | 6 | spec 5.7 |
+| 40 | `[form, type name, bytes]` | The game's serialized form: form 2, the `INetMessage`'s class name, its `Serialize` through `PacketWriter`. | 6 | design 6 |
+
+Forms 0 and 1 are the Action (keys 5 and 4) and the Choice (key 4) themselves and are not written as RawInputs (spec
+5.7). Key 40 is defined on RawInput only; until 2026-12-11 the registry listed it as a key on any record, which no
+writer ever wrote.
+
 ## 4. Index keys
 
 1 record count, 2 segments, 3 checkpoints, 4 rooms, 5 SHA-256, 6 repacked, 7 claims (core 4.3), 9 integrity (core 4.4:
@@ -251,7 +262,7 @@ integrity are not used), 132 console summary (E14). Spec section 4 has the layou
 | Chunk kinds | 1 header, 2 body, 3 tail, 4 index |
 | Body cflags | bit 0 segment start |
 | Header cflags | bit 0 payload Brotli-compressed |
-| Raw input forms (key 40) | 0 net action, 1 player choice, 2 net message |
+| Raw input forms (RawInput key 40) | 0 net action (on the Action itself), 1 player choice (on the Choice itself), 2 net message (the only form a RawInput holds) |
 | Session key 42 | 0 continue, 1 rollback, 2 gap, 3 in place |
 | Checkpoint key 1 | 0 start or resume, 1 map move / room entry, 2 fight end, 3 ancient event end |
 | Checkpoint key 3 | 0 game JSON, UTF-8 |
@@ -265,7 +276,7 @@ integrity are not used), 132 console summary (E14). Spec section 4 has the layou
 | 3 | Choice IDs and settled choices (Choice 2, kind 21). |
 | 4 | Reward set IDs (kind 22) and counters (Checkpoint 5). |
 | 5 | Checkpoints (kind 20, Boundary 41, Session 42–43). |
-| 6 | Raw inputs (key 40). |
+| 6 | Raw inputs: RawInput records (kind 18) for the local player's messages (spec 5.7). |
 | 7 | Checksums (kind 7). |
 | 8 | Full-state dumps (Checksum 5). |
 | 9 | Decision timing (keys 22–28). |

@@ -26,11 +26,6 @@ internal sealed class ChecksumCheck
     private readonly ReplayController _replay;
     private readonly List<(ReplayStep Step, ChecksumRecord Record)> _expected;
     private int _next;
-
-    /// <summary>The next recorded checksum to match; a Back writes it back with its copy (<see cref="StepBack"/>).</summary>
-    internal int Next { get => _next; set { RewoundOver += Math.Max(0, _next - value); _next = value; } }
-    /// <summary>Recorded checksums expected again after Backs.</summary>
-    public int RewoundOver { get; private set; }
     private ChecksumTracker? _tracker;
 
     public int Compared { get; private set; }

@@ -75,6 +75,16 @@ internal sealed class RecorderConfig
     /// <summary>Record every setting the loaded mods register with BaseLib's config registry (the standing exception).</summary>
     [JsonPropertyName("config_scan")] public bool ConfigScan { get; set; } = true;
 
+    /// <summary>
+    /// Read back every raw form as it is written (an Action's net action, a Choice's result, a RawInput's message) with the
+    /// game's <c>PacketReader</c> and check it writes the same bytes again; a failing type gets one Fault record. Off by
+    /// default for players; unset, it follows <c>record_unsaved_runs</c>, so the dual-run test envs (which turn that on to
+    /// re-record replays) check every raw form they write.
+    /// </summary>
+    [JsonPropertyName("check_raw_inputs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? CheckRawInputsSetting { get; set; }
+
+    [JsonIgnore] public bool CheckRawInputs => CheckRawInputsSetting ?? RecordUnsavedRuns;
+
     public static void Load()
     {
         try

@@ -70,11 +70,6 @@ internal static class Seek
         try { cp = tape.Load(entry); }
         catch (Exception ex) { r.Detail = $"checkpoint #{entry.Record}: {ex.Message}"; return r; }
         r.Record = cp.Record;
-        if (cp.Point == 2 && LeftoversAfterFightEnd(tape, cp) is { } later)
-        {
-            log($"checkpoint #{cp.Record} is a fight's end: the last fight's leftovers from checkpoint #{later.Record}, the room's next save");
-            cp.Leftovers = later.Leftovers;
-        }
         var expected = SaveFacts.FromSaveJson(cp.SaveJson);
         if (!string.IsNullOrEmpty(tape.Seed) && !string.IsNullOrEmpty(expected.Seed) && expected.Seed != tape.Seed)
         {
@@ -127,21 +122,6 @@ internal static class Seek
                 : $"seek to floor {floor} from checkpoint #{cp.Record} landed on a different run state: {string.Join("; ", problems)}")
             + (notes.Count > 0 ? $" (noted: {string.Join("; ", notes)})" : "") + $"; {phases}";
         return r;
-    }
-
-    /// <summary>
-    /// A fight-end checkpoint's (point 2, which only a Back loads) last-fight leftovers (key 6) can be from before the
-    /// game's last change to them: a fight won in the enemies' turn counts the turn up after the save (29NTCMDF6R1Q
-    /// #1265 says turn 2, the room's next save #1275 turn 3; the replay's first checksum leaving the next room
-    /// differed). The room's next checkpoint (its way out, before any other fight: a room holds one) has them as the
-    /// recording had them once the fight was over. Null when there is none, or it carries no key 6.
-    /// </summary>
-    private static Checkpoint? LeftoversAfterFightEnd(PlaybackTape tape, Checkpoint fightEnd)
-    {
-        var next = tape.Index.Checkpoints.Where(c => c.Record > fightEnd.Record).OrderBy(c => c.Record).FirstOrDefault();
-        if (next is not { Point: 0 or 1 }) return null;
-        try { return tape.Load(next) is { Leftovers.Count: > 0 } later ? later : null; }
-        catch (Exception) { return null; }
     }
 
     /// <summary>The floor of the room a checkpoint's save opens: the room entry naming it (Boundary key 41), else its own.</summary>

@@ -71,7 +71,9 @@ internal sealed partial class RecordingSession
             return;
         }
         INetAction net = action.ToNetAction();
-        Emit(Records.MakeAction(net.ToId(), action.OwnerId, Serialize(net), net.GetType().Name, action.Id));
+        var bytes = Serialize(net);
+        Emit(Records.MakeAction(net.ToId(), action.OwnerId, bytes, net.GetType().Name, action.Id));
+        CheckRoundTrip(net.GetType(), bytes);
     });
 
     private void OnActionEnqueued(GameAction action) => Guarded("action enqueued", () =>
@@ -138,7 +140,9 @@ internal sealed partial class RecordingSession
     {
         _reserved.Remove((player.NetId, choiceId));
         CoverModScreens(player.NetId);
-        Emit(Records.MakeChoice(choiceId, player.NetId, Serialize(result), (int)result.type, GameFacts.CurrentEventPage(_state)));
+        var bytes = Serialize(result);
+        Emit(Records.MakeChoice(choiceId, player.NetId, bytes, (int)result.type, GameFacts.CurrentEventPage(_state)));
+        CheckRoundTrip(typeof(NetPlayerChoiceResult), bytes);
         if (player.NetId != GameFacts.LocalOwner(_state)) ObserveTeammateChoice(player.NetId, choiceId, result);
         else ObserveChoice(player.NetId, result);
     });
@@ -577,5 +581,49 @@ internal sealed partial class RecordingSession
         index = -1;
         const string prefix = "/modifiers/";
         return pointer.StartsWith(prefix, StringComparison.Ordinal) && int.TryParse(pointer.AsSpan(prefix.Length), out index);
+    }
+}
+
+// Raw inputs (format spec 5.7): the local player's messages as RawInput records, and the optional round-trip check.
+internal sealed partial class RecordingSession
+{
+    private RawRoundTrip? _roundTrip;
+    private readonly Dictionary<string, int> _rawInputCounts = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The game hands a message to its network service (<c>RawInputPatch</c>): one of the local player's inputs of
+    /// <see cref="Records.RawInputMessageTypes"/>, from the game's own assembly, becomes a RawInput record, written now,
+    /// in order with the rest. Everything else the game sends (and every mod's message type) is ignored here.
+    /// </summary>
+    public void RecordRawInput(INetMessage? message) => Guarded("raw input", () =>
+    {
+        if (message == null) return;
+        var type = message.GetType();
+        if (!Records.RawInputMessageTypes.Contains(type.Name) || type.Assembly != typeof(INetMessage).Assembly) return;
+        var bytes = Serialize(message);
+        Emit(Records.MakeRawInput(GameFacts.LocalOwner(_state), type.Name, bytes));
+        _rawInputCounts[type.Name] = _rawInputCounts.TryGetValue(type.Name, out int n) ? n + 1 : 1;
+        CheckRoundTrip(type, bytes);
+    });
+
+    /// <summary>
+    /// <c>check_raw_inputs</c>: the bytes just written read back with the game's <c>PacketReader</c> and write again
+    /// the same. A type that fails gets one Fault record (recording goes on) and a log line.
+    /// </summary>
+    private void CheckRoundTrip(Type type, byte[] bytes)
+    {
+        if (!RecorderConfig.Current.CheckRawInputs) return;
+        _roundTrip ??= new RawRoundTrip();
+        if (_roundTrip.Check(type, bytes) is not { } why) return;
+        ModEntry.LogError($"Raw input round trip failed for {type.Name}: {why}");
+        Emit(Records.MakeFault($"raw round trip: {type.Name}: {why}"));
+    }
+
+    private void LogRoundTrips()
+    {
+        if (_rawInputCounts.Count > 0)
+            ModEntry.Log("Raw inputs recorded: " + string.Join(", ", _rawInputCounts.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key} {kv.Value}")) + ".");
+        if (_roundTrip != null)
+            ModEntry.Log($"Raw round trip (check_raw_inputs): {_roundTrip.Checked} checked, {_roundTrip.Failed} failed.");
     }
 }

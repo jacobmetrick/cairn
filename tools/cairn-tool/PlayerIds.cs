@@ -36,7 +36,7 @@ public sealed class PlayerIds
                 case 8: Add(v.Get(9)); break;
                 case 9: Add(v.Get(8)); break;
                 case 10: Add(v.Get(5)); break;
-                case 13: Add(v.Get(2)); break;
+                case 13: case 18: Add(v.Get(2)); break;
                 case 15: Add(v.Get(4)); break;
                 case 16: Add(v.Get(2)); Keys(v.Get(11)); break;
                 case 21: case 22: Add(v.Get(1)); break;

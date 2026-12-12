@@ -35,7 +35,7 @@ internal sealed partial class RecordingSession
 
     private static readonly FieldInfo? CardRewardCards = typeof(CardReward).GetField("_cards", BindingFlags.Instance | BindingFlags.NonPublic);
 
-    /// <summary>The capability flags every tape of this recorder promises (registry 6); 4, 8 and 12 are per session.</summary>
+    /// <summary>The capability flags every tape of this recorder promises (registry 6); 4, 6, 8 and 12 are per session.</summary>
     private static readonly int[] BaseCapabilities = { 1, 2, 3, 5, 7, 11 };
 
     private readonly RunState _state;
@@ -199,6 +199,7 @@ internal sealed partial class RecordingSession
         if (resume == null)
         {
             var caps = new List<int>(BaseCapabilities) { 4 };
+            if (RawInputPatch.Active) caps.Add(6);
             if (RecorderConfig.Current.DumpCombatStates) caps.Add(8);
             if (GameFacts.IsMultiplayer(state)) caps.Add(12);
             caps.Sort();
@@ -299,6 +300,7 @@ internal sealed partial class RecordingSession
         int result = isVictory ? 0 : RunManager.Instance.IsAbandoned ? 2 : 1;
         var claims = CborValue.NewMap().Set(1, result).Set(2, _state.TotalFloor).Set(3, score).Set(4, _state.CurrentActIndex);
         _sink.Close(claims, RecorderConfig.Current.Repack);
+        LogRoundTrips();
         ModEntry.Log($"Run ended ({(result == 0 ? "victory" : result == 1 ? "defeat" : "abandoned")}); closing tapes/{_sink.Name}" +
                      (_faults > 0 || _disarmed ? " (faults were recorded)." : "."));
     }
@@ -311,6 +313,7 @@ internal sealed partial class RecordingSession
         _ended = true;
         Unsubscribe();
         if (Current == this) Current = null;
+        LogRoundTrips();
         _sink.Detach();
         ModEntry.Log($"Stopped recording tapes/{_sink.Name}: {why}.");
     }

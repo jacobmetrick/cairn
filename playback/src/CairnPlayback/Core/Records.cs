@@ -24,6 +24,7 @@ public enum RecordKind
     ConsoleCommand = 15,
     ModChoice = 16,
     ConsoleResult = 17,
+    RawInput = 18,
     Checkpoint = 20,
     ChoiceReserved = 21,
     RewardSetBegun = 22,

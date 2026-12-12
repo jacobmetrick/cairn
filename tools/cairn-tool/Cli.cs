@@ -37,6 +37,7 @@ public static class Cli
           info <tape>        header, segments, checkpoints, rooms, sizes
           dump <tape>        records, one per line
           verify <tape>...   CRCs, structure, recovery report; exit 0 ok, 1 damaged, 2 not a readable tape
+          raw <tape>...      raw inputs (RawInput records): well formed, paired with the meaning-level records per room
 
         all commands:  --json   --tail <file> | --no-tail   (default: <tape>.tail when it exists)
         dump:          --from N --to N   --kind NAME|N[,...]   --live (skip superseded)   --header
@@ -64,6 +65,7 @@ public static class Cli
         }
 
         if (opt.Command == "verify") return Verify.Run(opt, o, err);
+        if (opt.Command == "raw") return Raw.Run(opt, o, err);
 
         var code = TryLoad(opt, opt.Files[0], out var loaded, out var why);
         if (loaded == null)
@@ -79,7 +81,7 @@ public static class Cli
     static Options Parse(string[] args)
     {
         var o = new Options { Command = args[0] };
-        if (o.Command is not ("info" or "dump" or "verify")) throw new ArgumentException($"unknown command '{o.Command}'");
+        if (o.Command is not ("info" or "dump" or "verify" or "raw")) throw new ArgumentException($"unknown command '{o.Command}'");
         for (int i = 1; i < args.Length; i++)
         {
             string a = args[i];
@@ -91,7 +93,7 @@ public static class Cli
                 case "--tail": o.TailPath = Value(); break;
                 case "--no-tail": o.NoTail = true; break;
                 case "--show-ids":
-                    if (o.Command == "verify") throw new ArgumentException("--show-ids is only for info and dump");
+                    if (o.Command is "verify" or "raw") throw new ArgumentException("--show-ids is only for info and dump");
                     o.ShowIds = true;
                     break;
                 case "--header": DumpOnly(); o.Header = true; break;
@@ -113,7 +115,7 @@ public static class Cli
             }
         }
         if (o.Files.Count == 0) throw new ArgumentException("no tape given");
-        if (o.Command != "verify" && o.Files.Count > 1) throw new ArgumentException($"{o.Command} takes one tape");
+        if (o.Command is not ("verify" or "raw") && o.Files.Count > 1) throw new ArgumentException($"{o.Command} takes one tape");
         if (o.TailPath != null && (o.NoTail || o.Files.Count > 1)) throw new ArgumentException("--tail goes with one tape and without --no-tail");
         return o;
     }

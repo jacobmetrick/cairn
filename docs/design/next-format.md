@@ -211,7 +211,7 @@ extensions. SPGN's `core.md` and `cairn.md` stay as they are, describing `.spgn`
 | 21 | ChoiceReserved | 1 owner net ID; 2 choice ID; 3 action ID of the action it was made in (absent outside combat); 4 action ID its resume took. A choice the game reserved and settled by itself (`CardSelectCmd.FromHand` with no more cards than must be picked), written at the next record. |
 | 22 | RewardSetBegun | 1 owner net ID; 2 reward set ID (`RewardsSetSynchronizer.BeginRewardsSet`), empty sets included (rest-site heal). |
 
-New keys on existing kinds: **40** raw input (6), **41** a checkpoint reference on a Boundary record (the record
+New keys: **40** raw input (6; built as kind 18 RawInput's key, see 6), **41** a checkpoint reference on a Boundary record (the record
 number of the room's checkpoint, so a tool that walks rooms finds it without the index).
 
 ### 5.3 Counters
@@ -285,6 +285,19 @@ Findings:
   simpler and also carry the local context. Mods' own messages stay with E1 (kind 13), handled generically.
 - The raw layer is tied to the game version (`vocabulary` and build in the header). A replayer on another version uses
   the meaning layer, as today.
+
+**Built (2026-12-11, the user's choice; format spec 5.7, Recorder 1.5.0).** Key 40 is not written beside every record:
+an Action's keys 5 and 4 and a Choice's key 4 already are the game's bytes (forms 0 and 1), so a copy would only
+double them. Form 2 is its own record, **RawInput (kind 18)**, written when the local player's message is sent: many of
+these inputs have no meaning-level record at that moment (a card reward's RewardClaim waits for its Choice) or none at
+all (rest site left, chest opened, reward set skipped). Capture is at
+the synchronizers' calls of `SendMessage<T>(T)` (a transpiler that routes each call sending one of the nine types
+through a helper that records it first; patching the shared generic `SendMessage<T>` body itself breaks the game). Inputs with no raw
+form: mod screens (ModChoice), Crystal Sphere cell clicks, console commands run without an action.
+
+**To decide after Playback feeds from it (the user, 2026-12-11):** whether recreating a run through the input stream
+(decoding RawInputs, Actions and Choices with the game's own `Deserialize` and calling the local methods) turned out
+simpler than Playback's meaning-level driving. If it did not, remove the raw layer again (kind 18 and capability 6).
 
 ## 7. Measurements
 
@@ -583,4 +596,4 @@ Later (wanted, not a first priority):
 - **The new mods on the old builds (v0.111.0, v0.113.1)**, as the old mods did with `GameVersions.props`. It would
   bring the 89 route-C scenarios and nearly all of the Spirebird corpus into the new world's gate.
 
-Nothing is open for the user at the moment.
+Open for later: whether to keep the raw input layer once Playback feeds from it (section 6).

@@ -32,7 +32,7 @@ namespace CairnPlayback;
 /// checkpoint holds the save and its counters, design 5.3).
 /// </para>
 /// </summary>
-internal sealed partial class ReplayController
+internal sealed class ReplayController
 {
     public static ReplayController? Active { get; private set; }
 
@@ -149,7 +149,6 @@ internal sealed partial class ReplayController
         }
         PrepareModState();
         TurnStartConsole.Reset();
-        BackPrepare();
         Active = this;
         Hook();
     }
@@ -299,7 +298,6 @@ internal sealed partial class ReplayController
         _combatBegan = null;
         ModState?.OnRoomEntered();
         Observe(BoundaryType.RoomEnter, snapshot);
-        BackRoomEntered();
     }
 
     // The recorders write a combat end at CombatEnded. Under fast mode Instant the combat screen rolls the rewards on
@@ -411,7 +409,6 @@ internal sealed partial class ReplayController
                 ModEntry.LogError($"AfterActEntered after the load failed: {ex}");
             }
         }
-        BackRunStarts();
         while (!_stopped && Cursor < Script.Steps.Count)
         {
             var step = Script.Steps[Cursor];
@@ -421,13 +418,6 @@ internal sealed partial class ReplayController
                 GapCheckpoint = gap;
                 Log.Line($"#{step.Record.Index}: a gap (the run was played elsewhere; its decisions are not on the tape): this replay ends here, and the check goes on from checkpoint #{gap}.");
                 break;
-            }
-            // Back (design 11.4): copies, and the check's Backs, before each decision (Back/ReplayControllerBack.cs).
-            if (step.IsDecision && StepBack.Enabled)
-            {
-                var gate = await BackGateAsync(step);
-                if (_stopped || gate == BackGate.Reload) break;
-                if (gate == BackGate.Rewound) continue;
             }
             bool ok;
             try
@@ -754,7 +744,6 @@ internal sealed partial class ReplayController
         }
         // A mod screen can open while the input was being prepared, so look again right before the action is issued.
         if (!await NoScreenWaitingAsync(step)) return false;
-        BackBeforeFightAction(step);
         SkipSpentActionIds(step, record);
         Log.Line($"#{record.Index} step {step.Number}: {action}");
         Issue(gameAction);
@@ -985,7 +974,6 @@ internal sealed partial class ReplayController
             {
                 _preExecuted.Add(s.Record.Index);
                 Log.Line($"#{s.Record.Index}: started early because choice #{choiceStep.Record.Index} belongs to it.");
-                StepBack.StartedEarly(TapePath, s.Record.Index, choiceStep.Record.Index);
                 return true;
             }
             // A card reward may also be taken before a later skip or map vote; keep looking past actions.
@@ -1099,7 +1087,6 @@ internal sealed partial class ReplayController
             {
                 _preExecuted.Add(s.Record.Index);
                 Log.Line($"#{s.Record.Index}: started early because claim #{claimStep.Record.Index} comes from it.");
-                StepBack.StartedEarly(TapePath, s.Record.Index, claimStep.Record.Index);
             }
             return;
         }
@@ -1228,7 +1215,6 @@ internal sealed partial class ReplayController
             return false;
         }
         await WaitForEarlierResumesAsync(step);
-        BackBeforeFightAction(step);
         Log.Line($"#{record.Index} step {step.Number}: {who}: {action}");
         host.Deliver(new RequestEnqueueActionMessage
         {

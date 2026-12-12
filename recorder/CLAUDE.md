@@ -21,11 +21,11 @@ Recorder", as the old one (design section 0). Game v0.114.0. It writes `.cairn` 
   its `.tail` sidecar, and `config.json`. The account folder's name is the Steam ID: never log or print the full path.
 - **Config** (`config.json`): `enabled`, `record_checksums`, `dump_combat_states` (cap 8), `record_unsaved_runs`
   (off by default; replays are unsaved runs, so a dual-run env turns it on), `repack`, `mod_state`,
-  `mod_state_exclude`, `mod_state_changes`, `config_scan`.
+  `mod_state_exclude`, `mod_state_changes`, `config_scan`, `check_raw_inputs` (unset: follows `record_unsaved_runs`).
 
 ## What a session writes
 
-- **New run:** header (registry 1; caps 1 2 3 4 5 7 11, plus 8 with dumps and 12 in co-op), Boundary run start,
+- **New run:** header (registry 1; caps 1 2 3 4 5 6 7 11, plus 8 with dumps and 12 in co-op), Boundary run start,
   point-0 Checkpoint (`RunManager.ToSave(null)` at `RunStarted`; skipped if the game cannot save there yet).
 - **Every save the game makes** (`SaveManager.SaveRun` prefix, called whether or not the run saves, so replays get
   them too): point 1 at a map move (a body-chunk cut first), 2 at a fight's end, 3 when an event room ends. The save
@@ -51,12 +51,22 @@ Recorder", as the old one (design section 0). Game v0.114.0. It writes `.cairn` 
   Crystal Sphere), Choice, Boundary, Checksum (dumps as bytes), RewardClaim, ShopBuy, RestOption, PlayResolved,
   NetMessage (teammates', mods'; a mod's message the bus releases inside `RunManager.Launch`, before the session starts, is held and written after the start records with key 8: `Mods/HeldBeforeRun.cs`, 1.4.0), ModState (occasions 1-3), ModChoice (16, 1.4.0: `Mods/ModChoices.cs`; a screen pushed onto the overlay stack by a mod's code, outside `CardSelectCmd` and `PlayerChoiceSynchronizer`, is watched through its `TaskCompletionSource` fields, and a completed task's result is written with the RNG streams that moved while it was open, unless a Choice of the same player covers it), ConsoleCommand and ConsoleResult (15, 17: `ConsolePatches`, every command through `DevConsole.ProcessCommand(Player, string, string[])` before its effects, then the game's answer and a seedless `fight`'s encounter seed; a co-op `ConsoleCmdGameAction`'s ID as key 5). New: ChoiceReserved (21; a reserved choice no player made,
   written when its action resumes, or before the next checkpoint outside combat) and RewardSetBegun (22).
+- **Raw inputs** (1.5.0; format spec 5.7, design 6): an Action's and a Choice's bytes are already the game's raw forms 0
+  and 1; the local player's out-of-combat inputs the game sends as messages (reward taken, set skipped, shop purchase,
+  card removed, event option or vote, rest option, rest site left, chest opened, Crystal Sphere rewards: `Records.RawInputMessageTypes`)
+  are RawInput records (kind 18, key 40 = `[2, type, bytes]`), written when the game hands
+  the message to its network service (`RawInputs.cs`: a transpiler on the six synchronizers' methods and async state
+  machines that send one, turning that `SendMessage<T>` call into a helper that records, then sends). **Never patch
+  `SendMessage<T>` itself**: the message classes share one compiled generic body and Harmony's replacement casts every
+  call to the instantiation it was made from (`InvalidCastException`; the reward screens stopped opening). With
+  `check_raw_inputs` every raw form is read back with the game's `PacketReader` and must write the same bytes; a failing
+  type gets one Fault. `cairn-tool raw` checks the tapes (pairs with the meaning-level records per room).
 - **End:** `RunManager.OnEnded` postfix: run-end Boundary, close with claims, repack at q11 (background thread).
   `RunManager.CleanUp` (save and quit) leaves the tape in progress.
 
 ## Not ported yet (later steps of design 11.3)
 
-Raw inputs (key 40, step 4), decision timing (E12), attention and offers (E17), branched tapes from a Playback hand-off
+Decision timing (E12), attention and offers (E17), branched tapes from a Playback hand-off
 (E11), the run-end patch drift Fault, a v0.115 `ModStorage` backend. The old recorder's built-in mod declarations
 (`ModDeclarations.json`) are not ported on purpose: product code never names a mod. Capability 4 is promised at the
 header; a session that later cannot read counters leaves Checkpoint key 5 out (the header cannot be changed then).

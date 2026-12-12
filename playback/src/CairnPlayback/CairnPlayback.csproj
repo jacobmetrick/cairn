@@ -8,7 +8,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>CairnPlayback</AssemblyName>
     <RootNamespace>CairnPlayback</RootNamespace>
-    <Version>0.8.0</Version>
+    <Version>0.7.1</Version>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- build.ps1 keeps each game build's output apart (bin\vMMMM, obj\vMMMM): none of it is source. -->
