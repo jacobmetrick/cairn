@@ -108,7 +108,8 @@ header; a session that later cannot read counters leaves Checkpoint key 5 out (t
 
 - `powershell -ExecutionPolicy Bypass -File recorder\t0.ps1` (about 20 s): builds the mod against
   `sts2-envs\builds\v0.114.0` (warnings are errors), runs the unit tests (records, the tape sink with crash and
-  resume, rollback, gap and closed-tape plans, the save hash, the CBOR bridge), then `build.ps1` against every later
+  resume, rollback, gap and closed-tape plans, the save hash, the CBOR bridge, `src/Cairn.Mods` storage: names, a run
+  written through plain files with a torn append, the move of old files), then `build.ps1` against every later
   game build in `sts2-envs\builds` (v0.115.0).
 - `recorder\build.ps1 [-GamePath <game copy>] [-OutDir <dir>]` packages it (and writes `<dir>\CairnRecorder`, the
   contract of sts2-envs `tools\Build-CairnMods.ps1`), with the manifest's `min_game_version` set to the game copy's
@@ -143,3 +144,11 @@ but the Recorder records what v0.115 played, with no fault and every raw input r
 three tapes (9, 14 and 18 decisions: Neow, a map move, fights, reward claims; one closed by a defeat, two in progress)
 replay clean in a lean v0.115 env (`cn-small-v115play`), where the Recorder with its defaults records nothing: a
 replay is an unsaved run ("This run does not save ... not recorded"), its folder holds only `config.json`.
+
+**On `ModStorage`** (2026-12-12, Recorder 1.8.0 and Playback 0.14.0's storage): on v0.115 (`cn-ms-115rec`, a
+`rerecord` of those three tapes) a tape seeded in the old `mod_data\CairnRecorder\tapes` moved at start ("2 moved, 1
+already there"), the three replays were clean, and the Recorder recorded them through the game's `ModStorage` into
+`data/tapes` (one a rollback resume of the moved tape, one closed and repacked); `Cairn.Tape.Check` read all three
+clean. In a lean v0.115 env (`cn-ms-115play`) those recordings replay clean, the Recorder records nothing, and the
+tape browser lists the Recorder's tapes through `ModStorage.For`. On v0.114 (plain files, same folders) route-A replays
+69/69 clean and every Back case of the sweep is clean.
