@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <!-- Cairn Playback for .cairn tapes. Build with ..\..\build.ps1 -GamePath <a game copy> -OutDir <dir>; it compiles
        against that copy's sts2.dll and never installs into the real game. -->
   <PropertyGroup>
