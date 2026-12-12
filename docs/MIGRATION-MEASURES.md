@@ -195,9 +195,9 @@ simulator is `-SimSeek FLOOR` (the engine's save). Every replay played to the ta
   full, a shop adds 15), which is why HP and gold are only noted.
 - Without the settle, the first seek of a launch shared the machine with the game's preload and took 3.4–4.1 s (the
   first run of this measure).
-- Playback 0.12.0 (2026-12-12, `playback/docs/REPLAY-SPEED.md`) against 0.11.0, the same 8 seeks on the Recorder 1.6.0
+- Playback 0.14.0 (2026-12-12, `playback/docs/REPLAY-SPEED.md`) against 0.11.0, the same 8 seeks on the Recorder 1.6.0
   re-records of the same two runs, envs `cn-spdb-seek` and `cn-spda-seek`: all clean, 2.7–5.3 s before and 2.8–3.7 s
-  after. A cold seek has no fast-forward, and its tape is opened once either way, so 0.12.0 does not change it. Both
+  after. A cold seek has no fast-forward, and its tape is opened once either way, so 0.14.0 does not change it. Both
   ran on a machine shared with other sessions' checks: the save read 480–1490 ms (120–135 above) and `LoadRun` 1.9–3.3 s
   (0.65–0.77 s above), so the table keeps the 2026-12-11 figures.
 
@@ -324,7 +324,7 @@ written back (or a fight copy plus the game's replay to the target).
   and 862 ms (the engine's state, old only): the load replays the whole fight in the game, and the old sweep measured
   two short fights. The fight-end checkpoint does not help (it lands after the fight, design 11.4); this is the most
   frequent mid-floor load to shrink next (122 of the 306 loads).
-- **Playback 0.12.0** (2026-12-12, `playback/docs/REPLAY-SPEED.md`): the table's New column is this build's sweep on
+- **Playback 0.14.0** (2026-12-12, `playback/docs/REPLAY-SPEED.md`): the table's New column is this build's sweep on
   the Recorder 1.6.0 re-records (`tapes\rra16`), with the same cases run right before each on Playback 0.11.0 (origin/main
   7b93554), interleaved case by case in envs `cn-spdb-back` and `cn-spda-back`, both clean in every case, solo and co-op.
   Other sessions' checks shared the machine, so the absolute times run higher than the 2026-12-11 sweep's; the pair is
@@ -332,7 +332,9 @@ written back (or a fight copy plus the game's replay to the target).
   together 272.8 → 209.0 s (−23%); a load into a fight with no copy: 280.4 → 182.3 s (−35%); a load into the room
   with no fight to replay: unchanged (408 → 413 ms median). The gain is the fast-forward's: awaited tweens finished at
   once, a fight's replay about 70 frames → 9. These re-records give ER0ZY92QYFGU mod state (kind 14), so every Back on
-  it loads (playback/CLAUDE.md, "Mods"): 728 of the 1103 Backs loaded, against 306 on the earlier tapes.
+  it loaded (playback/CLAUDE.md, "Mods"): 728 of the 1103 Backs loaded, against 306 on the earlier tapes. Measured on
+  0.11.0 with this work, before the merge of Playback 0.12.0-0.13.2, whose `ModStateSpans` takes a copy where a tape's
+  mod state is not live: most of those Backs are copies again.
 - Inside a fight with no copy of the target (a choice), the new Playback writes back the latest fight copy before it and
   the game replays from there (80 ms); the old one took the fight's first copy (220 ms, up to 1.9 s), which here parted
   from the tape when written back several turns before the target (ER0ZY92QYFGU #1795).

@@ -4,7 +4,7 @@ using MegaCrit.Sts2.Core.ControllerInput;
 namespace CairnPlayback;
 
 /// <summary>The overlay's and the browser's button glyphs, CD-player style.</summary>
-internal enum Glyph { Back, Play, Pause, Step, Skip, Details, Quit, Import, Copy, Close }
+internal enum Glyph { Back, Play, Pause, Step, Skip, Details, Quit, Import, Copy, Close, Floors, Tape, Reel }
 
 /// <summary>
 /// The pieces the overlay and the tape browser are built from: plain Godot controls (no script subclasses), every one
@@ -107,7 +107,7 @@ internal static class UiKit
     public static Texture2D Texture(Glyph glyph)
     {
         if (Textures.TryGetValue(glyph, out var t)) return t;
-        t = ImageTexture.CreateFromImage(Draw(glyph, 28));
+        t = ImageTexture.CreateFromImage(Draw(glyph, glyph == Glyph.Reel ? 96 : 28));
         Textures[glyph] = t;
         return t;
     }
@@ -174,6 +174,14 @@ internal static class UiKit
         Glyph.Copy => new[] { Rect(0.2f, 0.16f, 0.62f, 0.22f), Rect(0.2f, 0.16f, 0.26f, 0.7f), Rect(0.38f, 0.34f, 0.8f, 0.4f), Rect(0.38f, 0.34f, 0.44f, 0.86f), Rect(0.74f, 0.34f, 0.8f, 0.86f), Rect(0.38f, 0.8f, 0.8f, 0.86f) },
         // ✕
         Glyph.Close => new[] { (Shape)((x, y) => MathF.Abs(x - y) < 0.07f && x > 0.22f && x < 0.78f), (x, y) => MathF.Abs(x + y - 1) < 0.07f && x > 0.22f && x < 0.78f },
+        // □□□  the floor strip (show or hide)
+        Glyph.Floors => new[] { Rect(0.1f, 0.38f, 0.3f, 0.62f), Rect(0.4f, 0.38f, 0.6f, 0.62f), Rect(0.7f, 0.38f, 0.9f, 0.62f) },
+        // a video tape: its case and two reels (the top bar's charm)
+        Glyph.Tape => new[] { Rect(0.06f, 0.22f, 0.94f, 0.29f), Rect(0.06f, 0.71f, 0.94f, 0.78f), Rect(0.06f, 0.22f, 0.13f, 0.78f), Rect(0.87f, 0.22f, 0.94f, 0.78f),
+            Ring(0.34f, 0.5f, 0.06f, 0.13f), Ring(0.66f, 0.5f, 0.06f, 0.13f), Rect(0.34f, 0.6f, 0.66f, 0.64f) },
+        // a reel with a gap, turned while loading
+        Glyph.Reel => new[] { (Shape)((x, y) => Ring(0.5f, 0.5f, 0.36f, 0.46f)(x, y) && !(x > 0.5f && y < 0.5f)), Ring(0.5f, 0.5f, 0.07f, 0.13f),
+            Ring(0.3f, 0.5f, 0.05f, 0.1f), Ring(0.6f, 0.33f, 0.05f, 0.1f), Ring(0.6f, 0.67f, 0.05f, 0.1f) },
         _ => Array.Empty<Shape>(),
     };
 }

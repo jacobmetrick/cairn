@@ -277,12 +277,13 @@ internal sealed partial class ReplayController
     }
 
     private void OnRunStarted(RunState _) => Observe(BoundaryType.RunStart);
-    private void OnRoomExited() => Observe(BoundaryType.RoomExit);
+    private void OnRoomExited() { _enteredBeforeFirstTurn = null; Observe(BoundaryType.RoomExit); }
     private void OnActEntered() => Observe(BoundaryType.ActEnter);
     private void OnCombatSetUp(CombatState _)
     {
         _resumeReload?.OnCombatSetUp(Log.Line);
         _combatBegan = null;
+        _firstTurnStarted = false;
         _combatSetUp = CaptureNow(nameof(BoundaryType.CombatStart));
         Observe(BoundaryType.CombatStart, _combatSetUp);
     }
@@ -300,7 +301,32 @@ internal sealed partial class ReplayController
     // (ER0ZY92QYFGU floor 38). So when the combat began before RoomEntered, the room entry also gets the state at
     // CombatBegan.
     private StateSnapshot? _combatBegan;
-    private void OnCombatBegan(CombatState _) => _combatBegan = CaptureNow("combat began");
+    private void OnCombatBegan(CombatState _)
+    {
+        _combatBegan = CaptureNow("combat began");
+        if (_combatBegan != null)
+            _enteredBeforeFirstTurn?.Alternatives.Add((_combatBegan, "the state when the combat began (the recording's first turn ran before the room-entered event)"));
+    }
+
+    // The other way round: the replay raised RoomEntered before the combat's first turn started, while the recording was
+    // made with the game's waits instant (fast mode Instant or non-interactive mode: Cmd.Wait returns at once under
+    // either), so its turn loop ran on into the first turn before the event. ER0ZY92QYFGU floor 38: the turn loop waits
+    // after CombatBegan (the combat-start banner, Cmd.CustomScaledWait) only at the player's speed; then the first turn's
+    // BeforeHandDraw puts Funerary Mask's three Souls into the draw pile at random places (three Shuffle draws), in the
+    // recording before its room entry, in a replay at the player's speed after it. The game does the same things in the
+    // same order either way; only where RoomEntered falls among them moves. Such a room entry also gets the state when the
+    // combat began and at its first turn start, and its check waits for that turn start.
+    private StateSnapshot? _enteredBeforeFirstTurn;
+    private bool _firstTurnStarted = true;
+    private void OnTurnStarted(CombatState _)
+    {
+        var snapshot = CaptureNow(nameof(BoundaryType.TurnStart));
+        if (snapshot != null)
+            _enteredBeforeFirstTurn?.Alternatives.Add((snapshot, "the state at the combat's first turn start (the recording's first turn ran before the room-entered event)"));
+        _enteredBeforeFirstTurn = null;
+        _firstTurnStarted = true;
+        Observe(BoundaryType.TurnStart, snapshot);
+    }
     private void OnRoomEntered()
     {
         var snapshot = CaptureNow(nameof(BoundaryType.RoomEnter));
@@ -313,6 +339,8 @@ internal sealed partial class ReplayController
         if (snapshot != null && Script.StartRecord != null && !_loadedRoomEntered && _combatSetUp != null && combatRoom)
             snapshot.Alternatives.Add((_combatSetUp, "the state at combat set-up (a loaded combat room rolls its first intents before the room-entered event)"));
         _loadedRoomEntered = true;
+        _enteredBeforeFirstTurn = snapshot != null && !_firstTurnStarted && combatRoom
+            ? snapshot : null;
         _combatBegan = null;
         ModState?.OnRoomEntered();
         Observe(BoundaryType.RoomEnter, snapshot);
@@ -364,7 +392,6 @@ internal sealed partial class ReplayController
         _combatWon = null;
     }
 
-    private void OnTurnStarted(CombatState _) => Observe(BoundaryType.TurnStart);
 
     private readonly Dictionary<BoundaryType, List<StateSnapshot?>> _snapshots = new();
 
@@ -633,6 +660,11 @@ internal sealed partial class ReplayController
         bool abandonedEnd = type == BoundaryType.RunEnd && RecordedResult == 2;
         Func<ulong, string>? label = Script.IsCoop ? PlayerLabel : null;
         var diffs = StateCheck.Compare(boundary, snapshot, label, abandonedEnd);
+        if (diffs.Count > 0 && type == BoundaryType.RoomEnter && ReferenceEquals(snapshot, _enteredBeforeFirstTurn))
+        {
+            SetWaiting($"Waiting for the combat's first turn after {Describe(boundary)}");
+            await WaitUntilAsync(() => !ReferenceEquals(snapshot, _enteredBeforeFirstTurn), TimeoutFor(BoundaryType.TurnStart));
+        }
         if (diffs.Count > 0)
             foreach (var (other, note) in snapshot.Alternatives)
                 if (StateCheck.Compare(boundary, other, label, abandonedEnd).Count == 0)

@@ -7,9 +7,15 @@ using MegaCrit.Sts2.Core.Settings;
 namespace CairnPlayback;
 
 /// <summary>True while Playback drives a run it loaded (a seek, and later its replay).</summary>
-internal static class PlaybackStatus
+public static class PlaybackStatus
 {
-    public static bool Driving { get; set; }
+    internal static bool Driving { get; set; }
+
+    /// <summary>
+    /// The Recorder's contract (its <c>PlaybackLink</c>, by reflection): true while Playback loads or replays a run, set
+    /// before the run's <c>RunStarted</c>. The Recorder records nothing then. Keep the name and type.
+    /// </summary>
+    public static bool DrivesRun => Driving;
 }
 
 /// <summary>

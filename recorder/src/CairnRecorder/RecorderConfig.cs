@@ -60,6 +60,14 @@ internal sealed class RecorderConfig
     /// </summary>
     [JsonPropertyName("record_unsaved_runs")] public bool RecordUnsavedRuns { get; set; }
 
+    /// <summary>
+    /// Test option, off by default (1.7.0): also record runs the new Cairn Playback drives (<see cref="PlaybackLink"/>),
+    /// for a replay that is meant as a recording, such as replaying v0.114 tapes on v0.115 to get v0.115 tapes. Off, a
+    /// run Playback drives is never recorded, whatever <c>record_unsaved_runs</c> says. The old Playback's replays (design
+    /// 12.2 re-records) are not seen as driven, so they follow <c>record_unsaved_runs</c> as before.
+    /// </summary>
+    [JsonPropertyName("record_replays"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool RecordReplays { get; set; }
+
     /// <summary>Repack a closed tape at quality 11 (spec 3.4). On by default.</summary>
     [JsonPropertyName("repack")] public bool Repack { get; set; } = true;
 

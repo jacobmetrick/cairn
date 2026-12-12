@@ -72,8 +72,18 @@ internal static class UiCheck
         var s = ReplaySession.Current;
         string session = s == null ? "no replay" : $"replay floor {s.Floor}, decision {s.Controller?.CurrentDecision}/{s.Controller?.Script.DecisionCount}, "
             + (s.Controller?.AtEnd == true ? "at the end" : s.Controller?.Stuck != null ? "stuck" : s.Controller?.PausedAt != null ? "waiting" : "running")
-            + $", {(s.Playing ? "playing" : "paused")}, divergences {s.Controller?.Divergences.Count ?? 0}";
+            + $", {(s.Playing ? "playing" : "paused")}, divergences {s.Controller?.Divergences.Count ?? 0}, screen {Screen()}"
+            + (LoadingScreen.Shown ? ", loading screen" : "");
         return $"{TapeBrowser.Describe()} | {ReplayOverlay.Describe()} | {session}";
+    }
+
+    /// <summary>What the player sees: the map, the overlay screen on top (rewards, a card pick), a fight, else the room.</summary>
+    private static string Screen()
+    {
+        if (MegaCrit.Sts2.Core.Nodes.Screens.Map.NMapScreen.Instance is { IsOpen: true }) return "map";
+        if (MegaCrit.Sts2.Core.Nodes.Screens.Overlays.NOverlayStack.Instance?.Peek() is { } top) return top.GetType().Name;
+        if (MegaCrit.Sts2.Core.Combat.CombatManager.Instance.IsInProgress) return "combat";
+        return MegaCrit.Sts2.Core.Runs.RunManager.Instance.DebugOnlyGetState()?.CurrentRoom?.GetType().Name ?? "none";
     }
 
     /// <summary>One action; returns why it failed, or null.</summary>
@@ -90,7 +100,12 @@ internal static class UiCheck
                 return TapeBrowser.IsOpen ? null : "the browser did not open";
             case "pick":
             {
-                int i = TapeBrowser.Rows.ToList().FindIndex(r => r.FileName.Contains(arg, StringComparison.OrdinalIgnoreCase));
+                // pick:TEXT, or pick:TEXT@SOURCE for the row from one source (an env's Recorder records the check's own
+                // replays under the tape's name: pick:0QMW@imported).
+                string source = arg.Contains('@') ? arg[(arg.IndexOf('@') + 1)..] : "";
+                string name = arg.Contains('@') ? arg[..arg.IndexOf('@')] : arg;
+                int i = TapeBrowser.Rows.ToList().FindIndex(r => r.FileName.Contains(name, StringComparison.OrdinalIgnoreCase)
+                    && r.Source.Contains(source, StringComparison.OrdinalIgnoreCase));
                 if (i < 0) return $"no tape matching '{arg}'";
                 var list = Find<ItemList>("CairnTapeList")!;
                 list.Select(i);
@@ -100,9 +115,13 @@ internal static class UiCheck
             }
             case "start":
             {
-                if (TapeBrowser.Strip?.Buttons.FirstOrDefault(b => b.Name == $"CairnFloor{arg}") is not { } g) return $"no floor {arg} in the browser's strip";
+                // start:FLOOR or start:FLOOR:POINT (Room, Fight, Rewards): a floor with points opens the chooser.
+                var (sf, sp) = FloorAndPoint(arg);
+                if (TapeBrowser.Strip?.Buttons.FirstOrDefault(b => b.Name == $"CairnFloor{sf}") is not { } g) return $"no floor {sf} in the browser's strip";
                 Press(g);
-                return TapeBrowser.StartFloor?.ToString(CultureInfo.InvariantCulture) == arg ? null : $"start floor is {TapeBrowser.StartFloor}";
+                await Frames(2);
+                if (TapeBrowser.Strip.Choosing != null && await PickPoint(sp) is { } bad) return bad;
+                return TapeBrowser.StartFloor?.ToString(CultureInfo.InvariantCulture) == sf ? null : $"start floor is {TapeBrowser.StartFloor}";
             }
             case "replay":
                 Press(Find<Button>("Replay", byText: true));
@@ -131,8 +150,11 @@ internal static class UiCheck
             }
             case "floor":
             {
-                if (ReplayOverlay.Strip?.Buttons.FirstOrDefault(b => b.Name == $"CairnFloor{arg}") is not { } g) return $"no floor {arg} in the overlay's strip";
+                var (ff, fp) = FloorAndPoint(arg);
+                if (ReplayOverlay.Strip?.Buttons.FirstOrDefault(b => b.Name == $"CairnFloor{ff}") is not { } g) return $"no floor {ff} in the overlay's strip";
                 Press(g);
+                await Frames(2);
+                if (ReplayOverlay.Strip.Choosing != null && await PickPoint(fp) is { } bad) return bad;
                 await Frames(3);
                 return await SettledAsync();
             }
@@ -163,6 +185,31 @@ internal static class UiCheck
             case "wait":
                 await WaitAsync(() => false, double.Parse(arg, CultureInfo.InvariantCulture));
                 return null;
+            case "key": // a key press through the game's input, as a keyboard's (F2 hides and shows the panel)
+            {
+                if (!Enum.TryParse<Key>(arg, out var key)) return $"no key '{arg}'";
+                Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true });
+                await Frames(1);
+                Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = false });
+                await Frames(2);
+                return null;
+            }
+            case "charm": // the tape charm in the game's top bar
+                if (Find<Button>("CairnCharm") is not { } charm) return "no charm in the top bar";
+                Press(charm);
+                return null;
+            case "select": // a floor of the browser's strip pressed, the chooser left open (start:FLOOR picks a point too)
+            {
+                if (TapeBrowser.Strip?.Buttons.FirstOrDefault(b => b.Name == $"CairnFloor{arg}") is not { } sel) return $"no floor {arg} in the browser's strip";
+                Press(sel);
+                await Frames(2);
+                return null;
+            }
+            case "point": // a button of the open chooser under a strip: Room, Fight, Rewards
+                return await PickPoint(arg);
+            case "floors":
+                Press(Find<Button>("CairnFloors"));
+                return null;
             case "try":   // a move of the player's own, which the input guard must refuse
             case "tryok": // one it must let through (stuck, at the end)
             {
@@ -176,6 +223,21 @@ internal static class UiCheck
             default:
                 return $"unknown action '{verb}'";
         }
+    }
+
+    private static (string Floor, string Point) FloorAndPoint(string arg)
+    {
+        int colon = arg.IndexOf(':');
+        return colon < 0 ? (arg, "Room") : (arg[..colon], arg[(colon + 1)..]);
+    }
+
+    /// <summary>The chooser under a strip is open: presses its button for <paramref name="point"/>.</summary>
+    private static async Task<string?> PickPoint(string point)
+    {
+        if (Find<Button>("CairnPoint" + point) is not { } b) return $"the chooser has no {point}";
+        Press(b);
+        await Frames(2);
+        return null;
     }
 
     private static async Task<string?> PressAndSettle(string name)

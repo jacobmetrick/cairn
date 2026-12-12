@@ -26,7 +26,10 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
   (sts2-envs `sts2env.ps1`, `Set-RecorderConfig`). Revisit for Linux, where the folder's case differs.
 - **Config** (`config.json`): `enabled`, `record_checksums`, `dump_combat_states` (cap 8), `record_unsaved_runs`
   (off by default; replays are unsaved runs, so a dual-run env turns it on), `repack`, `mod_state`,
-  `mod_state_exclude`, `mod_state_changes`, `config_scan`, `check_raw_inputs` (unset: follows `record_unsaved_runs`).
+  `mod_state_exclude`, `mod_state_changes`, `config_scan`, `check_raw_inputs` (unset: follows `record_unsaved_runs`),
+  `record_replays` (1.7.0, a test option, off: a run the new Cairn Playback drives, `PlaybackLink` reading its
+  `PlaybackStatus.DrivesRun` by reflection, is never recorded, whatever `record_unsaved_runs` says; sts2-envs turns it on
+  for a `rerecord` launch only. The old Playback has no `DrivesRun`, so route-A re-records follow `record_unsaved_runs`).
 
 ## What a session writes
 

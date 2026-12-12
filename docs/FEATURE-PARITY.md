@@ -9,10 +9,10 @@ Written by hand; rewrite the affected rows when a build step of design 11.3 land
 
 | Status | Recorder | Playback | Format and tools | Testing | All |
 |---|---:|---:|---:|---:|---:|
-| Yes | 18 | 21 | 6 | 3 | **48** |
+| Yes | 19 | 21 | 6 | 3 | **49** |
 | Partial | 2 | 8 | 4 | 4 | **18** |
 | No | 6 | 7 | 1 | 0 | **14** |
-| Replaced | 6 | 6 | 3 | 0 | **15** |
+| Replaced | 5 | 6 | 3 | 0 | **14** |
 | Not planned | 3 | 3 | 1 | 0 | **7** |
 
 - **Yes**: the new world has it.
@@ -58,11 +58,11 @@ are design 11.3.
 | Journal, then finalize to `.spgn` at the run's end; `_inprogress.spgn` snapshots; `failed/` folder; stale-journal sweep; same-key finalize | Replaced | One `.cairn` that is valid at every moment, plus its `.tail` sidecar. Repacked at q11 at the end (`TapeSink.cs`; `Cairn.Tape`) |
 | Every record flushed to disk; a torn tail is dropped on read | Yes | `FileTapeStorage` fsyncs each append; tail recovery is in `Cairn.Tape` |
 | Settings in `config.json`: `enabled`, `record_checksums`, `dump_combat_states`, `record_unsaved_runs`, `mod_state`, `mod_state_exclude`, `mod_state_changes`, `config_scan` | Yes | `RecorderConfig.cs`. New setting: `repack` |
-| Settings `record_replays` (`_rerecord_` journals), `stale_journal_days`, `write_in_progress_tapes`, `config_version` migration | Replaced | `record_unsaved_runs` records replays. No journals or snapshots are left to configure |
+| Settings `record_replays` (`_rerecord_` journals), `stale_journal_days`, `write_in_progress_tapes`, `config_version` migration | Replaced | `record_unsaved_runs` records the old Playback's replays; `record_replays` (1.7.0) the new Playback's. No journals or snapshots are left to configure |
 | Settings `record_attention`, `record_offers`, `min_hover_ms`, `mod_choice_call_site` | No | Go with the E12 and E17 rows above; `mod_choice_call_site` (a debug option for kind 16 key 4) is not ported |
 | Storage `%APPDATA%\SlayTheSpire2\cairn-recorder\`; first launch migrates the old `spgn-recorder` folder | Replaced | Account-scoped `mod_data/CairnRecorder/` (rule R5). Old files are not migrated (new format) |
 | v0.115 `ModStorage` backend | No | Not needed to record on v0.115 (checked 2026-12-12, Recorder 1.5.0 built for v0.115.0: tapes recorded and replayed clean there). The Recorder's plain files are in its own account folder on both builds; `ModStorage.For` would put them in `mod_data/cairnrecorder/data/` instead (lower case, a `data` subfolder), which means moving players' tapes and the envs' paths. `recorder/CLAUDE.md` "Storage" |
-| Nothing recorded while Cairn Playback replays (`PlaybackStatus.IsReplaying` by reflection) | Replaced | Replays are unsaved runs, which are skipped unless `record_unsaved_runs` is on |
+| Nothing recorded while Cairn Playback replays (`PlaybackStatus.IsReplaying` by reflection) | Yes | Recorder 1.7.0 (`PlaybackLink.cs`): the new Playback's `PlaybackStatus.DrivesRun` by reflection; a run it drives is never recorded unless the test option `record_replays` is on (sts2-envs `rerecord`). The old Playback's replays (route-A re-records) follow `record_unsaved_runs`. The old hand-off at Take over waits for Take over |
 | Branched tape when a replay is taken over (E11, `TapeBranch`) | No | Waits for take over in Playback (step 5) |
 | Spire Codex journal branch fault | Not planned | Codex and SPGN interop are out of scope (design 0) |
 | Game builds v0.111, v0.113, v0.114 (`GameVersions.props`); unaudited-build flag | Partial | v0.114 and v0.115 (`build.ps1 -GamePath`; v0.115 tapes recorded and replayed clean, 2026-12-12), with no unaudited flag (uncertain whether one is planned). Old builds are "Later" (design 13) |
@@ -79,7 +79,7 @@ are design 11.3.
 | Tape browser: "Replay tape…" on the main menu, list of tapes from every known folder, in-progress labels, Open folder | Yes | Playback 0.9.0 (`Ui/TapeBrowser.cs`, `Core/TapeShelf.cs`): "Replay tape…" on the main menu; tapes from tape sources behind `ITapeSource` (imported tapes in Playback's own `mod_data/CairnPlayback/tapes`, a generic `mod_data/*/tapes` scan, Playback's copies), each row from the header and stored index (seed, characters, ascension, co-op, result or in progress, last floor); a floor strip to pick where to start. Open folder replaced (rule R2): the folder's path is shown with Copy path, and Import copies a tape picked in an in-game file dialog (or a row from another source) into Playback's storage. Controller and keyboard only |
 | A tape is copied before it is read; originals are never written | Yes | `CheckRun.cs`, `WorkDir.cs` (`cairn-playback/tapes/`) |
 | "Watch as" any co-op seat (`CoopView`) | Replaced | Each seat's own tape is that seat's view. `CoopView` is not ported |
-| "Fast-forward to floor" box | Replaced | Checkpoint seek (`Seek.cs`, `--cairn-check-seek`), from the overlay's floor strip (`Ui/FloorStrip.cs`: the run's rooms with the game's run-history icons, current floor marked; select one to load its room checkpoint, forwards or back) and from the browser's strip (where to start) |
+| "Fast-forward to floor" box | Replaced | Checkpoint seek (`Seek.cs`, `--cairn-check-seek`), from the overlay's floor strip (`Ui/FloorStrip.cs`: the run's rooms with the game's run-history icons, current floor marked; select one to load its room (since 0.12.0 also a fight's start inside an event or a fight's rewards, from a chooser under the strip), checkpoint, forwards or back) and from the browser's strip (where to start) |
 | Damage and cut-short warnings (`RecordingDamage`) | Partial | `Cairn.Tape` reports problems and recovers torn tails, and `cairn-tool verify` shows them. There is no in-game warning or refusal UI (uncertain how a damaged tape shows in a check) |
 | Replay driving: combat and map actions through `PacketReader` and `RequestEnqueue` | Yes | `Replay/TapeDecoding.cs` |
 | Choices, events, rest sites, rewards, treasure, shop, Crystal Sphere, several card rewards on one screen, a mod's own card screen | Yes | `Replay/ReplayChoices.cs`, `UiDriver.cs`, `Core/CardRewardPlan.cs`, `ScreenAnswer.cs` |
@@ -186,7 +186,7 @@ is started yet.
 
 | Wanted | Notes |
 |---|---|
-| Playback UI redo and a seek UI | Done in Playback 0.9.0: tape browser, overlay, floor strip; awaits the user's windowed look |
+| Playback UI redo and a seek UI | Done in Playback 0.9.0: tape browser, overlay, floor strip. The user's first windowed look (2026-12-12) led to 0.12.0: a loading screen, F2 and a top-bar charm to hide the overlay, seeks to a fight's start or rewards, the strip and speed toggles. The Back test list is `playback/docs/BACK-MANUAL-TESTS.md` |
 | Room-level rewind | Done: Back (Playback 0.8.0, design 11.4) crosses rooms by checkpoint loads; MIGRATION-MEASURES has its times. The overlay's Back button since 0.9.0 |
 | Seek on Linux | The new seek loads a checkpoint, so it should carry over; not checked. macOS stays parked |
 | A replay never creates a new recording | Confirmed 2026-12-12 (v0.115.0, lean env `cn-small-v115play`): the new Playback's replay is an unsaved run, so the Recorder with its defaults logs "This run does not save ... not recorded" and its folder keeps only `config.json`. Only `record_unsaved_runs` (test envs) records replays. Other mods (journals, outbox tapes) still write their own during a replay |
@@ -194,6 +194,7 @@ is started yet.
 | A save setting after Take over | Once Playback has Take over; how a saving taken-over run fits its branched tape (Session records, branched tapes) |
 | Shared replay mode | Players watch together, each a real co-op client on a seat; only the host has controls. Builds on co-op Playback |
 | Take over (Playback) | Hand the replayed run to the player at any point, with its branched tape. Not in the first overlay (2026-12-12); wanted later |
+| Show the paths a reload undid (Playback) | A save and quit or a rollback marks what the reload undid as superseded, and a replay skips it (format spec 5.6), so a replay follows the path that went on. Wanted later: a toggle in Details to watch the undone paths too, rejoining the trunk at the reload. Parked 2026-12-12 |
 | Attention display toggle | Show what the recording player looked at and was offered (old E17). Needs the Recorder to write it first; wanted later |
 | Choose the seat to watch | Watch a co-op tape as any seat, not only the recorded one. Not in the first overlay; wanted later |
 | Import RunReplays logs and Retry the Spire snapshots | Converting them to `.cairn` would be a `cairn-tool` job |

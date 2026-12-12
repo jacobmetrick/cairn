@@ -1,0 +1,94 @@
+# Playback UI: manual test list
+
+What to try in a window, for the UI that Playback 0.9.0 to 0.12.0 added: the tape browser, the overlay, the floor
+strip, the input guard, the loading screen, the overlay's toggles and seeking to a point inside a room. Back has its
+own list (`BACK-MANUAL-TESTS.md`). The headless `--cairn-ui` scripts already check that each button works and the replay
+stays clean. This list is for what only a person can judge: looks, feel, the mouse, a real controller and the keyboard.
+
+Set-up: a `-World cairn` env with Playback from main, started with `sts2env.ps1 solo ENV`. For each case, note **pass**
+or **fail** (what you saw; a screenshot helps).
+
+## A. Tape browser (main menu)
+
+| # | Do | Expect |
+|---|---|---|
+| A1 | Look at the main menu | "Replay tape…" is bottom left, in the menu's style |
+| A2 | Open it | A list of tapes: date, seed, character, result, last floor, size and source. Same-named tapes show different sources (`imported`, `CairnRecorder`) |
+| A3 | Select a tape | Its line and a floor strip of the run's rooms; the first room is marked |
+| A4 | Pick a fight's floor on the strip | A chooser under the strip: Fight, Rewards (Rewards only if the tape took something there) |
+| A5 | Pick a "?" room that became a fight or a shop | Its icon is the game's "?" variant, as in run history |
+| A6 | Import tape… | The game's own file dialog, not Windows'. The tape appears as `imported` |
+| A7 | Copy path | The path is on the clipboard (paste it somewhere) |
+| A8 | Close | The browser closes and the menu works as before |
+
+## B. Loading screen
+
+| # | Do | Expect |
+|---|---|---|
+| B1 | Replay from the browser | A dark screen with a turning reel, "Loading floor N…" and the tape's name; no sped-up menu, no flicker of the map's X; it lifts at the first decision |
+| B2 | Seek to another floor from the overlay | The same screen, lifting when the replay waits |
+| B3 | Seek to a fight's rewards | The same, lifting on the reward screen |
+| B4 | Back into an earlier room | The screen's still with a small reel, bottom right, about a second |
+| B5 | Quit | "Leaving the replay…" on the loading screen, then the main menu |
+
+## C. Overlay
+
+| # | Do | Expect |
+|---|---|---|
+| C1 | Look at the panel | Top right, under the game's top bar (not over the map, deck or settings buttons) |
+| C2 | Hover each button | A tooltip with its name and what it does |
+| C3 | Step a few decisions | Each decision played at the game's own speed, with its animations |
+| C4 | Play | The speed slider appears; decisions at that speed; Pause stops at the next decision |
+| C5 | Drag the slider while playing | Speed changes at once (0.25 to 16 a second) |
+| C6 | Details (≡) | Seed, floor, decision k/N, record, status; the slider stays shown |
+| C7 | Floors (□□□) | The strip hides; again, it shows |
+| C8 | Scroll the strip with the wheel | It scrolls sideways; the current floor's bar is gold |
+| C9 | Click a floor on the strip | Seeks there (with the chooser first for a fight or an event with a fight) |
+| C10 | A divergence (if one happens) | One line in amber under the buttons; none otherwise |
+
+## D. Hiding the overlay, keys and focus
+
+| # | Do | Expect |
+|---|---|---|
+| D1 | Look at the top bar | A tape charm left of the map button, in the bar's style |
+| D2 | Click the charm | The panel hides; again, it shows |
+| D3 | Press F2 | With the mouse as input: the panel hides and shows. With keys or a pad: the first F2 focuses the panel (gold frame on Play), the second hides it |
+| D4 | Press W, then the map key, with the panel shown | The game's potion bar and map take the keys; the panel doesn't take the focus back |
+| D5 | Arrow keys after F2 | Move along the buttons; down goes to the strip, right and left move along it; Enter presses |
+| D6 | Use the keyboard, then the mouse | The gold frame goes away and tooltips show again on hover |
+| D7 | A controller | The game's top-bar navigation reaches the charm; once the panel has the focus, the stick moves through it and the strip |
+
+## E. Seeking to a point in a room
+
+Events with fights need a careful look: a seek into the event's fight and a Back out of it each cross the event's own
+screens. Use ER0ZY92QYFGU floor 38 and 9LJM56441HVB floor 45 (both Battleworn Dummy). On these two re-recorded tapes
+a Step into the fight from the overlay currently diverges (a separate session is finding why); judge the screens, not
+the divergence line.
+
+| # | Do | Expect |
+|---|---|---|
+| E1 | Floor of a fight → Rewards | Lands on the reward screen, paused, in about a second |
+| E2 | Then Back | Into the fight's last card |
+| E3 | Event with a fight (Battleworn Dummy) → Fight | In the fight at its first decision |
+| E4 | Then Back | The event's option that started the fight |
+| E5 | Same floor → Event | The event's first option |
+| E6 | From E5, Step into the fight, then Back twice | Back over the fight's first card, then into the event's option, each looking as when you got there forward |
+| E7 | From E3, Play at speed 1 to the fight's end | The fight plays out, then the event goes on as recorded |
+| E8 | The same on 9LJM56441HVB floor 45 | As E3 to E6 |
+
+## F. Input guard
+
+| # | Do | Expect |
+|---|---|---|
+| F1 | Paused in a fight, click a card | Nothing happens; a line says you can't play a card during a replay |
+| F2 | Click End Turn, a potion, a map room, a reward | Each refused the same way |
+| F3 | Step after a refusal | The replay goes on clean |
+| F4 | At a stuck step (if one comes) | You can play; Skip goes past it |
+| F5 | At the tape's end | You can play |
+
+## G. Profile
+
+| # | Do | Expect |
+|---|---|---|
+| G1 | Replay, then quit and look at the compendium or achievements | Nothing new marked seen or unlocked by the replay |
+| G2 | Start a normal run after a replay | Everything as before the replay |
