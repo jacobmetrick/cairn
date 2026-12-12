@@ -9,9 +9,9 @@ Written by hand; rewrite the affected rows when a build step of design 11.3 land
 
 | Status | Recorder | Playback | Format and tools | Testing | All |
 |---|---:|---:|---:|---:|---:|
-| Yes | 18 | 20 | 6 | 3 | **47** |
+| Yes | 18 | 21 | 6 | 3 | **48** |
 | Partial | 2 | 8 | 4 | 4 | **18** |
-| No | 6 | 8 | 1 | 0 | **15** |
+| No | 6 | 7 | 1 | 0 | **14** |
 | Replaced | 6 | 6 | 3 | 0 | **15** |
 | Not planned | 3 | 3 | 1 | 0 | **7** |
 
@@ -23,8 +23,8 @@ Written by hand; rewrite the affected rows when a build step of design 11.3 land
 
 In one line: the recording side and the unattended replay check are at parity or better, and since Playback 0.9.0 a
 person can replay from the game: the tape browser, the overlay (Step, Play/Pause, speed, Skip, Back) and a floor strip
-to seek. Still missing: take over, the guard against the player's own moves during a replay, the Playback's mod build
-check, the analytics records (decision timing, attention, offers) and the old game builds.
+to seek, with the player's own moves refused while it replays (0.11.0). Still missing: take over, the Playback's mod
+build check, the analytics records (decision timing, attention, offers) and the old game builds.
 
 Paths: old `recorder/src/CairnRecorder/...` and `playback/src/CairnPlayback/...`; new `recorder/src/CairnRecorder/...`
 and `playback/src/CairnPlayback/...`. Gaps are the ranked list in [`NEW-WORLD-GAPS.md`](NEW-WORLD-GAPS.md); build steps
@@ -87,7 +87,7 @@ are design 11.3.
 | Tutorial popups suppressed | Yes | `CoverUps.cs` (`TutorialPopups`) |
 | Profile and save protection: no run save, progress, achievements, seen marks or `latest.mcr` | Partial | `SavedRun.cs` never writes the run save, `PrefsGuard` restores settings, FTUE marks are covered. A replay from the browser (0.9.0, `Ui/ReplayProgress.cs`, ported): progress kept and put back, the progress file not written, no achievements or seen marks. Not ported: `ReplayCombatFile` (`latest.mcr` is written while a replay plays at the player's speed; off while it fast-forwards) |
 | Run timer shows the recorded play time (`HandOffRunTime`) | Partial | The checkpoint save carries run time into `SavedRun`. No hand-off timer (uncertain) |
-| Player's own moves refused during a replay (`ReplayInputGuard`) | No | Not ported in 0.9.0: during a replay from the browser the mouse can still act in the game's screens (a controller's focus stays in the overlay, `FocusKeeper`). Next |
+| Player's own moves refused during a replay (`ReplayInputGuard`) | Yes | Ported in 0.11.0 (`Ui/ReplayInputGuard.cs`), the same entry points; refused moves say why in the overlay; allowed while stuck and at the tape's end. The old hand-off to the player at their first move after Take over waits for Take over |
 | Public API for other mods: `PlaybackStatus.IsReplaying`, `HandedOff` event | No | `PlaybackStatus.Driving` is internal |
 | Overlay: status, current record, step k/N, first divergence, notices | Yes | Playback 0.9.0 (`Ui/ReplayOverlay.cs`): status, record and decision k/N under Details (hidden by default); a line for a load, a Back or a stuck step; the first divergence and the count only when there is one |
 | Step, Play/Pause, Skip, Quit buttons; speed slider 0.25–16 decisions/s | Yes | Playback 0.9.0: CD-player glyph buttons (Back, Play/Pause, Step, Skip only when stuck, Details, Quit) with tooltips and accessible names; the speed slider under Details. The replay waits at each decision (`ReplaySession`, `Replay/ReplayControllerUi.cs`); a stuck step waits for Skip instead of ending. Headless: `--cairn-ui=SCRIPT` |

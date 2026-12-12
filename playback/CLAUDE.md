@@ -9,8 +9,8 @@ the counter records where a Blitz purchase moves before its effects or a resume'
 tape browser, the overlay and the floor strip, so a person replays from the game's main menu (0.9.0, design 11.3
 step 5, "The UI" below).** Raw inputs are fed from as an option, `--cairn-feed=raw`
 (0.10.0, below; whether to keep the raw layer is the user's call, design 6). A fight-end checkpoint's own key 6 is
-used from Recorder 1.6.0 on (0.10.1). Next: the mod
-build check, the guard against the player's own moves during a replay (old `ReplayInputGuard`), take over.
+used from Recorder 1.6.0 on (0.10.1). The player's own moves are refused during a replay from the overlay (0.11.0,
+`Ui/ReplayInputGuard`). Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -224,6 +224,12 @@ font.
   latest room checkpoint's `map_point_history` plus the tape's own boundaries for the floor that save lacks,
   `Core/RoomStrip`; current floor marked; select one to seek); Details (hidden by default): seed, floor, decision k/N,
   record, status, the speed slider (0.25–16 a second).
+- `ReplayInputGuard` (ported, 0.11.0, without Take over): while the replay runs or waits at a decision, the
+  player's own moves are refused where the game starts them (a card play, a potion, End Turn, the map, rewards, a card
+  reward's pick, events, rest sites, the shop, the chest; last, any action of the local player queued outside a step
+  and not by the game itself), and the overlay says why. The replay's own moves through the same entry points pass
+  inside a step, 1.5 s after it, and during a Back or a load. Moves go through while it is stuck (do the step by hand,
+  then Skip) and at the tape's end. No session, no guard: the unattended check is unchanged.
 - `ReplayProgress` (ported): while a session lasts the player's progress is kept and put back, the progress file is
   not written, and there are no achievements or seen marks. The unattended check has no session and is unchanged.
 
@@ -232,7 +238,8 @@ check's own tapes are then ignored) drives the browser and the overlay through t
 input actions pushed into the viewport (`nav:ui_left`, `press` = `ui_select`), and writes each action's panel state to
 `checks\ui-TIME.txt`, ending `UI check: clean` or `N failure(s)`. Actions: `import:PATH`, `open`, `pick:TEXT`,
 `start:FLOOR`, `replay`, `step`, `play:SECONDS` (Play, then Pause), `back`, `skip`, `stuck`, `details`, `speed:X`, `floor:FLOOR`,
-`quit`, `nav:ACTION`, `press`, `focus:NAME`, `expect:TEXT` (`+` for a space), `wait:SECONDS` (`Ui/UiCheck.cs`). Run
+`quit`, `try:MOVE` and `tryok:MOVE` (a move of the player's own, `card` or `endturn`, that the guard must refuse or let
+through), `nav:ACTION`, `press`, `focus:NAME`, `expect:TEXT` (`+` for a space), `wait:SECONDS` (`Ui/UiCheck.cs`). Run
 2026-12-12 in `cn-ui-1` on 0QMW9DE588F4 and the daily 25_11_2026_1P: browser focus list → strip → Replay, Step, Play,
 Back in a fight (by load) and into the previous room, seeks by the strip both ways, the stuck line and Skip, the tape's
 end and Back from it, Quit; clean. In an env with the Recorder's `record_unsaved_runs` on, the Recorder records these

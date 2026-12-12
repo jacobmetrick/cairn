@@ -163,6 +163,16 @@ internal static class UiCheck
             case "wait":
                 await WaitAsync(() => false, double.Parse(arg, CultureInfo.InvariantCulture));
                 return null;
+            case "try":   // a move of the player's own, which the input guard must refuse
+            case "tryok": // one it must let through (stuck, at the end)
+            {
+                if (ReplaySession.Current is not { } rs) return "no replay";
+                int before = rs.RefusedCount;
+                if (TryMove(arg) is { } why) return why;
+                await Frames(2);
+                bool refused = rs.RefusedCount > before;
+                return verb == "try" ? (refused ? null : $"'{arg}' was not refused") : (refused ? $"'{arg}' was refused" : null);
+            }
             default:
                 return $"unknown action '{verb}'";
         }
@@ -201,6 +211,34 @@ internal static class UiCheck
         await Frames(1);
         vp.PushInput(new InputEventAction { Action = action, Pressed = false });
         await Frames(2);
+    }
+
+    /// <summary>
+    /// Makes a move as the player would, through the entry point the game's own input calls: <c>card</c> (the first card
+    /// in hand), <c>endturn</c> (the End Turn button). Returns why it could not, or null.
+    /// </summary>
+    private static string? TryMove(string what)
+    {
+        switch (what)
+        {
+            case "card":
+            {
+                var card = ReplayController.Me?.PlayerCombatState?.Hand.Cards.FirstOrDefault();
+                if (card == null) return "no card in hand";
+                card.TryManualPlay(null);
+                return null;
+            }
+            case "endturn":
+            {
+                var root = ((SceneTree)Engine.GetMainLoop()).Root;
+                if (All(root).OfType<MegaCrit.Sts2.Core.Nodes.Combat.NEndTurnButton>().FirstOrDefault() is not { } button)
+                    return "no End Turn button";
+                button.CallReleaseLogic();
+                return null;
+            }
+            default:
+                return $"unknown move '{what}'";
+        }
     }
 
     private static T? Find<T>(string name, bool byText = false) where T : Control

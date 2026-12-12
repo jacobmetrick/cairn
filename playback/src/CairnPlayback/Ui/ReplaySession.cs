@@ -96,6 +96,17 @@ internal sealed class ReplaySession
 
     public void Pause() { Playing = false; Raise(); }
 
+    /// <summary>Moves of the player's own the input guard refused (<see cref="ReplayInputGuard"/>).</summary>
+    public int RefusedCount { get; private set; }
+
+    /// <summary>The input guard refused a move of the player's own: say why in the overlay.</summary>
+    internal void Refused(string what)
+    {
+        RefusedCount++;
+        Notice = $"You can't {what} during a replay: Step or Play moves it on. When it is stuck or at the tape's end you can play.";
+        Raise();
+    }
+
     public void Skip() { if (Controller?.Stuck != null) { _skip = true; Raise(); } }
 
     public void Back()
