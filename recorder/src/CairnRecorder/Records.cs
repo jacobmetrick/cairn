@@ -199,7 +199,7 @@ internal static class Records
         CborValue.NewMap().Set(1, valueType).SetIf(2, value).SetIf(3, text);
 
     public static CborValue MakeRewardSetBegun(ulong owner, int setId) => Start(RewardSetBegun).Set(1, owner).Set(2, setId);
-
+
     public static CborValue MakeConsoleCommand(string command, IReadOnlyList<string> args, ulong? issuer, uint? gameActionId,
         bool? networked, bool? debugOnly)
     {
