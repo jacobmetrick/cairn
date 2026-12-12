@@ -27,8 +27,8 @@ clean on all six). Game v0.114.0, headless, muted, envs `cn-feed-raw` and `cn-fe
 
 | | Meaning-level | Raw feed |
 |---|---|---|
-| From the start | 17 of 17 clean | 17 of 17 clean (after two fixes below) |
-| From floors 19, 30, 46 | (route-A measure) | RAWSEEK |
+| From the start | 17 of 17 clean (three runs) | 17 of 17 clean (two runs, after the fixes below) |
+| From floors 19, 30, 46 | (route-A measure, clean) | 18 of 18 clean (the six 48-floor runs; the shorter tapes have no such floors) |
 | Inputs fed from RawInputs | 0 | 833 (the plan's count over the 17); left to the meaning-level records: only The Architect's option, the last input of the six 48-floor wins |
 | Decisions per replay | as recorded | a few more: a chest opened and a set skipped are inputs of their own (0QMW9DE588F4 880 against 845) |
 | Run time | 405 s for the 17 | about the same (raw 330–445 s for runs of the same tapes; no difference beyond run-to-run noise) |
@@ -74,8 +74,11 @@ Raw feeding needed, beyond decoding:
    option disables the options and runs `AfterSelectingOption`, and the chest is opened through its node (calling
    `DoLocalTreasureRoomRewards` alone leaves it closed, and the relic pick would open it and pay its gold again).
 5. **Reflection into the game's private state** to find the live rewards set by ID (`RewardsSetSynchronizer._rewardStates`).
-6. One crash of its own: the first raw-fed long run crashed after 3 tapes (0xC0000005 in a finalizer) because the rest and
-   event waits polled `GetChildren()` every frame; they walk the tree as the rest of Playback does now.
+6. **Frame polling without `GetChildren()`**: the first rest and event waits polled the game's own `GetChildren()`-based
+   helpers every frame, which leaves Godot arrays to the finalizer (the known cause of Playback's 0xC0000005 crashes in
+   long runs); they walk the tree as the rest of Playback does now. Two raw-fed runs still crashed once each (after 3
+   and 15 tapes, mid-fight, sts2env relaunched the rest), as meaning-level runs in other envs do (`cn-mm-replay`,
+   `cn-mm-back`, `cn-small-rra-replay`): not counted against either mode.
 
 The meaning-level driving needs, for the same inputs: the look-ahead and `CardRewardPlan` for choices recorded before
 their inputs, matching by key, model or slot (with the recorded index to tell apart options sharing a key, 29DK4U7SKR7L's
