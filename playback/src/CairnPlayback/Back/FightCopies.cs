@@ -51,7 +51,7 @@ internal static class FightCopies
     /// copy. An event's copies kept over its fight go last. Route A's longest fights (112 decisions in a 4-seat co-op
     /// fight, 77 in a final boss at about 1.6 MB a copy) stay whole under it. <see cref="MaxCount"/> is a backstop.
     /// </summary>
-    public const long BudgetBytes = 384L * 1024 * 1024;
+    public const long BudgetBytes = 256L * 1024 * 1024;
     public const int MaxCount = 1000;
 
     /// <summary>Copies kept now, and their estimated bytes (for the log and the UI check).</summary>

@@ -47,7 +47,12 @@ frame under a cover (a run's load set them back), a Back's load shows the tape w
 strip underlines a floor while its chooser is open (Back, Play and Step close it). 0.19.0: an event fight's start (Checkpoint point 4, Cairn Recorder 1.10.0) is loaded for a seek to an event's Fight or Rewards and for a Back into that fight, instead of the event's room entry and a replay of the event ("Back" below, `EventFightLoad`). 0.19.1: the headless 0xC0000005
 crash about once per sweep is a use-after-free in Godot's C# bindings (a temporary handed to a native call can be
 freed by the finalizer thread during it); `AssetLoadKeepAlive` holds the temporaries of the game's asset loader and
-of `Tween.TweenProperty` until their calls return (`docs/HEADLESS-CRASH.md`). Next: the mod build check, take over.
+of `Tween.TweenProperty` until their calls return (`docs/HEADLESS-CRASH.md`). 0.19.2: turn seeks (`docs/TURN-SEEKS.md`):
+the overlay's previous-turn and next-turn buttons and a fight floor's chooser offering its turns (Fight, 1 … N, Rewards;
+`Core/FightTurns`: a turn is a TurnStart Boundary with a decision before the next), each a write-back of the turn's
+fight copy, a fast-forward in the room, or a load and the replay to it (`StepBack.TurnAsync`, case `overlay-turn`); fight
+copies are kept for every decision of the fight inside a 256 MB budget, turn starts kept longest (`FightCopies.Trim`;
+the cap was 80, measured with `--cairn-measure-copies`). Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -160,7 +165,7 @@ room's extra rewards for a few records on floor 4, and every Back of the run loa
 hitch); the mod-state replay's progress and a held mod-screen pick go back with a copy too
 (`ModStateReplay.SaveForBack`), and a fight-end load drops the room entry it raised from the digests' count.
 VW1VLVVB5EQU (HextechRunes, mod-screen picks) replays clean through 70 Backs (`rooms:4`, by hand: the sweep has no
-Workshop mods yet). Copies are made only
+Workshop mods yet). Fight copies: one before every decision of the current fight inside a 256 MB budget (0.19.2, `docs/TURN-SEEKS.md`). Copies are made only
 while Back is possible (`StepBack.Enabled`). The replay loop calls in at four places (`Back/ReplayControllerBack.cs`).
 
 `--cairn-check-back=SPEC` (with `--cairn-check`, a replay from the start): `RECORD:COUNT` (at the first decision at or
@@ -369,7 +374,7 @@ input actions pushed into the viewport (`nav:ui_left`, `press` = `ui_select`), a
 `checks\ui-TIME.txt` (with the screen shown: `map`, the overlay screen on top, `combat`, else the room), ending `UI
 check: clean` or `N failure(s)`. Actions: `import:PATH`, `open`, `pick:TEXT` or `pick:TEXT@SOURCE`, `start:FLOOR[:POINT]`, `select:FLOOR` (the browser's glyph alone: 0.13.2 takes the floor at once and marks it, the chooser left open),
 `replay`, `step`, `play:SECONDS` (Play, then Pause), `back`, `skip`, `stuck`, `details`, `speed:X`, `floor:FLOOR[:POINT]`
-(`POINT` `Room`, `Fight`, `Rewards`: the chooser's button; without one the room's start), `point:POINT`, `floors`,
+(`POINT` `Room`, `Fight`, `Rewards`, `TurnK`: the chooser's button; without one the room's start), `point:POINT`, `floors`, `prevturn`, `nextturn`,
 `key:KEY` (through the game's input: `key:F8`), `charm`, `quit`, `try:MOVE` and `tryok:MOVE` (a move of the player's
 own, `card` or `endturn`, that the guard must refuse or let through), `nav:ACTION`, `press`, `focus:NAME`,
 `expect:TEXT` (`+` for a space), `wait:SECONDS` (`Ui/UiCheck.cs`). Run 2026-12-12 in `cn-ui-1` on 0QMW9DE588F4, the
@@ -385,7 +390,7 @@ checkpoint's save JSON, `records <tape> FROM TO` the records in CBOR diagnostic 
 headers and payloads can hold net IDs: write it to a file in `tapes\`, never into a commit), `leftovers <tape>` each
 fight-end checkpoint's key 6 beside the next checkpoint's (players by slot; from Recorder 1.6.0 on they agree except
 across a resume, which resets them). `strip <tape>` prints the
-overlay's floor strip, `shelf <folder>` the browser's rows.
+overlay's floor strip, `shelf <folder>` the browser's rows, `fights <tapes or folders>` each fight's decisions and turns (one tape: each turn's first decision; several: the distribution, `docs/TURN-SEEKS.md` section 2).
 
 ## T0
 

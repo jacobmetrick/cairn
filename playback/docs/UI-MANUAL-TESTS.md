@@ -107,3 +107,25 @@ the divergence line.
 |---|---|---|
 | G1 | Replay, then quit and look at the compendium or achievements | Nothing new marked seen or unlocked by the replay |
 | G2 | Start a normal run after a replay | Everything as before the replay |
+
+## H. Turn seeks (0.19.2)
+
+The overlay's |◀◀ (previous turn) and ▶▶| (next turn) beside Back and Step, and a fight floor's chooser: Fight, the
+turns 1 … N, Rewards. Use a long boss: 0VSKKWZQY9D2 floor 48 (the final boss, 10 turns) or ER0ZY92QYFGU floor 48;
+co-op: UKZK8EKNGQ67 floor 8 (11 turns). `docs/TURN-SEEKS.md` has the paths and their times measured headless.
+
+| # | Do | Expect |
+|---|---|---|
+| H1 | Look at the panel's button row | \|◀◀ \|◀ ▶ ▶\| ▶▶\| in the same style; hover shows "Previous turn" and "Next turn"; the row still fits |
+| H2 | At a fight's first decision | \|◀◀ is dimmed; ▶▶\| is on |
+| H3 | ▶▶\| | The loading reel briefly (the replay plays on to the turn, fast), then paused at the next turn's first card; Details' decision is that turn's |
+| H4 | Step twice, then \|◀◀ | Back at this turn's start in a blink (a write-back): hand, energy, enemies' intents and powers as when you got there forward |
+| H5 | \|◀◀ again | The turn before, as quickly |
+| H6 | Select floor 48 on the strip | The chooser: "Floor 48:", Fight, 1 … 10, Rewards (if the tape took any); the current turn's number in gold |
+| H7 | Pick turn 8, then turn 2 | Turn 8 after a short fast-forward, turn 2 at once; the chooser stays up and the gold follows |
+| H8 | Seek to an earlier floor, then pick turn 6 of floor 48 there | The loading screen; lands on turn 6's first decision in a few seconds; then turns 1–6 are instant |
+| H9 | With the keyboard or a controller: F8 to the panel, down to the strip, select floor 48, then left and right | The focus moves Fight → 1 → 2 … → Rewards; confirm seeks to the focused turn; the row scrolls to keep the focus in view |
+| H10 | Outside a fight (map, event, shop) | \|◀◀ and ▶▶\| are dimmed |
+| H11 | At the last turn | ▶▶\| is dimmed |
+| H12 | Co-op (UKZK8EKNGQ67 floor 8): H3–H7 | The same; teammates' cards and intents match on each turn |
+| H13 | After any of these, Play to the fight's end | No divergence line |
