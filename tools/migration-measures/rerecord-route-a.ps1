@@ -122,7 +122,7 @@ if (-not $SkipReplay) {
     # new-replay.tsv by the map and regenerates the tables, also when some replays are not clean (it then exits 1).
     Invoke-Py (Join-Path $here 'route_a.py') rerecord $mapFile $inv (Join-Path $repo 'docs\measures\new-rerecord.tsv')
     # Where the old Playback reloaded at a resume in the dual run (the .cairn's counters restart there): from its logs.
-    $dual = @(Get-ChildItem (Join-Path $Sts2Envs 'envs') -Directory -Filter "$Prefix-*" | ForEach-Object FullName) -join ';'
+    $dual = @(Get-ChildItem (Join-Path $Sts2Envs 'envs') -Directory -Filter "$Prefix-*" | Where-Object Name -notlike "*-replay*" | ForEach-Object FullName) -join ';'
     if ($dual) { Invoke-Py (Join-Path $here 'old_resume_reloads.py') $dual (Join-Path $repo 'docs\measures\old-resume-reloads.tsv') }
     $m = @{ Measure = 'newreplay'; NewTapes = $Out; Sts2Envs = $Sts2Envs; KeepGoing = $true; Prefix = $ReplayPrefix }
     if ($NewMods) { $m.NewMods = $NewMods }

@@ -92,10 +92,10 @@ run (a tape is repacked at its env's next launch, so the last of each env may be
 | Tapes | Count | Total | Median | Largest | Median per floor | Median against the old lean `.spgn` |
 |---|---:|---:|---:|---:|---:|---:|
 | All re-recorded | 69 | 2.6 MB | 32.4 KB | 158.1 KB | 3.05 KB | 31% |
-| 48-floor runs | 14 | 0.8 MB | 60.6 KB | 73.3 KB | 1.26 KB | 37% |
+| 48-floor runs | 14 | 0.8 MB | 60.3 KB | 73.3 KB | 1.26 KB | 37% |
 | Solo, no mods | 37 | 1.5 MB | 35.3 KB | 73.3 KB | 1.71 KB | 34% |
-| Co-op (one seat) | 22 | 0.7 MB | 30.5 KB | 36.5 KB | 3.40 KB | 15% |
-| Modded | 10 | 0.4 MB | 31.2 KB | 158.1 KB | 4.65 KB | 5% |
+| Co-op (one seat) | 22 | 0.7 MB | 30.5 KB | 36.6 KB | 3.41 KB | 15% |
+| Modded | 10 | 0.4 MB | 31.2 KB | 158.1 KB | 4.66 KB | 5% |
 
 69 of 69 route-A tapes re-recorded.
 <!-- /generated: NEW_SIZE_TABLE -->
@@ -180,10 +180,10 @@ Per-tape results are the `old_replay` column of `scenario-inventory.tsv`.
 <!-- generated: COVERAGE_TABLE -->
 | Build | Scenarios | Old: replayed clean | Old: not clean | Steps in the clean replays | Checksums in the clean replays | New: replayed clean |
 |---|---:|---:|---:|---:|---:|---:|
-| v0.114.0 | 79 | 69 | 10 | 19,603 | 20,883 | 37 |
+| v0.114.0 | 79 | 69 | 10 | 19,603 | 20,883 | 62 |
 | v0.113.1 | 33 | 32 | 1 | 16,882 | 21,836 | 0 |
 | v0.111.0 | 71 | 57 | 14 | 43,220 | 52,526 | 0 |
-| **All** | **183** | **158** | **25** | **79,705** | **95,245** | **37** |
+| **All** | **183** | **158** | **25** | **79,705** | **95,245** | **62** |
 <!-- /generated: COVERAGE_TABLE -->
 
 - Each tape on its own game build (v0.111.0 and v0.113.1 tapes on those builds, with the Playback built for them).
@@ -207,7 +207,12 @@ Per-tape results are the `old_replay` column of `scenario-inventory.tsv`.
 - New, console commands (2026-12-11, Cairn Recorder 1.2.0 and Playback 0.5.0): the 11 tapes with console commands
   re-recorded with kinds 15 and 17 and every tape replayed again: 37 replay clean from the start (all 11 console
   tapes added, none lost). The console records make those tapes a little larger (solo, no mods median 35.1 to 35.3
-  KB; L865GRZWSP5A victory, 196 commands, 56.5 KB repacked).- Of the 158, the 69 on v0.114.0 are what the new world must replay clean first; the 89 on older builds wait on the
+  KB; L865GRZWSP5A victory, 196 commands, 56.5 KB repacked).
+- New, resumes (2026-12-11, Cairn Recorder 1.3.0 and Playback 0.6.0): all 69 route-A tapes re-recorded again (the
+  Recorder writes a Session in place where the dual run's old Playback reset the counters at a resume) and replayed:
+  62 replay clean from the start (25 added: the resume tapes and those whose seats stopped at a resume), 61 also from
+  every seek; none lost. One Session record more per resume: sizes barely move (co-op largest 36.5 to 36.6 KB, modded
+  per floor 4.65 to 4.66 KB; 48-floor median 60.6 to 60.3 KB, run to run).- Of the 158, the 69 on v0.114.0 are what the new world must replay clean first; the 89 on older builds wait on the
   decision in SCENARIO-INVENTORY.md (route C).
 
 ## Back time
