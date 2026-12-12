@@ -180,6 +180,15 @@ is still off.
 `draw_under_cover` in Playback's `config.json` (`mod_data/cairnplayback-…/data/config.json`, false by default; an
 older file lacks the key, which means false) keeps drawing on: the windowed comparison's "before".
 
+Checked headless and muted on 0.17.0 (2026-12-12, copies of `tapes\rra17`, a loaded machine, no timings taken): the
+Back sweep's ten cases clean (envs `cn-dro-back` and `-coop`: 1103 solo and 52 co-op Backs, every cover's `drawing
+off` matched by its `drawing back on`); route-A, the 69 tapes clean from the start and the 53 seeks at floors 19, 30
+and 46 that a tape reaches clean (the same as `new-replay.tsv`; envs `cn-dro-replay`, `-w1`–`-w6` for the Workshop
+mods' tapes; one launch crashed with 0xC0000005 in `NAssetLoader` at an act change, with no cover up, section 6, and
+its relaunch replayed the rest clean); the UI check clean (`cn-dro-ui`: LHDBKP9JATAT Step, Play, five Backs in a
+fight, floor seeks both ways and a Back into the room before, Quit; 0QMW9DE588F4 a seek to floor 5's rewards and a
+Back into the fight; ER0ZY92QYFGU floor 38's fight and a Back into its event; no state line with `drawing off`).
+
 ### 7.3 Measuring it in a window (to do, with the user present)
 
 Headless draws nothing, so the gain shows only in a window. In a `-World cairn` env with Playback 0.17.0, the same
