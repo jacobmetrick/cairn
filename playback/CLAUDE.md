@@ -12,8 +12,9 @@ step 5, "The UI" below).** Raw inputs are fed from as an option, `--cairn-feed=r
 used from Recorder 1.6.0 on (0.10.1). The player's own moves are refused during a replay from the overlay (0.11.0,
 `Ui/ReplayInputGuard`). 0.12.0 takes the user's windowed feedback: a loading screen, the overlay hidden and shown (F2, a
 top-bar charm) without taking the focus, seeks to a fight's start or rewards, Back to a map choice with the map open,
-and Back by copy on a tape whose mod state is not live there. 0.12.1: a room entry recorded fast checks clean at the
-player's speed (below, "Boundary timing"). Next: the mod build check, take over.
+and Back by copy on a tape whose mod state is not live there. 0.13.0: `PlaybackStatus.DrivesRun`, public, read by the
+Recorder (1.7.0) by reflection, so it records nothing Playback drives. 0.13.1: a room entry recorded fast checks clean
+at the player's speed (below, "Boundary timing"). Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -193,7 +194,7 @@ state at combat set-up and the state when the combat began (2Q8ER2S6B9XM floor 4
 CombatCardGeneration before the room-entered event). A combat room entered before its first turn started (the replay at the
 player's speed waits after the combat-start banner) also gets the state at that turn start, and its check waits for it:
 a tape recorded with the waits instant (fast mode Instant or non-interactive mode) has the first turn's hooks before
-the room entry (0.12.1; ER0ZY92QYFGU floor 38, Funerary Mask's three Shuffle draws; shared notes `speed-divergence.md`).
+the room entry (0.13.1; ER0ZY92QYFGU floor 38, Funerary Mask's three Shuffle draws; shared notes `speed-divergence.md`).
 The seek measure is in `checks\seek-TIME.tsv` (seconds and
 phases: open, save, set-up, `LoadRun`, ready). With sts2-envs: `sts2env.ps1 check NAME -PlaybackArgs
 '--cairn-check-seek=19'`. The seek's time runs from opening the tape to the room ready for its first decision; the first seek of a launch
@@ -218,7 +219,7 @@ a controller or the keyboard alone reaches everything. The browser holds a contr
 the potions): F2 or the top bar's tape charm shows and hides it, and with keys or a controller F2 first gives it the
 focus. When the mouse is the input again the overlay lets go of the focus, so hover and tooltips work. Glyphs are drawn
 into textures (`UiKit.Texture`), not taken from a font. The user's windowed feedback of 2026-12-12 and what 0.12.0 did
-about it: the shared notes' `overlay-handover.md`; the Back test list for a windowed look: `docs/BACK-MANUAL-TESTS.md`.
+about it: the shared notes' `overlay-handover.md`; the test lists for a windowed look: `docs/UI-MANUAL-TESTS.md` and `docs/BACK-MANUAL-TESTS.md`.
 - `TapeBrowser`: "Replay tape…" on the main menu (linked below the menu's last button for a controller), a list of
   `Core/TapeShelf` rows from `PlaybackStorage.Sources()` (`ITapeSource`: imported tapes in the account's
   `mod_data/CairnPlayback/tapes`, the generic `mod_data/*/tapes` scan, swappable when rule R5 is enforced, and
@@ -273,7 +274,7 @@ own, `card` or `endturn`, that the guard must refuse or let through), `nav:ACTIO
 daily 25_11_2026_1P and ER0ZY92QYFGU (floor 38's Battleworn Dummy, an event's fight): browser focus list → strip →
 Replay, Step, Play, Back in a fight and into the previous room's map choice (map open), seeks by the strip both ways and
 to a fight's rewards, to an event's fight and back into the event, F2 and the charm, the stuck line and Skip, the
-tape's end and Back from it, Quit; clean. In an env with the Recorder's `record_unsaved_runs` on (`sts2env.ps1` sets
+tape's end and Back from it, Quit; clean. Before Recorder 1.7.0 and Playback 0.13.0, in an env with the Recorder's `record_unsaved_runs` on (`sts2env.ps1` sets
 it at each launch), the Recorder records these replays under the tape's name: pick the tape by its source
 (`pick:0QMW@imported`).
 
