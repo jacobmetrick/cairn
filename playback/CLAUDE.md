@@ -12,7 +12,8 @@ step 5, "The UI" below).** Raw inputs are fed from as an option, `--cairn-feed=r
 used from Recorder 1.6.0 on (0.10.1). The player's own moves are refused during a replay from the overlay (0.11.0,
 `Ui/ReplayInputGuard`). 0.12.0 takes the user's windowed feedback: a loading screen, the overlay hidden and shown (F2, a
 top-bar charm) without taking the focus, seeks to a fight's start or rewards, Back to a map choice with the map open,
-and Back by copy on a tape whose mod state is not live there. Next: the mod build check, take over.
+and Back by copy on a tape whose mod state is not live there. 0.12.1: a room entry recorded fast checks clean at the
+player's speed (below, "Boundary timing"). Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -189,7 +190,11 @@ checkpoint and before the first decision (`ReplayScript.LoadSkipsActEntry`), the
 step (daily 25_11_2026_1P: Cursed Run's curse). Boundary timing: a boundary snapshot may carry several alternatives
 (`StateSnapshot.Alternatives`), and it passes when it or any of them matches; a loaded combat room's entry has both the
 state at combat set-up and the state when the combat began (2Q8ER2S6B9XM floor 46: Ocarina's turn-1 card had drawn
-CombatCardGeneration before the room-entered event). The seek measure is in `checks\seek-TIME.tsv` (seconds and
+CombatCardGeneration before the room-entered event). A combat room entered before its first turn started (the replay at the
+player's speed waits after the combat-start banner) also gets the state at that turn start, and its check waits for it:
+a tape recorded with the waits instant (fast mode Instant or non-interactive mode) has the first turn's hooks before
+the room entry (0.12.1; ER0ZY92QYFGU floor 38, Funerary Mask's three Shuffle draws; shared notes `speed-divergence.md`).
+The seek measure is in `checks\seek-TIME.tsv` (seconds and
 phases: open, save, set-up, `LoadRun`, ready). With sts2-envs: `sts2env.ps1 check NAME -PlaybackArgs
 '--cairn-check-seek=19'`. The seek's time runs from opening the tape to the room ready for its first decision; the first seek of a launch
 starts after a 6 s settle at the main menu (`--cairn-check-settle=SECONDS`), so the game's own start-up loads are not
