@@ -1,0 +1,141 @@
+using HarmonyLib;
+using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Entities.Merchant;
+using MegaCrit.Sts2.Core.GameActions;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Multiplayer.Game;
+using MegaCrit.Sts2.Core.Nodes.Combat;
+using MegaCrit.Sts2.Core.Nodes.Potions;
+using MegaCrit.Sts2.Core.Nodes.Rooms;
+using MegaCrit.Sts2.Core.Nodes.Screens;
+using MegaCrit.Sts2.Core.Nodes.Screens.CardSelection;
+using MegaCrit.Sts2.Core.Rewards;
+
+namespace CairnPlayback;
+
+/// <summary>
+/// While a replay from the overlay (<see cref="ReplaySession"/>) runs or waits at a decision, the player's own moves
+/// are refused: the replay performs every move from the tape. Ported from cairn-old-spgn's <c>ReplayInputGuard</c>
+/// (c32aeabb), without its Take over. Moves go through while the replay is stuck on a step it could not perform (do it
+/// by hand, then Skip) and once it waits at the tape's end. The unattended check has no session and no guard.
+/// <para>
+/// Each move is refused where the game starts it, before anything changes: playing a card, using or discarding a
+/// potion, End Turn, a map vote, a relic pick, taking a reward, leaving the rewards screen, an event option, a rest-site
+/// option, a purchase, opening the chest, a card reward's pick. The replay makes its own out-of-combat moves through
+/// some of the same entry points, so those are refused only when the replay is not performing a step or a Back
+/// (<see cref="ReplayController.IsOwnMove"/>). As a last guard, an action of the local player queued neither inside a
+/// step nor by the game itself (ready to begin the enemy turn, the map move) is dropped.
+/// </para>
+/// </summary>
+[HarmonyPatch]
+internal static class ReplayInputGuard
+{
+    /// <summary>The replay the guard holds to now, or null (no session, stuck, at the end).</summary>
+    internal static ReplayController? Guarding =>
+        ReplayController.Active is { Session: { Ended: false } } c && c.Stuck == null && !c.AtEnd ? c : null;
+
+    /// <summary>True when a move of the player's own must be refused now; tells the player why.</summary>
+    internal static bool Refuse(string what, bool replayUsesThisPath = false)
+    {
+        if (Guarding is not { } c) return false;
+        if (replayUsesThisPath && c.IsOwnMove) return false;
+        c.Session!.Refused(what);
+        ModEntry.Log($"input guard: refused \"{what}\"");
+        return true;
+    }
+
+    private static readonly HashSet<string> GameQueued = new(StringComparer.Ordinal)
+    {
+        nameof(ReadyToBeginEnemyTurnAction), nameof(MoveToMapCoordAction),
+    };
+
+    [HarmonyPatch(typeof(ActionQueueSynchronizer), nameof(ActionQueueSynchronizer.RequestEnqueue))]
+    [HarmonyPrefix]
+    public static bool BeforeEnqueue(GameAction action)
+    {
+        if (Guarding is not { } c || c.IsIssuing || c.IsPerformingStep) return true;
+        if (ReplayController.Me is not { } me || action.OwnerId != me.NetId) return true;
+        string name = action.GetType().Name;
+        if (GameQueued.Contains(name)) return true;
+        return !Refuse(name, replayUsesThisPath: name == nameof(VoteToMoveToNextActAction));
+    }
+
+    [HarmonyPatch(typeof(CardModel), nameof(CardModel.TryManualPlay))]
+    [HarmonyPrefix]
+    public static bool BeforeCardPlay(Creature? target, ref bool __result)
+    {
+        if (!Refuse("play a card")) return true;
+        __result = false;
+        return false;
+    }
+
+    [HarmonyPatch(typeof(PotionModel), nameof(PotionModel.EnqueueManualUse))]
+    [HarmonyPrefix]
+    public static bool BeforePotion() => !Refuse("use a potion");
+
+    [HarmonyPatch(typeof(NPotionPopup), "OnDiscardButtonPressed")]
+    [HarmonyPrefix]
+    public static bool BeforeDiscard() => !Refuse("discard a potion");
+
+    [HarmonyPatch(typeof(NEndTurnButton), nameof(NEndTurnButton.CallReleaseLogic))]
+    [HarmonyPrefix]
+    public static bool BeforeEndTurn() => !Refuse("end the turn");
+
+    [HarmonyPatch(typeof(MapSelectionSynchronizer), nameof(MapSelectionSynchronizer.OnLocalPlayerVotedFor))]
+    [HarmonyPrefix]
+    public static bool BeforeMapVote() => !Refuse("choose a room on the map", replayUsesThisPath: true);
+
+    [HarmonyPatch(typeof(TreasureRoomRelicSynchronizer), nameof(TreasureRoomRelicSynchronizer.PickRelicLocally))]
+    [HarmonyPrefix]
+    public static bool BeforeRelicPick() => !Refuse("pick a relic", replayUsesThisPath: true);
+
+    [HarmonyPatch(typeof(RewardsSetSynchronizer), nameof(RewardsSetSynchronizer.SelectLocalReward))]
+    [HarmonyPrefix]
+    public static bool BeforeReward(Reward reward, ref Task<bool> __result)
+    {
+        if (!Refuse("take a reward", replayUsesThisPath: true)) return true;
+        __result = Task.FromResult(false);
+        return false;
+    }
+
+    // A card reward's screen: the replay answers it through the screen's completion source (UiDriver), never through
+    // these, so any call is the player's.
+    [HarmonyPatch(typeof(NCardRewardSelectionScreen), "SelectCard")]
+    [HarmonyPrefix]
+    public static bool BeforeCardRewardPick() => !Refuse("pick a card");
+
+    [HarmonyPatch(typeof(NCardRewardSelectionScreen), "OnAlternateRewardSelected")]
+    [HarmonyPrefix]
+    public static bool BeforeCardRewardAlternative() => !Refuse("pick a card reward option");
+
+    [HarmonyPatch(typeof(NRewardsScreen), "OnProceedButtonPressed")]
+    [HarmonyPrefix]
+    public static bool BeforeLeavingRewards() => !Refuse("leave the rewards", replayUsesThisPath: true);
+
+    [HarmonyPatch(typeof(NEventRoom), nameof(NEventRoom.OptionButtonClicked))]
+    [HarmonyPrefix]
+    public static bool BeforeEventOption() => !Refuse("choose an event option", replayUsesThisPath: true);
+
+    [HarmonyPatch(typeof(RestSiteSynchronizer), nameof(RestSiteSynchronizer.ChooseLocalOption))]
+    [HarmonyPrefix]
+    public static bool BeforeRestOption(int index, ref Task<bool> __result)
+    {
+        if (!Refuse("choose a rest site option", replayUsesThisPath: true)) return true;
+        __result = Task.FromResult(false);
+        return false;
+    }
+
+    [HarmonyPatch(typeof(MerchantSynchronizer), nameof(MerchantSynchronizer.PurchaseLocalEntry))]
+    [HarmonyPrefix]
+    public static bool BeforePurchase(MerchantEntry entry, ref Task<bool> __result)
+    {
+        if (!Refuse("buy something", replayUsesThisPath: true)) return true;
+        __result = Task.FromResult(false);
+        return false;
+    }
+
+    [HarmonyPatch(typeof(NTreasureRoom), "OnChestButtonReleased")]
+    [HarmonyPrefix]
+    public static bool BeforeChest() => !Refuse("open the chest", replayUsesThisPath: true);
+}

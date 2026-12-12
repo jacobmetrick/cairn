@@ -461,10 +461,15 @@ internal sealed partial class ReplayController
             {
                 CombatReplaySwitch.Apply();
                 _resumeReload?.BeforeRecord(step.Record.Index, Log.Line);
-                await TurnStartConsole.BeforeStepAsync(this, Script.Steps, Cursor);
-                Timings.Begin();
-                ok = await ExecuteAsync(step);
-                Timings.End(step);
+                _performing++;
+                try
+                {
+                    await TurnStartConsole.BeforeStepAsync(this, Script.Steps, Cursor);
+                    Timings.Begin();
+                    ok = await ExecuteAsync(step);
+                    Timings.End(step);
+                }
+                finally { _performing--; _performedUntil = Time.GetTicksMsec() + OwnMoveGraceMs; }
             }
             catch (Exception ex)
             {
@@ -691,7 +696,12 @@ internal sealed partial class ReplayController
 
     // ---------------------------------------------------------------- actions
 
-    private void Issue(GameAction action) => RunManager.Instance.ActionQueueSynchronizer.RequestEnqueue(action);
+    private void Issue(GameAction action)
+    {
+        _issuing++;
+        try { RunManager.Instance.ActionQueueSynchronizer.RequestEnqueue(action); }
+        finally { _issuing--; }
+    }
 
     private async Task<bool> ExpectedAsync(ReplayStep step)
     {
