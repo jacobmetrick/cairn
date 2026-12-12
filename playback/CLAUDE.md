@@ -213,7 +213,7 @@ a controller or the keyboard alone reaches everything. The browser holds a contr
 the potions): F2 or the top bar's tape charm shows and hides it, and with keys or a controller F2 first gives it the
 focus. When the mouse is the input again the overlay lets go of the focus, so hover and tooltips work. Glyphs are drawn
 into textures (`UiKit.Texture`), not taken from a font. The user's windowed feedback of 2026-12-12 and what 0.12.0 did
-about it: the shared notes' `overlay-handover.md`; the Back test list for a windowed look: `docs/BACK-MANUAL-TESTS.md`.
+about it: the shared notes' `overlay-handover.md`; the test lists for a windowed look: `docs/UI-MANUAL-TESTS.md` and `docs/BACK-MANUAL-TESTS.md`.
 - `TapeBrowser`: "Replay tape…" on the main menu (linked below the menu's last button for a controller), a list of
   `Core/TapeShelf` rows from `PlaybackStorage.Sources()` (`ITapeSource`: imported tapes in the account's
   `mod_data/CairnPlayback/tapes`, the generic `mod_data/*/tapes` scan, swappable when rule R5 is enforced, and
