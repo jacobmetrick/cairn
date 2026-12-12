@@ -62,6 +62,8 @@ or **fail** (what you saw; a screenshot helps).
 | D10 | Seek to another floor from the strip | The whole loading screen shows, with no panel over it; the panel comes back with the run |
 | D11 | Press an arrow key (keyboard-only mode) | A key chiclet under the charm, "F8", in the style of the map's "M" and the deck's; the mouse again hides them all |
 | D12 | Escape, then Resume | The panel stays put while the top bar slides away and back |
+| D13 | Click Play, Step, Floors and a floor of the strip, in a fight | Each acts on the click (0.18.5 and before: they lit on hover and did nothing) |
+| D14 | Drag the speed slider (Details or Play) | It follows the mouse and lets go when the button is released |
 
 ## E. Seeking to a point in a room
 
