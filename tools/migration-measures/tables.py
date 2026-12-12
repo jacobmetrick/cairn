@@ -281,6 +281,8 @@ BACK_PATHS = [
     ('Room copy: event (Neow and ancients included)', [
         ('room copy: event (back-cases)', 'back-cases'),
         ('room copy: event (back-more)', 'back-more (Crystal Sphere, its open screen closed first)')]),
+    ('Room copy: rest site', []),
+    ('Room copy: shop', []),
     ('Event copy written back over its fight', [
         ('event copy written back over its fight (back-more)', 'back-more (Battleworn Dummy)')]),
     ("Fight's first copy, then the game replays to the target", [
@@ -290,6 +292,7 @@ BACK_PATHS = [
     ("Room load landing without a fight to replay (an earlier room, the previous floor's reward screen, an act boundary, an event's earlier option)", [
         ('room load, landing without a fight to replay (back-cases)', 'back-cases'),
         ('room load, landing without a fight to replay (back-more)', 'back-more')]),
+    ('Previous room (design 11.4 case 2): its checkpoint, then the replay to the target', []),
     ("From a fight's reward screen into the fight: room load, then the fight replayed in the game", [
         ('room load, then the fight replayed in the game (stepback-rooms, rewards)', 'stepback-rooms rewards'),
         ("room load, then the engine's state for the fight (stepback-rooms, rewards)", "stepback-rooms rewards, the fight's state from the engine instead (old only)")]),
@@ -299,7 +302,8 @@ BACK_PATHS = [
         ("room load, then the engine's state for the fight (back-cases)", "back-cases, the fight's state from the engine (old only)")]),
 ]
 back = {r['case']: r for r in data('old-back.tsv') or []}
-new_back = {r['case']: r for r in data('new-back.tsv') or []}
+# The new Playback's Back sweep (parse_new_back.py): one row per path above, then `all` and `loads`.
+new_back = {r['path']: r for r in data('new-back.tsv') or []}
 
 
 def ms(x):
@@ -307,7 +311,16 @@ def ms(x):
     return f'{x:.0f} ms' if x < 1000 else f'{x / 1000:.2f} s'
 
 
-lines = ['| Path (design 11.4) | Where measured | Backs | Old median | Old p90 | Old max | New |', '|---|---|---:|---:|---:|---:|---:|']
+def new_cells(path):
+    r = new_back.get(path)
+    if not r:
+        return ['—', '', '', '']
+    n = int(r['n'])
+    return [str(n), ms(r['median_ms']), ms(r['p90_ms']) if n > 3 else '', ms(r['max_ms']) if n > 1 else '']
+
+
+lines = ['| Path (design 11.4) | Where measured (old) | Old Backs | Old median | Old p90 | Old max | New Backs | New median | New p90 | New max |',
+         '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|']
 used = set()
 for path, cases in BACK_PATHS:
     first = True
@@ -320,16 +333,18 @@ for path, cases in BACK_PATHS:
         p90 = ms(r['p90_ms']) if n > 3 else ''
         mx = ms(r['max_ms']) if n > 1 else ''
         if 'engine' in case:
-            new = 'n/a'  # the new mods have no engine (design 11.1)
-        elif case in new_back:
-            new = ms(new_back[case]['median_ms'])
+            new = ['n/a', '', '', '']  # the new mods have no engine (design 11.1)
+        elif first:
+            new = new_cells(path)
         else:
-            new = '—'
-        lines.append(f"| {path if first else ''} | {where} | {n} | {ms(r['median_ms'])} | {p90} | {mx} | {new} |")
+            new = ['', '', '', '']
+        lines.append(f"| {path if first else ''} | {where} | {n} | {ms(r['median_ms'])} | {p90} | {mx} | {' | '.join(new)} |")
         first = False
+    if first:  # a path the old sweeps did not measure
+        lines.append(f"| {path} | — | | | | | {' | '.join(new_cells(path))} |")
 for case in sorted(set(back) - used):  # a case no path names yet: shown, so it is not lost
     r = back[case]
-    lines.append(f"| (unmapped) | {case} | {r['n']} | {ms(r['median_ms'])} | {ms(r['p90_ms'])} | {ms(r['max_ms'])} | — |")
+    lines.append(f"| (unmapped) | {case} | {r['n']} | {ms(r['median_ms'])} | {ms(r['p90_ms'])} | {ms(r['max_ms'])} | — | | | |")
 w('BACK_TABLE', '\n'.join(lines))
 
 # --- how many Backs needed a room load
@@ -349,6 +364,10 @@ for p in ('in-fight', 'rewards'):
 text = (f"Backs that needed a room load: {', '.join(parts)}, stepback-rooms {p1} {l1} of {t1} ({e1} with\n"
         f"the engine's state, {g1} replayed in the game) and {p2} {l2} of {t2} ({e2} engine, {g2} game). Every other Back was a copy\n"
         f"written back (or a copy plus an in-game replay inside the fight).")
+if 'all' in new_back:
+    na, nl = int(new_back['all']['n']), int(new_back['loads']['n'])
+    text += (f"\nNew (the new Playback's sweep, below): **{nl} of {na}** Backs loaded a checkpoint; every other one was a copy\n"
+             f"written back (or the fight's first copy plus the game's replay).")
 w('BACK_LOADS', text)
 print('ok')
 
