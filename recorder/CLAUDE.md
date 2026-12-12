@@ -16,7 +16,7 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
 
 ## Where things go
 
-- **Storage** (design 3.3, rule R5; 1.7.0): the folder the game's `ModStorage.For("CairnRecorder")` gives this mod,
+- **Storage** (design 3.3, rule R5; 1.8.0): the folder the game's `ModStorage.For("CairnRecorder")` gives this mod,
   `user://{platform}/{userId}/mod_data/cairnrecorder-7a75b30c05ff7899/data/` (the id in lower case, then 8 bytes of
   its SHA-256: `ModStorageRules.FolderNameFor`), with `tapes/<seed>_<character>_<mode>_<start time>.cairn` plus its
   `.tail` sidecar, and `config.json`. Through `src/Cairn.Mods` (`ModFiles.For`, `IModFiles`): the game's `ModStorage`
@@ -34,7 +34,7 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
     opens the file, writes, fsyncs and closes on every call, which is what the plain-file sink did too, so a record
     costs the same (about 1.5 ms, on the writer thread). A crash mid-append leaves part of the chunk at the end, as
     before: the reader finds it by its CRC and drops it, and the records are in the tail.
-  - **Migration:** Recorders before 1.7.0 kept the same files in `mod_data/CairnRecorder/` (the id as written). At
+  - **Migration:** Recorders before 1.8.0 kept the same files in `mod_data/CairnRecorder/` (the id as written). At
     start, before anything is recorded, `RecorderStorage.Migrate` copies each one into the new folder (`WriteBytes`),
     reads it back, compares, and only then deletes the original; a file of the same name already there with other
     bytes is left, and so is the original (logged); a `config.json` already there wins. A crash anywhere leaves the
@@ -44,7 +44,10 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
     another folder; the new name is lower case with a hash, the same on every OS, so the case problem is gone.
 - **Config** (`config.json`): `enabled`, `record_checksums`, `dump_combat_states` (cap 8), `record_unsaved_runs`
   (off by default; replays are unsaved runs, so a dual-run env turns it on), `repack`, `mod_state`,
-  `mod_state_exclude`, `mod_state_changes`, `config_scan`, `check_raw_inputs` (unset: follows `record_unsaved_runs`).
+  `mod_state_exclude`, `mod_state_changes`, `config_scan`, `check_raw_inputs` (unset: follows `record_unsaved_runs`),
+  `record_replays` (1.7.0, a test option, off: a run the new Cairn Playback drives, `PlaybackLink` reading its
+  `PlaybackStatus.DrivesRun` by reflection, is never recorded, whatever `record_unsaved_runs` says; sts2-envs turns it on
+  for a `rerecord` launch only. The old Playback has no `DrivesRun`, so route-A re-records follow `record_unsaved_runs`).
 
 ## What a session writes
 
@@ -123,7 +126,7 @@ this Recorder records it. `sts2env.ps1` writes this Recorder's `config.json` (wi
    commit through `tools\Build-CairnMods.ps1`; the old Playback used so far: 0.9.115 from
    `mod-builds\loader-l865-p0.9.115-v0.114.0`).
 2. `.\sts2env.ps1 check <env> -NoSim`.
-3. Copy the env's `host\AppData\Roaming\SlayTheSpire2\default\1\mod_data\cairnrecorder-7a75b30c05ff7899\data\tapes\*` (before 1.7.0: `mod_data\CairnRecorder\tapes\*`) into the
+3. Copy the env's `host\AppData\Roaming\SlayTheSpire2\default\1\mod_data\cairnrecorder-7a75b30c05ff7899\data\tapes\*` (before 1.8.0: `mod_data\CairnRecorder\tapes\*`) into the
    git-ignored `tapes\` of this repository and run `dotnet run --project src\Cairn.Tape.Check -c Release -- check
    tapes\<dir>\*.cairn` (clean, sizes, record counts per kind, the q5 size before the repack).
 

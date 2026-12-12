@@ -9,7 +9,7 @@ namespace CairnRecorder;
 /// <c>ModStorage</c>): <c>user://{platform}/{userId}/mod_data/cairnrecorder-7a75b30c05ff7899/data/</c>, the folder
 /// <c>ModStorage.For("CairnRecorder")</c> gives this mod, through <see cref="ModFiles"/>: the game's <c>ModStorage</c>
 /// on v0.115 and later, plain files in the same folder on v0.114. Tapes are in <c>tapes/</c>, the settings in
-/// <c>config.json</c>. Recorders before 1.7.0 kept them in <c>mod_data/CairnRecorder/</c>; <see cref="Migrate"/> moves them.
+/// <c>config.json</c>. Recorders before 1.8.0 kept them in <c>mod_data/CairnRecorder/</c>; <see cref="Migrate"/> moves them.
 /// </summary>
 internal static class RecorderStorage
 {
@@ -26,7 +26,7 @@ internal static class RecorderStorage
 
     public static List<string> TapeNames() => Tapes.Names(TapeCatalog.Extension);
 
-    /// <summary>Moves the tapes and settings of Recorders before 1.7.0 (<c>mod_data/CairnRecorder/</c>, this mod's own
+    /// <summary>Moves the tapes and settings of Recorders before 1.8.0 (<c>mod_data/CairnRecorder/</c>, this mod's own
     /// old folder) into <see cref="Files"/>, each copy verified before its original goes. At start, before anything is
     /// recorded.</summary>
     public static void Migrate()
@@ -34,7 +34,7 @@ internal static class RecorderStorage
         var r = LegacyMigration.Run(ModFiles.LegacyDir(ModId), Files, new[] { TapesFolder }, new[] { ConfigName },
             m => ModEntry.LogError("Moving the old folder's files: " + m), keepNewer: new[] { ConfigName });
         if (r.Moved + r.AlreadyThere + r.Kept > 0)
-            ModEntry.Log($"Moved the files of mod_data/{ModId} (Recorder before 1.7.0) to {Files.Label}: {r}.");
+            ModEntry.Log($"Moved the files of mod_data/{ModId} (Recorder before 1.8.0) to {Files.Label}: {r}.");
     }
 }
 
@@ -57,6 +57,14 @@ internal sealed class RecorderConfig
     /// 12.2) are such runs: a test env turns this on to re-record them as <c>.cairn</c>.
     /// </summary>
     [JsonPropertyName("record_unsaved_runs")] public bool RecordUnsavedRuns { get; set; }
+
+    /// <summary>
+    /// Test option, off by default (1.7.0): also record runs the new Cairn Playback drives (<see cref="PlaybackLink"/>),
+    /// for a replay that is meant as a recording, such as replaying v0.114 tapes on v0.115 to get v0.115 tapes. Off, a
+    /// run Playback drives is never recorded, whatever <c>record_unsaved_runs</c> says. The old Playback's replays (design
+    /// 12.2 re-records) are not seen as driven, so they follow <c>record_unsaved_runs</c> as before.
+    /// </summary>
+    [JsonPropertyName("record_replays"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool RecordReplays { get; set; }
 
     /// <summary>Repack a closed tape at quality 11 (spec 3.4). On by default.</summary>
     [JsonPropertyName("repack")] public bool Repack { get; set; } = true;

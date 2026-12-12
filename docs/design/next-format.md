@@ -136,7 +136,7 @@ Checked in the game (v0.114.0 and v0.115.0 `sts2.dll`, 2026-12-11):
   moved over the old one) and `AppendBytes`.
 - **v0.114.0 has no `ModStorage`.** On it, the mods write to the same account-scoped folder layout through plain
   `user://` paths, and switch to `ModStorage` on builds that have it, so files are in one place on both.
-- **Done (2026-12-12, Recorder 1.7.0, Playback 0.12.0).** Mega Crit's rules (megacrit.com/sts2-mod-rules, rule 5 "No
+- **Done (2026-12-12, Recorder 1.8.0, Playback 0.14.0).** Mega Crit's rules (megacrit.com/sts2-mod-rules, rule 5 "No
   Global Filesystem Access") encourage mods to move to `ModStorage` now and say new mods will be required to use the
   dedicated mod storage later. `src/Cairn.Mods/` is one storage interface (`IModFiles`) with two backends, chosen at
   compile time from the build's game target (`STS2_0_115_OR_GREATER`): the game's `ModStorage` from v0.115, plain

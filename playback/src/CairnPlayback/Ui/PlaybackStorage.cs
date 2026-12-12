@@ -9,7 +9,7 @@ namespace CairnPlayback;
 /// the same folders on v0.114. <c>mod_data/cairnplayback-8a6aec4b9f503a61/data/</c> holds <c>tapes/</c> (imported
 /// tapes), <c>checks/</c> (the checks' results) and <c>logs/</c> (each replay's log); its <c>scratch/</c>, emptied at
 /// each game start, holds <c>tapes/</c>, the working copies a replay reads (<see cref="TapeFiles"/>). Playback before
-/// 0.12.0 kept imports in <c>mod_data/CairnPlayback/tapes</c> (<see cref="Migrate"/> moves them) and the rest in
+/// 0.14.0 kept imports in <c>mod_data/CairnPlayback/tapes</c> (<see cref="Migrate"/> moves them) and the rest in
 /// <c>user://cairn-playback/</c> (left alone: the old world's Playback uses that folder too).
 /// </summary>
 internal static class PlaybackStorage
@@ -35,7 +35,7 @@ internal static class PlaybackStorage
         return list;
     }
 
-    /// <summary>Moves the imports of Playback before 0.12.0 (<c>mod_data/CairnPlayback/tapes</c>, this mod's own old
+    /// <summary>Moves the imports of Playback before 0.14.0 (<c>mod_data/CairnPlayback/tapes</c>, this mod's own old
     /// folder) into <see cref="Files"/>, each copy verified before its original goes.</summary>
     public static void Migrate()
     {

@@ -136,7 +136,7 @@ static int Strip(string path)
 {
     var t = PlaybackTape.Open(path);
     var glyphs = RoomStrip.Of(t);
-    foreach (var g in glyphs) Console.WriteLine($"act {g.Act}  {g.Describe()}" + (g.Checkpoint is long c ? $"  #{c}" : ""));
+    foreach (var g in glyphs) Console.WriteLine($"act {g.Act}  {g.Describe()}" + (g.Checkpoint is long c ? $"  #{c}" : "") + (g.FightStart is long fs ? $"  fight #{fs}" + (g.FightEnd is long fe ? $"-#{fe}" : "") + (g.FightInRoom ? " (in the room)" : "") + (g.RewardsDecided ? " rewards" : "") : ""));
     Console.WriteLine($"{glyphs.Count} floor(s), {glyphs.Count(g => g.Seekable)} with a room checkpoint; tape floors {string.Join(",", t.Floors)}");
     return 0;
 }

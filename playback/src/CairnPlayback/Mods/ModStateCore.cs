@@ -440,3 +440,38 @@ internal sealed class ModStateBuiltUp
         return props.Count == 0 ? null : new SaveEntry($"/modifiers/{index}", null, new JsonObject { ["props"] = props });
     }
 }
+
+/// <summary>
+/// Where on a tape mod state is live: the record spans in which the built-up ModState (kind 14) holds at least one
+/// save entry. Outside them a mod keeps nothing of its own in the run (declared config does not change during a replay),
+/// so Back may write an in-memory copy back there (0QMW9DE588F4: a pre-finished room's extra rewards, records #297 to
+/// #308, made every Back of the run load).
+/// </summary>
+internal static class ModStateSpans
+{
+    /// <summary>Spans [From, To): To is the record that emptied the state, or int.MaxValue when it never did.</summary>
+    public static List<(int From, int To)> Of(IEnumerable<TapeRecord> records)
+    {
+        var spans = new List<(int, int)>();
+        var live = new HashSet<string>(StringComparer.Ordinal);
+        int start = -1;
+        foreach (var m in records.Select(TapeModState.From).OfType<TapeModState>())
+        {
+            if (m.Occasion != TapeModState.OccasionChanged) live.Clear();
+            foreach (var e in m.Entries) live.Add(e.Pointer);
+            foreach (var r in m.Removed) if (r.Length == 1) live.Remove(r[0]);
+            int at = m.Record.Index;
+            if (live.Count > 0 && start < 0) start = at;
+            else if (live.Count == 0 && start >= 0) { spans.Add((start, at)); start = -1; }
+        }
+        if (start >= 0) spans.Add((start, int.MaxValue));
+        return spans;
+    }
+
+    /// <summary>True when mod state is live anywhere between records <paramref name="a"/> and <paramref name="b"/>.</summary>
+    public static bool LiveBetween(List<(int From, int To)> spans, int a, int b)
+    {
+        int lo = Math.Min(a, b), hi = Math.Max(a, b);
+        return spans.Any(s => s.From <= hi && lo < s.To);
+    }
+}
