@@ -111,7 +111,7 @@ are design 11.3.
 | Mod-screen picks replayed (kind 16) | No | The replay stops with a divergence there (`ReplayController.cs`). Gap 2 |
 | Teammates' mod net messages handed to the mod's handlers | Yes | `ReplayController.TeammateModMessageAsync` |
 | `docs/UNSUPPORTED-MODS.md` | No | No new list yet. The root `CLAUDE.md` names `playback/docs/UNSUPPORTED-MODS.md` as its place |
-| Daily runs (mode mapping, `CharacterCardsInference`) | Partial | Daily parameters come with the checkpoint save, but the one daily tape (`25_11_2026_1P`) diverges on leaving Neow (gap 3, "Other") |
+| Daily runs (mode mapping, `CharacterCardsInference`) | Yes | Daily parameters come with the checkpoint save; the act-entry hooks a Neow checkpoint skips (Cursed Run's curse) run after the load (0.6.1): the one daily tape (`25_11_2026_1P`) replays clean |
 | Console command replay (kinds 15 and 17) | Yes | `Replay/ConsoleReplay.cs`, `TurnStartConsole.cs` (0.5.0) |
 | Per-replay log `logs/TAPE_TIME.log` | Yes | The replay's log in `CheckRun.cs` and `ReplayController.cs` |
 | Attention display (`AttentionShow`, `--cairn-show-attention`) | No | Needs E17 in the Recorder first |
