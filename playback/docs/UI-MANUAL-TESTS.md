@@ -25,7 +25,7 @@ or **fail** (what you saw; a screenshot helps).
 
 | # | Do | Expect |
 |---|---|---|
-| B1 | Replay from the browser | A dark screen with a white tape (a rectangle, two reels turning together, as the charm), "Loading floor N…" and the tape's name; no sped-up menu, no flicker of the map's X; it lifts at the first decision |
+| B1 | Replay from the browser | A dark screen with a white tape (a rectangle, two reels turning together, as the charm), "Loading floor N…" and the tape's name; no overlay over it; no sped-up menu, no flicker of the map's X; it lifts at the first decision |
 | B2 | Seek to another floor from the overlay | The same screen, lifting when the replay waits |
 | B3 | Seek to a fight's rewards | The same, lifting on the reward screen |
 | B4 | Back into an earlier room | The screen's still with a small reel, bottom right, about a second |
@@ -57,6 +57,9 @@ or **fail** (what you saw; a screenshot helps).
 | D5 | Arrow keys after F8 | Move along the buttons; down goes to the strip, right and left move along it; Enter presses |
 | D6 | Use the keyboard, then the mouse | The gold frame goes away and tooltips show again on hover |
 | D7 | A controller | The game's top-bar navigation reaches the charm; once the panel has the focus, the stick moves through it and the strip |
+| D8 | Look at the panel during play | Top right, just under the top bar (0.12.0 to 0.18.2 put it off the bottom of the screen) |
+| D9 | Press Escape with the panel shown | The panel stays, under the pause menu's dimming and out of reach (no hover, no click); Resume brings it back over the game; the deck view and settings cover it the same way; the map doesn't |
+| D10 | Seek to another floor from the strip | The whole loading screen shows, with no panel over it; the panel comes back with the run |
 
 ## E. Seeking to a point in a room
 
