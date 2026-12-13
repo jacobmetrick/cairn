@@ -469,7 +469,10 @@ What happens when the game changes one of them:
     (`OnDiscardButtonPressed`, `SelectCard`, `OnAlternateRewardSelected`, `OnProceedButtonPressed`,
     `OnChestButtonReleased`).
   - If the game renames one, `PatchAll` throws inside `ModEntry.Initialize` and the patching after it doesn't happen.
-  - Each one installed on its own, as Run History's are, would make them fail safe. That's a small follow-up.
+  - **Fixed in Playback 0.25.2:** `ModEntry.PatchEach` patches class by class, and the five `ReplayInputGuard`
+    guards on private methods are classes of their own; a class whose target is missing is logged and left out. A test
+    build with a deliberately missing target patched the other 52 methods, replayed clean and passed the UI check.
+    `NGame.Quit` is public, so it is named with `nameof` now.
 - **Game updates are caught before players see them.** The mod refuses a game whose major.minor differs from the build
   it was compiled for (`GameBuild.Matches`). So every new game version means a new build, T0 against the new game copy
   and the route-A and Back runs, which catch a renamed or reshaped member.

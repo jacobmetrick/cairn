@@ -74,10 +74,6 @@ internal static class ReplayInputGuard
     [HarmonyPrefix]
     public static bool BeforePotion() => !Refuse("use a potion");
 
-    [HarmonyPatch(typeof(NPotionPopup), "OnDiscardButtonPressed")]
-    [HarmonyPrefix]
-    public static bool BeforeDiscard() => !Refuse("discard a potion");
-
     [HarmonyPatch(typeof(NEndTurnButton), nameof(NEndTurnButton.CallReleaseLogic))]
     [HarmonyPrefix]
     public static bool BeforeEndTurn() => !Refuse("end the turn");
@@ -98,20 +94,6 @@ internal static class ReplayInputGuard
         __result = Task.FromResult(false);
         return false;
     }
-
-    // A card reward's screen: the replay answers it through the screen's completion source (UiDriver), never through
-    // these, so any call is the player's.
-    [HarmonyPatch(typeof(NCardRewardSelectionScreen), "SelectCard")]
-    [HarmonyPrefix]
-    public static bool BeforeCardRewardPick() => !Refuse("pick a card");
-
-    [HarmonyPatch(typeof(NCardRewardSelectionScreen), "OnAlternateRewardSelected")]
-    [HarmonyPrefix]
-    public static bool BeforeCardRewardAlternative() => !Refuse("pick a card reward option");
-
-    [HarmonyPatch(typeof(NRewardsScreen), "OnProceedButtonPressed")]
-    [HarmonyPrefix]
-    public static bool BeforeLeavingRewards() => !Refuse("leave the rewards", replayUsesThisPath: true);
 
     [HarmonyPatch(typeof(NEventRoom), nameof(NEventRoom.OptionButtonClicked))]
     [HarmonyPrefix]
@@ -134,8 +116,44 @@ internal static class ReplayInputGuard
         __result = Task.FromResult(false);
         return false;
     }
+}
 
-    [HarmonyPatch(typeof(NTreasureRoom), "OnChestButtonReleased")]
+// The guards on the game's private methods, each a class of its own: ModEntry patches class by class, so one the game
+// has renamed is logged and left out without taking the others with it.
+
+[HarmonyPatch(typeof(NPotionPopup), "OnDiscardButtonPressed")]
+internal static class ReplayInputGuardDiscard
+{
     [HarmonyPrefix]
-    public static bool BeforeChest() => !Refuse("open the chest", replayUsesThisPath: true);
+    public static bool BeforeDiscard() => !ReplayInputGuard.Refuse("discard a potion");
+}
+
+// A card reward's screen: the replay answers it through the screen's completion source (UiDriver), never through these
+// two, so any call is the player's.
+[HarmonyPatch(typeof(NCardRewardSelectionScreen), "SelectCard")]
+internal static class ReplayInputGuardCardPick
+{
+    [HarmonyPrefix]
+    public static bool BeforeCardRewardPick() => !ReplayInputGuard.Refuse("pick a card");
+}
+
+[HarmonyPatch(typeof(NCardRewardSelectionScreen), "OnAlternateRewardSelected")]
+internal static class ReplayInputGuardCardAlternative
+{
+    [HarmonyPrefix]
+    public static bool BeforeCardRewardAlternative() => !ReplayInputGuard.Refuse("pick a card reward option");
+}
+
+[HarmonyPatch(typeof(NRewardsScreen), "OnProceedButtonPressed")]
+internal static class ReplayInputGuardLeaveRewards
+{
+    [HarmonyPrefix]
+    public static bool BeforeLeavingRewards() => !ReplayInputGuard.Refuse("leave the rewards", replayUsesThisPath: true);
+}
+
+[HarmonyPatch(typeof(NTreasureRoom), "OnChestButtonReleased")]
+internal static class ReplayInputGuardChest
+{
+    [HarmonyPrefix]
+    public static bool BeforeChest() => !ReplayInputGuard.Refuse("open the chest", replayUsesThisPath: true);
 }

@@ -30,7 +30,7 @@ public static class ModEntry
             return;
         }
         var harmony = new Harmony(HarmonyId);
-        harmony.PatchAll(typeof(ModEntry).Assembly);
+        PatchEach(harmony);
         // Each on its own, failing safe (Run History stays the game's own where one does not apply).
         RunHistoryTapes.Install(harmony);
         DrivenRunGuards.Install(harmony);
@@ -38,6 +38,35 @@ public static class ModEntry
         try { PlaybackStorage.Migrate(); }
         catch (Exception ex) { LogError($"Moving the old folder's tapes failed; they stay there. {ex}"); }
         Log($"{BuildLabel}.x loaded on game {running}.");
+    }
+
+    /// <summary>
+    /// Harmony's <c>PatchAll</c>, one patch class at a time (0.25.2). <c>PatchAll</c> stops at the first class whose
+    /// target the game lacks (a private method renamed in a patch release), so every class after it went unpatched.
+    /// Here such a class is logged and left out, and the rest are patched. A class names one target, or several that
+    /// stand or fall together: the guards on private methods are classes of their own (<c>ReplayInputGuardChest</c> …).
+    /// </summary>
+    private static void PatchEach(Harmony harmony)
+    {
+        int failed = 0;
+        foreach (var type in AccessTools.GetTypesFromAssembly(typeof(ModEntry).Assembly))
+        {
+            // Only patch classes, as PatchAll takes them: Harmony would otherwise run a plain class's own Prepare or
+            // Cleanup method as a patch's (ReplayController.Prepare).
+            if (!type.IsDefined(typeof(HarmonyAttribute), false)
+                && !type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic
+                        | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly)
+                    .Any(m => m.IsDefined(typeof(HarmonyAttribute), false)))
+                continue;
+            try { harmony.CreateClassProcessor(type).Patch(); }
+            catch (Exception ex)
+            {
+                failed++;
+                LogError($"{type.Name} not patched, so that part of Playback is off: {(ex.InnerException ?? ex).Message}");
+            }
+        }
+        if (failed > 0) LogError($"{failed} patch class(es) could not be applied on game {GameBuild.RunningVersion}; the rest are on.");
+        Log($"Patched {harmony.GetPatchedMethods().Count()} game methods ({failed} patch class(es) left out).");
     }
 
     internal static void Log(string message) => GD.Print($"{LogPrefix} {message}");

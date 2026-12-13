@@ -188,7 +188,7 @@ internal static class DeclaredConfigReplay
 /// The player's own config values go back before BaseLib saves every mod's config on quit
 /// (<c>NGameQuitModConfigSavePatch</c>, a prefix of <c>NGame.Quit</c>): this prefix runs first.
 /// </summary>
-[HarmonyPatch(typeof(NGame), "Quit")]
+[HarmonyPatch(typeof(NGame), nameof(NGame.Quit))]
 internal static class RestoreConfigBeforeQuit
 {
     [HarmonyPrefix, HarmonyPriority(Priority.First)]

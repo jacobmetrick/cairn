@@ -92,7 +92,9 @@ replay comes back to its run in Run History (`docs/RUN-HISTORY.md` section 7.3).
 character portraits, centred. 0.25.0: the mod build check (`ModBuildCheck`, "Mods" below): a tape from another game
 major.minor or with other gameplay mods doesn't start, and Run History says why on its page.
 0.25.1: nothing leaves the machine while Playback drives a run, the check included (`DrivenRunGuards`, under
-`ReplayProgress` below).
+`ReplayProgress` below). 0.25.2: patches are applied class by class (`ModEntry.PatchEach`): a class whose game method
+is missing (a private method renamed in a patch release) is logged and left out, and the rest still apply; before,
+`PatchAll` stopped at it and every later class went unpatched. Each guard on a private method is a class of its own.
 Next: take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
