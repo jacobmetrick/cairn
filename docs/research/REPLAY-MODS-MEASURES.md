@@ -14,8 +14,9 @@ Playback 0.25.0 (main at `3616b65`). Everything was headless on this PC; times m
 - **Seek.** Cairn lands on floors 19, 30 and 46 in **0.9–1.8 s from a cold start, every time, verified**. Replay2's
   anchor seek is as fast when it works (0.5–0.6 s once a replay is open, 4.1 s to open), but its replay of this run
   diverged and two of its four seeks never arrived. No other mod could seek on v0.114 (below). On two hand-played
-  v0.111.0 runs (section "Hand-played runs on v0.111.0"), **尖塔replay seeks faster than Cairn inside an open replay
-  (0.31–0.38 s, against Cairn's 0.9–1.0 s)**, though its first open takes 3.6 s and its Back one action (0.16 s) is
+  v0.111.0 runs (section "Hand-played runs on v0.111.0"), **尖塔replay seeks inside an open replay in 0.31–0.38 s**,
+  as fast as Cairn's own seek inside a replay (a 0.20 s median load, 0.30 s to the target; the 0.9–1.0 s first
+  compared here was Cairn's seek from the main menu: `JIANTA-REPLAY-TECHNIQUES.md`), though its first open takes 3.6 s and its Back one action (0.16 s) is
   slower than Cairn's in-fight Back (34 ms median). Spire Replay 战斗回放 enters a room in 1.2–1.5 s (4.4–4.8 s the
   first time) but its own checker verified none of its replays; RunReplays loads a floor's save in 0.6–4.2 s.
 - **Builds.** Most of these mods only half-work on current builds: 尖塔replay switches itself off on anything but
@@ -142,8 +143,9 @@ target, with a landing check; the harness: from the call to the first frame the 
 - **Spire Replay 战斗回放's checker verified nothing.** In four of five room replays it compared no checkpoints ("this
   replay matched no checkpoint"); in the one room it played to the end it reported 27 checkpoints that the recording
   doesn't have ("the replay has drifted").
-- **尖塔replay's in-replay seek is the one to study.** 0.3 s to another room inside an open replay is three times
-  Cairn's checkpoint seek. Worth reading how it reuses the loaded run between rooms (`NativeReplayPlayer.SeekFull`,
+- **尖塔replay's in-replay seek is the one to study.** 0.3 s to another room inside an open replay. (Read since,
+  in `JIANTA-REPLAY-TECHNIQUES.md`: it matches Cairn's own in-place load, 0.2 s; "three times" compared it with
+  Cairn's seek from the main menu.) Worth reading how it reuses the loaded run between rooms (`NativeReplayPlayer.SeekFull`,
   `SwitchFullCore`, payload v1.4.0 in `replay-mods\decompiled\SpireReplay-sakuya\payload-Previous`).
 
 ## How each one works (from the code)
