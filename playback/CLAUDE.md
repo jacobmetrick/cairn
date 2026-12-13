@@ -56,7 +56,8 @@ the cap was 80, measured with `--cairn-measure-copies`). 0.20.0: an event fight'
 event for a Rewards seek and a Back near the fight's end ("Event fight ends" below). 0.20.1: the floor strip collapses under a
 header (a triangle down while shown, up while collapsed; the row's Floors button before), the game's sound effects are
 silent through any fast-forward (a turn seek's, a seek's replay to its point), and the panel's shadow is its sibling (a
-top-level child was drawn over the game's tooltips). Next: the mod build check, take over.
+top-level child was drawn over the game's tooltips). 0.20.2: the sound effects are silenced on Godot's own SFX bus
+too (`NDebugAudioManager`: card deals, attack hits, exhausts), as the game's settings slider sets both. Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

@@ -25,8 +25,9 @@ internal static class SoundOff
         {
             if (!Covers.Contains(cover)) Covers.Add(cover);
             if (_off) return;
-            NAudioManager.Instance?.SetSfxVol(0f);
+            SetSfx(0f);
             _off = true;
+            ModEntry.Log($"sound effects off ({(cover is CanvasLayer l ? l.Name.ToString() : "the replay's fast-forward")})");
             ((SceneTree)Engine.GetMainLoop()).ProcessFrame += Watch;
         }
         catch (Exception ex) { ModEntry.LogError("sound off: " + ex.Message); Restore(); }
@@ -45,8 +46,19 @@ internal static class SoundOff
         if (Covers.Count == 0) { Restore(); return; }
         // Again each frame: a run's load sets the game's volumes from the player's settings on its way (0.18.11, the
         // user's look: a Back by load into ER0ZY92QYFGU floor 38 played its fight's sounds under the still).
-        try { NAudioManager.Instance?.SetSfxVol(0f); }
+        try { SetSfx(0f); }
         catch (Exception ex) { ModEntry.LogError("sound off: " + ex.Message); }
+    }
+
+    /// <summary>
+    /// The game's sound-effect volume on both its paths, as its own settings slider sets it (<c>NSfxVolumeSlider</c>): FMOD
+    /// through <c>NAudioManager</c>, and Godot's own SFX bus through <c>NDebugAudioManager</c>, where the card deals, attack
+    /// hits and exhausts play (0.20.2, the user's look: a turn seek's fast-forward was still heard with FMOD's alone).
+    /// </summary>
+    private static void SetSfx(float volume)
+    {
+        NAudioManager.Instance?.SetSfxVol(volume);
+        MegaCrit.Sts2.Core.Audio.Debug.NDebugAudioManager.Instance?.SetSfxAudioVolume(volume);
     }
 
     private static void Restore()
@@ -56,7 +68,8 @@ internal static class SoundOff
         try
         {
             ((SceneTree)Engine.GetMainLoop()).ProcessFrame -= Watch;
-            NAudioManager.Instance?.SetSfxVol(SaveManager.Instance.SettingsSave.VolumeSfx);
+            SetSfx(SaveManager.Instance.SettingsSave.VolumeSfx);
+            ModEntry.Log("sound effects back on");
         }
         catch (Exception ex) { ModEntry.LogError("sound back on: " + ex.Message); }
     }
