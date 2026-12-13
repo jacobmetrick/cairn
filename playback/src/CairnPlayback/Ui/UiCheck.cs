@@ -56,13 +56,15 @@ internal static class UiCheck
             int colon = raw.IndexOf(':');
             string verb = colon < 0 ? raw : raw[..colon], arg = colon < 0 ? "" : raw[(colon + 1)..];
             string? error = null;
+            var took = System.Diagnostics.Stopwatch.StartNew();
             try { error = await DoAsync(menu, verb, arg); }
             catch (Exception ex) { error = $"{ex.GetType().Name}: {ex.Message}"; ModEntry.LogError(ex.ToString()); }
             await Frames(2);
             // A shown panel must be on the screen (0.18.3: it sat under the whole-screen top bar node, off the screen).
             if (error == null && State() is var st && st.Contains("off the screen")) error = "the overlay's panel is off the screen";
             if (error != null) { _failures++; Write($"FAIL {raw}: {error}"); }
-            Write($"{raw} -> {State()}");
+            // 0.21.1: each action's time, so a slow seek or Back shows where it was slow.
+            Write($"{raw} ({took.Elapsed.TotalSeconds:0.0} s) -> {State()}");
         }
         Write(_failures == 0 ? "UI check: clean" : $"UI check: {_failures} failure(s)");
         ((SceneTree)Engine.GetMainLoop()).Quit();
@@ -299,7 +301,9 @@ internal static class UiCheck
     {
         bool ok = await WaitAsync(() => ReplaySession.Current is { } s && s.Busy == null && StepBack.Target == null
             && (s.Controller is { } c && (c.PausedAt != null || c.AtEnd) || s.Controller == null && s.Notice != null), 120);
-        return ok ? null : "the replay did not wait again within 120 s";
+        return ok ? null : $"the replay did not wait again within 120 s (busy: {ReplaySession.Current?.Busy ?? "-"}; replay: "
+            + $"{ReplaySession.Current?.Controller?.Status ?? "none"}, waiting \"{ReplaySession.Current?.Controller?.Waiting ?? "-"}\"; "
+            + $"Back target {StepBack.Target?.ToString() ?? "none"}; wait under way: {WaitWatch.Current}; game: {WaitWatch.GameState()})";
     }
 
     /// <summary>A button pressed as the mouse or a shortcut would: its own <c>pressed</c> signal.</summary>

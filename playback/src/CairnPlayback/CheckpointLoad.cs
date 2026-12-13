@@ -71,7 +71,11 @@ internal static class CheckpointLoad
         // An event fight's end (point 2, the fight's parent the event): the game's load puts the event under it itself.
         EventFightLoad.Loading = cp.Point == EventFightStartPoint;
         EventFightLoad.LoadingFightEnd = save.PreFinishedRoom is { IsPreFinished: true, ParentEventId: not null };
-        try { await NGame.Instance.LoadRun(state, save.PreFinishedRoom); }
+        try
+        {
+            using (WaitWatch.Begin($"the game's LoadRun of checkpoint #{cp.Record} (point {cp.Point})"))
+                await NGame.Instance.LoadRun(state, save.PreFinishedRoom);
+        }
         finally { EventFightLoad.Loading = false; EventFightLoad.LoadingFightEnd = false; }
         // A save with its fight finished (a fight-end checkpoint): entering that room set the player's combat state up
         // again, so the last fight's values go back after it. An event fight's start has its fight under way.

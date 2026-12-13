@@ -258,11 +258,7 @@ internal static class StepBack
         {
             if (t != here)
             {
-                if (here > t)
-                {
-                    rc.Log.Line($"Back: the replay passed record #{t} without stopping there (at #{here}); the Back is incomplete.");
-                    return ReplayController.BackGate.Go;
-                }
+                if (here > t) PassedTarget(rc, here);
                 return ReplayController.BackGate.Go;
             }
             await ArriveAsync(rc, here);
@@ -281,6 +277,26 @@ internal static class StepBack
         }
         _settledAt = -1;
         return ReplayController.BackGate.Go;
+    }
+
+    /// <summary>
+    /// The replay is at record <paramref name="here"/>, past the target it was on its way to without stopping there. The
+    /// check keeps the target, so its line says <c>back-incomplete</c>. From the overlay (0.21.1) the target is given up
+    /// here, logged where the game's log has it too: kept, the replay never paused again (a replay on its way to a target
+    /// does not stop for the player, <see cref="ReplayController.UiWaitAsync"/>) and ran on fast and covered with Back
+    /// refused, the shape of the one stall seen after an event fight's Rewards seek (WaitWatch); now it pauses at the
+    /// next decision.
+    /// </summary>
+    internal static void PassedTarget(ReplayController rc, int here)
+    {
+        if (Target is not int t || here <= t) return;
+        string line = $"Back: the replay passed record #{t} without stopping there (at #{here}); the Back ({_path}) is incomplete.";
+        rc.Log.Line(line);
+        if (!Interactive) return;
+        ModEntry.Log(line + " The replay waits here instead.");
+        Target = null;
+        _chainLeft = 0;
+        TaskHelperRun(ScreenCover.HideAsync());
     }
 
     private static Case? StartsHere(ReplayController rc, ReplayStep step)

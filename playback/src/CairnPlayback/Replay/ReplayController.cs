@@ -52,6 +52,9 @@ internal sealed partial class ReplayController
     private readonly ChoiceBroker _broker;
     private IDisposable? _selectorScope;
     private bool _stopped;
+
+    /// <summary>The replay was stopped (a Back's load, a seek, Quit, a step it could not perform).</summary>
+    internal bool IsStopped => _stopped;
     private ChecksumCheck? _checksums;
     private ActionExecutor? _executor;
     private ResumeReload? _resumeReload;
@@ -1483,20 +1486,34 @@ internal sealed partial class ReplayController
             Log.Line($"#{recordIndex}: the treasure room's awards still animating after 20 s; picking anyway.");
     }
 
-    /// <summary>Polls a condition every frame until it holds or the timeout passes.</summary>
-    internal async Task<bool> WaitUntilAsync(Func<bool> condition, double timeoutSeconds)
+    /// <summary>Polls a condition every frame until it holds or the timeout passes. While it waits, <see cref="WaitWatch"/>
+    /// knows where (the caller's file and line, and what the replay says it waits for); a wait that holds only after
+    /// <see cref="WaitWatch.SlowSeconds"/> or times out is logged (0.21.1).</summary>
+    internal async Task<bool> WaitUntilAsync(Func<bool> condition, double timeoutSeconds,
+        [System.Runtime.CompilerServices.CallerFilePath] string file = "", [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
     {
-        var deadline = Time.GetTicksMsec() + (ulong)(timeoutSeconds * 1000);
-        while (!_stopped)
+        ulong start = Time.GetTicksMsec();
+        var deadline = start + (ulong)(timeoutSeconds * 1000);
+        string what = WaitWatch.Place(file, line) + (Waiting is { } w ? $" ({w})" : "");
+        int frames = 0;
+        bool held = false;
+        using (WaitWatch.Begin(what))
         {
-            bool ok;
-            try { ok = condition(); }
-            catch { ok = false; }
-            if (ok) return true;
-            if (Time.GetTicksMsec() > deadline) return false;
-            await NextFrameAsync();
+            while (!_stopped)
+            {
+                bool ok;
+                try { ok = condition(); }
+                catch { ok = false; }
+                if (ok) { held = true; break; }
+                if (Time.GetTicksMsec() > deadline) break;
+                await NextFrameAsync();
+                frames++;
+            }
         }
-        return false;
+        if (frames > 0 && !_stopped
+            && WaitWatch.Report(what, held, (Time.GetTicksMsec() - start) / 1000.0, frames, timeoutSeconds) is { } report)
+            Log.Line(report + (held ? "" : " Game: " + WaitWatch.GameState()));
+        return held;
     }
 
     internal async Task SleepAsync(double seconds)

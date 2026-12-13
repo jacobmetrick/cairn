@@ -95,6 +95,8 @@ internal sealed class ReplaySession
         ModEntry.Log($"replay of {s.Name} from the tape browser, from {(floor is int f ? $"floor {f}" : "the start")}");
         LoadingScreen.Show(floor is int at ? $"Loading floor {at}…" : "Loading the tape…", s.Name);
         ReplayOverlay.Show(s);
+        // 0.21.1: a session busy for long says where it is (WaitWatch).
+        ((SceneTree)Engine.GetMainLoop()).ProcessFrame += s.WatchFrame;
         string target = floor?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? SeekTargets.Start;
         // A point inside the room: the checkpoint before its decision, then the replay to it (StepBack.GoTo).
         if (floor is int tf && turn == 1 && rooms.FirstOrDefault(r => r.Floor == tf) is { FightInRoom: true }) point = Point.Fight;
@@ -550,6 +552,7 @@ internal sealed class ReplaySession
         LoadingScreen.Hide();
         DrawingOff.EndAll("the replay ended");
         ReplayOverlay.Hide();
+        ((SceneTree)Engine.GetMainLoop()).ProcessFrame -= WatchFrame;
         if (Current == this) Current = null;
         ModEntry.Log($"replay of {Name} ended ({why})");
         Raise();
@@ -610,6 +613,12 @@ internal sealed class ReplaySession
         _fast?.Dispose();
         _fast = null;
         if (!Ended) LeftoverCardVfx.AfterFastForward(); // a card transform's shine the fast-forward left frozen (0.20.3)
+    }
+
+    private void WatchFrame()
+    {
+        try { WaitWatch.Tick(this); }
+        catch (Exception ex) { ModEntry.LogError("stall watch: " + ex.Message); }
     }
 
     /// <summary>The replay's own state changed (it waits, or goes on): the overlay refreshes.</summary>
