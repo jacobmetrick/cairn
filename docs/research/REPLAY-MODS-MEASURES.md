@@ -3,7 +3,8 @@
 The seven record-and-watch mods of [`REPLAY-MODS-TEST-LIST.md`](REPLAY-MODS-TEST-LIST.md), read (source or decompiled)
 and run on game **v0.114.0** in sts2-envs envs `rm-*`, one mod per env beside Cairn, plus two hand-played runs on
 v0.111.0 for the three mods that only run there, and one hand-played v0.114.0 run recorded by five at once. Cairn is Recorder 1.13.1 and
-Playback 0.25.0 (main at `3616b65`). Everything was headless on this PC; times move with the machine.
+Playback 0.25.0 (main at `3616b65`). Everything was headless on this PC; times move with the machine. Tier 2 (resume
+from a floor) is in [`REPLAY-MODS-TIER2.md`](REPLAY-MODS-TIER2.md).
 
 ## Summary
 

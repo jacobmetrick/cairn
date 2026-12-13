@@ -101,6 +101,8 @@ History Plus, Rewind 皮皮倒带, UnDoFloor, QuickLink. "None found" means no l
 | 11 | **Retry** (sts2mods1) with **Run Table** | [Nexus 992](https://www.nexusmods.com/slaythespire2/mods/992), [Nexus 995](https://www.nexusmods.com/slaythespire2/mods/995) | Updated 2026-05-23: old; try v0.111.0 | not stated | GitHub (the page links it; a fork is [retry-the-spire](https://github.com/666666lyc/retry-the-spire)) | Rebuilds a floor from Run History alone, even for runs before install; co-op maps |
 | 12 | **Run History Plus** (vmService), OnePunMan_'s | [Workshop 3843926787](https://steamcommunity.com/sharedfiles/filedetails/?id=3843926787) | Current: v0.115.0 | not stated | Not found | Not a replay mod: for our "search and filter past runs" idea, and to check it lists Cairn's tapes alongside without clashing |
 
+Retry 0.1.2 crashes every new run on v0.114; its maintained fork Retry the Spire 0.8.1 ([Workshop 3813193061](https://steamcommunity.com/sharedfiles/filedetails/?id=3813193061), MIT) works. Results: [`REPLAY-MODS-TIER2.md`](REPLAY-MODS-TIER2.md).
+
 RunItBack's original upload ([3771829763](https://steamcommunity.com/sharedfiles/filedetails/?id=3771829763)) is beta
 v0.109 only: skip it.
 
