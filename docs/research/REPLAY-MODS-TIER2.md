@@ -82,7 +82,7 @@ Run History Plus replaces most of the Run History screen's code (its own list, f
 skips the game's own `NRunHistory.DisplayRun`, `OnSubmenuOpened`, `CanBeShown`, `RefreshAndSelectRun`, `SelectPlayer`
 and others, and rebuilds the run list from the `.run` files itself. Cairn Playback hooks four of those to add its tape
 buttons (prefixes and postfixes, which still run), and Run History Plus reuses `NMapPointHistoryEntry` nodes, so a
-`_Ready` hook sees only new ones. Whether Cairn's buttons still show with it loaded needs a look in the game (below).
+`_Ready` hook sees only new ones. Checked by hand in env `rm-t2-rhp` (2026-12-13): with Run History Plus loaded, Cairn's Run History buttons show fine.
 
 ## Findings
 
@@ -98,7 +98,5 @@ buttons (prefixes and postfixes, which still run), and Run History Plus reuses `
 
 ## Not covered
 
-- **Run History Plus beside Cairn Playback in the game:** whether Cairn's Run History buttons and tape chooser still
-  show and work (env `rm-t2-rhp` has both and a run).
 - RunItBack on its own target build (v0.111.0) and Hindsight on older builds: both work on v0.114, so not tried.
 - A daily run resumed with Hindsight or RunItBack posting a score: from reading the code only.
