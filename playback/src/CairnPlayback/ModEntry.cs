@@ -33,6 +33,7 @@ public static class ModEntry
         harmony.PatchAll(typeof(ModEntry).Assembly);
         // Each on its own, failing safe (Run History stays the game's own where one does not apply).
         RunHistoryTapes.Install(harmony);
+        DrivenRunGuards.Install(harmony);
         Enabled = true;
         try { PlaybackStorage.Migrate(); }
         catch (Exception ex) { LogError($"Moving the old folder's tapes failed; they stay there. {ex}"); }

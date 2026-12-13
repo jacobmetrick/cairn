@@ -29,13 +29,14 @@ read for ideas only: no code of it is copied into Cairn. File references below a
   `ProgressState`, scoped by an `AsyncLocal`, and blocks every save mutation, metrics upload, stat and achievement by
   name. Reading the game for this showed a **real gap in Cairn**. `RunManager.OnEnded` uploads a daily run's score
   outside its `ShouldSave` guard. Cairn loads a daily checkpoint with its `DailyTime`, so a replay of a daily tape to
-  its end would likely upload a score under the viewer's account. That's a code read, not yet tested in the game.
+  its end uploads a score under the viewer's account. Confirmed in the game and **fixed in Playback 0.25.1**
+  (`DrivenRunGuards`).
 - **Its attempt tree is like the Recorder's resume planning.** Both hash a canonical save at every save and every
   load. Its "final attempt" bug isn't about the user's Save & Quit. It takes the newest segment as the kept route. The
   last four segments of run `SYMXBW3YFNXA` are empty reloads, made after the run had ended (the measurement's loads of
   the run's saves), and the last one is at floor 4.
-- **Ranked changes for Playback** are at the end. First: guard the daily score upload and the rest of the run's end.
-  Then measure how many in-fight Backs load because of the turn loop, before deciding on a loop restart. Then decide on
+- **Ranked changes for Playback** are at the end. The daily score guard is done (0.25.1).
+  Next, measure how many in-fight Backs load because of the turn loop, before deciding on a loop restart. Then decide on
   skipping preloads in the first seek. No new seek work is needed for in-replay seeks.
 
 ## 1. Seek inside an open replay
@@ -255,21 +256,25 @@ and the current run's deletion inside `if (ShouldSave)`, so Cairn's `shouldSave:
 - `if (DailyTime.HasValue)` comes after that block and calls `DailyRunUtility.UploadScore` whatever `ShouldSave`
   says.
 - `SavedRun.SetUp` passes `save.DailyTime` (`SavedRun.cs` line 36). So a replay of a daily run that reaches its end
-  (death or victory) would likely post a leaderboard score.
+  (death or victory) posts a leaderboard score.
 - The game posts only one score per player per daily (`ShouldUploadScore`). That makes it harmless for a player
   replaying their own daily. A tape someone else recorded, imported for a day the viewer hasn't played, would post
   under the viewer's account.
 
-This is a code read: no daily tape was replayed to its end with Steam online to confirm it.
+**Confirmed and fixed (Playback 0.25.1, 2026-12-13).** The route-A daily `25_11_2026_1P` was re-recorded by a replay,
+so its saves have no `dailyTime` and never reach the upload. A test copy with `dailyTime` put into its 14 checkpoint
+saves (env `cn-drg-daily`, Steam off) replayed clean to its death (174 of 174 checksums). The log shows the game
+calling `DailyRunUtility.UploadScore` there, and `DrivenRunGuards` skipping it. A tape recorded live from a daily
+keeps `dailyTime`, so before 0.25.1 its replay would have posted.
 `CheckUpdateEnemyDiscoveryAfterLoss` also writes to progress in memory outside the guard. Cairn's restore puts that
 back.
 
 ### Verdict
 
-- **Adopt, narrowly:**
-  - Block `DailyRunUtility.UploadScore`, and, as belt and braces, `MetricUtilities.Upload*`,
-    `StatsManager.Increment*` and `RunHistorySaveManager.SaveHistory`, while Playback drives the run
-    (`PlaybackStatus.DrivesRun`), in the check too.
+- **Adopted, narrowly (0.25.1):**
+  - `DrivenRunGuards` blocks `DailyRunUtility.UploadScore`, and, as belt and braces, the four
+    `MetricUtilities.Upload*`, both `IncrementArchitectDamage` and `SaveManager.SaveRunHistory`, while Playback
+    drives the run (`PlaybackStatus.Driving`), in the check too.
   - Alternatively, load with `DailyTime` null where nothing reads it. But the daily's modifiers come from the save, and
     `DailyTime` feeds the score, so a guard is safer.
   - These are game methods, so the guard is generic and names no mod.
@@ -374,7 +379,7 @@ lists it as unsupported (the root `CLAUDE.md`'s example is a `playback/docs/UNSU
 
 | # | Change | Expected gain | Risk and notes |
 |---|---|---|---|
-| 1 | **Guard the run's end while Playback drives the run.** Skip `DailyRunUtility.UploadScore`, and also `MetricUtilities.Upload*`, `StatsManager.Increment*` and `RunHistorySaveManager.SaveHistory` (an explicit list, in the check too). First confirm in a game check that a daily tape replayed to its end reaches `UploadScore` (log it, Steam offline). | No leaderboard score posted under the viewer's account from someone else's daily tape. Safety, not speed. | Low: four game methods. Generic. |
+| 1 | **Done in 0.25.1: guard the run's end while Playback drives the run** (`DrivenRunGuards`: the daily score upload, run metrics, Architect stats, the history write; confirmed in a game check). | No leaderboard score posted under the viewer's account from a daily tape. Safety, not speed. | Low: an explicit list of game methods, each patched only if present. Generic. |
 | 2 | **Count the in-fight Backs that load only because of the turn loop's stage** (`FightCopies.TurnStage` refusals, logged with a reason). If they are frequent, restart the loop after the write-back, from a player-play boundary only, refusing if the old loop task is still running. | Each such Back goes from about 1.0 s (a load and the fight replayed) to about 34 ms. Worth it only if the count is large. | Medium: private game methods by reflection. Re-check on every game build; co-op ready signals need care (743C77T9VBXN `113:2`). |
 | 3 | **Skip the preloads on the first seek too** (`BackLoadNoPreloads` for every in-run load, or for a seek from Run History), measured against the room's first frames. | Up to about 0.5 s of the cold seek's 0.7–1.1 s (`LoadRun` 657–792 ms with preloads, 146 ms without). Some of it comes back as assets loading on first use. | Low to medium: assets load on first use in the room, which in a window may show as stutter under the loading screen. Measure first. |
 | 4 | **Correct REPLAY-MODS-MEASURES' seek comparison.** Done with this page: Cairn's in-replay seek is 0.20 s load and 0.30 s median to target, against 尖塔replay's 0.31–0.38 s. | Accurate docs. | None. |

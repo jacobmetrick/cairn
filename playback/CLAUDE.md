@@ -91,6 +91,8 @@ windowed look: the charm left of the run's summary line, a co-op run's re-record
 replay comes back to its run in Run History (`docs/RUN-HISTORY.md` section 7.3). 0.24.3: the charm right under the
 character portraits, centred. 0.25.0: the mod build check (`ModBuildCheck`, "Mods" below): a tape from another game
 major.minor or with other gameplay mods doesn't start, and Run History says why on its page.
+0.25.1: nothing leaves the machine while Playback drives a run, the check included (`DrivenRunGuards`, under
+`ReplayProgress` below).
 Next: take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
@@ -455,6 +457,15 @@ about it: the shared notes' `overlay-handover.md`; the test lists for a windowed
   then Skip) and at the tape's end. No session, no guard: the unattended check is unchanged.
 - `ReplayProgress` (ported): while a session lasts the player's progress is kept and put back, the progress file is
   not written, and there are no achievements or seen marks. The unattended check has no session and is unchanged.
+- `DrivenRunGuards` (0.25.1): while Playback drives a run (`PlaybackStatus.Driving`, the check included), these game
+  methods do nothing: `DailyRunUtility.UploadScore`, `MetricUtilities.UploadRunMetrics`, `UploadSettingsMetric`,
+  `UploadAchievementMetric`, `UploadEpochMetric`, `StatsManager` and `SteamStatsManager.IncrementArchitectDamage`, and
+  `SaveManager.SaveRunHistory`. Each skip is logged ("Playback drives the run: … skipped."). The run loads with saving
+  off, which already keeps `RunManager.OnEnded` from the rest, but its daily score upload stands outside that guard,
+  and a daily tape recorded live keeps the save's `dailyTime`. Proof (2026-12-13, env `cn-drg-daily`): a copy of
+  `25_11_2026_1P` with `dailyTime` put into its checkpoint saves (the route-A re-records have none, since they were made
+  by a replay) replayed clean to its death, and the log shows `DailyRunUtility.UploadScore skipped`. Each method is
+  patched on its own and only if the game has it (`DrivenRunGuards.Install`).
 
 `--cairn-ui=SCRIPT` (headless, in a `-World cairn` env; `sts2env.ps1 check ENV -PlaybackArgs '--cairn-ui=…'`: the
 check's own tapes are then ignored) drives Run History and the overlay through their buttons' `pressed` signals and
