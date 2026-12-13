@@ -131,8 +131,11 @@ internal sealed class FloorStrip
     public void Select(RoomGlyph room)
     {
         var points = ReplaySession.PointsOf(room);
-        var fight = room.Seekable ? _turnsOf?.Invoke(room) : null;
+        var fight = room.Seekable && _onTurn != null ? _turnsOf?.Invoke(room) : null;
         if (points.Count <= 1 && fight == null) { CloseChooser(); _onPick(room, ReplaySession.Point.Room); return; }
+        // Turn 1 is the fight's start (0.20.3, the user's look: "Fight" and "1" went to the same place): with the ticks,
+        // a combat room's start and an event's Fight point are left out.
+        if (fight != null) points = points.Where(p => p != ReplaySession.Point.Fight && (room.FightInRoom || p != ReplaySession.Point.Room)).ToList();
         _onChoose?.Invoke(room);
         foreach (var child in _choices.GetChildren()) { _choices.RemoveChild(child); child.QueueFree(); }
         _ticks.Clear();
@@ -152,7 +155,8 @@ internal sealed class FloorStrip
             {
                 int turn = k;
                 var tick = UiKit.TextButton(k.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    $"Turn {k}: go to the start of turn {k} of the fight", () => _onTurn(fight, turn));
+                    k == 1 ? "Turn 1: go to the start of the fight" : $"Turn {k}: go to the start of turn {k} of the fight",
+                    () => { if (stay) { MarkPoint(buttons, null); _tickMarked = -1; MarkTurn((fight, turn)); } _onTurn!(fight, turn); });
                 tick.CustomMinimumSize = new Vector2(34, 40);
                 tick.Name = $"CairnPointTurn{k}";
                 tick.AccessibilityName = $"Turn {k}";
@@ -169,9 +173,9 @@ internal sealed class FloorStrip
             var b = UiKit.TextButton(text, p switch
             {
                 ReplaySession.Point.Fight => "go to the start of the fight",
-                ReplaySession.Point.Rewards => "go to the reward screen after the fight",
+                ReplaySession.Point.Rewards => "go to the end of the fight: its rewards, or the event going on",
                 _ => "go to the start of the room",
-            }, () => { if (stay) MarkPoint(buttons, p); else CloseChooser(); _onPick(room, p); });
+            }, () => { if (stay) { MarkPoint(buttons, p); _tickMarked = -1; MarkTurn(null); } else CloseChooser(); _onPick(room, p); });
             b.Name = $"CairnPoint{p}";
             _choices.AddChild(b);
             buttons.Add(b);
@@ -181,8 +185,9 @@ internal sealed class FloorStrip
         bool keys = floorButton != null && floorButton.HasFocus();
         Choosing = room;
         _chooser.Visible = true;
-        if (stay && points.Count > 0) MarkPoint(buttons, points[0]);
-        MarkTurn(_current);
+        if (stay && fight != null && !points.Contains(ReplaySession.Point.Room)) { _tickMarked = -1; MarkTurn((fight, 1)); } // the room's start is turn 1
+        else if (stay && points.Count > 0) { MarkPoint(buttons, points[0]); _tickMarked = -1; MarkTurn(null); }
+        else MarkTurn(_current);
         Callable.From(() =>
         {
             for (int i = 0; i < buttons.Count; i++)
@@ -215,7 +220,8 @@ internal sealed class FloorStrip
     }
 
     /// <summary>For the UI check: the turn ticks the chooser shows, and the marked one.</summary>
-    public string TicksFacts() => _ticks.Count == 0 || !_chooser.Visible ? "no turn ticks" : $"{_ticks.Count} turn ticks, turn {_tickMarked + 1} marked";
+    public string TicksFacts() => !_chooser.Visible ? "no turn ticks" : (_ticks.Count == 0 ? "no turn ticks" : $"{_ticks.Count} turn ticks, turn {_tickMarked + 1} marked")
+        + $"; chooser [{string.Join(" ", _choices.GetChildren().OfType<Button>().Select(b => b.Text))}]";
 
     private static void Gold(Button b, bool on)
     {
@@ -225,7 +231,7 @@ internal sealed class FloorStrip
 
 
     /// <summary>The picked point's button in gold, the others as they were.</summary>
-    private static void MarkPoint(List<Button> buttons, ReplaySession.Point picked)
+    private static void MarkPoint(List<Button> buttons, ReplaySession.Point? picked)
     {
         foreach (var b in buttons)
         {

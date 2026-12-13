@@ -57,9 +57,16 @@ event for a Rewards seek and a Back near the fight's end ("Event fight ends" bel
 header (a triangle down while shown, up while collapsed; the row's Floors button before), the game's sound effects are
 silent through any fast-forward (a turn seek's, a seek's replay to its point), and the panel's shadow is its sibling (a
 top-level child was drawn over the game's tooltips). 0.20.2: the sound effects are silenced on Godot's own SFX bus
-too (`NDebugAudioManager`: card deals, attack hits, exhausts), as the game's settings slider sets both. 0.21.0: a combat-layout event's fight start (point 4 from Cairn
-Recorder 1.11.0: Punch Off, The Lantern Key) is entered over the combat state the event made, and such a fight's end
-(point 2) no longer rolls the monsters' HP twice ("Event fight starts" below). Next: the mod build check, take over.
+too (`NDebugAudioManager`: card deals, attack hits, exhausts), as the game's settings slider sets both. 0.20.3, the
+user's look at turn seeks (`docs/TURN-SEEKS.md` section 7): a card transform's shine the fast-forward left frozen (a
+blank white card) is taken off when a fast-forward ends (`Replay/LeftoverCardVfx`); turn 1 replaces the chooser's Fight
+(a combat room's start, an event's Fight point); the browser's chooser offers the turns too; next turn at the last turn
+goes past the fight (its rewards, or the event going on), previous turn from there back to the last turn. 0.20.4: the
+choosers' Rewards is called End (the fight's end: its rewards, or the event going on), and the top bar's charm has a
+dark outline and an outlined shadow down and to the right, as the game's top-bar icons (a `CanvasGroup` blends the
+shadow as one picture). 0.21.0: a combat-layout event's fight start (point 4 from Cairn Recorder 1.11.0: Punch
+Off, The Lantern Key) is entered over the combat state the event made, and such a fight's end (point 2) no longer
+rolls the monsters' HP twice ("Event fight starts" below). Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -410,7 +417,7 @@ input actions pushed into the viewport (`nav:ui_left`, `press` = `ui_select`), a
 `checks\ui-TIME.txt` (with the screen shown: `map`, the overlay screen on top, `combat`, else the room), ending `UI
 check: clean` or `N failure(s)`. Actions: `import:PATH`, `open`, `pick:TEXT` or `pick:TEXT@SOURCE`, `start:FLOOR[:POINT]`, `select:FLOOR` (the browser's glyph alone: 0.13.2 takes the floor at once and marks it, the chooser left open),
 `replay`, `step`, `play:SECONDS` (Play, then Pause), `back`, `skip`, `stuck`, `details`, `speed:X`, `floor:FLOOR[:POINT]`
-(`POINT` `Room`, `Fight`, `Rewards`, `TurnK`: the chooser's button; without one the room's start), `point:POINT`, `floors`, `prevturn`, `nextturn`,
+(`POINT` `Room`, `Fight`, `Rewards`, `TurnK`: the chooser's button; without one the room's start), `point:POINT`, `floors`, `prevturn`, `nextturn`, `cards` (each hand card node's state and effects, in the game's log),
 `key:KEY` (through the game's input: `key:F8`), `charm`, `quit`, `try:MOVE` and `tryok:MOVE` (a move of the player's
 own, `card` or `endturn`, that the guard must refuse or let through), `nav:ACTION`, `press`, `focus:NAME`,
 `expect:TEXT` (`+` for a space), `wait:SECONDS` (`Ui/UiCheck.cs`). Run 2026-12-12 in `cn-ui-1` on 0QMW9DE588F4, the

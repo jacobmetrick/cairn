@@ -1,0 +1,75 @@
+using System.Reflection;
+using Godot;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Nodes.Cards;
+using MegaCrit.Sts2.Core.Nodes.Vfx.Cards;
+
+namespace CairnPlayback;
+
+/// <summary>
+/// A card transformed in the hand gets the game's shine (<see cref="NCardTransformShineVfx"/>, in the card node's
+/// <c>CardVfxContainer</c>): a white overlay tweened in over the card, the card updated to its new self, the overlay
+/// tweened out, the effect freed two seconds later. The effect kills its tween when it leaves the tree, and its frame
+/// waits end the whole effect when it is outside the tree at a frame. During a fast-forward (a turn seek forward, a Back's
+/// or a seek's replay to its target) a hand card's node can leave and re-enter the tree during the shine, and then the
+/// overlay stays opaque on the card for good: a blank white card (0.20.3, the user's look: 0VSKKWZQY9D2 floor 48, turn 9
+/// after a seek from turn 6, two cards). A plain replay at the player's speed does not show it.
+/// <para>
+/// When a fast-forward ends (<see cref="ReplaySession"/> turns its speed off), and again 1.5 s later, every shine whose
+/// overlay shows but whose tween is not running is taken off as the game takes off an interrupted one: the overlay and
+/// glow cleared, the card's scale back to 1, the effect freed; the card is not changed (a frozen shine can be from a
+/// transform long before, on a card node the hand has since given another card: updating it showed a card the hand does
+/// not hold). A shine under way always has its tween running, except in the short wait before the card's update (under
+/// a second, the new card in the hand and the node still showing the old one), which only the later pass takes.
+/// </para>
+/// </summary>
+internal static class LeftoverCardVfx
+{
+    private const BindingFlags Inst = BindingFlags.Instance | BindingFlags.NonPublic;
+    private static readonly FieldInfo? Overlay = typeof(NCardTransformShineVfx).GetField("_overlay", Inst);
+    private static readonly FieldInfo? Glow = typeof(NCardTransformShineVfx).GetField("_borderGlow", Inst);
+    private static readonly FieldInfo? TweenField = typeof(NCardTransformShineVfx).GetField("_tween", Inst);
+    private static readonly FieldInfo? CardNode = typeof(NCardTransformShineVfx).GetField("_cardNode", Inst);
+    private static readonly FieldInfo? EndCard = typeof(NCardTransformShineVfx).GetField("_endCard", Inst);
+
+    /// <summary>A fast-forward ended: finish the shines left frozen now, and again in 1.5 s.</summary>
+    public static void AfterFastForward()
+    {
+        Sweep(beforeUpdateToo: false);
+        var tree = (SceneTree)Engine.GetMainLoop();
+        tree.CreateTimer(1.5, processAlways: true, processInPhysics: false, ignoreTimeScale: true).Timeout += () => Sweep(beforeUpdateToo: true);
+    }
+
+    /// <param name="beforeUpdateToo">Also a shine whose card has not taken its new self yet (it may be in the wait before
+    /// the update when the fast-forward has just ended, so only the later pass takes it).</param>
+    private static void Sweep(bool beforeUpdateToo)
+    {
+        try
+        {
+            if (MegaCrit.Sts2.Core.Nodes.Rooms.NCombatRoom.Instance is not { } room || !GodotObject.IsInstanceValid(room)) return;
+            foreach (var shine in All(room).OfType<NCardTransformShineVfx>().ToList())
+            {
+                if (!GodotObject.IsInstanceValid(shine) || shine.IsQueuedForDeletion()) continue;
+                if (Overlay?.GetValue(shine) is not CanvasItem overlay || overlay.SelfModulate.A < 0.01f) continue;
+                if (TweenField?.GetValue(shine) is Tween t && GodotObject.IsInstanceValid(t) && t.IsValid() && t.IsRunning()) continue;
+                var card = CardNode?.GetValue(shine) as NCard;
+                var end = EndCard?.GetValue(shine) as CardModel;
+                // Under way, before the card's update, a shine's new card is in the hand and its node still shows the old one.
+                bool updated = card != null && end != null && (card.Model == end || end.Pile?.Type != MegaCrit.Sts2.Core.Entities.Cards.PileType.Hand);
+                if (!updated && !beforeUpdateToo) continue;
+                overlay.SelfModulate = new Color(1, 1, 1, 0);
+                if (Glow?.GetValue(shine) is CanvasItem glow) glow.SelfModulate = new Color(1, 1, 1, 0);
+                if (card != null && GodotObject.IsInstanceValid(card)) card.Scale = Vector2.One;
+                shine.QueueFree();
+                ModEntry.Log($"a card's transform shine left frozen by the fast-forward was taken off ({end?.Id.ToString() ?? "?"}, on {card?.Model?.Id.ToString() ?? "?"})");
+            }
+        }
+        catch (Exception ex) { ModEntry.LogError("leftover card vfx: " + ex.Message); }
+    }
+
+    private static IEnumerable<Node> All(Node n)
+    {
+        yield return n;
+        foreach (var child in n.GetChildren()) foreach (var d in All(child)) yield return d;
+    }
+}

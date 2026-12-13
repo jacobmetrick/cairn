@@ -10,9 +10,9 @@ Written by hand; rewrite the affected rows when a build step of design 11.3 land
 | Status | Recorder | Playback | Format and tools | Testing | All |
 |---|---:|---:|---:|---:|---:|
 | Yes | 19 | 21 | 6 | 3 | **49** |
-| Partial | 2 | 8 | 4 | 4 | **18** |
+| Partial | 2 | 7 | 4 | 4 | **17** |
 | No | 6 | 7 | 1 | 0 | **14** |
-| Replaced | 5 | 6 | 3 | 0 | **14** |
+| Replaced | 5 | 7 | 3 | 0 | **15** |
 | Not planned | 3 | 3 | 1 | 0 | **7** |
 
 - **Yes**: the new world has it.
@@ -105,7 +105,7 @@ are design 11.3.
 | `TimerProbe` (`CAIRN_CHECK_TIMER`), `StepTimings` per-step breakdown | No | Not ported |
 | Resumes: records a reload undid are skipped; `ResumeReload` | Yes | `Replay/ResumeReload.cs` (0.6.0). Gaps are new (below) |
 | Co-op replay as host of an empty lobby; teammates' actions, choices and messages from the tape | Yes | `Replay/CoopReplay.cs` (0.4.0) |
-| Per-player unlocks; overrides in `unlocks/SEED.json` | Partial | Unlocks come with the checkpoint save (`CheckpointLoad.cs`). There is no override file |
+| Per-player unlocks; overrides in `unlocks/SEED.json` | Replaced | Each player's unlocks are in the tape (header 120, Checkpoint key 20) and come with every checkpoint save (`CheckpointLoad.cs`), so co-op seats keep their own. The override file filled in unlocks the old tapes lacked; `.cairn` tapes carry them, so none is needed (2026-12-12) |
 | Mod build check: match, warn, refuse, "Replay anyway" (`ModBuildCheck`) | No | Step 5 (mods) |
 | Mod state replay: saved props put back, key 30 digest checked | Yes | `Mods/ModStateReplay.cs` and the ported core (0.7.0). New: a change record (occasion 3) is applied at its checkpoint's save point, not when the step loop reaches it (`VW1VLVVB5EQU`); a tape with state of a mod not loaded is refused |
 | Declared and BaseLib config applied in memory during a replay | Yes | `Mods/DeclaredConfigReplay.cs` (0.7.0): before the checkpoint loads; the player's values come back after |
@@ -184,6 +184,11 @@ The old world kept a parked backlog (its coordinator's memory and sts2-envs `STA
 on 2026-12-11 which of those the new world still wants. They join the No and Partial rows above as work to cover; none
 is started yet.
 
+Checked again 2026-12-12: this file covers the whole of the old backlog (the `cairn-later-features` memory and
+`STATUS.md` "Parked"). Every item is either below, a row above ("co-op signals" are the emotes and pings of
+"Attention and offers"; ARAM: Mayhem's rune screen is a route-B case in `SCENARIO-INVENTORY.md`), or in "Not carried
+over" at the end. There is no need to consult the old lists again.
+
 | Wanted | Notes |
 |---|---|
 | Playback UI redo and a seek UI | Done in Playback 0.9.0: tape browser, overlay, floor strip. The user's first windowed look (2026-12-12) led to 0.12.0: a loading screen, F2 and a top-bar charm to hide the overlay, seeks to a fight's start or rewards, the strip and speed toggles. The Back test list is `playback/docs/BACK-MANUAL-TESTS.md` |
@@ -193,12 +198,29 @@ is started yet.
 | Full combat-state dumps on request, without editing config | Per run, per env or from Playback; today an env's repro flag is edited by hand |
 | A save setting after Take over | Once Playback has Take over; how a saving taken-over run fits its branched tape (Session records, branched tapes) |
 | Shared replay mode | Players watch together, each a real co-op client on a seat; only the host has controls. Builds on co-op Playback |
-| Take over (Playback) | Hand the replayed run to the player at any point, with its branched tape. Not in the first overlay (2026-12-12); wanted later |
+| Take over (Playback) | Hand the replayed run to the player at any point, with its branched tape. Not in the first overlay. **Wanted next** (2026-12-12) |
 | Show the paths a reload undid (Playback) | A save and quit or a rollback marks what the reload undid as superseded, and a replay skips it (format spec 5.6), so a replay follows the path that went on. Wanted later: a toggle in Details to watch the undone paths too, rejoining the trunk at the reload. Parked 2026-12-12 |
-| Attention display toggle | Show what the recording player looked at and was offered (old E17). Needs the Recorder to write it first; wanted later |
-| Choose the seat to watch | Watch a co-op tape as any seat, not only the recorded one. Not in the first overlay; wanted later |
-| Import RunReplays logs and Retry the Spire snapshots | Converting them to `.cairn` would be a `cairn-tool` job |
+| Attention display toggle | Show what the recording player looked at and was offered (old E17). Needs the Recorder to write it first. **Wanted next** (2026-12-12) |
+| Choose the seat to watch | Watch a co-op tape as any seat, not only the recorded one. Not in the first overlay. **Wanted next** (2026-12-12) |
+| Decision timing, recorded and played back | The Recorder writes E12 (think time, pauses, focus, lag, game speed; the Recorder row above) and Playback reflects it in the replay, for example pacing decisions as they were played. **Wanted next** (2026-12-12) |
+| Back with Workshop mods, and Back during autoplay | Neither is tested yet. **Wanted next** (2026-12-12) |
+| Workshop readiness pass | Before the first Workshop release: each mod's version is kept by hand in two places (csproj `<Version>` and the manifest; they agree today) and the Recorder's `build.ps1` doesn't stamp `min_game_version` the way Playback's does; the Workshop descriptions; a pass over the Workshop rules R1–R5. The Recorder as a dependency of Playback: the game's loader refuses to load a mod whose dependency is missing, disabled or failed (`ModManager.TryLoadMod`, `MISSING_DEPENDENCY`), with no optional kind, so the manifest keeps `dependencies: []`; Steam's Required Items (set by the uploader's `workshop.json`) is separate, and a nudge can go in the description or a Playback notice (checked 2026-12-12). Logged 2026-12-12 |
+| Import RunReplays logs and Retry the Spire snapshots | Converting them to `.cairn` would be a `cairn-tool` job. Parked, still wanted (2026-12-12) |
 | Headless stalls | Only if they recur; the new lane already relaunches after a stall |
+
+## Open follow-ups (not features)
+
+Checks and fixes found while building, kept here so they aren't lost (2026-12-12).
+
+| Follow-up | Notes |
+|---|---|
+| Measurements that need a window | Drawing off under the Back cover (`REPLAY-SPEED.md` 7.3), the replay-speed gains, Alt-F4 and the close button with the Recorder's quit wait, floor-strip clicks. Need the user at the machine |
+| Back times on a quiet machine | Re-measure Back after the card-pick, copy-budget and event-fight changes; deferred until the machine is quiet |
+| Back from a fight's second decision to its first | Loaded a checkpoint instead of using a fight copy; keeping a copy of every decision (Playback 0.19.2) may have fixed it, unverified |
+| A stall on `9LJM56441HVB` under load | Playback 0.20.0: 28 s after a seek, then a hang on Back, once in three runs on a busy machine. Being investigated (2026-12-12) |
+| Fight start in events with monsters on screen | Punch Off, The Lantern Key and The Architect get no point-4 checkpoint. Being worked (2026-12-12) |
+| Reference tapes | `new-replay.tsv` and solomon CI still use `tapes\rra17`; moving them to the event-fight re-records is being worked (2026-12-12) |
+| Godot binding crash | The GC finalizing temporaries the engine still uses (Playback 0.19.1 works around it); consider reporting it to Mega Crit |
 
 Not carried over: co-op in the simulator (the new seek loads checkpoints, it does not simulate), the SPGN spec work
 (CDDL and Kaitai checks, spec questions for Spirebird's author, Spirebird's reset-policy entry: `.cairn` has its own

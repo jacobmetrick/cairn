@@ -107,3 +107,29 @@ M MB kept") and written to `back-*.tsv` as case `overlay-turn`.
 - **Co-op, UKZK8EKNGQ67 floor 8** (2 players, 11 turns, 112 decisions): 9 turn seeks, each on the turn's first decision,
   0 divergences. `turn-fight-copy` 52–81 ms, `turn-forward` 0.6–1.9 s, `turn-load-later-room` 7.4 s (from floor 7 to turn
   10, replaying 9 turns). UI check: clean.
+
+## 7. The user's windowed look (0.20.3)
+
+- **Blank white cards after a turn seek** (0VSKKWZQY9D2 floor 48, turn 6 → 9, two cards; the user saw a similar look in UKZK8EKNGQ67
+  floor 8 from its start, not reproduced headless: no frozen shine there). The `--cairn-ui` action `cards` writes each hand card node's state to the game's log. All of them were as
+  after plain Steps (model, visibility, modulate, scale) except two, each holding the game's card-transform shine
+  (`NCardTransformShineVfx`) with its white overlay fully opaque, still there seconds later. The shine kills its tween
+  when it leaves the tree, and its frame waits end the whole effect when it is outside the tree at a frame. During a
+  fast-forward a hand card's node left and re-entered the tree during the shine, which froze it. A frozen shine can be
+  from a transform long before, on a card node the hand has since given another card. Turn 1 → 9 straight did not show
+  it; turn 6 then 9 did, every time. Fix (`Replay/LeftoverCardVfx`): when a fast-forward ends, and again 1.5 s later,
+  a shine whose overlay shows but whose tween is not running is taken off as the game takes off an interrupted one
+  (overlay cleared, the card's scale back to 1, the effect freed, the card not changed). After the fix, turn 6 → 9 logs
+  two shines taken off, and every hand card node matches the hand.
+- **"Fight" and "1" were the same place.** Turn 1 replaces them in the chooser: a combat room offers 1 … N and Rewards,
+  an event Event, 1 … N and Rewards. From outside the fight, turn 1 seeks the fight's start (the room's start, with the
+  opening effects seen, or an event's Fight point). Inside it, turn 1 is a turn seek (a write-back).
+- **Turns from the tape browser.** The browser's chooser offers the same ticks. A turn after the first starts the
+  replay at the checkpoint before that turn's first decision and replays to it (`ReplaySession.Start(..., turn)`).
+- **Next turn at the last turn** goes to the first decision after the fight: its rewards, the event going on after an
+  event's fight, or the room's way out. Previous turn from there goes back to the fight's last turn.
+- **When a turn seek in a fight loads.** A turn whose first decision is a choice inside an action (a card choice at the
+  turn's start: ER0ZY92QYFGU floor 38, turns 2 and 3) has no copy (copies are taken before actions). Nothing can be
+  written back while the replay waits at such a choice, because the action is waiting for it. Those seeks load the room
+  (0.8–2 s) and land right. The log says why a Back or turn seek inside a fight loads ("no copy written back for record
+  #N: …").
