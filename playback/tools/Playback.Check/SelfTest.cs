@@ -607,6 +607,27 @@ static class SelfTest
         Check(RunHistoryShelf.IsTapeName(d.Name) && !RunHistoryShelf.IsTapeName("200.run"), "history: tape names are never .run names");
         Check(RunHistoryShelf.Find(runs, 200, "B") == b && RunHistoryShelf.Find(runs, 200, "Z") == null, "history: the shown run by start time and seed");
 
+        // Co-op re-records: each seat re-recorded apart has its replay's start time; one entry all the same (0HMKWXD21573).
+        TapeRow Coop(string seed, long start, ulong seat, string file, long size, string players = "1,2", string chars = "Silent + Silent")
+        {
+            var r = Row(seed, start, seat, file, size);
+            r.Coop = true; r.Players = 2; r.PlayerSet = players; r.Characters = chars;
+            return r;
+        }
+        var coop = RunHistoryShelf.Runs(new[] { "400.run" }, new[]
+        {
+            Coop("E", 410, 1, "e1-old.cairn", 300), Coop("E", 420, 2, "e2.cairn", 200), Coop("E", 430, 1, "e1-new.cairn", 310),
+            Coop("E", 440, 1, "e-others.cairn", 300, players: "1,3"),            // other players: another run
+            Coop("E", 400, 2, "e2-real.cairn", 250),                             // the seat recorded in the real run: its .run
+            Row("F", 450, null, "f1.cairn"), Row("F", 460, null, "f2.cairn"),    // one player, one seed, twice: two runs
+        }, _ => "E");
+        var e = coop.Single(r => r.Seats.Any(s => s.FileName == "e2.cairn"));
+        Check(coop.Count == 4 && e.Seats.Count == 4 && e.HasRunFile && e.Name == "400.run",
+            $"history: a co-op run's re-recorded seats are one entry, named by its .run ({coop.Count} runs, {e.Seats.Count} seats, {e.Name})");
+        Check(e.SeatFor(1).FileName == "e1-new.cairn" && e.SeatFor(2).FileName == "e2-real.cairn",
+            $"history: a seat with several tapes picks its fullest ({e.SeatFor(1).FileName}, {e.SeatFor(2).FileName})");
+        Check(coop.Count(r => r.Seed == "F") == 2, "history: single-player runs of one seed are never joined");
+
         // 0.23.0 (format spec 5.9): a RunEnd of Cairn Recorder 1.12.0 holds the run's final save (key 4), preferred
         // over the last checkpoint, as it is (nothing added), with its dread streak and platform.
         const string checkpointSave = "{\"map_point_history\":[[{\"map_point_type\":\"ancient\",\"rooms\":[{\"room_type\":\"event\"}]}]],\"run_time\":10}";

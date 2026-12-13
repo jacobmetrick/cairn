@@ -103,6 +103,7 @@ internal static class UiCheck
             case "open":
             {
                 // The compendium from the main menu, then its Run History button, as the player goes.
+                if (RunHistoryTapes.Screen != null) return null; // already open: a replay's end came back to it
                 if (MainMenuHook.Menu is not { } m || !GodotObject.IsInstanceValid(m)) return "no main menu";
                 var compendium = m.SubmenuStack.PushSubmenuType<MegaCrit.Sts2.Core.Nodes.Screens.MainMenu.NCompendiumSubmenu>();
                 await Frames(3);
@@ -177,7 +178,10 @@ internal static class UiCheck
             case "quit":
                 Press(Find<Button>("CairnQuit"));
                 await WaitAsync(() => ReplaySession.Current == null && MainMenuHook.Menu is { } mm && GodotObject.IsInstanceValid(mm), 60);
-                return ReplaySession.Current == null ? null : "the replay did not end";
+                if (ReplaySession.Current != null) return "the replay did not end";
+                await Frames(2);
+                await WaitAsync(() => !RunHistoryTapes.Returning, 20); // back to the run in Run History
+                return RunHistoryTapes.Returning ? "the way back to Run History did not finish" : null;
             case "play":
             {
                 double seconds = double.Parse(arg, CultureInfo.InvariantCulture);

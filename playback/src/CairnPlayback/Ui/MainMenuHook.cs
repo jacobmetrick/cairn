@@ -15,7 +15,9 @@ internal static class MainMenuHook
     public static void Postfix(NMainMenu __instance)
     {
         Menu = __instance;
+        bool replayed = ReplaySession.Current != null;
         ReplaySession.OnMainMenu();
+        if (replayed) RunHistoryTapes.ReturnAfterReplay(__instance);
         UiCheck.OnMainMenu(__instance);
     }
 }

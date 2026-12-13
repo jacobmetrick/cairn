@@ -97,6 +97,13 @@ Co-op: each seat's tape is the same run (same start time, same seed). One entry;
 player when there is one, else a single-player tape, else the fullest (a finished tape before one in progress). The game's screen already shows each player's icon; clicking another
 player's icon switches to that seat's tape.
 
+Co-op re-records (0.24.2, the user, 2026-12-13: 0HMKWXD21573's two seats, each re-recorded twice, were four entries): a
+re-record's key 9 is its replay's start, so seats re-recorded apart don't share one. Co-op runs of the same seed,
+characters, ascension, player count and players (header key 120's net IDs, compared and never shown, when both tapes
+have them) are one entry too, named by the `.run` if one of them has it. A seat with several tapes picks its fullest
+(finished first, then the biggest, then the newest). Single-player runs of one seed are never joined: one player can
+play a seed twice. The original start time beside the replay's (section 8) would make this exact.
+
 ## 5. The charm and the chooser
 
 - **Charm**: Playback's tape (`TapeArt`, as on the top bar), drawn in the screen's info column beside the date, seed
@@ -118,7 +125,9 @@ player's icon switches to that seat's tape.
    section 8.
 2. **The old browser**: removed with its "Replay tape…" button; **Import tape…** is on the Run History screen; no Open
    folder (R2).
-3. **Places**: the charm left of the date and seed lines (top right of the page); the chooser by the glyph.
+3. **Places**: the charm left of the date and seed lines (top right of the page); the chooser by the glyph. 0.24.2,
+   the user's windowed look: the charm left of the run's summary line (the victory or defeat quote under the top bar),
+   12 px before its drawn text (centred in a wide box), and centred on its lines' height.
 4. **Edge tapes**: every tape is listed (in progress marked in the quote line); a co-op run is one entry, the player
    icon picks the seat.
 
@@ -224,6 +233,17 @@ as the `.run`:
   The tape-only page is the game's own entry, read by the game's own code, so it degrades as the game's `.run` does
   and no further. The screenshots also showed the tape charm drawn over the date ("Decen⚇3, 2026"): see section 8.
 - Size: the RunEnd adds under 0.5% to a tape either way (`docs/MIGRATION-MEASURES.md`, registry 3.11).
+
+## 7.3 Playback 0.24.2: the summary line, co-op re-records, back to the run
+
+The user's windowed look (2026-12-13): the charm left of the summary line; 0HMKWXD21573 one entry (section 4); leaving
+a replay comes back to its run in Run History, with its seat's player picked (`RunHistoryTapes.ReturnAfterReplay`, from
+`MainMenuHook` when a replay ended at the main menu: the compendium, then its Run History button, as the player goes).
+Import is needed only for a tape from elsewhere: the Recorder's own tapes are listed while it is loaded. Checked in
+`cn-rh-2` (v0.114, the cn-rh-1 tapes and fixture `.run`): headless `--cairn-ui=open,expect:4+tape+run,
+pick:1797080318,expect:4+seat,expect:summary+box,start:2,quit,expect:1797080318,pick:0QMW,expect:with+its+.run,replay,
+quit,expect:0QMW` clean (after each Quit the same run and seat); windowed with `picture`, the charm left of the quote on
+ER0ZY92QYFGU, 0HMKWXD21573 and 0QMW9DE588F4's pages.
 
 ## 8. Follow-ups
 

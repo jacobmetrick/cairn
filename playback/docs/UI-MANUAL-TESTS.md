@@ -18,7 +18,7 @@ to 0QMW9DE588F4's start time and seed, so that run shows once with its tape atta
 |---|---|---|
 | A1 | Main menu: there is no "Replay tape…" button. Open the compendium | Its Run History button shows (also with no `.run` files at all, when there are tapes) |
 | A2 | Open Run History | The newest entry first, as the game's own; the arrows walk through the game's runs and the tapes together, by date |
-| A3 | A tape's entry (ER0ZY92QYFGU) | Drawn exactly as a `.run` is: character, HP, gold, potions, floor count, date, seed, build, map history, relics, deck, badges and the death quote. The tape charm sits left of the date and seed lines, top right |
+| A3 | A tape's entry (ER0ZY92QYFGU) | Drawn exactly as a `.run` is: character, HP, gold, potions, floor count, date, seed, build, map history, relics, deck, badges and the death quote. The tape charm sits left of the summary line (the victory or defeat quote) |
 | A4 | Hover the charm | A tooltip: recorded by Cairn, the tape's name; click to replay from the start, or click a floor |
 | A5 | Click the charm | The loading screen, then the replay paused at the tape's first decision, overlay shown |
 | A6 | A run with both a `.run` and a tape (0QMW9DE588F4's fixture) | One entry, not two; the charm shows on it |
@@ -31,8 +31,8 @@ to 0QMW9DE588F4's start time and seed, so that run shows once with its tape atta
 | A13 | Controller or arrow keys: move onto the floor glyphs, press confirm on a fight's floor | The panel opens with the focus on its first button; left and right move along it, confirm starts there, back closes the screen |
 | A14 | Import tape… (bottom left of Run History) | The game's own file dialog, not Windows'. The imported tape's run is shown at once, with "Imported NAME." over the button |
 | A15 | A tape still being recorded (a run in progress with the Recorder on, then Run History from the main menu) | Listed, its quote saying the tape goes on past here, the last recorded floor last on the map |
-| A16 | Quit a replay | Back at the main menu; Run History opens again as before |
-| A17 | Co-op (a run recorded on both machines, both tapes here) | One entry; clicking the other player's icon makes the charm's tooltip name that seat's tape, and a floor's seeks play that seat's view |
+| A16 | Quit a replay | Back in Run History on the run it came from (0.24.2), the same player picked in co-op |
+| A17 | Co-op (a run recorded on both machines, both tapes here; or 0HMKWXD21573, its seats re-recorded twice each) | One entry; clicking the other player's icon makes the charm's tooltip name that seat's tape, and a floor's seeks play that seat's view |
 
 **A content mod uninstalled after its run (0.24.0, Cairn Recorder 1.13.0).** Does a run that used a mod's content
 still draw once the mod is gone, the game's `.run` and the tape-only page alike? The tape-only page is the game's own

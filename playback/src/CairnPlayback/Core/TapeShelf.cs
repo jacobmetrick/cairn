@@ -38,6 +38,9 @@ namespace CairnPlayback.Core
         public long? StartTime;
         /// <summary>The recording seat's net ID (header key 142), co-op tapes; never shown.</summary>
         public ulong? LocalNetId;
+        /// <summary>The run's players, as their net IDs (header key 120's keys) sorted and joined: compared, never shown
+        /// (Steam IDs). Null when the tape names them nowhere.</summary>
+        public string PlayerSet;
         /// <summary>When the run's recording started (header key 8), else the file's time; UTC.</summary>
         public DateTime When;
 
@@ -109,6 +112,8 @@ namespace CairnPlayback.Core
             row.Coop = header.Get(Key.HeaderMultiplayer) is CborValue m && m.IsTrue;
             if (run?.GetInt(9) is long gameStart && gameStart > 0) row.StartTime = gameStart;
             row.LocalNetId = header.GetUInt(142);
+            if (header.Get(120) is CborValue unlocks && unlocks.IsMap && unlocks.Pairs.Count > 0)
+                row.PlayerSet = string.Join(",", unlocks.Pairs.Select(p => p.Key.Type == CborType.UInt ? p.Key.U.ToString(CultureInfo.InvariantCulture) : p.Key.Text ?? "").OrderBy(k => k, StringComparer.Ordinal));
             if (header.GetInt(8) is long started && started > 0) row.When = DateTimeOffset.FromUnixTimeSeconds(started).UtcDateTime;
             row.InProgress = index == null;
             if (index != null)

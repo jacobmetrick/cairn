@@ -30,7 +30,8 @@ namespace CairnPlayback.Core
     /// The tapes in the game's Run History (<c>docs/RUN-HISTORY.md</c>): each run once. A tape's run params key 9 is the
     /// game's own start time, the number the game names a run's <c>.run</c> file by, so a tape whose
     /// <c>&lt;start&gt;.run</c> exists is attached to that entry, and the rest are listed under names of their own,
-    /// merged into the game's list by start time. A co-op run's seats (same start time and seed) are one run.
+    /// merged into the game's list by start time. A co-op run's seats (same start time and seed, or re-recorded apart: same seed, characters
+    /// and players) are one run.
     /// </summary>
     public static class RunHistoryShelf
     {
@@ -63,9 +64,44 @@ namespace CairnPlayback.Core
                 if (run.Seats.Any(s => s.LocalNetId == row.LocalNetId && s.FileName.Equals(row.FileName, StringComparison.OrdinalIgnoreCase))) continue;
                 run.Seats.Add(row);
             }
-            // A finished tape before one in progress, then the bigger: the seat shown first is the fullest.
-            foreach (var r in runs) r.Seats = r.Seats.OrderBy(s => s.InProgress).ThenByDescending(s => s.Size).ToList();
+            runs = JoinCoopRecords(runs);
+            // A finished tape before one in progress, then the bigger: the seat shown first is the fullest, and of a seat's
+            // several tapes the one its icon picks (SeatFor takes the first).
+            foreach (var r in runs) r.Seats = r.Seats.OrderBy(s => s.InProgress).ThenByDescending(s => s.Size).ThenByDescending(s => s.When).ToList();
             return runs;
+        }
+
+        /// <summary>
+        /// Co-op runs that are one run recorded more than once (the user, 2026-12-13: 0HMKWXD21573's two seats, each
+        /// re-recorded twice, were four entries). A re-record's start time (run params key 9) is its replay's, so seats of
+        /// one run re-recorded apart have different ones. Co-op runs of the same seed, characters, player count and players
+        /// (header key 120's net IDs, when both name them) are one entry; at most one of them may have a <c>.run</c>, which
+        /// then names the entry. Single-player runs are never joined: a seed played twice by one player is two runs.
+        /// </summary>
+        private static List<HistoryRun> JoinCoopRecords(List<HistoryRun> runs)
+        {
+            var joined = new List<HistoryRun>();
+            foreach (var run in runs.OrderByDescending(r => r.HasRunFile).ThenBy(r => r.StartTime))
+            {
+                var into = IsCoop(run) ? joined.FirstOrDefault(j => IsCoop(j) && SameCoopRun(j, run) && !(j.HasRunFile && run.HasRunFile)) : null;
+                if (into == null) { joined.Add(run); continue; }
+                foreach (var seat in run.Seats)
+                    if (!into.Seats.Any(s => s.FileName.Equals(seat.FileName, StringComparison.OrdinalIgnoreCase) && s.LocalNetId == seat.LocalNetId))
+                        into.Seats.Add(seat);
+            }
+            return runs.Where(joined.Contains).ToList(); // the first pass's order
+        }
+
+        private static bool IsCoop(HistoryRun r) => r.Seats.Count > 0 && r.Seats.All(s => s.Coop && s.Players > 1 && s.LocalNetId != null);
+
+        private static bool SameCoopRun(HistoryRun a, HistoryRun b)
+        {
+            var x = a.Seats[0];
+            var y = b.Seats[0];
+            if (a.Seed != b.Seed || x.Players != y.Players || x.Characters != y.Characters || x.Ascension != y.Ascension) return false;
+            var setA = a.Seats.Select(s => s.PlayerSet).FirstOrDefault(p => p != null);
+            var setB = b.Seats.Select(s => s.PlayerSet).FirstOrDefault(p => p != null);
+            return setA == null || setB == null || setA == setB;
         }
 
         /// <summary>The game's names (oldest first, as the game lists them) with the tape-only runs merged in by start

@@ -86,7 +86,9 @@ its `.run`; killed-by for an abandoned run and the dread streak as the game sets
 and `historyvs:TEXT` (`docs/RUN-HISTORY.md` section 7). 0.24.0: the RunEnd holds the game's own entry (Cairn Recorder 1.13.0),
 which is the page, read through the viewing game's migrations (`SaveMigrations`); `--cairn-ui` gains `migratevs:PATH`
 (`docs/RUN-HISTORY.md` section 7.2). 0.24.1: the charm sits left of the date's drawn text, not its box (the text is
-wider and drawn out past it: `docs/RUN-HISTORY.md` section 8); `--cairn-ui` gains `picture`.
+wider and drawn out past it: `docs/RUN-HISTORY.md` section 8); `--cairn-ui` gains `picture`. 0.24.2, the user's
+windowed look: the charm left of the run's summary line, a co-op run's re-recorded seats one entry, and leaving a
+replay comes back to its run in Run History (`docs/RUN-HISTORY.md` section 7.3).
 Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
@@ -387,7 +389,7 @@ about it: the shared notes' `overlay-handover.md`; the test lists for a windowed
   `cairn:` names merged in by start time, drawn from the tape in memory (`TapeRunHistory`: the game's own entry in a RunEnd record (0.24.0), read through the game's migrations, else the run's final save (0.23.0) or the last checkpoint's save,
   its `map_point_history` completed from the tape's records, `Core/TapeHistory`, copied field by field as the game's
   `CreateRunHistoryEntry`; nothing is written to the game's history). A co-op run's seats are one entry; a player's
-  icon picks that seat's tape. While a run with a tape shows, the tape charm (`TapeCharm`) sits left of its date line
+  icon picks that seat's tape (seats re-recorded apart too: same seed, characters and players). While a run with a tape shows, the tape charm (`TapeCharm`) sits left of its summary line
   (a click replays from the start) and a floor glyph's click opens a chooser by the glyph (the room's start, an event's
   Fight, the turns, End, as the overlay's; one point starts at once); Import tape… is at the screen's bottom left. Eight
   Harmony patches (the history names and load in `SaveManager`; `NRunHistory`'s open, `CanBeShown`, `DisplayRun`,

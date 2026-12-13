@@ -350,7 +350,7 @@ internal static class RunHistoryTapes
                 var chain = new List<string>();
                 for (Node? n = date; n != null && n != screen; n = n.GetParent())
                     chain.Add(n is Control c ? $"{n.Name}({n.GetType().Name} {c.GetGlobalRect()})" : n.Name.ToString());
-                ModEntry.Log("Run History: the charm goes left of the date line: " + string.Join(" < ", chain));
+                ModEntry.Log("Run History: the charm goes left of the summary line (else the date line, here): " + string.Join(" < ", chain));
             }
         }
         _charm.Visible = _seat != null;
@@ -395,16 +395,48 @@ internal static class RunHistoryTapes
         return centred ? r.Position.X - (drawn - r.Size.X) / 2 : Math.Min(r.Position.X, r.End.X - drawn);
     }
 
+    /// <summary>Where the run's summary line (victory, defeat by what, the tape's end) starts on the screen, and the middle
+    /// of its lines' height. Its text is centred (a <c>[center]</c> tag or the label's alignment) or as the label aligns it,
+    /// and may be narrower than its box.</summary>
+    private static (float Left, float MiddleY) SummaryText(RichTextLabel quote)
+    {
+        var r = quote.GetGlobalRect();
+        var scale = quote.GetGlobalTransform().Scale;
+        float width = 0, height = 0;
+        try { width = quote.GetContentWidth() * scale.X; height = quote.GetContentHeight() * scale.Y; }
+        catch (Exception) { }
+        if (width <= 0) width = r.Size.X;
+        if (height <= 0 || height > r.Size.Y) height = r.Size.Y;
+        var align = quote.Text.Contains("[center]") ? HorizontalAlignment.Center
+            : quote.Text.Contains("[right]") ? HorizontalAlignment.Right : quote.HorizontalAlignment;
+        float left = align switch
+        {
+            HorizontalAlignment.Center => r.Position.X + (r.Size.X - width) / 2,
+            HorizontalAlignment.Right => r.End.X - width,
+            _ => r.Position.X,
+        };
+        return (left, r.Position.Y + height / 2);
+    }
+
     /// <summary>The charm by the run's date and seed lines (left of them), the chooser by its glyph; once a frame, as the
     /// screen's contents scroll and slide.</summary>
     private static void Place()
     {
         if (Screen is not { } screen) return;
-        if (_charm != null && GodotObject.IsInstanceValid(_charm) && _charm.Visible && DateLabelField?.GetValue(screen) is Control date && date.IsVisibleInTree())
+        if (_charm != null && GodotObject.IsInstanceValid(_charm) && _charm.Visible)
         {
-            var r = date.GetGlobalRect();
-            float y = r.Position.Y + r.Size.Y / 2 - _charm.Size.Y / 2;
-            _charm.GlobalPosition = new Vector2(TextLeft(date, y, y + _charm.Size.Y) - _charm.Size.X - 12, y);
+            // Left of the run's summary line (the user, 2026-12-13); by the date line if the game has no such label.
+            if (DeathQuoteField?.GetValue(screen) is RichTextLabel quote && quote.IsVisibleInTree() && quote.Text.Length > 0)
+            {
+                var (left, middle) = SummaryText(quote);
+                _charm.GlobalPosition = new Vector2(left - _charm.Size.X - 12, middle - _charm.Size.Y / 2);
+            }
+            else if (DateLabelField?.GetValue(screen) is Control date && date.IsVisibleInTree())
+            {
+                var r = date.GetGlobalRect();
+                float y = r.Position.Y + r.Size.Y / 2 - _charm.Size.Y / 2;
+                _charm.GlobalPosition = new Vector2(TextLeft(date, y, y + _charm.Size.Y) - _charm.Size.X - 12, y);
+            }
         }
         if (ChooserOpen)
         {
@@ -601,12 +633,62 @@ internal static class RunHistoryTapes
             if (floor is int f && point == ReplaySession.Point.Room && (turn ?? 1) <= 1 && rooms.FirstOrDefault(r => r.Seekable)?.Floor == f) floor = null;
             CloseChooser();
             ReplaySession.Start(seat.Path, floor, floor == null ? ReplaySession.Point.Room : point, floor == null ? null : turn);
+            _returnTo = seat.Path;
         }
         catch (Exception ex)
         {
             ModEntry.LogError(ex.ToString());
             if (_status != null && GodotObject.IsInstanceValid(_status)) _status.Text = $"Cannot replay this tape: {ex.Message}";
         }
+    }
+
+    private static string? _returnTo;
+
+    /// <summary>True while <see cref="ReturnAfterReplay"/> opens Run History again.</summary>
+    public static bool Returning { get; private set; }
+
+    /// <summary>
+    /// A replay started here has ended at the main menu: open the compendium's Run History again on the run it came
+    /// from, with its seat's player picked (the user, 2026-12-13: leaving a replay went to the main menu). The way in is
+    /// the player's own: the compendium, then its Run History button. Any step that does not fit leaves the main menu.
+    /// </summary>
+    public static async void ReturnAfterReplay(MegaCrit.Sts2.Core.Nodes.Screens.MainMenu.NMainMenu menu)
+    {
+        string? path = _returnTo;
+        _returnTo = null;
+        if (path == null) return;
+        Returning = true;
+        try
+        {
+            var tree = (SceneTree)Engine.GetMainLoop();
+            for (int i = 0; i < 3; i++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            if (!GodotObject.IsInstanceValid(menu) || !menu.IsInsideTree()) return;
+            var compendium = menu.SubmenuStack.PushSubmenuType<MegaCrit.Sts2.Core.Nodes.Screens.MainMenu.NCompendiumSubmenu>();
+            for (int i = 0; i < 3; i++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            if (compendium.GetNodeOrNull<MegaCrit.Sts2.Core.Nodes.GodotExtensions.NClickableControl>("%RunHistoryButton") is not { Visible: true } button)
+            {
+                ModEntry.Log("Run History: no way back to the replayed run (the compendium has no Run History button shown)");
+                return;
+            }
+            button.EmitSignal(MegaCrit.Sts2.Core.Nodes.GodotExtensions.NClickableControl.SignalName.Released, button);
+            for (int i = 0; i < 600 && Screen == null; i++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            for (int i = 0; i < 3; i++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            var run = _runs.FirstOrDefault(r => r.Seats.Any(s => s.Path == path));
+            if (Screen is not { } screen || run == null || !ShowRun(run.Name))
+            {
+                ModEntry.Log("Run History: the replayed run is not listed now");
+                return;
+            }
+            var seat = run.Seats.First(s => s.Path == path);
+            if (seat.LocalNetId is ulong id && _seat?.LocalNetId != id
+                && All(screen).OfType<NRunHistoryPlayerIcon>().FirstOrDefault(p => p.Player?.Id == id) is { } icon)
+                AccessTools.Method(typeof(NRunHistory), "SelectPlayer")?.Invoke(screen, new object[] { icon });
+            _seat = seat;
+            if (_charm != null && GodotObject.IsInstanceValid(_charm)) _charm.TooltipText = CharmTip();
+            ModEntry.Log($"Run History: back on the replayed run {run.Name}");
+        }
+        catch (Exception ex) { ModEntry.LogError("Run History: the way back to the replayed run: " + ex.Message); }
+        finally { Returning = false; }
     }
 
     /// <summary>The screen as text (for the headless UI check).</summary>
@@ -625,9 +707,12 @@ internal static class RunHistoryTapes
             + (_status?.Text is { Length: > 0 } st && GodotObject.IsInstanceValid(_status) ? $"; status \"{st}\"" : "");
     }
 
-    /// <summary>For the UI check: the date line's box and where its text is drawn, beside the charm's place.</summary>
+    /// <summary>For the UI check: the summary line's box and where its text is drawn (the charm's place), else the date
+    /// line's.</summary>
     private static string DateText(NRunHistory screen) =>
-        DateLabelField?.GetValue(screen) is Control date && date.IsVisibleInTree()
+        DeathQuoteField?.GetValue(screen) is RichTextLabel quote && quote.IsVisibleInTree() && quote.Text.Length > 0
+            ? $", summary box {quote.GetGlobalRect()}, its text from x {SummaryText(quote).Left:0}"
+        : DateLabelField?.GetValue(screen) is Control date && date.IsVisibleInTree()
             ? $", date box {date.GetGlobalRect()}, its text from x {DrawnLeft(date):0}, the block's lines beside the charm from x "
               + $"{TextLeft(date, _charm!.GlobalPosition.Y, _charm.GlobalPosition.Y + _charm.Size.Y):0}"
             : "";

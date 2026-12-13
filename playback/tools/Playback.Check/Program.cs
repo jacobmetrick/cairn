@@ -196,8 +196,11 @@ static int History(string path, string historyDir)
     var rows = TapeShelf.List(new ITapeSource[] { new FolderTapeSource(path, Path.GetFileName(path), own: true) });
     var names = historyDir != null && Directory.Exists(historyDir) ? Directory.GetFiles(historyDir, "*.run").Select(Path.GetFileName).OrderBy(n => n).ToList() : new List<string>();
     var runs = RunHistoryShelf.Runs(names, rows);
+    // Seats told apart by their local net ID's order of first appearance (never the ID itself: Steam IDs).
+    var seatNumbers = rows.Where(s => s.LocalNetId != null).Select(s => s.LocalNetId!.Value).Distinct().Select((id, i) => (id, i)).ToDictionary(p => p.id, p => p.i + 1);
+    string Seat(TapeRow s) => s.Coop ? $" (co-op {s.Players}p, seat {(s.LocalNetId is ulong id ? seatNumbers[id].ToString() : "?")})" : "";
     foreach (var r in runs)
-        Console.WriteLine($"{r.Name,-40} {(r.HasRunFile ? ".run" : "tape")}  {r.Seats.Count} seat(s): {string.Join(", ", r.Seats.Select(s => s.FileName))}");
+        Console.WriteLine($"{r.Name,-40} {(r.HasRunFile ? ".run" : "tape")}  {r.Seats.Count} seat(s): {string.Join(", ", r.Seats.Select(s => s.FileName + Seat(s)))}");
     var merged = RunHistoryShelf.Merge(names, runs);
     Console.WriteLine($"{rows.Count} tape(s), {runs.Count} run(s), {runs.Count(r => r.HasRunFile)} with a .run; Run History lists {merged.Count} entries");
     return 0;
