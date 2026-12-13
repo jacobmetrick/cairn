@@ -137,9 +137,12 @@ target, with a landing check; the harness: from the call to the first frame the 
   floor's files again with an empty log; the four floors the test loaded (1, 5, 10, 14) lost their recorded commands,
   and a following `Replay SEED:floor_10` found 0 commands and sat at the first event. (The test's doing, but any player
   using Load would hit it.)
-- **尖塔replay mislabels the Save & Quit as the final attempt.** It recorded 22 room segments with reloads at rooms 3,
-  4, 7, 9 and 13, and its default "kept route" for the run is only floors 0–4 (6 segments): floors 5–14 appear only
-  with "show all attempts" on. The seeks above use that switch.
+- **尖塔replay's kept route was cut short by the test, not by the player.** Its default "kept route" is the newest
+  segment's branch, and the run's last four segments (reloads at floors 4, 9, 13 and 4, with no inputs) were written
+  after the run ended, most likely by the RunReplays `LoadFloor` test in the same env. So the kept route showed only
+  floors 0–4, and floors 5–14 appear only with "show all attempts" on; the seeks above use that switch. The run itself
+  had two reloads in play (the floor-3 shop and the floor-7 elite). See
+  [`JIANTA-REPLAY-TECHNIQUES.md`](JIANTA-REPLAY-TECHNIQUES.md).
 - **Spire Replay 战斗回放's checker verified nothing.** In four of five room replays it compared no checkpoints ("this
   replay matched no checkpoint"); in the one room it played to the end it reported 27 checkpoints that the recording
   doesn't have ("the replay has drifted").
