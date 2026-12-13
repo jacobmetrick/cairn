@@ -29,6 +29,8 @@ internal static class TapeBrowser
     private static readonly Dictionary<string, IReadOnlyList<RoomGlyph>> RoomsCache = new();
     private static int? _startFloor;
     private static ReplaySession.Point _startPoint;
+    private static int? _startTurn;
+    private static readonly Dictionary<string, IReadOnlyList<FightSpan>> FightsCache = new();
     private static bool _frameConnected;
 
     public static bool IsOpen => _panel != null && GodotObject.IsInstanceValid(_panel);
@@ -69,6 +71,7 @@ internal static class TapeBrowser
         _rows = TapeShelf.List(PlaybackStorage.Sources());
         _startFloor = null;
         _startPoint = ReplaySession.Point.Room;
+        _startTurn = null;
         _panel = new PanelContainer
         {
             AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
@@ -175,6 +178,7 @@ internal static class TapeBrowser
         _strip = null;
         _startFloor = null;
         _startPoint = ReplaySession.Point.Room;
+        _startTurn = null;
         _status!.Text = "";
         var row = index >= 0 && index < _rows.Count ? _rows[index] : null;
         _replay!.Disabled = row == null || row.Error != null;
@@ -186,7 +190,10 @@ internal static class TapeBrowser
         var rooms = Rooms(row);
         if (rooms.Count > 0)
         {
-            _strip = new FloorStrip(rooms, (room, point) => PickStart(room.Floor, point), 920, room => PickStart(room.Floor), keepChooser: true);
+            var fights = Fights(row);
+            _strip = new FloorStrip(rooms, (room, point) => PickStart(room.Floor, point), 920, room => PickStart(room.Floor), keepChooser: true,
+                turnsOf: room => room.FightStart is long s && fights.FirstOrDefault(x => x.Start == s) is { Turns.Count: > 0 } fight ? fight : null,
+                onTurn: (fight, turn) => PickStart(fight.Floor, ReplaySession.Point.Room, turn));
             _stripBox.AddChild(_strip.Root);
             var first = rooms.FirstOrDefault(r => r.Seekable);
             if (first != null) _strip.Mark(first.Floor);
@@ -195,13 +202,31 @@ internal static class TapeBrowser
     }
 
     /// <summary>The floor to start the selected tape at (a glyph of the strip selected).</summary>
-    public static void PickStart(int floor, ReplaySession.Point point = ReplaySession.Point.Room)
+    /// <param name="turn">A turn of the floor's fight (0.20.1, the user's look); 1 is the fight's start.</param>
+    public static void PickStart(int floor, ReplaySession.Point point = ReplaySession.Point.Room, int? turn = null)
     {
         _startFloor = floor;
         _startPoint = point;
+        _startTurn = turn;
         _strip?.Mark(floor);
-        string where = point == ReplaySession.Point.Room ? "" : $" ({point.ToString().ToLowerInvariant()})";
+        string where = turn is int t ? $" (turn {t})" : point == ReplaySession.Point.Room ? "" : $" ({point.ToString().ToLowerInvariant()})";
         if (_info != null && Selected is { } row) _info.Text = _info.Text.Split(" Start at:")[0] + $" Start at: floor {floor}{where}.";
+    }
+
+    /// <summary>The tape's fights and their turns (<see cref="FightTurns"/>), for the chooser's turn ticks.</summary>
+    private static IReadOnlyList<FightSpan> Fights(TapeRow row)
+    {
+        string key = row.Path + "|" + row.Size;
+        if (FightsCache.TryGetValue(key, out var cached)) return cached;
+        IReadOnlyList<FightSpan> fights;
+        try { fights = FightTurns.Of(ReplaySession.ScriptOf(TapeFiles.Open(row.Path))); }
+        catch (Exception ex)
+        {
+            ModEntry.LogError($"tape browser: turns of {row.FileName}: {ex.Message}");
+            fights = Array.Empty<FightSpan>();
+        }
+        FightsCache[key] = fights;
+        return fights;
     }
 
     private static IReadOnlyList<RoomGlyph> Rooms(TapeRow row)
@@ -237,8 +262,8 @@ internal static class TapeBrowser
         try
         {
             var rooms = Rooms(row);
-            int? floor = _startFloor is int f && (_startPoint != ReplaySession.Point.Room || rooms.FirstOrDefault(r => r.Seekable)?.Floor != f) ? f : null;
-            ReplaySession.Start(row.Path, floor, floor == null ? ReplaySession.Point.Room : _startPoint);
+            int? floor = _startFloor is int f && (_startPoint != ReplaySession.Point.Room || _startTurn > 1 || rooms.FirstOrDefault(r => r.Seekable)?.Floor != f) ? f : null;
+            ReplaySession.Start(row.Path, floor, floor == null ? ReplaySession.Point.Room : _startPoint, floor == null ? null : _startTurn);
             Close();
         }
         catch (Exception ex)
@@ -321,7 +346,7 @@ internal static class TapeBrowser
         var focus = _panel!.GetViewport()?.GuiGetFocusOwner();
         var sel = Selected;
         return $"browser: {_rows.Count} tape(s); selected {(sel == null ? "none" : sel.FileName)}; start {(_startFloor?.ToString() ?? "first room")}; "
-            + $"strip {_strip?.Buttons.Count ?? 0} floor(s), marked {_strip?.Marked ?? 0}{(_strip?.Choosing != null ? ", chooser open" : "")}; point {_startPoint}; focus {(focus == null ? "none" : UiKit.Contains(_panel, focus) ? focus.Name : "outside:" + focus.Name)}"
+            + $"strip {_strip?.Buttons.Count ?? 0} floor(s), marked {_strip?.Marked ?? 0}{(_strip?.Choosing != null ? ", chooser open" : "")}; point {_startPoint}{(_startTurn is int startTurn ? $", turn {startTurn}" : "")}; {_strip?.TicksFacts() ?? "no strip"}; focus {(focus == null ? "none" : UiKit.Contains(_panel, focus) ? focus.Name : "outside:" + focus.Name)}"
             + (_status?.Text is { Length: > 0 } st ? $"; status \"{st}\"" : "");
     }
 }

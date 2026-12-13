@@ -132,6 +132,9 @@ internal static class UiCheck
                 return await SettledAsync();
             case "step": return await PressAndSettle("CairnStep");
             case "back": return await PressAndSettle("CairnBack");
+            case "cards": // each hand card node's state, in the game's log (a card drawn blank after a turn seek)
+                foreach (string line in HandFacts()) ModEntry.Log("ui cards: " + line);
+                return null;
             case "prevturn": return await PressAndSettle("CairnPrevTurn");
             case "nextturn": return await PressAndSettle("CairnNextTurn");
             case "skip": return await PressAndSettle("CairnSkip");
@@ -240,6 +243,31 @@ internal static class UiCheck
         }
     }
 
+    /// <summary>The hand's card holders and their card nodes as the screen has them, and card nodes outside the hand.</summary>
+    private static IEnumerable<string> HandFacts()
+    {
+        var hand = MegaCrit.Sts2.Core.Nodes.Combat.NPlayerHand.Instance;
+        if (hand == null || !GodotObject.IsInstanceValid(hand)) { yield return "no hand"; yield break; }
+        var flashField = typeof(MegaCrit.Sts2.Core.Nodes.Cards.Holders.NHandCardHolder).GetField("_flash", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        var model = ReplayController.Me?.PlayerCombatState?.Hand.Cards.Select(c => c.Id.ToString()).ToList() ?? new List<string>();
+        yield return $"model hand ({model.Count}): {string.Join(", ", model)}";
+        int i = 0;
+        foreach (var h in hand.CardHolderContainer.GetChildren().OfType<MegaCrit.Sts2.Core.Nodes.Cards.Holders.NHandCardHolder>())
+        {
+            var c = h.CardNode;
+            var flash = flashField?.GetValue(h) as Control;
+            string Body(MegaCrit.Sts2.Core.Nodes.Cards.NCard n) => n.Body is { } b ? $"body visible {b.Visible} modulate {b.Modulate} scale {b.Scale}" : "no body";
+            yield return $"holder {i++}: visible {h.Visible} in tree {h.IsVisibleInTree()} modulate {h.Modulate} scale {h.Scale} pos {h.Position} flash a {flash?.Modulate.A:0.00}"
+                + (c == null ? " no card node" : $"; card {(c.Model?.Id.ToString() ?? "NO MODEL")} valid {GodotObject.IsInstanceValid(c)} parent {(c.GetParent() == h ? "holder" : c.GetParent()?.Name.ToString() ?? "none")} visible {c.Visible} modulate {c.Modulate} self {c.SelfModulate} scale {c.Scale} visibility {c.Visibility}; {Body(c)}"
+                   + $"; overlay [{Kids(c.OverlayContainer)}] vfx [{Kids(c.CardVfxContainer)}] holder kids [{Kids(h)}]");
+        }
+        static string Kids(Node? n) => n == null ? "-" : string.Join(", ", n.GetChildren().Select(k => k is CanvasItem ci ? $"{k.Name}:{k.GetType().Name} visible {ci.Visible} a {ci.Modulate.A:0.00}{Overlay(k)}" : $"{k.Name}:{k.GetType().Name}"));
+        static string Overlay(Node k) => k.GetType().GetField("_overlay", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.GetValue(k) is CanvasItem o ? $" overlay self a {o.SelfModulate.A:0.00}" : "";
+        var root = ((SceneTree)Engine.GetMainLoop()).Root;
+        foreach (var n in All(root).OfType<MegaCrit.Sts2.Core.Nodes.Cards.NCard>().Where(n => n.IsVisibleInTree() && n.GetParent() is not MegaCrit.Sts2.Core.Nodes.Cards.Holders.NHandCardHolder))
+            yield return $"other card node {n.Model?.Id.ToString() ?? "NO MODEL"} under {n.GetParent()?.Name} pos {n.GlobalPosition} modulate {n.Modulate} scale {n.Scale}";
+    }
+
     private static (string Floor, string Point) FloorAndPoint(string arg)
     {
         int colon = arg.IndexOf(':');
@@ -249,7 +277,9 @@ internal static class UiCheck
     /// <summary>The chooser under a strip is open: presses its button for <paramref name="point"/>.</summary>
     private static async Task<string?> PickPoint(string point)
     {
-        if (Find<Button>("CairnPoint" + point) is not { } b) return $"the chooser has no {point}";
+        // 0.20.1: with a fight's turn ticks, turn 1 is the fight's start (a combat room's Room, an event's Fight).
+        var b = Find<Button>("CairnPoint" + point) ?? (point is "Fight" or "Room" ? Find<Button>("CairnPointTurn1") : null);
+        if (b == null) return $"the chooser has no {point}";
         Press(b);
         await Frames(2);
         return null;

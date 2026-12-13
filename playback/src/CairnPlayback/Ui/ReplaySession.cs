@@ -71,8 +71,11 @@ internal sealed class ReplaySession
     /// <paramref name="floor"/> (null: the tape's first room), paused at its first decision. Throws when the tape cannot
     /// be read; the run itself loads in the background, and a load that fails shows in the overlay.
     /// </summary>
-    public static ReplaySession Start(string path, int? floor, Point point = Point.Room)
+    public static ReplaySession Start(string path, int? floor, Point point = Point.Room, int? turn = null)
     {
+        // Turn 1 is the fight's start (0.20.1, the user's look: "Fight" and "1" were the same place); a later turn is the
+        // checkpoint before its first decision, then the replay to it.
+        int? laterTurn = turn > 1 ? turn : null;
         if (Current != null) throw new InvalidOperationException("a replay is already running");
         string copy = TapeFiles.CopyTape(path);
         var tape = TapeFiles.Open(copy);
@@ -94,8 +97,13 @@ internal sealed class ReplaySession
         ReplayOverlay.Show(s);
         string target = floor?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? SeekTargets.Start;
         // A point inside the room: the checkpoint before its decision, then the replay to it (StepBack.GoTo).
-        if (floor is int pf && point != Point.Room && s.PlanPoint(pf, point) is { } plan) target = "#" + plan.Checkpoint;
-        if (point == Point.Room) s.LiftAtFight(floor);
+        if (floor is int tf && turn == 1 && rooms.FirstOrDefault(r => r.Floor == tf) is { FightInRoom: true }) point = Point.Fight;
+        if (floor is int pf && point != Point.Room && laterTurn == null && s.PlanPoint(pf, point) is { } plan) target = "#" + plan.Checkpoint;
+        if (floor is int ff && laterTurn is int lt && rooms.FirstOrDefault(r => r.Floor == ff) is { } room && s.FightOf(room) is { } fight
+            && fight.TurnStart(lt) is int turnTarget
+            && StepBack.GoTo(tape, turnTarget, "turn-load", "overlay-turn", $"turn {lt} of floor {ff}'s fight") is { } turnPlan)
+            target = "#" + turnPlan.Checkpoint;
+        else if (point == Point.Room) s.LiftAtFight(floor);
         TaskHelper.RunSafely(s.DriveAsync(target));
         return s;
     }
@@ -163,12 +171,15 @@ internal sealed class ReplaySession
         return _lookup.Steps.FirstOrDefault(st => st.IsDecision && st.Record.Index > a)?.Record.Index;
     }
 
-    private ReplayScript Lookup()
+    private ReplayScript Lookup() => ScriptOf(Tape);
+
+    /// <summary>The whole tape's script, as a replay from its start sees it (co-op: the recording seat's).</summary>
+    public static ReplayScript ScriptOf(PlaybackTape tape)
     {
-        var records = Tape.Tape.Records.Where(x => !x.Superseded).Select(TapeRecord.From).ToList();
-        var first = Tape.RoomCheckpoints.OrderBy(c => c.Record).FirstOrDefault();
-        var players = Tape.Multiplayer && first != null ? SaveFacts.FromSaveJson(Tape.Load(first).SaveJson).Players.Select(p => p.NetId).ToList() : null;
-        return ReplayScript.Build(records, players, Tape.Multiplayer ? Tape.LocalNetId : null);
+        var records = tape.Tape.Records.Where(x => !x.Superseded).Select(TapeRecord.From).ToList();
+        var first = tape.RoomCheckpoints.OrderBy(c => c.Record).FirstOrDefault();
+        var players = tape.Multiplayer && first != null ? SaveFacts.FromSaveJson(tape.Load(first).SaveJson).Players.Select(p => p.NetId).ToList() : null;
+        return ReplayScript.Build(records, players, tape.Multiplayer ? tape.LocalNetId : null);
     }
 
     /// <summary>Plans a seek to a point inside the room (<see cref="StepBack.GoTo"/>); null when it cannot be reached.</summary>
@@ -215,26 +226,44 @@ internal sealed class ReplaySession
         }
     }
 
-    /// <summary>The overlay's previous-turn button goes to: the start of this turn when the replay waits after it,
-    /// else the start of the turn before. Null when there is none, or the replay does not wait at a decision.</summary>
+    /// <summary>The first decision after <paramref name="fight"/>'s end: its rewards, or the event going on after an event's
+    /// fight, or the room's exit. Null when the tape has none.</summary>
+    public int? AfterFight(FightSpan fight)
+    {
+        if (_afterFight.TryGetValue(fight.Start, out var known)) return known;
+        int? after = fight.End is int end ? (_lookup ??= Lookup()).Steps.FirstOrDefault(s => s.IsDecision && s.Record.Index > end)?.Record.Index : null;
+        return _afterFight[fight.Start] = after;
+    }
+
+    private readonly Dictionary<int, int?> _afterFight = new();
+
+    /// <summary>The fight whose end the replay waits right after (at its rewards, or where its event goes on), or null.</summary>
+    private FightSpan? JustAfter(int here) => Fights.LastOrDefault(f => f.End is int e && e < here && AfterFight(f) == here);
+
+    /// <summary>The overlay's previous-turn button goes to: the start of this turn when the replay waits after it, else
+    /// the start of the turn before; right after a fight (its rewards), its last turn. Null when there is none, or the
+    /// replay does not wait at a decision.</summary>
     public int? PreviousTurnTarget
     {
         get
         {
-            if (Controller?.PausedAt is not { } step || FightTurns.At(Fights, step.Record.Index) is not { } fight) return null;
-            int here = step.Record.Index, turn = fight.TurnOf(here);
+            if (Controller?.PausedAt is not { } step) return null;
+            int here = step.Record.Index;
+            if (FightTurns.At(Fights, here) is not { } fight) return JustAfter(here) is { Turns.Count: > 0 } before ? before.Turns[^1] : null;
+            int turn = fight.TurnOf(here);
             if (turn == 0) return null;
             return fight.Turns[turn - 1] < here ? fight.Turns[turn - 1] : fight.TurnStart(turn - 1);
         }
     }
 
-    /// <summary>The overlay's next-turn button goes to: the start of the next turn of this fight, or null.</summary>
+    /// <summary>The overlay's next-turn button goes to: the start of the next turn of this fight; at its last turn, the
+    /// first decision after the fight (0.20.1, the user's look: its rewards, or the event going on). Null otherwise.</summary>
     public int? NextTurnTarget
     {
         get
         {
             if (Controller?.PausedAt is not { } step || FightTurns.At(Fights, step.Record.Index) is not { } fight) return null;
-            return fight.TurnStart(fight.TurnOf(step.Record.Index) + 1);
+            return fight.TurnStart(fight.TurnOf(step.Record.Index) + 1) ?? AfterFight(fight);
         }
     }
 
@@ -242,33 +271,46 @@ internal sealed class ReplaySession
     /// (then the seek loads), and nothing else is under way.</summary>
     public bool CanTurn => !Ended && Busy == null && (Controller is not { } c || c.PausedAt != null || c.AtEnd);
 
-    /// <summary>The previous-turn button: to the start of this turn, or of the one before.</summary>
+    /// <summary>The previous-turn button: to the start of this turn, or of the one before; from a fight's rewards, its last turn.</summary>
     public void PreviousTurn()
     {
-        if (PreviousTurnTarget is int target && CurrentTurn is { } at) SeekRecord(at.Fight, target);
+        if (PreviousTurnTarget is not int target || Controller?.PausedAt is not { } step) return;
+        var fight = FightTurns.At(Fights, step.Record.Index) ?? JustAfter(step.Record.Index);
+        if (fight != null) SeekRecord(fight, target);
     }
 
-    /// <summary>The next-turn button: to the start of the next turn of this fight.</summary>
+    /// <summary>The next-turn button: to the start of the next turn of this fight, or past its end.</summary>
     public void NextTurn()
     {
         if (NextTurnTarget is int target && CurrentTurn is { } at) SeekRecord(at.Fight, target);
     }
 
-    /// <summary>A turn tick of the floor chooser: to the start of turn <paramref name="turn"/> of <paramref name="fight"/>.</summary>
+    /// <summary>
+    /// A turn tick of the floor chooser: to the start of turn <paramref name="turn"/> of <paramref name="fight"/>. Turn 1
+    /// from outside the fight is the fight's start (the room's start for a combat room, the Fight point in an event), as
+    /// "Fight" was before 0.20.1: its opening effects are seen. Inside the fight it is a turn seek (a write-back).
+    /// </summary>
     public void SeekTurn(FightSpan fight, int turn)
     {
+        if (turn == 1 && CurrentTurn?.Fight != fight && Rooms.FirstOrDefault(r => r.FightStart == fight.Start) is { } room)
+        {
+            SeekTo(room.Floor, room.FightInRoom ? Point.Fight : Point.Room);
+            return;
+        }
         if (fight.TurnStart(turn) is int target) SeekRecord(fight, target);
     }
 
     private void SeekRecord(FightSpan fight, int target)
     {
         if (!CanTurn) return;
+        bool past = fight.End is int end && target > end;
         int turn = fight.TurnOf(target);
+        string what = past ? $"the end of floor {fight.Floor}'s fight" : $"turn {turn} of floor {fight.Floor}'s fight";
         Playing = false;
-        _turn = (target, $"turn {turn} of floor {fight.Floor}'s fight");
-        Busy = $"Going to turn {turn}…";
+        _turn = (target, what);
+        Busy = past ? "Going to the end of the fight…" : $"Going to turn {turn}…";
         Notice = null;
-        ModEntry.Log($"overlay: turn seek asked for: turn {turn} of floor {fight.Floor}'s fight (record #{target})");
+        ModEntry.Log($"overlay: turn seek asked for: {what} (record #{target})");
         Raise();
     }
 
@@ -565,6 +607,7 @@ internal sealed class ReplaySession
         FastSwitches.On = false;
         _fast?.Dispose();
         _fast = null;
+        if (!Ended) LeftoverCardVfx.AfterFastForward(); // a card transform's shine the fast-forward left frozen (0.20.1)
     }
 
     /// <summary>The replay's own state changed (it waits, or goes on): the overlay refreshes.</summary>

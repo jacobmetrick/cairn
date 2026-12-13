@@ -123,11 +123,15 @@ co-op: UKZK8EKNGQ67 floor 8 (11 turns). `docs/TURN-SEEKS.md` has the paths and t
 | H3 | ▶▶\| | The loading reel briefly (the replay plays on to the turn, fast), then paused at the next turn's first card; Details' decision is that turn's |
 | H4 | Step twice, then \|◀◀ | Back at this turn's start in a blink (a write-back): hand, energy, enemies' intents and powers as when you got there forward |
 | H5 | \|◀◀ again | The turn before, as quickly |
-| H6 | Select floor 48 on the strip | The chooser: "Floor 48:", Fight, 1 … 10, Rewards (if the tape took any); the current turn's number in gold |
+| H6 | Select floor 48 on the strip | The chooser: "Floor 48:", 1 … 10, Rewards (if the tape took any): no "Fight" (turn 1 is the fight's start, 0.20.1); the current turn's number in gold |
 | H7 | Pick turn 8, then turn 2 | Turn 8 after a short fast-forward, turn 2 at once; the chooser stays up and the gold follows |
 | H8 | Seek to an earlier floor, then pick turn 6 of floor 48 there | The loading screen; lands on turn 6's first decision in a few seconds; then turns 1–6 are instant |
 | H9 | With the keyboard or a controller: F8 to the panel, down to the strip, select floor 48, then left and right | The focus moves Fight → 1 → 2 … → Rewards; confirm seeks to the focused turn; the row scrolls to keep the focus in view |
 | H10 | Outside a fight (map, event, shop) | \|◀◀ and ▶▶\| are dimmed |
-| H11 | At the last turn | ▶▶\| is dimmed |
+| H11 | At the last turn, ▶▶\| | The first decision after the fight: its rewards, or the event going on (0.20.1); then \|◀◀ goes back to the last turn |
 | H12 | Co-op (UKZK8EKNGQ67 floor 8): H3–H7 | The same; teammates' cards and intents match on each turn |
 | H13 | After any of these, Play to the fight's end | No divergence line |
+| H14 | 0VSKKWZQY9D2 floor 48: turn 6 from the chooser, then turn 9 (0.20.1) | No blank white card in the hand (0.20.0 left two, a card transform's frozen shine); a card that transforms in the hand shines and fades as in play |
+| H15 | UKZK8EKNGQ67 floor 8 from the browser's floor 8, then Step through turn 1 | No blank card (the 0.20.0 look had some from the start; not reproduced headless) |
+| H16 | Browser: select floor 48, pick turn 5, Replay | The loading screen, then paused at turn 5's first decision; the chooser in the browser shows 1 … 10, the picked one in gold |
+| H17 | ER0ZY92QYFGU floor 38 (an event with a fight) | The chooser: Event, 1 2 3, Rewards; 1 lands at the fight's first decision; ▶▶\| at turn 3 goes to the event going on |
