@@ -85,6 +85,7 @@ internal static class CheckRun
             _replayMeasure = $"checks/replay-{stamp}.tsv";
             string? given = SeekSpec();
             _replay = given == null || Args().Contains(ReplayArgument);
+            ModBuildGate.AnyBuild = Args().Contains(ModBuildGate.AnyBuildArgument);
             string spec = given ?? SeekTargets.Start;
             var files = Files(paths).ToList();
             _queue = new Queue<(string, string)>(Targets(files, spec));
@@ -162,6 +163,8 @@ internal static class CheckRun
         try
         {
             string copy = tapeCopy = TapeFiles.CopyTape(file);
+            // A tape from another game version or with other gameplay mods: a "refused" line (ModBuildGate).
+            ModBuildGate.Require(TapeFiles.Open(copy));
             if (_replay)
             {
                 // The replay's speed holds from the load to the tape's end (the seek keeps it rather than make its own).

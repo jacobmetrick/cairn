@@ -266,13 +266,16 @@ ER0ZY92QYFGU, 0HMKWXD21573 and 0QMW9DE588F4's pages.
 - **Seats** (the user, 2026-12-13): once one tape can be watched as another seat ("Choose the seat to watch",
   `docs/FEATURE-PARITY.md`), a player's icon picks that seat on the shown tape, as it picks a seat's tape now. When the
   run has several tapes, one per seat, the icon still loads that seat's own tape, not the shown tape as another seat.
-- **A tape from a differently modded game** (the user, 2026-12-13): it should not start. Today only a tape that keeps
-  state of a mod this game has not loaded is refused, as the replay begins (`playback/CLAUDE.md` "Mods"). The mod
-  build check (`ModBuildCheck`, Playback's next step) is to compare the whole mod list; Run History should then say so
-  on the page (the charm and the chooser disabled, with the reason) rather than fail at the load. The same goes for a
-  tape recorded on another game version (header key 2): it should be refused too, and today nothing checks it.
-  Note that Playback reads tapes from before v0.114 now (a treasure pick's round, `playback/CLAUDE.md` "Back"), so
-  the check takes those out of play unless they are re-recorded. The fail-safe
+- **A tape from a differently modded game** (the user, 2026-12-13): it does not start (done in 0.25.0,
+  `playback/CLAUDE.md` "Mod build check"). A tape from another game major.minor (header key 2) or with other gameplay
+  mods (header key 3, key 130's `affects_gameplay`) is refused before it starts: the page's charm is dimmed with the
+  reason in its tooltip and the status line, and a floor's chooser shows the reason with its buttons disabled. The
+  user's choices: major.minor (a patch difference is a log note), every other version refused (no `.cairn` tape from
+  before v0.114 exists; a v0.114 tape in v0.115 doesn't start), gameplay mods by version (another build at the same
+  version is a log note), no "Replay anyway". Headless proof (`cn-mbc-115`, `cn-mbc-114`, 2026-12-13):
+  `--cairn-ui=open,pick:9G3V,expect:Recorded+on+game+v0.114.0,refused,select:1,expect:(disabled),pick:188,replay,quit`
+  on v0.115 and `open,pick:VW1V,expect:HextechRunes+0.10.3,refused,select:1,expect:(disabled),pick:9G3V,replay,quit`
+  on v0.114 without those mods: both clean. The fail-safe
   patches of section 2 are another thing: they keep Run History the game's own on a game build they don't fit.
 - **The run's time** (the user, 2026-12-13): a tape-only page shows the save's `run_time`, which for a re-record is the
   re-recording replay's time, not the original player's. Record both the original time and the replayed time; best

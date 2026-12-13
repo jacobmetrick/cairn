@@ -160,7 +160,7 @@ internal static class RunHistoryTapes
             if (_run == null) return;
             _seat = _run.SeatFor(playerIcon.Player.Id);
             CloseChooser();
-            if (_charm != null && GodotObject.IsInstanceValid(_charm)) _charm.TooltipText = CharmTip();
+            ShowSeatState();
         }
         catch (Exception ex) { ModEntry.LogError("Run History: " + ex.Message); }
     }
@@ -333,7 +333,45 @@ internal static class RunHistoryTapes
 
     private static string CharmTip() =>
         _seat == null ? "" : $"Recorded by Cairn ({_seat.FileName}{(_run!.Seats.Count > 1 ? $", one of {_run.Seats.Count} seats" : "")}). "
-            + "Click to replay from the start, or click a floor below to start there.";
+            + (Refusal() is { } refused
+                ? $"It can't be replayed in this game: {refused}"
+                : "Click to replay from the start, or click a floor below to start there.");
+
+    /// <summary>
+    /// The shown seat's mod build check (<see cref="ModBuildGate"/>, the user's rules of 2026-12-13): why its tape can't
+    /// start in this game (another game version, other gameplay mods), else null. From the tape's header only, once per
+    /// tape and size.
+    /// </summary>
+    private static string? Refusal() => _seat is { } seat
+        ? ModBuildGate.For(seat.Path + "|" + seat.Size, () => Cairn.Tape.TapeReader.ReadSummary(TapeFiles.Read(seat.Path)).Item1).Reason
+        : null;
+
+    /// <summary>The text the status line shows for a refused tape, to clear it again on a page that plays.</summary>
+    private static string? _refusalStatus;
+
+    /// <summary>
+    /// The charm's tooltip and look for the shown seat, and the status line: a refused tape's charm is dimmed with the
+    /// reason in its tooltip and the status line; a click on it, or on a floor, starts nothing (<see cref="StartAt"/>).
+    /// </summary>
+    private static void ShowSeatState()
+    {
+        string? refused = Refusal();
+        if (_charm != null && GodotObject.IsInstanceValid(_charm))
+        {
+            _charm.TooltipText = CharmTip();
+            _charm.Modulate = refused == null ? Colors.White : new Color(1, 1, 1, 0.35f);
+            _charm.MouseDefaultCursorShape = refused == null ? Control.CursorShape.PointingHand : Control.CursorShape.Forbidden;
+            _charm.AccessibilityName = refused == null ? "Replay" : "Replay (not available: " + refused + ")";
+        }
+        if (_status == null || !GodotObject.IsInstanceValid(_status)) return;
+        if (refused != null && _seat != null)
+        {
+            string text = "This tape can't be replayed in this game. " + refused;
+            if (_status.Text != text) ModEntry.Log($"Run History: {_seat.FileName} refused by the mod build check: {refused}");
+            _status.Text = _refusalStatus = text;
+        }
+        else if (_refusalStatus != null && _status.Text == _refusalStatus) _status.Text = _refusalStatus = null;
+    }
 
     private static void ShowCharm(NRunHistory screen)
     {
@@ -354,7 +392,7 @@ internal static class RunHistoryTapes
             }
         }
         _charm.Visible = _seat != null;
-        _charm.TooltipText = CharmTip();
+        ShowSeatState();
         Place();
     }
 
@@ -565,7 +603,9 @@ internal static class RunHistoryTapes
         var room = rooms.FirstOrDefault(r => r.Floor == floor);
         var points = room == null ? new List<ReplaySession.Point>() : ReplaySession.PointsOf(room).ToList();
         var fight = room is { Seekable: true, FightStart: long s } ? FightsOf(_seat).FirstOrDefault(f => f.Start == s) is { Turns.Count: > 0 } fs ? fs : null : null;
-        if (points.Count == 1 && fight == null) { StartAt(floor, ReplaySession.Point.Room, null); return; }
+        // A tape the mod build check refuses: the chooser shows why, its buttons disabled (the user, 2026-12-13).
+        string? refused = Refusal();
+        if (points.Count == 1 && fight == null && refused == null) { StartAt(floor, ReplaySession.Point.Room, null); return; }
         // Turn 1 is the fight's start (0.20.3): with the turns, a combat room's start and an event's Fight are left out.
         if (fight != null) points = points.Where(p => p != ReplaySession.Point.Fight && (room!.FightInRoom || p != ReplaySession.Point.Room)).ToList();
 
@@ -573,8 +613,9 @@ internal static class RunHistoryTapes
         _chooser.AddThemeStyleboxOverride("panel", UiKit.TipStyle());
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 6);
-        var label = UiKit.Label(15, UiKit.Gold, wrap: false);
-        label.Text = room == null || !room.Seekable ? $"Floor {floor}: not on this tape" : $"Floor {floor}:";
+        var label = UiKit.Label(15, UiKit.Gold, wrap: refused != null, width: refused != null ? 420 : 0);
+        label.Text = refused != null ? $"Floor {floor}: can't be replayed in this game. {refused}" : room == null || !room.Seekable ? $"Floor {floor}: not on this tape" : $"Floor {floor}:";
+        label.Name = "CairnChooserLabel";
         row.AddChild(label);
         var buttons = new List<Button>();
         void AddTurns()
@@ -608,6 +649,7 @@ internal static class RunHistoryTapes
             buttons.Add(b);
         }
         if (!points.Contains(ReplaySession.Point.Rewards)) AddTurns();
+        if (refused != null) foreach (var b in buttons) { b.Disabled = true; b.FocusMode = Control.FocusModeEnum.None; }
         var close = UiKit.GlyphButton(Glyph.Close, "CairnChooserClose", "Close", CloseChooser);
         row.AddChild(close);
         buttons.Add(close);
@@ -646,6 +688,13 @@ internal static class RunHistoryTapes
     public static void StartAt(int? floor, ReplaySession.Point point, int? turn)
     {
         if (_seat is not { } seat) return;
+        if (Refusal() is { } refused)
+        {
+            // The charm is dimmed and the chooser's buttons disabled; a click (or the UI check) still lands here.
+            ModEntry.Log($"Run History: not started, refused by the mod build check: {refused}");
+            ShowSeatState();
+            return;
+        }
         try
         {
             var rooms = RoomsOf(seat);
@@ -704,7 +753,7 @@ internal static class RunHistoryTapes
                 && All(screen).OfType<NRunHistoryPlayerIcon>().FirstOrDefault(p => p.Player?.Id == id) is { } icon)
                 AccessTools.Method(typeof(NRunHistory), "SelectPlayer")?.Invoke(screen, new object[] { icon });
             _seat = seat;
-            if (_charm != null && GodotObject.IsInstanceValid(_charm)) _charm.TooltipText = CharmTip();
+            ShowSeatState();
             ModEntry.Log($"Run History: back on the replayed run {run.Name}");
         }
         catch (Exception ex) { ModEntry.LogError("Run History: the way back to the replayed run: " + ex.Message); }
@@ -724,6 +773,7 @@ internal static class RunHistoryTapes
             : "no chooser";
         return $"history: entry {index + 1}/{count}, {_runs.Count} tape run(s); {tape}; charm {(_charm != null && GodotObject.IsInstanceValid(_charm) && _charm.IsVisibleInTree() ? $"shown at {_charm.GetGlobalRect()}{DateText(screen)}" : "hidden")}; "
             + $"{chooser}; floors {_shown?.MapPointHistory.Sum(a => a.Count) ?? 0}; focus {(focus == null ? "none" : focus.Name)}"
+            + (_seat != null && Refusal() is { } refused ? $"; refused \"{refused}\"" : "")
             + (_status?.Text is { Length: > 0 } st && GodotObject.IsInstanceValid(_status) ? $"; status \"{st}\"" : "");
     }
 
@@ -740,7 +790,7 @@ internal static class RunHistoryTapes
             : "";
 
     private static IEnumerable<string> UiCheckNames(Node n) =>
-        n.GetChildren().SelectMany(c => c is Button b ? new[] { b.Name.ToString().Replace("CairnPoint", "") } : UiCheckNames(c));
+        n.GetChildren().SelectMany(c => c is Button b ? new[] { b.Name.ToString().Replace("CairnPoint", "") + (b.Disabled ? "(disabled)" : "") } : UiCheckNames(c));
 
     /// <summary>The glyph of <paramref name="floor"/> on the screen, for the UI check.</summary>
     public static NMapPointHistoryEntry? GlyphOf(int floor) =>

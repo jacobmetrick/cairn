@@ -89,8 +89,9 @@ which is the page, read through the viewing game's migrations (`SaveMigrations`)
 wider and drawn out past it: `docs/RUN-HISTORY.md` section 8); `--cairn-ui` gains `picture`. 0.24.2, the user's
 windowed look: the charm left of the run's summary line, a co-op run's re-recorded seats one entry, and leaving a
 replay comes back to its run in Run History (`docs/RUN-HISTORY.md` section 7.3). 0.24.3: the charm right under the
-character portraits, centred.
-Next: the mod build check, take over.
+character portraits, centred. 0.25.0: the mod build check (`ModBuildCheck`, "Mods" below): a tape from another game
+major.minor or with other gameplay mods doesn't start, and Run History says why on its page.
+Next: take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -176,6 +177,30 @@ first differing saved property and both values. A mod-screen pick (kind 16) wait
 on the overlay stack, puts back the RNG streams that moved while it was open and completes its task with the recorded
 result (a pick whose screen a later input opens is held until then; one the mod opens on the way to the map leaves the
 room for it). VW1VLVVB5EQU (3 picks) and BMK3VTXB1KD8 replay clean.
+
+**Mod build check (0.25.0, the user's rules of 2026-12-13).** A tape recorded on another game version or with a
+different set of gameplay mods is refused before it starts (`Core/ModBuildCheck.cs`, game-free; `Mods/ModBuildGate.cs`
+in the game). The rules, as the user chose them:
+- **Game version** (header key 2): the running game's major.minor, as the mod builds themselves refuse (`GameBuild.Matches`);
+  a patch difference (v0.114.0 on v0.114.1) is a note in the replay log. Older versions are refused like newer ones:
+  no `.cairn` tape from before v0.114 exists (the new Recorder builds for v0.114 on), and a v0.114 tape imported into
+  v0.115 doesn't start. (`TapeDecoder.UnrecordedTreasureRound`, the old world's pre-v0.114 treasure pick, stays but is
+  unused now.)
+- **Mods** (header key 3, key 130's builds): a mod that affects gameplay must be loaded on both sides at the same
+  version; one missing, one added or one at another version refuses, by name and version. A mod whose manifest says
+  `affects_gameplay: false` on the side that has it (key 130 key 3 on the tape; the manifest now) is left out:
+  recorders, replayers, libraries and UI mods, Cairn's own and BaseLib among them, with no mod named in the code.
+  Without one key 130 entry per key 3 mod, every recorded mod counts as gameplay. A same-version mod with another dll
+  or pck hash (taken through `OutsideFiles.HashModFile` as the Recorder takes them) is a note, not a refusal.
+- **No override in the game** (no "Replay anyway"). Run History: the shown tape's charm is dimmed with the reason in
+  its tooltip and the status line (bottom left, over Import), and a floor's chooser shows the reason with its buttons
+  disabled (a one-point floor opens the chooser too, instead of starting); a click starts nothing. The check is from
+  the header only, once per tape and size. `ReplaySession.Start` and `ReplayController` (each replay's log gets the
+  notes: "Mod build check: …") refuse as well, behind the page.
+- **The headless check**: a refused tape is a `refused` line with the reason. `--cairn-check-any-build` replays it
+  anyway, the reason first among the log's notes: a re-record onto a new game build (v0.114 tapes replayed on v0.115
+  to record them there, 2026-12-12) needs it.
+The older refusal of a tape that keeps state of a mod not loaded (`ModStateReplay.CheckMods`) stays, behind it.
 
 **Back (0.8.0, design 11.4).** `src/CairnPlayback/Back/`: Back goes to the previous decision (`StepBack.PreviousDecision`,
 ported: a choice inside an event's or rest site's option is one decision with it, an input started early for its choice
@@ -295,7 +320,7 @@ floor strip offers an event fight's Rewards always (`RoomGlyph.RewardsDecided`):
 end, its page after the fight or its reward screen; the target is the first decision after the fight (on these
 Battleworn Dummy floors the map vote, so the seek lands with the map open).
 
-Not handled yet, each refused or noted rather than guessed: the mod build check (`ModBuildCheck`), in-progress tails (replayed to their last record), key 7 (mod state per checkpoint: a seek loads the save, which holds it), fight-end checkpoints as seek targets (a seek lands on room entries, point 1, or a recording
+Not handled yet, each refused or noted rather than guessed: in-progress tails (replayed to their last record), key 7 (mod state per checkpoint: a seek loads the save, which holds it), fight-end checkpoints as seek targets (a seek lands on room entries, point 1, or a recording
 start or resume, point 0; a fight end, point 2, is loaded only by Back and the overlay's Rewards seek), ancient event ends (point 3) as a Back's load.
 
 ## Build
@@ -435,7 +460,7 @@ about it: the shared notes' `overlay-handover.md`; the test lists for a windowed
 check's own tapes are then ignored) drives Run History and the overlay through their buttons' `pressed` signals and
 input actions pushed into the viewport (`nav:ui_left`, `press` = `ui_select`), and writes each action's panel state to
 `checks\ui-TIME.txt` (with the screen shown: `map`, the overlay screen on top, `combat`, else the room), ending `UI
-check: clean` or `N failure(s)`. Actions: `open` (the compendium, then its Run History button), `import:PATH` (Run History's Import), `pick:TEXT` (show the run whose tape's file name holds TEXT), `start:FLOOR[:POINT]` (click the floor's glyph and pick the chooser's point: the replay starts and is waited for), `select:FLOOR` (the glyph alone, the chooser left open; in a replay the overlay's strip), `glyph:FLOOR` (focus the glyph, for `nav:ui_select`), `replay` (the charm: from the start; after a `start:` it waits),
+check: clean` or `N failure(s)`. Actions: `open` (the compendium, then its Run History button), `import:PATH` (Run History's Import), `pick:TEXT` (show the run whose tape's file name holds TEXT), `start:FLOOR[:POINT]` (click the floor's glyph and pick the chooser's point: the replay starts and is waited for), `select:FLOOR` (the glyph alone, the chooser left open; in a replay the overlay's strip), `glyph:FLOOR` (focus the glyph, for `nav:ui_select`), `replay` (the charm: from the start; after a `start:` it waits), `refused` (0.25.0: the charm clicked on a tape the mod build check refuses: no replay may start and the page must show the reason),
 `step`, `play:SECONDS` (Play, then Pause), `back`, `skip`, `stuck`, `details`, `speed:X`, `floor:FLOOR[:POINT]`
 (`POINT` `Room`, `Fight`, `Rewards`, `TurnK`: the chooser's button; without one the room's start), `point:POINT`, `floors`, `prevturn`, `nextturn`, `cards` (each hand card node's state and effects, in the game's log),
 `key:KEY` (through the game's input: `key:F8`), `charm`, `quit`, `try:MOVE` and `tryok:MOVE` (a move of the player's
@@ -453,7 +478,7 @@ checkpoint's save JSON, `records <tape> FROM TO` the records in CBOR diagnostic 
 headers and payloads can hold net IDs: write it to a file in `tapes\`, never into a commit), `leftovers <tape>` each
 fight-end checkpoint's key 6 beside the next checkpoint's (players by slot; from Recorder 1.6.0 on they agree except
 across a resume, which resets them). `strip <tape>` prints the
-overlay's floor strip, `shelf <folder>` the tapes' rows, `history <folder> [history folder]` the runs Run History lists (each with its `.run` or not), `history <tape>` a tape-only run's floors and end as the converter makes them, `fights <tapes or folders>` each fight's decisions and turns (one tape: each turn's first decision; several: the distribution, `docs/TURN-SEEKS.md` section 2).
+overlay's floor strip, `builds <tapes or folders> [--game=vX.Y.Z] [--mod=ID@VERSION[@nogameplay]]…` each tape's game version and mods (header keys 2, 3, 130) and, with `--game`, the mod build check against that game (0.25.0), `shelf <folder>` the tapes' rows, `history <folder> [history folder]` the runs Run History lists (each with its `.run` or not), `history <tape>` a tape-only run's floors and end as the converter makes them, `fights <tapes or folders>` each fight's decisions and turns (one tape: each turn's first decision; several: the distribution, `docs/TURN-SEEKS.md` section 2).
 
 ## T0
 
@@ -461,6 +486,6 @@ overlay's floor strip, `shelf <folder>` the tapes' rows, `history <folder> [hist
 `selftest` (synthetic tapes written through `Cairn.Tape`: index, floors, room vs fight-end checkpoints, a rollback's
 superseded checkpoint, a tape in progress read with its tail, counters, refused encodings, save facts, check lines,
 a co-op seat's script, Sessions' echoes, a replay from a fight-end checkpoint, the tapes' rows, Run History's runs and a tape-only run's history, the floor strip,
-a card claim before its pick),
+a card claim before its pick, the mod build check's comparison),
 then `build.ps1` against every sts2-envs game build from v0.114 on (warnings are errors). `Playback.Check info
 <tape>` lists a tape's room checkpoints as a seek sees them.

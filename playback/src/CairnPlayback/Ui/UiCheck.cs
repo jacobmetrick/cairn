@@ -166,6 +166,13 @@ internal static class UiCheck
                     if (ReplaySession.Current == null) return "no replay started";
                 }
                 return await SettledAsync();
+            case "refused":
+                // The mod build check: the shown tape's charm clicked starts nothing, and the page says why.
+                if (Find<Control>(RunHistoryTapes.CharmName) == null) return "no tape charm in Run History";
+                RunHistoryTapes.StartAt(null, ReplaySession.Point.Room, null);
+                await Frames(30);
+                if (ReplaySession.Current != null) return "a replay started";
+                return RunHistoryTapes.Describe().Contains("; refused \"", StringComparison.Ordinal) ? null : "the page shows no refusal";
             case "step": return await PressAndSettle("CairnStep");
             case "back": return await PressAndSettle("CairnBack");
             case "cards": // each hand card node's state, in the game's log (a card drawn blank after a turn seek)

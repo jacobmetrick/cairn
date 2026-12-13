@@ -62,10 +62,56 @@ static class SelfTest
             CardClaimBeforeItsPick();
             Browser(dir);
             RunHistory(dir);
+            ModBuilds();
         }
         finally { Directory.Delete(dir, true); }
         Console.WriteLine(_fails == 0 ? $"selftest: OK ({_checks} checks)" : $"selftest: {_fails} of {_checks} checks FAILED");
         return _fails == 0 ? 0 : 1;
+    }
+
+    /// <summary>The mod build check (ModBuildCheck): game major.minor, gameplay mods by version, hashes only noted.</summary>
+    static void ModBuilds()
+    {
+        static CborValue Mod(string id, string v) => CborValue.Arr(CborValue.Str(id), CborValue.Str(v));
+        static CborValue Build(bool gameplay, byte dll = 1)
+        {
+            var m = CborValue.NewMap().Set(1, 1).Set(4, CborValue.Bin(Enumerable.Repeat(dll, 16).ToArray()));
+            if (!gameplay) m.Set(3, CborValue.Bool(false));
+            return m;
+        }
+        var header = CborValue.NewMap().Set(2, "v0.114.0")
+            .Set(3, CborValue.Arr(Mod("Lib", "v3.4.9"), Mod("Recorder", "1.7.0"), Mod("Rules", "0.10.3")))
+            .Set(130, CborValue.Arr(Build(false), Build(false), Build(true)));
+        var mods = ModBuildCheck.RecordedMods(header);
+        Check(mods.Count == 3 && !mods[0].AffectsGameplay && !mods[1].AffectsGameplay && mods[2].AffectsGameplay && mods[2].DllHash?.Length == 16,
+            "builds: key 3 read with key 130's gameplay flags and hashes");
+        var same = new List<LiveMod> { new("Lib", "v3.4.9", false), new("Rules", "0.10.3", true), new("Viewer", "2.0", false) };
+        Check(!ModBuildCheck.Check(header, "v0.114.0", same).Refused, "builds: same game and gameplay mods plays (non-gameplay mods differ)");
+        var patch = ModBuildCheck.Check(header, "v0.114.1", same);
+        Check(!patch.Refused && patch.Notes.Any(n => n.Contains("v0.114.1")), "builds: a patch version difference is a note");
+        Check(ModBuildCheck.Check(header, "v0.115.0", same).Reason?.Contains("Recorded on game v0.114.0; this game is v0.115.0.") == true,
+            "builds: another minor version refuses");
+        Check(ModBuildCheck.Check(CborValue.NewMap().Set(2, "v0.113.1"), "v0.114.0", new List<LiveMod>()).Refused,
+            "builds: an older game version refuses too");
+        var unknown = ModBuildCheck.Check(header, null, same);
+        Check(!unknown.Refused && unknown.Notes.Count == 1, "builds: an unknown running version is not compared (a note)");
+        Check(ModBuildCheck.Check(CborValue.NewMap(), "v0.114.0", new List<LiveMod>()).Refused, "builds: a tape with no game version refuses");
+        Check(ModBuildCheck.Check(header, "v0.114.0", new List<LiveMod>()).Reason == "Recorded with Rules 0.10.3, which this game has not loaded.",
+            "builds: a missing gameplay mod refuses, by name and version");
+        Check(ModBuildCheck.Check(header, "v0.114.0", new List<LiveMod> { new("Rules", "0.10.4", true) }).Reason == "Recorded with Rules 0.10.3 (loaded: 0.10.4).",
+            "builds: a gameplay mod at another version refuses");
+        Check(ModBuildCheck.Check(header, "v0.114.0", same.Append(new LiveMod("Extra", "1.0", true)).ToList()).Reason
+              == "This game has Extra 1.0 loaded, which the recording had not.", "builds: an added gameplay mod refuses");
+        Check(ModBuildCheck.Check(header, "v0.114.0", new List<LiveMod> { new("Rules", "0.10.3", true), new("Recorder", "1.8.0", true) }).Reason
+              == "Recorded with Recorder 1.7.0 (loaded: 1.8.0).", "builds: a mod gameplay on either side is compared");
+        var rebuilt = ModBuildCheck.Check(header, "v0.114.0", new List<LiveMod> { new("Rules", "0.10.3", true, Enumerable.Repeat((byte)2, 16).ToArray()) });
+        Check(!rebuilt.Refused && rebuilt.Notes.Any(n => n.Contains("dll hash differs")), "builds: same version, another dll: a note");
+        var unpaired = CborValue.NewMap().Set(2, "v0.114.0").Set(3, CborValue.Arr(Mod("Lib", "1"), Mod("Tool", "1")))
+            .Set(130, CborValue.Arr(Build(false)));
+        Check(ModBuildCheck.Check(unpaired, "v0.114.0", new List<LiveMod>()).Reason == "Recorded with Lib 1 and Tool 1, which this game has not loaded.",
+            "builds: without a key 130 entry per mod, every recorded mod counts as gameplay");
+        Check(ModBuildCheck.MajorMinor("v0.114.0") == "0.114" && ModBuildCheck.MajorMinor("0.115") == "0.115" && ModBuildCheck.MajorMinor("x") == null,
+            "builds: major.minor");
     }
 
     static CborValue Header(bool multiplayer = false) =>

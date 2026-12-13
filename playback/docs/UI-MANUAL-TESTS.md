@@ -34,6 +34,22 @@ to 0QMW9DE588F4's start time and seed, so that run shows once with its tape atta
 | A16 | Quit a replay | Back in Run History on the run it came from (0.24.2), the same player picked in co-op |
 | A17 | Co-op (a run recorded on both machines, both tapes here; or 0HMKWXD21573, its seats re-recorded twice each) | One entry; clicking the other player's icon makes the charm's tooltip name that seat's tape, and a floor's seeks play that seat's view |
 
+**A tape this game can't replay (0.25.0, the mod build check, `RUN-HISTORY.md` section 8).** A tape from another game
+major.minor, or recorded with other gameplay mods (one missing, one added, one at another version), doesn't start. The
+env `cn-mbc-115` (v0.115) has 9G3VEMF03ZAB's v0.114 tape and 188's v0.115 tape in Playback's storage; `cn-mbc-114`
+(v0.114, no Workshop mods) has VW1VLVVB5EQU (recorded with HextechRunes and its sponsor pack) and 9G3V. Launch with
+`.\sts2env.ps1 solo cn-mbc-115` (or `cn-mbc-114`) in sts2-envs.
+
+| # | Do | Expect |
+|---|---|---|
+| A23 | Run History, 9G3V's page (cn-mbc-115) | The charm dimmed (faint, the mouse pointer a "not allowed" sign over it); bottom left over Import: "This tape can't be replayed in this game. Recorded on game v0.114.0; this game is v0.115.0." Is it readable, and in the right place? |
+| A24 | Hover the dimmed charm | The tooltip names the tape and says it can't be replayed here, with the same reason |
+| A25 | Click the dimmed charm; click a floor glyph | Nothing starts. The floor's panel shows "Floor N: can't be replayed in this game." and the reason, its buttons greyed out, × still closes it |
+| A26 | The arrows to 188's page | The charm bright again, the status line cleared; a click replays as in A5 |
+| A27 | VW1V's page (cn-mbc-114) | As A23, the reason naming HextechRunes 0.10.3 and HextechRunesSponsorPack 0.10.3 as not loaded |
+
+A23–A27's text and the refusal are checked headless (`RUN-HISTORY.md` section 8); the look is not.
+
 **A content mod uninstalled after its run (0.24.0, Cairn Recorder 1.13.0).** Does a run that used a mod's content
 still draw once the mod is gone, the game's `.run` and the tape-only page alike? The tape-only page is the game's own
 history entry recorded at the run's end (RunEnd key 11, format spec 5.9), so it should do exactly what the `.run` does,

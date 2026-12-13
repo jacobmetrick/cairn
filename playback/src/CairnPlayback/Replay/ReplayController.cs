@@ -161,11 +161,12 @@ internal sealed partial class ReplayController
     internal ModStateReplay? ModState { get; private set; }
 
     /// <summary>
-    /// Mod state (E13 parts B and C), before the checkpoint loads: refuses a tape that keeps state of a mod this game has
+    /// Mod state (E13 parts B and C), before the checkpoint loads: the mod build check (a tape from another game version or with other gameplay mods: <see cref="ModBuildGate"/>), then refuses a tape that keeps state of a mod this game has
     /// not loaded, and applies the first recorded mod config in memory (mods read their config when the run loads).
     /// </summary>
     private void PrepareModState()
     {
+        foreach (string note in ModBuildGate.Require(Tape)) Log.Line(note);
         ModStateReplay.CheckMods(Script);
         var runParams = CborMap.From(Tape.Tape.Header.Get(5));
         var e10 = TapeModifierProps.ReadList(runParams.List(8), runParams.List(4)?.Count ?? 0);

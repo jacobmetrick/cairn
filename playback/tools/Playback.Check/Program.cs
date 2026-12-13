@@ -23,6 +23,7 @@ try
         >= 2 when args[0] == "strip" => Strip(args[1]),
         >= 2 when args[0] == "shelf" => Shelf(args[1]),
         >= 2 when args[0] == "fights" => Fights(args.Skip(1).ToArray()),
+        >= 2 when args[0] == "builds" => Builds(args.Skip(1).ToArray()),
         >= 2 when args[0] == "history" => History(args[1], args.Length >= 3 ? args[2] : null),
         _ => Usage(),
     };
@@ -39,6 +40,28 @@ static int Usage()
 {
     Console.WriteLine("usage: selftest | info <tape.cairn> | save <tape.cairn> <record> | script <tape.cairn> [record]");
     return 2;
+}
+
+// Each tape's game version and mods (header keys 2, 3 and 130), and the mod build check against a game given as
+// --game=vX.Y.Z and --mod=ID@VERSION[@nogameplay] (repeatable; none: a game with no mods loaded).
+static int Builds(string[] args)
+{
+    string? game = args.FirstOrDefault(a => a.StartsWith("--game="))?["--game=".Length..];
+    var live = args.Where(a => a.StartsWith("--mod=")).Select(a => a["--mod=".Length..].Split('@'))
+        .Select(p => new LiveMod(p[0], p.Length > 1 ? p[1] : "", !(p.Length > 2 && p[2] == "nogameplay"))).ToList();
+    var files = args.Where(a => !a.StartsWith("--")).SelectMany(a => Directory.Exists(a)
+        ? Directory.EnumerateFiles(a, "*.cairn", SearchOption.AllDirectories) : new[] { a });
+    foreach (string path in files)
+    {
+        var t = PlaybackTape.Open(path);
+        var mods = ModBuildCheck.RecordedMods(t.Tape.Header);
+        Console.WriteLine($"{Path.GetFileName(path)}: game {t.GameVersion}, mods " + (mods.Count == 0 ? "none" : string.Join(", ",
+            mods.Select(m => $"{m.Id} {m.Version}" + (m.AffectsGameplay ? "" : " (no gameplay)")))));
+        if (game == null) continue;
+        var v = ModBuildCheck.Check(t.Tape.Header, game, live);
+        Console.WriteLine("  " + (v.Refused ? "REFUSED: " + v.Reason : "plays") + string.Concat(v.Notes.Select(n => " | " + n)));
+    }
+    return 0;
 }
 
 static int Info(string path)

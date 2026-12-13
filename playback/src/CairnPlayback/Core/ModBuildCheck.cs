@@ -1,0 +1,126 @@
+#nullable enable
+using Cairn.Tape;
+
+namespace CairnPlayback.Core;
+
+/// <summary>A mod the running game has loaded: its manifest's ID, version and <c>affects_gameplay</c>, and its files'
+/// hashes when they were taken (first 16 bytes of SHA-256, as the Recorder writes them in header key 130).</summary>
+public sealed record LiveMod(string Id, string Version, bool AffectsGameplay, byte[]? DllHash = null, byte[]? PckHash = null);
+
+/// <summary>A mod as the tape recorded it: header key 3's <c>[id, version]</c> with key 130's entry in the same
+/// place, when the tape has one for every mod.</summary>
+public sealed record TapeMod(string Id, string Version, bool AffectsGameplay, byte[]? DllHash, byte[]? PckHash);
+
+/// <summary>What <see cref="ModBuildCheck"/> found: <see cref="Reason"/> (one or two short sentences, shown on Run
+/// History's page and in the check's line) when the tape is refused, and notes for the replay log either way.</summary>
+public sealed record ModBuildVerdict(string? Reason, IReadOnlyList<string> Notes)
+{
+    public bool Refused => Reason != null;
+}
+
+/// <summary>
+/// Whether a tape was recorded on this game (the user, 2026-12-13; <c>docs/RUN-HISTORY.md</c> section 8): a tape from
+/// another game version or a differently modded game is refused before it starts, and Run History says why on its page.
+/// <list type="bullet">
+/// <item>The game version (header key 2) must have the running game's major.minor, as the mod builds refuse by
+/// major.minor (<c>GameBuild.Matches</c>); a patch difference is a note. Older versions are refused too: the replay
+/// decodes the tape's actions with the running game's code.</item>
+/// <item>The mods (header key 3, key 130's builds): a mod that affects gameplay must be loaded on both sides at the same
+/// version, so one missing, one added or one at another version refuses. A mod whose manifest says
+/// <c>affects_gameplay: false</c> on the side that has it (key 130 key 3 on the tape, the manifest now) is left out:
+/// recorders, replayers and UI mods, Cairn's own among them, with no mod named. Without key 130 for every mod (an
+/// entry count that does not match key 3) every recorded mod counts as affecting gameplay. A same-version mod whose
+/// file hashes differ is a note: the replay may diverge, but nothing says the run changes.</item>
+/// </list>
+/// Generic: no mod is named here (root <c>CLAUDE.md</c>). Game-free, so <c>tools/Playback.Check</c> tests it.
+/// </summary>
+public static class ModBuildCheck
+{
+    /// <summary>"0.114" for "v0.114.0" (or "0.114.0", "0.114"); null when it does not read as a version.</summary>
+    public static string? MajorMinor(string? version)
+    {
+        if (string.IsNullOrWhiteSpace(version)) return null;
+        string[] parts = version.Trim().TrimStart('v', 'V').Split('.');
+        if (parts.Length < 2 || !int.TryParse(parts[0], out int major) || !int.TryParse(parts[1], out int minor)) return null;
+        return $"{major}.{minor}";
+    }
+
+    /// <summary>The tape's mods: header key 3, with key 130's entries when it has one per mod.</summary>
+    public static List<TapeMod> RecordedMods(CborValue header)
+    {
+        var mods = CborMap.ToObject(header.Get(3)) as List<object?> ?? new List<object?>();
+        var builds = CborMap.ToObject(header.Get(130)) as List<object?>;
+        bool paired = builds != null && builds.Count == mods.Count;
+        var result = new List<TapeMod>(mods.Count);
+        for (int i = 0; i < mods.Count; i++)
+        {
+            if (mods[i] is not List<object?> { Count: >= 1 } pair || pair[0] is not string id) continue;
+            string version = pair.Count >= 2 && pair[1] is string v ? v : "";
+            var build = paired && builds![i] is Dictionary<object, object?> d ? new CborMap(d) : null;
+            result.Add(new TapeMod(id, version, build?.Bool(3) ?? true, build?.Bytes(4), build?.Bytes(5)));
+        }
+        return result;
+    }
+
+    /// <summary>The check for a tape: its header against the running game's version and loaded mods.</summary>
+    public static ModBuildVerdict Check(CborValue header, string? runningVersion, IReadOnlyList<LiveMod> live) =>
+        Compare(header.GetText(2), RecordedMods(header), runningVersion, live);
+
+    /// <summary>
+    /// The comparison. <paramref name="runningVersion"/> null or unreadable: the version is not compared (a note);
+    /// the tape's own missing: refused (every Recorder writes key 2).
+    /// </summary>
+    public static ModBuildVerdict Compare(string? tapeVersion, IReadOnlyList<TapeMod> recorded, string? runningVersion,
+        IReadOnlyList<LiveMod> live)
+    {
+        var reasons = new List<string>();
+        var notes = new List<string>();
+
+        string? tapeMm = MajorMinor(tapeVersion), liveMm = MajorMinor(runningVersion);
+        if (liveMm == null) notes.Add($"This game's version is unknown ({runningVersion ?? "none"}); the tape's ({tapeVersion}) was not compared.");
+        else if (tapeMm == null) reasons.Add("The tape does not say which game version recorded it.");
+        else if (tapeMm != liveMm) reasons.Add($"Recorded on game {Show(tapeVersion!)}; this game is {Show(runningVersion!)}.");
+        else if (!string.Equals(Show(tapeVersion!), Show(runningVersion!), StringComparison.Ordinal))
+            notes.Add($"Recorded on game {Show(tapeVersion!)}, replayed on {Show(runningVersion!)} (same {liveMm}).");
+
+        var byIdRecorded = new Dictionary<string, TapeMod>(StringComparer.Ordinal);
+        foreach (var m in recorded) byIdRecorded.TryAdd(m.Id, m);
+        var byIdLive = new Dictionary<string, LiveMod>(StringComparer.Ordinal);
+        foreach (var m in live) byIdLive.TryAdd(m.Id, m);
+
+        var missing = new List<string>();
+        var added = new List<string>();
+        var changed = new List<string>();
+        foreach (var r in recorded)
+        {
+            if (!ReferenceEquals(byIdRecorded[r.Id], r)) continue;
+            byIdLive.TryGetValue(r.Id, out var now);
+            if (!r.AffectsGameplay && (now == null || !now.AffectsGameplay)) continue;
+            if (now == null) { missing.Add($"{r.Id} {r.Version}"); continue; }
+            if (!string.Equals(r.Version, now.Version, StringComparison.Ordinal)) { changed.Add($"{r.Id} {r.Version} (loaded: {now.Version})"); continue; }
+            var files = new List<string>();
+            if (r.DllHash != null && now.DllHash != null && !r.DllHash.AsSpan().SequenceEqual(now.DllHash)) files.Add("dll");
+            if (r.PckHash != null && now.PckHash != null && !r.PckHash.AsSpan().SequenceEqual(now.PckHash)) files.Add("pck");
+            if (files.Count > 0)
+                notes.Add($"{r.Id} {r.Version}: the same version with another build ({string.Join(" and ", files)} hash differs); the replay may diverge.");
+        }
+        foreach (var m in live)
+        {
+            if (!ReferenceEquals(byIdLive[m.Id], m) || !m.AffectsGameplay || byIdRecorded.ContainsKey(m.Id)) continue;
+            added.Add($"{m.Id} {m.Version}");
+        }
+        if (missing.Count > 0) reasons.Add($"Recorded with {Join(missing)}, which this game has not loaded.");
+        if (changed.Count > 0) reasons.Add($"Recorded with {Join(changed)}.");
+        if (added.Count > 0) reasons.Add($"This game has {Join(added)} loaded, which the recording had not.");
+        return new ModBuildVerdict(reasons.Count == 0 ? null : string.Join(" ", reasons), notes);
+    }
+
+    private static string Show(string version) => "v" + version.Trim().TrimStart('v', 'V');
+
+    private static string Join(List<string> items) => items.Count switch
+    {
+        1 => items[0],
+        2 => $"{items[0]} and {items[1]}",
+        _ => string.Join(", ", items.Take(items.Count - 1)) + " and " + items[^1],
+    };
+}

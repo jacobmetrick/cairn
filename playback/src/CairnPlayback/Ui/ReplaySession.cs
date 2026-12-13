@@ -79,6 +79,7 @@ internal sealed class ReplaySession
         if (Current != null) throw new InvalidOperationException("a replay is already running");
         string copy = TapeFiles.CopyTape(path);
         var tape = TapeFiles.Open(copy);
+        ModBuildGate.Require(tape);
         if (tape.Floors.Count == 0) throw new InvalidDataException("the tape holds no room checkpoint to start from");
         List<RoomGlyph> rooms;
         try { rooms = RoomStrip.Of(tape); }
