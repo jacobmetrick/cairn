@@ -34,6 +34,10 @@ namespace CairnPlayback.Core
         public bool Own, Coop, InProgress;
         public int Ascension, LastFloor, Players = 1;
         public long Size;
+        /// <summary>The game's own run start time (run params key 9, Unix seconds): the name of the run's <c>.run</c> file.</summary>
+        public long? StartTime;
+        /// <summary>The recording seat's net ID (header key 142), co-op tapes; never shown.</summary>
+        public ulong? LocalNetId;
         /// <summary>When the run's recording started (header key 8), else the file's time; UTC.</summary>
         public DateTime When;
 
@@ -103,6 +107,8 @@ namespace CairnPlayback.Core
             row.Ascension = (int)(run?.GetInt(2) ?? 0);
             row.Players = (int)(run?.GetInt(6) ?? 1);
             row.Coop = header.Get(Key.HeaderMultiplayer) is CborValue m && m.IsTrue;
+            if (run?.GetInt(9) is long gameStart && gameStart > 0) row.StartTime = gameStart;
+            row.LocalNetId = header.GetUInt(142);
             if (header.GetInt(8) is long started && started > 0) row.When = DateTimeOffset.FromUnixTimeSeconds(started).UtcDateTime;
             row.InProgress = index == null;
             if (index != null)

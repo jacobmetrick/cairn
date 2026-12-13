@@ -78,7 +78,9 @@ same. And from the overlay a replay that passes its Back's or seek's target with
 and waits at the next decision (it ran on, covered, with Back refused; the check still says `back-incomplete`). 0.21.2: the charm has no shadow (the game's icons have
 none, only the outline) and a bluish-black body inside its white tape, and the reels on the charm and the loading
 screens are a cassette's hub, a ring with six teeth pointing in. 0.21.3: the tape's frame lines are half as thick
-(chosen from renders made outside the game).
+(chosen from renders made outside the game). 0.22.0: the tape browser and "Replay tape…" are gone; tapes are in the
+compendium's Run History, a run with a `.run` and a tape shown once, the tape charm by its date, a floor glyph's click
+opening the seeks (`Ui/RunHistoryTapes.cs`, `docs/RUN-HISTORY.md`).
 Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
@@ -370,26 +372,22 @@ top bar a click's release never came through) shows and hides it, and with keys 
 focus. When the mouse is the input again the overlay lets go of the focus, so hover and tooltips work. Glyphs are drawn
 into textures (`UiKit.Texture`), not taken from a font. The user's windowed feedback of 2026-12-12 and what 0.12.0 did
 about it: the shared notes' `overlay-handover.md`; the test lists for a windowed look: `docs/UI-MANUAL-TESTS.md` and `docs/BACK-MANUAL-TESTS.md`.
-- `TapeBrowser`: "Replay tape…" on the main menu (linked below the menu's last button for a controller), a list of
-  `Core/TapeShelf` rows from `PlaybackStorage.Sources()` (`ITapeSource`: imported tapes in Playback's own storage,
-  the Cairn Recorder's `tapes/` while the Recorder is loaded (`ModFiles.SiblingStorage`, read only), and the working
-  copies in `scratch/tapes/`), a floor strip to pick where to start, Replay, Import tape… (an in-game `FileDialog`,
-  never the OS's; the file picked there is the only file outside the mod's storage an import reads,
-  `OutsideFiles.Current.Pick`), Import selected, Copy path (no Open folder: rule R2), Close. **0.18.0:** no other
-  mod's storage is listed, on either game build (0.14.0-0.17.0 listed every mod's `tapes/` through `ModStorage.For`,
-  which on v0.115 makes a mod's storage the first time and so emptied its `scratch/`; the game has no call that reads
-  a mod's storage without that, `../src/CLAUDE.md` "Outside reads"). The Recorder opens its storage in its own
-  initializer, so `ModStorage.For("CairnRecorder")` hands back that object and changes nothing. Tapes of a Recorder
-  that is not loaded (uninstalled, disabled) and tapes anywhere else come in by Import. Checked on v0.115 (2026-12-12,
-  env `cn-ox-115`, Recorder 1.9.1 and Playback 0.18.0): a marker file in the `scratch/` of BaseLib, its compatibility
-  helper and Spirebird Stats survived a UI script that opened the browser, listed and picked the Recorder's tapes,
-  imported a tape by `import:` and replayed one; with main's Playback 0.16.0 the same listing emptied all three. The
-  same day on v0.115 the three `v115-r17` tapes replayed and were recorded again clean (`Cairn.Tape.Check`), and on
-  v0.114 every `rra17` tape (the 69 route-A tapes and 22 other seats, in their Workshop-mod envs) replayed clean
-  from the start. A scanned tape's source is its mod's storage
-  folder (`<folder>/tapes`), so two tapes of one name (an env's Recorder records the replays it watches under the
-  tape's name) tell apart.
-- `ReplaySession`: one replay from the browser. It seeks, runs the replay with `Session` set, and on its way: a Back by
+- `RunHistoryTapes` (0.22.0, `docs/RUN-HISTORY.md`; it replaces 0.9.0-0.21.x's `TapeBrowser` and its "Replay tape…"
+  button): the compendium's **Run History** lists the tapes too. Its sources are the browser's
+  (`PlaybackStorage.Sources()`: imports, the Recorder's `tapes/` while it is loaded, read only, and the working copies),
+  each tape described from its header and index (`Core/TapeShelf`), and matched with the game's history
+  (`Core/RunHistoryShelf`): a tape whose run params key 9 (the game's start time) names an existing `<start>.run` of the
+  same seed is attached to that entry (one entry per run, drawn from the game's `.run`); the rest are listed under
+  `cairn:` names merged in by start time, drawn from the tape in memory (`TapeRunHistory`: the last checkpoint's save,
+  its `map_point_history` completed from the tape's records, `Core/TapeHistory`, copied field by field as the game's
+  `CreateRunHistoryEntry`; nothing is written to the game's history). A co-op run's seats are one entry; a player's
+  icon picks that seat's tape. While a run with a tape shows, the tape charm (`TapeCharm`) sits left of its date line
+  (a click replays from the start) and a floor glyph's click opens a chooser by the glyph (the room's start, an event's
+  Fight, the turns, End, as the overlay's; one point starts at once); Import tape… is at the screen's bottom left. Eight
+  Harmony patches (the history names and load in `SaveManager`; `NRunHistory`'s open, `CanBeShown`, `DisplayRun`,
+  `SelectPlayer`, hide; the glyph's `_Ready`), each applied on its own: one the game lacks leaves that part of Run
+  History the game's own. The screen's files are the same in v0.114 and v0.115.
+- `ReplaySession`: one replay from Run History. It seeks, runs the replay with `Session` set, and on its way: a Back by
   load (`StepBack.ReloadAsync`), a seek to a floor (`StepBack.LoadInPlaceAsync`, the run torn down in place) and a gap
   start a new replay, as `CheckRun`'s loop does. The replay asks it what to do at each decision (`Next`): wait, go (Step,
   or Play at `Speed` decisions a second), or Back (`StepBack.UserBackAsync`, the check's own paths). A stuck step waits
@@ -425,11 +423,11 @@ about it: the shared notes' `overlay-handover.md`; the test lists for a windowed
   not written, and there are no achievements or seen marks. The unattended check has no session and is unchanged.
 
 `--cairn-ui=SCRIPT` (headless, in a `-World cairn` env; `sts2env.ps1 check ENV -PlaybackArgs '--cairn-ui=…'`: the
-check's own tapes are then ignored) drives the browser and the overlay through their buttons' `pressed` signals and
+check's own tapes are then ignored) drives Run History and the overlay through their buttons' `pressed` signals and
 input actions pushed into the viewport (`nav:ui_left`, `press` = `ui_select`), and writes each action's panel state to
 `checks\ui-TIME.txt` (with the screen shown: `map`, the overlay screen on top, `combat`, else the room), ending `UI
-check: clean` or `N failure(s)`. Actions: `import:PATH`, `open`, `pick:TEXT` or `pick:TEXT@SOURCE`, `start:FLOOR[:POINT]`, `select:FLOOR` (the browser's glyph alone: 0.13.2 takes the floor at once and marks it, the chooser left open),
-`replay`, `step`, `play:SECONDS` (Play, then Pause), `back`, `skip`, `stuck`, `details`, `speed:X`, `floor:FLOOR[:POINT]`
+check: clean` or `N failure(s)`. Actions: `open` (the compendium, then its Run History button), `import:PATH` (Run History's Import), `pick:TEXT` (show the run whose tape's file name holds TEXT), `start:FLOOR[:POINT]` (click the floor's glyph and pick the chooser's point: the replay starts and is waited for), `select:FLOOR` (the glyph alone, the chooser left open; in a replay the overlay's strip), `glyph:FLOOR` (focus the glyph, for `nav:ui_select`), `replay` (the charm: from the start; after a `start:` it waits),
+`step`, `play:SECONDS` (Play, then Pause), `back`, `skip`, `stuck`, `details`, `speed:X`, `floor:FLOOR[:POINT]`
 (`POINT` `Room`, `Fight`, `Rewards`, `TurnK`: the chooser's button; without one the room's start), `point:POINT`, `floors`, `prevturn`, `nextturn`, `cards` (each hand card node's state and effects, in the game's log),
 `key:KEY` (through the game's input: `key:F8`), `charm`, `quit`, `try:MOVE` and `tryok:MOVE` (a move of the player's
 own, `card` or `endturn`, that the guard must refuse or let through), `nav:ACTION`, `press`, `focus:NAME`,
@@ -446,14 +444,14 @@ checkpoint's save JSON, `records <tape> FROM TO` the records in CBOR diagnostic 
 headers and payloads can hold net IDs: write it to a file in `tapes\`, never into a commit), `leftovers <tape>` each
 fight-end checkpoint's key 6 beside the next checkpoint's (players by slot; from Recorder 1.6.0 on they agree except
 across a resume, which resets them). `strip <tape>` prints the
-overlay's floor strip, `shelf <folder>` the browser's rows, `fights <tapes or folders>` each fight's decisions and turns (one tape: each turn's first decision; several: the distribution, `docs/TURN-SEEKS.md` section 2).
+overlay's floor strip, `shelf <folder>` the tapes' rows, `history <folder> [history folder]` the runs Run History lists (each with its `.run` or not), `history <tape>` a tape-only run's floors and end as the converter makes them, `fights <tapes or folders>` each fight's decisions and turns (one tape: each turn's first decision; several: the distribution, `docs/TURN-SEEKS.md` section 2).
 
 ## T0
 
 `powershell -ExecutionPolicy Bypass -File playback\t0.ps1` (about 10 s): builds `tools\Playback.Check` and runs its
 `selftest` (synthetic tapes written through `Cairn.Tape`: index, floors, room vs fight-end checkpoints, a rollback's
 superseded checkpoint, a tape in progress read with its tail, counters, refused encodings, save facts, check lines,
-a co-op seat's script, Sessions' echoes, a replay from a fight-end checkpoint, the browser's rows and the floor strip,
+a co-op seat's script, Sessions' echoes, a replay from a fight-end checkpoint, the tapes' rows, Run History's runs and a tape-only run's history, the floor strip,
 a card claim before its pick),
 then `build.ps1` against every sts2-envs game build from v0.114 on (warnings are errors). `Playback.Check info
 <tape>` lists a tape's room checkpoints as a seek sees them.

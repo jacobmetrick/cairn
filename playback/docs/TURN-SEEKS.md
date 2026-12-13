@@ -124,7 +124,7 @@ M MB kept") and written to `back-*.tsv` as case `overlay-turn`.
 - **"Fight" and "1" were the same place.** Turn 1 replaces them in the chooser: a combat room offers 1 … N and Rewards,
   an event Event, 1 … N and Rewards. From outside the fight, turn 1 seeks the fight's start (the room's start, with the
   opening effects seen, or an event's Fight point). Inside it, turn 1 is a turn seek (a write-back).
-- **Turns from the tape browser.** The browser's chooser offers the same ticks. A turn after the first starts the
+- **Turns from the tape browser** (Run History's glyph chooser from Playback 0.22.0). The browser's chooser offers the same ticks. A turn after the first starts the
   replay at the checkpoint before that turn's first decision and replays to it (`ReplaySession.Start(..., turn)`).
 - **Next turn at the last turn** goes to the first decision after the fight: its rewards, the event going on after an
   event's fight, or the room's way out. Previous turn from there goes back to the fight's last turn.

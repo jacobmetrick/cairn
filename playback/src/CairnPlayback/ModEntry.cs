@@ -29,7 +29,10 @@ public static class ModEntry
             LogError($"{BuildLabel}.x, but this game is {running}. Not loaded: install the Cairn Playback build for {running}.");
             return;
         }
-        new Harmony(HarmonyId).PatchAll(typeof(ModEntry).Assembly);
+        var harmony = new Harmony(HarmonyId);
+        harmony.PatchAll(typeof(ModEntry).Assembly);
+        // Each on its own, failing safe (Run History stays the game's own where one does not apply).
+        RunHistoryTapes.Install(harmony);
         Enabled = true;
         try { PlaybackStorage.Migrate(); }
         catch (Exception ex) { LogError($"Moving the old folder's tapes failed; they stay there. {ex}"); }

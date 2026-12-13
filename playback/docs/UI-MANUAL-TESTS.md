@@ -1,6 +1,6 @@
 # Playback UI: manual test list
 
-What to try in a window, for the UI that Playback 0.9.0 to 0.12.0 added: the tape browser, the overlay, the floor
+What to try in a window, for the UI that Playback 0.9.0 to 0.12.0 added (and 0.22.0's Run History in place of the tape browser): the overlay, the floor
 strip, the input guard, the loading screen, the overlay's toggles and seeking to a point inside a room. Back has its
 own list (`BACK-MANUAL-TESTS.md`). The headless `--cairn-ui` scripts already check that each button works and the replay
 stays clean. This list is for what only a person can judge: looks, feel, the mouse, a real controller and the keyboard.
@@ -8,26 +8,37 @@ stays clean. This list is for what only a person can judge: looks, feel, the mou
 Set-up: a `-World cairn` env with Playback from main, started with `sts2env.ps1 solo ENV`. For each case, note **pass**
 or **fail** (what you saw; a screenshot helps).
 
-## A. Tape browser (main menu)
+## A. Run History (compendium; Playback 0.22.0, `RUN-HISTORY.md`)
+
+The old tape browser and its "Replay tape…" button are gone (0.22.0): tapes are in the compendium's Run History. The
+env `cn-rh-1` (v0.114) has seven route-A tapes in the Recorder's storage and two `.run` files (one a fixture renamed
+to 0QMW9DE588F4's start time and seed, so that run shows once with its tape attached: its page is another run's).
 
 | # | Do | Expect |
 |---|---|---|
-| A1 | Look at the main menu | "Replay tape…" is bottom left, in the menu's style |
-| A2 | Open it | A list of tapes: date, seed, character, result, last floor, size and source. Same-named tapes show different sources (`imported`, `CairnRecorder`) |
-| A3 | Select a tape | Its line and a floor strip of the run's rooms; the first room is marked |
-| A4 | Pick a fight's floor on the strip | A chooser under the strip: 1 … N, End (End only if the tape took something after the fight); Fight in gold. Pick Rewards, then Fight: the chooser stays up and the gold moves; another floor replaces it |
-| A5 | Pick a "?" room that became a fight or a shop | Its icon is the game's "?" variant, as in run history |
-| A6 | Import tape… | The game's own file dialog, not Windows'. The tape appears as `imported` |
-| A7 | Copy path | The path is on the clipboard (paste it somewhere) |
-| A8 | Close | The browser closes and the menu works as before |
-| A9 | Press "Replay tape…" again with the browser open | It closes, as Close does |
-| A10 | TP82NXS6L4Y2 floor 15 (Punch Off, an event with a fight and rewards) | The chooser offers Event, its turns and End; each starts there |
+| A1 | Main menu: there is no "Replay tape…" button. Open the compendium | Its Run History button shows (also with no `.run` files at all, when there are tapes) |
+| A2 | Open Run History | The newest entry first, as the game's own; the arrows walk through the game's runs and the tapes together, by date |
+| A3 | A tape's entry (ER0ZY92QYFGU) | Drawn exactly as a `.run` is: character, HP, gold, potions, floor count, date, seed, build, map history, relics, deck, badges and the death quote. The tape charm sits left of the date and seed lines, top right |
+| A4 | Hover the charm | A tooltip: recorded by Cairn, the tape's name; click to replay from the start, or click a floor |
+| A5 | Click the charm | The loading screen, then the replay paused at the tape's first decision, overlay shown |
+| A6 | A run with both a `.run` and a tape (0QMW9DE588F4's fixture) | One entry, not two; the charm shows on it |
+| A7 | A `.run` with no tape (1796029376) | No charm; clicking a floor glyph does nothing but the game's own tooltip |
+| A8 | On a tape's entry, click a fight's floor glyph (ER0ZY floor 2) | A small panel in the game's tooltip style by the glyph: "Floor 2:", 1 … N, End, × ; the game's own floor tooltip may show too: is that in the way? |
+| A9 | Click a turn, or End | The loading screen, then the replay paused there (turn K's first decision, or the reward screen) |
+| A10 | An event with a fight (ER0ZY floor 38, Battleworn Dummy) | Event, 1 … 3, End; Event starts in the event, 1 at the fight |
+| A11 | A floor with one point (a shop, a rest site) | No panel: the replay starts there at once |
+| A12 | Scroll the page or move the mouse away with a panel open | The panel stays by its glyph; × or another glyph closes or replaces it; the arrows to another run close it |
+| A13 | Controller or arrow keys: move onto the floor glyphs, press confirm on a fight's floor | The panel opens with the focus on its first button; left and right move along it, confirm starts there, back closes the screen |
+| A14 | Import tape… (bottom left of Run History) | The game's own file dialog, not Windows'. The imported tape's run is shown at once, with "Imported NAME." over the button |
+| A15 | A tape still being recorded (a run in progress with the Recorder on, then Run History from the main menu) | Listed, its quote saying the tape goes on past here, the last recorded floor last on the map |
+| A16 | Quit a replay | Back at the main menu; Run History opens again as before |
+| A17 | Co-op (a run recorded on both machines, both tapes here) | One entry; clicking the other player's icon makes the charm's tooltip name that seat's tape, and a floor's seeks play that seat's view |
 
 ## B. Loading screen
 
 | # | Do | Expect |
 |---|---|---|
-| B1 | Replay from the browser | A dark screen with a white tape (a rectangle, two reels turning together, as the charm), "Loading floor N…" and the tape's name; no overlay over it; no sped-up menu, no flicker of the map's X; it lifts at the first decision |
+| B1 | Replay from Run History | A dark screen with a white tape (a rectangle, two reels turning together, as the charm), "Loading floor N…" and the tape's name; no overlay over it; no sped-up menu, no flicker of the map's X; it lifts at the first decision |
 | B2 | Seek to another floor from the overlay | The same screen, lifting when the replay waits |
 | B3 | Seek to a fight's rewards | The same, lifting on the reward screen |
 | B4 | Back into an earlier room | The screen's still with a small tape with its two turning reels in the middle, about a second; no game sounds under it |
@@ -132,6 +143,6 @@ co-op: UKZK8EKNGQ67 floor 8 (11 turns). `docs/TURN-SEEKS.md` has the paths and t
 | H12 | Co-op (UKZK8EKNGQ67 floor 8): H3–H7 | The same; teammates' cards and intents match on each turn |
 | H13 | After any of these, Play to the fight's end | No divergence line |
 | H14 | 0VSKKWZQY9D2 floor 48: turn 6 from the chooser, then turn 9 (0.20.3) | No blank white card in the hand (0.20.0 left two, a card transform's frozen shine); a card that transforms in the hand shines and fades as in play |
-| H15 | UKZK8EKNGQ67 floor 8 from the browser's floor 8, then Step through turn 1 | No blank card (the 0.20.0 look had some from the start; not reproduced headless) |
-| H16 | Browser: select floor 48, pick turn 5, Replay | The loading screen, then paused at turn 5's first decision; the chooser in the browser shows 1 … 10, the picked one in gold |
+| H15 | UKZK8EKNGQ67 floor 8 from Run History's floor 8, then Step through turn 1 | No blank card (the 0.20.0 look had some from the start; not reproduced headless) |
+| H16 | Run History: click floor 48, pick turn 5 | The chooser by the glyph shows 1 … 10; the loading screen, then paused at turn 5's first decision |
 | H17 | ER0ZY92QYFGU floor 38 (an event with a fight) | The chooser: Event, 1 2 3, End; 1 lands at the fight's first decision; ▶▶\| at turn 3 goes to the event going on |

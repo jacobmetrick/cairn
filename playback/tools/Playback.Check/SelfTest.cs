@@ -61,6 +61,7 @@ static class SelfTest
             BlitzScript();
             CardClaimBeforeItsPick();
             Browser(dir);
+            RunHistory(dir);
         }
         finally { Directory.Delete(dir, true); }
         Console.WriteLine(_fails == 0 ? $"selftest: OK ({_checks} checks)" : $"selftest: {_fails} of {_checks} checks FAILED");
@@ -562,5 +563,48 @@ static class SelfTest
         Check(TapeShelf.CharacterName("CHARACTER.IRONCLAD") == "Ironclad" && TapeShelf.Result(2) == "abandoned", "shelf: names");
         Check(Math.Abs(SpeedScale.FromSlider(0) - 0.25) < 1e-9 && Math.Abs(SpeedScale.FromSlider(1) - 16) < 1e-9
             && Math.Abs(SpeedScale.FromSlider(SpeedScale.ToSlider(2)) - 2) < 1e-9, "speed slider: 0.25 to 16 a second, log scale");
+    }
+
+    /// <summary>Run History (0.22.0, docs/RUN-HISTORY.md): a tape-only run's history from its last checkpoint, each run
+    /// once, a .run file attached by start time and seed, co-op seats as one run.</summary>
+    static void RunHistory(string dir)
+    {
+        var t = PlaybackTape.Open(Path.Combine(dir, "b.cairn"));
+        var strip = RoomStrip.Of(t);
+        var facts = TapeHistory.Of(t, strip);
+        var floors = RoomStrip.FromSaveJson(facts.SaveJson);
+        Check(facts.End == TapeHistory.End.Defeat, "history: the end from the index's claims: " + facts.End);
+        Check(floors.Count == 4 && floors[3].RoomType == "boss" && floors[3].ModelId == "ENCOUNTER.BIG_BOSS" && facts.FloorsAdded >= 1,
+            $"history: the last floor added from the tape's records ({facts.FloorsAdded} added: {string.Join(",", floors.Select(g => g.RoomType))})");
+        string done = TapeHistory.Complete(facts.SaveJson, strip, out int again);
+        Check(again == 0 && RoomStrip.FromSaveJson(done).Count == 4, "history: completing a complete history adds nothing");
+
+        TapeRow Row(string seed, long? start, ulong? seat, string file, long size = 100) =>
+            new TapeRow { Path = Path.Combine(dir, file), Seed = seed, StartTime = start, LocalNetId = seat, Size = size, When = DateTimeOffset.FromUnixTimeSeconds(500).UtcDateTime };
+        var rows = new[]
+        {
+            Row("A", 100, 1, "a1.cairn", 300), Row("A", 100, 2, "a2.cairn", 200), // one co-op run, two seats
+            Row("B", 200, null, "b1.cairn"), Row("C", 200, null, "c1.cairn"),     // two runs started in the same second
+            Row("D", null, null, "d1.cairn"),                                     // no game start time (key 9)
+            new TapeRow { Path = Path.Combine(dir, "x.cairn"), Error = "unreadable" },
+        };
+        var names = new[] { "50.run", "200.run", "300.run" };
+        int asked = 0;
+        var runs = RunHistoryShelf.Runs(names, rows, n => { asked++; return n == "200.run" ? "B" : null; });
+        var a = runs.Single(r => r.Seed == "A");
+        Check(runs.Count == 4, "history: four runs (co-op seats as one, the unreadable left out): " + runs.Count);
+        Check(a.Seats.Count == 2 && !a.HasRunFile && a.Name == "cairn:100_A" && a.SeatFor(2).FileName == "a2.cairn" && a.SeatFor(null).FileName == "a1.cairn",
+            "history: a co-op run, its seat by net ID, the fullest first");
+        var b = runs.Single(r => r.Seed == "B");
+        var c = runs.Single(r => r.Seed == "C");
+        Check(b.HasRunFile && b.Name == "200.run" && !c.HasRunFile && c.Name == "cairn:200_C", "history: the .run is the run whose seed it holds");
+        Check(asked >= 1, "history: the .run's seed was asked for");
+        var d = runs.Single(r => r.Seed == "D");
+        Check(!d.HasRunFile && d.Name.StartsWith("cairn:500_D_", StringComparison.Ordinal) && d.StartTime == 500, "history: a tape without key 9 by its recording's start");
+        var merged = RunHistoryShelf.Merge(names, runs);
+        Check(merged.SequenceEqual(new[] { "50.run", "cairn:100_A", "200.run", "cairn:200_C", "300.run", d.Name }),
+            "history: merged by start time, oldest first: " + string.Join(" ", merged));
+        Check(RunHistoryShelf.IsTapeName(d.Name) && !RunHistoryShelf.IsTapeName("200.run"), "history: tape names are never .run names");
+        Check(RunHistoryShelf.Find(runs, 200, "B") == b && RunHistoryShelf.Find(runs, 200, "Z") == null, "history: the shown run by start time and seed");
     }
 }

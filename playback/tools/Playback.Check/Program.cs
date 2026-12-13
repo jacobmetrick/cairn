@@ -23,6 +23,7 @@ try
         >= 2 when args[0] == "strip" => Strip(args[1]),
         >= 2 when args[0] == "shelf" => Shelf(args[1]),
         >= 2 when args[0] == "fights" => Fights(args.Skip(1).ToArray()),
+        >= 2 when args[0] == "history" => History(args[1], args.Length >= 3 ? args[2] : null),
         _ => Usage(),
     };
 }
@@ -174,5 +175,30 @@ static int Shelf(string dir)
     var rows = TapeShelf.List(new ITapeSource[] { new FolderTapeSource(dir, Path.GetFileName(dir), own: true) });
     foreach (var r in rows) Console.WriteLine(r.Line);
     Console.WriteLine($"{rows.Count} tape(s)");
+    return 0;
+}
+
+// history <tape folder> [history folder]: the tapes as Run History lists them (docs/RUN-HISTORY.md): each run once, with
+// or without the game's .run file (a folder of <start>.run files); history <tape.cairn>: a tape-only run's save as the
+// converter completes it (its floors and end).
+static int History(string path, string historyDir)
+{
+    if (File.Exists(path))
+    {
+        var t = PlaybackTape.Open(path);
+        var rooms = RoomStrip.Of(t);
+        var f = TapeHistory.Of(t, rooms);
+        var glyphs = RoomStrip.FromSaveJson(f.SaveJson);
+        Console.WriteLine($"{Path.GetFileName(path)}: end {f.End}, checkpoint #{f.Checkpoint}, {glyphs.Count} floor(s) ({f.FloorsAdded} from records): "
+            + string.Join(" ", glyphs.Select(g => $"{g.Floor}:{g.MapPointType}{(g.RoomType != g.MapPointType ? "/" + g.RoomType : "")}")));
+        return 0;
+    }
+    var rows = TapeShelf.List(new ITapeSource[] { new FolderTapeSource(path, Path.GetFileName(path), own: true) });
+    var names = historyDir != null && Directory.Exists(historyDir) ? Directory.GetFiles(historyDir, "*.run").Select(Path.GetFileName).OrderBy(n => n).ToList() : new List<string>();
+    var runs = RunHistoryShelf.Runs(names, rows);
+    foreach (var r in runs)
+        Console.WriteLine($"{r.Name,-40} {(r.HasRunFile ? ".run" : "tape")}  {r.Seats.Count} seat(s): {string.Join(", ", r.Seats.Select(s => s.FileName))}");
+    var merged = RunHistoryShelf.Merge(names, runs);
+    Console.WriteLine($"{rows.Count} tape(s), {runs.Count} run(s), {runs.Count(r => r.HasRunFile)} with a .run; Run History lists {merged.Count} entries");
     return 0;
 }

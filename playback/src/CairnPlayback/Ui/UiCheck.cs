@@ -6,15 +6,15 @@ using MegaCrit.Sts2.Core.Nodes.Screens.MainMenu;
 namespace CairnPlayback;
 
 /// <summary>
-/// Headless check of the tape browser and the overlay: <c>--cairn-ui=SCRIPT</c> drives them through the same code the
+/// Headless check of Run History's tapes and the overlay: <c>--cairn-ui=SCRIPT</c> drives them through the same code the
 /// player's input reaches (a button's own <c>pressed</c> signal, or an input action pushed into the viewport for the
 /// focused control: <c>ui_left</c>/<c>ui_right</c>/<c>ui_up</c>/<c>ui_down</c> to move, <c>ui_select</c> to press), and
-/// writes after each action what the panels show (<see cref="TapeBrowser.Describe"/>, <see cref="ReplayOverlay.Describe"/>)
+/// writes after each action what the panels show (<see cref="RunHistoryTapes.Describe"/>, <see cref="ReplayOverlay.Describe"/>)
 /// to <c>cairn-playback/checks/ui-TIME.txt</c>; then the game quits. SCRIPT is comma-separated:
 /// <list type="bullet">
-/// <item><c>import:PATH</c> (Import with a file the dialog would give), <c>open</c> (the menu button), <c>pick:TEXT</c>
-/// (select the first row whose file name contains TEXT), <c>start:FLOOR</c> (select that floor's glyph in the browser's
-/// strip), <c>replay</c> (the Replay button);</item>
+/// <item><c>import:PATH</c> (Import with a file the dialog would give), <c>open</c> (the compendium's Run History), <c>pick:TEXT</c>
+/// (show the run whose tape's file name contains TEXT), <c>start:FLOOR[:POINT]</c> (click that floor's glyph and pick
+/// the chooser's point: the replay starts), <c>select:FLOOR</c> (the glyph alone), <c>replay</c> (the charm: from the start);</item>
 /// <item><c>step</c>, <c>play:SECONDS</c>, <c>back</c>, <c>skip</c>, <c>details</c>, <c>floor:FLOOR</c> (the overlay's glyph),
 /// <c>speed:X</c> (decisions a second, the slider), <c>quit</c>: each presses the control and waits for the replay to wait
 /// again (paused at a decision, stuck or at the end; 120 s at most);</item>
@@ -79,7 +79,7 @@ internal static class UiCheck
             + $", {(s.Playing ? "playing" : "paused")}, divergences {s.Controller?.Divergences.Count ?? 0}, screen {Screen()}"
             + (LoadingScreen.Shown ? ", loading screen" : "");
         // The game is drawn again once an action settles (0.17.0): never "drawing off" here.
-        return $"{TapeBrowser.Describe()} | {ReplayOverlay.Describe()} | {session}" + (DrawingOff.Off ? " | drawing off" : "");
+        return $"{RunHistoryTapes.Describe()} | {ReplayOverlay.Describe()} | {session}" + (DrawingOff.Off ? " | drawing off" : "");
     }
 
     /// <summary>What the player sees: the map, the overlay screen on top (rewards, a card pick), a fight, else the room.</summary>
@@ -98,39 +98,51 @@ internal static class UiCheck
         {
             case "import": // a path the player wrote into the check script on the game's command line
                 Cairn.Mods.OutsideFiles.Current.Pick(arg);
-                TapeBrowser.Import(arg);
-                return null;
+                if (RunHistoryTapes.Screen == null) return "Import is on the Run History screen: open it first";
+                return RunHistoryTapes.Import(arg);
             case "open":
-                if (TapeBrowser.MenuButton is not { } mb) return "no Replay tape button on the main menu";
-                Press(mb);
-                return TapeBrowser.IsOpen ? null : "the browser did not open";
+            {
+                // The compendium from the main menu, then its Run History button, as the player goes.
+                if (MainMenuHook.Menu is not { } m || !GodotObject.IsInstanceValid(m)) return "no main menu";
+                var compendium = m.SubmenuStack.PushSubmenuType<MegaCrit.Sts2.Core.Nodes.Screens.MainMenu.NCompendiumSubmenu>();
+                await Frames(3);
+                if (compendium.GetNodeOrNull<MegaCrit.Sts2.Core.Nodes.GodotExtensions.NClickableControl>("%RunHistoryButton") is not { } rh) return "the compendium has no Run History button";
+                if (!rh.Visible) return "the compendium's Run History button is hidden";
+                rh.EmitSignal(MegaCrit.Sts2.Core.Nodes.GodotExtensions.NClickableControl.SignalName.Released, rh);
+                await WaitAsync(() => RunHistoryTapes.Screen != null, 10);
+                await Frames(5);
+                return RunHistoryTapes.Screen != null ? null : "Run History did not open";
+            }
             case "pick":
             {
-                // pick:TEXT, or pick:TEXT@SOURCE for the row from one source (an env's Recorder records the check's own
-                // replays under the tape's name: pick:0QMW@imported).
-                string source = arg.Contains('@') ? arg[(arg.IndexOf('@') + 1)..] : "";
+                // pick:TEXT: the run whose tape's file name holds TEXT (pick:TEXT@SOURCE: the source part is ignored now).
                 string name = arg.Contains('@') ? arg[..arg.IndexOf('@')] : arg;
-                int i = TapeBrowser.Rows.ToList().FindIndex(r => r.FileName.Contains(name, StringComparison.OrdinalIgnoreCase)
-                    && r.Source.Contains(source, StringComparison.OrdinalIgnoreCase));
-                if (i < 0) return $"no tape matching '{arg}'";
-                var list = Find<ItemList>("CairnTapeList")!;
-                list.Select(i);
-                list.EmitSignal(ItemList.SignalName.ItemSelected, i);
-                await Frames(2);
+                if (RunHistoryTapes.ShowTape(name) is { } bad) return bad;
+                await Frames(3);
                 return null;
             }
             case "start":
             {
-                // start:FLOOR or start:FLOOR:POINT (Room, Fight, Rewards): a floor with points opens the chooser.
+                // start:FLOOR or start:FLOOR:POINT (Room, Fight, Rewards, TurnK): the floor's glyph clicked in Run History
+                // and the chooser's point picked, which starts the replay.
                 var (sf, sp) = FloorAndPoint(arg);
-                if (TapeBrowser.Strip?.Buttons.FirstOrDefault(b => b.Name == $"CairnFloor{sf}") is not { } g) return $"no floor {sf} in the browser's strip";
-                Press(g);
-                await Frames(2);
-                if (TapeBrowser.Strip.Choosing != null && await PickPoint(sp) is { } bad) return bad;
-                return TapeBrowser.StartFloor?.ToString(CultureInfo.InvariantCulture) == sf ? null : $"start floor is {TapeBrowser.StartFloor}";
+                if (RunHistoryTapes.GlyphOf(int.Parse(sf, CultureInfo.InvariantCulture)) is not { } g) return $"no floor {sf} in Run History";
+                g.EmitSignal(MegaCrit.Sts2.Core.Nodes.GodotExtensions.NClickableControl.SignalName.Released, g);
+                await Frames(3);
+                if (RunHistoryTapes.ChooserOpen && await PickPoint(sp) is { } bad) return bad;
+                await Frames(3);
+                if (ReplaySession.Current == null) return "no replay started";
+                return await SettledAsync();
             }
             case "replay":
-                Press(Find<Button>("Replay", byText: true));
+                // The charm (from the tape's start); a replay a start: already began just settles.
+                if (ReplaySession.Current == null)
+                {
+                    if (Find<Control>(RunHistoryTapes.CharmName) == null) return "no tape charm in Run History";
+                    RunHistoryTapes.StartAt(null, ReplaySession.Point.Room, null);
+                    await Frames(3);
+                    if (ReplaySession.Current == null) return "no replay started";
+                }
                 return await SettledAsync();
             case "step": return await PressAndSettle("CairnStep");
             case "back": return await PressAndSettle("CairnBack");
@@ -143,7 +155,7 @@ internal static class UiCheck
             case "details": Press(Find<Button>("CairnDetails")); return null;
             case "quit":
                 Press(Find<Button>("CairnQuit"));
-                await WaitAsync(() => ReplaySession.Current == null && TapeBrowser.MenuButton != null, 60);
+                await WaitAsync(() => ReplaySession.Current == null && MainMenuHook.Menu is { } mm && GodotObject.IsInstanceValid(mm), 60);
                 return ReplaySession.Current == null ? null : "the replay did not end";
             case "play":
             {
@@ -218,15 +230,36 @@ internal static class UiCheck
                 ModEntry.Log("ui layout: " + ReplayOverlay.KeyHintFacts());
                 return null;
             }
-            case "select": // a floor of the browser's strip pressed, the chooser left open (start:FLOOR picks a point too)
+            case "select": // a floor's glyph clicked, the chooser left open: Run History's while it shows, else the overlay's strip
             {
-                if ((TapeBrowser.IsOpen ? TapeBrowser.Strip : ReplayOverlay.Strip)?.Buttons.FirstOrDefault(b => b.Name == $"CairnFloor{arg}") is not { } sel) return $"no floor {arg} in the strip";
+                if (RunHistoryTapes.Screen != null && ReplaySession.Current == null)
+                {
+                    if (RunHistoryTapes.GlyphOf(int.Parse(arg, CultureInfo.InvariantCulture)) is not { } hg) return $"no floor {arg} in Run History";
+                    hg.EmitSignal(MegaCrit.Sts2.Core.Nodes.GodotExtensions.NClickableControl.SignalName.Released, hg);
+                    await Frames(3);
+                    return RunHistoryTapes.ChooserOpen || ReplaySession.Current != null ? null : "no chooser opened";
+                }
+                if (ReplayOverlay.Strip?.Buttons.FirstOrDefault(b => b.Name == $"CairnFloor{arg}") is not { } sel) return $"no floor {arg} in the strip";
                 Press(sel);
                 await Frames(2);
                 return null;
             }
+            case "glyph": // Run History's floor glyph focused, as a controller's or the arrows' focus lands on it (then nav:ui_select)
+            {
+                if (RunHistoryTapes.GlyphOf(int.Parse(arg, CultureInfo.InvariantCulture)) is not { } fg) return $"no floor {arg} in Run History";
+                fg.GrabFocus();
+                await Frames(2);
+                return fg.HasFocus() ? null : "the glyph did not take the focus";
+            }
             case "point": // a button of the open chooser under a strip: Room, Fight, Rewards
-                return await PickPoint(arg);
+            {
+                // In Run History a point starts the replay: then it waits for it as start: does.
+                bool fromHistory = ReplaySession.Current == null;
+                if (await PickPoint(arg) is { } bad) return bad;
+                if (!fromHistory) return null;
+                await Frames(3);
+                return ReplaySession.Current == null ? "no replay started" : await SettledAsync();
+            }
             case "floors":
                 Press(Find<Button>("CairnFloors"));
                 return null;

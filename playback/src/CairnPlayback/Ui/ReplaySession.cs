@@ -92,7 +92,7 @@ internal sealed class ReplaySession
         StepBack.Interactive = true;
         StepBack.NewTape();
         ReplayProgress.Guard.Begin();
-        ModEntry.Log($"replay of {s.Name} from the tape browser, from {(floor is int f ? $"floor {f}" : "the start")}");
+        ModEntry.Log($"replay of {s.Name} from Run History, from {(floor is int f ? $"floor {f}" : "the start")}");
         LoadingScreen.Show(floor is int at ? $"Loading floor {at}…" : "Loading the tape…", s.Name);
         ReplayOverlay.Show(s);
         // 0.21.1: a session busy for long says where it is (WaitWatch).

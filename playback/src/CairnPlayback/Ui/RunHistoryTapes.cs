@@ -1,0 +1,593 @@
+using System.Reflection;
+using CairnPlayback.Core;
+using Godot;
+using HarmonyLib;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Nodes.Screens.RunHistoryScreen;
+using MegaCrit.Sts2.Core.Rooms;
+using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Saves;
+using MegaCrit.Sts2.Core.Saves.Runs;
+
+namespace CairnPlayback;
+
+/// <summary>
+/// The way into a replay (0.22.0, <c>docs/RUN-HISTORY.md</c>): the game's compendium <b>Run History</b> lists the tapes
+/// too. A run with a <c>.run</c> file and a tape shows once, as the game's entry with the tape attached; a tape without
+/// one is drawn from the tape (<see cref="TapeRunHistory"/>, in memory: nothing is written into the game's history).
+/// While a run with a tape is shown, the tape charm sits by its date and seed (a click replays from the start), and a
+/// click on a floor's glyph opens a chooser by the glyph: the room's start, an event's fight, the fight's turns, its end.
+/// Every patch is applied on its own and fails safe: a member the game lacks leaves Run History as the game's own.
+/// </summary>
+internal static class RunHistoryTapes
+{
+    public const string CharmName = "CairnHistoryCharm", ChooserName = "CairnGlyphChooser", ImportName = "CairnImport";
+
+    private static List<HistoryRun> _runs = new();
+    private static List<TapeRow> _rows = new();
+    private static bool _opening;
+    private static NRunHistory? _screen;
+    private static RunHistory? _shown;
+    private static HistoryRun? _run;
+    private static TapeRow? _seat;
+    private static Control? _charm;
+    private static Button? _importButton;
+    private static Label? _status;
+    private static FileDialog? _dialog;
+    private static PanelContainer? _chooser;
+    private static NMapPointHistoryEntry? _chooserGlyph;
+    private static int _chooserFloor;
+    private static bool _frameConnected;
+    private static readonly Dictionary<string, (RunHistory History, TapeHistory.Facts Facts)> Built = new();
+    private static readonly Dictionary<string, IReadOnlyList<RoomGlyph>> RoomsCache = new();
+    private static readonly Dictionary<string, IReadOnlyList<FightSpan>> FightsCache = new();
+
+    private static readonly FieldInfo? RunNamesField = AccessTools.Field(typeof(NRunHistory), "_runNames");
+    private static readonly MethodInfo? RefreshAndSelect = AccessTools.Method(typeof(NRunHistory), "RefreshAndSelectRun");
+    private static readonly FieldInfo? DateLabelField = AccessTools.Field(typeof(NRunHistory), "_dateLabel");
+    private static readonly FieldInfo? DeathQuoteField = AccessTools.Field(typeof(NRunHistory), "_deathQuoteLabel");
+    private static readonly FieldInfo? GlyphHistoryField = AccessTools.Field(typeof(NMapPointHistoryEntry), "_runHistory");
+
+    public static IReadOnlyList<HistoryRun> Runs => _runs;
+    public static HistoryRun? Run => _run;
+    public static TapeRow? Seat => _seat;
+    public static NRunHistory? Screen => _screen != null && GodotObject.IsInstanceValid(_screen) && _screen.IsVisibleInTree() ? _screen : null;
+    public static bool ChooserOpen => _chooser != null && GodotObject.IsInstanceValid(_chooser) && _chooser.Visible;
+
+    // ---- patches ------------------------------------------------------------------------------------------------------
+
+    public static void Install(Harmony h)
+    {
+        void Patch(string what, MethodBase? target, string? prefix = null, string? postfix = null, string? finalizer = null)
+        {
+            try
+            {
+                if (target == null) { ModEntry.LogError($"Run History: the game has no {what}; that part of the tapes in Run History is off."); return; }
+                HarmonyMethod? M(string? n) => n == null ? null : new HarmonyMethod(AccessTools.Method(typeof(RunHistoryTapes), n));
+                h.Patch(target, M(prefix), M(postfix), null, M(finalizer));
+            }
+            catch (Exception ex) { ModEntry.LogError($"Run History: patching {what} failed, that part is off: {ex.Message}"); }
+        }
+        // The list and an entry's load first: without both, no tape shows and nothing else matters.
+        Patch("SaveManager.GetAllRunHistoryNames", AccessTools.Method(typeof(SaveManager), nameof(SaveManager.GetAllRunHistoryNames)), postfix: nameof(NamesPostfix));
+        Patch("SaveManager.LoadRunHistory", AccessTools.Method(typeof(SaveManager), nameof(SaveManager.LoadRunHistory)), prefix: nameof(LoadPrefix));
+        Patch("NRunHistory.OnSubmenuOpened", AccessTools.Method(typeof(NRunHistory), nameof(NRunHistory.OnSubmenuOpened)), prefix: nameof(OpenedPrefix), finalizer: nameof(OpenedFinalizer));
+        Patch("NRunHistory.CanBeShown", AccessTools.Method(typeof(NRunHistory), nameof(NRunHistory.CanBeShown)), postfix: nameof(CanBeShownPostfix));
+        Patch("NRunHistory.DisplayRun", AccessTools.Method(typeof(NRunHistory), "DisplayRun"), prefix: nameof(DisplayPrefix), postfix: nameof(DisplayPostfix));
+        Patch("NRunHistory.SelectPlayer", AccessTools.Method(typeof(NRunHistory), "SelectPlayer"), postfix: nameof(SelectPlayerPostfix));
+        Patch("NRunHistory.OnSubmenuHidden", AccessTools.Method(typeof(NRunHistory), "OnSubmenuHidden"), postfix: nameof(HiddenPostfix));
+        Patch("NMapPointHistoryEntry._Ready", AccessTools.Method(typeof(NMapPointHistoryEntry), nameof(NMapPointHistoryEntry._Ready)), postfix: nameof(GlyphReadyPostfix));
+    }
+
+    private static void OpenedPrefix(NRunHistory __instance)
+    {
+        try
+        {
+            _screen = __instance;
+            CloseChooser();
+            Rescan();
+            AddImportButton(__instance);
+            _opening = true;
+        }
+        catch (Exception ex) { ModEntry.LogError("Run History: listing the tapes failed: " + ex); _runs = new(); }
+    }
+
+    private static Exception? OpenedFinalizer(Exception? __exception)
+    {
+        _opening = false;
+        return __exception;
+    }
+
+    private static void NamesPostfix(ref List<string> __result)
+    {
+        if (!_opening || _runs.Count == 0) return;
+        try { __result = RunHistoryShelf.Merge(__result, _runs); }
+        catch (Exception ex) { ModEntry.LogError("Run History: merging the tapes failed: " + ex.Message); }
+    }
+
+    private static void CanBeShownPostfix(ref bool __result)
+    {
+        if (__result) return;
+        try { __result = PlaybackStorage.Sources().Any(s => { try { return s.Files().Any(); } catch (IOException) { return false; } }); }
+        catch (Exception ex) { ModEntry.LogError("Run History: " + ex.Message); }
+    }
+
+    private static bool LoadPrefix(string fileName, ref ReadSaveResult<RunHistory> __result)
+    {
+        if (!RunHistoryShelf.IsTapeName(fileName)) return true;
+        try
+        {
+            __result = new ReadSaveResult<RunHistory>(Build(fileName).History);
+        }
+        catch (Exception ex)
+        {
+            ModEntry.LogError($"Run History: drawing {fileName} from its tape failed: {ex}");
+            __result = new ReadSaveResult<RunHistory>(ReadSaveStatus.Unrecoverable, ex.Message);
+        }
+        return false;
+    }
+
+    private static void DisplayPrefix(RunHistory history)
+    {
+        try
+        {
+            CloseChooser();
+            _shown = history;
+            _run = RunHistoryShelf.Find(_runs, history.StartTime, history.Seed);
+            _seat = _run?.SeatFor(null);
+        }
+        catch (Exception ex) { ModEntry.LogError("Run History: " + ex.Message); _run = null; _seat = null; }
+    }
+
+    private static void DisplayPostfix(NRunHistory __instance)
+    {
+        try
+        {
+            ShowCharm(__instance);
+            if (_run is { HasRunFile: false } run && Built.TryGetValue(BuiltKey(run), out var b) && b.Facts.End is TapeHistory.End.InProgress or TapeHistory.End.Ended
+                && DeathQuoteField?.GetValue(__instance) is RichTextLabel quote)
+                quote.Text = b.Facts.End == TapeHistory.End.InProgress
+                    ? $"[center]This run's tape goes on past here: it was still being played when last recorded (floor {b.History.MapPointHistory.Sum(a => a.Count)}).[/center]"
+                    : "[center]The tape ends here.[/center]";
+        }
+        catch (Exception ex) { ModEntry.LogError("Run History: the charm: " + ex); }
+    }
+
+    private static void SelectPlayerPostfix(NRunHistoryPlayerIcon playerIcon)
+    {
+        try
+        {
+            if (_run == null) return;
+            _seat = _run.SeatFor(playerIcon.Player.Id);
+            CloseChooser();
+            if (_charm != null && GodotObject.IsInstanceValid(_charm)) _charm.TooltipText = CharmTip();
+        }
+        catch (Exception ex) { ModEntry.LogError("Run History: " + ex.Message); }
+    }
+
+    private static void HiddenPostfix() => CloseChooser();
+
+    private static void GlyphReadyPostfix(NMapPointHistoryEntry __instance)
+    {
+        var glyph = __instance;
+        glyph.Released += _ =>
+        {
+            try
+            {
+                if (_run == null || _seat == null || GlyphHistoryField?.GetValue(glyph) is not RunHistory h || !ReferenceEquals(h, _shown)) return;
+                OpenChooser(glyph, glyph.FloorNum);
+            }
+            catch (Exception ex) { ModEntry.LogError("Run History: the chooser: " + ex); }
+        };
+    }
+
+    // ---- the list -----------------------------------------------------------------------------------------------------
+
+    /// <summary>The tapes from Playback's sources (headers and indexes only), matched with the game's history.</summary>
+    private static void Rescan()
+    {
+        _rows = TapeShelf.List(PlaybackStorage.Sources());
+        var names = SaveManager.Instance.GetAllRunHistoryNames();
+        _runs = RunHistoryShelf.Runs(names, _rows, SeedOfRunFile);
+        ModEntry.Log($"Run History: {_rows.Count} tape(s), {_runs.Count} run(s), {_runs.Count(r => r.HasRunFile)} with a .run file.");
+    }
+
+    private static readonly Dictionary<string, string?> RunFileSeeds = new();
+
+    /// <summary>The seed of the game's <c>.run</c> of that name (read by the game's own loader, once).</summary>
+    private static string? SeedOfRunFile(string name)
+    {
+        if (RunFileSeeds.TryGetValue(name, out var seed)) return seed;
+        try { seed = SaveManager.Instance.LoadRunHistory(name) is { Success: true, SaveData: { } h } ? h.Seed : null; }
+        catch (Exception ex) { ModEntry.LogError($"Run History: reading {name}: {ex.Message}"); seed = null; }
+        return RunFileSeeds[name] = seed;
+    }
+
+    /// <summary>A tape-only run drawn from its tape, cached by the tape's location and size.</summary>
+    private static (RunHistory History, TapeHistory.Facts Facts) Build(string name)
+    {
+        var run = _runs.FirstOrDefault(r => r.Name == name) ?? throw new InvalidDataException("no such tape");
+        var seat = run.SeatFor(null)!;
+        string key = BuiltKey(run);
+        if (Built.TryGetValue(key, out var cached)) return cached;
+        return Built[key] = TapeRunHistory.Build(TapeFiles.Open(seat.Path), RoomsOf(seat));
+    }
+
+    private static string BuiltKey(HistoryRun run) => run.SeatFor(null) is { } seat ? $"{run.Name}|{seat.Path}|{seat.Size}" : run.Name;
+
+    private static IReadOnlyList<RoomGlyph> RoomsOf(TapeRow row)
+    {
+        string key = row.Path + "|" + row.Size;
+        if (RoomsCache.TryGetValue(key, out var cached)) return cached;
+        IReadOnlyList<RoomGlyph> rooms;
+        try { rooms = RoomStrip.Of(TapeFiles.Open(row.Path)); }
+        catch (Exception ex) { ModEntry.LogError($"Run History: floors of {row.FileName}: {ex.Message}"); rooms = Array.Empty<RoomGlyph>(); }
+        return RoomsCache[key] = rooms;
+    }
+
+    private static IReadOnlyList<FightSpan> FightsOf(TapeRow row)
+    {
+        string key = row.Path + "|" + row.Size;
+        if (FightsCache.TryGetValue(key, out var cached)) return cached;
+        IReadOnlyList<FightSpan> fights;
+        try { fights = FightTurns.Of(ReplaySession.ScriptOf(TapeFiles.Open(row.Path))); }
+        catch (Exception ex) { ModEntry.LogError($"Run History: turns of {row.FileName}: {ex.Message}"); fights = Array.Empty<FightSpan>(); }
+        return FightsCache[key] = fights;
+    }
+
+    /// <summary>Shows the run listed under <paramref name="name"/> (the arrows' own path), for Import and the UI check.</summary>
+    public static bool ShowRun(string name)
+    {
+        if (Screen is not { } screen || RunNamesField?.GetValue(screen) is not List<string> names || RefreshAndSelect == null) return false;
+        int i = names.IndexOf(name);
+        if (i < 0) return false;
+        RefreshAndSelect.Invoke(screen, new object[] { i });
+        return true;
+    }
+
+    /// <summary>The run whose tape's file name contains <paramref name="text"/> (any seat), shown.</summary>
+    public static string? ShowTape(string text)
+    {
+        var run = _runs.FirstOrDefault(r => r.Seats.Any(s => s.FileName.Contains(text, StringComparison.OrdinalIgnoreCase)));
+        if (run == null) return $"no tape matching '{text}' in Run History";
+        if (!ShowRun(run.Name)) return $"Run History does not list {run.Name}";
+        var seat = run.Seats.First(s => s.FileName.Contains(text, StringComparison.OrdinalIgnoreCase));
+        if (_run == run) _seat = seat;
+        return _run == run ? null : $"Run History shows another run than {run.Name}";
+    }
+
+    // ---- the charm and Import ---------------------------------------------------------------------------------------
+
+    private static string CharmTip() =>
+        _seat == null ? "" : $"Recorded by Cairn ({_seat.FileName}{(_run!.Seats.Count > 1 ? $", one of {_run.Seats.Count} seats" : "")}). "
+            + "Click to replay from the start, or click a floor below to start there.";
+
+    private static void ShowCharm(NRunHistory screen)
+    {
+        if (_charm == null || !GodotObject.IsInstanceValid(_charm))
+        {
+            _charm = TapeCharm.Create(64, "", () => StartAt(null, ReplaySession.Point.Room, null));
+            _charm.Name = CharmName;
+            _charm.TopLevel = false;
+            screen.AddChild(_charm);
+            ConnectFrame();
+            // Where it goes, in the log (the screen's layout comes from the game's scene, which may change).
+            if (DateLabelField?.GetValue(screen) is Control date)
+            {
+                var chain = new List<string>();
+                for (Node? n = date; n != null && n != screen; n = n.GetParent())
+                    chain.Add(n is Control c ? $"{n.Name}({n.GetType().Name} {c.GetGlobalRect()})" : n.Name.ToString());
+                ModEntry.Log("Run History: the charm goes left of the date line: " + string.Join(" < ", chain));
+            }
+        }
+        _charm.Visible = _seat != null;
+        _charm.TooltipText = CharmTip();
+        Place();
+    }
+
+    /// <summary>The charm by the run's date and seed lines (left of them), the chooser by its glyph; once a frame, as the
+    /// screen's contents scroll and slide.</summary>
+    private static void Place()
+    {
+        if (Screen is not { } screen) return;
+        if (_charm != null && GodotObject.IsInstanceValid(_charm) && _charm.Visible && DateLabelField?.GetValue(screen) is Control date && date.IsVisibleInTree())
+        {
+            var r = date.GetGlobalRect();
+            _charm.GlobalPosition = new Vector2(r.Position.X - _charm.Size.X - 12, r.Position.Y + r.Size.Y / 2 - _charm.Size.Y / 2);
+        }
+        if (ChooserOpen)
+        {
+            if (_chooserGlyph == null || !GodotObject.IsInstanceValid(_chooserGlyph) || !_chooserGlyph.IsVisibleInTree()) { CloseChooser(); return; }
+            var g = _chooserGlyph.GetGlobalRect();
+            var size = _chooser!.Size;
+            var view = screen.GetViewportRect().Size;
+            float x = Mathf.Clamp(g.Position.X + g.Size.X / 2 - size.X / 2, 8, Math.Max(8, view.X - size.X - 8));
+            float y = g.Position.Y - size.Y - 6;
+            if (y < 8) y = g.End.Y + 6;
+            _chooser.GlobalPosition = new Vector2(x, y);
+        }
+    }
+
+    private static void ConnectFrame()
+    {
+        if (_frameConnected) return;
+        ((SceneTree)Engine.GetMainLoop()).ProcessFrame += OnFrame;
+        _frameConnected = true;
+    }
+
+    private static void OnFrame()
+    {
+        if (_screen == null || !GodotObject.IsInstanceValid(_screen))
+        {
+            ((SceneTree)Engine.GetMainLoop()).ProcessFrame -= OnFrame;
+            _frameConnected = false;
+            _screen = null;
+            return;
+        }
+        Place();
+    }
+
+    private static void AddImportButton(NRunHistory screen)
+    {
+        if (_importButton != null && GodotObject.IsInstanceValid(_importButton) && _importButton.GetParent() == screen) return;
+        var box = new VBoxContainer
+        {
+            AnchorLeft = 0, AnchorTop = 1, AnchorRight = 0, AnchorBottom = 1,
+            OffsetLeft = 24, OffsetTop = -96, OffsetRight = 424, OffsetBottom = -24,
+            Name = "CairnImportBox", MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _status = UiKit.Label(13, UiKit.Text, wrap: true, width: 400);
+        _status.Name = "CairnImportStatus";
+        box.AddChild(_status);
+        _importButton = UiKit.TextButton("Import tape…", "Copy a .cairn tape into Playback's own storage, to see it here", OpenImportDialog, Glyph.Import);
+        _importButton.Name = ImportName;
+        _importButton.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+        box.AddChild(_importButton);
+        screen.AddChild(box);
+    }
+
+    private static void OpenImportDialog()
+    {
+        if (Screen is not { } screen) return;
+        if (_dialog == null || !GodotObject.IsInstanceValid(_dialog))
+        {
+            _dialog = new FileDialog
+            {
+                FileMode = FileDialog.FileModeEnum.OpenFile,
+                Access = FileDialog.AccessEnum.Filesystem,
+                Filters = new[] { "*" + TapeShelf.Extension + " ; Cairn tapes" },
+                UseNativeDialog = false,
+                Title = "Import a tape",
+                Name = "CairnImportDialog",
+            };
+            // The player's own choice: the only file outside the mod's storage an import reads.
+            _dialog.FileSelected += path => { Cairn.Mods.OutsideFiles.Current.Pick(path); Import(path); };
+            screen.AddChild(_dialog);
+        }
+        _dialog.PopupCentered(new Vector2I(900, 600));
+    }
+
+    /// <summary>Copies <paramref name="path"/> into Playback's storage, lists Run History again and shows its run.</summary>
+    public static string? Import(string path)
+    {
+        try
+        {
+            string copy = PlaybackStorage.Import(path);
+            string file = Path.GetFileName(copy);
+            if (Screen is { } screen)
+            {
+                screen.OnSubmenuOpened(); // the game's own refill, with the tapes merged in again
+                var run = _runs.FirstOrDefault(r => r.Seats.Any(s => s.Path.Equals(copy, StringComparison.OrdinalIgnoreCase)))
+                    ?? _runs.FirstOrDefault(r => r.Seats.Any(s => s.FileName.Equals(file, StringComparison.OrdinalIgnoreCase)));
+                if (run != null) ShowRun(run.Name);
+            }
+            if (_status != null) _status.Text = $"Imported {file}.";
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            if (_status != null) _status.Text = $"Could not import {Path.GetFileName(path)}: {ex.Message}";
+            return ex.Message;
+        }
+    }
+
+    // ---- the chooser ----------------------------------------------------------------------------------------------
+
+    /// <summary>A floor's glyph clicked: its points by the glyph (one point: at once).</summary>
+    public static void OpenChooser(NMapPointHistoryEntry? glyph, int floor)
+    {
+        CloseChooser();
+        if (_seat == null || Screen is not { } screen) return;
+        var rooms = RoomsOf(_seat);
+        var room = rooms.FirstOrDefault(r => r.Floor == floor);
+        var points = room == null ? new List<ReplaySession.Point>() : ReplaySession.PointsOf(room).ToList();
+        var fight = room is { Seekable: true, FightStart: long s } ? FightsOf(_seat).FirstOrDefault(f => f.Start == s) is { Turns.Count: > 0 } fs ? fs : null : null;
+        if (points.Count == 1 && fight == null) { StartAt(floor, ReplaySession.Point.Room, null); return; }
+        // Turn 1 is the fight's start (0.20.3): with the turns, a combat room's start and an event's Fight are left out.
+        if (fight != null) points = points.Where(p => p != ReplaySession.Point.Fight && (room!.FightInRoom || p != ReplaySession.Point.Room)).ToList();
+
+        _chooser = new PanelContainer { Name = ChooserName, MouseFilter = Control.MouseFilterEnum.Stop, TopLevel = true, ZIndex = 10 };
+        _chooser.AddThemeStyleboxOverride("panel", UiKit.TipStyle());
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 6);
+        var label = UiKit.Label(15, UiKit.Gold, wrap: false);
+        label.Text = room == null || !room.Seekable ? $"Floor {floor}: not on this tape" : $"Floor {floor}:";
+        row.AddChild(label);
+        var buttons = new List<Button>();
+        void AddTurns()
+        {
+            if (fight == null) return;
+            for (int k = 1; k <= fight.Turns.Count; k++)
+            {
+                int turn = k;
+                var tick = UiKit.TextButton(k.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    k == 1 ? "Turn 1: replay from the start of the fight" : $"Turn {k}: replay from the start of turn {k} of the fight",
+                    () => StartAt(floor, room!.FightInRoom ? ReplaySession.Point.Fight : ReplaySession.Point.Room, turn));
+                tick.CustomMinimumSize = new Vector2(34, 40);
+                tick.Name = $"CairnPointTurn{k}";
+                tick.AccessibilityName = $"Turn {k}";
+                row.AddChild(tick);
+                buttons.Add(tick);
+            }
+        }
+        foreach (var point in points)
+        {
+            var p = point;
+            if (p == ReplaySession.Point.Rewards) AddTurns();
+            var b = UiKit.TextButton(ReplaySession.Describe(p, room!), p switch
+            {
+                ReplaySession.Point.Fight => "replay from the start of the fight",
+                ReplaySession.Point.Rewards => "replay from the end of the fight: its rewards, or the event going on",
+                _ => "replay from the start of the room",
+            }, () => StartAt(floor, p, null));
+            b.Name = $"CairnPoint{p}";
+            row.AddChild(b);
+            buttons.Add(b);
+        }
+        if (!points.Contains(ReplaySession.Point.Rewards)) AddTurns();
+        var close = UiKit.GlyphButton(Glyph.Close, "CairnChooserClose", "Close", CloseChooser);
+        row.AddChild(close);
+        buttons.Add(close);
+        _chooser.AddChild(row);
+        screen.AddChild(_chooser);
+        _chooserGlyph = glyph;
+        _chooserFloor = floor;
+        ConnectFrame();
+        bool keys = glyph != null && glyph.HasFocus();
+        Callable.From(() =>
+        {
+            Place();
+            for (int i = 0; i < buttons.Count; i++)
+            {
+                var b = buttons[i];
+                if (!GodotObject.IsInstanceValid(b) || !b.IsInsideTree()) return;
+                b.FocusNeighborLeft = b.GetPathTo(buttons[Math.Max(0, i - 1)]);
+                b.FocusNeighborRight = b.GetPathTo(buttons[Math.Min(buttons.Count - 1, i + 1)]);
+                if (glyph != null && GodotObject.IsInstanceValid(glyph)) b.FocusNeighborBottom = b.FocusNeighborTop = b.GetPathTo(glyph);
+            }
+            // With the keys or a controller the focus goes into the chooser; with the mouse it stays where it was.
+            if (keys && buttons.Count > 0) buttons[0].GrabFocus();
+        }).CallDeferred();
+    }
+
+    public static void CloseChooser()
+    {
+        bool hadFocus = ChooserOpen && UiKit.Contains(_chooser!, _chooser!.GetViewport()?.GuiGetFocusOwner());
+        if (_chooser != null && GodotObject.IsInstanceValid(_chooser)) _chooser.QueueFree();
+        _chooser = null;
+        if (hadFocus && _chooserGlyph != null && GodotObject.IsInstanceValid(_chooserGlyph)) _chooserGlyph.GrabFocus();
+        _chooserGlyph = null;
+    }
+
+    /// <summary>Starts the shown seat's tape at <paramref name="floor"/> (null: its first room).</summary>
+    public static void StartAt(int? floor, ReplaySession.Point point, int? turn)
+    {
+        if (_seat is not { } seat) return;
+        try
+        {
+            var rooms = RoomsOf(seat);
+            // The first room's start is the tape's start (as the browser's default).
+            if (floor is int f && point == ReplaySession.Point.Room && (turn ?? 1) <= 1 && rooms.FirstOrDefault(r => r.Seekable)?.Floor == f) floor = null;
+            CloseChooser();
+            ReplaySession.Start(seat.Path, floor, floor == null ? ReplaySession.Point.Room : point, floor == null ? null : turn);
+        }
+        catch (Exception ex)
+        {
+            ModEntry.LogError(ex.ToString());
+            if (_status != null && GodotObject.IsInstanceValid(_status)) _status.Text = $"Cannot replay this tape: {ex.Message}";
+        }
+    }
+
+    /// <summary>The screen as text (for the headless UI check).</summary>
+    public static string Describe()
+    {
+        if (Screen is not { } screen) return "history: closed";
+        int index = (int?)AccessTools.Field(typeof(NRunHistory), "_index")?.GetValue(screen) ?? -1;
+        int count = (RunNamesField?.GetValue(screen) as List<string>)?.Count ?? 0;
+        var focus = screen.GetViewport()?.GuiGetFocusOwner();
+        string tape = _run == null ? "no tape" : $"tape {_seat?.FileName} ({(_run.HasRunFile ? "with its .run" : "tape only")}, {_run.Seats.Count} seat(s))";
+        string chooser = ChooserOpen
+            ? $"chooser floor {_chooserFloor}: {string.Join(" ", UiCheckNames(_chooser!))}"
+            : "no chooser";
+        return $"history: entry {index + 1}/{count}, {_runs.Count} tape run(s); {tape}; charm {(_charm != null && GodotObject.IsInstanceValid(_charm) && _charm.IsVisibleInTree() ? $"shown at {_charm.GetGlobalRect()}" : "hidden")}; "
+            + $"{chooser}; floors {_shown?.MapPointHistory.Sum(a => a.Count) ?? 0}; focus {(focus == null ? "none" : focus.Name)}"
+            + (_status?.Text is { Length: > 0 } st && GodotObject.IsInstanceValid(_status) ? $"; status \"{st}\"" : "");
+    }
+
+    private static IEnumerable<string> UiCheckNames(Node n) =>
+        n.GetChildren().SelectMany(c => c is Button b ? new[] { b.Name.ToString().Replace("CairnPoint", "") } : UiCheckNames(c));
+
+    /// <summary>The glyph of <paramref name="floor"/> on the screen, for the UI check.</summary>
+    public static NMapPointHistoryEntry? GlyphOf(int floor) =>
+        Screen is { } s ? All(s).OfType<NMapPointHistoryEntry>().FirstOrDefault(g => g.FloorNum == floor && g.IsVisibleInTree()) : null;
+
+    private static IEnumerable<Node> All(Node n)
+    {
+        yield return n;
+        foreach (var c in n.GetChildren()) foreach (var d in All(c)) yield return d;
+    }
+}
+
+/// <summary>
+/// A tape-only run as the game's <c>RunHistory</c>, the same field-by-field copy the game's
+/// <c>RunHistoryUtilities.CreateRunHistoryEntry</c> makes from a run's final save, from the tape's last checkpoint save
+/// (<see cref="TapeHistory"/>): built in memory, never saved.
+/// </summary>
+internal static class TapeRunHistory
+{
+    public static (RunHistory History, TapeHistory.Facts Facts) Build(PlaybackTape tape, IReadOnlyList<RoomGlyph> rooms)
+    {
+        var facts = TapeHistory.Of(tape, rooms);
+        var read = SaveManager.FromJson<SerializableRun>(facts.SaveJson);
+        if (!read.Success || read.SaveData == null) throw new InvalidDataException($"the checkpoint's save does not read: {read.ErrorMessage} ({read.Status})");
+        var run = read.SaveData;
+        bool victory = facts.End == TapeHistory.End.Victory, abandoned = facts.End == TapeHistory.End.Abandoned;
+        ModelId killedByEncounter = ModelId.none, killedByEvent = ModelId.none;
+        if (facts.End == TapeHistory.End.Defeat && run.MapPointHistory.LastOrDefault()?.LastOrDefault()?.Rooms.LastOrDefault() is { } last)
+        {
+            if (last.RoomType.IsCombatRoom()) killedByEncounter = last.ModelId ?? ModelId.none;
+            else if (last.RoomType == RoomType.Event) killedByEvent = last.ModelId ?? ModelId.none;
+        }
+        bool ended = facts.End is TapeHistory.End.Victory or TapeHistory.End.Defeat;
+        var players = run.Players.Select(p => new RunHistoryPlayer
+        {
+            Id = p.NetId,
+            Character = p.CharacterId ?? ModelId.none,
+            Deck = p.Deck,
+            Relics = p.Relics,
+            Potions = p.Potions,
+            Badges = ended ? Badges(run, p.NetId, victory) : new List<SerializableBadge>(),
+            MaxPotionSlotCount = p.MaxPotionSlotCount,
+        }).ToList();
+        var history = new RunHistory
+        {
+            BuildId = string.IsNullOrEmpty(tape.GameVersion) ? "?" : tape.GameVersion,
+            PlatformType = run.PlatformType,
+            Players = players,
+            GameMode = run.GameMode,
+            IsCustomGame = run.IsCustomGame,
+            Win = victory,
+            KilledByEncounter = killedByEncounter,
+            KilledByEvent = killedByEvent,
+            WasAbandoned = abandoned,
+            Seed = run.SerializableRng.Seed ?? "",
+            StartTime = run.StartTime,
+            RunTime = run.WinTime > 0 ? run.WinTime : run.RunTime,
+            MapPointHistory = run.MapPointHistory,
+            Ascension = run.Ascension,
+            Acts = run.Acts.Select(a => a.Id!).ToList(),
+            Modifiers = run.Modifiers,
+        };
+        return (history, facts);
+    }
+
+    private static List<SerializableBadge> Badges(SerializableRun run, ulong netId, bool won)
+    {
+        try { return ScoreUtility.GetBadges(run, netId, won).Select(b => b.ToSerializable()).ToList(); }
+        catch (Exception ex)
+        {
+            ModEntry.LogError("Run History: badges: " + ex.Message);
+            return new List<SerializableBadge>();
+        }
+    }
+}
