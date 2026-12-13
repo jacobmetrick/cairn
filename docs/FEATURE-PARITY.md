@@ -10,9 +10,9 @@ Written by hand; rewrite the affected rows when a build step of design 11.3 land
 | Status | Recorder | Playback | Format and tools | Testing | All |
 |---|---:|---:|---:|---:|---:|
 | Yes | 19 | 21 | 6 | 3 | **49** |
-| Partial | 2 | 8 | 4 | 4 | **18** |
+| Partial | 2 | 7 | 4 | 4 | **17** |
 | No | 6 | 7 | 1 | 0 | **14** |
-| Replaced | 5 | 6 | 3 | 0 | **14** |
+| Replaced | 5 | 7 | 3 | 0 | **15** |
 | Not planned | 3 | 3 | 1 | 0 | **7** |
 
 - **Yes**: the new world has it.
@@ -105,7 +105,7 @@ are design 11.3.
 | `TimerProbe` (`CAIRN_CHECK_TIMER`), `StepTimings` per-step breakdown | No | Not ported |
 | Resumes: records a reload undid are skipped; `ResumeReload` | Yes | `Replay/ResumeReload.cs` (0.6.0). Gaps are new (below) |
 | Co-op replay as host of an empty lobby; teammates' actions, choices and messages from the tape | Yes | `Replay/CoopReplay.cs` (0.4.0) |
-| Per-player unlocks; overrides in `unlocks/SEED.json` | Partial | Unlocks come with the checkpoint save (`CheckpointLoad.cs`). There is no override file |
+| Per-player unlocks; overrides in `unlocks/SEED.json` | Replaced | Each player's unlocks are in the tape (header 120, Checkpoint key 20) and come with every checkpoint save (`CheckpointLoad.cs`), so co-op seats keep their own. The override file filled in unlocks the old tapes lacked; `.cairn` tapes carry them, so none is needed (2026-12-12) |
 | Mod build check: match, warn, refuse, "Replay anyway" (`ModBuildCheck`) | No | Step 5 (mods) |
 | Mod state replay: saved props put back, key 30 digest checked | Yes | `Mods/ModStateReplay.cs` and the ported core (0.7.0). New: a change record (occasion 3) is applied at its checkpoint's save point, not when the step loop reaches it (`VW1VLVVB5EQU`); a tape with state of a mod not loaded is refused |
 | Declared and BaseLib config applied in memory during a replay | Yes | `Mods/DeclaredConfigReplay.cs` (0.7.0): before the checkpoint loads; the player's values come back after |
