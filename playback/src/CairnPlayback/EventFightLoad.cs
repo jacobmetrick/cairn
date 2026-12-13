@@ -7,6 +7,7 @@ using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Saves.Runs;
 
 namespace CairnPlayback;
 
@@ -124,6 +125,28 @@ internal static class EventFightLoad
         }
         try { await (Task)EnterInternal!.Invoke(rm, new object[] { room, false })!; }
         finally { LayoutScreenMade = false; }
+    }
+}
+
+/// <summary>
+/// The end of a combat-layout event's fight (point 2) loads through the game's own load, which enters the event again
+/// as the room stack's base (<c>RunManager.EnterMapPointInternal</c>); the event's entry makes its fight's combat state
+/// and monsters again (<c>EventCombatSynchronizer.InitializeForEvent</c>), rolling their HP from the run's RNG, which in
+/// a fight end's save already stands after the fight. The recording rolled them once, at the event's start, so the
+/// run's RNG is put back to the save's after those rolls (0.21.0; before, a Back from the next floor to Punch Off's
+/// rewards parted from the tape at the next room: Niche 2 ahead, TP82NXS6L4Y2 floor 16).
+/// </summary>
+[HarmonyPatch(typeof(EventCombatSynchronizer), nameof(EventCombatSynchronizer.InitializeForEvent))]
+internal static class FightEndLayoutRolls
+{
+    private static void Prefix(out SerializableRunRngSet? __state) =>
+        __state = EventFightLoad.LoadingFightEnd ? RunManager.Instance.DebugOnlyGetState()?.Rng.ToSerializable() : null;
+
+    private static void Postfix(EventCombatSynchronizer __instance, SerializableRunRngSet? __state)
+    {
+        if (__state == null || __instance.CombatStateForLayout == null || RunManager.Instance.DebugOnlyGetState() is not { } state) return;
+        state.Rng.LoadFromSerializable(__state);
+        ModEntry.Log("Event fight end: the combat-layout event entered again under its fight made its monsters again; the run's RNG is put back to the save's.");
     }
 }
 
