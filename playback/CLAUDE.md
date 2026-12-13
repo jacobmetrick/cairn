@@ -85,7 +85,8 @@ save when the tape has one (the RunEnd record, kind 23, Cairn Recorder 1.12.0, f
 its `.run`; killed-by for an abandoned run and the dread streak as the game sets them; `--cairn-ui` gains `autoslay:SEED`
 and `historyvs:TEXT` (`docs/RUN-HISTORY.md` section 7). 0.24.0: the RunEnd holds the game's own entry (Cairn Recorder 1.13.0),
 which is the page, read through the viewing game's migrations (`SaveMigrations`); `--cairn-ui` gains `migratevs:PATH`
-(`docs/RUN-HISTORY.md` section 7.2).
+(`docs/RUN-HISTORY.md` section 7.2). 0.24.1: the charm sits left of the date's drawn text, not its box (the text is
+wider and drawn out past it: `docs/RUN-HISTORY.md` section 8); `--cairn-ui` gains `picture`.
 Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
@@ -436,7 +437,7 @@ check: clean` or `N failure(s)`. Actions: `open` (the compendium, then its Run H
 (`POINT` `Room`, `Fight`, `Rewards`, `TurnK`: the chooser's button; without one the room's start), `point:POINT`, `floors`, `prevturn`, `nextturn`, `cards` (each hand card node's state and effects, in the game's log),
 `key:KEY` (through the game's input: `key:F8`), `charm`, `quit`, `try:MOVE` and `tryok:MOVE` (a move of the player's
 own, `card` or `endturn`, that the guard must refuse or let through), `nav:ACTION`, `press`, `focus:NAME`,
-`expect:TEXT` (`+` for a space), `wait:SECONDS`, `autoslay:SEED` (the game's own AutoSlay, compiled into release builds with its command line off, plays a saved run from the main menu to its end and quits: a run the game writes a `.run` for, for Run History tests), `historyvs:TEXT` (after `open`: the run whose tape holds TEXT and has a `.run`, its tape-only page and the game's `.run` written as the game's JSON to `checks/history-SEED-tape.json` and `-run.json` and compared field by field; any difference fails) `migratevs:PATH` (a `.run` file outside, perhaps from an older game, read by `SaveMigrations` against the game's own load of its copy in the history folder, field by field) (`Ui/UiCheck.cs`). Run 2026-12-12 in `cn-ui-1` on 0QMW9DE588F4, the
+`expect:TEXT` (`+` for a space), `wait:SECONDS`, `picture` (with `-Windowed`: a picture of the window in `checks/ui-picture-TIME.png`), `autoslay:SEED` (the game's own AutoSlay, compiled into release builds with its command line off, plays a saved run from the main menu to its end and quits: a run the game writes a `.run` for, for Run History tests), `historyvs:TEXT` (after `open`: the run whose tape holds TEXT and has a `.run`, its tape-only page and the game's `.run` written as the game's JSON to `checks/history-SEED-tape.json` and `-run.json` and compared field by field; any difference fails) `migratevs:PATH` (a `.run` file outside, perhaps from an older game, read by `SaveMigrations` against the game's own load of its copy in the history folder, field by field) (`Ui/UiCheck.cs`). Run 2026-12-12 in `cn-ui-1` on 0QMW9DE588F4, the
 daily 25_11_2026_1P and ER0ZY92QYFGU (floor 38's Battleworn Dummy, an event's fight): browser focus list → strip →
 Replay, Step, Play, Back in a fight and into the previous room's map choice (map open), seeks by the strip both ways and
 to a fight's rewards, to an event's fight and back into the event, F2 and the charm, the stuck line and Skip, the

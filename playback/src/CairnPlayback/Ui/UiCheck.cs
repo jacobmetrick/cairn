@@ -244,6 +244,17 @@ internal static class UiCheck
                 charm.EmitSignal(Control.SignalName.GuiInput, new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = charm.Size / 2 });
                 await Frames(2);
                 return null;
+            case "picture": // a picture of the window (with -Windowed; headless draws nothing) in checks/ui-picture-TIME.png
+            {
+                if (DisplayServer.GetName() == "headless") return null;
+                await Frames(2);
+                var image = ((SceneTree)Engine.GetMainLoop()).Root.GetTexture()?.GetImage();
+                if (image == null) return "no picture of the window";
+                string file = $"checks/ui-picture-{DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture)}.png";
+                PlaybackStorage.Files.Write(file, image.SavePngToBuffer());
+                ModEntry.Log($"ui picture: {WorkDir.Where(file)}");
+                return null;
+            }
             case "layout": // where the charm sits: its parents up to the window and its neighbours, in the game's log
             {
                 if (Find<Control>(TapeCharm.NodeName) is not { } tape) return "no charm in the top bar";

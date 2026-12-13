@@ -358,6 +358,43 @@ internal static class RunHistoryTapes
         Place();
     }
 
+    /// <summary>The left edge, in global coordinates, of the text drawn by <paramref name="date"/> and by its sibling lines
+    /// that reach into the band from <paramref name="top"/> to <paramref name="bottom"/> (the charm is taller than the date
+    /// line). The game's date label is right-aligned text in a box narrower than the text (v0.114: 140 px for "December
+    /// 13, 2026, 6:42 AM"), drawn out past the box's left edge, so the box alone put the charm over the text (2026-12-13).
+    /// </summary>
+    private static float TextLeft(Control date, float top, float bottom)
+    {
+        float left = DrawnLeft(date);
+        if (date.GetParent() is Control block)
+            foreach (var line in block.GetChildren().OfType<Control>())
+            {
+                if (line == date || !line.IsVisibleInTree()) continue;
+                var r = line.GetGlobalRect();
+                if (r.End.Y > top && r.Position.Y < bottom) left = Math.Min(left, DrawnLeft(line));
+            }
+        return left;
+    }
+
+    /// <summary>Where a label's text starts on the screen: the box's left edge, or further left when its text is wider
+    /// than the box and aligned right or centred.</summary>
+    private static float DrawnLeft(Control c)
+    {
+        var r = c.GetGlobalRect();
+        float width = 0;
+        try
+        {
+            if (c is RichTextLabel rich) width = rich.GetContentWidth();
+            else if (c is Label label && label.Text.Length > 0)
+                width = label.GetThemeFont("font").GetStringSize(label.Text, fontSize: label.GetThemeFontSize("font_size")).X;
+        }
+        catch (Exception) { width = 0; }   // the box alone, as before
+        float drawn = width * c.GetGlobalTransform().Scale.X;
+        if (drawn <= r.Size.X) return r.Position.X;
+        bool centred = c is Label { HorizontalAlignment: HorizontalAlignment.Center };
+        return centred ? r.Position.X - (drawn - r.Size.X) / 2 : Math.Min(r.Position.X, r.End.X - drawn);
+    }
+
     /// <summary>The charm by the run's date and seed lines (left of them), the chooser by its glyph; once a frame, as the
     /// screen's contents scroll and slide.</summary>
     private static void Place()
@@ -366,7 +403,8 @@ internal static class RunHistoryTapes
         if (_charm != null && GodotObject.IsInstanceValid(_charm) && _charm.Visible && DateLabelField?.GetValue(screen) is Control date && date.IsVisibleInTree())
         {
             var r = date.GetGlobalRect();
-            _charm.GlobalPosition = new Vector2(r.Position.X - _charm.Size.X - 12, r.Position.Y + r.Size.Y / 2 - _charm.Size.Y / 2);
+            float y = r.Position.Y + r.Size.Y / 2 - _charm.Size.Y / 2;
+            _charm.GlobalPosition = new Vector2(TextLeft(date, y, y + _charm.Size.Y) - _charm.Size.X - 12, y);
         }
         if (ChooserOpen)
         {
@@ -582,10 +620,17 @@ internal static class RunHistoryTapes
         string chooser = ChooserOpen
             ? $"chooser floor {_chooserFloor}: {string.Join(" ", UiCheckNames(_chooser!))}"
             : "no chooser";
-        return $"history: entry {index + 1}/{count}, {_runs.Count} tape run(s); {tape}; charm {(_charm != null && GodotObject.IsInstanceValid(_charm) && _charm.IsVisibleInTree() ? $"shown at {_charm.GetGlobalRect()}" : "hidden")}; "
+        return $"history: entry {index + 1}/{count}, {_runs.Count} tape run(s); {tape}; charm {(_charm != null && GodotObject.IsInstanceValid(_charm) && _charm.IsVisibleInTree() ? $"shown at {_charm.GetGlobalRect()}{DateText(screen)}" : "hidden")}; "
             + $"{chooser}; floors {_shown?.MapPointHistory.Sum(a => a.Count) ?? 0}; focus {(focus == null ? "none" : focus.Name)}"
             + (_status?.Text is { Length: > 0 } st && GodotObject.IsInstanceValid(_status) ? $"; status \"{st}\"" : "");
     }
+
+    /// <summary>For the UI check: the date line's box and where its text is drawn, beside the charm's place.</summary>
+    private static string DateText(NRunHistory screen) =>
+        DateLabelField?.GetValue(screen) is Control date && date.IsVisibleInTree()
+            ? $", date box {date.GetGlobalRect()}, its text from x {DrawnLeft(date):0}, the block's lines beside the charm from x "
+              + $"{TextLeft(date, _charm!.GlobalPosition.Y, _charm.GlobalPosition.Y + _charm.Size.Y):0}"
+            : "";
 
     private static IEnumerable<string> UiCheckNames(Node n) =>
         n.GetChildren().SelectMany(c => c is Button b ? new[] { b.Name.ToString().Replace("CairnPoint", "") } : UiCheckNames(c));

@@ -145,8 +145,8 @@ player's icon switches to that seat's tape.
     → turn 2 of 2; Import of 7X40QM2N7HKV from outside the storage shows its run at once and floor 3 seeks.
   - v0.115, env `cn-rh-115` (the three `v115-r17` tapes): `open`, three tape runs, 5GA605Z88E8V floor 2's turn 3,
     N01X283TK851 floor 2.
-- Not checked headless (in `UI-MANUAL-TESTS.md` section A): looks, the charm's place on a real screen (headless it sits
-  at x 1422, y 16 of 1920 wide, left of the right-aligned date block), the chooser beside the game's own floor tooltip,
+- Not checked headless (in `UI-MANUAL-TESTS.md` section A): looks, the charm's place on a real screen (headless it sat
+  at x 1422, y 16 of 1920 wide, left of the date's box but over its text: section 8), the chooser beside the game's own floor tooltip,
   a real controller (headless input does not switch the game to controller mode, so the glyph is focused by the
   check), a co-op run with both seats' tapes (no such pair on disk: the route-A co-op re-records each have their own
   start time), a tape in progress.
@@ -232,8 +232,16 @@ as the `.run`:
   so a tape with no `.run` draws exactly what the game would have, on other versions through the game's migrations.
   Cairn Recorder 1.13.0 writes it, Playback 0.24.0 reads it. A re-record's entry is the replay's, so its `run_time` is
   still the replay's (the run's time, below).
-- The charm's place and the chooser's look after the user's windowed look. Seen on 2026-12-13 (A18–A22, windowed v0.114):
-  the charm is drawn over the date line's text ("Decen⚇3, 2026"), not left of it as the headless layout measured.
+- **The charm's place: done** (Playback 0.24.1, 2026-12-13). Seen on 2026-12-13 (A18–A22, windowed v0.114): the charm
+  was drawn over the date line's text ("Decen⚇3, 2026"). The game's `DateLabel` (a right-aligned `MegaRichTextLabel`)
+  is a 172 px box, but "December 13, 2026, 6:42 AM" is 308 px of text, drawn out past the box's left edge (x 1362 to
+  1670 of 1920; the box starts at 1498), and the charm was placed by the box (x 1422). Now `Place` puts it 12 px left
+  of the drawn text (`TextLeft`: the label's `GetContentWidth()`, and that of any line of the date block the charm's
+  height reaches, so a longer seed line pushes it too), each frame, so a longer date or another language moves it with
+  the text; the game's nodes are untouched. Headless `--cairn-ui=open` says "charm shown at (1286, 16), (64, 64), date
+  box (1498, 32), (172, 32), its text from x 1362"; a windowed launch (`check cn-rh-mods -Windowed -PlaybackArgs
+  '--cairn-ui=open,wait:3,picture'`, the new `picture` action) measured the same, and its picture shows the charm
+  clear left of the date. Left: the chooser's look in a window.
 - **Seats** (the user, 2026-12-13): once one tape can be watched as another seat ("Choose the seat to watch",
   `docs/FEATURE-PARITY.md`), a player's icon picks that seat on the shown tape, as it picks a seat's tape now. When the
   run has several tapes, one per seat, the icon still loads that seat's own tape, not the shown tape as another seat.
