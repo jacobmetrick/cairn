@@ -9,16 +9,38 @@ namespace CairnRecorder;
 /// <summary>A run's identity (design 3.4): what a tape and a loaded save must share to be the same run.</summary>
 internal sealed record RunKey(string Seed, long StartTime, string Character, int GameMode)
 {
-    /// <summary>The tape's file name stem: letters, digits and underscores only, under ModStorage's 72 characters.</summary>
+    public const int MaxStem = 50;
+
+    /// <summary>
+    /// The tape's file name stem, <c>SEED_CHARACTER_MODE_STARTTIME</c>: letters, digits and underscores only, at most
+    /// <see cref="MaxStem"/> characters, so the name with a <c>_N</c> suffix, the extension and the tail's stays under
+    /// ModStorage's 72. When it is too long the seed and character are shortened (the character's end first), never the
+    /// mode and start time (1.13.1: a long character ID, such as a mod's <c>CHARACTER.HEXAGHOST-HEXAGHOST</c>, cut the
+    /// start time off the end).
+    /// </summary>
     public string Stem
     {
         get
         {
-            string raw = $"{Seed}_{Character}_{GameMode}_{StartTime}";
-            var s = new string(raw.Select(c => char.IsLetterOrDigit(c) || c == '_' ? c : '_').ToArray());
-            return s.Length > 50 ? s[..50] : s;
+            string tail = Clean($"_{GameMode}_{StartTime}");
+            string head = Clean($"{Seed}_{Character}");
+            if (head.Length + tail.Length > MaxStem) head = head[..Math.Max(0, MaxStem - tail.Length)];
+            return head + tail;
         }
     }
+
+    /// <summary>The stem Cairn Recorder before 1.13.1 named tapes by (the whole name cut at 50 characters), so a resume
+    /// still finds an in-progress tape it named.</summary>
+    public string LegacyStem
+    {
+        get
+        {
+            string s = Clean($"{Seed}_{Character}_{GameMode}_{StartTime}");
+            return s.Length > MaxStem ? s[..MaxStem] : s;
+        }
+    }
+
+    private static string Clean(string raw) => new(raw.Select(c => char.IsLetterOrDigit(c) || c == '_' ? c : '_').ToArray());
 
     /// <summary>The key of a tape's header (keys 1, 5.1, 5.3, 5.9); null when the header lacks one of them.</summary>
     public static RunKey? FromHeader(CborValue header)
@@ -58,7 +80,10 @@ internal static class TapeCatalog
     public static ResumePlan PlanResume(ITapeStorage storage, IEnumerable<string> names, RunKey key, string loadedSaveHash,
                                         Func<byte[], string>? asLoaded = null)
     {
-        foreach (var name in names.Where(n => n.StartsWith(key.Stem, StringComparison.Ordinal) && n.EndsWith(Extension, StringComparison.Ordinal))
+        // The header decides (the key below); a name only narrows the search, by this Recorder's stem or an older one's.
+        string stem = key.Stem, legacy = key.LegacyStem;
+        foreach (var name in names.Where(n => (n.StartsWith(stem, StringComparison.Ordinal) || n.StartsWith(legacy, StringComparison.Ordinal))
+                                              && n.EndsWith(Extension, StringComparison.Ordinal))
                      .OrderByDescending(n => n, StringComparer.Ordinal))
         {
             Tape tape;

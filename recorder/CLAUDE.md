@@ -19,7 +19,10 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
 - **Storage** (design 3.3, rule R5; 1.8.0): the folder the game's `ModStorage.For("CairnRecorder")` gives this mod,
   `user://{platform}/{userId}/mod_data/cairnrecorder-7a75b30c05ff7899/data/` (the id in lower case, then 8 bytes of
   its SHA-256: `ModStorageRules.FolderNameFor`), with `tapes/<seed>_<character>_<mode>_<start time>.cairn` plus its
-  `.tail` sidecar, and `config.json`. Through `src/Cairn.Mods` (`ModFiles.For`, `IModFiles`): the game's `ModStorage`
+  `.tail` sidecar (the stem at most 50 characters, `RunKey.Stem`: a long seed or character ID is shortened, never the
+  mode and start time; before 1.13.1 the whole stem was cut at 50, which dropped the start time of a mod's long character
+  ID such as `CHARACTER.HEXAGHOST-HEXAGHOST`, and a resume still finds such a tape by its old stem; the header decides
+  which run a tape is, a taken name gets `_2`, `_3`), and `config.json`. Through `src/Cairn.Mods` (`ModFiles.For`, `IModFiles`): the game's `ModStorage`
   on v0.115 and later, plain files in the same folder, with its names, temp files and whole-file writes, on v0.114
   (`RecorderStorage` in `RecorderConfig.cs`; the backend is picked at compile time, `STS2_0_115_OR_GREATER`). The
   account folder's name is the Steam ID: never log or print the full path.

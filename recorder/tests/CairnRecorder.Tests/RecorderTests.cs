@@ -230,6 +230,25 @@ public class SessionTapeTests
         Assert.Equal(ResumeAction.NewTape, TapeCatalog.PlanResume(mem, names, Key with { StartTime = 1 }, SaveHash.Of(Save(1, 5))).Action);
     }
 
+    [Fact]
+    public void A_tape_named_before_1_13_1_is_still_resumed()
+    {
+        // A mod's long character ID: the old stem cut the start time off ("..._1_17971"), the new one keeps it.
+        var k = new RunKey("J3JFZA5W9MSR", 1797165743, "CHARACTER.HEXAGHOST-HEXAGHOST", 1);
+        Assert.NotEqual(k.LegacyStem, k.Stem);
+        var mem = new MemoryTapeStorage();
+        string old = k.LegacyStem + TapeCatalog.Extension;
+        var sink = TapeSink.Create(mem, old, Header(k), _ => { });
+        long cp1 = WriteRoom(sink, 1, 1);
+        sink.Detach();
+        sink.Drain(TimeSpan.FromSeconds(10));
+        var plan = TapeCatalog.PlanResume(mem, mem.Files.Keys.ToList(), k, SaveHash.Of(Save(1, 5)));
+        Assert.Equal(ResumeAction.Continue, plan.Action);
+        Assert.Equal(old, plan.TapeName);
+        // Another run whose old name shared that cut-off stem is told apart by its header, as before.
+        Assert.Equal(ResumeAction.NewTape, TapeCatalog.PlanResume(mem, mem.Files.Keys.ToList(), k with { StartTime = 1797170000 }, SaveHash.Of(Save(1, 5))).Action);
+    }
+
     // An event fight's start (point 4) is a save the game never makes: a save and quit inside that fight loads the
     // event's room entry, which is then the tape's last game save, a continue (not a rollback).
     [Fact]
@@ -324,6 +343,17 @@ public class SessionTapeTests
         var k = new RunKey("AB/C:D", 1, new string('X', 80), 2);
         Assert.All(k.Stem, c => Assert.True(char.IsLetterOrDigit(c) || c == '_'));
         Assert.True(k.Stem.Length <= 50);
+        // 1.13.1: the start time and mode are never cut; the character's end is.
+        var hex = new RunKey("J3JFZA5W9MSR", 1797165743, "CHARACTER.HEXAGHOST-HEXAGHOST", 1);
+        Assert.EndsWith("_1_1797165743", hex.Stem);
+        Assert.True(hex.Stem.Length <= 50);
+        Assert.StartsWith("J3JFZA5W9MSR_CHARACTER_HEXAGHOST_", hex.Stem);
+        var huge = new RunKey(new string('S', 90), 1797165743, "CHARACTER.X", -1);
+        Assert.EndsWith("__1_1797165743", huge.Stem);
+        Assert.True(huge.Stem.Length <= 50);
+        // A short one is as before.
+        Assert.Equal("SEED1_CHARACTER_IRONCLAD_1_1700000000", new RunKey("SEED1", 1700000000, "CHARACTER.IRONCLAD", 1).Stem);
+        Assert.Equal(new RunKey("SEED1", 1700000000, "CHARACTER.IRONCLAD", 1).LegacyStem, new RunKey("SEED1", 1700000000, "CHARACTER.IRONCLAD", 1).Stem);
     }
 }
 
