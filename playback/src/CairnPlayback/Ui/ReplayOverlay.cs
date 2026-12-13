@@ -70,7 +70,7 @@ internal static class ReplayOverlay
         };
         _panel.AddThemeStyleboxOverride("panel", UiKit.TipStyle());
         _shadow = UiKit.TipShadow();
-        if (_shadow != null) _panel.AddChild(_shadow);
+        // The shadow is the panel's sibling, just before it (added with it below; moved with it in FollowGameScreens).
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 6);
 
@@ -82,10 +82,9 @@ internal static class ReplayOverlay
         _step = UiKit.GlyphButton(Glyph.Step, "Step", "perform the next recorded decision", () => { DropChooser(); _session?.Step(); });
         _nextTurn = UiKit.GlyphButton(Glyph.NextTurn, "Next turn", "go to the start of the next turn of the fight", () => _session?.NextTurn());
         _skip = UiKit.GlyphButton(Glyph.Skip, "Skip", "go past the step the replay is stuck on (do it by hand first if needed)", () => _session?.Skip());
-        _floors = UiKit.GlyphButton(Glyph.Floors, "Floors", "show or hide the floor strip", ToggleStrip);
         _details = UiKit.GlyphButton(Glyph.Details, "Details", "show or hide the replay's status and speed", ToggleDetails);
         _quit = UiKit.GlyphButton(Glyph.Quit, "Quit", "end the replay and go back to the main menu (nothing is saved)", () => _session?.Quit());
-        foreach (var b in new[] { _prevTurn, _back, _play, _step, _nextTurn, _skip, _floors, _details, _quit }) transport.AddChild(b);
+        foreach (var b in new[] { _prevTurn, _back, _play, _step, _nextTurn, _skip, _details, _quit }) transport.AddChild(b);
         box.AddChild(transport);
 
         _hint = UiKit.Label(13, UiKit.Dim, wrap: false, Width - 20);
@@ -99,6 +98,18 @@ internal static class ReplayOverlay
         // its turns too (0.19.2): a tick picked seeks to the turn and leaves the chooser up, that turn marked.
         _strip = new FloorStrip(session.Rooms, (room, point) => _session?.SeekTo(room.Floor, point), Width - 20, room => _strip?.Mark(room.Floor),
             turnsOf: room => _session?.FightOf(room), onTurn: (fight, turn) => _session?.SeekTurn(fight, turn));
+        // The strip as a section that collapses: its header, a triangle down while it shows and up while it is collapsed
+        // (0.20.1, the user's look; a 'Floors' button in the row before).
+        _floors = new Button
+        {
+            Flat = true, Text = "Floors", Icon = UiKit.Texture(Glyph.Opened), Alignment = HorizontalAlignment.Left,
+            TooltipText = "Floors: show or hide the floor strip", Name = "CairnFloors",
+        };
+        _floors.AccessibilityName = "Floors";
+        _floors.AddThemeFontSizeOverride("font_size", 13);
+        _floors.AddThemeColorOverride("font_color", UiKit.Dim);
+        UiKit.Wire(_floors, ToggleStrip);
+        box.AddChild(_floors);
         box.AddChild(_strip.Root);
         // The line for a load, a Back, a stuck step or a refused move: under the strip (0.18.9, the user's look).
         _busy = UiKit.Label(14, new Color(0.75f, 0.9f, 1f), width: Width - 20);
@@ -132,6 +143,7 @@ internal static class ReplayOverlay
         box.AddChild(_detailsBox);
 
         _panel.AddChild(box);
+        if (_shadow != null) _layer.AddChild(_shadow);
         _layer.AddChild(_panel);
         tree.Root.AddChild(_layer);
         DrawingOff.Keep(_layer); // drawn over a Back's still while the game under it is not (hidden under the whole loading screen, 0.18.3)
@@ -155,9 +167,11 @@ internal static class ReplayOverlay
         if (_session != null) _session.Changed -= Refresh;
         // A panel under the game's screens is not in the layer.
         if (_panel != null && GodotObject.IsInstanceValid(_panel) && _panel.GetParent() != _layer) _panel.QueueFree();
+        if (_shadow != null && GodotObject.IsInstanceValid(_shadow) && _shadow.GetParent() != _layer) _shadow.QueueFree();
         if (_layer != null && GodotObject.IsInstanceValid(_layer)) _layer.QueueFree();
         _layer = null;
         _panel = null;
+        _shadow = null;
         _strip = null;
         _keeper = null;
         _session = null;
@@ -175,6 +189,7 @@ internal static class ReplayOverlay
     {
         if (_strip == null) return;
         _strip.Root.Visible = !_strip.Root.Visible;
+        if (_floors != null) _floors.Icon = UiKit.Texture(_strip.Root.Visible ? Glyph.Opened : Glyph.Closed);
         LinkFocus();
         Refresh();
     }
@@ -327,15 +342,24 @@ internal static class ReplayOverlay
     private static void LinkFocus()
     {
         if (_strip == null || _play == null) return;
-        var transport = new[] { _prevTurn!, _back!, _play, _step!, _nextTurn!, _skip!, _floors!, _details!, _quit! };
+        var transport = new[] { _prevTurn!, _back!, _play, _step!, _nextTurn!, _skip!, _details!, _quit! };
         bool speedShown = _speedRow?.Visible == true;
         Control? stripTarget = StripShown ? _strip.ButtonFor(_strip.Marked > 0 ? _strip.Marked : 1) : speedShown ? _speed : null;
         Control? below = speedShown ? _speed : null;
-        _strip.LinkNeighbours(_play, below ?? stripTarget);
+        // The strip's header sits between the buttons and the strip.
+        Control up = _floors ?? (Control)_play;
+        _strip.LinkNeighbours(up, below ?? stripTarget);
         foreach (var b in transport)
         {
             b.FocusNeighborTop = b.GetPathTo(b);
-            if (stripTarget != null) b.FocusNeighborBottom = b.GetPathTo(stripTarget);
+            if (_floors != null) b.FocusNeighborBottom = b.GetPathTo(_floors);
+            else if (stripTarget != null) b.FocusNeighborBottom = b.GetPathTo(stripTarget);
+        }
+        if (_floors != null)
+        {
+            _floors.FocusNeighborTop = _floors.GetPathTo(_play);
+            _floors.FocusNeighborBottom = _floors.GetPathTo(stripTarget ?? _floors);
+            _floors.FocusNeighborLeft = _floors.FocusNeighborRight = _floors.GetPathTo(_floors);
         }
         transport[0].FocusNeighborLeft = transport[0].GetPathTo(transport[0]);
         transport[^1].FocusNeighborRight = transport[^1].GetPathTo(transport[^1]);
@@ -382,6 +406,13 @@ internal static class ReplayOverlay
         want.AddChild(_panel);
         if (under) want.MoveChild(_panel, cap!.GetIndex());
         else if (belowTips) want.MoveChild(_panel, tips!.GetIndex());
+        // Its shadow goes with it, just before it.
+        if (_shadow != null && GodotObject.IsInstanceValid(_shadow))
+        {
+            _shadow.GetParent()?.RemoveChild(_shadow);
+            want.AddChild(_shadow);
+            want.MoveChild(_shadow, _panel.GetIndex());
+        }
         _panel.MouseBehaviorRecursive = under ? Control.MouseBehaviorRecursiveEnum.Disabled : Control.MouseBehaviorRecursiveEnum.Inherited;
         _panel.FocusBehaviorRecursive = under ? Control.FocusBehaviorRecursiveEnum.Disabled : Control.FocusBehaviorRecursiveEnum.Inherited;
         if (under != wasUnder) ModEntry.Log(under ? "overlay: under the game's screen" : "overlay: back over the game");

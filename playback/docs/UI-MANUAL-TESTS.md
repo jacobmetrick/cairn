@@ -45,7 +45,7 @@ or **fail** (what you saw; a screenshot helps).
 | C4 | Play | The speed slider appears above the strip; decisions at that speed; Pause stops at the next decision |
 | C5 | Drag the slider while playing | Speed changes at once (0.25 to 16 a second) |
 | C6 | Details (≡) | Seed, floor, decision k/N, record, status; the slider stays shown (under the strip when not playing) |
-| C7 | Floors (□□□) | The strip hides; again, it shows |
+| C7 | The "Floors" header over the strip (▼) | The strip collapses, the triangle points up (▲); again, it opens |
 | C8 | Scroll the strip with the wheel | It scrolls sideways; the current floor's bar is gold |
 | C9 | Click a floor on the strip | Seeks there (with the chooser first for a fight or an event with a fight); with the chooser open, that floor is underlined; Back, Play or Step close it and the underline goes back |
 | C10 | A divergence (if one happens) | One line in amber under the buttons; none otherwise |
@@ -68,7 +68,7 @@ or **fail** (what you saw; a screenshot helps).
 | D12 | Escape, then Resume | The panel stays put while the top bar slides away and back |
 | D13 | Click Play, Step, Floors and a floor of the strip, in a fight | Each acts on the click (0.18.5 and before: they lit on hover and did nothing) |
 | D14 | Drag the speed slider (Details or Play) | It follows the mouse and lets go when the button is released |
-| D15 | Hover the map's rooms and the top bar's buttons near the panel | The game's tooltips are drawn over the panel, every time |
+| D15 | Hover the map's rooms and the top bar's buttons near the panel | The game's tooltips are drawn over the panel, every time, the panel's shadow too |
 | D16 | Click and hold a panel button, move off it, let go | Nothing fires; click and let go on it: it fires as you let go |
 | D17 | Escape during the replay | Stop, in the menu's blue, in place of Give Up and Save and Quit; Stop ends the replay; at a stuck step or the tape's end the game's own buttons are back |
 
@@ -120,12 +120,12 @@ co-op: UKZK8EKNGQ67 floor 8 (11 turns). `docs/TURN-SEEKS.md` has the paths and t
 |---|---|---|
 | H1 | Look at the panel's button row | \|◀◀ \|◀ ▶ ▶\| ▶▶\| in the same style; hover shows "Previous turn" and "Next turn"; the row still fits |
 | H2 | At a fight's first decision | \|◀◀ is dimmed; ▶▶\| is on |
-| H3 | ▶▶\| | The loading reel briefly (the replay plays on to the turn, fast), then paused at the next turn's first card; Details' decision is that turn's |
+| H3 | ▶▶\| | The loading reel briefly (the replay plays on to the turn, fast), then paused at the next turn's first card; Details' decision is that turn's; no game sounds while it plays on |
 | H4 | Step twice, then \|◀◀ | Back at this turn's start in a blink (a write-back): hand, energy, enemies' intents and powers as when you got there forward |
 | H5 | \|◀◀ again | The turn before, as quickly |
 | H6 | Select floor 48 on the strip | The chooser: "Floor 48:", Fight, 1 … 10, Rewards (if the tape took any); the current turn's number in gold |
 | H7 | Pick turn 8, then turn 2 | Turn 8 after a short fast-forward, turn 2 at once; the chooser stays up and the gold follows |
-| H8 | Seek to an earlier floor, then pick turn 6 of floor 48 there | The loading screen; lands on turn 6's first decision in a few seconds; then turns 1–6 are instant |
+| H8 | Seek to an earlier floor, then pick turn 6 of floor 48 there | The loading screen; lands on turn 6's first decision in a few seconds; then turns 1–6 are instant; no game sounds on the way |
 | H9 | With the keyboard or a controller: F8 to the panel, down to the strip, select floor 48, then left and right | The focus moves Fight → 1 → 2 … → Rewards; confirm seeks to the focused turn; the row scrolls to keep the focus in view |
 | H10 | Outside a fight (map, event, shop) | \|◀◀ and ▶▶\| are dimmed |
 | H11 | At the last turn | ▶▶\| is dimmed |

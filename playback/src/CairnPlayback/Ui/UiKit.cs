@@ -4,7 +4,7 @@ using MegaCrit.Sts2.Core.ControllerInput;
 namespace CairnPlayback;
 
 /// <summary>The overlay's and the browser's button glyphs, CD-player style.</summary>
-internal enum Glyph { Back, Play, Pause, Step, Skip, Details, Quit, Import, Copy, Close, Floors, Tape, Reel, Cassette, TapeFrame, PrevTurn, NextTurn }
+internal enum Glyph { Back, Play, Pause, Step, Skip, Details, Quit, Import, Copy, Close, Floors, Tape, Reel, Cassette, TapeFrame, PrevTurn, NextTurn, Opened, Closed }
 
 /// <summary>
 /// The pieces the overlay and the tape browser are built from: plain Godot controls (no script subclasses), every one
@@ -78,7 +78,9 @@ internal static class UiKit
         {
             Texture = tex, RegionRect = TipRegion,
             PatchMarginLeft = TipMargins[0], PatchMarginTop = TipMargins[1], PatchMarginRight = TipMargins[2], PatchMarginBottom = TipMargins[3],
-            Modulate = new Color(0, 0, 0, 0.25f), TopLevel = true, ShowBehindParent = true,
+            // A sibling placed before its owner, not a top-level child: a top-level item is drawn after the whole canvas,
+            // over the game's tooltips (0.20.1, the user's look).
+            Modulate = new Color(0, 0, 0, 0.25f),
             MouseFilter = Control.MouseFilterEnum.Ignore, Name = "CairnShadow",
         };
     }
@@ -87,6 +89,7 @@ internal static class UiKit
     public static void FollowShadow(NinePatchRect? shadow, Control owner)
     {
         if (shadow == null || !GodotObject.IsInstanceValid(shadow)) return;
+        if (shadow.Visible != owner.Visible) shadow.Visible = owner.Visible;
         var at = owner.GlobalPosition + new Vector2(6, 8);
         if (shadow.GlobalPosition != at) shadow.GlobalPosition = at;
         if (shadow.Size != owner.Size) shadow.Size = owner.Size;
@@ -269,6 +272,9 @@ internal static class UiKit
         Glyph.Close => new[] { (Shape)((x, y) => MathF.Abs(x - y) < 0.07f && x > 0.22f && x < 0.78f), (x, y) => MathF.Abs(x + y - 1) < 0.07f && x > 0.22f && x < 0.78f },
         // □□□  the floor strip (show or hide)
         Glyph.Floors => new[] { Rect(0.1f, 0.38f, 0.3f, 0.62f), Rect(0.4f, 0.38f, 0.6f, 0.62f), Rect(0.7f, 0.38f, 0.9f, 0.62f) },
+        // a triangle down: a section shown; up: a section collapsed (the floor strip's header, 0.20.1)
+        Glyph.Opened => new[] { Tri(0.22f, 0.34f, 0.78f, 0.34f, 0.5f, 0.7f) },
+        Glyph.Closed => new[] { Tri(0.22f, 0.66f, 0.78f, 0.66f, 0.5f, 0.3f) },
         // a video tape: its case and two reels (the top bar's charm)
         Glyph.Tape => new[] { Rect(0.06f, 0.22f, 0.94f, 0.29f), Rect(0.06f, 0.71f, 0.94f, 0.78f), Rect(0.06f, 0.22f, 0.13f, 0.78f), Rect(0.87f, 0.22f, 0.94f, 0.78f),
             Ring(0.34f, 0.5f, 0.06f, 0.13f), Ring(0.66f, 0.5f, 0.06f, 0.13f), Rect(0.34f, 0.6f, 0.66f, 0.64f) },

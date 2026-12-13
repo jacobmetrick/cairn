@@ -555,6 +555,7 @@ internal sealed class ReplaySession
     {
         FastForward = true;
         FastSwitches.On = true;
+        SoundOff.Begin(this);
         _fast ??= SeekSpeed.Current ?? new SeekSpeed();
     }
 
@@ -563,6 +564,7 @@ internal sealed class ReplaySession
         if (!FastForward && _fast == null) return;
         FastForward = false;
         FastSwitches.On = false;
+        SoundOff.End(this);
         _fast?.Dispose();
         _fast = null;
     }

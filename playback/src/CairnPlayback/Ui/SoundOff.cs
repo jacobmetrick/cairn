@@ -9,14 +9,17 @@ namespace CairnPlayback;
 /// its fight played the fight's sounds under the still): a Back's still (<see cref="ScreenCover"/>) or the whole
 /// loading screen. The game's own SFX volume is set to nothing through its audio manager and put back from the player's
 /// setting (<c>SettingsSave.VolumeSfx</c>, never written) when the last cover goes, as <see cref="DrawingOff"/> does
-/// for drawing: a cover freed or hidden by any path counts as gone. Music and ambience play on.
+/// for drawing: a cover freed or hidden by any path counts as gone. Music and ambience play on. A replay's fast-forward
+/// holds them off too, whether or not a cover is up (0.20.1, the user's look: a turn seek's fast-forward from turn 2 to
+/// 8 and a seek's replay to its turn were heard): <see cref="ReplaySession"/>'s FastOn and FastOff.
 /// </summary>
 internal static class SoundOff
 {
-    private static readonly List<CanvasLayer> Covers = new();
+    // A cover's layer, or anything else that holds the sound off (a replay's fast-forward, 0.20.1).
+    private static readonly List<object> Covers = new();
     private static bool _off;
 
-    public static void Begin(CanvasLayer cover)
+    public static void Begin(object cover)
     {
         try
         {
@@ -29,7 +32,7 @@ internal static class SoundOff
         catch (Exception ex) { ModEntry.LogError("sound off: " + ex.Message); Restore(); }
     }
 
-    public static void End(CanvasLayer? cover)
+    public static void End(object? cover)
     {
         if (cover == null) return;
         Covers.Remove(cover);
@@ -38,7 +41,7 @@ internal static class SoundOff
 
     private static void Watch()
     {
-        Covers.RemoveAll(c => !GodotObject.IsInstanceValid(c) || !c.IsInsideTree() || !c.Visible);
+        Covers.RemoveAll(c => c is CanvasLayer l && (!GodotObject.IsInstanceValid(l) || !l.IsInsideTree() || !l.Visible));
         if (Covers.Count == 0) { Restore(); return; }
         // Again each frame: a run's load sets the game's volumes from the player's settings on its way (0.18.11, the
         // user's look: a Back by load into ER0ZY92QYFGU floor 38 played its fight's sounds under the still).
