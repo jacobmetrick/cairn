@@ -46,6 +46,39 @@ Replay 战斗回放 and neon2nd's SpireReplay. The game keys mods (and their `mo
 be tested in its own env, and their recordings may land in the same storage folder name. The Workshop Rewind is
 0.26.21, much newer than Nexus's 0.10.3.
 
+The three Nexus mods (downloaded by the user) are unpacked, one empty folder each, in
+`C:\Users\jacob\Development\replay-mods\nexus\`:
+
+| Mod | Manifest `id` | Version | Depends on | Note |
+|---|---|---|---|---|
+| Hindsight (Nexus 925) | Hindsight | v0.3.3 | BaseLib 3.1.3+ | Ships its `.pdb` |
+| Retry (Nexus 992) | Retry | 0.1.2 | — | Old `mod_manifest.json` layout: may not load on current builds |
+| Run Table (Nexus 995) | RunTable | 0.1.0 | — | Same old layout |
+
+## Source code
+
+Public repositories, cloned (nothing built or run) into `C:\Users\jacob\Development\replay-mods\source\OWNER__REPO`.
+Read these before decompiling; a repo can lag its Workshop upload, so check the version against the DLL.
+
+| Mod | Repository | Last commit | Licence | Note |
+|---|---|---|---|---|
+| RunReplays | boardengineer/RunReplays | master 2026-07-07; `sts2/v0.111.0-public-beta` 2026-10-23 | MIT | The beta branch matches the Workshop v0.3.1 |
+| SpireReplay (neon2nd) | Shallowlanding/SpireReplay | 2026-09-26 | none found | Behind Workshop v0.12.4 (2026-11-28) |
+| STS2PGN | AlphaSpire2/sts2pgn | 2026-10-16 | MIT | Behind the Workshop (2026-11-20) |
+| Spire Rewind | PingChunChung/spire-rewind | 2026-11-15 | MIT | |
+| Hindsight (and so RunItBack's base) | Landmaster/Hindsight | 2026-08-19 | Apache 2.0 | |
+| Undo And Restart | yuudong123/Sts2UndoAndRestart | 2026-12-12 | none found | Also a `release-0.111` branch |
+| Retry | sts2mods/Retry | 2026-05-23 | MIT | |
+| Run Table | sts2mods/RunTable | 2026-05-23 | MIT | |
+| Retry fork with multiplayer | 666666lyc/retry-the-spire | 2026-12-11 | MIT | Not a GitHub fork; restarts the current room too |
+| UndoAndRedo, QuickRestart | luojiesi/SLS2Mods | 2026-10-27 | none found | Optional reading |
+| Seedline | asHOH/seedline | 2026-12-13 | MIT | Optional: stable RNG |
+| RunResumer (STS1) | Alchyr/RunResumer | 2025-05-20 | none found | The family's original |
+
+No source found, so decompile: 尖塔replay, Spire Replay 战斗回放, Replay2, Run Resumer, RunItBack (v0.111 fix), Run
+History Plus, Rewind 皮皮倒带, UnDoFloor, QuickLink. "None found" means no licence file: reading is fine, copying is not
+(and nothing is copied into Cairn either way).
+
 ## Tier 1: record and watch (the direct comparison)
 
 | # | Mod | Get it | Game | Needs | Source | Why |
