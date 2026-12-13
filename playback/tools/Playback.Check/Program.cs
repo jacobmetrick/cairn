@@ -188,8 +188,8 @@ static int History(string path, string historyDir)
         var t = PlaybackTape.Open(path);
         var rooms = RoomStrip.Of(t);
         var f = TapeHistory.Of(t, rooms);
-        var glyphs = RoomStrip.FromSaveJson(f.SaveJson);
-        Console.WriteLine($"{Path.GetFileName(path)}: end {f.End}, {(f.FromRunEnd ? "RunEnd" : "checkpoint")} #{f.Checkpoint}{(f.DreadStreak is int ds ? $", dread streak {ds}" : "")}, {glyphs.Count} floor(s) ({f.FloorsAdded} from records): "
+        var glyphs = RoomStrip.FromSaveJson(f.HistoryJson ?? f.SaveJson); // a RunHistory has the same map_point_history
+        Console.WriteLine($"{Path.GetFileName(path)}: end {f.End}, {(f.HistoryJson != null ? "RunEnd entry" : f.FromRunEnd ? "RunEnd save" : "checkpoint")} #{f.Checkpoint}{(f.DreadStreak is int ds ? $", dread streak {ds}" : "")}, {glyphs.Count} floor(s) ({f.FloorsAdded} from records): "
             + string.Join(" ", glyphs.Select(g => $"{g.Floor}:{g.MapPointType}{(g.RoomType != g.MapPointType ? "/" + g.RoomType : "")}")));
         return 0;
     }

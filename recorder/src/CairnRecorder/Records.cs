@@ -177,13 +177,11 @@ internal static class Records
     }
 
     /// <summary>
-    /// RunEnd (registry 3.11, spec 5.9): the run's final save, the one the game hands to
-    /// <c>RunHistoryUtilities.CreateRunHistoryEntry</c>, with the result and what that entry takes from outside the save
-    /// (dread streak on v0.115 and later, platform).
+    /// RunEnd (registry 3.11, spec 5.9): the result and the run's history entry, the <c>RunHistory</c> the game builds in
+    /// <c>RunHistoryUtilities.CreateRunHistoryEntry</c>, as the JSON of its <c>.run</c> (schema version stamped).
     /// </summary>
-    public static CborValue MakeRunEnd(int result, byte[] saveJson, int schemaVersion, int? dreadStreak, int? platform) =>
-        Start(RunEnd).Set(1, result).Set(3, 0).Set(4, saveJson).Set(8, schemaVersion)
-            .SetIf(9, dreadStreak).SetIf(10, platform);
+    public static CborValue MakeRunEnd(int result, byte[] runHistoryJson) =>
+        Start(RunEnd).Set(1, result).Set(11, runHistoryJson);
 
     public static CborValue MakeChoiceReserved(ulong owner, uint choiceId, uint? actionId, uint? resumeActionId) =>
         Start(ChoiceReserved).Set(1, owner).Set(2, choiceId).SetIf(3, actionId).SetIf(4, resumeActionId);

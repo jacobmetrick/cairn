@@ -143,14 +143,18 @@ the old ones). D206P7HKQDH4 (co-op, Downfall) was re-recorded with the old Playb
 Recorder sees neither of the mod's two `PrismaticConfigMessage`s at the run's start (Recorder 1.6.0 too), and the seat
 replays clean over 33 of the old tape's 35 steps.
 
-### The run's final save (Recorder 1.12.0, 2026-12-13): **slightly worse** for a finished run
+### The run's end (Recorder 1.12.0 and 1.13.0, 2026-12-13): **unchanged** (under 0.5%)
 
-A finished run's tape ends in a RunEnd record (kind 23, format spec 5.9): the run's final save, the one the game makes
-its Run History entry from, so Playback draws a tape with no `.run` exactly. It costs one save, which compresses well
-against the run's last checkpoints: on a 48-floor v0.115 AutoSlay victory recorded by 1.12.0 (`tapes\rh-end`, seed
-CAIRNRH1, Defect, no dumps) the record is 128,378 bytes raw and the repacked tape 54,423 bytes, 50,216 without it:
-+4,207 bytes (+8.4%). A tape in progress, or one torn down by a save and quit, has none. The route-A table above is
-unchanged until its next re-record (the game makes the final save for an unsaved run too, so a re-record that plays to the run's end gets one; not checked yet).
+A finished run's tape ends in a RunEnd record (kind 23, format spec 5.9), so Playback draws a tape with no `.run`
+exactly: in 1.12.0 the run's final save, from 1.13.0 the game's own history entry (`RunHistory`, what the `.run` holds),
+which the viewing game reads through its own migrations. Measured on four 48-floor AutoSlay victories (v0.114 and
+v0.115, `tapes\rh-end`, `tapes\rh-end2`), each tape written again through `Cairn.Tape` with and without its RunEnd and
+repacked at q11, so only the record differs: +0.0% to +0.4% (−67 to +186 bytes on 47–52 KB tapes). The entry is 83–88
+KB of JSON and the final save 127–128 KB, but nearly all of either repeats the last checkpoints inside Brotli's window.
+On the same two runs the final save cost +19 and −67 bytes and the entry +227 and +51. 1.12.0's commit said +4.2 KB
+(+8.4%): that compared the recorded file with a rewritten one, whose chunks differ; the like-for-like figure is the one
+here. A tape in progress, or one torn down by a save and quit, has none. A re-record that plays to the run's end gets
+one too (5GA605Z88E8V's v0.115 re-record, `tapes\rh-end-rr`); the route-A table above changes at its next re-record.
 
 ### Old tapes over the whole inventory
 

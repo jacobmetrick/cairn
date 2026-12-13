@@ -607,8 +607,8 @@ static class SelfTest
         Check(RunHistoryShelf.IsTapeName(d.Name) && !RunHistoryShelf.IsTapeName("200.run"), "history: tape names are never .run names");
         Check(RunHistoryShelf.Find(runs, 200, "B") == b && RunHistoryShelf.Find(runs, 200, "Z") == null, "history: the shown run by start time and seed");
 
-        // 0.23.0 (format spec 5.9): a RunEnd's save (the run's final one, as the game made its .run from it) is preferred
-        // over the last checkpoint, as it is (nothing added), with its dread streak and platform; a superseded one is not.
+        // 0.23.0 (format spec 5.9): a RunEnd of Cairn Recorder 1.12.0 holds the run's final save (key 4), preferred
+        // over the last checkpoint, as it is (nothing added), with its dread streak and platform.
         const string checkpointSave = "{\"map_point_history\":[[{\"map_point_type\":\"ancient\",\"rooms\":[{\"room_type\":\"event\"}]}]],\"run_time\":10}";
         const string finalSave = "{\"map_point_history\":[[{\"map_point_type\":\"ancient\",\"rooms\":[{\"room_type\":\"event\"}]},{\"map_point_type\":\"monster\",\"rooms\":[{\"room_type\":\"monster\"}]}]],\"run_time\":99}";
         CborValue RunEnd(long result, string save) => CborValue.NewMap().Set(0, (ulong)Kind.RunEnd).Set(1, CborValue.Int(result)).Set(3, 0)
@@ -634,15 +634,19 @@ static class SelfTest
         Check(ef.FromRunEnd && ef.SaveJson == finalSave && ef.FloorsAdded == 0 && ef.Checkpoint == 4,
             $"history: the RunEnd's save as it is (from #{ef.Checkpoint}, RunEnd {ef.FromRunEnd}, {ef.FloorsAdded} added)");
         Check(ef.End == TapeHistory.End.Defeat && ef.DreadStreak == -1 && ef.Platform == 1, $"history: the RunEnd's end, dread streak and platform ({ef.End}, {ef.DreadStreak}, {ef.Platform})");
-        // In progress (a crash after the RunEnd, before the close): its result from the record's key 1.
+        // 0.24.0: a RunEnd of 1.13.0 holds the game's RunHistory (key 11), the page itself. In progress here (a crash after
+        // the RunEnd, before the close): its result from the record's key 1.
+        const string entry = "{\"schema_version\":12,\"win\":true}";
         using (var w = TapeWriter.Create(store, "f.cairn", eHeader))
         {
             long c1 = w.NextRecord; w.Append(Cp(0, 0, checkpointSave));
             w.Append(Bnd(1, 1, "EventRoom", c1));
-            w.Append(RunEnd(0, finalSave));
+            w.Append(CborValue.NewMap().Set(0, (ulong)Kind.RunEnd).Set(1, 0).Set(11, CborValue.Bin(System.Text.Encoding.UTF8.GetBytes(entry))));
         }
         var ff = TapeHistory.Of(PlaybackTape.Open(Path.Combine(dir, "f.cairn")), Array.Empty<RoomGlyph>());
-        Check(ff.FromRunEnd && ff.End == TapeHistory.End.Victory, "history: a RunEnd without the close's claims gives its own result: " + ff.End);
+        Check(ff.FromRunEnd && ff.HistoryJson == entry && ff.SaveJson == null && ff.FloorsAdded == 0, "history: a RunEnd's RunHistory is the page, as it is");
+        Check(ff.End == TapeHistory.End.Victory, "history: a RunEnd without the close's claims gives its own result: " + ff.End);
+        Check(ef.HistoryJson == null, "history: a 1.12.0 RunEnd has no RunHistory");
         // A tape without one (b.cairn, older Recorders) keeps the last checkpoint.
         Check(!facts.FromRunEnd && facts.DreadStreak == null && facts.Platform == null, "history: no RunEnd, the last checkpoint");
     }

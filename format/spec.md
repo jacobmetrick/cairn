@@ -319,14 +319,26 @@ text copy (key 6) is not written. Opt-in, or written around a checksum that diff
 ### 5.9 The run's end (RunEnd, kind 23)
 
 When the run ends (victory, defeat or abandon), the game makes one last save of it, `RunManager.ToSave(null)` in
-`RunManager.OnEnded`, and hands that `SerializableRun` to `RunHistoryUtilities.CreateRunHistoryEntry`, which copies
-the run's history page (the `.run` file) from it field by field. A writer that sees the run end writes that save once,
-as a **RunEnd** record (kind 23), after the run-end Boundary (type 7) and before the close: key 1 the result (as index
-claim 1), keys 3, 4 and 8 the save as a Checkpoint holds one (encoding, bytes, the game's save schema version), and
-what the history entry takes from outside the save: key 9 the dread streak the game passes (v0.115 and later; -1 when
-the run is custom or not in Dread mode, as the game sets it) and key 10 the platform it passes (`PlatformType` as
-numbered by the recording build). The game makes this save whether or not it keeps the run (a replay, an unsaved run),
-so a writer that records those writes it too.
+`RunManager.OnEnded`, and hands that `SerializableRun` to `RunHistoryUtilities.CreateRunHistoryEntry`, which builds the
+run's history entry from it (a `RunHistory`: players' decks, relics, potions and badges, the map history, seed, times,
+mode, ascension, the dread streak, build and platform) and writes it as the `.run` file. A writer that sees the run end
+writes that entry once, as a **RunEnd** record (kind 23), after the run-end Boundary (type 7) and before the close: key
+1 the result (as index claim 1) and key 11 the `RunHistory` exactly as the game writes its `.run` (the game's JSON, with
+its `schema_version`). For a run the game keeps, that is the entry the game wrote; for one it does not keep (a replay,
+an unsaved run), the writer has the game build the same entry without writing it.
+
+**Why the `RunHistory` and not the final save.** The game keeps `.run` files readable across its updates: it loads one
+through its save migrations (`RunHistory` has its own schema version and migration chain), and the entry holds only
+what the page shows, with the badges already worked out. A page drawn from the final save instead needs that save
+read by the viewing build (a `SerializableRun` is much bigger, holds every mod's added save data and changes more
+often) and the badges worked out again by the viewing build's rules and content, which can differ or fail on another
+version or without a mod the run had. So a reader draws a tape's page from key 11, put through the viewing game's own
+`RunHistory` migrations as the game does a `.run`, and gets what the game would show for that `.run`, on any version
+and mod set where the game would show it. Either costs a tape almost nothing (registry 3.11).
+
+Cairn Recorder 1.12.0 (2026-12-13, test tapes only) wrote the final save instead: keys 3, 4 and 8 as a Checkpoint's,
+key 9 the dread streak and key 10 the platform the game passed. A reader MAY draw from those when key 11 is absent; no
+writer writes them now.
 
 A reader that draws a run's history page from a tape (Cairn Playback's Run History) takes the last live RunEnd, and
 only when there is none the last checkpoint (a tape in progress, or one from an older writer), knowing that one is as
@@ -335,8 +347,8 @@ miss what came after it.
 
 **Why a record and not a checkpoint point.** A checkpoint is a place a reader can load the run and carry on from
 (5.4): the index lists it (index key 3), seeks and steps back pick from those, and a resume matches the game's loaded
-save against them. The run's final save is none of these: it is a save of a run that is over (a load would bring back
-a dead or won run), taken after the last input, and nothing ever seeks to it. As a record it stays out of the index
+save against them. The run's end is none of these: it describes a run that is over (its final save would load a
+dead or won run), comes after the last input, and nothing ever seeks to it. As a record it stays out of the index
 (whose layout does not change), and a reader that does not know kind 23 skips it (6.3), so earlier readers' seeks and
 step-backs are untouched. Finding it costs a reader nothing more: it is among the tape's last records, and a reader
 decodes the whole tape on open anyway (section 4, Seek).

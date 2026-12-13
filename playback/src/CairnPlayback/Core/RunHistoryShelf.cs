@@ -102,36 +102,43 @@ namespace CairnPlayback.Core
 
         public sealed class Facts
         {
+            /// <summary>The run's history entry as the game wrote its <c>.run</c> (RunEnd key 11, Cairn Recorder 1.13.0 on):
+            /// the page is this, through the viewing game's <c>RunHistory</c> migrations. Null when the tape has none.</summary>
+            public string HistoryJson;
+            /// <summary>Else the save the page is built from, as the game builds its entry: the run's final save (RunEnd key 4,
+            /// Cairn Recorder 1.12.0 only) or the last checkpoint's.</summary>
             public string SaveJson;
             public End End;
-            /// <summary>The record the save came from: the RunEnd's, else the last checkpoint's.</summary>
+            /// <summary>The record the page came from: the RunEnd's, else the last checkpoint's.</summary>
             public long Checkpoint;
-            /// <summary>The save is the run's final one (a RunEnd record, kind 23, format spec 5.9), the one the game made
-            /// its own history entry from; else the last checkpoint's, as of a room's entry or a fight's end.</summary>
+            /// <summary>From a RunEnd record (kind 23, format spec 5.9): the run's end, not a room's entry or a fight's end.</summary>
             public bool FromRunEnd;
-            /// <summary>RunEnd key 9: the dread streak the game's entry got (v0.115 on; -1 outside Dread or in a custom run).</summary>
+            /// <summary>RunEnd key 9 (1.12.0 only): the dread streak the game's entry got (v0.115 on; -1 outside Dread or in a custom run).</summary>
             public int? DreadStreak;
-            /// <summary>RunEnd key 10: the platform the game's entry got (<c>PlatformType</c> as a number).</summary>
+            /// <summary>RunEnd key 10 (1.12.0 only): the platform the game's entry got (<c>PlatformType</c> as a number).</summary>
             public int? Platform;
-            /// <summary>Floors added to the save's history from the tape's records (never for a RunEnd's save).</summary>
+            /// <summary>Floors added to the save's history from the tape's records (only for a checkpoint's save).</summary>
             public int FloorsAdded;
         }
 
         /// <summary>
-        /// The save a tape-only run's page is drawn from: the last live RunEnd's (the run's final save, exactly what the
-        /// game draws from), else the last checkpoint's with the floors after it added from the records (a tape in
-        /// progress, or from a Recorder before 1.12.0).
+        /// What a tape-only run's page is drawn from: the last live RunEnd's history entry (key 11, exactly the game's
+        /// <c>.run</c>), else its final save (key 4, Cairn Recorder 1.12.0), else the last checkpoint's save with the floors
+        /// after it added from the records (a tape in progress, or from a Recorder before 1.12.0).
         /// </summary>
         public static Facts Of(PlaybackTape tape, IReadOnlyList<RoomGlyph> rooms, bool useRunEnd = true)
         {
             var claim = tape.Index.Claims?.GetInt(1);
             var runEnd = useRunEnd ? tape.Tape.Records.LastOrDefault(r => r.Kind == Cairn.Tape.Kind.RunEnd && !r.Superseded) : null;
-            if (runEnd != null && RunEndSave(runEnd.Value) is string finalSave)
+            string history = runEnd == null ? null : Bytes(runEnd.Value, 11);
+            string finalSave = runEnd == null || history != null ? null : RunEndSave(runEnd.Value);
+            if (history != null || finalSave != null)
             {
                 var v = runEnd.Value;
                 long? result = claim ?? v.GetInt(1);
                 return new Facts
                 {
+                    HistoryJson = history,
                     SaveJson = finalSave,
                     Checkpoint = runEnd.Number,
                     FromRunEnd = true,
@@ -150,6 +157,9 @@ namespace CairnPlayback.Core
             facts.SaveJson = Complete(tape.Load(last).SaveJson, rooms, out facts.FloorsAdded);
             return facts;
         }
+
+        private static string Bytes(Cairn.Tape.CborValue v, ulong key) =>
+            v != null && v.IsMap && v.Get(key) is { Type: Cairn.Tape.CborType.Bytes } b ? System.Text.Encoding.UTF8.GetString(b.Bytes) : null;
 
         /// <summary>A RunEnd's save (keys 3 and 4, as a Checkpoint's), or null when it holds none this Playback reads.</summary>
         private static string RunEndSave(Cairn.Tape.CborValue v)

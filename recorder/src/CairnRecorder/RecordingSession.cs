@@ -296,39 +296,53 @@ internal sealed partial class RecordingSession
 
     /// <summary>
     /// The dread streak <c>RunManager.OnEnded</c> passes to <c>CreateRunHistoryEntry</c> (v0.115 and later; read before
-    /// OnEnded updates the progress save), with the entry's own rule applied: -1 for a custom run or one not in Dread
-    /// mode. Null on builds whose history has none.
+    /// OnEnded updates the progress save). Only for a run the game does not keep, whose entry the session has the game
+    /// build (<see cref="RunHistoryCapture"/>). 0 on builds whose history has none.
     /// </summary>
-    public int? DreadStreakForHistory()
+    public int DreadStreakForHistory()
     {
 #if STS2_0_115_OR_GREATER
-        if (_state.IsCustomGame || _state.GameMode != GameMode.Dread) return -1;
         return MegaCrit.Sts2.Core.Helpers.AscensionHelper.GetDreadStreak(_state);
 #else
-        return null;
+        return 0;
 #endif
     }
 
+    private byte[]? _runHistory;
+
+    /// <summary>The game wrote the run's history entry (its <c>.run</c>), or built it for <see cref="RunHistoryCapture"/>.</summary>
+    public void OnRunHistory(RunHistory history)
+    {
+        if (_ended) return;
+        try
+        {
+            // As RunHistorySaveManager.SaveHistory stamps it before writing the .run.
+            history.SchemaVersion = SaveManager.Instance.GetLatestSchemaVersion<RunHistory>();
+            _runHistory = Encoding.UTF8.GetBytes(SaveManager.ToJson(history));
+        }
+        catch (Exception ex) { ModEntry.LogError($"Run history entry not read: {ex.Message}"); }
+    }
+
     /// <summary>
-    /// The run ended (victory, defeat, abandon): the run-end boundary, the RunEnd record with the run's final save
-    /// (<paramref name="finalSave"/>, the one the game's history entry is made from; spec 5.9), then close and repack
-    /// (spec 3.4).
+    /// The run ended (victory, defeat, abandon): the run-end boundary, the RunEnd record with the run's history entry
+    /// (spec 5.9: the one the game wrote as its <c>.run</c>, or for a run it does not keep, the one it builds from
+    /// <paramref name="finalSave"/>), then close and repack (spec 3.4).
     /// </summary>
-    public void End(bool isVictory, int score, SerializableRun? finalSave = null, int? dreadStreak = null)
+    public void End(bool isVictory, int score, SerializableRun? finalSave = null, int dreadStreak = 0)
     {
         if (_ended) return;
         Guarded("mod choice", FlushModChoices);
         Guarded("fight-end checkpoint", FlushFightEnd);
         WriteBoundary(BoundaryType.RunEnd, includeRng: true);
         FlushReserved();
-        int result = isVictory ? 0 : RunManager.Instance.IsAbandoned ? 2 : 1;
-        if (finalSave != null)
-            Guarded("run-end save", () =>
-            {
-                int? platform = null;
-                try { platform = (int)RunManager.Instance.NetService.Platform; } catch { platform = null; }
-                Emit(Records.MakeRunEnd(result, Json(finalSave), SchemaVersion(), dreadStreak, platform));
-            });
+        bool abandoned = RunManager.Instance.IsAbandoned;
+        int result = isVictory ? 0 : abandoned ? 2 : 1;
+        if (_runHistory == null && finalSave != null)
+            Guarded("run history entry", () => RunHistoryCapture.Build(finalSave, isVictory, abandoned, dreadStreak, this));
+        if (_runHistory != null)
+            Guarded("run end", () => Emit(Records.MakeRunEnd(result, _runHistory)));
+        else
+            ModEntry.Log("No run history entry to record (the RunEnd is left out).");
         _ended = true;
         Unsubscribe();
         if (Current == this) Current = null;

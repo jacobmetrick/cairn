@@ -124,7 +124,14 @@ internal static class UiCheck
                 await WaitAsync(() => !MegaCrit.Sts2.Core.AutoSlay.AutoSlayer.IsActive, 40 * 60);
                 return MegaCrit.Sts2.Core.AutoSlay.AutoSlayer.IsActive ? "AutoSlay still playing after 40 min" : null;
             }
-            case "historyvs": // historyvs:TEXT: the tape's own page against the game's .run, field by field (after open)
+            case "migratevs": // migratevs:PATH: a .run file (perhaps from an older game) read through SaveMigrations
+            {                 // against the game's own loader of the copy of it in this profile's history folder
+                Cairn.Mods.OutsideFiles.Current.Pick(arg);
+                string json = System.Text.Encoding.UTF8.GetString(Cairn.Mods.OutsideFiles.Current.ReadPicked(arg));
+                var ours = SaveMigrations.Read<MegaCrit.Sts2.Core.Runs.RunHistory>(json, out string? how);
+                return RunHistoryTapes.CompareWithGame(ours, System.IO.Path.GetFileName(arg), $"{System.IO.Path.GetFileName(arg)} ({how ?? "read as it is"})", Write);
+            }
+            case "historyvs":// historyvs:TEXT: the tape's own page against the game's .run, field by field (after open)
                 if (RunHistoryTapes.Screen == null) return "open Run History first";
                 return RunHistoryTapes.CompareWithRunFile(arg, Write);
             case "pick":

@@ -116,10 +116,11 @@ internal static class RewardSetBegunPatch
 internal static class RunEndedPatch
 {
     // The dread streak the game passes to CreateRunHistoryEntry (v0.115 and later) comes from the progress save before
-    // OnEnded updates it, so it is read here, before the method runs. A second call (HasRunEnded) the game ignores.
-    private static void Prefix(RunManager __instance, out int? __state)
+    // OnEnded updates it, so it is read here, before the method runs, for a run whose entry the session has the game
+    // build (RunHistoryCapture). A second call (HasRunEnded) the game ignores.
+    private static void Prefix(RunManager __instance, out int __state)
     {
-        __state = null;
+        __state = 0;
         try
         {
             if (RecordingSession.Current is not { } session || __instance.HasRunEnded) return;
@@ -131,7 +132,7 @@ internal static class RunEndedPatch
         }
     }
 
-    private static void Postfix(bool isVictory, PostRunProgressUpdateResult __result, int? __state)
+    private static void Postfix(bool isVictory, PostRunProgressUpdateResult __result, int __state)
     {
         var session = RecordingSession.Current;
         if (session == null) return;
@@ -143,13 +144,71 @@ internal static class RunEndedPatch
                 try { score = ScoreUtility.CalculateScore(run, isVictory); }
                 catch { score = 0; }
             }
-            // __result.run is the SerializableRun OnEnded made and handed to CreateRunHistoryEntry (spec 5.9).
+            // __result.run is the SerializableRun OnEnded made and handed to CreateRunHistoryEntry (spec 5.9): for a run
+            // the game does not keep, the session has the game build the entry from it.
             session.End(isVictory, score, __result.run, __state);
         }
         catch (Exception ex)
         {
             ModEntry.LogError($"Run-end hook failed (game unaffected): {ex}");
         }
+    }
+}
+
+/// <summary>
+/// The game writes a run's history entry, its <c>.run</c> (<c>RunHistoryUtilities.CreateRunHistoryEntry</c> at the run's
+/// end): the session keeps it for the RunEnd record (spec 5.9). While <see cref="RunHistoryCapture"/> has the game build
+/// an entry for a run it does not keep, the write is skipped: nothing is written into the game's history (rule R5).
+/// </summary>
+[HarmonyPatch(typeof(SaveManager), nameof(SaveManager.SaveRunHistory))]
+internal static class RunHistoryWritePatch
+{
+    private static bool Prefix(RunHistory history)
+    {
+        if (!RunHistoryCapture.Building) return true;
+        RunHistoryCapture.Built = history;
+        return false;
+    }
+
+    private static void Postfix(RunHistory history)
+    {
+        if (RunHistoryCapture.Building || history == null) return;
+        try { RecordingSession.Current?.OnRunHistory(history); }
+        catch (Exception ex) { ModEntry.LogError($"Run history hook failed (game unaffected): {ex.Message}"); }
+    }
+}
+
+/// <summary>
+/// For a run the game does not keep (a replay, an unsaved run: <c>OnEnded</c> skips its history), the session has the
+/// game build the same entry from the run's final save with the game's own <c>CreateRunHistoryEntry</c>, the write
+/// skipped (<see cref="RunHistoryWritePatch"/>) and the run's <c>History</c> put back as it was.
+/// </summary>
+internal static class RunHistoryCapture
+{
+    public static bool Building;
+    public static RunHistory? Built;
+
+    public static void Build(SerializableRun finalSave, bool victory, bool abandoned, int dreadStreak, RecordingSession session)
+    {
+        var before = RunManager.Instance.History;
+        Building = true;
+        Built = null;
+        try
+        {
+            var platform = RunManager.Instance.NetService.Platform;
+#if STS2_0_115_OR_GREATER
+            RunHistoryUtilities.CreateRunHistoryEntry(finalSave, victory, abandoned, dreadStreak, platform);
+#else
+            RunHistoryUtilities.CreateRunHistoryEntry(finalSave, victory, abandoned, platform);
+#endif
+        }
+        finally
+        {
+            Building = false;
+            RunManager.Instance.History = before;
+        }
+        if (Built != null) session.OnRunHistory(Built);
+        Built = null;
     }
 }
 

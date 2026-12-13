@@ -6,7 +6,7 @@ screen to say "there's a tape for this". A run with both a `.run` and a tape sho
 history, when clicked, offers the seeks the browser offers now (Event / Fight / turn 1…N / End).
 
 Status: built in Playback 0.22.0 (section 7), after the user's answers (section 6); tape-only pages exact in Playback 0.23.0
-with Cairn Recorder 1.12.0 (section 7.1).
+with Cairn Recorder 1.12.0 (section 7.1), the game's own entry and its migrations in 0.24.0 with 1.13.0 (section 7.2).
 
 ## 1. The game's screen (decompiled v0.114.0 and v0.115.0)
 
@@ -57,9 +57,12 @@ patches.
 
 ## 3. A tape's `RunHistory`, built in memory
 
-From the run's final save when the tape has one (0.23.0: the RunEnd record, kind 23, Cairn Recorder 1.12.0, format
-spec 5.9: the very `SerializableRun` the game handed to `CreateRunHistoryEntry`, with the dread streak and platform it
-passed), else from the tape's last room or fight checkpoint save (a `SerializableRun`, decoded as `CheckpointLoad`
+0.24.0: when the tape has the game's own entry (the RunEnd record, kind 23, key 11, Cairn Recorder 1.13.0, format spec
+5.9: the `RunHistory` the game wrote as the `.run`), that is the page, read through the viewing game's `RunHistory`
+migrations as the game reads a `.run` (`SaveMigrations`, section 7.2). Else it is built: from the run's final save when
+the tape has one (0.23.0: the RunEnd of Cairn Recorder 1.12.0, the very `SerializableRun` the game handed to
+`CreateRunHistoryEntry`, with the dread streak and platform it passed), else from the tape's last room or fight
+checkpoint save, both through the game's `SerializableRun` migrations (a `SerializableRun`, decoded as `CheckpointLoad`
 does), and the index's claims: the same field-by-field copy `CreateRunHistoryEntry` makes (players' deck, relics,
 potions, slots; seed, start time, run time, ascension, game mode, custom, acts, modifiers, map point history), `Win` /
 `WasAbandoned` from the index claim (key 1: 0 victory, 1 defeat, 2 abandoned; the RunEnd's key 1 when the close never
@@ -172,12 +175,51 @@ player's icon switches to that seat's tape.
   - v0.114, env `cn-rh-end114`, seed CAIRNRH2 (The Fool, A1): a 48-floor victory, the RunEnd #1580 (no dread streak on
     v0.114). **0 fields differ** from the game's `1797163391.run`; from the last checkpoint (#1570) 3 would, as on v0.115.
 
+### 7.2 The game's own entry on the tape (Recorder 1.13.0, Playback 0.24.0, 2026-12-13)
+
+The user's concern: a `.run` draws whatever the game version or mod set, and a page drawn from the final save did not
+match that bar. The final save is a `SerializableRun` read by Playback with no migrations, and its badges are worked out
+again by the viewing game's rules and content. A `.run` is a `RunHistory` read through the game's migrations, with its
+badges stored. So the RunEnd now holds the `RunHistory` itself (key 11, format spec 5.9), exactly what the game writes
+as the `.run`:
+
+- Recorder: a postfix on `SaveManager.SaveRunHistory` keeps the entry the game writes for a run it keeps. For a run it
+  doesn't keep (a replay), `RunHistoryCapture` calls the game's own `CreateRunHistoryEntry` on the final save with the
+  write skipped (a prefix returns false while it builds) and the run's `History` put back, so nothing goes into the
+  game's history folder (R5).
+- Playback: `TapeHistory.Of` takes key 11 first; `TapeRunHistory` reads it through `SaveMigrations`, the viewing game's
+  registered `RunHistory` migrations run from a `MigrationManager` of Playback's own. The game's `LoadSave` takes only a
+  path in its save store and writes `.corrupt` and `.pre-repair` copies there on a bad file, so Playback can't use it
+  (R5). A newer version's entry is read with the fields this game knows, as the game's own recovery of a future-version
+  file does. 1.12.0's final save and the checkpoint fallback go through the same migrations for `SerializableRun`.
+- Headless proof (`--cairn-ui`; new action `migratevs:PATH`, an outside `.run` read by `SaveMigrations` against the
+  game's own load of its copy in the history folder):
+  - Same version, from the entry: v0.114 (`cn-rhe-114`, CAIRNRH3, Necrobinder) and v0.115 (`cn-rhe-115`, CAIRNRH4):
+    **0 fields differ** from each game's `.run`.
+  - Across versions: the v0.114 tape and its v0.114 `.run` in the v0.115 env (`cn-rhe-115`, the tape among Playback's
+    imports): **0 fields differ** between the tape's page and the game's load of that `.run`. Both are `RunHistory` v12
+    (v0.115 added `dread_streak` without a version bump), so no migration ran there.
+  - A real migration: a v0.111 `.run` at `RunHistory` v10 (from the old world's `simseek-history` env) in the v0.115
+    env: `SaveMigrations` (v10 → v12) and the game's `LoadRunHistory` ("Successfully migrated RunHistory from v10 to
+    v12") give **0 differences**.
+  - A run the game doesn't keep: 5GA605Z88E8V's v0.115 test tape re-recorded (`cn-rhe-rr2`, `sts2env.ps1 rerecord`): the
+    replay ran clean to its defeat, the RunEnd holds the entry the game built, the history folder stayed empty, and the
+    tape-only page draws (2 floors, defeat).
+  - AutoSlay tapes don't replay: AutoSlay gives its player defensive powers and a Strength ramp-up outside any input
+    (CAIRNRH4's re-record diverged at floor 1, "after player turn start"). They're only for end-of-run checks like
+    these.
+- Not checked headless: a run with a mod's content and the mod removed. That is `UI-MANUAL-TESTS.md` A18–A22 (env
+  `cn-rh-mods`, Downfall), for the user. The tape-only page is the game's entry, so it should do what the game's own
+  `.run` does there.
+- Size: the RunEnd adds under 0.5% to a tape either way (`docs/MIGRATION-MEASURES.md`, registry 3.11).
+
 ## 8. Follow-ups
 
-- **Exact tape-only pages: done** (2026-12-13, section 7.1): a RunEnd record (kind 23, format spec 5.9, chosen over a
-  checkpoint point there) with the run's final save at game over, so a tape with
-  no `.run` draws exactly what the game would have. Cairn Recorder 1.12.0 writes it, Playback 0.23.0 prefers it. A
-  re-record's RunEnd is the replay's final save, so its `run_time` is still the replay's (the run's time, below).
+- **Exact tape-only pages: done** (2026-12-13, sections 7.1 and 7.2): a RunEnd record (kind 23, format spec 5.9, chosen
+  over a checkpoint point there) holding the game's own history entry at game over (the final save in Recorder 1.12.0),
+  so a tape with no `.run` draws exactly what the game would have, on other versions through the game's migrations.
+  Cairn Recorder 1.13.0 writes it, Playback 0.24.0 reads it. A re-record's entry is the replay's, so its `run_time` is
+  still the replay's (the run's time, below).
 - The charm's place and the chooser's look after the user's windowed look.
 - **Seats** (the user, 2026-12-13): once one tape can be watched as another seat ("Choose the seat to watch",
   `docs/FEATURE-PARITY.md`), a player's icon picks that seat on the shown tape, as it picks a seat's tape now. When the

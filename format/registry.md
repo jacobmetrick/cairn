@@ -97,7 +97,7 @@ can be a platform account ID, so tools must not print it). Text model IDs are `C
 | 20 | Checkpoint | design 5.2 |
 | 21 | ChoiceReserved | design 5.2 |
 | 22 | RewardSetBegun | design 5.2 |
-| 23 | RunEnd (2026-12-13, Cairn Recorder 1.12.0) | spec 5.9 |
+| 23 | RunEnd (2026-12-13: the final save in Cairn Recorder 1.12.0, the `RunHistory` from 1.13.0) | spec 5.9 |
 
 ### 3.1 Action (1)
 
@@ -242,17 +242,28 @@ than must be picked), written at the next record.
 
 ### 3.11 RunEnd (23)
 
-The run's final save, the one the game hands to `RunHistoryUtilities.CreateRunHistoryEntry` at the run's end (spec
-5.9: why a record and not a Checkpoint point). Written once, after the run-end Boundary, before the close.
+The run's history entry, the `RunHistory` the game builds in `RunHistoryUtilities.CreateRunHistoryEntry` at the run's
+end and writes as its `.run` (spec 5.9: why the entry and not the final save, and why a record and not a Checkpoint
+point). Written once, after the run-end Boundary, before the close.
 
 | Key | Type | Content | Cap | Source |
 |---|---|---|---|---|
 | 1 | uint | Result: 0 victory, 1 defeat, 2 abandoned (as index claim 1). | | spec 5.9 |
-| 3 | uint | Save encoding, as Checkpoint key 3: 0 = `SaveManager.ToJson` of `SerializableRun`, UTF-8. | | spec 5.9 |
-| 4 | bytes | The save: `RunManager.OnEnded`'s `ToSave(null)`, after its `UpdatePlayerStatsInMapPointHistory` and the last fight's turns. | | spec 5.9 |
-| 8 | uint | The game's save schema version, as Checkpoint key 8. | | spec 5.9 |
-| 9 | int | *opt* Dread streak, as the game's history entry gets it (`RunHistory.DreadStreak`: -1 when custom or not Dread mode). Absent before v0.115.0, whose history has none. | | spec 5.9 |
-| 10 | uint | *opt* Platform the game passes (`NetService.Platform`, `PlatformType` as numbered by the recording build). | | spec 5.9 |
+| 11 | bytes | The `RunHistory` as the game writes its `.run`: `SaveManager.ToJson`, UTF-8, `schema_version` stamped with the game's latest `RunHistory` version. Cairn Recorder 1.13.0 on. | | spec 5.9 |
+| 3 | uint | *opt* Cairn Recorder 1.12.0 only: the final save's encoding, as Checkpoint key 3. | | spec 5.9 |
+| 4 | bytes | *opt* Cairn Recorder 1.12.0 only: the final save, `RunManager.OnEnded`'s `ToSave(null)`. | | spec 5.9 |
+| 8 | uint | *opt* Cairn Recorder 1.12.0 only: the final save's schema version, as Checkpoint key 8. | | spec 5.9 |
+| 9 | int | *opt* Cairn Recorder 1.12.0 only: the dread streak the game passed (v0.115; -1 when custom or not Dread mode). | | spec 5.9 |
+| 10 | uint | *opt* Cairn Recorder 1.12.0 only: the platform the game passed (`PlatformType` as numbered by the recording build). | | spec 5.9 |
+
+Keys 3, 4, 8, 9 and 10 were written for one day by Cairn Recorder 1.12.0, which no player had (the mods are not on the
+Workshop yet); readers may still use them when key 11 is absent, and no writer writes them now.
+
+Size (2026-12-13; 48-floor AutoSlay victories, each tape written again through `Cairn.Tape` with and without its RunEnd
+and repacked at q11, so only the record differs): a RunEnd adds 0.0–0.4% (−67 to +186 bytes on 47–52 KB). The entry is
+83–88 KB of JSON (the final save 127–128 KB), but almost all of it repeats the run's last checkpoints inside the
+compression window. On the same two runs the final save (1.12.0) cost +19 and −67 bytes and the `RunHistory` +227 and +51:
+both negligible, the entry a few hundred bytes more at most.
 
 ## 4. Index keys
 

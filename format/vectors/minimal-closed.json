@@ -1,5 +1,5 @@
 {
-  "description": "A whole short run, closed: header, three body chunks (one per room), index and trailer. Every new record kind (Checkpoint, ChoiceReserved, RewardSetBegun, RunEnd with a negative dread streak), a reward claim with its set ID and position (RewardClaim keys 10 and 11), a checkpoint reference on room entries (key 41), combat leftovers on the checkpoints after the fight (Checkpoint key 6, a negative energy included) and a full dump as bytes (Checksum key 5).",
+  "description": "A whole short run, closed: header, three body chunks (one per room), index and trailer. Every new record kind (Checkpoint, ChoiceReserved, RewardSetBegun, RunEnd with its RunHistory), a reward claim with its set ID and position (RewardClaim keys 10 and 11), a checkpoint reference on room entries (key 41), combat leftovers on the checkpoints after the fight (Checkpoint key 6, a negative energy included) and a full dump as bytes (Checksum key 5).",
   "build": [
     {
       "op": "create",
@@ -77,7 +77,7 @@
     },
     {
       "op": "append",
-      "record": "{0: 23, 1: 0, 3: 0, 4: h'7b22666c6f6f72223a327d', 8: 13, 9: -1, 10: 1}"
+      "record": "{0: 23, 1: 0, 11: h'7b22736368656d615f76657273696f6e223a31322c2277696e223a747275657d'}"
     },
     {
       "op": "close",
@@ -92,10 +92,10 @@
       "8 header r0 len 206",
       "230 body+ r0 len 53",
       "299 body r2 len 205",
-      "520 body r12 len 100",
-      "636 index r17 len 146"
+      "520 body r12 len 119",
+      "655 index r17 len 146"
     ],
-    "valid_length": 818,
+    "valid_length": 837,
     "records": [
       "0 s0@0 {0: 3, 2: 0, 5: 0, 6: 0, 7: \"\"}",
       "1 s0@11 {0: 20, 1: 0, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a307d', 5: {1: 0, 2: 0, 3: {1: [0, 0]}}, 8: 13}",
@@ -113,12 +113,12 @@
       "13 s0@381 {0: 3, 2: 1, 5: 2, 6: 0, 7: \"RestSiteRoom\", 11: [\"HEAL\", \"SMITH\"], 41: 12}",
       "14 s0@420 {0: 10, 2: \"HEAL\", 4: true, 5: 1}",
       "15 s0@433 {0: 3, 2: 7, 5: 2, 6: 0, 7: \"\"}",
-      "16 s0@444 {0: 23, 1: 0, 3: 0, 4: h'7b22666c6f6f72223a327d', 8: 13, 9: -1, 10: 1}"
+      "16 s0@444 {0: 23, 1: 0, 11: h'7b22736368656d615f76657273696f6e223a31322c2277696e223a747275657d'}"
     ],
     "tail_records": 0,
     "stale_tail_records": 0,
     "problems": [],
-    "index": "{1: 17, 2: [[230, 0, 470]], 3: [[1, 0, 11, 0, 0], [2, 0, 47, 1, 1], [10, 0, 278, 2, 1], [12, 0, 337, 1, 2]], 4: [[3, 0, 83, 1, \"CombatRoom\", 2], [13, 0, 381, 2, \"RestSiteRoom\", 12]], 5: h'fd341c0c546f8b808d5a2c25d885fbafcd78627e09cab22f97f64d8c66d7b6c2', 7: {1: 0, 2: 2, 3: 42, 4: 0}, 9: {1: 1, 2: 0, 3: 0, 4: false, 5: 0, 6: false, 10: 0}}",
+    "index": "{1: 17, 2: [[230, 0, 484]], 3: [[1, 0, 11, 0, 0], [2, 0, 47, 1, 1], [10, 0, 278, 2, 1], [12, 0, 337, 1, 2]], 4: [[3, 0, 83, 1, \"CombatRoom\", 2], [13, 0, 381, 2, \"RestSiteRoom\", 12]], 5: h'3e35b578730b7edc74b51393fd4ba8dd6a288cb88ec8a13bf072d1e5ed18b0bb', 7: {1: 0, 2: 2, 3: 42, 4: 0}, 9: {1: 1, 2: 0, 3: 0, 4: false, 5: 0, 6: false, 10: 0}}",
     "index_built_matches": true
   }
 }

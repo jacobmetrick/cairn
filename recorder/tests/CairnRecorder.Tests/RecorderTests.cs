@@ -22,20 +22,14 @@ public class RecordsTests
     }
 
     [Fact]
-    public void RunEnd_holds_the_final_save_and_what_the_history_entry_takes()
+    public void RunEnd_holds_the_result_and_the_run_history_entry()
     {
-        // Registry 3.11: result, the save as a Checkpoint holds one, dread streak (negative allowed) and platform.
-        var r = Records.MakeRunEnd(1, Encoding.UTF8.GetBytes("{\"floor\":7}"), 13, -1, 1);
+        // Registry 3.11: the result and the RunHistory as the game writes its .run (key 11); none of 1.12.0's save keys.
+        var r = Records.MakeRunEnd(2, Encoding.UTF8.GetBytes("{\"schema_version\":12}"));
         Assert.Equal(23ul, r.GetUInt(0));
-        Assert.Equal(1ul, r.GetUInt(1));
-        Assert.Equal(0ul, r.GetUInt(3));
-        Assert.Equal("{\"floor\":7}", Encoding.UTF8.GetString(r.Get(4).Bytes));
-        Assert.Equal(13ul, r.GetUInt(8));
-        Assert.Equal(-1L, r.GetInt(9));
-        Assert.Equal(1ul, r.GetUInt(10));
-        var old = Records.MakeRunEnd(0, new byte[] { 0x7b, 0x7d }, 13, null, null); // v0.114: no dread streak
-        Assert.Null(old.Get(9));
-        Assert.Null(old.Get(10));
+        Assert.Equal(2ul, r.GetUInt(1));
+        Assert.Equal("{\"schema_version\":12}", Encoding.UTF8.GetString(r.Get(11).Bytes));
+        foreach (ulong k in new ulong[] { 3, 4, 8, 9, 10 }) Assert.Null(r.Get(k));
     }
 
     [Fact]

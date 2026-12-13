@@ -278,7 +278,8 @@ internal static class RunHistoryTapes
         WorkDir.Write(stem + "-run.json", runJson);
         var diffs = new List<string>();
         JsonDiff(System.Text.Json.Nodes.JsonNode.Parse(tapeJson), System.Text.Json.Nodes.JsonNode.Parse(runJson), "", diffs);
-        write($"history vs .run: {seat.FileName} drawn from {(facts.FromRunEnd ? "its RunEnd" : "its last checkpoint")} #{facts.Checkpoint}"
+        string from = !facts.FromRunEnd ? "its last checkpoint" : facts.HistoryJson != null ? "its RunEnd's entry" : "its RunEnd's final save";
+        write($"history vs .run: {seat.FileName} drawn from {from} #{facts.Checkpoint}"
               + $" ({facts.End}); {run.Name}; {diffs.Count} field(s) differ; both in {WorkDir.Where(stem)}-*.json");
         foreach (var d in diffs.Take(40)) write("  " + d);
         if (facts.FromRunEnd)
@@ -291,6 +292,19 @@ internal static class RunHistoryTapes
             foreach (var d in oldDiffs.Take(15)) write("    " + d);
         }
         return diffs.Count == 0 ? null : $"{diffs.Count} field(s) differ from the game's .run, first {diffs[0]}";
+    }
+
+    /// <summary>For the UI check (<c>migratevs:PATH</c>): <paramref name="ours"/> against the game's own load of the
+    /// <c>.run</c> <paramref name="runName"/> in this profile's history, field by field; null when they are the same.</summary>
+    public static string? CompareWithGame(RunHistory ours, string runName, string label, Action<string> write)
+    {
+        var game = SaveManager.Instance.LoadRunHistory(runName);
+        if (!game.Success || game.SaveData == null) return $"the game's {runName} does not load: {game.ErrorMessage} ({game.Status})";
+        var diffs = new List<string>();
+        JsonDiff(System.Text.Json.Nodes.JsonNode.Parse(SaveManager.ToJson(ours)), System.Text.Json.Nodes.JsonNode.Parse(SaveManager.ToJson(game.SaveData)), "", diffs);
+        write($"migration vs the game's load: {label}; the game's load {game.Status}; {diffs.Count} field(s) differ");
+        foreach (var d in diffs.Take(40)) write("  " + d);
+        return diffs.Count == 0 ? null : $"{diffs.Count} field(s) differ from the game's load, first {diffs[0]}";
     }
 
     private static void JsonDiff(System.Text.Json.Nodes.JsonNode? a, System.Text.Json.Nodes.JsonNode? b, string path, List<string> diffs)
@@ -597,9 +611,16 @@ internal static class TapeRunHistory
     public static (RunHistory History, TapeHistory.Facts Facts) Build(PlaybackTape tape, IReadOnlyList<RoomGlyph> rooms, bool useRunEnd = true)
     {
         var facts = TapeHistory.Of(tape, rooms, useRunEnd);
-        var read = SaveManager.FromJson<SerializableRun>(facts.SaveJson);
-        if (!read.Success || read.SaveData == null) throw new InvalidDataException($"the checkpoint's save does not read: {read.ErrorMessage} ({read.Status})");
-        var run = read.SaveData;
+        // 0.24.0: the game's own entry (RunEnd key 11, Cairn Recorder 1.13.0) is the page, read as the game reads a .run:
+        // through its RunHistory migrations, whatever version wrote it.
+        if (facts.HistoryJson != null)
+        {
+            var entry = SaveMigrations.Read<RunHistory>(facts.HistoryJson, out string? howEntry);
+            if (howEntry != null) ModEntry.Log($"Run History: {tape.Tape.Header.GetText(1)}'s entry {howEntry}.");
+            return (entry, facts);
+        }
+        var run = SaveMigrations.Read<SerializableRun>(facts.SaveJson, out string? how);
+        if (how != null) ModEntry.Log($"Run History: {tape.Tape.Header.GetText(1)}'s save {how}.");
         bool victory = facts.End == TapeHistory.End.Victory, abandoned = facts.End == TapeHistory.End.Abandoned;
         ModelId killedByEncounter = ModelId.none, killedByEvent = ModelId.none;
         // As the game: the last room killed the run when it was not won, an abandoned run too.

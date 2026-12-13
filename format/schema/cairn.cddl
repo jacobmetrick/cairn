@@ -139,11 +139,12 @@ reward-set-begun = { 0 => 22, 1 => net-id, 2 => uint, common, unknown }
 run-end = {
   0 => 23,
   1 => 0..2,                          ; result, as index claim 1
-  3 => uint,                          ; save encoding
-  4 => bstr,                          ; the run's final save
-  8 => uint,                          ; save schema version
-  ? 9 => int,                         ; dread streak (v0.115+)
-  ? 10 => uint,                       ; platform
+  ? 11 => bstr,                       ; the RunHistory as the game writes its .run (Recorder 1.13.0 on)
+  ? 3 => uint,                        ; Recorder 1.12.0 only: the final save's encoding
+  ? 4 => bstr,                        ; Recorder 1.12.0 only: the final save
+  ? 8 => uint,                        ; Recorder 1.12.0 only: its schema version
+  ? 9 => int,                         ; Recorder 1.12.0 only: dread streak
+  ? 10 => uint,                       ; Recorder 1.12.0 only: platform
   common, unknown
 }
 

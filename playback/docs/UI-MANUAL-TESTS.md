@@ -34,6 +34,22 @@ to 0QMW9DE588F4's start time and seed, so that run shows once with its tape atta
 | A16 | Quit a replay | Back at the main menu; Run History opens again as before |
 | A17 | Co-op (a run recorded on both machines, both tapes here) | One entry; clicking the other player's icon makes the charm's tooltip name that seat's tape, and a floor's seeks play that seat's view |
 
+**A content mod uninstalled after its run (0.24.0, Cairn Recorder 1.13.0).** Does a run that used a mod's content
+still draw once the mod is gone, the game's `.run` and the tape-only page alike? The tape-only page is the game's own
+history entry recorded at the run's end (RunEnd key 11, format spec 5.9), so it should do exactly what the `.run` does,
+whatever that is. The env `cn-rh-mods` (v0.114, Recorder 1.13.0 and Playback 0.24.0 from the RunEnd branch) has the
+Downfall mod (0.1.28, its own characters, cards and relics) installed beside them. Its history folder is
+`envs\cn-rh-mods\host\AppData\Roaming\SlayTheSpire2\default\1\modded\profile1\saves\history` (with mods loaded the game
+uses the `modded` profile). Launch with `.\sts2env.ps1 solo cn-rh-mods` in sts2-envs.
+
+| # | Do | Expect |
+|---|---|---|
+| A18 | Start a run as a Downfall character (or take a Downfall card or relic), play a fight or two, then end it: die, or Give Up from the pause menu. Quit | The history folder has one new `<start>.run`; the Recorder's `data\tapes` has its tape |
+| A19 | Launch again, Compendium → Run History | One entry for the run (the `.run`, the charm shown). Note what the page shows: the character, the deck with the mod's cards, relics |
+| A20 | Quit. Remove the mod: delete `envs\cn-rh-mods\game\mods\Downfall`. Launch, Run History | The game's own `.run` without the mod: does it draw, and how (missing cards, blank icons, an error, the entry skipped)? This is the game's behaviour, the bar for ours |
+| A21 | Quit. Move the `.run` out of the history folder (into the env's `results\`). Launch, Run History | The run is listed from its tape alone (a `cairn:` entry). It should draw as A20 did, no better and no worse. If it fails, the game's log (`host\...\logs\godot.log`) has a `Run History: drawing cairn:… from its tape failed` line |
+| A22 | Quit. Put Downfall back (copy `sts2-envs\mod-builds\2026-12-05-smoke-downfall\Downfall` into `game\mods`). Launch, Run History | The tape-only page draws as A19 did |
+
 ## B. Loading screen
 
 | # | Do | Expect |
