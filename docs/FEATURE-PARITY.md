@@ -208,6 +208,15 @@ over" at the end. There is no need to consult the old lists again.
 | Import RunReplays logs and Retry the Spire snapshots | Converting them to `.cairn` would be a `cairn-tool` job. Parked, still wanted (2026-12-12) |
 | Headless stalls | Only if they recur; the new lane already relaunches after a stall |
 
+## Ideas: possibly new mods
+
+Two ideas from the user (2026-12-13), each perhaps its own mod or tool. Not the top priority, and neither is started.
+
+| Idea | Notes |
+|---|---|
+| Search and filter past runs | Find runs and tapes by criteria: when the run started and ended, character, ascension, co-op or solo, result, and more. A natural home is the compendium's Run History, where Playback 0.22.0 already lists the tapes (`playback/docs/RUN-HISTORY.md`), so it could be a mod beside Playback or a part of it. The tape headers and `.run` files hold most of these fields |
+| Launch other game and mod versions to replay a configuration | Start a chosen game version with chosen versions of the mods, for example to replay a tape under the configuration it was recorded with (the tape header records the game version and the mod inventory). A Workshop mod can't launch programs (rule R2), so this would be a tool outside the mods, like sts2-envs' envs and `builds` folder, perhaps with a small mod to hand it a tape |
+
 ## Open follow-ups (not features)
 
 Checks and fixes found while building, kept here so they aren't lost (2026-12-12).
