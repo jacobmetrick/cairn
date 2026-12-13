@@ -1,7 +1,8 @@
 # Tier 1 replay mods measured against Cairn (2026-12-13)
 
 The seven record-and-watch mods of [`REPLAY-MODS-TEST-LIST.md`](REPLAY-MODS-TEST-LIST.md), read (source or decompiled)
-and run on game **v0.114.0** in sts2-envs envs `rm-*`, one mod per env beside Cairn. Cairn is Recorder 1.13.1 and
+and run on game **v0.114.0** in sts2-envs envs `rm-*`, one mod per env beside Cairn, plus two hand-played runs on
+v0.111.0 for the three mods that only run there. Cairn is Recorder 1.13.1 and
 Playback 0.25.0 (main at `3616b65`). Everything was headless on this PC; times move with the machine.
 
 ## Summary
@@ -12,7 +13,11 @@ Playback 0.25.0 (main at `3616b65`). Everything was headless on this PC; times m
   resumable run save is 47–131 KB.
 - **Seek.** Cairn lands on floors 19, 30 and 46 in **0.9–1.8 s from a cold start, every time, verified**. Replay2's
   anchor seek is as fast when it works (0.5–0.6 s once a replay is open, 4.1 s to open), but its replay of this run
-  diverged and two of its four seeks never arrived. No other mod could seek on v0.114 (below).
+  diverged and two of its four seeks never arrived. No other mod could seek on v0.114 (below). On two hand-played
+  v0.111.0 runs (section "Hand-played runs on v0.111.0"), **尖塔replay seeks faster than Cairn inside an open replay
+  (0.31–0.38 s, against Cairn's 0.9–1.0 s)**, though its first open takes 3.6 s and its Back one action (0.16 s) is
+  slower than Cairn's in-fight Back (34 ms median). Spire Replay 战斗回放 enters a room in 1.2–1.5 s (4.4–4.8 s the
+  first time) but its own checker verified none of its replays; RunReplays loads a floor's save in 0.6–4.2 s.
 - **Builds.** Most of these mods only half-work on current builds: 尖塔replay switches itself off on anything but
   three exact builds (v0.107.1, v0.111.0, beta v0.113.0); Spire Replay 战斗回放 records on v0.114 but its replay code
   fails to compile there ("Bad IL format"); RunReplays binds to a game method whose signature changed in v0.113.1.
@@ -88,6 +93,59 @@ Cairn replays the whole 48-floor run (657 decisions) in 25 s headless once the m
 cold launch). With neon2nd's SpireReplay recording it took 45–47 s (two warm launches); the single launches beside the
 other mods (28–51 s) are within launch-to-launch noise.
 
+## Hand-played runs on v0.111.0
+
+The three mods that need v0.111.0, each recording a run the user played by hand (Standard, single player, one Save &
+Quit and Continue each). Cairn doesn't build for v0.111, so these runs have no Cairn tape; per floor, Cairn's
+reference run is 62.8 KB / 48 floors = **1.3 KB a floor**.
+
+| Env | Run | Mods recording |
+|---|---|---|
+| `rm-play111-a` | Defect, `SYMXBW3YFNXA`, 15 floors, died to an elite on floor 15 | 尖塔replay 1.5.0 (it loaded its v1.4.0 code for this build), RunReplays 0.3.1 |
+| `rm-play111-b` | Defect, `G8JBD4KT0KD1`, 19 floors (Act 1 and two floors of Act 2), died | Spire Replay 战斗回放 0.9.1 |
+
+**Size.**
+
+| What | Run 1 (15 floors) | Run 2 (19 floors) | Per floor |
+|---|---:|---:|---:|
+| Game `.run` history file | 31.9 KB | 33.8 KB | about 2 KB |
+| Game run save (RunReplays' per-floor copies) | 50 KB at floor 1 to 79 KB at floor 15 | | — |
+| 尖塔replay (`.spire-replay.json.gz`) | 226 KB | | 15 KB |
+| RunReplays (16 floor folders: a cumulative command log plus a copy of the run save each) | 1,102 KB | | 69 KB |
+| Spire Replay 战斗回放 (`.srr`) | | 469 KB | 25 KB |
+
+**Seek and Back** (headless, the harness or RunReplays' bot channel; three launches for 尖塔replay and Spire Replay
+战斗回放, one for RunReplays):
+
+| Mod | First seek after start-up | Later seeks | Back one action | How it seeks |
+|---|---:|---:|---:|---|
+| 尖塔replay (whole-run replay) | 3.59–3.66 s (start the replay at floor 5) | 0.31–0.38 s (floors 10, 14, back to 5, inside the open replay) | 0.16 s | Room checkpoint, fast-forward; Back from in-memory snapshots |
+| Spire Replay 战斗回放 (`JumpToNode`, from the main menu each time) | 4.37–4.79 s (floor 5) | 1.18–1.52 s (floors 10, 15) | — | The room's stored save |
+| RunReplays (`LoadFloor`, from the main menu each time) | 4.2 s (floor 5) | 0.6–3.6 s (floors 10, 14, 5) | — | The floor's copied run save; no replay |
+| Cairn (v0.114 reference run, from its seek check) | 1.27–1.77 s | 0.88–1.02 s | 34 ms median inside a fight (MIGRATION-MEASURES) | Room checkpoint in the tape |
+
+Cairn's seek check and the harness time slightly different things (Cairn: from the request to the game paused at the
+target, with a landing check; the harness: from the call to the first frame the mod reports ready on the target floor).
+
+**Findings from these runs.**
+
+- **RunReplays forgets its log at a Save & Quit.** Its command buffer lives in memory: the floors written after the
+  Continue (from floor 4) start a new log, and two floor files (4 and 8) were empty when the run ended. Its replay from
+  the start of this run can't cover the floors before the Continue.
+- **RunReplays rewrites a floor's log when the floor is loaded.** Each `LoadFloor` (its own "Load" mode) wrote that
+  floor's files again with an empty log; the four floors the test loaded (1, 5, 10, 14) lost their recorded commands,
+  and a following `Replay SEED:floor_10` found 0 commands and sat at the first event. (The test's doing, but any player
+  using Load would hit it.)
+- **尖塔replay mislabels the Save & Quit as the final attempt.** It recorded 22 room segments with reloads at rooms 3,
+  4, 7, 9 and 13, and its default "kept route" for the run is only floors 0–4 (6 segments): floors 5–14 appear only
+  with "show all attempts" on. The seeks above use that switch.
+- **Spire Replay 战斗回放's checker verified nothing.** In four of five room replays it compared no checkpoints ("this
+  replay matched no checkpoint"); in the one room it played to the end it reported 27 checkpoints that the recording
+  doesn't have ("the replay has drifted").
+- **尖塔replay's in-replay seek is the one to study.** 0.3 s to another room inside an open replay is three times
+  Cairn's checkpoint seek. Worth reading how it reuses the loaded run between rooms (`NativeReplayPlayer.SeekFull`,
+  `SwitchFullCore`, payload v1.4.0 in `replay-mods\decompiled\SpireReplay-sakuya\payload-Previous`).
+
 ## How each one works (from the code)
 
 | Mod | Records | Seek | Back | Take over | Co-op | Divergence check | Network |
@@ -103,14 +161,10 @@ other mods (28–51 s) are within launch-to-launch noise.
 
 ## Not covered, and what it would take
 
-- **尖塔replay, Spire Replay 战斗回放 and RunReplays** need a run played on **v0.111.0** (the only build all three
-  run on). Cairn doesn't build for v0.111, so that run would be played by hand in an env (`sts2env.ps1 new … -Version
-  v0.111.0`), then each mod's seeks timed with the harness (Spire Replay 战斗回放's console command; 尖塔replay has no
-  hook without the UI).
-- **Spire Rewind** needs a saved run: play one by hand on v0.114 and time its restore through its test command channel
-  (`SPIRE_REWIND_TEST_MODE=1`).
-- **STS2PGN** needs a run it recorded from the first floor (a hand-played run), then `--sts2pgn-script` times its whole
-  replay.
-- **Replay2** on a hand-played run, to tell whether its divergence came from replaying a run Cairn drove.
-- Back times and co-op were not compared (only 尖塔replay and neon2nd's SpireReplay claim co-op, and neither runs
-  co-op playback on v0.114).
+- **The v0.114 hand-played run** (env `rm-play114`, not played yet): Cairn, Replay2, STS2PGN, neon2nd's SpireReplay
+  and Spire Rewind record the same saved run. Then Spire Rewind's restore (its test command channel,
+  `SPIRE_REWIND_TEST_MODE=1`), STS2PGN's whole replay (`--sts2pgn-script`), Replay2's seeks on a run Cairn didn't
+  drive, and Cairn's tape of the same run.
+- **RunReplays' replay** of a whole run (its "Replay to floor N"): this run's log was cut at the Save & Quit and then
+  by the floor-load test; it needs a run with no Save & Quit, timed with `Replay SEED:floor_N` before any `LoadFloor`.
+- Co-op was not compared (only 尖塔replay and neon2nd's SpireReplay claim it).
