@@ -606,5 +606,44 @@ static class SelfTest
             "history: merged by start time, oldest first: " + string.Join(" ", merged));
         Check(RunHistoryShelf.IsTapeName(d.Name) && !RunHistoryShelf.IsTapeName("200.run"), "history: tape names are never .run names");
         Check(RunHistoryShelf.Find(runs, 200, "B") == b && RunHistoryShelf.Find(runs, 200, "Z") == null, "history: the shown run by start time and seed");
+
+        // 0.23.0 (format spec 5.9): a RunEnd's save (the run's final one, as the game made its .run from it) is preferred
+        // over the last checkpoint, as it is (nothing added), with its dread streak and platform; a superseded one is not.
+        const string checkpointSave = "{\"map_point_history\":[[{\"map_point_type\":\"ancient\",\"rooms\":[{\"room_type\":\"event\"}]}]],\"run_time\":10}";
+        const string finalSave = "{\"map_point_history\":[[{\"map_point_type\":\"ancient\",\"rooms\":[{\"room_type\":\"event\"}]},{\"map_point_type\":\"monster\",\"rooms\":[{\"room_type\":\"monster\"}]}]],\"run_time\":99}";
+        CborValue RunEnd(long result, string save) => CborValue.NewMap().Set(0, (ulong)Kind.RunEnd).Set(1, CborValue.Int(result)).Set(3, 0)
+            .Set(4, CborValue.Bin(System.Text.Encoding.UTF8.GetBytes(save))).Set(8, 13).Set(9, CborValue.Int(-1)).Set(10, 1);
+        CborValue Bnd(long type, long floor, string room, long? cp = null)
+        {
+            var m = CborValue.NewMap().Set(0, (ulong)Kind.Boundary).Set(2, CborValue.Int(type)).Set(5, CborValue.Int(floor)).Set(6, 0).Set(7, room);
+            return cp is long c ? m.Set(41, (ulong)c) : m;
+        }
+        var eHeader = CborValue.NewMap().Set(1, "SEEDE").Set(2, "v0.115.0").Set(8, 1797000000).Set(10, CborValue.Bool(false)).Set(140, 1);
+        var store = new FileTapeStorage(dir);
+        using (var w = TapeWriter.Create(store, "e.cairn", eHeader))
+        {
+            long c1 = w.NextRecord; w.Append(Cp(0, 0, checkpointSave));
+            w.Append(Bnd(1, 1, "EventRoom", c1));
+            w.Append(Bnd(1, 2, "CombatRoom"));
+            w.Append(Bnd(7, 2, ""));
+            w.Append(RunEnd(1, finalSave));
+            w.Close(CborValue.NewMap().Set(1, 1));
+        }
+        var et = PlaybackTape.Open(Path.Combine(dir, "e.cairn"));
+        var ef = TapeHistory.Of(et, RoomStrip.Of(et));
+        Check(ef.FromRunEnd && ef.SaveJson == finalSave && ef.FloorsAdded == 0 && ef.Checkpoint == 4,
+            $"history: the RunEnd's save as it is (from #{ef.Checkpoint}, RunEnd {ef.FromRunEnd}, {ef.FloorsAdded} added)");
+        Check(ef.End == TapeHistory.End.Defeat && ef.DreadStreak == -1 && ef.Platform == 1, $"history: the RunEnd's end, dread streak and platform ({ef.End}, {ef.DreadStreak}, {ef.Platform})");
+        // In progress (a crash after the RunEnd, before the close): its result from the record's key 1.
+        using (var w = TapeWriter.Create(store, "f.cairn", eHeader))
+        {
+            long c1 = w.NextRecord; w.Append(Cp(0, 0, checkpointSave));
+            w.Append(Bnd(1, 1, "EventRoom", c1));
+            w.Append(RunEnd(0, finalSave));
+        }
+        var ff = TapeHistory.Of(PlaybackTape.Open(Path.Combine(dir, "f.cairn")), Array.Empty<RoomGlyph>());
+        Check(ff.FromRunEnd && ff.End == TapeHistory.End.Victory, "history: a RunEnd without the close's claims gives its own result: " + ff.End);
+        // A tape without one (b.cairn, older Recorders) keeps the last checkpoint.
+        Check(!facts.FromRunEnd && facts.DreadStreak == null && facts.Platform == null, "history: no RunEnd, the last checkpoint");
     }
 }

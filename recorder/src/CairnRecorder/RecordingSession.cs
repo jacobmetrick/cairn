@@ -294,18 +294,44 @@ internal sealed partial class RecordingSession
         }
     }
 
-    /// <summary>The run ended (victory, defeat, abandon): the run-end boundary, then close and repack (spec 3.4).</summary>
-    public void End(bool isVictory, int score)
+    /// <summary>
+    /// The dread streak <c>RunManager.OnEnded</c> passes to <c>CreateRunHistoryEntry</c> (v0.115 and later; read before
+    /// OnEnded updates the progress save), with the entry's own rule applied: -1 for a custom run or one not in Dread
+    /// mode. Null on builds whose history has none.
+    /// </summary>
+    public int? DreadStreakForHistory()
+    {
+#if STS2_0_115_OR_GREATER
+        if (_state.IsCustomGame || _state.GameMode != GameMode.Dread) return -1;
+        return MegaCrit.Sts2.Core.Helpers.AscensionHelper.GetDreadStreak(_state);
+#else
+        return null;
+#endif
+    }
+
+    /// <summary>
+    /// The run ended (victory, defeat, abandon): the run-end boundary, the RunEnd record with the run's final save
+    /// (<paramref name="finalSave"/>, the one the game's history entry is made from; spec 5.9), then close and repack
+    /// (spec 3.4).
+    /// </summary>
+    public void End(bool isVictory, int score, SerializableRun? finalSave = null, int? dreadStreak = null)
     {
         if (_ended) return;
         Guarded("mod choice", FlushModChoices);
         Guarded("fight-end checkpoint", FlushFightEnd);
         WriteBoundary(BoundaryType.RunEnd, includeRng: true);
         FlushReserved();
+        int result = isVictory ? 0 : RunManager.Instance.IsAbandoned ? 2 : 1;
+        if (finalSave != null)
+            Guarded("run-end save", () =>
+            {
+                int? platform = null;
+                try { platform = (int)RunManager.Instance.NetService.Platform; } catch { platform = null; }
+                Emit(Records.MakeRunEnd(result, Json(finalSave), SchemaVersion(), dreadStreak, platform));
+            });
         _ended = true;
         Unsubscribe();
         if (Current == this) Current = null;
-        int result = isVictory ? 0 : RunManager.Instance.IsAbandoned ? 2 : 1;
         var claims = CborValue.NewMap().Set(1, result).Set(2, _state.TotalFloor).Set(3, score).Set(4, _state.CurrentActIndex);
         _sink.Close(claims, RecorderConfig.Current.Repack);
         LogRoundTrips();

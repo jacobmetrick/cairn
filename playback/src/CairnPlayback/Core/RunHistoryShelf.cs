@@ -104,16 +104,44 @@ namespace CairnPlayback.Core
         {
             public string SaveJson;
             public End End;
+            /// <summary>The record the save came from: the RunEnd's, else the last checkpoint's.</summary>
             public long Checkpoint;
-            /// <summary>Floors added to the save's history from the tape's records.</summary>
+            /// <summary>The save is the run's final one (a RunEnd record, kind 23, format spec 5.9), the one the game made
+            /// its own history entry from; else the last checkpoint's, as of a room's entry or a fight's end.</summary>
+            public bool FromRunEnd;
+            /// <summary>RunEnd key 9: the dread streak the game's entry got (v0.115 on; -1 outside Dread or in a custom run).</summary>
+            public int? DreadStreak;
+            /// <summary>RunEnd key 10: the platform the game's entry got (<c>PlatformType</c> as a number).</summary>
+            public int? Platform;
+            /// <summary>Floors added to the save's history from the tape's records (never for a RunEnd's save).</summary>
             public int FloorsAdded;
         }
 
-        public static Facts Of(PlaybackTape tape, IReadOnlyList<RoomGlyph> rooms)
+        /// <summary>
+        /// The save a tape-only run's page is drawn from: the last live RunEnd's (the run's final save, exactly what the
+        /// game draws from), else the last checkpoint's with the floors after it added from the records (a tape in
+        /// progress, or from a Recorder before 1.12.0).
+        /// </summary>
+        public static Facts Of(PlaybackTape tape, IReadOnlyList<RoomGlyph> rooms, bool useRunEnd = true)
         {
+            var claim = tape.Index.Claims?.GetInt(1);
+            var runEnd = useRunEnd ? tape.Tape.Records.LastOrDefault(r => r.Kind == Cairn.Tape.Kind.RunEnd && !r.Superseded) : null;
+            if (runEnd != null && RunEndSave(runEnd.Value) is string finalSave)
+            {
+                var v = runEnd.Value;
+                long? result = claim ?? v.GetInt(1);
+                return new Facts
+                {
+                    SaveJson = finalSave,
+                    Checkpoint = runEnd.Number,
+                    FromRunEnd = true,
+                    End = result is >= 0 and <= 2 ? (End)result : End.Ended,
+                    DreadStreak = Int32(v.GetInt(9)),
+                    Platform = Int32(v.GetInt(10)),
+                };
+            }
             var last = tape.Index.Checkpoints.OrderByDescending(c => c.Record).FirstOrDefault()
                 ?? throw new System.IO.InvalidDataException("the tape holds no checkpoint");
-            var claim = tape.Index.Claims?.GetInt(1);
             var facts = new Facts
             {
                 Checkpoint = last.Record,
@@ -122,6 +150,16 @@ namespace CairnPlayback.Core
             facts.SaveJson = Complete(tape.Load(last).SaveJson, rooms, out facts.FloorsAdded);
             return facts;
         }
+
+        /// <summary>A RunEnd's save (keys 3 and 4, as a Checkpoint's), or null when it holds none this Playback reads.</summary>
+        private static string RunEndSave(Cairn.Tape.CborValue v)
+        {
+            if (v == null || !v.IsMap || (v.GetUInt(3) ?? 0) != 0) return null;
+            var save = v.Get(4);
+            return save != null && save.Type == Cairn.Tape.CborType.Bytes ? System.Text.Encoding.UTF8.GetString(save.Bytes) : null;
+        }
+
+        private static int? Int32(long? v) => v is long l && l >= int.MinValue && l <= int.MaxValue ? (int)l : (int?)null;
 
         /// <summary>The save with a <c>map_point_history</c> entry for each floor of <paramref name="rooms"/> past the
         /// history's last (a checkpoint can come before the run's last floor): its point and room types, and each player's

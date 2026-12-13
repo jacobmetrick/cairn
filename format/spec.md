@@ -1,6 +1,6 @@
 # The Cairn tape format (`.cairn`) 0.1
 
-Status: **draft 0.1** (2026-12-11), for game v0.114.0. Written from the design (`../docs/design/next-format.md`) and
+Status: **draft 0.1** (2026-12-11; RunEnd, kind 23, 2026-12-13), for game v0.114.0 and v0.115.0. Written from the design (`../docs/design/next-format.md`) and
 from SPGN's core text where it still applies (CBOR profile, records, boundaries, checksums; cairn-old-spgn
 `spec/spec/core.md` and `spec/spec/extensions/cairn.md`). The reference reader and writer is `../src/Cairn.Tape/`;
 the conformance vectors are in [`vectors/`](vectors/), the numbers in [`registry.md`](registry.md), a CDDL schema in
@@ -316,7 +316,32 @@ the Choice that holds the deck indices.
 A Checksum record's key 5 MAY hold the game's `NetFullCombatState` as a **byte string** (not base64 as in SPGN); SPGN's
 text copy (key 6) is not written. Opt-in, or written around a checksum that differed.
 
-### 5.9 Capability flags
+### 5.9 The run's end (RunEnd, kind 23)
+
+When the run ends (victory, defeat or abandon), the game makes one last save of it, `RunManager.ToSave(null)` in
+`RunManager.OnEnded`, and hands that `SerializableRun` to `RunHistoryUtilities.CreateRunHistoryEntry`, which copies
+the run's history page (the `.run` file) from it field by field. A writer that sees the run end writes that save once,
+as a **RunEnd** record (kind 23), after the run-end Boundary (type 7) and before the close: key 1 the result (as index
+claim 1), keys 3, 4 and 8 the save as a Checkpoint holds one (encoding, bytes, the game's save schema version), and
+what the history entry takes from outside the save: key 9 the dread streak the game passes (v0.115 and later; -1 when
+the run is custom or not in Dread mode, as the game sets it) and key 10 the platform it passes (`PlatformType` as
+numbered by the recording build). The game makes this save whether or not it keeps the run (a replay, an unsaved run),
+so a writer that records those writes it too.
+
+A reader that draws a run's history page from a tape (Cairn Playback's Run History) takes the last live RunEnd, and
+only when there is none the last checkpoint (a tape in progress, or one from an older writer), knowing that one is as
+of a room's entry or a fight's end, not the run's end: the last floor's deck, relics, HP, gold, run time and badges can
+miss what came after it.
+
+**Why a record and not a checkpoint point.** A checkpoint is a place a reader can load the run and carry on from
+(5.4): the index lists it (index key 3), seeks and steps back pick from those, and a resume matches the game's loaded
+save against them. The run's final save is none of these: it is a save of a run that is over (a load would bring back
+a dead or won run), taken after the last input, and nothing ever seeks to it. As a record it stays out of the index
+(whose layout does not change), and a reader that does not know kind 23 skips it (6.3), so earlier readers' seeks and
+step-backs are untouched. Finding it costs a reader nothing more: it is among the tape's last records, and a reader
+decodes the whole tape on open anyway (section 4, Seek).
+
+### 5.10 Capability flags
 
 Header key 141 lists capability flags (registry 6), the promises a writer makes about which records and keys a tape
 holds. Until the first Workshop release every reader handles every capability, so writers set the flags and readers

@@ -120,8 +120,13 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
   calls. **Never patch `SendMessage<T>` itself** if anything like it comes back: the message classes share one compiled
   generic body and Harmony's replacement casts every call to the instantiation it was made from
   (`InvalidCastException`; the reward screens stopped opening). Kind 18 and key 40 are free (registry 7).
-- **End:** `RunManager.OnEnded` postfix: run-end Boundary, close with claims, repack at q11 (background thread).
-  `RunManager.CleanUp` (save and quit) leaves the tape in progress.
+- **End:** `RunManager.OnEnded` postfix: run-end Boundary, then (1.12.0; format spec 5.9) a **RunEnd** record (kind 23)
+  with the run's final save, `__result.run`: the `SerializableRun` OnEnded made and handed to the game's
+  `RunHistoryUtilities.CreateRunHistoryEntry`, so Playback draws a tape with no `.run` exactly as the game drew its
+  `.run`; with the result, the save schema version, the platform (`NetService.Platform`) and on v0.115 the dread streak
+  the game passes (read in a prefix, before OnEnded updates the progress save; -1 outside Dread or in a custom run). The
+  game makes that save for unsaved runs too, so a recorded replay gets one. Then close with claims, repack at q11
+  (background thread). `RunManager.CleanUp` (save and quit) leaves the tape in progress.
 - **The game's quit** (1.9.2, `GameExit.cs`): every exit (the menu's Quit, the window's close button and Alt-F4 through
   `NGame._Notification` and `NGame.Quit`, the game's error quits, another mod's `SceneTree.Quit` such as the Playback
   check) ends in `SceneTree.Quit`; Godot then takes the tree down on the main thread while .NET still runs. A plain

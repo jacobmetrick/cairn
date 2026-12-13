@@ -256,6 +256,65 @@ internal static class RunHistoryTapes
         return _run == run ? null : $"Run History shows another run than {run.Name}";
     }
 
+    /// <summary>
+    /// For the UI check (<c>historyvs:TEXT</c>): the run whose tape's file name holds TEXT and which has the game's
+    /// <c>.run</c>, drawn both ways: the page the tape alone would give (<see cref="TapeRunHistory"/>, as for a run with
+    /// no <c>.run</c>) and the game's own <c>.run</c> through its loader, each written as the game's JSON
+    /// (<c>checks/history-SEED-tape.json</c>, <c>-run.json</c>) and compared field by field. Returns the differences, or
+    /// null when they are the same.
+    /// </summary>
+    public static string? CompareWithRunFile(string text, Action<string> write)
+    {
+        var run = _runs.FirstOrDefault(r => r.Seats.Any(s => s.FileName.Contains(text, StringComparison.OrdinalIgnoreCase)));
+        if (run == null) return $"no tape matching '{text}' in Run History";
+        if (!run.HasRunFile) return $"{run.Name} has no .run to compare with";
+        var seat = run.Seats.First(s => s.FileName.Contains(text, StringComparison.OrdinalIgnoreCase));
+        var (history, facts) = TapeRunHistory.Build(TapeFiles.Open(seat.Path), RoomsOf(seat));
+        var game = SaveManager.Instance.LoadRunHistory(run.Name);
+        if (!game.Success || game.SaveData == null) return $"the game's {run.Name} does not load: {game.ErrorMessage}";
+        string tapeJson = SaveManager.ToJson(history), runJson = SaveManager.ToJson(game.SaveData);
+        string stem = $"checks/history-{run.Seed}";
+        WorkDir.Write(stem + "-tape.json", tapeJson);
+        WorkDir.Write(stem + "-run.json", runJson);
+        var diffs = new List<string>();
+        JsonDiff(System.Text.Json.Nodes.JsonNode.Parse(tapeJson), System.Text.Json.Nodes.JsonNode.Parse(runJson), "", diffs);
+        write($"history vs .run: {seat.FileName} drawn from {(facts.FromRunEnd ? "its RunEnd" : "its last checkpoint")} #{facts.Checkpoint}"
+              + $" ({facts.End}); {run.Name}; {diffs.Count} field(s) differ; both in {WorkDir.Where(stem)}-*.json");
+        foreach (var d in diffs.Take(40)) write("  " + d);
+        if (facts.FromRunEnd)
+        {
+            // For contrast, not checked: the page as 0.22.0 drew it, from the last checkpoint.
+            var (old, oldFacts) = TapeRunHistory.Build(TapeFiles.Open(seat.Path), RoomsOf(seat), useRunEnd: false);
+            var oldDiffs = new List<string>();
+            JsonDiff(System.Text.Json.Nodes.JsonNode.Parse(SaveManager.ToJson(old)), System.Text.Json.Nodes.JsonNode.Parse(runJson), "", oldDiffs);
+            write($"  (from the last checkpoint #{oldFacts.Checkpoint} instead, as before 0.23.0: {oldDiffs.Count} field(s) would differ)");
+            foreach (var d in oldDiffs.Take(15)) write("    " + d);
+        }
+        return diffs.Count == 0 ? null : $"{diffs.Count} field(s) differ from the game's .run, first {diffs[0]}";
+    }
+
+    private static void JsonDiff(System.Text.Json.Nodes.JsonNode? a, System.Text.Json.Nodes.JsonNode? b, string path, List<string> diffs)
+    {
+        static string Show(System.Text.Json.Nodes.JsonNode? n)
+        {
+            string s = n?.ToJsonString() ?? "(absent)";
+            return s.Length > 80 ? s[..80] + "…" : s;
+        }
+        if (a is System.Text.Json.Nodes.JsonObject oa && b is System.Text.Json.Nodes.JsonObject ob)
+        {
+            foreach (var k in oa.Select(p => p.Key).Union(ob.Select(p => p.Key)))
+                JsonDiff(oa[k], ob[k], path + "." + k, diffs);
+            return;
+        }
+        if (a is System.Text.Json.Nodes.JsonArray xa && b is System.Text.Json.Nodes.JsonArray xb)
+        {
+            if (xa.Count != xb.Count) { diffs.Add($"{path}: {xa.Count} items, the .run {xb.Count}"); return; }
+            for (int i = 0; i < xa.Count; i++) JsonDiff(xa[i], xb[i], $"{path}[{i}]", diffs);
+            return;
+        }
+        if ((a?.ToJsonString() ?? "") != (b?.ToJsonString() ?? "")) diffs.Add($"{path}: tape {Show(a)}, .run {Show(b)}");
+    }
+
     // ---- the charm and Import ---------------------------------------------------------------------------------------
 
     private static string CharmTip() =>
@@ -535,15 +594,17 @@ internal static class RunHistoryTapes
 /// </summary>
 internal static class TapeRunHistory
 {
-    public static (RunHistory History, TapeHistory.Facts Facts) Build(PlaybackTape tape, IReadOnlyList<RoomGlyph> rooms)
+    public static (RunHistory History, TapeHistory.Facts Facts) Build(PlaybackTape tape, IReadOnlyList<RoomGlyph> rooms, bool useRunEnd = true)
     {
-        var facts = TapeHistory.Of(tape, rooms);
+        var facts = TapeHistory.Of(tape, rooms, useRunEnd);
         var read = SaveManager.FromJson<SerializableRun>(facts.SaveJson);
         if (!read.Success || read.SaveData == null) throw new InvalidDataException($"the checkpoint's save does not read: {read.ErrorMessage} ({read.Status})");
         var run = read.SaveData;
         bool victory = facts.End == TapeHistory.End.Victory, abandoned = facts.End == TapeHistory.End.Abandoned;
         ModelId killedByEncounter = ModelId.none, killedByEvent = ModelId.none;
-        if (facts.End == TapeHistory.End.Defeat && run.MapPointHistory.LastOrDefault()?.LastOrDefault()?.Rooms.LastOrDefault() is { } last)
+        // As the game: the last room killed the run when it was not won, an abandoned run too.
+        if (facts.End is TapeHistory.End.Defeat or TapeHistory.End.Abandoned
+            && run.MapPointHistory.LastOrDefault()?.LastOrDefault()?.Rooms.LastOrDefault() is { } last)
         {
             if (last.RoomType.IsCombatRoom()) killedByEncounter = last.ModelId ?? ModelId.none;
             else if (last.RoomType == RoomType.Event) killedByEvent = last.ModelId ?? ModelId.none;
@@ -562,7 +623,7 @@ internal static class TapeRunHistory
         var history = new RunHistory
         {
             BuildId = string.IsNullOrEmpty(tape.GameVersion) ? "?" : tape.GameVersion,
-            PlatformType = run.PlatformType,
+            PlatformType = facts.Platform is int platform ? (MegaCrit.Sts2.Core.Platform.PlatformType)platform : run.PlatformType,
             Players = players,
             GameMode = run.GameMode,
             IsCustomGame = run.IsCustomGame,
@@ -575,9 +636,17 @@ internal static class TapeRunHistory
             RunTime = run.WinTime > 0 ? run.WinTime : run.RunTime,
             MapPointHistory = run.MapPointHistory,
             Ascension = run.Ascension,
+#if STS2_0_115_OR_GREATER
+            // The RunEnd's (the game's own); else the game's rule without the streak, which only the recording's
+            // progress knew: -1 outside Dread or in a custom run, 0 in Dread.
+            DreadStreak = facts.DreadStreak ?? (run.IsCustomGame || run.GameMode != GameMode.Dread ? -1 : 0),
+#endif
             Acts = run.Acts.Select(a => a.Id!).ToList(),
             Modifiers = run.Modifiers,
         };
+        // The game stamps its schema version on the entry as it writes the .run; the page never shows it.
+        try { history.SchemaVersion = SaveManager.Instance.GetLatestSchemaVersion<RunHistory>(); }
+        catch (Exception ex) { ModEntry.LogError("Run History: schema version: " + ex.Message); }
         return (history, facts);
     }
 

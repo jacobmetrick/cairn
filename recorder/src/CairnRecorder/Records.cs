@@ -10,7 +10,7 @@ internal static class Records
 {
     public const int Action = 1, Choice = 2, Boundary = 3, Session = 4, Aux = 5, Fault = 6, Checksum = 7, RewardClaim = 8,
         ShopBuy = 9, RestOption = 10, PlayResolved = 12, NetMessage = 13, ModState = 14, ConsoleCommand = 15,
-        ModChoice = 16, ConsoleResult = 17, Checkpoint = 20, ChoiceReserved = 21, RewardSetBegun = 22;
+        ModChoice = 16, ConsoleResult = 17, Checkpoint = 20, ChoiceReserved = 21, RewardSetBegun = 22, RunEnd = 23;
 
     // Aux types (registry 3.5).
     public const string AuxEventOption = "event_option", AuxRestOption = "rest_option", AuxTreasureRelic = "treasure_relic",
@@ -175,6 +175,15 @@ internal static class Records
         }
         return m.Set(8, schemaVersion);
     }
+
+    /// <summary>
+    /// RunEnd (registry 3.11, spec 5.9): the run's final save, the one the game hands to
+    /// <c>RunHistoryUtilities.CreateRunHistoryEntry</c>, with the result and what that entry takes from outside the save
+    /// (dread streak on v0.115 and later, platform).
+    /// </summary>
+    public static CborValue MakeRunEnd(int result, byte[] saveJson, int schemaVersion, int? dreadStreak, int? platform) =>
+        Start(RunEnd).Set(1, result).Set(3, 0).Set(4, saveJson).Set(8, schemaVersion)
+            .SetIf(9, dreadStreak).SetIf(10, platform);
 
     public static CborValue MakeChoiceReserved(ulong owner, uint choiceId, uint? actionId, uint? resumeActionId) =>
         Start(ChoiceReserved).Set(1, owner).Set(2, choiceId).SetIf(3, actionId).SetIf(4, resumeActionId);

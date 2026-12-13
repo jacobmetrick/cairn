@@ -115,7 +115,23 @@ internal static class RewardSetBegunPatch
 [HarmonyPatch(typeof(RunManager), nameof(RunManager.OnEnded))]
 internal static class RunEndedPatch
 {
-    private static void Postfix(bool isVictory, PostRunProgressUpdateResult __result)
+    // The dread streak the game passes to CreateRunHistoryEntry (v0.115 and later) comes from the progress save before
+    // OnEnded updates it, so it is read here, before the method runs. A second call (HasRunEnded) the game ignores.
+    private static void Prefix(RunManager __instance, out int? __state)
+    {
+        __state = null;
+        try
+        {
+            if (RecordingSession.Current is not { } session || __instance.HasRunEnded) return;
+            __state = session.DreadStreakForHistory();
+        }
+        catch (Exception ex)
+        {
+            ModEntry.LogError($"Run-end dread streak not read (game unaffected): {ex.Message}");
+        }
+    }
+
+    private static void Postfix(bool isVictory, PostRunProgressUpdateResult __result, int? __state)
     {
         var session = RecordingSession.Current;
         if (session == null) return;
@@ -127,7 +143,8 @@ internal static class RunEndedPatch
                 try { score = ScoreUtility.CalculateScore(run, isVictory); }
                 catch { score = 0; }
             }
-            session.End(isVictory, score);
+            // __result.run is the SerializableRun OnEnded made and handed to CreateRunHistoryEntry (spec 5.9).
+            session.End(isVictory, score, __result.run, __state);
         }
         catch (Exception ex)
         {

@@ -113,6 +113,20 @@ internal static class UiCheck
                 await Frames(5);
                 return RunHistoryTapes.Screen != null ? null : "Run History did not open";
             }
+            case "autoslay": // autoslay:SEED: the game's own AutoSlay plays a saved run from the main menu to its end
+            {
+                // A test of Run History's tape-only pages (0.23.0): a run the game keeps (it writes its .run) that the
+                // Recorder records to the end. The game's AutoSlay is compiled into release builds but its command line
+                // is switched off there; it quits the game when the run is over, so this is the script's last action.
+                FocusKeeper.ForceFocus = false;
+                var slayer = new MegaCrit.Sts2.Core.AutoSlay.AutoSlayer();
+                slayer.Start(string.IsNullOrEmpty(arg) ? "CAIRNRH1" : arg, null);
+                await WaitAsync(() => !MegaCrit.Sts2.Core.AutoSlay.AutoSlayer.IsActive, 40 * 60);
+                return MegaCrit.Sts2.Core.AutoSlay.AutoSlayer.IsActive ? "AutoSlay still playing after 40 min" : null;
+            }
+            case "historyvs": // historyvs:TEXT: the tape's own page against the game's .run, field by field (after open)
+                if (RunHistoryTapes.Screen == null) return "open Run History first";
+                return RunHistoryTapes.CompareWithRunFile(arg, Write);
             case "pick":
             {
                 // pick:TEXT: the run whose tape's file name holds TEXT (pick:TEXT@SOURCE: the source part is ignored now).

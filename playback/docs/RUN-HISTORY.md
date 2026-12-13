@@ -5,7 +5,8 @@ installed that screen also shows `.cairn` tapes, drawn exactly as a `.run` is, p
 screen to say "there's a tape for this". A run with both a `.run` and a tape shows once. Each floor glyph of the map
 history, when clicked, offers the seeks the browser offers now (Event / Fight / turn 1…N / End).
 
-Status: built in Playback 0.22.0 (section 7), after the user's answers (section 6).
+Status: built in Playback 0.22.0 (section 7), after the user's answers (section 6); tape-only pages exact in Playback 0.23.0
+with Cairn Recorder 1.12.0 (section 7.1).
 
 ## 1. The game's screen (decompiled v0.114.0 and v0.115.0)
 
@@ -56,16 +57,22 @@ patches.
 
 ## 3. A tape's `RunHistory`, built in memory
 
-From the tape's last room or fight checkpoint save (a `SerializableRun`, decoded as `CheckpointLoad` does) and the
-index's claims: the same field-by-field copy `CreateRunHistoryEntry` makes (players' deck, relics, potions, slots;
-seed, start time, run time, ascension, game mode, custom, acts, modifiers, map point history), `Win` / `WasAbandoned`
-from the index claim (key 1: 0 victory, 1 defeat, 2 abandoned), killed-by from the last map point's room as the game
-does, badges by `ScoreUtility.GetBadges` (none when abandoned), build from the tape's header, platform the local one.
+From the run's final save when the tape has one (0.23.0: the RunEnd record, kind 23, Cairn Recorder 1.12.0, format
+spec 5.9: the very `SerializableRun` the game handed to `CreateRunHistoryEntry`, with the dread streak and platform it
+passed), else from the tape's last room or fight checkpoint save (a `SerializableRun`, decoded as `CheckpointLoad`
+does), and the index's claims: the same field-by-field copy `CreateRunHistoryEntry` makes (players' deck, relics,
+potions, slots; seed, start time, run time, ascension, game mode, custom, acts, modifiers, map point history), `Win` /
+`WasAbandoned` from the index claim (key 1: 0 victory, 1 defeat, 2 abandoned; the RunEnd's key 1 when the close never
+came), killed-by from the last map point's room when the run was not won (a defeat or an abandon, as the game; 0.22.0
+took it for a defeat only), badges by `ScoreUtility.GetBadges` (none when abandoned or in progress), the dread streak
+(v0.115) from the RunEnd, else -1 outside Dread or in a custom run and 0 in Dread (0.22.0 left the field at 0), build
+from the tape's header, platform the RunEnd's, else the save's.
 
-What a checkpoint lacks: the save is taken at a room's entry or a fight's end, not at the run's end, so the last
-floor's deck, relics, HP and gold are as of that save (a card taken after the last fight's rewards is missing). Where a
-`.run` exists that is moot (section 4). The converter's game-free half runs in `tools/Playback.Check` as `history <tape>`
-(section 7), for tests.
+What a checkpoint lacks (a tape in progress, or one from a Recorder before 1.12.0): the save is taken at a room's entry
+or a fight's end, not at the run's end, so the last floor's deck, relics, HP and gold are as of that save (a card taken
+after the last fight's rewards is missing), and floors after it are added from the tape's records. A RunEnd's save is
+used as it is, nothing added. Where a `.run` exists that is moot (section 4). The converter's game-free half runs in
+`tools/Playback.Check` as `history <tape>` (section 7), for tests; it says which save it used.
 
 Cost: a tape's list entry needs its header only (`TapeReader.ReadSummary`, as the browser's rows); the conversion
 decodes one checkpoint and happens when the entry is shown, cached by path and size. The list is built when the screen
@@ -141,10 +148,36 @@ player's icon switches to that seat's tape.
   check), a co-op run with both seats' tapes (no such pair on disk: the route-A co-op re-records each have their own
   start time), a tape in progress.
 
+### 7.1 Exact tape-only pages (Recorder 1.12.0, Playback 0.23.0, 2026-12-13)
+
+- Format: the RunEnd record (kind 23; spec 5.9 says why a record and not a checkpoint point: the final save is no place
+  to load and carry on from, so it stays out of the index and out of older readers' seeks). Recorder: `RunEndedPatch`
+  writes `__result.run` (the `SerializableRun` `OnEnded` handed to `CreateRunHistoryEntry`) after the run-end Boundary,
+  with the dread streak read in its prefix before the game updates the progress save (v0.115). Playback:
+  `TapeHistory.Of` takes the last live RunEnd's save as it is (nothing added), else the last checkpoint as before;
+  `TapeRunHistory` also takes the RunEnd's dread streak and platform, killed-by for an abandoned run as the game does,
+  and the game's RunHistory schema version (the game stamps it as it writes the `.run`).
+- Selftest (T0): a tape with a RunEnd is drawn from it (its save untouched, its end, dread streak -1 and platform), a
+  RunEnd without the close's claims gives its own result, a tape without one keeps the last checkpoint.
+- Headless proof, `--cairn-ui` (two new test actions, `autoslay:SEED` and `historyvs:TEXT`): the game's own AutoSlay
+  (compiled into release builds, its command line switched off) plays a saved run from the main menu to its end, so
+  the game writes its `.run` and the Recorder records the whole run; a second launch opens Run History and draws the
+  run's tape as if it had no `.run`, writes both as the game's JSON (`checks/history-SEED-tape.json`, `-run.json`) and
+  compares them field by field.
+  - v0.115, env `cn-rh-end`, seed CAIRNRH1 (Defect, A1): a 48-floor victory, 2198 records, `Cairn.Tape.Check` clean, the
+    RunEnd #2197. **0 fields differ** from the game's `1797162844.run` (deck, relics, potions, badges, run time, the
+    whole map history, dread streak -1). Drawn from the last checkpoint (#2187) instead, as 0.22.0 did, 3 would: the
+    last floor's HP, max HP and gold (the save after the final boss has that floor's stats still empty). The first try
+    differed only in `schema_version` (0 against 12), now set.
+  - v0.114, env `cn-rh-end114`, seed CAIRNRH2 (The Fool, A1): a 48-floor victory, the RunEnd #1580 (no dread streak on
+    v0.114). **0 fields differ** from the game's `1797163391.run`; from the last checkpoint (#1570) 3 would, as on v0.115.
+
 ## 8. Follow-ups
 
-- **Exact tape-only pages**: a Recorder checkpoint (or record) with the run's final save at game over, so a tape with
-  no `.run` draws exactly what the game would have. A format change (registry, spec, Recorder, Playback).
+- **Exact tape-only pages: done** (2026-12-13, section 7.1): a RunEnd record (kind 23, format spec 5.9, chosen over a
+  checkpoint point there) with the run's final save at game over, so a tape with
+  no `.run` draws exactly what the game would have. Cairn Recorder 1.12.0 writes it, Playback 0.23.0 prefers it. A
+  re-record's RunEnd is the replay's final save, so its `run_time` is still the replay's (the run's time, below).
 - The charm's place and the chooser's look after the user's windowed look.
 - **Seats** (the user, 2026-12-13): once one tape can be watched as another seat ("Choose the seat to watch",
   `docs/FEATURE-PARITY.md`), a player's icon picks that seat on the shown tape, as it picks a seat's tape now. When the

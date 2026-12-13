@@ -143,6 +143,15 @@ the old ones). D206P7HKQDH4 (co-op, Downfall) was re-recorded with the old Playb
 Recorder sees neither of the mod's two `PrismaticConfigMessage`s at the run's start (Recorder 1.6.0 too), and the seat
 replays clean over 33 of the old tape's 35 steps.
 
+### The run's final save (Recorder 1.12.0, 2026-12-13): **slightly worse** for a finished run
+
+A finished run's tape ends in a RunEnd record (kind 23, format spec 5.9): the run's final save, the one the game makes
+its Run History entry from, so Playback draws a tape with no `.run` exactly. It costs one save, which compresses well
+against the run's last checkpoints: on a 48-floor v0.115 AutoSlay victory recorded by 1.12.0 (`tapes\rh-end`, seed
+CAIRNRH1, Defect, no dumps) the record is 128,378 bytes raw and the repacked tape 54,423 bytes, 50,216 without it:
++4,207 bytes (+8.4%). A tape in progress, or one torn down by a save and quit, has none. The route-A table above is
+unchanged until its next re-record (the game makes the final save for an unsaved run too, so a re-record that plays to the run's end gets one; not checked yet).
+
 ### Old tapes over the whole inventory
 
 Over the whole inventory (175 distinct `.spgn` tapes, 619 MB; per tape: the `bytes` and `dumps` columns of the TSV):

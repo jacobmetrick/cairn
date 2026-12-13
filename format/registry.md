@@ -97,6 +97,7 @@ can be a platform account ID, so tools must not print it). Text model IDs are `C
 | 20 | Checkpoint | design 5.2 |
 | 21 | ChoiceReserved | design 5.2 |
 | 22 | RewardSetBegun | design 5.2 |
+| 23 | RunEnd (2026-12-13, Cairn Recorder 1.12.0) | spec 5.9 |
 
 ### 3.1 Action (1)
 
@@ -239,6 +240,20 @@ yet) is left out, and key 6 with them when no player has one.
 A ChoiceReserved records a choice the game reserved and settled by itself (`CardSelectCmd.FromHand` with no more cards
 than must be picked), written at the next record.
 
+### 3.11 RunEnd (23)
+
+The run's final save, the one the game hands to `RunHistoryUtilities.CreateRunHistoryEntry` at the run's end (spec
+5.9: why a record and not a Checkpoint point). Written once, after the run-end Boundary, before the close.
+
+| Key | Type | Content | Cap | Source |
+|---|---|---|---|---|
+| 1 | uint | Result: 0 victory, 1 defeat, 2 abandoned (as index claim 1). | | spec 5.9 |
+| 3 | uint | Save encoding, as Checkpoint key 3: 0 = `SaveManager.ToJson` of `SerializableRun`, UTF-8. | | spec 5.9 |
+| 4 | bytes | The save: `RunManager.OnEnded`'s `ToSave(null)`, after its `UpdatePlayerStatsInMapPointHistory` and the last fight's turns. | | spec 5.9 |
+| 8 | uint | The game's save schema version, as Checkpoint key 8. | | spec 5.9 |
+| 9 | int | *opt* Dread streak, as the game's history entry gets it (`RunHistory.DreadStreak`: -1 when custom or not Dread mode). Absent before v0.115.0, whose history has none. | | spec 5.9 |
+| 10 | uint | *opt* Platform the game passes (`NetService.Platform`, `PlatformType` as numbered by the recording build). | | spec 5.9 |
+
 ## 4. Index keys
 
 1 record count, 2 segments, 3 checkpoints, 4 rooms, 5 SHA-256, 6 repacked, 7 claims (core 4.3), 9 integrity (core 4.4:
@@ -255,7 +270,8 @@ integrity are not used), 132 console summary (E14). Spec section 4 has the layou
 | Header cflags | bit 0 payload Brotli-compressed |
 | Session key 42 | 0 continue, 1 rollback, 2 gap, 3 in place |
 | Checkpoint key 1 | 0 start or resume, 1 map move / room entry, 2 fight end, 3 ancient event end, 4 event fight start |
-| Checkpoint key 3 | 0 game JSON, UTF-8 |
+| Checkpoint key 3, RunEnd key 3 | 0 game JSON, UTF-8 |
+| RunEnd key 1 | 0 victory, 1 defeat, 2 abandoned (as index claim 1) |
 
 ## 6. Capability flags (header key 141)
 
