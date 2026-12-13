@@ -184,6 +184,11 @@ The old world kept a parked backlog (its coordinator's memory and sts2-envs `STA
 on 2026-12-11 which of those the new world still wants. They join the No and Partial rows above as work to cover; none
 is started yet.
 
+Checked again 2026-12-12: this file covers the whole of the old backlog (the `cairn-later-features` memory and
+`STATUS.md` "Parked"). Every item is either below, a row above ("co-op signals" are the emotes and pings of
+"Attention and offers"; ARAM: Mayhem's rune screen is a route-B case in `SCENARIO-INVENTORY.md`), or in "Not carried
+over" at the end. There is no need to consult the old lists again.
+
 | Wanted | Notes |
 |---|---|
 | Playback UI redo and a seek UI | Done in Playback 0.9.0: tape browser, overlay, floor strip. The user's first windowed look (2026-12-12) led to 0.12.0: a loading screen, F2 and a top-bar charm to hide the overlay, seeks to a fight's start or rewards, the strip and speed toggles. The Back test list is `playback/docs/BACK-MANUAL-TESTS.md` |
