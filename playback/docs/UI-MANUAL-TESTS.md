@@ -89,7 +89,9 @@ the divergence line.
 | E6 | From E5, Step into the fight, then Back twice | Back over the fight's first card, then into the event's option, each looking as when you got there forward |
 | E7 | From E3, Play at speed 1 to the fight's end | The fight plays out, then the event goes on as recorded |
 | E8 | The same on 9LJM56441HVB floor 45 | As E3 to E6 |
-| E9 | ER0ZY92QYFGU floor 39's start, then Back | Into floor 38's last decision in a few seconds, no divergence (0.18.7: a load of the event fight's end, 30 s, then a divergence) |
+| E9 | ER0ZY92QYFGU floor 39's start, then Back | Into floor 38's last decision (the map vote after the event) in about a second, no divergence (0.20.0: a load of the event fight's end; 0.19.x loaded the fight's start and replayed the fight, about 7 s) |
+| E10 | Event with a fight (Battleworn Dummy) → Rewards | The event going on after the fight, at its next decision (here the map, open), in about a second, with no fight replayed; Play goes on through the event's exit clean |
+| E11 | From E10, Back | Into the fight's last card (a load of the fight's start and the fight replayed) |
 
 ## F. Input guard
 

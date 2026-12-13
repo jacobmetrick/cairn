@@ -40,7 +40,7 @@ screen's reels at random angles, a Back's reel bigger and in the middle; the gam
 (`Ui/SoundOff`); Stop in the pause menu in place of Give Up and Save and Quit while the replay holds the run
 (`Ui/PauseMenuStop`); a seek to a fight room lifts its loading screen as the fight is set up, so its opening effects are
 seen; a Back never loads the end of a fight inside an event (its save lands on a reward screen the event never shows:
-ER0ZY92QYFGU floor 38, from floor 39, diverged after 30 s). 0.18.10: a copy on a rewards screen is written back only on
+ER0ZY92QYFGU floor 38, from floor 39, diverged after 30 s; a wrong reading, undone in 0.20.0). 0.18.10: a copy on a rewards screen is written back only on
 that screen ("Back" below). 0.18.11: the panel lives in the game's tree under its tooltips
 (its own layer only under a cover), more room inside its right and bottom border, the sound effects held silent each
 frame under a cover (a run's load set them back), a Back's load shows the tape with its two reels, and the overlay's
@@ -52,7 +52,8 @@ the overlay's previous-turn and next-turn buttons and a fight floor's chooser of
 `Core/FightTurns`: a turn is a TurnStart Boundary with a decision before the next), each a write-back of the turn's
 fight copy, a fast-forward in the room, or a load and the replay to it (`StepBack.TurnAsync`, case `overlay-turn`); fight
 copies are kept for every decision of the fight inside a 256 MB budget, turn starts kept longest (`FightCopies.Trim`;
-the cap was 80, measured with `--cairn-measure-copies`). Next: the mod build check, take over.
+the cap was 80, measured with `--cairn-measure-copies`). 0.20.0: an event fight's end (point 2) is loaded inside the
+event for a Rewards seek and a Back near the fight's end ("Event fight ends" below). Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -223,13 +224,28 @@ enters such a room alone (it rebuilds the event under a fight only when the figh
 (a prefix on `RunManager.EnterRoom`, armed by `CheckpointLoad` for point 4 only) enters the event again as the room
 stack's base (`isRestoringRoomStackBase`: no screen, no room hooks; the `RoomEntered` it raises is not compared,
 `ReplayController.OnRoomEntered`) and then the fight on top of it with its hooks, as the recording did; the fight's end
-then goes on into the event. `StepBack.CheckpointFor` takes point 4, so a Back into that fight or from its end and the
-overlay's seek to its Fight or Rewards (`StepBack.GoTo`, now with the records, so an event fight's end, point 2, is
-passed over there as for a Back) load it. Tapes without point 4 go on as before (the event's room entry). The combat
-leftovers go back after the load only for a finished fight (a fight-end save), not for a fight under way.
+then goes on into the event. `StepBack.CheckpointFor` takes point 4, so a Back into that fight and the overlay's seek
+to its Fight load it. Tapes without point 4 go on as before (the event's room entry). The combat leftovers go back
+after the load only for a finished fight (a fight-end save), not for a fight under way.
+
+**Event fight ends (0.20.0, no format change).** An event fight's end already had its checkpoint (point 2, the fight
+pre-finished with the event as `parent_event_id`), and the game's own load rebuilds the event under it
+(`RunManager.EnterMapPointInternal`: the event entered as the room stack's base, then the finished fight). 0.18.9 to
+0.19.2 never loaded it, taking ER0ZY92QYFGU floor 38's divergence for "a reward screen the event never shows"; the real
+cause was that a fight with no rewards (Battleworn Dummy: `ShouldGiveRewards` false) goes back into the event inside the
+load (`StartPreFinishedCombat`, `ProceedWithoutRewards`, the event's `Resume`), so the combat room's exit into the event
+(a RoomExit whose key 7 is `EventRoom`) happened before the replay started, which then waited 20 s for it.
+`ReplayScript.StartingAfter` now leaves that exit out after a fight-end checkpoint (before the first decision), and the
+event's `RoomEntered` the load raises is not compared (`EventFightLoad.LoadingFightEnd`, `EnteringBase`). A fight with
+rewards (Punch Off) lands on its reward screen with the event under it, and proceeding resumes the event as the game's
+continue does. So `CheckpointFor` takes every point 2 again: a Back from the next floor or from the event's last decisions
+loads the fight's end instead of point 4 and the whole fight, on old tapes too (every Recorder writes point 2). The
+floor strip offers an event fight's Rewards always (`RoomGlyph.RewardsDecided`): the event going on from the fight's
+end, its page after the fight or its reward screen; the target is the first decision after the fight (on these
+Battleworn Dummy floors the map vote, so the seek lands with the map open).
 
 Not handled yet, each refused or noted rather than guessed: the mod build check (`ModBuildCheck`), in-progress tails (replayed to their last record), key 7 (mod state per checkpoint: a seek loads the save, which holds it), fight-end checkpoints as seek targets (a seek lands on room entries, point 1, or a recording
-start or resume, point 0; only Back loads a fight end, point 2), ancient event ends (point 3) as a Back's load.
+start or resume, point 0; a fight end, point 2, is loaded only by Back and the overlay's Rewards seek), ancient event ends (point 3) as a Back's load.
 
 ## Build
 
