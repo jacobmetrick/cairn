@@ -217,7 +217,7 @@ Checks and fixes found while building, kept here so they aren't lost (2026-12-12
 | Measurements that need a window | Drawing off under the Back cover (`REPLAY-SPEED.md` 7.3), the replay-speed gains, Alt-F4 and the close button with the Recorder's quit wait, floor-strip clicks. Need the user at the machine |
 | Back times on a quiet machine | Re-measure Back after the card-pick, copy-budget and event-fight changes; deferred until the machine is quiet |
 | Back from a fight's second decision to its first | Loaded a checkpoint instead of using a fight copy; keeping a copy of every decision (Playback 0.19.2) may have fixed it, unverified |
-| A stall on `9LJM56441HVB` under load | Playback 0.20.0: 28 s after a seek, then a hang on Back, once in three runs on a busy machine. Being investigated (2026-12-12) |
+| A stall on `9LJM56441HVB` under load | Playback 0.20.0: 28 s after a seek, then a hang on Back, once in three runs on a busy machine. Not reproduced in 51 seek and Back cycles under heavier load (2026-12-12). Playback 0.21.1 logs slow and timed-out waits and a "Stall watch" line, and gives up a Back or seek target the replay passed (one possible cause); if it recurs, read those lines |
 | Fight start in events with monsters on screen | Done in Recorder 1.11.0 and Playback 0.21.0 (Punch Off, The Lantern Key; The Architect has no fight). Left: a windowed look at seeking to Punch Off's fight, and a Lantern Key fight on a tape (none in route A) |
 | Reference tapes | `new-replay.tsv` and solomon CI still use `tapes\rra17`; moving them to the event-fight re-records is being worked (2026-12-12) |
 | Godot binding crash | The GC finalizing temporaries the engine still uses (Playback 0.19.1 works around it); consider reporting it to Mega Crit |
