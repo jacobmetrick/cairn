@@ -64,7 +64,9 @@ blank white card) is taken off when a fast-forward ends (`Replay/LeftoverCardVfx
 goes past the fight (its rewards, or the event going on), previous turn from there back to the last turn. 0.20.4: the
 choosers' Rewards is called End (the fight's end: its rewards, or the event going on), and the top bar's charm has a
 dark outline and an outlined shadow down and to the right, as the game's top-bar icons (a `CanvasGroup` blends the
-shadow as one picture). Next: the mod build check, take over.
+shadow as one picture). 0.20.5: the charm has no shadow (the game's icons have
+none, only the outline) and a bluish-black body inside its white tape, and the reels on the charm and the loading
+screens are a cassette's hub, a ring with six teeth pointing in. Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

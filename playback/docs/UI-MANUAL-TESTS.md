@@ -54,7 +54,7 @@ or **fail** (what you saw; a screenshot helps).
 
 | # | Do | Expect |
 |---|---|---|
-| D1 | Look at the top bar | A white tape charm left of the map button, in the style of the gear, deck and map, with a dark outline and a shadow down and to the right as theirs; on hover it grows and tilts as they do |
+| D1 | Look at the top bar | A white tape charm left of the map button, in the style of the gear, deck and map, with a dark outline as theirs and a bluish-black body inside the white tape; its reels are a cassette's hubs (a ring with six teeth); on hover it grows and tilts as they do |
 | D2 | Click the charm, and hold it | As the map and gear do: while held it turns a little further and darkens, its reels turn once; let go, it comes back; the panel hides on the press; again, it shows; no highlight stays on it |
 | D3 | Press F8 (`overlay_key` in Playback's `config.json`) | With the mouse as input: the panel hides and shows. With keys or a pad: the first F8 focuses the panel (gold frame on Play), the second hides it |
 | D4 | Press W, then the map key, with the panel shown | The game's potion bar and map take the keys; the panel doesn't take the focus back |

@@ -12,8 +12,9 @@ internal static class TapeArt
     /// <summary>Width to height of the tape.</summary>
     public const float Aspect = 1.6f;
 
-    /// <summary>A tape <paramref name="width"/> wide in <paramref name="color"/>; its two reels, left and right.</summary>
-    public static (Control Root, Control[] Reels) Build(float width, Color color)
+    /// <summary>A tape <paramref name="width"/> wide in <paramref name="color"/>, its body filled with <paramref name="fill"/> when
+    /// one is given; its two reels, left and right.</summary>
+    public static (Control Root, Control[] Reels) Build(float width, Color color, Color? fill = null)
     {
         float height = width / Aspect;
         var root = new Control
@@ -21,6 +22,8 @@ internal static class TapeArt
             CustomMinimumSize = new Vector2(width, height), Size = new Vector2(width, height),
             MouseFilter = Control.MouseFilterEnum.Ignore, PivotOffset = new Vector2(width / 2, height / 2),
         };
+        if (fill is { } body)
+            root.AddChild(new ColorRect { Color = body, Size = new Vector2(width, height), MouseFilter = Control.MouseFilterEnum.Ignore });
         root.AddChild(new TextureRect
         {
             Texture = UiKit.Texture(Glyph.TapeFrame), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
@@ -59,7 +62,7 @@ internal static class TapeArt
 
 /// <summary>
 /// The tape charm in the game's top bar, left of the map (0.13.4), drawn and moving as the game's own top-bar buttons
-/// (<c>NTopBarButton</c>): a white icon with a soft shadow, growing and tilting on hover or focus and settling back after,
+/// (<c>NTopBarButton</c>): a white tape with a dark body and outline (0.20.5), growing and tilting on hover or focus and settling back after,
 /// with no lasting highlight. Pressed (0.13.5), it does what the game's buttons do while held: turns a further 24° and
 /// darkens to 40% over a quarter second (<c>AnimPressDown</c>), its reels turning once, and comes back as it is let go.
 /// A plain control that takes the mouse press itself (<c>gui_input</c>), and the game's confirm or <c>ui_accept</c> when
@@ -74,13 +77,13 @@ internal static class TapeCharm
     private const float PressTurn = Mathf.Tau / 15, PressDark = 0.4f;
     private const double PressSeconds = 0.25;
 
-    /// <summary>The outline and the shadow, as the game's top-bar icons draw theirs.</summary>
-    private static readonly Color OutlineColor = new(0.05f, 0.05f, 0.08f, 1f);
-    private const float OutlineWidth = 2.5f, ShadowAlpha = 0.5f;
+    /// <summary>The outline, as the game's top-bar icons draw theirs (no shadow: theirs have none, 0.20.5), and the tape's
+    /// body, bluish black, so the charm reads as one object rather than an outline (0.20.5, the user's look).</summary>
+    private static readonly Color OutlineColor = new(0.05f, 0.05f, 0.08f, 1f), BodyColor = new(0.07f, 0.09f, 0.15f, 1f);
+    private const float OutlineWidth = 2.5f;
 
     /// <summary>The <paramref name="i"/>th of eight offsets an outline's width away, round the tape.</summary>
     private static Vector2 Around(int i) => new Vector2(Mathf.Cos(i * Mathf.Tau / 8), Mathf.Sin(i * Mathf.Tau / 8)) * OutlineWidth;
-    private static readonly Vector2 ShadowOffset = new(4, 4);
 
     public static Control Create(float size, string tooltip, Action onClick)
     {
@@ -93,8 +96,8 @@ internal static class TapeCharm
         charm.AccessibilityName = "Replay";
         float w = size * 0.8f, h = w / TapeArt.Aspect;
         var at = new Vector2((size - w) / 2, (size - h) / 2);
-        // Drawn as the game's top-bar icons are (0.20.4, the user's look): a dark shadow down and to the right, a dark
-        // outline about as thick as the tape's strokes (copies shifted a little every way), and the white tape on top.
+        // Drawn as the game's top-bar icons are (0.20.4, the user's look): a dark outline about as thick as the tape's strokes
+        // (copies shifted a little every way), and the white tape on top with its body filled (0.20.5).
         // Every layer tilts and grows with the hover, and every layer's reels turn with a click, so the outline follows.
         var layers = new List<Control>();
         var allReels = new List<Control>();
@@ -106,16 +109,9 @@ internal static class TapeCharm
             layers.Add(layer);
             allReels.AddRange(layerReels);
         }
-        // The shadow is the outlined shape, drawn opaque inside a group that is blended as one picture at the shadow's
-        // alpha (overlapping copies would otherwise darken where they cross).
-        var shadowGroup = new CanvasGroup { SelfModulate = new Color(1, 1, 1, ShadowAlpha) };
-        charm.AddChild(shadowGroup);
-        Layer(shadowGroup, Colors.Black, ShadowOffset);
-        for (int i = 0; i < 8; i++)
-            Layer(shadowGroup, Colors.Black, ShadowOffset + Around(i));
         for (int i = 0; i < 8; i++)
             Layer(charm, OutlineColor, Around(i));
-        var (art, artReels) = TapeArt.Build(w, Colors.White);
+        var (art, artReels) = TapeArt.Build(w, Colors.White, BodyColor);
         art.Position = at;
         charm.AddChild(art);
         layers.Add(art);

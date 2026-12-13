@@ -244,6 +244,20 @@ internal static class UiKit
         return d >= r0 && d <= r1;
     };
 
+    /// <summary>Six teeth round (<paramref name="cx"/>, <paramref name="cy"/>), every 60°, each from radius
+    /// <paramref name="r0"/> out to <paramref name="r1"/>, <paramref name="halfWidth"/> either side of its line.</summary>
+    private static Shape HubTeeth(float cx, float cy, float r0, float r1, float halfWidth) => (x, y) =>
+    {
+        float dx = x - cx, dy = y - cy;
+        for (int k = 0; k < 6; k++)
+        {
+            float a = k * MathF.PI / 3, c = MathF.Cos(a), s = MathF.Sin(a);
+            float along = dx * c + dy * s, across = -dx * s + dy * c;
+            if (along >= r0 && along <= r1 && MathF.Abs(across) <= halfWidth) return true;
+        }
+        return false;
+    };
+
     private static Shape[] Shapes(Glyph glyph) => glyph switch
     {
         // |◀  previous decision
@@ -286,9 +300,9 @@ internal static class UiKit
             Rect(0.34f, 0.585f, 0.66f, 0.6f), Rect(0.3f, 0.7f, 0.7f, 0.715f) },
         // the tape's outline alone, drawn square and stretched to TapeArt.Aspect (1.6), so its sides are thinner here
         Glyph.TapeFrame => new[] { Rect(0f, 0f, 1f, 0.1f), Rect(0f, 0.9f, 1f, 1f), Rect(0f, 0f, 0.0625f, 1f), Rect(0.9375f, 0f, 1f, 1f) },
-        // a reel with a gap, turned while loading
-        Glyph.Reel => new[] { (Shape)((x, y) => Ring(0.5f, 0.5f, 0.36f, 0.46f)(x, y) && !(x > 0.5f && y < 0.5f)), Ring(0.5f, 0.5f, 0.07f, 0.13f),
-            Ring(0.3f, 0.5f, 0.05f, 0.1f), Ring(0.6f, 0.33f, 0.05f, 0.1f), Ring(0.6f, 0.67f, 0.05f, 0.1f) },
+        // a cassette's hub, turned while loading: a ring with six teeth pointing in (0.20.5, the user's look: a cassette
+        // tape's "negative six-pointed star"; a three-spoked wheel before)
+        Glyph.Reel => new[] { Ring(0.5f, 0.5f, 0.3f, 0.46f), HubTeeth(0.5f, 0.5f, 0.16f, 0.31f, 0.055f) },
         _ => Array.Empty<Shape>(),
     };
 }
