@@ -48,7 +48,7 @@ env `cn-mbc-115` (v0.115) has 9G3VEMF03ZAB's v0.114 tape and 188's v0.115 tape i
 | A26 | The arrows to 188's page | The charm bright again, the status line cleared; a click replays as in A5 |
 | A27 | VW1V's page (cn-mbc-114) | As A23, the reason naming HextechRunes 0.10.3 and HextechRunesSponsorPack 0.10.3 as not loaded |
 
-A23–A27's text and the refusal are checked headless (`RUN-HISTORY.md` section 8). A23–A26 passed in a window on 2026-12-13 (the user, `cn-mbc-115`, Playback 0.25.0); A27 not looked at in a window yet.
+A23–A27's text and the refusal are checked headless (`RUN-HISTORY.md` section 8). A23–A27 passed in a window on 2026-12-13 (the user, Playback 0.25.0: A23–A26 in `cn-mbc-115`, A27 in `cn-mbc-114`).
 
 **A content mod uninstalled after its run (0.24.0, Cairn Recorder 1.13.0).** Does a run that used a mod's content
 still draw once the mod is gone, the game's `.run` and the tape-only page alike? The tape-only page is the game's own
