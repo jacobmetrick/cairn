@@ -146,3 +146,14 @@ player's icon switches to that seat's tape.
 - **Exact tape-only pages**: a Recorder checkpoint (or record) with the run's final save at game over, so a tape with
   no `.run` draws exactly what the game would have. A format change (registry, spec, Recorder, Playback).
 - The charm's place and the chooser's look after the user's windowed look.
+- **Seats** (the user, 2026-12-13): once one tape can be watched as another seat ("Choose the seat to watch",
+  `docs/FEATURE-PARITY.md`), a player's icon picks that seat on the shown tape, as it picks a seat's tape now. When the
+  run has several tapes, one per seat, the icon still loads that seat's own tape, not the shown tape as another seat.
+- **A tape from a differently modded game** (the user, 2026-12-13): it should not start. Today only a tape that keeps
+  state of a mod this game has not loaded is refused, as the replay begins (`playback/CLAUDE.md` "Mods"). The mod
+  build check (`ModBuildCheck`, Playback's next step) is to compare the whole mod list; Run History should then say so
+  on the page (the charm and the chooser disabled, with the reason) rather than fail at the load. The fail-safe
+  patches of section 2 are another thing: they keep Run History the game's own on a game build they don't fit.
+- **The run's time** (the user, 2026-12-13): a tape-only page shows the save's `run_time`, which for a re-record is the
+  re-recording replay's time, not the original player's. Record both the original time and the replayed time; best
+  done in the decision timing pass (`docs/FEATURE-PARITY.md` "Decision timing").
