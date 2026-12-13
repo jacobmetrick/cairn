@@ -1,0 +1,81 @@
+# Replay mods to download and test against Cairn (2026-12-13)
+
+A shopping list for the user, from [`REPLAY-MODS-SURVEY.md`](REPLAY-MODS-SURVEY.md): which mods to get, where, which
+game build each wants, whether its source is public (read that instead of decompiling), and what to measure. Nothing
+here has been downloaded yet.
+
+## Ground rules
+
+- **Not into the real game.** Workshop subscriptions load into the real game on every launch. Either subscribe, copy
+  the item's folder out of `steamapps\workshop\content\2868840\<id>\` into a test env's `mods` folder and unsubscribe,
+  or fetch it with SteamCMD (`workshop_download_item 2868840 <id>`, signed in with an account that owns the game).
+  Test in sts2-envs envs (`sts2env.ps1 new …`) on the builds in `sts2-envs\builds` (v0.111.0, v0.113.1, v0.114.0,
+  v0.115.0); several mods target older builds, so the column "Game" says which env each needs.
+- **One mod per env**, plus its dependency (BaseLib from the env template). Many of these patch the same screens (Run
+  History, the pause menu) and would collide.
+- **Source over decompiling.** Where a repository exists, read it (the licence is noted). For the rest, ILSpy on the
+  mod's DLL is for learning how it works only: nothing decompiled goes into Cairn's code, and none of it is committed
+  (keep it in a git-ignored folder, like `tapes/`).
+- Their recordings are the user's data like tapes: keep them in the git-ignored `tapes/` area, never commit them.
+
+## Tier 1: record and watch (the direct comparison)
+
+| # | Mod | Get it | Game | Needs | Source | Why |
+|---|---|---|---|---|---|---|
+| 1 | **RunReplays** (boardengineer) | [Workshop 3759973128](https://steamcommunity.com/sharedfiles/filedetails/?id=3759973128) or a [GitHub release](https://github.com/boardengineer/RunReplays/releases) (v0.3.1-beta, beta branch; v0.1.0 for public builds) | Beta (v0.113 or later); test on v0.114 and v0.115 | BaseLib | [GitHub](https://github.com/boardengineer/RunReplays), MIT | Full-run log plus a save per floor; take over ("play the rest of the run"). The one our parked import names |
+| 2 | **尖塔replay / Spire Replay** (樱井咲夜) | [Workshop 3828873686](https://steamcommunity.com/sharedfiles/filedetails/?id=3828873686) | v0.107.1, v0.111.0, beta v0.113.0 (off on other builds): v0.111.0 or v0.113.1 env | none | Not found: decompile | The most complete rival: drag-to-seek, back one action, co-op with a teammate view, save-load attempts and undo replayed |
+| 3 | **Spire Replay 战斗回放** (Twilight Sparkle) | [Workshop 3810215562](https://steamcommunity.com/sharedfiles/filedetails/?id=3810215562) | Not stated (2026-09-29): try v0.113.1, then v0.111.0 | none stated | Not found: decompile | Best viewer UX; `.srr` export and import; jump to turn or floor at full speed |
+| 4 | **塔2回放 Replay2** (AnyMoonS) | [Workshop 3846125849](https://steamcommunity.com/sharedfiles/filedetails/?id=3846125849) | Not stated (2026-11-28): try v0.115.0 | none stated | Not found: decompile | JSON format, timeline seek, starts recording from an existing save, share links |
+| 5 | **SpireReplay** (neon2nd) | [Workshop 3808292019](https://steamcommunity.com/sharedfiles/filedetails/?id=3808292019) | Tested on public-beta: v0.113.1 or later | all players the same version | [GitHub](https://github.com/Shallowlanding/SpireReplay) | Host-driven co-op fight replay; stops on a state mismatch |
+| 6 | **STS2PGN** (PreCog) | [Workshop 3790144369](https://steamcommunity.com/sharedfiles/filedetails/?id=3790144369) | Not stated (2026-11-20) | none stated | [GitHub](https://github.com/AlphaSpire2/sts2pgn), MIT | Our old SPGN idea from someone else: `step` and `handoff` modes, flushed per record |
+| 7 | **Spire Rewind** (Ckoala) | [Workshop 3836024192](https://steamcommunity.com/sharedfiles/filedetails/?id=3836024192) | Tested only on v0.107.1; may load on newer: try v0.111.0 | none stated | [GitHub](https://github.com/PingChunChung/spire-rewind), MIT | Checkpoint per game save, offline HTML export, the game's own `.mcr` combat replays |
+
+## Tier 2: what the streamers use (resume from a floor)
+
+| # | Mod | Get it | Game | Needs | Source | Why |
+|---|---|---|---|---|---|---|
+| 8 | **Run Resumer** (vmService), JapaneseExport's | [Workshop 3842331292](https://steamcommunity.com/sharedfiles/filedetails/?id=3842331292) | Current (2026-12-10): v0.115.0 | not stated | Not found: decompile | `.zip` export and drag-to-import; claims small files; the newest of the family |
+| 9 | **RunItBack (v0.111 fix)**, OnePunMan_'s | [Workshop 3809827454](https://steamcommunity.com/sharedfiles/filedetails/?id=3809827454) | v0.111: v0.111.0 env (try v0.115 too) | BaseLib 3.4.1+ | Derived from Hindsight (Apache 2.0); this upload's source not found | Snapshot after each room, resume from Run History |
+| 10 | **Hindsight Run Resumer** (lordlandmaster), NaveGreed's | [Nexus 925](https://www.nexusmods.com/slaythespire2/mods/925) | Updated 2026-08-19: v0.111.0, try newer | BaseLib | [GitHub](https://github.com/Landmaster/Hindsight) | The original of the family |
+| 11 | **Retry** (sts2mods1) with **Run Table** | [Nexus 992](https://www.nexusmods.com/slaythespire2/mods/992), [Nexus 995](https://www.nexusmods.com/slaythespire2/mods/995) | Updated 2026-05-23: old; try v0.111.0 | not stated | GitHub (the page links it; a fork is [retry-the-spire](https://github.com/666666lyc/retry-the-spire)) | Rebuilds a floor from Run History alone, even for runs before install; co-op maps |
+| 12 | **Run History Plus** (vmService), OnePunMan_'s | [Workshop 3843926787](https://steamcommunity.com/sharedfiles/filedetails/?id=3843926787) | Current: v0.115.0 | not stated | Not found | Not a replay mod: for our "search and filter past runs" idea, and to check it lists Cairn's tapes alongside without clashing |
+
+RunItBack's original upload ([3771829763](https://steamcommunity.com/sharedfiles/filedetails/?id=3771829763)) is beta
+v0.109 only: skip it.
+
+## Tier 3: rewind and undo (for Back and undo in a live run)
+
+| # | Mod | Get it | Game | Source | Why |
+|---|---|---|---|---|---|
+| 13 | **Rewind / 皮皮倒带** (PiPiFanDev) | [Nexus 211](https://www.nexusmods.com/slaythespire2/mods/211) (v0.10.3) or [Workshop 3747557762](https://steamcommunity.com/sharedfiles/filedetails/?id=3747557762) | Current (2026-11-18) | Not found: decompile | Turn rewind through the game's combat replay at 25x; room checkpoints; Fair Mode. Compare its turn-rewind time with our Back |
+| 14 | **Undo And Restart** (yuudong123) | [Workshop 3747517414](https://steamcommunity.com/sharedfiles/filedetails/?id=3747517414) | Beta and public (2026-12-12) | [GitHub](https://github.com/yuudong123/Sts2UndoAndRestart) | Undo/redo per action; also what #2 replays |
+| 15 | **UnDoFloor** (SEISHIROU9) | [Workshop 3806367581](https://steamcommunity.com/sharedfiles/filedetails/?id=3806367581) | Current (2026-12-03) | Not found | Two restore points per floor, abandoned timelines kept |
+| 16 | **QuickLink** (PiPiFanDev) | [Workshop 3747557834](https://steamcommunity.com/sharedfiles/filedetails/?id=3747557834) | Current | Not found | Co-op rollback with auto-rejoin (needs two clients) |
+
+Optional, skim the source only (no need to run): UndoAndRedo ([Nexus 16](https://www.nexusmods.com/slaythespire2/mods/16),
+[GitHub](https://github.com/luojiesi/SLS2Mods)) for a full combat snapshot per action, and Seedline
+([GitHub](https://github.com/asHOH/seedline)) for how it makes RNG stable across a run.
+
+## What to measure
+
+Use the same machine as [`MIGRATION-MEASURES.md`](../MIGRATION-MEASURES.md), so Cairn's own numbers (60 KB per
+48-floor tape, 0.9 s median seek, Back times) sit in the same table. One row per mod:
+
+| Measure | How |
+|---|---|
+| Features | A checklist per mod: watch, step, speed, seek to a floor, seek inside a fight, back one step, take over, co-op, seat choice, export/import, survives a crash mid-run, refuses another game or mod build. Fill in by trying each |
+| Saved size | Folder size of its data after a full run, and after a 10-floor run; files per run; growth per floor. Note whether it keeps every run or caps them (Hindsight 2, SpireReplay 10) |
+| Time to a floor | From the replay list, stopwatch to "floor 30 is on screen and playable", cold (game just started) and warm (already in a replay). Three tries, median, like our seek table |
+| Step back | Time from "back" to the previous decision or turn on screen, where the mod has it |
+| Accuracy | Does the replay land on the recorded HP, gold, deck and relics at floor 30 and at the end? Note any drift (Retry admits RNG drift) |
+| Fault | Kill the game mid-run (Task Manager) and see what the recording keeps |
+
+**The same run for every mod.** The fairest test plays one run several times. Two ways:
+
+1. Play one short run (Act 1, about 17 floors) by hand with each recorder. Simple, but each run differs.
+2. Let Cairn Playback drive a reference tape (`tapes\rra20`) while one of these mods records. Same run every time.
+   Caveat: Cairn's replay is an unsaved run and never writes the run save, so mods that record at each game save
+   (RunReplays, Hindsight, RunItBack, Run Resumer, Spire Rewind) may record nothing. Try it on #2–#4 first; fall back to
+   1 for the rest.
+
+Results could go in `docs/research/REPLAY-MODS-MEASURES.md`; the raw numbers in `docs/measures/` as a new TSV.
