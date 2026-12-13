@@ -152,7 +152,10 @@ player's icon switches to that seat's tape.
 - **A tape from a differently modded game** (the user, 2026-12-13): it should not start. Today only a tape that keeps
   state of a mod this game has not loaded is refused, as the replay begins (`playback/CLAUDE.md` "Mods"). The mod
   build check (`ModBuildCheck`, Playback's next step) is to compare the whole mod list; Run History should then say so
-  on the page (the charm and the chooser disabled, with the reason) rather than fail at the load. The fail-safe
+  on the page (the charm and the chooser disabled, with the reason) rather than fail at the load. The same goes for a
+  tape recorded on another game version (header key 2): it should be refused too, and today nothing checks it.
+  Note that Playback reads tapes from before v0.114 now (a treasure pick's round, `playback/CLAUDE.md` "Back"), so
+  the check takes those out of play unless they are re-recorded. The fail-safe
   patches of section 2 are another thing: they keep Run History the game's own on a game build they don't fit.
 - **The run's time** (the user, 2026-12-13): a tape-only page shows the save's `run_time`, which for a re-record is the
   re-recording replay's time, not the original player's. Record both the original time and the replayed time; best
