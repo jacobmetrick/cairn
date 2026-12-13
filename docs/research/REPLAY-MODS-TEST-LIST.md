@@ -18,6 +18,34 @@ here has been downloaded yet.
   (keep it in a git-ignored folder, like `tapes/`).
 - Their recordings are the user's data like tapes: keep them in the git-ignored `tapes/` area, never commit them.
 
+## Downloaded (2026-12-13)
+
+The 14 Workshop items were fetched with SteamCMD (signed in as the user; anonymous is refused for this game) into
+`C:\steamcmd\steamapps\workshop\content\2868840\<id>\`, outside the game. The Nexus and GitHub items are not fetched.
+Versions and builds from each mod's own manifest:
+
+| Workshop ID | Mod | Manifest `id` | Version | `min_game_version` | Depends on | Size |
+|---|---|---|---|---|---|---:|
+| 3759973128 | RunReplays | RunReplays | v0.3.1 | 0.111.0 | BaseLib | 2,520 KB |
+| 3828873686 | 尖塔replay | **SpireReplay** | 1.5.0 | 0.0.0 | — | 1,457 KB |
+| 3810215562 | Spire Replay 战斗回放 | **SpireReplay** | 0.9.1 | 0.111.0 | — | 397 KB |
+| 3846125849 | Replay2 | Replay2 | 0.1.2 | 0.111.1 | — | 181 KB |
+| 3808292019 | SpireReplay (neon2nd) | **SpireReplay** | v0.12.4 | 0.113.0 | — | 1,991 KB |
+| 3790144369 | STS2PGN | STS2_PGN | 0.21.5 | — | — | 550 KB |
+| 3836024192 | Spire Rewind | SpireRewind | 0.1.0 | 0.107.1 | — | 281 KB |
+| 3842331292 | Run Resumer | RunResumer | 1.2.1 | v0.113.1 | — (ships Google.Protobuf) | 740 KB |
+| 3809827454 | RunItBack (v0.111 fix) | RunItBack | v1.1.0 | 0.111.0 | BaseLib | 104 KB |
+| 3843926787 | Run History Plus | RunHistoryPlus | 1.3.1 | — | — | 205 KB |
+| 3747557762 | Rewind 皮皮倒带 | Rewind | 0.26.21 | — | — | 881 KB |
+| 3747517414 | Undo And Restart | UndoAndRestart | 0.115.0.3 | 0.111.0 | — | 587 KB |
+| 3806367581 | UnDoFloor | StS2-UnDoFloor | 0.4.0 | 0.114.0 | — | 96 KB |
+| 3747557834 | QuickLink | QuickLink | 0.10.2 | — | — | 753 KB |
+
+**Three different mods share the manifest id `SpireReplay`** (and the DLL name `SpireReplay.dll`): 尖塔replay, Spire
+Replay 战斗回放 and neon2nd's SpireReplay. The game keys mods (and their `mod_data` storage) by that id, so each must
+be tested in its own env, and their recordings may land in the same storage folder name. The Workshop Rewind is
+0.26.21, much newer than Nexus's 0.10.3.
+
 ## Tier 1: record and watch (the direct comparison)
 
 | # | Mod | Get it | Game | Needs | Source | Why |
