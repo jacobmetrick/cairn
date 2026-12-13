@@ -125,7 +125,9 @@ if (-not $SkipRecord) {
     foreach ($g in $groups) { $wsOf[$g.Name] = (@($g.Group[0].workshop | Where-Object { $_ }) -join ';') }
     # A tape's name is its seed, character, mode and start time in seconds, so two envs that start the same seed in the
     # same second (9LJM56441HVB's victory and defeat tapes in rra18) record two tapes of one name, and the second copy
-    # took the first's place. Such a name gets the old tape's sha256 prefix, in the folder and in the map.
+    # took the first's place. Such a name gets the old tape's sha256 prefix (4 hex digits), in the folder and in the map,
+    # the name cut to 55 characters so Playback's copy tapes/NAME.cairn.tail fits the game's 72 (an 8-digit prefix on
+    # 9LJM56441HVB's defeat tape in rra19 made Playback refuse it).
     $used = @{}
     foreach ($k in $keep) { $used[($k -split "`t")[3]] = $true }
     $final = foreach ($r in $allRows) {
@@ -135,7 +137,8 @@ if (-not $SkipRecord) {
             $dest = if ($f[4] -eq '1') { $Out } else { Join-Path $Out 'extra' }
             $name = $src.BaseName
             if ($used.ContainsKey($name)) {
-                $name = "$name-$($f[0].Substring(0, [Math]::Min(8, $f[0].Length)))"
+                $sfx = "-$($f[0].Substring(0, [Math]::Min(4, $f[0].Length)))"
+                $name = $name.Substring(0, [Math]::Min($name.Length, 55 - $sfx.Length)) + $sfx
                 Write-Host "two re-records named $($src.BaseName): the one of $($f[1]) is $name"
             }
             $used[$name] = $true

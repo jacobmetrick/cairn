@@ -51,7 +51,8 @@ command when a replay is not clean.
 `new-replay.tsv` also has a `divergence` column (the first divergence from the start, or of the first seek not clean),
 and when `-NewTapes` holds a `rerecord-map.tsv` the parser maps each `.cairn` by it instead of by seed (several
 route-A tapes share a seed). `-KeepGoing` regenerates the tables even when a replay is not clean (the command still
-exits 1). With the map's `workshop` column, the tapes of each Workshop mod set replay in an env of their own
+exits 1). `-NoSeek` replays each tape from its start only (no `from_` columns; how the reference set for sts2-envs'
+`solomon-cairn` is replayed, whose seeks must then be clean). With the map's `workshop` column, the tapes of each Workshop mod set replay in an env of their own
 (`cn-mm-replay-w1..`, the kept mods installed by `run-new-replay.ps1 -Workshop`), the rest in `cn-mm-replay`; a tape
 refused before any replay is read from the check file. A co-op run's other seats (the map's rows with `primary` 0, in
 `-NewTapes\extra`) replay too, so a co-op run's `result` and seek cells are every seat's, the recorded seat first,

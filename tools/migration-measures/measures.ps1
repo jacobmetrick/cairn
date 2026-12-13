@@ -37,7 +37,9 @@ param(
     [string]$NewTapes,
     [string]$NewMods,
     # -Measure newreplay: regenerate the tables even when a replay is not clean (the command still exits 1 then).
-    [switch]$KeepGoing
+    [switch]$KeepGoing,
+    # -Measure newreplay: replay each tape from its start only, no seeks to floors 19, 30 and 46 (no from_ columns then).
+    [switch]$NoSeek
 )
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
@@ -101,7 +103,7 @@ if ('newreplay' -in $Measure) {
         New-Item -ItemType Directory -Force $stage | Out-Null
         foreach ($f in $sets[$ws]) { Copy-Item $f $stage; if (Test-Path "$f.tail") { Copy-Item "$f.tail" $stage } }
         Write-Host "$name`: $($sets[$ws].Count) tape(s)$(if ($ws) { ' with ' + $ws })"
-        & (Join-Path $here 'run-new-replay.ps1') -Mods $NewMods -Tapes $stage -Sts2Envs $Sts2Envs -Name $name -Workshop @($ws -split ';')
+        & (Join-Path $here 'run-new-replay.ps1') -Mods $NewMods -Tapes $stage -Sts2Envs $Sts2Envs -Name $name -Workshop @($ws -split ';') -Seeks $(if ($NoSeek) { '' } else { '19,30,46' })
         Remove-Item -Recurse -Force $stage
         $replayEnvs += Join-Path $envs $name
     }

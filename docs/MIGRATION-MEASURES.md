@@ -92,8 +92,8 @@ run (a tape is repacked at its env's next launch, so the last of each env may be
 | Tapes | Count | Total | Median | Largest | Median per floor | Median against the old lean `.spgn` |
 |---|---:|---:|---:|---:|---:|---:|
 | All re-recorded | 69 | 2.6 MB | 32.5 KB | 158.1 KB | 3.06 KB | 31% |
-| 48-floor runs | 14 | 0.8 MB | 60.6 KB | 73.5 KB | 1.26 KB | 37% |
-| Solo, no mods | 37 | 1.5 MB | 35.4 KB | 73.5 KB | 1.71 KB | 35% |
+| 48-floor runs | 14 | 0.8 MB | 60.6 KB | 72.7 KB | 1.26 KB | 37% |
+| Solo, no mods | 37 | 1.5 MB | 35.5 KB | 72.7 KB | 1.71 KB | 35% |
 | Co-op (one seat) | 22 | 0.7 MB | 30.6 KB | 36.7 KB | 3.41 KB | 15% |
 | Modded | 10 | 0.4 MB | 34.8 KB | 158.1 KB | 4.66 KB | 5% |
 
@@ -274,6 +274,16 @@ Per-tape results are the `old_replay` column of `scenario-inventory.tsv`.
   and a Blitz purchase's order in Playback; kind 16 in the Recorder; D666's mod settings file in the dual env. D206's
   dual run used old Playback 0.9.120, which hands a mod's net messages through a game NetMessageBus. The re-records
   barely move the sizes (modded median 31.2 to 34.7 KB: D666 now holds all 235 steps, not 21).
+- New, the reference set `tapes\rra20` (2026-12-12): `rra17` (Recorder 1.9.0) with the later re-records put in its
+  place, the set solomon's `solomon-cairn` lane is judged against: 9LJM56441HVB's three tapes and ER0ZY92QYFGU from
+  `rra19-evfe` (event fight start and end checkpoints, Recorder 1.10.0; `rra18-evf` is all superseded) and TP82NXS6L4Y2
+  from `rra21-mev` (combat-layout event fight start, Recorder 1.11.0); 69 scenarios, 91 tapes. Replayed from the start
+  only (`measures.ps1 -Measure newreplay -NoSeek`; no seek or Back sweep for a reference, the user's MVP rule), so the
+  replay table has no seek columns: 67 scenarios on Playback 0.20.2, TP82NXS6L4Y2 and 9LJM56441HVB's first defeat tape
+  on 0.21.2; all 69 clean, as before. That defeat tape had been named with an 8-digit sha256 suffix
+  (`_1797116145-5878c155`), and Playback refused it (its copy `tapes/NAME.cairn.tail` is over the game's 72-character
+  storage names); in `rra20` it is `_1797116145-5878`, and `rerecord-route-a.ps1` now adds 4 digits and keeps names to
+  55 characters. Sizes: the 48-floor runs' largest 73.5 to 72.7 KB, the rest within a few hundred bytes.
 - Of the 158, the 69 on v0.114.0 are what the new world must replay clean first; the 89 on older builds wait on the
   decision in SCENARIO-INVENTORY.md (route C).
 
