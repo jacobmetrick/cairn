@@ -15,13 +15,13 @@ or **fail** (what you saw; a screenshot helps).
 | A1 | Look at the main menu | "Replay tape…" is bottom left, in the menu's style |
 | A2 | Open it | A list of tapes: date, seed, character, result, last floor, size and source. Same-named tapes show different sources (`imported`, `CairnRecorder`) |
 | A3 | Select a tape | Its line and a floor strip of the run's rooms; the first room is marked |
-| A4 | Pick a fight's floor on the strip | A chooser under the strip: Fight, Rewards (Rewards only if the tape took something there); Fight in gold. Pick Rewards, then Fight: the chooser stays up and the gold moves; another floor replaces it |
+| A4 | Pick a fight's floor on the strip | A chooser under the strip: 1 … N, End (End only if the tape took something after the fight); Fight in gold. Pick Rewards, then Fight: the chooser stays up and the gold moves; another floor replaces it |
 | A5 | Pick a "?" room that became a fight or a shop | Its icon is the game's "?" variant, as in run history |
 | A6 | Import tape… | The game's own file dialog, not Windows'. The tape appears as `imported` |
 | A7 | Copy path | The path is on the clipboard (paste it somewhere) |
 | A8 | Close | The browser closes and the menu works as before |
 | A9 | Press "Replay tape…" again with the browser open | It closes, as Close does |
-| A10 | TP82NXS6L4Y2 floor 15 (Punch Off, an event with a fight and rewards) | The chooser offers Event, Fight and Rewards; each starts there |
+| A10 | TP82NXS6L4Y2 floor 15 (Punch Off, an event with a fight and rewards) | The chooser offers Event, its turns and End; each starts there |
 
 ## B. Loading screen
 
@@ -54,7 +54,7 @@ or **fail** (what you saw; a screenshot helps).
 
 | # | Do | Expect |
 |---|---|---|
-| D1 | Look at the top bar | A white tape charm left of the map button, in the style of the gear, deck and map; on hover it grows and tilts as they do |
+| D1 | Look at the top bar | A white tape charm left of the map button, in the style of the gear, deck and map, with a dark outline and a shadow down and to the right as theirs; on hover it grows and tilts as they do |
 | D2 | Click the charm, and hold it | As the map and gear do: while held it turns a little further and darkens, its reels turn once; let go, it comes back; the panel hides on the press; again, it shows; no highlight stays on it |
 | D3 | Press F8 (`overlay_key` in Playback's `config.json`) | With the mouse as input: the panel hides and shows. With keys or a pad: the first F8 focuses the panel (gold frame on Play), the second hides it |
 | D4 | Press W, then the map key, with the panel shown | The game's potion bar and map take the keys; the panel doesn't take the focus back |
@@ -81,7 +81,7 @@ the divergence line.
 
 | # | Do | Expect |
 |---|---|---|
-| E1 | Floor of a fight → Rewards | Lands on the reward screen, paused, in about a second |
+| E1 | Floor of a fight → End | Lands on the reward screen, paused, in about a second |
 | E2 | Then Back | Into the fight's last card |
 | E3 | Event with a fight (Battleworn Dummy) → Fight | In the fight at its first decision |
 | E4 | Then Back | The event's option that started the fight |
@@ -90,7 +90,7 @@ the divergence line.
 | E7 | From E3, Play at speed 1 to the fight's end | The fight plays out, then the event goes on as recorded |
 | E8 | The same on 9LJM56441HVB floor 45 | As E3 to E6 |
 | E9 | ER0ZY92QYFGU floor 39's start, then Back | Into floor 38's last decision (the map vote after the event) in about a second, no divergence (0.20.0: a load of the event fight's end; 0.19.x loaded the fight's start and replayed the fight, about 7 s) |
-| E10 | Event with a fight (Battleworn Dummy) → Rewards | The event going on after the fight, at its next decision (here the map, open), in about a second, with no fight replayed; Play goes on through the event's exit clean |
+| E10 | Event with a fight (Battleworn Dummy) → End | The event going on after the fight, at its next decision (here the map, open), in about a second, with no fight replayed; Play goes on through the event's exit clean |
 | E11 | From E10, Back | Into the fight's last card (a load of the fight's start and the fight replayed) |
 
 ## F. Input guard
@@ -113,7 +113,7 @@ the divergence line.
 ## H. Turn seeks (0.19.2)
 
 The overlay's |◀◀ (previous turn) and ▶▶| (next turn) beside Back and Step, and a fight floor's chooser: Fight, the
-turns 1 … N, Rewards. Use a long boss: 0VSKKWZQY9D2 floor 48 (the final boss, 10 turns) or ER0ZY92QYFGU floor 48;
+turns 1 … N, End. Use a long boss: 0VSKKWZQY9D2 floor 48 (the final boss, 10 turns) or ER0ZY92QYFGU floor 48;
 co-op: UKZK8EKNGQ67 floor 8 (11 turns). `docs/TURN-SEEKS.md` has the paths and their times measured headless.
 
 | # | Do | Expect |
@@ -123,7 +123,7 @@ co-op: UKZK8EKNGQ67 floor 8 (11 turns). `docs/TURN-SEEKS.md` has the paths and t
 | H3 | ▶▶\| | The loading reel briefly (the replay plays on to the turn, fast), then paused at the next turn's first card; Details' decision is that turn's; no game sounds while it plays on |
 | H4 | Step twice, then \|◀◀ | Back at this turn's start in a blink (a write-back): hand, energy, enemies' intents and powers as when you got there forward |
 | H5 | \|◀◀ again | The turn before, as quickly |
-| H6 | Select floor 48 on the strip | The chooser: "Floor 48:", 1 … 10, Rewards (if the tape took any): no "Fight" (turn 1 is the fight's start, 0.20.1); the current turn's number in gold |
+| H6 | Select floor 48 on the strip | The chooser: "Floor 48:", 1 … 10, End (if the tape took any rewards): no "Fight" (turn 1 is the fight's start, 0.20.1); the current turn's number in gold |
 | H7 | Pick turn 8, then turn 2 | Turn 8 after a short fast-forward, turn 2 at once; the chooser stays up and the gold follows |
 | H8 | Seek to an earlier floor, then pick turn 6 of floor 48 there | The loading screen; lands on turn 6's first decision in a few seconds; then turns 1–6 are instant; no game sounds on the way |
 | H9 | With the keyboard or a controller: F8 to the panel, down to the strip, select floor 48, then left and right | The focus moves Fight → 1 → 2 … → Rewards; confirm seeks to the focused turn; the row scrolls to keep the focus in view |
@@ -134,4 +134,4 @@ co-op: UKZK8EKNGQ67 floor 8 (11 turns). `docs/TURN-SEEKS.md` has the paths and t
 | H14 | 0VSKKWZQY9D2 floor 48: turn 6 from the chooser, then turn 9 (0.20.3) | No blank white card in the hand (0.20.0 left two, a card transform's frozen shine); a card that transforms in the hand shines and fades as in play |
 | H15 | UKZK8EKNGQ67 floor 8 from the browser's floor 8, then Step through turn 1 | No blank card (the 0.20.0 look had some from the start; not reproduced headless) |
 | H16 | Browser: select floor 48, pick turn 5, Replay | The loading screen, then paused at turn 5's first decision; the chooser in the browser shows 1 … 10, the picked one in gold |
-| H17 | ER0ZY92QYFGU floor 38 (an event with a fight) | The chooser: Event, 1 2 3, Rewards; 1 lands at the fight's first decision; ▶▶\| at turn 3 goes to the event going on |
+| H17 | ER0ZY92QYFGU floor 38 (an event with a fight) | The chooser: Event, 1 2 3, End; 1 lands at the fight's first decision; ▶▶\| at turn 3 goes to the event going on |

@@ -74,6 +74,14 @@ internal static class TapeCharm
     private const float PressTurn = Mathf.Tau / 15, PressDark = 0.4f;
     private const double PressSeconds = 0.25;
 
+    /// <summary>The outline and the shadow, as the game's top-bar icons draw theirs.</summary>
+    private static readonly Color OutlineColor = new(0.05f, 0.05f, 0.08f, 1f);
+    private const float OutlineWidth = 2.5f, ShadowAlpha = 0.5f;
+
+    /// <summary>The <paramref name="i"/>th of eight offsets an outline's width away, round the tape.</summary>
+    private static Vector2 Around(int i) => new Vector2(Mathf.Cos(i * Mathf.Tau / 8), Mathf.Sin(i * Mathf.Tau / 8)) * OutlineWidth;
+    private static readonly Vector2 ShadowOffset = new(4, 4);
+
     public static Control Create(float size, string tooltip, Action onClick)
     {
         var charm = new Control
@@ -85,12 +93,33 @@ internal static class TapeCharm
         charm.AccessibilityName = "Replay";
         float w = size * 0.8f, h = w / TapeArt.Aspect;
         var at = new Vector2((size - w) / 2, (size - h) / 2);
-        var (shadow, _) = TapeArt.Build(w, new Color(0, 0, 0, 0.55f));
-        shadow.Position = at + new Vector2(2, 3);
-        var (art, reels) = TapeArt.Build(w, Colors.White);
+        // Drawn as the game's top-bar icons are (0.20.4, the user's look): a dark shadow down and to the right, a dark
+        // outline about as thick as the tape's strokes (copies shifted a little every way), and the white tape on top.
+        // Every layer tilts and grows with the hover, and every layer's reels turn with a click, so the outline follows.
+        var layers = new List<Control>();
+        var allReels = new List<Control>();
+        void Layer(Node parent, Color color, Vector2 offset)
+        {
+            var (layer, layerReels) = TapeArt.Build(w, color);
+            layer.Position = at + offset;
+            parent.AddChild(layer);
+            layers.Add(layer);
+            allReels.AddRange(layerReels);
+        }
+        // The shadow is the outlined shape, drawn opaque inside a group that is blended as one picture at the shadow's
+        // alpha (overlapping copies would otherwise darken where they cross).
+        var shadowGroup = new CanvasGroup { SelfModulate = new Color(1, 1, 1, ShadowAlpha) };
+        charm.AddChild(shadowGroup);
+        Layer(shadowGroup, Colors.Black, ShadowOffset);
+        for (int i = 0; i < 8; i++)
+            Layer(shadowGroup, Colors.Black, ShadowOffset + Around(i));
+        for (int i = 0; i < 8; i++)
+            Layer(charm, OutlineColor, Around(i));
+        var (art, artReels) = TapeArt.Build(w, Colors.White);
         art.Position = at;
-        charm.AddChild(shadow);
         charm.AddChild(art);
+        layers.Add(art);
+        allReels.AddRange(artReels);
 
         Tween? pose = null;
         bool held = false;
@@ -99,7 +128,7 @@ internal static class TapeCharm
         {
             var t = Pose();
             float angle = on ? -Mathf.Pi / 15 : 0, scale = on ? 1.1f : 1f;
-            foreach (var c in new[] { art, shadow })
+            foreach (var c in layers)
             {
                 t.TweenProperty(c, "rotation", angle, on ? 0.5 : 1.0).SetTrans(on ? Tween.TransitionType.Back : Tween.TransitionType.Elastic).SetEase(Tween.EaseType.Out);
                 t.TweenProperty(c, "scale", new Vector2(scale, scale), on ? 0.5 : 1.0).SetTrans(Tween.TransitionType.Expo).SetEase(Tween.EaseType.Out);
@@ -128,11 +157,10 @@ internal static class TapeCharm
             onClick();
             held = true;
             var t = Pose();
-            foreach (var c in new[] { art, shadow })
+            foreach (var c in layers)
                 t.TweenProperty(c, "rotation", art.Rotation + PressTurn, PressSeconds).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
             t.TweenProperty(art, "modulate", new Color(PressDark, PressDark, PressDark), PressSeconds).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-            TapeArt.Spin(reels[0], 0.4, 1);
-            TapeArt.Spin(reels[1], 0.4, 1);
+            foreach (var reel in allReels) TapeArt.Spin(reel, 0.4, 1);
             if (byMouse) charm.GetTree().ProcessFrame += WatchReleaseOnce;
             else charm.GetTree().CreateTimer(PressSeconds, ignoreTimeScale: true).Timeout += Release;
         }

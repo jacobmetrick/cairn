@@ -173,7 +173,7 @@ internal sealed class FloorStrip
             var b = UiKit.TextButton(text, p switch
             {
                 ReplaySession.Point.Fight => "go to the start of the fight",
-                ReplaySession.Point.Rewards => "go to the reward screen after the fight",
+                ReplaySession.Point.Rewards => "go to the end of the fight: its rewards, or the event going on",
                 _ => "go to the start of the room",
             }, () => { if (stay) { MarkPoint(buttons, p); _tickMarked = -1; MarkTurn(null); } else CloseChooser(); _onPick(room, p); });
             b.Name = $"CairnPoint{p}";

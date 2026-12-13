@@ -156,7 +156,7 @@ internal sealed class ReplaySession
     public static string Describe(Point point, RoomGlyph room) => point switch
     {
         Point.Fight => "Fight",
-        Point.Rewards => "Rewards",
+        Point.Rewards => "End", // the fight's end: its rewards, or the event going on (0.20.4, the user's word)
         _ => room.FightInRoom || room.RoomType == "event" ? "Event" : room.FightEnd != null ? "Fight" : "Room",
     };
 
