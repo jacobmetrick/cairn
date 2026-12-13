@@ -73,7 +73,7 @@ internal sealed class ReplaySession
     /// </summary>
     public static ReplaySession Start(string path, int? floor, Point point = Point.Room, int? turn = null)
     {
-        // Turn 1 is the fight's start (0.20.1, the user's look: "Fight" and "1" were the same place); a later turn is the
+        // Turn 1 is the fight's start (0.20.3, the user's look: "Fight" and "1" were the same place); a later turn is the
         // checkpoint before its first decision, then the replay to it.
         int? laterTurn = turn > 1 ? turn : null;
         if (Current != null) throw new InvalidOperationException("a replay is already running");
@@ -257,7 +257,7 @@ internal sealed class ReplaySession
     }
 
     /// <summary>The overlay's next-turn button goes to: the start of the next turn of this fight; at its last turn, the
-    /// first decision after the fight (0.20.1, the user's look: its rewards, or the event going on). Null otherwise.</summary>
+    /// first decision after the fight (0.20.3, the user's look: its rewards, or the event going on). Null otherwise.</summary>
     public int? NextTurnTarget
     {
         get
@@ -288,7 +288,7 @@ internal sealed class ReplaySession
     /// <summary>
     /// A turn tick of the floor chooser: to the start of turn <paramref name="turn"/> of <paramref name="fight"/>. Turn 1
     /// from outside the fight is the fight's start (the room's start for a combat room, the Fight point in an event), as
-    /// "Fight" was before 0.20.1: its opening effects are seen. Inside the fight it is a turn seek (a write-back).
+    /// "Fight" was before 0.20.3: its opening effects are seen. Inside the fight it is a turn seek (a write-back).
     /// </summary>
     public void SeekTurn(FightSpan fight, int turn)
     {
@@ -597,6 +597,7 @@ internal sealed class ReplaySession
     {
         FastForward = true;
         FastSwitches.On = true;
+        SoundOff.Begin(this);
         _fast ??= SeekSpeed.Current ?? new SeekSpeed();
     }
 
@@ -605,9 +606,10 @@ internal sealed class ReplaySession
         if (!FastForward && _fast == null) return;
         FastForward = false;
         FastSwitches.On = false;
+        SoundOff.End(this);
         _fast?.Dispose();
         _fast = null;
-        if (!Ended) LeftoverCardVfx.AfterFastForward(); // a card transform's shine the fast-forward left frozen (0.20.1)
+        if (!Ended) LeftoverCardVfx.AfterFastForward(); // a card transform's shine the fast-forward left frozen (0.20.3)
     }
 
     /// <summary>The replay's own state changed (it waits, or goes on): the overlay refreshes.</summary>

@@ -53,11 +53,16 @@ the overlay's previous-turn and next-turn buttons and a fight floor's chooser of
 fight copy, a fast-forward in the room, or a load and the replay to it (`StepBack.TurnAsync`, case `overlay-turn`); fight
 copies are kept for every decision of the fight inside a 256 MB budget, turn starts kept longest (`FightCopies.Trim`;
 the cap was 80, measured with `--cairn-measure-copies`). 0.20.0: an event fight's end (point 2) is loaded inside the
-event for a Rewards seek and a Back near the fight's end ("Event fight ends" below). 0.20.1, the user's look at turn seeks
-(`docs/TURN-SEEKS.md` section 7): a card transform's shine the fast-forward left frozen (a blank white card) is taken off
-when a fast-forward ends (`Replay/LeftoverCardVfx`); turn 1 replaces the chooser's Fight (a combat room's start, an
-event's Fight point); the browser's chooser offers the turns too; next turn at the last turn goes past the fight (its
-rewards, or the event going on), previous turn from there back to the last turn. Next: the mod build check, take over.
+event for a Rewards seek and a Back near the fight's end ("Event fight ends" below). 0.20.1: the floor strip collapses under a
+header (a triangle down while shown, up while collapsed; the row's Floors button before), the game's sound effects are
+silent through any fast-forward (a turn seek's, a seek's replay to its point), and the panel's shadow is its sibling (a
+top-level child was drawn over the game's tooltips). 0.20.2: the sound effects are silenced on Godot's own SFX bus
+too (`NDebugAudioManager`: card deals, attack hits, exhausts), as the game's settings slider sets both. 0.20.3, the
+user's look at turn seeks (`docs/TURN-SEEKS.md` section 7): a card transform's shine the fast-forward left frozen (a
+blank white card) is taken off when a fast-forward ends (`Replay/LeftoverCardVfx`); turn 1 replaces the chooser's Fight
+(a combat room's start, an event's Fight point); the browser's chooser offers the turns too; next turn at the last turn
+goes past the fight (its rewards, or the event going on), previous turn from there back to the last turn. Next: the mod
+build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

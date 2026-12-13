@@ -277,7 +277,7 @@ internal static class UiCheck
     /// <summary>The chooser under a strip is open: presses its button for <paramref name="point"/>.</summary>
     private static async Task<string?> PickPoint(string point)
     {
-        // 0.20.1: with a fight's turn ticks, turn 1 is the fight's start (a combat room's Room, an event's Fight).
+        // 0.20.3: with a fight's turn ticks, turn 1 is the fight's start (a combat room's Room, an event's Fight).
         var b = Find<Button>("CairnPoint" + point) ?? (point is "Fight" or "Room" ? Find<Button>("CairnPointTurn1") : null);
         if (b == null) return $"the chooser has no {point}";
         Press(b);

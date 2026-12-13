@@ -12,7 +12,7 @@ namespace CairnPlayback;
 /// tweened out, the effect freed two seconds later. The effect kills its tween when it leaves the tree, and its frame
 /// waits end the whole effect when it is outside the tree at a frame. During a fast-forward (a turn seek forward, a Back's
 /// or a seek's replay to its target) a hand card's node can leave and re-enter the tree during the shine, and then the
-/// overlay stays opaque on the card for good: a blank white card (0.20.1, the user's look: 0VSKKWZQY9D2 floor 48, turn 9
+/// overlay stays opaque on the card for good: a blank white card (0.20.3, the user's look: 0VSKKWZQY9D2 floor 48, turn 9
 /// after a seek from turn 6, two cards). A plain replay at the player's speed does not show it.
 /// <para>
 /// When a fast-forward ends (<see cref="ReplaySession"/> turns its speed off), and again 1.5 s later, every shine whose

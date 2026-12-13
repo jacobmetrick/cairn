@@ -108,7 +108,7 @@ M MB kept") and written to `back-*.tsv` as case `overlay-turn`.
   0 divergences. `turn-fight-copy` 52–81 ms, `turn-forward` 0.6–1.9 s, `turn-load-later-room` 7.4 s (from floor 7 to turn
   10, replaying 9 turns). UI check: clean.
 
-## 7. The user's windowed look (0.20.1)
+## 7. The user's windowed look (0.20.3)
 
 - **Blank white cards after a turn seek** (0VSKKWZQY9D2 floor 48, turn 6 → 9, two cards; the user saw a similar look in UKZK8EKNGQ67
   floor 8 from its start, not reproduced headless: no frozen shine there). The `--cairn-ui` action `cards` writes each hand card node's state to the game's log. All of them were as

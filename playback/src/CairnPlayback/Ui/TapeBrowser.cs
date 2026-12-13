@@ -202,7 +202,7 @@ internal static class TapeBrowser
     }
 
     /// <summary>The floor to start the selected tape at (a glyph of the strip selected).</summary>
-    /// <param name="turn">A turn of the floor's fight (0.20.1, the user's look); 1 is the fight's start.</param>
+    /// <param name="turn">A turn of the floor's fight (0.20.3, the user's look); 1 is the fight's start.</param>
     public static void PickStart(int floor, ReplaySession.Point point = ReplaySession.Point.Room, int? turn = null)
     {
         _startFloor = floor;

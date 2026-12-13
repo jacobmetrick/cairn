@@ -453,7 +453,7 @@ internal static class StepBack
             _detail = $"from the fight's copy of record #{first}, the decisions to the target replayed in the game";
             return ReplayController.BackGate.Rewound;
         }
-        // Inside a fight, why no copy was written back (a load there is the slow path; 0.20.1).
+        // Inside a fight, why no copy was written back (a load there is the slow path; 0.20.3).
         if (inFight)
             rc.Log.Line($"Back: no copy written back for record #{target}: copy {(FightCopies.HasFight(target) ? "kept" : "none")}, latest before {FightCopies.LatestBefore(target)?.ToString() ?? "none"}, "
                 + $"idle {!executor.IsRunning}, at a choice {atChoice}, no-copy rule {noCopy}; {FightCopies.Facts()}.");

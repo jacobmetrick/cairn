@@ -133,7 +133,7 @@ internal sealed class FloorStrip
         var points = ReplaySession.PointsOf(room);
         var fight = room.Seekable && _onTurn != null ? _turnsOf?.Invoke(room) : null;
         if (points.Count <= 1 && fight == null) { CloseChooser(); _onPick(room, ReplaySession.Point.Room); return; }
-        // Turn 1 is the fight's start (0.20.1, the user's look: "Fight" and "1" went to the same place): with the ticks,
+        // Turn 1 is the fight's start (0.20.3, the user's look: "Fight" and "1" went to the same place): with the ticks,
         // a combat room's start and an event's Fight point are left out.
         if (fight != null) points = points.Where(p => p != ReplaySession.Point.Fight && (room.FightInRoom || p != ReplaySession.Point.Room)).ToList();
         _onChoose?.Invoke(room);
