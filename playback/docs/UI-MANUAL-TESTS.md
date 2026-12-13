@@ -50,6 +50,10 @@ uses the `modded` profile). Launch with `.\sts2env.ps1 solo cn-rh-mods` in sts2-
 | A21 | Quit. Move the `.run` out of the history folder (into the env's `results\`). Launch, Run History | The run is listed from its tape alone (a `cairn:` entry). It should draw as A20 did, no better and no worse. If it fails, the game's log (`host\...\logs\godot.log`) has a `Run History: drawing cairn:… from its tape failed` line |
 | A22 | Quit. Put Downfall back (copy `sts2-envs\mod-builds\2026-12-05-smoke-downfall\Downfall` into `game\mods`). Launch, Run History | The tape-only page draws as A19 did |
 
+A18–A22 passed on 2026-12-13 (the user, a Hexaghost run): without the mod the game's `.run` draws with placeholders
+("Deprecated Character", "Deprecated Card", a "NOPE" relic) and the tape-only page draws the same, placeholder for
+placeholder; with the mod back it draws as with the `.run` (`RUN-HISTORY.md` section 7.2).
+
 ## B. Loading screen
 
 | # | Do | Expect |

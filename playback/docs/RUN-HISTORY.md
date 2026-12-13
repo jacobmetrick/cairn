@@ -208,9 +208,21 @@ as the `.run`:
   - AutoSlay tapes don't replay: AutoSlay gives its player defensive powers and a Strength ramp-up outside any input
     (CAIRNRH4's re-record diverged at floor 1, "after player turn start"). They're only for end-of-run checks like
     these.
-- Not checked headless: a run with a mod's content and the mod removed. That is `UI-MANUAL-TESTS.md` A18–A22 (env
-  `cn-rh-mods`, Downfall), for the user. The tape-only page is the game's entry, so it should do what the game's own
-  `.run` does there.
+- A content mod removed after its run (`UI-MANUAL-TESTS.md` A18–A22), played by the user on 2026-12-13 in env
+  `cn-rh-mods` (v0.114, Downfall 0.1.28): a Hexaghost run (J3JFZA5W9MSR), a defeat on floor 5, with Downfall's
+  character, cards (Sear, Float, Kindle, Poltergeist, Nightmare Vision) and a starter relic. **The tape-only page does
+  exactly what the game's own `.run` does, with the mod and without it:**
+  - Downfall installed, the `.run`: the Hexaghost portrait, "spat on The Hexaghost", 2 relics (1 Ancient, 1 Starter),
+    13 cards named (1 Rare, 2 Uncommon, 10 Starter).
+  - Downfall removed, the game's own `.run`: it still draws, with placeholders: a red "?" portrait, "Deprecated
+    Character" in the quote, a "NOPE" relic, every Downfall card "Deprecated Card" (Volley, a base card, keeps its
+    name), and the counts only of what it knows ("1 Ancient", "1 Uncommon"); HP, gold, floors, map, seed and time
+    intact. This is the game's behaviour, and the bar.
+  - Downfall removed, the `.run` moved out (the page from the tape alone; the log: "1 tape(s), 1 run(s), 0 with a .run
+    file"): the same page, placeholder for placeholder.
+  - Downfall back, still from the tape alone: the same page as with the `.run`.
+  The tape-only page is the game's own entry, read by the game's own code, so it degrades as the game's `.run` does
+  and no further. The screenshots also showed the tape charm drawn over the date ("Decen⚇3, 2026"): see section 8.
 - Size: the RunEnd adds under 0.5% to a tape either way (`docs/MIGRATION-MEASURES.md`, registry 3.11).
 
 ## 8. Follow-ups
@@ -220,7 +232,8 @@ as the `.run`:
   so a tape with no `.run` draws exactly what the game would have, on other versions through the game's migrations.
   Cairn Recorder 1.13.0 writes it, Playback 0.24.0 reads it. A re-record's entry is the replay's, so its `run_time` is
   still the replay's (the run's time, below).
-- The charm's place and the chooser's look after the user's windowed look.
+- The charm's place and the chooser's look after the user's windowed look. Seen on 2026-12-13 (A18–A22, windowed v0.114):
+  the charm is drawn over the date line's text ("Decen⚇3, 2026"), not left of it as the headless layout measured.
 - **Seats** (the user, 2026-12-13): once one tape can be watched as another seat ("Choose the seat to watch",
   `docs/FEATURE-PARITY.md`), a player's icon picks that seat on the shown tape, as it picks a seat's tape now. When the
   run has several tapes, one per seat, the icon still loads that seat's own tape, not the shown tape as another seat.
