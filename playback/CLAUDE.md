@@ -95,6 +95,13 @@ major.minor or with other gameplay mods doesn't start, and Run History says why 
 `ReplayProgress` below). 0.25.2: patches are applied class by class (`ModEntry.PatchEach`): a class whose game method
 is missing (a private method renamed in a patch release) is logged and left out, and the rest still apply; before,
 `PatchAll` stopped at it and every later class went unpatched. Each guard on a private method is a class of its own.
+0.25.3: the check waits (at most 10 s) for the game to finish a tape's last steps before it goes back to the main menu
+(`CheckRun.SettleBeforeLeavingAsync`: no action running or queued, no room change). A tape ending on a map vote
+(188_CHARACTER_REGENT_1_1797080244) left its map move running; its `EnterRoom` raised `RoomEntered` while the next
+tape's checkpoint loaded, and that replay took it for its own next room entry: 5GA605Z88E8V_…_1797080073 right after
+it had 6 divergences at floor 2's room entry ("floor 1, recorded 2", every checksum the same). Since 0.11.0 at least,
+seen only with those two tapes next to each other (the route-A sample of 2026-12-13); not a replay bug, and a
+replay from Run History waits at the tape's end, so only the check was hit.
 Next: take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar

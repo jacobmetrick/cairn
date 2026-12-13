@@ -223,6 +223,7 @@ internal static class CheckRun
             if (r.Result == "clean") _clean++;
             Write(CheckLine.Format(r.Result, "-", r.Result == "refused" ? null : r.Seconds, label, r.Detail, "-"));
         }
+        if (MegaCrit.Sts2.Core.Runs.RunManager.Instance.DebugOnlyGetState() != null) await SettleBeforeLeavingAsync();
         FastSwitches.On = false;
         speed?.Dispose();
         if (MegaCrit.Sts2.Core.Runs.RunManager.Instance.DebugOnlyGetState() != null)
@@ -234,6 +235,34 @@ internal static class CheckRun
         PlaybackStatus.Driving = false;
         await NextAsync();
     }
+
+    /// <summary>
+    /// Before the check leaves a run for the main menu (0.25.3): waits, at most <see cref="SettleSeconds"/>, until the
+    /// game has finished what the tape's last steps started: no action running or queued, no room change under way. A
+    /// tape that ends on a map vote (188_CHARACTER_REGENT_1_1797080244) leaves its map move running; left to finish
+    /// after the main menu, its <c>EnterRoom</c> raised <c>RoomEntered</c> while the next tape's checkpoint loaded, and
+    /// that tape's replay took it for its own next room entry (5GA605Z88E8V_CHARACTER_SILENT_1_1797080073 right after
+    /// it: "RoomEnter floor 2: floor 1, recorded 2", every checksum the same). Since 0.11.0 at least.
+    /// </summary>
+    private static async Task SettleBeforeLeavingAsync()
+    {
+        var rm = MegaCrit.Sts2.Core.Runs.RunManager.Instance;
+        bool Busy() => rm.IsChangingRooms || rm.ActionExecutor.IsRunning || GameQueues.QueuedActions().Any();
+        if (!Busy()) return;
+        var tree = (SceneTree)Engine.GetMainLoop();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        int quiet = 0;
+        while (quiet < 3 && sw.Elapsed.TotalSeconds < SettleSeconds)
+        {
+            await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            quiet = Busy() ? 0 : quiet + 1;
+        }
+        ModEntry.Log(quiet >= 3
+            ? $"check: waited {sw.Elapsed.TotalSeconds:0.00} s for the game to finish the tape's last steps before the main menu"
+            : $"check: the game was still busy after {SettleSeconds} s (room change {rm.IsChangingRooms}, action running {rm.ActionExecutor.IsRunning}); to the main menu anyway");
+    }
+
+    private const double SettleSeconds = 10;
 
     /// <summary>The replay of the records after the checkpoint a seek loads.</summary>
     internal static Func<PlaybackTape, Checkpoint, ReplayController> MakeReplay(string copy, ReplaySession? session = null) => (tape, cp) =>
