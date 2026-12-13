@@ -255,4 +255,7 @@ as the `.run`:
   patches of section 2 are another thing: they keep Run History the game's own on a game build they don't fit.
 - **The run's time** (the user, 2026-12-13): a tape-only page shows the save's `run_time`, which for a re-record is the
   re-recording replay's time, not the original player's. Record both the original time and the replayed time; best
-  done in the decision timing pass (`docs/FEATURE-PARITY.md` "Decision timing").
+  done in the decision timing pass (`docs/FEATURE-PARITY.md` "Decision timing"). The start time is the same case: a
+  re-record's run params key 9 is the replay's start, shared by tapes re-recorded together, so two re-records of one
+  seed made together are listed as one run (section 4 takes them as two seats). Keep the original start time beside the
+  replay's and match on the original.
