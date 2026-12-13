@@ -199,6 +199,7 @@ over" at the end. There is no need to consult the old lists again.
 | A save setting after Take over | Once Playback has Take over; how a saving taken-over run fits its branched tape (Session records, branched tapes) |
 | Shared replay mode | Players watch together, each a real co-op client on a seat; only the host has controls. Builds on co-op Playback |
 | Take over (Playback) | Hand the replayed run to the player at any point, with its branched tape. Not in the first overlay. **Wanted next** (2026-12-12) |
+| Undo and redo in a live run | Step back a decision or a floor while playing (not replaying), recorded on the tape as it happens; perhaps behind a setting. Redo is offered while the player has not done anything different since the undo. Wait for Take over: it works much like a run handed over after a seek. Logged for later (the user, 2026-12-13) |
 | Show the paths a reload undid (Playback) | A save and quit or a rollback marks what the reload undid as superseded, and a replay skips it (format spec 5.6), so a replay follows the path that went on. Wanted later: a toggle in Details to watch the undone paths too, rejoining the trunk at the reload. Parked 2026-12-12 |
 | Attention display toggle | Show what the recording player looked at and was offered (old E17). Needs the Recorder to write it first. **Wanted next** (2026-12-12) |
 | Choose the seat to watch | Watch a co-op tape as any seat, not only the recorded one. Not in the first overlay. **Wanted next** (2026-12-12) |
