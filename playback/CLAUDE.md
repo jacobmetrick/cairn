@@ -77,7 +77,8 @@ room change, executor, queue, overlay, map); `--cairn-ui` writes each action's t
 same. And from the overlay a replay that passes its Back's or seek's target without stopping there gives the target up
 and waits at the next decision (it ran on, covered, with Back refused; the check still says `back-incomplete`). 0.21.2: the charm has no shadow (the game's icons have
 none, only the outline) and a bluish-black body inside its white tape, and the reels on the charm and the loading
-screens are a cassette's hub, a ring with six teeth pointing in.
+screens are a cassette's hub, a ring with six teeth pointing in. 0.21.3: the tape's frame lines are half as thick
+(chosen from renders made outside the game).
 Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar

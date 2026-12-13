@@ -298,8 +298,9 @@ internal static class UiKit
             Rect(0.12f, 0.27f, 0.88f, 0.285f), Rect(0.12f, 0.27f, 0.135f, 0.36f), Rect(0.865f, 0.27f, 0.88f, 0.36f),
             Rect(0.2f, 0.37f, 0.8f, 0.385f), Rect(0.2f, 0.615f, 0.8f, 0.63f), Rect(0.2f, 0.37f, 0.215f, 0.63f), Rect(0.785f, 0.37f, 0.8f, 0.63f),
             Rect(0.34f, 0.585f, 0.66f, 0.6f), Rect(0.3f, 0.7f, 0.7f, 0.715f) },
-        // the tape's outline alone, drawn square and stretched to TapeArt.Aspect (1.6), so its sides are thinner here
-        Glyph.TapeFrame => new[] { Rect(0f, 0f, 1f, 0.1f), Rect(0f, 0.9f, 1f, 1f), Rect(0f, 0f, 0.0625f, 1f), Rect(0.9375f, 0f, 1f, 1f) },
+        // the tape's outline alone, drawn square and stretched to TapeArt.Aspect (1.6), so its sides are thinner here; half as
+        // thick as before 0.21.3 (the user's look, chosen from renders: the reels stand out in a thin case)
+        Glyph.TapeFrame => new[] { Rect(0f, 0f, 1f, 0.05f), Rect(0f, 0.95f, 1f, 1f), Rect(0f, 0f, 0.03125f, 1f), Rect(0.96875f, 0f, 1f, 1f) },
         // a cassette's hub, turned while loading: a ring with six teeth pointing in (0.21.2, the user's look: a cassette
         // tape's "negative six-pointed star"; a three-spoked wheel before)
         Glyph.Reel => new[] { Ring(0.5f, 0.5f, 0.3f, 0.46f), HubTeeth(0.5f, 0.5f, 0.16f, 0.31f, 0.055f) },
