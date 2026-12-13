@@ -18,11 +18,12 @@ Playback 0.25.0 (main at `3616b65`). Everything was headless on this PC; times m
   fails to compile there ("Bad IL format"); RunReplays binds to a game method whose signature changed in v0.113.1.
   Cairn builds per game version and was clean on every run here.
 - **Gameplay side effects.** RunReplays **changes the game**: with it loaded, 806 of 821 checksums of the reference run
-  differed (it unlocks everything on every run). Spire Replay 战斗回放's hit-stop patches speed up normal play.
-  neon2nd's SpireReplay rewrites its whole JSON file at every event: the replay of this run took 45–47 s with it recording,\n  against 25 s without it.
+  differed (it unlocks everything on every run). neon2nd's SpireReplay rewrites its whole JSON file at every event:
+  the replay of this run took 45–47 s with it recording, against 25 s without it.
 - **Privacy.** Replay2's Share uploads the whole recording (every room save, the player's NetId, progress stats) to a
-  public paste site when the user clicks Share; STS2PGN asks at each run's end whether to upload it to alphaspire.dev\n  (or uploads with no prompt if its config or a stored lways says so). The
-  rest make no network calls except RunReplays' "stream fight" download.
+  public paste site when the user clicks Share; STS2PGN asks at each run's end whether to upload it to alphaspire.dev
+  (or uploads with no prompt if its config or a stored `always` says so). The rest make no network calls except
+  RunReplays' "stream fight" download.
 
 **Worth borrowing** (beyond the survey's list): Replay2's and 尖塔replay's in-memory save sandbox during playback (a
 mock `SaveManager` store, write guards on progress, history, stats and achievements); 尖塔replay's instant Back from
