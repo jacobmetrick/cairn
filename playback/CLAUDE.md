@@ -66,9 +66,19 @@ choosers' Rewards is called End (the fight's end: its rewards, or the event goin
 dark outline and an outlined shadow down and to the right, as the game's top-bar icons (a `CanvasGroup` blends the
 shadow as one picture). 0.21.0: a combat-layout event's fight start (point 4 from Cairn Recorder 1.11.0: Punch
 Off, The Lantern Key) is entered over the combat state the event made, and such a fight's end (point 2) no longer
-rolls the monsters' HP twice ("Event fight starts" below). 0.21.1: the charm has no shadow (the game's icons have
+rolls the monsters' HP twice ("Event fight starts" below). 0.21.1: what
+Playback waits on is logged (`Replay/WaitWatch.cs`), for a stall seen once and not reproduced (0.20.0, 9LJM56441HVB:
+28 s after floor 45's Rewards seek under a parallel replay, then the next Back hung; about 60 seek-and-Back cycles on
+9LJM and ER0ZY92QYFGU under CPU load and a parallel replay, frames 600-850 ms, were clean): a replay's wait
+(`WaitUntilAsync`, with its caller's file and line) or a seek's wait for the room that holds only after 3 s or times out
+is logged with the game's state; a replay from the overlay busy for 10 s, 30 s, 60 s and then each minute logs a
+"Stall watch" line (the session, the replay's step and wait, the Back target, the wait under way, the game's room stack,
+room change, executor, queue, overlay, map); `--cairn-ui` writes each action's time, and its 120 s timeout says the
+same. And from the overlay a replay that passes its Back's or seek's target without stopping there gives the target up
+and waits at the next decision (it ran on, covered, with Back refused; the check still says `back-incomplete`). 0.21.2: the charm has no shadow (the game's icons have
 none, only the outline) and a bluish-black body inside its white tape, and the reels on the charm and the loading
-screens are a cassette's hub, a ring with six teeth pointing in. Next: the mod build check, take over.
+screens are a cassette's hub, a ring with six teeth pointing in.
+Next: the mod build check, take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

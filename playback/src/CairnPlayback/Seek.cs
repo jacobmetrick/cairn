@@ -160,17 +160,25 @@ internal static class Seek
     {
         var tree = (SceneTree)Engine.GetMainLoop();
         var deadline = Stopwatch.StartNew();
-        int held = 0;
-        while (deadline.Elapsed.TotalSeconds < timeoutSeconds)
+        int held = 0, frames = 0;
+        bool ready = false;
+        using (WaitWatch.Begin("seek: the loaded room ready for a decision (Seek.WaitReadyAsync)"))
         {
-            bool ok;
-            try { ok = IsReady(state); }
-            catch { ok = false; }
-            held = ok ? held + 1 : 0;
-            if (held >= 3) return true;
-            await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            while (deadline.Elapsed.TotalSeconds < timeoutSeconds)
+            {
+                bool ok;
+                try { ok = IsReady(state); }
+                catch { ok = false; }
+                held = ok ? held + 1 : 0;
+                if (held >= 3) { ready = true; break; }
+                await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                frames++;
+            }
         }
-        return false;
+        // 0.21.1: a slow or failed wait says what the room was doing (WaitWatch).
+        if (WaitWatch.Report("seek: the loaded room ready for a decision", ready, deadline.Elapsed.TotalSeconds, frames, timeoutSeconds) is { } report)
+            ModEntry.Log(report + " Game: " + WaitWatch.GameState());
+        return ready;
     }
 
     private static bool IsReady(RunState state)

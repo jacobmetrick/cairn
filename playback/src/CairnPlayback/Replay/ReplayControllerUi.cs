@@ -50,7 +50,9 @@ internal sealed partial class ReplayController
     private async Task<BackGate> UiWaitAsync(ReplayStep step, string? stuck)
     {
         var s = Session!;
-        // A Back on its way to its target (the game replaying from a fight copy, or a load) does not stop on the way.
+        // A Back on its way to its target (the game replaying from a fight copy, or a load) does not stop on the way. Past
+        // its target (a decision whose Back gate was skipped), the target is given up and the replay waits here (0.21.1).
+        StepBack.PassedTarget(this, step.Record.Index);
         if (stuck == null && StepBack.Target != null) return BackGate.Go;
         // Stuck on the way to a Back's or a seek's target: the target is given up, so the player has the controls again
         // and a later seek is not run on past its room to the old target.
