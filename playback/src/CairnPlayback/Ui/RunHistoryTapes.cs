@@ -425,8 +425,11 @@ internal static class RunHistoryTapes
         if (Screen is not { } screen) return;
         if (_charm != null && GodotObject.IsInstanceValid(_charm) && _charm.Visible)
         {
-            // Left of the run's summary line (the user, 2026-12-13); by the date line if the game has no such label.
-            if (DeathQuoteField?.GetValue(screen) is RichTextLabel quote && quote.IsVisibleInTree() && quote.Text.Length > 0)
+            // Under the character portraits, centred (the user, 2026-12-13, 0.24.3); else left of the run's summary line
+            // (0.24.2), else by the date line.
+            if (PortraitsRect(screen) is Rect2 icons)
+                _charm.GlobalPosition = new Vector2(icons.Position.X + icons.Size.X / 2 - _charm.Size.X / 2, icons.End.Y + 4);
+            else if (DeathQuoteField?.GetValue(screen) is RichTextLabel quote && quote.IsVisibleInTree() && quote.Text.Length > 0)
             {
                 var (left, middle) = SummaryText(quote);
                 _charm.GlobalPosition = new Vector2(left - _charm.Size.X - 12, middle - _charm.Size.Y / 2);
@@ -449,6 +452,23 @@ internal static class RunHistoryTapes
             if (y < 8) y = g.End.Y + 6;
             _chooser.GlobalPosition = new Vector2(x, y);
         }
+    }
+
+    private static readonly FieldInfo? PlayerIconsField = AccessTools.Field(typeof(NRunHistory), "_playerIconContainer");
+
+    /// <summary>The players' portraits on the page (one, or a co-op run's several), as one rectangle; null when the game
+    /// shows none.</summary>
+    private static Rect2? PortraitsRect(NRunHistory screen)
+    {
+        if (PlayerIconsField?.GetValue(screen) is not Control box || !box.IsVisibleInTree()) return null;
+        Rect2? all = null;
+        foreach (var icon in box.GetChildren().OfType<Control>().Where(c => c.IsVisibleInTree() && !c.IsQueuedForDeletion()))
+        {
+            var r = icon.GetGlobalRect();
+            if (r.Size.X <= 0 || r.Size.Y <= 0) continue;
+            all = all is Rect2 a ? a.Merge(r) : r;
+        }
+        return all;
     }
 
     private static void ConnectFrame()
@@ -710,7 +730,9 @@ internal static class RunHistoryTapes
     /// <summary>For the UI check: the summary line's box and where its text is drawn (the charm's place), else the date
     /// line's.</summary>
     private static string DateText(NRunHistory screen) =>
-        DeathQuoteField?.GetValue(screen) is RichTextLabel quote && quote.IsVisibleInTree() && quote.Text.Length > 0
+        PortraitsRect(screen) is Rect2 icons
+            ? $", portraits {icons}, their middle x {icons.Position.X + icons.Size.X / 2:0}"
+        : DeathQuoteField?.GetValue(screen) is RichTextLabel quote && quote.IsVisibleInTree() && quote.Text.Length > 0
             ? $", summary box {quote.GetGlobalRect()}, its text from x {SummaryText(quote).Left:0}"
         : DateLabelField?.GetValue(screen) is Control date && date.IsVisibleInTree()
             ? $", date box {date.GetGlobalRect()}, its text from x {DrawnLeft(date):0}, the block's lines beside the charm from x "

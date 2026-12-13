@@ -18,7 +18,7 @@ to 0QMW9DE588F4's start time and seed, so that run shows once with its tape atta
 |---|---|---|
 | A1 | Main menu: there is no "Replay tape…" button. Open the compendium | Its Run History button shows (also with no `.run` files at all, when there are tapes) |
 | A2 | Open Run History | The newest entry first, as the game's own; the arrows walk through the game's runs and the tapes together, by date |
-| A3 | A tape's entry (ER0ZY92QYFGU) | Drawn exactly as a `.run` is: character, HP, gold, potions, floor count, date, seed, build, map history, relics, deck, badges and the death quote. The tape charm sits left of the summary line (the victory or defeat quote) |
+| A3 | A tape's entry (ER0ZY92QYFGU) | Drawn exactly as a `.run` is: character, HP, gold, potions, floor count, date, seed, build, map history, relics, deck, badges and the death quote. The tape charm sits right under the character portrait, centred (under both in co-op) |
 | A4 | Hover the charm | A tooltip: recorded by Cairn, the tape's name; click to replay from the start, or click a floor |
 | A5 | Click the charm | The loading screen, then the replay paused at the tape's first decision, overlay shown |
 | A6 | A run with both a `.run` and a tape (0QMW9DE588F4's fixture) | One entry, not two; the charm shows on it |

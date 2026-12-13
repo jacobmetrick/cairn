@@ -127,7 +127,8 @@ play a seed twice. The original start time beside the replay's (section 8) would
    folder (R2).
 3. **Places**: the charm left of the date and seed lines (top right of the page); the chooser by the glyph. 0.24.2,
    the user's windowed look: the charm left of the run's summary line (the victory or defeat quote under the top bar),
-   12 px before its drawn text (centred in a wide box), and centred on its lines' height.
+   12 px before its drawn text (centred in a wide box), and centred on its lines' height. 0.24.3, the user again:
+   right under the character portraits (`%PlayerIconContainer`'s icons, a co-op run's together), centred, 4 px below.
 4. **Edge tapes**: every tape is listed (in progress marked in the quote line); a co-op run is one entry, the player
    icon picks the seat.
 
