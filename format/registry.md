@@ -156,7 +156,8 @@ can be a platform account ID, so tools must not print it). Text model IDs are `C
 Keys 2 aux type (text), 3 owner, 4 data, 5 index, 6 data 2, 7 gold, 8 game action ID, 9 hook ID, 10 `GameActionType`
 name; aux types `event_option`, `rest_option`, `treasure_relic`, `card_select`, `shop_purchase`, `reward_obtained`,
 `reward_skipped`, `crystal_sphere_board`, `crystal_sphere_click`, `hook_action` (core 6.6), `action_resumed` (E5),
-`action_cancelled` (E18). Keys 8–10 are promised by caps 1 and 2.
+`action_cancelled` (E18), `end_turn` (spec 5.7: the owner's turn ended with no game action; key 5 the turn number,
+key 4 `can_back_out` or `cannot_back_out`; Cairn Recorder 1.14.0). Keys 8–10 are promised by caps 1 and 2.
 
 ### 3.6 Fault (6), Checksum (7), PlayResolved (12)
 

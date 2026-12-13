@@ -94,7 +94,14 @@ buttons (prefixes and postfixes, which still run), and Run History Plus reuses `
 - **Cairn's recording of a run that STS2PGN drives doesn't replay.** In all five envs, including the one whose mod
   (Run History Plus) doesn't touch gameplay, the Cairn tape recorded during STS2PGN's script stalls at the first turn
   of floor 2 (6 of 195 decisions, no checksum differs). The hand-played tape of the same run replays clean, so this is
-  about recording under STS2PGN's automation, not the tier 2 mods. Not looked into here.
+  about recording under STS2PGN's automation, not the tier 2 mods. **Cause, fixed in Cairn Recorder 1.14.0 and
+  Playback 0.26.0:** STS2PGN ends each turn by calling the game's `PlayerCmd.EndTurn` directly, with no game action
+  running, as the game's own AutoSlay does, instead of the end-turn button's `EndPlayerTurnAction`. That end takes no
+  action ID and sends nothing, so Recorder 1.13.1 had nothing to record (34 turn ends missing: 195 decisions for the hand
+  tape's 229), and the replay waited at the first turn for an end the tape didn't hold. 1.14.0 records such an end as
+  an `end_turn` Aux (format spec 5.7) and Playback 0.26.0 makes the same call. The run re-recorded under STS2PGN with
+  them (env `rm-endturn`) replays clean: 229 of 229 decisions, 324 checksums, none differ. Tapes recorded before 1.14.0
+  under such a tool stay unreplayable.
 
 ## Not covered
 

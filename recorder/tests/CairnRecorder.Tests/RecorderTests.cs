@@ -22,6 +22,20 @@ public class RecordsTests
     }
 
     [Fact]
+    public void A_direct_end_turn_is_an_end_turn_aux()
+    {
+        // Registry 3.5 end_turn: owner, key 5 the turn number, key 4 whether the turn may be taken back; no action ID.
+        var e = Records.MakeEndTurn(1, 3, canBackOut: false);
+        Assert.Equal(5ul, e.GetUInt(0));
+        Assert.Equal("end_turn", e.GetText(2));
+        Assert.Equal(1ul, e.GetUInt(3));
+        Assert.Equal("cannot_back_out", e.GetText(4));
+        Assert.Equal(3ul, e.GetUInt(5));
+        Assert.Null(e.Get(8));
+        Assert.Equal("can_back_out", Records.MakeEndTurn(1, 1, canBackOut: true).GetText(4));
+    }
+
+    [Fact]
     public void RunEnd_holds_the_result_and_the_run_history_entry()
     {
         // Registry 3.11: the result and the RunHistory as the game writes its .run (key 11); none of 1.12.0's save keys.

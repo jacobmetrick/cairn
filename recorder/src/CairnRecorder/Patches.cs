@@ -434,6 +434,18 @@ internal static class AutoPlayPatch
     }
 }
 
+/// <summary>
+/// The game's own command that ends a player's turn. The end-turn button reaches it through an
+/// <c>EndPlayerTurnAction</c> (an Action record); a card such as Void Form and a player's death call it from inside a
+/// running action. A call with no action running is an input of its own (the game's AutoSlay makes one, and so can a
+/// mod or tool that drives the game), recorded as an <c>end_turn</c> Aux.
+/// </summary>
+[HarmonyPatch(typeof(PlayerCmd), nameof(PlayerCmd.EndTurn))]
+internal static class DirectEndTurnPatch
+{
+    private static void Prefix(Player player, bool canBackOut) => RecordingSession.Current?.RecordDirectEndTurn(player, canBackOut);
+}
+
 [HarmonyPatch(typeof(CrystalSphereMinigame))]
 internal static class CrystalSpherePatches
 {

@@ -296,11 +296,20 @@ usual for a room entry.
 ### 5.7 Inputs and reward claims
 
 Inputs are the meaning-level records: Action, Choice, RewardClaim, ShopBuy, RestOption, the input Auxes (an
-`event_option`, a Blitz `shop_purchase`), ConsoleCommand and ModChoice. An Action and a Choice also hold the game's own
+`event_option`, a Blitz `shop_purchase`, an `end_turn`), ConsoleCommand and ModChoice. An Action and a Choice also hold the game's own
 serialized form of the input, written with the game's `PacketWriter` (Action key 5 the type name and key 4 the bytes,
 Choice key 4), which a replayer on the build named in the header (keys 2, 101, 103, 122) may decode with the game's
 own `Deserialize`. A tape holds no other raw form: the RawInput record (kind 18, key 40) and capability 6, the local
 player's out-of-combat messages, were taken out again on 2026-12-12 (design 6) and their numbers are free (registry).
+
+A player's turn usually ends with the end-turn button's action (an Action record, `NetEndPlayerTurnAction`), and a card
+or a death ends it from inside the action that runs it. The game's own command that ends a turn (`PlayerCmd.EndTurn`)
+can also be called with no game action running: the game's AutoSlay does, and so can a tool or mod that drives the
+game. That end takes no action ID and sends nothing, so no Action holds it; the writer records it as an `end_turn` Aux
+(key 3 the player, key 5 the turn number, key 4 `can_back_out` or `cannot_back_out`, the call's argument), at the
+point of the call, before the turn's end runs. A replayer makes the same call there once the player can act in that
+turn; a turn already ended is left as it is (the call changes nothing then). A writer before Cairn Recorder 1.14.0
+wrote nothing for such an end, and a replay of its tape waits at that turn.
 
 A RewardClaim names the reward as the game's reward set held it when it was selected: key 10 the set's ID (the one a
 RewardSetBegun, kind 22, gave it) and key 11 the reward's position among the set's rewards, so a replayer can select

@@ -393,6 +393,7 @@ static class SelfTest
             Rec(20, CborValue.NewMap().Set(0, 15).Set(2, "help").Set(6, CborValue.Bool(false))),
             Rec(21, CborValue.NewMap().Set(0, 15).Set(2, "fight").Set(5, 9).Set(6, CborValue.Bool(true))),
             Rec(22, CborValue.NewMap().Set(0, 15).Set(2, "nosuch")),
+            Rec(23, CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "end_turn").Set(3, 1).Set(4, "cannot_back_out").Set(5, 2)),
         };
         var script = ReplayScript.Build(records);
         StepRole Role(int record) => script.Steps.First(s => s.Record.Index == record).Role;
@@ -401,15 +402,18 @@ static class SelfTest
         Check(Role(14) == StepRole.Expected && Role(15) == StepRole.Input, "script: a 0-gold purchase on entering a shop is the game's (Lord's Parasol), a paid one an input");
         Check(Role(16) == StepRole.Expected && Role(17) == StepRole.Info && Role(18) == StepRole.Input, "script: card claim expected, reward set info, a run-changing console command an input");
         Check(Role(19) == StepRole.Info && Role(20) == StepRole.Info && Role(21) == StepRole.Info && Role(22) == StepRole.Info, "script: console results, commands that change nothing, a co-op action's command and unknown commands are info");
+        var endTurn = (AuxRecord)records[23];
+        Check(Role(23) == StepRole.Input && script.Steps.First(s => s.Record.Index == 23).IsDecision && endTurn.AuxType == AuxRecord.EndTurn
+            && endTurn.OptionIndex == 2 && endTurn.DataText == "cannot_back_out", "script: a direct end of the turn (aux end_turn) is an input decision with its turn number");
         var gold = (ConsoleCommandRecord)records[18];
         Check(gold.Line == "gold 50" && gold.Issuer == 1 && gold.Succeeded == true && gold.Refused == false && gold.EncounterSeed == 12345678901234567890ul && ((ConsoleCommandRecord)records[20]).Result == null && !((ConsoleCommandRecord)records[22]).Known, "records: a console command, its linked result and seed");
-        Check(script.DecisionCount == 5, $"script: 5 decisions ({script.DecisionCount})");
+        Check(script.DecisionCount == 6, $"script: 6 decisions ({script.DecisionCount})");
         var from = script.StartingAfter(2);
         Check(from.Steps.Where(s => s.Record.Index <= 2).All(s => s.Role == StepRole.Discarded) && from.DecisionsBefore == 0, "script: steps up to the checkpoint are not replayed");
         Check(from.Steps.First(s => s.Record.Index == 4).Role == StepRole.Discarded && from.Steps.First(s => s.Record.Index == 3).Role == StepRole.Checkpoint,
             "script: a load runs no act entry, so the one before the room's first decision is not expected");
         var later = script.StartingAfter(11);
-        Check(later.DecisionsBefore == 3 && later.DecisionCount == 5 && later.Steps.First(s => s.Record.Index == 12).Role == StepRole.Checkpoint, "script: from floor 2's checkpoint");
+        Check(later.DecisionsBefore == 3 && later.DecisionCount == 6 && later.Steps.First(s => s.Record.Index == 12).Role == StepRole.Checkpoint, "script: from floor 2's checkpoint");
         var room = (BoundaryRecord)records[3];
         Check(room.Type == CairnPlayback.Core.BoundaryType.RoomEnter && room.TotalFloor == 1 && room.Room == "EventRoom" && room.State?.Hp == 70 && room.State?.DeckCrc == 1234
             && room.State?.Potions?.Single() == "POTION.A" && room.RunRng?[1] == 2, "records: a room entry's fields and state anchor");

@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Cairn.Tape;
 using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Actions;
 using MegaCrit.Sts2.Core.Entities.Models;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -75,6 +76,22 @@ internal sealed partial class RecordingSession
         var bytes = Serialize(net);
         Emit(Records.MakeAction(net.ToId(), action.OwnerId, bytes, net.GetType().Name, action.Id));
         CheckRoundTrip(net.GetType(), bytes);
+    });
+
+    /// <summary>
+    /// <c>PlayerCmd.EndTurn</c> called before it changes anything. With no game action running, the local player's turn
+    /// ends without an <c>EndPlayerTurnAction</c>, so no Action record holds it: an <c>end_turn</c> Aux does (spec 5.7).
+    /// A call from inside an action (Void Form, a death, the end-turn action itself) replays with that action, and one
+    /// that changes nothing (the turn already ended, a dead player) is skipped. Seen with a tool that ended every turn
+    /// this way: the replay waited at the first turn for an end that the tape never held.
+    /// </summary>
+    public void RecordDirectEndTurn(Player player, bool canBackOut) => Guarded("direct end turn", () =>
+    {
+        if (player == null || !LocalContext.IsMe(player) || player.Creature.IsDead) return;
+        var combat = CombatManager.Instance;
+        if (!combat.IsInProgress || combat.IsPlayerReadyToEndTurn(player)) return;
+        if (_executor?.CurrentlyRunningAction != null) return;
+        Emit(Records.MakeEndTurn(player.NetId, player.PlayerCombatState?.TurnNumber ?? 0, canBackOut));
     });
 
     private void OnActionEnqueued(GameAction action) => Guarded("action enqueued", () =>

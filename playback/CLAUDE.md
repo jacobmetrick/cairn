@@ -102,6 +102,12 @@ tape's checkpoint loaded, and that replay took it for its own next room entry: 5
 it had 6 divergences at floor 2's room entry ("floor 1, recorded 2", every checksum the same). Since 0.11.0 at least,
 seen only with those two tapes next to each other (the route-A sample of 2026-12-13); not a replay bug, and a
 replay from Run History waits at the tape's end, so only the check was hit.
+0.26.0: an `end_turn` Aux (Cairn Recorder 1.14.0, format spec 5.7: a turn ended by a direct `PlayerCmd.EndTurn` with
+no game action running, as the game's AutoSlay and tools that drive the game end turns) is an input decision: once the
+player can act in the recorded turn, Playback makes the same call (`ReplayController.DirectEndTurnAsync`); a turn
+already ended is left as it is, and another turn number than the recorded one is a divergence. Tapes recorded before
+1.14.0 under such a tool have nothing there and wait at their first turn's end (5VXK7DT52H1H under STS2PGN's script
+mode: floor 2, 6 of 195 decisions).
 Next: take over.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar

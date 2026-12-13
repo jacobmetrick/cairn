@@ -17,7 +17,17 @@ internal static class Records
         AuxCardSelect = "card_select", AuxShopPurchase = "shop_purchase", AuxRewardObtained = "reward_obtained",
         AuxRewardSkipped = "reward_skipped", AuxCrystalSphereBoard = "crystal_sphere_board",
         AuxCrystalSphereClick = "crystal_sphere_click", AuxHookAction = "hook_action", AuxActionResumed = "action_resumed",
-        AuxActionCancelled = "action_cancelled";
+        AuxActionCancelled = "action_cancelled", AuxEndTurn = "end_turn";
+
+    /// <summary>Aux <c>end_turn</c> key 4: whether the player may still take the end of the turn back.</summary>
+    public const string EndTurnCanBackOut = "can_back_out", EndTurnCannotBackOut = "cannot_back_out";
+
+    /// <summary>
+    /// A turn ended by a direct <c>PlayerCmd.EndTurn</c> call outside any game action (registry 3.5 <c>end_turn</c>,
+    /// spec 5.7): key 5 the player's turn number, key 4 <see cref="EndTurnCanBackOut"/> or <see cref="EndTurnCannotBackOut"/>.
+    /// </summary>
+    public static CborValue MakeEndTurn(ulong owner, int turnNumber, bool canBackOut) =>
+        MakeAux(AuxEndTurn, owner, data: canBackOut ? EndTurnCanBackOut : EndTurnCannotBackOut, index: turnNumber);
 
     // Checkpoint points (registry 3.9).
     // Point 4 (1.10.0): a fight inside an event as it starts; its save is not one the game makes (spec 5.4).

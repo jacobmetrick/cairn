@@ -116,6 +116,13 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
   which every player's pick goes through (`RewardSelectedPatch`; without it the local picks come from
   `SelectLocalReward`, without the slot). The local player's card reward completed by a pick has its claim written
   **before** that pick's Choice (`TakeCardClaim`), so Playback opens that reward and lets the pick answer it.
+- **Direct end turns** (1.14.0; format spec 5.7, aux `end_turn`): `DirectEndTurnPatch`, a prefix on the game's
+  `PlayerCmd.EndTurn`. The end-turn button goes through `EndPlayerTurnAction` (an Action record), and a card (Void
+  Form) or a death calls the command from inside a running action; a call with no action running, for the local player,
+  alive, in a fight, whose turn has not ended yet, is an input no Action holds, written as `end_turn` with the turn
+  number and the call's `canBackOut`. The game's AutoSlay ends turns this way, and so did STS2PGN's script mode: every
+  Cairn tape recorded while it drove 5VXK7DT52H1H (1.13.1) stalled at floor 2's first turn, waiting for an end of the
+  turn the tape never held (`docs/research/REPLAY-MODS-TIER2.md`).
 - **Round trip** (`check_round_trip`, `RoundTrip.cs`): an Action's and a Choice's bytes are read back with the game's
   `PacketReader` and must write the same bytes; a failing type gets one Fault.
 - **Raw inputs** (1.5.0 to 1.8.0; taken out in 1.9.0, design 6, `docs/RAW-FEED.md`): the local player's out-of-combat

@@ -1,6 +1,7 @@
 using CairnPlayback.Core;
 using Godot;
 using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Models;
 using MegaCrit.Sts2.Core.Entities.Multiplayer;
@@ -752,6 +753,8 @@ internal sealed partial class ReplayController
                 return await UiDriver.ChooseRestOptionAsync(this, step, aux.DataText ?? "");
             case AuxRecord { AuxType: AuxRecord.CrystalSphereClick } aux:
                 return await UiDriver.CrystalSphereClickAsync(this, step, aux);
+            case AuxRecord { AuxType: AuxRecord.EndTurn } aux:
+                return await DirectEndTurnAsync(step, aux);
             case AuxRecord aux when ReplayScript.IsBlitzPurchase(aux):
                 return await UiDriver.BuyBlitzAsync(this, step, ReplayScript.BlitzEntryType(aux)!);
             case RewardClaimRecord claim:
@@ -838,6 +841,45 @@ internal sealed partial class ReplayController
         if (await WaitForObservedActionAsync(step, record.TypeName, 10)) return true;
         Diverge(step, record.TypeName, "the game did not execute it");
         return false;
+    }
+
+    /// <summary>
+    /// An <c>end_turn</c> Aux (Cairn Recorder 1.14.0): the turn was ended by a direct <c>PlayerCmd.EndTurn</c> with no
+    /// game action running, so no Action record holds it and no game action ID was spent. It is made the same way, once
+    /// the player can act in the recorded turn. Tapes recorded while the game's AutoSlay or a tool drove the run end
+    /// their turns so; before 1.14.0 they had no record there and the replay waited for the turn's end at the first turn.
+    /// A turn already ended (a hook made the same call in the replay) is not ended twice: the call changes nothing then.
+    /// </summary>
+    private async Task<bool> DirectEndTurnAsync(ReplayStep step, AuxRecord aux)
+    {
+        var me = Me;
+        if (me == null) return false;
+        SetWaiting("Waiting until the game accepts the end of the turn");
+        var combat = CombatManager.Instance;
+        if (!await WaitUntilAsync(() => combat.IsPlayerReadyToEndTurn(me) || PlayerCanAct(), 30))
+        {
+            Diverge(step, "end turn", "combat never returned to the player's turn");
+            return false;
+        }
+        if (combat.IsPlayerReadyToEndTurn(me))
+        {
+            Log.Line($"#{aux.Index} step {step.Number}: end turn (the turn has already ended)");
+            return true;
+        }
+        int live = me.PlayerCombatState?.TurnNumber ?? 0;
+        if (aux.OptionIndex is { } recorded && recorded != live)
+        {
+            Diverge(step, "end turn", $"recorded in turn {recorded}, the game is in turn {live}");
+            return false;
+        }
+        if (!await NoScreenWaitingAsync(step)) return false;
+        BackBeforeFightAction(step);
+        bool canBackOut = aux.DataText != "cannot_back_out";
+        Log.Line($"#{aux.Index} step {step.Number}: end turn {live} directly (can back out: {canBackOut})");
+        _issuing++;
+        try { PlayerCmd.EndTurn(me, canBackOut); }
+        finally { _issuing--; }
+        return true;
     }
 
     /// <summary>The largest gap of action IDs <see cref="SkipSpentActionIds"/> closes; a larger one is left to the checks.</summary>

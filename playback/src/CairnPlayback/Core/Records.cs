@@ -280,6 +280,12 @@ public sealed class AuxRecord : TapeRecord
     /// before it ran. Its ID is on no other record.
     /// </summary>
     public const string ActionCancelled = "action_cancelled";
+    /// <summary>
+    /// Cairn Recorder 1.14.0: the local player's turn ended by a direct <c>PlayerCmd.EndTurn</c> call with no game action
+    /// running (the game's AutoSlay, a tool that drives the game), which no Action record holds. Key 5 (<see
+    /// cref="OptionIndex"/>) the turn number, key 4 <c>can_back_out</c> or <c>cannot_back_out</c>.
+    /// </summary>
+    public const string EndTurn = "end_turn";
 
     public AuxRecord(int index, long offset, CborMap raw) : base(index, offset, raw)
     {
