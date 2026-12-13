@@ -35,9 +35,13 @@ read for ideas only: no code of it is copied into Cairn. File references below a
   load. Its "final attempt" bug isn't about the user's Save & Quit. It takes the newest segment as the kept route. The
   last four segments of run `SYMXBW3YFNXA` are empty reloads, made after the run had ended (the measurement's loads of
   the run's saves), and the last one is at floor 4.
-- **Ranked changes for Playback** are at the end. The daily score guard is done (0.25.1).
-  Next, measure how many in-fight Backs load because of the turn loop, before deciding on a loop restart. Then decide on
-  skipping preloads in the first seek. No new seek work is needed for in-replay seeks.
+- **Ranked changes for Playback** are at the end. The daily score guard is done (0.25.1). The other two candidates were
+  measured and are not worth building (section 7):
+  - A turn-loop restart would help only co-op Backs across a turn's end (about 0.6 s each), and 尖塔replay's restart
+    refuses that case.
+  - Skipping the preloads on the first seek saves 0.2–0.3 s once per launch, but the replay after it stalled every
+    time.
+  No new seek work is needed for in-replay seeks.
 
 ## 1. Seek inside an open replay
 
@@ -375,13 +379,115 @@ lists it as unsupported (the root `CLAUDE.md`'s example is a `playback/docs/UNSU
   (`FullCheckpointAtOrBefore`), not only earlier ones. Cairn's turn seeks already write back a kept turn copy
   (`docs/TURN-SEEKS.md`).
 
+## 7. Follow-up measurements (2026-12-13)
+
+These were run to decide on ranked changes 2 and 3. All are headless, on game v0.114.0 and Playback 0.25.1, on this
+PC with no other check running.
+
+### 7.1 How often a Back loads because of the turn loop
+
+A fight copy is written back only where the turn loop waits as it waited at the copy (`FightCopies.SameTurnStage`).
+Otherwise the Back loads and logs "the fight copy of record #N was taken with the turn loop at …; not written back".
+
+- **The whole Back sweep** (`new-back-cases.tsv`, all 10 cases, `tapes\rra17`, envs `cn-tl-back` and
+  `cn-tl-back-coop`) was clean in every case, with 1,277 Backs. Not one Back refused a copy for the turn loop.
+  - The 16 `load-in-fight` Backs are all Backs from a choice paused inside an action, which load by design. Each
+    follows a `fight-copy+game` in the same chain.
+  - In single player the loop's second wait passes at once, so a copy and the live fight always agree.
+- **The sweep's co-op cases** Back only at room exits, so I ran co-op Backs inside fights too (env
+  `cn-tl2-back-coop`): 743C77T9VBXN at `45:4,72:4,113:2,122:4,239:4,264:4,338:4,382:4` and 0HMKWXD21573 at
+  `58:4,83:4,112:4,135:4,190:4`.
+  - Both played on clean, with 50 Backs: 22 `fight-copy` (median 33 ms), 14 `fight-copy+game` and 14
+    `load-in-fight`.
+  - 35 copies were refused for the turn loop. In 12 of the 13 chains, the Back that crossed a turn's end (from the
+    turn's first decision back over the end turn) loaded, in 0.24–1.49 s, median about 0.65 s.
+  - In every case the turn loop stood waiting for the teammate's ready ("turn end signalled") while the copy had been
+    taken before the turn's end ("turn end awaited"), or the other way round.
+- **尖塔replay's restart doesn't cover this case.** `ResumeTurnLoopIfNeeded` starts a new loop only when the old
+  loop's task has finished, or when both its signals are still pending. Otherwise it throws. Here the old loop is
+  alive and waiting on the begin-enemy-turn signal.
+  - A restart would have to abandon that live loop: replace its completion sources and leave the old task waiting
+    forever.
+  - Or it would have to drive the old loop on to where the copy's stage is.
+  - Both go further than 尖塔replay does, inside the game's own turn machinery.
+- **Verdict: parked.** The gain is co-op only: about 0.6 s on one Back per turn crossed while stepping back through a
+  co-op fight. The risk is a fight with two loops, or a loop that never ends.
+
+### 7.2 Skipping the asset preloads on a seek from the main menu
+
+I used a throwaway build (not committed): `BackLoadNoPreloads` also skipped the run, act and room preloads while a
+seek's `NGame.LoadRun` ran. Env `cn-xpre-seek` ran 24 launches, each a cold seek to floor 19, 30 or 46 on the two
+seek-measure tapes (7X40QM2N7HKV, N5WQALPVD6BR from `tapes\playback`), then the replay to the tape's end. The two
+builds alternated, twice through. Each launch seeks both tapes, so the first seek of a launch is the cold one a player
+gets from Run History, and the second is a different run in the same launch.
+
+| Floor | First seek of a launch: preloads / skipped | Second seek: preloads / skipped | `LoadRun`, first seek: preloads / skipped |
+|---|---|---|---|
+| 19 | 1.11 / 0.90 s | 0.86 / 0.30 s | 768 / 537 ms |
+| 30 | 1.22 / 0.99 s | 0.83 / 0.34 s | 840 / 590 ms |
+| 46 | 1.00 / 0.72 s | 0.91 / 0.68 s | 754 / 427 ms |
+
+Each cell is a median of 4. Every seek landed clean.
+
+- **The gain is about 0.2–0.3 s on the cold seek a player sees**, once per launch. The first seek still pays the
+  game's first loads of that run's assets as they are used. The second seek gains more (0.5 s), because the game
+  already has much of it loaded from the first.
+- **Every replay after a skipped-preload seek stalled.** That was all 12 launches with both tapes each, 24 replays. In
+  each, the replay waited 20 s for its next room entry and stopped "stuck: the game did not reach this point", while
+  the game showed itself in that room, idle (`WaitWatch`: "room RestSiteRoom (stack 1), floor 47; changing rooms False;
+  executor idle"). The 24 replays after a normal seek were all clean.
+  - So the game entered the room without the replay seeing its `RoomEntered`, or entered it differently. The cause was
+    not looked into further.
+  - A Back's load can skip the preloads safely because the run's assets are already loaded in that launch.
+- **Verdict: not built.** The gain is a quarter of a second once per launch, under a loading screen, against a broken
+  replay whose cause is unknown.
+
+### 7.3 Playback's use of private game members, and what happens when they change
+
+Playback already reaches into the game's private fields and methods in about 33 files, roughly 70 places. For
+example:
+- Run History's patches (`RunHistoryTapes`, 17);
+- the screen driving (`UiDriver`, 9);
+- the fight copies' screen and turn-loop reads (`FightCopies`, 8);
+- the input guard (`ReplayInputGuard`, 5);
+- the event fight load (`RunManager.EnterRoomInternal`, `ExitCurrentRooms`);
+- the combat leftovers (`PlayerCombatState._stars`, `TurnNumber`'s backing field);
+- `Memento` itself, which copies every private field it reaches by design.
+
+What happens when the game changes one of them:
+
+- **Most fail safe**, because the member is looked up once into a nullable field and the feature is skipped when it's
+  missing. Examples:
+  - `FightCopies.TurnStage` returns null, and then copies are used as before.
+  - Each `EventFightLoad` reflection target is checked before use.
+  - Run History's eight patches are each applied on their own (`RunHistoryTapes.Install`); one the game lacks leaves
+    that part of the screen the game's own.
+  - The new `DrivenRunGuards.Install` patches each method on its own too.
+- **Seven are fragile:** Harmony patches that name a game method by string (most of them private) and go through
+  `PatchAll`.
+  - `TreasureAwards` (`AnimateRelicAwards`), `DeclaredConfigReplay` (`NGame.Quit`), and five in `ReplayInputGuard`
+    (`OnDiscardButtonPressed`, `SelectCard`, `OnAlternateRewardSelected`, `OnProceedButtonPressed`,
+    `OnChestButtonReleased`).
+  - If the game renames one, `PatchAll` throws inside `ModEntry.Initialize` and the patching after it doesn't happen.
+  - Each one installed on its own, as Run History's are, would make them fail safe. That's a small follow-up.
+- **Game updates are caught before players see them.** The mod refuses a game whose major.minor differs from the build
+  it was compiled for (`GameBuild.Matches`). So every new game version means a new build, T0 against the new game copy
+  and the route-A and Back runs, which catch a renamed or reshaped member.
+- **A turn-loop restart could fall back, but only partly.** It could check for its two private methods at start, with
+  the expected signatures. If either is missing it could stay off, so the Back loads as today: that's the fallback
+  asked about. What can't be checked that way is a change in what the methods do, with the same names and signatures.
+  The replay's recorded checksums would catch the result as a divergence, but only after the Back, in the player's
+  replay. A version check doesn't help there: a patch release (v0.114.0 to v0.114.1) can change behaviour under the
+  same names. So yes, a fallback for a missing method is easy, but a changed one would mean fixing our code after the
+  fact. That, together with the small gain, is why 7.1 is parked.
+
 ## Ranked changes for Playback
 
 | # | Change | Expected gain | Risk and notes |
 |---|---|---|---|
 | 1 | **Done in 0.25.1: guard the run's end while Playback drives the run** (`DrivenRunGuards`: the daily score upload, run metrics, Architect stats, the history write; confirmed in a game check). | No leaderboard score posted under the viewer's account from a daily tape. Safety, not speed. | Low: an explicit list of game methods, each patched only if present. Generic. |
-| 2 | **Count the in-fight Backs that load only because of the turn loop's stage** (`FightCopies.TurnStage` refusals, logged with a reason). If they are frequent, restart the loop after the write-back, from a player-play boundary only, refusing if the old loop task is still running. | Each such Back goes from about 1.0 s (a load and the fight replayed) to about 34 ms. Worth it only if the count is large. | Medium: private game methods by reflection. Re-check on every game build; co-op ready signals need care (743C77T9VBXN `113:2`). |
-| 3 | **Skip the preloads on the first seek too** (`BackLoadNoPreloads` for every in-run load, or for a seek from Run History), measured against the room's first frames. | Up to about 0.5 s of the cold seek's 0.7–1.1 s (`LoadRun` 657–792 ms with preloads, 146 ms without). Some of it comes back as assets loading on first use. | Low to medium: assets load on first use in the room, which in a window may show as stutter under the loading screen. Measure first. |
+| 2 | **Measured, parked:** restart the turn loop after a fight copy's write-back (section 7.1). Solo: none of 1,277 Backs needed it. Co-op: a Back across a turn's end loads instead (12 of 13 chains), and 尖塔replay's restart refuses that very case (the old loop is still waiting for the teammate's ready). | Co-op only: such a Back takes 0.24–1.49 s (median about 0.65 s) instead of about 35 ms. | Needs abandoning the game's live turn loop, which goes further than 尖塔replay. Not worth it for co-op Backs alone. |
+| 3 | **Measured, not built:** skip the asset preloads on the first seek too (section 7.2). | The first seek of a launch goes from 1.0–1.2 s to 0.7–1.0 s, once per launch. | Every replay after such a seek stalled at its next room entry, on both tapes and every floor. Cause not found. |
 | 4 | **Correct REPLAY-MODS-MEASURES' seek comparison.** Done with this page: Cairn's in-replay seek is 0.20 s load and 0.30 s median to target, against 尖塔replay's 0.31–0.38 s. | Accurate docs. | None. |
 | 5 | (Later, only if needed) a scratch progress during a replay instead of keep-and-restore. | Reads during a replay see the player's real progress. No measured problem today. | Low. |
 
