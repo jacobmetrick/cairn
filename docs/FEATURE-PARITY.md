@@ -193,12 +193,28 @@ is started yet.
 | Full combat-state dumps on request, without editing config | Per run, per env or from Playback; today an env's repro flag is edited by hand |
 | A save setting after Take over | Once Playback has Take over; how a saving taken-over run fits its branched tape (Session records, branched tapes) |
 | Shared replay mode | Players watch together, each a real co-op client on a seat; only the host has controls. Builds on co-op Playback |
-| Take over (Playback) | Hand the replayed run to the player at any point, with its branched tape. Not in the first overlay (2026-12-12); wanted later |
+| Take over (Playback) | Hand the replayed run to the player at any point, with its branched tape. Not in the first overlay. **Wanted next** (2026-12-12) |
 | Show the paths a reload undid (Playback) | A save and quit or a rollback marks what the reload undid as superseded, and a replay skips it (format spec 5.6), so a replay follows the path that went on. Wanted later: a toggle in Details to watch the undone paths too, rejoining the trunk at the reload. Parked 2026-12-12 |
-| Attention display toggle | Show what the recording player looked at and was offered (old E17). Needs the Recorder to write it first; wanted later |
-| Choose the seat to watch | Watch a co-op tape as any seat, not only the recorded one. Not in the first overlay; wanted later |
-| Import RunReplays logs and Retry the Spire snapshots | Converting them to `.cairn` would be a `cairn-tool` job |
+| Attention display toggle | Show what the recording player looked at and was offered (old E17). Needs the Recorder to write it first. **Wanted next** (2026-12-12) |
+| Choose the seat to watch | Watch a co-op tape as any seat, not only the recorded one. Not in the first overlay. **Wanted next** (2026-12-12) |
+| Back with Workshop mods, and Back during autoplay | Neither is tested yet. **Wanted next** (2026-12-12) |
+| Workshop readiness pass | Before the first Workshop release: the manifests' `version` fields (they read Recorder 1.5.0 and Playback 0.8.1 while the builds are 1.10.0 and 0.20.2: stamped at build, or stale), the Workshop descriptions (Playback's still says replaying the decisions "comes next"), whether Playback lists the Recorder in `dependencies` (being checked, 2026-12-12), and a pass over the Workshop rules R1–R5. Logged 2026-12-12 |
+| Import RunReplays logs and Retry the Spire snapshots | Converting them to `.cairn` would be a `cairn-tool` job. Parked, still wanted (2026-12-12) |
 | Headless stalls | Only if they recur; the new lane already relaunches after a stall |
+
+## Open follow-ups (not features)
+
+Checks and fixes found while building, kept here so they aren't lost (2026-12-12).
+
+| Follow-up | Notes |
+|---|---|
+| Measurements that need a window | Drawing off under the Back cover (`REPLAY-SPEED.md` 7.3), the replay-speed gains, Alt-F4 and the close button with the Recorder's quit wait, floor-strip clicks. Need the user at the machine |
+| Back times on a quiet machine | Re-measure Back after the card-pick, copy-budget and event-fight changes; deferred until the machine is quiet |
+| Back from a fight's second decision to its first | Loaded a checkpoint instead of using a fight copy; keeping a copy of every decision (Playback 0.19.2) may have fixed it, unverified |
+| A stall on `9LJM56441HVB` under load | Playback 0.20.0: 28 s after a seek, then a hang on Back, once in three runs on a busy machine. Being investigated (2026-12-12) |
+| Fight start in events with monsters on screen | Punch Off, The Lantern Key and The Architect get no point-4 checkpoint. Being worked (2026-12-12) |
+| Reference tapes | `new-replay.tsv` and solomon CI still use `tapes\rra17`; moving them to the event-fight re-records is being worked (2026-12-12) |
+| Godot binding crash | The GC finalizing temporaries the engine still uses (Playback 0.19.1 works around it); consider reporting it to Mega Crit |
 
 Not carried over: co-op in the simulator (the new seek loads checkpoints, it does not simulate), the SPGN spec work
 (CDDL and Kaitai checks, spec questions for Spirebird's author, Spirebird's reset-policy entry: `.cairn` has its own
