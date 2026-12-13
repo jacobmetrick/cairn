@@ -475,13 +475,38 @@ internal sealed partial class RecordingSession
     /// its monsters not yet made (their HP rolls are the run's), so the game builds the fight from the save as it did.
     /// The game has no save here (it refuses to serialize an unfinished event fight), so the save is the run's
     /// <c>ToSave(null)</c> with that combat room, unfinished, as its pre-finished room, written as the game writes a
-    /// combat room. A fight whose monsters already stand in the event (a combat-layout event) gets none: its HP rolls
-    /// are behind the save, and a seek there loads the event's room entry as before.
+    /// combat room. A fight whose monsters already stand in the event (a combat-layout event: the game's room has
+    /// <c>ShouldCreateCombat</c> false and the combat state the event made at its start) rolled their HP at the event's
+    /// start (<see cref="OnEventLayoutBuilt"/>); its save gets the RNG streams those rolls moved as they were before
+    /// them, so a load that enters the event again (which makes the monsters again) rolls the same HP and leaves the
+    /// RNG where the recording's fight started. Only when nothing drew from those streams since, and the rolls moved
+    /// no player's RNG; else none, and a seek there loads the event's room entry as before 1.11.0. Any other fight whose
+    /// monsters were made before its room was entered gets none either.
     /// </summary>
     public void OnEventFightStarting(CombatRoom room) => Guarded("event fight checkpoint", () =>
     {
-        if (room.Encounter.HaveMonstersBeenGenerated || !room.ShouldCreateCombat) return;
-        var json = Json(EventFightSave(room));
+        SerializableRun save;
+        if (room.ShouldCreateCombat)
+        {
+            if (room.Encounter.HaveMonstersBeenGenerated) return;
+            save = EventFightSave(room);
+        }
+        else
+        {
+            var layout = _layoutRolls;
+            if (layout == null || !ReferenceEquals(layout.State, room.CombatState))
+            {
+                ModEntry.Log("Event fight in a combat-layout event: its monsters' rolls at the event's start were not seen; no event fight checkpoint.");
+                return;
+            }
+            save = EventFightSave(room);
+            if (!layout.RewindInto(save.SerializableRng, out string why))
+            {
+                ModEntry.Log($"Event fight in a combat-layout event: {why}; no event fight checkpoint.");
+                return;
+            }
+        }
+        var json = Json(save);
         FlushReserved();
         FlushFightEnd();
         var counters = ReadCounters();
@@ -489,6 +514,21 @@ internal sealed partial class RecordingSession
         long n = Emit(Records.MakeCheckpoint(Records.PointEventFightStart, _state.TotalFloor, json, SchemaVersion(), counters, modState, ReadLeftovers()));
         // The fight's room entry names it (Boundary key 41).
         if (n >= 0) _roomCheckpoint = n;
+    });
+
+    private LayoutRolls? _layoutRolls;
+
+    /// <summary>
+    /// The game readied an event's fight as the event was entered (<c>EventCombatSynchronizer.InitializeForEvent</c>):
+    /// for a combat-layout event <paramref name="layout"/> is the combat state it made, monsters and all, and
+    /// <paramref name="before"/> the RNG before it did. Kept for that event's fight checkpoint.
+    /// </summary>
+    public void OnEventLayoutBuilt(CombatState? layout, RunRngSnapshot? before) => Guarded("event layout", () =>
+    {
+        _layoutRolls = null;
+        if (layout == null || before == null) return;
+        var after = RunRngSnapshot.Take();
+        if (after != null) _layoutRolls = new LayoutRolls(layout, before, after);
     });
 
     /// <summary>The run's save with <paramref name="room"/>, not finished, as its pre-finished room: the fields of the

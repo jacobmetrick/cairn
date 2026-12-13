@@ -50,7 +50,8 @@ internal static class GameSavingPatch
 
 /// <summary>
 /// A room is entered (the game's private <c>RunManager.EnterRoomInternal</c>, before its hooks): a fight pushed on top
-/// of an event (<c>EnterRoomWithoutExitingCurrentRoom</c>) gets an event fight checkpoint (point 4). A load's rebuild of
+/// of an event (<c>EnterRoomWithoutExitingCurrentRoom</c>), its monsters made now or (a combat-layout event) at the
+/// event's start, gets an event fight checkpoint (point 4). A load's rebuild of
 /// the room stack (<c>isRestoringRoomStackBase</c>) and a finished fight (its reward screen loading) are not one.
 /// </summary>
 [HarmonyPatch(typeof(RunManager), "EnterRoomInternal")]
@@ -65,6 +66,29 @@ internal static class RoomEnteringPatch
             RecordingSession.Current?.OnEventFightStarting(fight);
         }
         catch (Exception ex) { ModEntry.LogError($"Room-entry hook failed (game unaffected): {ex}"); }
+    }
+}
+
+/// <summary>
+/// An event is entered and the game readies its fight (<c>EventCombatSynchronizer.InitializeForEvent</c>): for an event
+/// with a combat layout it makes the fight's monsters here, at the event's start, rolling their HP from the run's RNG.
+/// The RNG before and after is noted, so the event fight checkpoint (point 4) can give its save the RNG from before
+/// those rolls (<see cref="RecordingSession.OnEventFightStarting"/>).
+/// </summary>
+[HarmonyPatch(typeof(EventCombatSynchronizer), nameof(EventCombatSynchronizer.InitializeForEvent))]
+internal static class EventLayoutBuiltPatch
+{
+    private static void Prefix(out RunRngSnapshot? __state)
+    {
+        __state = null;
+        try { if (RecordingSession.Current != null) __state = RunRngSnapshot.Take(); }
+        catch (Exception ex) { ModEntry.LogError($"Event layout hook failed (game unaffected): {ex}"); }
+    }
+
+    private static void Postfix(EventCombatSynchronizer __instance, RunRngSnapshot? __state)
+    {
+        try { RecordingSession.Current?.OnEventLayoutBuilt(__instance.CombatStateForLayout, __state); }
+        catch (Exception ex) { ModEntry.LogError($"Event layout hook failed (game unaffected): {ex}"); }
     }
 }
 

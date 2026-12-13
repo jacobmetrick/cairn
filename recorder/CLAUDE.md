@@ -76,9 +76,17 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
   room entry and replayed the event (ER0ZY92QYFGU floor 38's Battleworn Dummy: 3.5 s). `RoomEnteringPatch` (a prefix on
   the private `RunManager.EnterRoomInternal`) writes a checkpoint there, before the fight room's hooks and before its
   monsters are made: `ToSave(null)` with the fight as the save's `pre_finished_room`, not finished
-  (`EventFightSave`: the fields of `CombatRoom.ToSerializable`, which throws for an unfinished event fight). A fight
-  whose monsters already stand in the event (`ShouldCreateCombat` false, a combat-layout event such as Punch Off, or
-  monsters generated) gets none. Same body chunk (no cut), the fight's room-enter Boundary names it (key 41), mod state
+  (`EventFightSave`: the fields of `CombatRoom.ToSerializable`, which throws for an unfinished event fight). A
+  combat-layout event's fight (1.11.0; Punch Off, The Lantern Key: the game's fight room has `ShouldCreateCombat` false
+  and is the combat state `EventCombatSynchronizer.InitializeForEvent` made as the event was entered, the monsters'
+  HP rolled from the run's Niche stream there) gets one too: `EventLayoutBuiltPatch` notes the run's and players' RNG
+  before and after `InitializeForEvent` (`RunRngSnapshot`, `LayoutRolls`), and the fight's save gets the streams that
+  moved put back to before (`RngRewind.Plan`), so a load that enters the event again makes the same monsters and
+  ends at the fight's RNG. Only if nothing drew from those streams since and no player's RNG moved; else none (logged).
+  Before 1.11.0 these got none (their rolls were behind the save: a load made the monsters twice). Re-recorded
+  TP82NXS6L4Y2 (floor 15 Punch Off, `tapes\rra21-mev`): point 4 at #505 with Niche 2 back; it needs Playback 0.21.0.
+  Route A holds no Lantern Key fight (its three Lantern Key floors took the other option) and The Architect has no fight. Any other fight
+  whose monsters were made before its room gets none. Same body chunk (no cut), the fight's room-enter Boundary names it (key 41), mod state
   read only (`ModStateOf`: no digest or change records, which follow the game's saves). A resume never matches it
   (`TapeCatalog.PlanResume`: a save and quit in that fight continues from the event's room entry). The fight's end
   already had its fight-end checkpoint (point 2, `SaveRun(combatRoom)` with `parent_event_id`).

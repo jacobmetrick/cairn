@@ -300,7 +300,7 @@ internal static class UiKit
             Rect(0.34f, 0.585f, 0.66f, 0.6f), Rect(0.3f, 0.7f, 0.7f, 0.715f) },
         // the tape's outline alone, drawn square and stretched to TapeArt.Aspect (1.6), so its sides are thinner here
         Glyph.TapeFrame => new[] { Rect(0f, 0f, 1f, 0.1f), Rect(0f, 0.9f, 1f, 1f), Rect(0f, 0f, 0.0625f, 1f), Rect(0.9375f, 0f, 1f, 1f) },
-        // a cassette's hub, turned while loading: a ring with six teeth pointing in (0.20.5, the user's look: a cassette
+        // a cassette's hub, turned while loading: a ring with six teeth pointing in (0.21.1, the user's look: a cassette
         // tape's "negative six-pointed star"; a three-spoked wheel before)
         Glyph.Reel => new[] { Ring(0.5f, 0.5f, 0.3f, 0.46f), HubTeeth(0.5f, 0.5f, 0.16f, 0.31f, 0.055f) },
         _ => Array.Empty<Shape>(),

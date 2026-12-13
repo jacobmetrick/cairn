@@ -231,8 +231,13 @@ A Checkpoint holds a save of the run the game can load as is (design 5.4): full 
   room, with `is_pre_finished` false, `parent_event_id` the event. The game never writes such a save (it refuses to
   serialize an unfinished fight inside an event), and its own load enters such a room alone; a reader puts the event
   under it as the base of the room stack, as the game's load of a finished one does (Cairn Playback
-  `EventFightLoad`). A fight whose monsters already stand in the event before it starts (a combat-layout event) gets
-  none: their rolls are behind the save. It is written in the same body chunk (no cut), the fight's room-enter Boundary
+  `EventFightLoad`). A fight whose monsters already stand in the event before it starts (a combat-layout event: the
+  game makes them, rolling their HP, as the event is entered) gets one from Cairn Recorder 1.11.0 on, with the run's
+  RNG streams those rolls moved put back to before them, so a reader that enters the event again (which makes the
+  monsters again) has the fight's monsters and RNG as they were; it then enters the fight over the combat state the
+  event made, as the game did, not a room that makes monsters of its own (Cairn Playback 0.21.0). It is written only
+  when nothing drew from those streams between the event's start and the fight; else none, and a reader replays the
+  event (as for every such fight before 1.11.0). It is written in the same body chunk (no cut), the fight's room-enter Boundary
   names it (key 41), and a reader that does not know point 4 passes over it (it is not a room checkpoint). Key 7 is the
   save's mod state, read only: mod state change records follow the game's saves alone. A resume never matches it (5.6).
 - **Key 3** says how key 4 is encoded: 0 = the game's `SaveManager.ToJson` of `SerializableRun`, UTF-8. Key 8 is the

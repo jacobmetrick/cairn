@@ -64,7 +64,9 @@ blank white card) is taken off when a fast-forward ends (`Replay/LeftoverCardVfx
 goes past the fight (its rewards, or the event going on), previous turn from there back to the last turn. 0.20.4: the
 choosers' Rewards is called End (the fight's end: its rewards, or the event going on), and the top bar's charm has a
 dark outline and an outlined shadow down and to the right, as the game's top-bar icons (a `CanvasGroup` blends the
-shadow as one picture). 0.20.5: the charm has no shadow (the game's icons have
+shadow as one picture). 0.21.0: a combat-layout event's fight start (point 4 from Cairn Recorder 1.11.0: Punch
+Off, The Lantern Key) is entered over the combat state the event made, and such a fight's end (point 2) no longer
+rolls the monsters' HP twice ("Event fight starts" below). 0.21.1: the charm has no shadow (the game's icons have
 none, only the outline) and a bluish-black body inside its white tape, and the reels on the charm and the loading
 screens are a cassette's hub, a ring with six teeth pointing in. Next: the mod build check, take over.
 
@@ -237,7 +239,21 @@ enters such a room alone (it rebuilds the event under a fight only when the figh
 (a prefix on `RunManager.EnterRoom`, armed by `CheckpointLoad` for point 4 only) enters the event again as the room
 stack's base (`isRestoringRoomStackBase`: no screen, no room hooks; the `RoomEntered` it raises is not compared,
 `ReplayController.OnRoomEntered`) and then the fight on top of it with its hooks, as the recording did; the fight's end
-then goes on into the event. `StepBack.CheckpointFor` takes point 4, so a Back into that fight and the overlay's seek
+then goes on into the event. A combat-layout event's fight (0.21.0, Cairn Recorder 1.11.0: Punch Off, The Lantern
+Key): the event entered again makes the fight's combat state with its monsters (`EventCombatSynchronizer`'s
+`CombatStateForLayout`, HP from the checkpoint's RNG, which the Recorder put back to before those rolls), so the fight
+is entered as the game entered it, a `CombatRoom` over that state with `ShouldCreateCombat` false and the save's
+room's extra rewards, not the save's room (which would make and roll a second set); its combat screen is made as an
+active fight's before it is entered and the game's switch from the event's screen skipped (`LayoutFightScreen`). A
+Playback before 0.21.0 loads such a checkpoint wrongly (monsters made twice: the replay diverges at the fight). Such a
+fight's end (point 2, the game's own load) entered the event again too, whose entry rolled the monsters' HP again from
+a save that stands after the fight; 0.21.0 puts the run's RNG back to the save's after that (`FightEndLayoutRolls`),
+on old tapes too (TP82NXS6L4Y2 floor 15, Back from floor 16 to the rewards: Niche 2 ahead at floor 16 before).
+Proof (2026-12-12, envs `cn-mev-seek`, `cn-mev-back2`, `cn-mev-old`, `cn-mev-evf`): the Recorder 1.11.0 re-record of
+TP82NXS6L4Y2 (`tapes\rra21-mev`) seeked to its point 4 (#505) replays clean to the end; Backs from the fight
+(`510:1`), from its rewards into it (`516:1`, loads #505) and from floor 16 (`530:3`, loads #511) all clean; the old
+tape (`rra20`, no point 4) with the same Backs and ER0ZY92QYFGU's Battleworn Dummy point 4 (`rra19-evfe`, #2703) clean.
+`StepBack.CheckpointFor` takes point 4, so a Back into that fight and the overlay's seek
 to its Fight load it. Tapes without point 4 go on as before (the event's room entry). The combat leftovers go back
 after the load only for a finished fight (a fight-end save), not for a fight under way.
 

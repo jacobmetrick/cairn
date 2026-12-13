@@ -62,7 +62,7 @@ internal static class TapeArt
 
 /// <summary>
 /// The tape charm in the game's top bar, left of the map (0.13.4), drawn and moving as the game's own top-bar buttons
-/// (<c>NTopBarButton</c>): a white tape with a dark body and outline (0.20.5), growing and tilting on hover or focus and settling back after,
+/// (<c>NTopBarButton</c>): a white tape with a dark body and outline (0.21.1), growing and tilting on hover or focus and settling back after,
 /// with no lasting highlight. Pressed (0.13.5), it does what the game's buttons do while held: turns a further 24° and
 /// darkens to 40% over a quarter second (<c>AnimPressDown</c>), its reels turning once, and comes back as it is let go.
 /// A plain control that takes the mouse press itself (<c>gui_input</c>), and the game's confirm or <c>ui_accept</c> when
@@ -77,8 +77,8 @@ internal static class TapeCharm
     private const float PressTurn = Mathf.Tau / 15, PressDark = 0.4f;
     private const double PressSeconds = 0.25;
 
-    /// <summary>The outline, as the game's top-bar icons draw theirs (no shadow: theirs have none, 0.20.5), and the tape's
-    /// body, bluish black, so the charm reads as one object rather than an outline (0.20.5, the user's look).</summary>
+    /// <summary>The outline, as the game's top-bar icons draw theirs (no shadow: theirs have none, 0.21.1), and the tape's
+    /// body, bluish black, so the charm reads as one object rather than an outline (0.21.1, the user's look).</summary>
     private static readonly Color OutlineColor = new(0.05f, 0.05f, 0.08f, 1f), BodyColor = new(0.07f, 0.09f, 0.15f, 1f);
     private const float OutlineWidth = 2.5f;
 
@@ -97,7 +97,7 @@ internal static class TapeCharm
         float w = size * 0.8f, h = w / TapeArt.Aspect;
         var at = new Vector2((size - w) / 2, (size - h) / 2);
         // Drawn as the game's top-bar icons are (0.20.4, the user's look): a dark outline about as thick as the tape's strokes
-        // (copies shifted a little every way), and the white tape on top with its body filled (0.20.5).
+        // (copies shifted a little every way), and the white tape on top with its body filled (0.21.1).
         // Every layer tilts and grows with the hover, and every layer's reels turn with a click, so the outline follows.
         var layers = new List<Control>();
         var allReels = new List<Control>();
