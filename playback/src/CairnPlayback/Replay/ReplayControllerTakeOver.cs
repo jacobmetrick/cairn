@@ -79,7 +79,7 @@ internal sealed partial class ReplayController
         if (stop) Stop($"handed over to the player ({reason})");
         PlaybackStatus.TakenOver = true;
         int heard = PlaybackStatus.RaiseHandedOff(name, file, tail, end, reason);
-        Log.Line(heard > 0 ? "Cairn Recorder records the run on as a branch of this tape." : "Nothing listens for the hand-off (Cairn Recorder is not loaded): the run is not recorded.");
+        Log.Line(heard > 0 ? "Cairn Recorder heard the hand-off (it records a branch when its record_take_over is on; its log says)." : "Nothing listens for the hand-off (Cairn Recorder is not loaded): the run is not recorded.");
         Log.Flush();
         return end;
     }

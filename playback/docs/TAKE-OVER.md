@@ -1,7 +1,8 @@
 # Take over (Playback 0.27.0, Recorder 1.15.0)
 
 At any point of a replay (after a seek, a Back by copy or by load, a turn seek, in a fight or out of one) the player
-can take the run and play on live. Cairn Recorder records what follows as a **branched tape**: the replayed tape's
+can take the run and play on live. With its setting "Record a taken-over run" on (off by default), Cairn Recorder
+records what follows as a **branched tape**: the replayed tape's
 records up to the hand-off, copied byte for byte, then the player's own play, in a new file tied to the original by
 header key 121 (format spec 5.11). FEATURE-PARITY rows "Take over (Playback)" and "Branched tape when a replay is taken
 over"; undo/redo in a live run and room retry with rerolls build on this.
@@ -122,9 +123,12 @@ Header key 121 (registry 1.2): 1 source file name, 2 source content hash (SHA-25
 the hand-off, 5 reason, 6 time (Unix s), 7 the branching recorder `[name, version]`. A reader finds the hand-off point
 as key 3: records from it on are the player's.
 
-Recording the branch is a setting (Cairn Recorder 1.16.0): "Record a taken-over run" on the Recorder's panel in the
-game's Mods screen, `record_take_over` in its `config.json`, on by default. Off, the hand-off happens as usual and
-nothing is recorded (the Recorder's log says why).
+Recording the branch is a setting (Cairn Recorder 1.16.0; off by default from 1.17.0, the user's choice): "Record a
+taken-over run" on the Recorder's panel in the
+game's Mods screen, `record_take_over` in its `config.json`. Off, the hand-off happens as usual and
+nothing is recorded (the Recorder's log says why). The headless `--cairn-check-takeover` needs it on to record a
+branch: a lean `cairn` env of sts2-envs deletes the Recorder's `config.json` at each launch, so its tests (section 8)
+ran with the 1.15.0 default (on) and now need the setting written for them.
 
 ## 5. Saving: not now (the "save setting" row)
 

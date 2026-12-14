@@ -171,7 +171,7 @@ internal sealed class ReplaySession
 
     /// <summary>
     /// The player's first own move after Take over (<see cref="ReplayInputGuard"/>), before it runs: the replay ends, the
-    /// run is the player's, and Cairn Recorder records it on as a branch of the tape. False when the run could not be
+    /// run is the player's, and Cairn Recorder, if its record_take_over is on, records it as a branch of the tape. False when the run could not be
     /// handed over here (then the guard refuses the move as before).
     /// </summary>
     internal bool HandOff(string move)
@@ -193,7 +193,7 @@ internal sealed class ReplaySession
         LoadingScreen.Hide();
         DrawingOff.EndAll("the run was taken over");
         ReplayOverlay.Hide();
-        Notice = PlaybackStatus.Recorded ? "The run is yours; Cairn Recorder records it as a branch of the tape." : "The run is yours (not recorded: Cairn Recorder is not loaded).";
+        Notice = PlaybackStatus.Recorded ? "The run is yours. Cairn Recorder records it as a new tape if \"Record a taken-over run\" is on in its settings." : "The run is yours (not recorded: Cairn Recorder is not loaded).";
         ModEntry.Log($"replay of {Name} handed over to the player at their move \"{move}\"; the run is not saved");
         Raise();
         return true;

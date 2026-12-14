@@ -560,7 +560,7 @@ internal static class ReplayOverlay
     }
 
     private const string TakeOverTip =
-        "play on from here yourself: your next move ends the replay, and Cairn Recorder records the rest as a branch of this tape (the run is not saved)";
+        "play on from here yourself: your next move ends the replay (the run is not saved). With \"Record a taken-over run\" on in Cairn Recorder's settings (main menu, Mods), what you play is recorded as a new tape branched from this one";
 
     private const string ArmedLine =
         "Your next move ends the replay and the run is yours (not saved). Resume replay goes back to the replay.";

@@ -47,10 +47,10 @@ internal sealed class RecorderConfig
     [JsonPropertyName("enabled")] public bool Enabled { get; set; } = true;
 
     /// <summary>
-    /// A run Cairn Playback hands to the player (Take over) is recorded as a branched tape (1.15.0, format spec 5.11). On
-    /// by default; off, what is played after a Take over is not recorded.
+    /// A run Cairn Playback hands to the player (Take over) is recorded as a branched tape (1.15.0, format spec 5.11). Off
+    /// by default (1.17.0, the user's choice): what is played after a Take over is recorded only when this is turned on.
     /// </summary>
-    [JsonPropertyName("record_take_over")] public bool RecordTakeOver { get; set; } = true;
+    [JsonPropertyName("record_take_over")] public bool RecordTakeOver { get; set; }
 
     /// <summary>The game's state checksum after each action (record kind 7). Small.</summary>
     [JsonPropertyName("record_checksums")] public bool RecordChecksums { get; set; } = true;

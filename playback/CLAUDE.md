@@ -119,7 +119,9 @@ lists a branch as its own run (`RunHistoryShelf`, `HistoryRun.Branch`). `--cairn
 check and replays the rest as the player.
 0.27.1: `--cairn-ui` gains `mods:MODID` (the game's Mods screen, that mod's row selected, the info panel's children
 and where they sit written to the check file), `tick:NODE` (a check box pressed) and `menu` (back to the main menu),
-for Cairn Recorder 1.16.0's settings panel there.
+for Cairn Recorder 1.16.0's settings panel there. 0.27.2: Take over's tooltip and the line after a hand-off no longer
+say the run is recorded: Cairn Recorder 1.17.0 records a taken-over run only with "Record a taken-over run" on (off by
+default, the user's choice).
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
