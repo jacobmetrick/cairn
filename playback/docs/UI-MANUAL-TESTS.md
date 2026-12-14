@@ -376,7 +376,7 @@ after a taken-over run; 5GA6 at 0/70 with its quote). The taken-over 0QMW9DE588F
 a re-record by a replay (Recorder 1.7.0) with no timing and run time 0 in every save, so the game's clock counted only
 the seconds from the load at floor 9 to Give Up (decision timing needs a tape from Recorder 1.19.0 on).
 
-## O. A co-op chest's hands and the cursor (0.31.6, `TREASURE-HANDS.md`)
+## O. A co-op chest's hands and the cursor (0.31.6, 0.32.2, `TREASURE-HANDS.md`)
 
 The game hides the mouse cursor on a co-op chest's relic screen and makes the local hand the pointer; in a replay the
 cursor stays and the hands are the run's (the user's choice A, 2026-12-14). Use UKZK8EKNGQ67 (`tapes\rra20`, v0.114),
@@ -386,12 +386,21 @@ floor 6 (a Blitz chest: two rounds, a rock-paper-scissors contest in the first).
 |---|---|---|
 | O1 | Replay UKZK8EKNGQ67 from floor 6, Step until the relics are up, move the mouse around | The normal mouse cursor shows all the time; no hand follows it; the overlay and the top bar are reached and clicked with it |
 | O2 | Step through the picks and the contest (or Play), moving the mouse meanwhile, also off the window and back | The hands come in for the awards and the contest's throws, then go away again; the cursor shows throughout, during the contest too |
-| O3 | In the second round, press F8 and move around the overlay with the keys or a controller | The overlay takes the focus and keeps it; no hand appears or vanishes with the focus |
+| O3 | In keyboard mode (an arrow key), from floor 6's start press F8, then Step with the keys (Enter on Step) through the chest's opening, the first round's picks, the awards and the contest, into the second round | The focus stays on the overlay's Step throughout: no relic takes it as the chest opens or as the second round's choice becomes active (0.32.2; in 0.31.6 the second round's relic took it); no hand appears or vanishes with the focus |
+| O4 | Step on through the second round's picks and awards, until the relics are taken | When the relic screen closes every hand goes off the screen's edges; none stays over the room (0.32.2; in 0.31.6 both stayed where the awards had left them) |
+| O5 | Back into the chest from the map, then Step to its end again | As O3 and O4: the overlay keeps the focus, the hands go at the end |
 
-Headless (`--cairn-ui`), 2026-12-14, env `cn-thands` (v0.114, both mods, the tape in the Recorder's storage):
+0.31.6 in a window, 2026-12-14 (the user, Playback 0.32.1, env `cn-seat-win`): the second round's relic took the focus
+from the overlay (O3) and the hands stayed after the last relics (O4); both fixed in 0.32.2, not yet seen in a window.
+
+Headless (`--cairn-ui`), env `cn-thands` (v0.114, both mods, the tape in the Recorder's storage). 0.31.6, 2026-12-14:
 `open,pick:UKZK,start:6,step,hands,step,hands,step,hands,step,hands,step,hands`, clean: at each wait of both rounds the
 cursor shown, the hands away while picking (`state 0`, not shown) and frozen in for the awards (`state 1`), and a mouse
-motion leaves the local hand's target alone. Not yet seen in a window.
+motion leaves the local hand's target alone. 0.32.2, 2026-12-14:
+`open,pick:UKZK,start:6,kbmode,key:F8,overlayfocus,step,overlayfocus,hands,step,overlayfocus,hands,step,overlayfocus,hands,step,overlayfocus,hands,step,overlayfocus,hands,handsgone`,
+clean, divergences 0: the focus on the overlay's Play at every wait, the game's two grabs (the chest's opening, the
+second round) logged as left out, and after the last award both hands off the screen. The same with the `AnimOut`
+postfix disabled: `handsgone` fails, both hands frozen on the screen.
 
 ## P. A card reward's pick shows its cards (0.32.0)
 

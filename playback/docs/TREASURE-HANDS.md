@@ -84,4 +84,27 @@ has no session and keeps the game's behaviour):
 Take over is single player only, so in co-op the "not taken over" condition never applies yet; were it to, the game's
 own behaviour comes back from the next input state change.
 
-Headless proof and the manual cases: `UI-MANUAL-TESTS.md` O.
+Headless proof and the manual cases: `UI-MANUAL-TESTS.md` O. The user's look at it and its two fixes (0.32.2): section 5.
+
+## 5. The user's windowed look at 0.31.6 (Playback 0.32.2)
+
+The user's look of 2026-12-14 (UKZK8EKNGQ67 floor 6, then Playback 0.32.1) found two things, both fixed in 0.32.2:
+
+- **A pick's relic took the focus from the overlay** in keyboard mode. With a controller or the keyboard the game puts
+  the focus on the local player's relic holder as the chest opens (`NTreasureRoom.OpenChest`) and as each later round
+  starts (`NTreasureRoomRelicCollection.AnimateRelicAwards`, after `AfterNewRelicPickingRoundStarted`), both through
+  `NodeUtil.TryGrabFocus`. In a replay those come with the run's steps, so the viewer's place in the overlay was lost
+  at each. `Ui/TreasureFocus.cs`: while a replay session holds the run and the overlay has the focus, a
+  `TryGrabFocus` for a control inside the treasure room is not made (logged "The chest's focus grab for … left out").
+  Elsewhere (other rooms, the pause menu, the overlay without the focus) the game's grabs are untouched. Other rooms
+  grab the focus the same way (the combat hand, events); not reported, left as they are.
+- **The hands stayed on the screen after the last relics were taken.** The awards freeze every hand at its place round
+  the middle; after the last round the game sends away only the hands it holds shown (`UpdateHandVisibility`, as the
+  local screen leaves the relic screen), and in a replay none is shown (section 4 sent them away while picking), so
+  they stayed frozen there over the room. A postfix on `NTreasureRoomRelicCollection.AnimOut` (the relic screen
+  closing) sends every hand away, frozen or not.
+
+Headless proof (`UI-MANUAL-TESTS.md` O): the focus stays on the overlay through the chest's opening and the second
+round (both grabs logged as left out), and every hand is off the screen after the last award. With the `AnimOut`
+postfix disabled, `handsgone` fails ("2 hand(s) still on the screen", both frozen at their award places), as the user
+saw.
