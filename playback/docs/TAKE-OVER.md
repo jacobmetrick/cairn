@@ -126,9 +126,9 @@ as key 3: records from it on are the player's.
 Recording the branch is a setting (Cairn Recorder 1.16.0; off by default from 1.17.0, the user's choice): "Record a
 taken-over run" on the Recorder's panel in the
 game's Mods screen, `record_take_over` in its `config.json`. Off, the hand-off happens as usual and
-nothing is recorded (the Recorder's log says why). The headless `--cairn-check-takeover` needs it on to record a
-branch: a lean `cairn` env of sts2-envs deletes the Recorder's `config.json` at each launch, so its tests (section 8)
-ran with the 1.15.0 default (on) and now need the setting written for them.
+nothing is recorded (the Recorder's log says why). The headless check needs it on to record a branch: run it as
+`sts2env.ps1 check ENV -TakeOver RECORD` (sts2-envs ceed278), which passes `--cairn-check-takeover=RECORD` and turns
+`record_take_over` on for that launch (a lean `cairn` env otherwise deletes the Recorder's `config.json` at each launch).
 
 ## 5. Saving: not now (the "save setting" row)
 
