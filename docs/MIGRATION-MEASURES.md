@@ -169,6 +169,7 @@ keys, a cut at each room checkpoint, repacked at q11, so only the keys differ (`
 | 0QMW9DE588F4 (48 floors, re-recorded headless) | offers only: 84 offers, 5 screens | 67,014 B | 67,878 B | +864 B (+1.3%) |
 | 7X40QM2N7HKV (48 floors, re-recorded headless) | offers only: 76 offers, 3 screens | 62,621 B | 64,039 B | +1,418 B (+2.3%) |
 | ER0ZY92QYFGU (48 floors, re-recorded headless) | offers only: 80 offers, 1 screen | 75,650 B | 77,051 B | +1,401 B (+1.9%) |
+| 718EUPZ1BSG9 (played in a window with Recorder 1.18.0, to floor 8, test plan: hovering on purpose) | 65 hovers, 36 screens, 9 offers | 25,151 B | 26,269 B | +1,118 B (+4.4%) |
 | L865GRZWSP5A (played, victory; old world's E17) | hovers, screens, offers | 89.7 KB | 92.8 KB | +3.1 KB |
 | D666EULNXUTP (played, to floor 21; old E17) | hovers, screens, offers | 82.7 KB | 86.5 KB | +3.8 KB |
 | H6X4CRBL4B9A (played, to floor 14; old E17) | hovers, screens, offers | 63.8 KB | 65.8 KB | +2.0 KB |
@@ -177,7 +178,9 @@ keys, a cut at each room checkpoint, repacked at q11, so only the keys differ (`
 A headless re-record has only the offers: nobody hovers or opens screens, so its key 33 is near empty. What a person's
 looking costs comes from the old world's hand-played tapes, whose E17 keys are the same entries with model net IDs in
 place of the new model ID texts (put through `Cairn.Tape`'s writer without their room saves, so the percent against
-them is not a new tape's): about +1.5 to +4 KB a run, the hovers the largest part. On a 56–73 KB full run that is
+them is not a new tape's): about +1.5 to +4 KB a run, the hovers the largest part. The one tape played with Recorder 1.18.0
+(718EUPZ1BSG9, hovering on purpose for the test) cost 140 B a floor, which would be about 6–7 KB over 48 floors: a
+player who looks at everything pays up to about 10%. On a 56–73 KB full run of ordinary play that is
 about 2–6% (offers 1.3–2.3% of it). `min_hover_ms` (250 ms by default) trades hovers for space.
 
 ### Old tapes over the whole inventory

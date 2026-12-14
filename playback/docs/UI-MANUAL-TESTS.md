@@ -237,3 +237,8 @@ inspect a card and a relic, open the map), quit to the menu, then replay that ru
 | J10 | Main menu → Mods → Cairn Recorder | A second check box, "Record what you look at", ticked by default; unticked, the next run's tape has no attention (J1 behaviour on its replay) |
 | J11 | Co-op, both machines recording | Each tape's lines prefix the teammate's entries "Player N:" (their screens, hovers, emotes, pings) |
 | J12 | Long lists | At most ten lines, then "… N more (in the replay log)"; does the panel get too tall? |
+
+Seen in a window 2026-12-13 (env `cn-attn-look`, cairn a1bfa02, the test plan of J1-J10 and J12 on a played
+unmodded run, 718EUPZ1BSG9 to floor 8, and the two seed tapes): all good, the user's look. The tape held 65 hovers (all of at least
+250 ms), 36 screens (map, deck, draw and discard piles, inspected cards and relics, pause menu) and 9 offers (card rewards,
+rewards, a shop, event options with relics). J11 (co-op) not tried.
