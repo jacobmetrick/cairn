@@ -360,3 +360,8 @@ on v0.114 (both mods) and v0.115 (Playback alone), clean:
 `open,pick:5GA6,pagetext:felled,pagetext:0/70,start:2,play:45,gameover:combat,endscreen:history,pagetext:felled` and
 `open,pick:5GA6,start:2,takeover,handoff:endturn,giveup` (last button "Main Menu", no Run History after it). N6 and N7 not
 yet seen in a window.
+
+**Windowed, 2026-12-14** (`cn-gameover-look`, Playback 0.31.3): N6 and N7 passed (Run History after a replay, Main Menu
+after a taken-over run; 5GA6 at 0/70 with its quote). The taken-over 0QMW9DE588F4 branch's page reads 00:18: that tape is
+a re-record by a replay (Recorder 1.7.0) with no timing and run time 0 in every save, so the game's clock counted only
+the seconds from the load at floor 9 to Give Up (decision timing needs a tape from Recorder 1.19.0 on).
