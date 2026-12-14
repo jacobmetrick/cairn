@@ -161,6 +161,12 @@ run ends abandoned, the Recorder closes the branch with its RunEnd, the game ove
 (`docs/TAKE-OVER.md` section 2). `--cairn-ui`: `quit` goes through the pause menu's Stop and checks its buttons; new
 `pause` (the pause menu opened, its buttons written) and `giveup` (a taken-over run given up through the pause menu,
 its confirmation and the game over screen); `leave` is gone. Manual cases: `docs/UI-MANUAL-TESTS.md` M.
+0.31.1: a resume back to a fight-end checkpoint (point 2) that undid the fight's CombatEnd (written after that save, so
+superseded and left out by the reader) takes the CombatEnd the replay raised itself, uncompared, at the Session
+(`ReplayScript.FightEndUndoneBy`, `ReplayController.TakeUndoneCombatEndAsync`; "Resumes" below). Before, it was left
+over and the next fight's end was compared with it: 177V1Z0CN13T (k12, a Save and Quit on floor 5's rewards) diverged 7
+times at floor 7's CombatEnd, every live value floor 5's. An old bug (0.28.0 had it too). Proof (env `cn-k12-fix`): the
+tape clean from the start (99/99, 130 checksums), from floors 5, 6 and 7, and with Backs across the resume (`216:2,219:3`).
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -226,12 +232,15 @@ there, Cairn Recorder 1.3.0 on) the replay resets what the game's reload resets 
 the reward sets, the players' combat state out of a fight), when the resume's fight is set up for a resume into a
 fight, else before the record after it. The room entry a reload echoes (`StepRole.ResumeEcho`) is taken as the
 boundary the replay itself raised (the room entry it performed before the resume, or the load of a seek's point-0
-checkpoint) and not compared; before 0.6.0 it was passed over, so after a seek to a point-0 checkpoint every later
+checkpoint) and not compared. A reload back to a fight-end checkpoint whose CombatEnd came after it (so was undone)
+takes the CombatEnd the replay raised for that fight the same way (0.31.1; before, the next fight's end was compared
+with it). Before 0.6.0 the echo was passed over, so after a seek to a point-0 checkpoint every later
 boundary was compared with the previous room's snapshot (the "run RNG drift past a resume" of KPFVKNM6DRN8). A gap
 (42 = 2) ends the replay (`ReplayController.GapCheckpoint`); `CheckRun` loads the gap's point-0 checkpoint (seek
 target `#RECORD`; a fight-end save loads pre-finished and counts as ready) and goes on, one check line for the whole
 tape ("went on after N gap(s)"). The hand-played KPFVKNM6DRN8 (continues, a rollback, two gaps; sts2-envs
-`regression\cairn-manifest.json`) replays clean from the start and from floors 8, 13, 16 and 20. A seek compares the
+`regression\cairn-manifest.json`) replays clean from the start and from floors 8, 13, 16 and 20 (0.6.0; 2026-12-14 from the start on 0.28.0, 0.31.0 and
+0.31.1 alike: 269/269, 2 of 333 checksums differ from #545, "after player turn start", step 168; not looked into yet). A seek compares the
 run with the save as set up, before its room is entered (a room's entry hooks, such as Lord's Parasol buying a
 shop's stock, are noted, not a wrong landing).
 
