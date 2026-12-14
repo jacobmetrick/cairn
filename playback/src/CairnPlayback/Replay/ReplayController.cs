@@ -550,6 +550,10 @@ internal sealed partial class ReplayController
         {
             case StepRole.Info when ModState != null && TapeModState.From(step.Record) is { } recordedModState:
                 return await ModState.ApplyAsync(this, step, recordedModState);
+            case StepRole.Info when step.Record is SessionRecord session && Script.FightEndUndoneBy(session) is { } fightEnd
+                                    && (Script.StartRecord is not { } start || start < fightEnd):
+                await TakeUndoneCombatEndAsync(session, fightEnd);
+                return true;
             case StepRole.Info when step.Record is ConsoleCommandRecord command:
                 Log.Line($"#{step.Record.Index} step {step.Number}: {ConsoleReplay.Skipped(command)}");
                 return true;
@@ -644,6 +648,28 @@ internal sealed partial class ReplayController
     }
 
     private const double EchoWaitSeconds = 3;
+
+    /// <summary>
+    /// A reload back to a fight-end checkpoint (point 2) undid the fight's CombatEnd, written after that checkpoint
+    /// (<see cref="ReplayScript.FightEndUndoneBy"/>): the tape has none, but this replay played the fight and raised it.
+    /// It is taken here, not compared, so the next fight's CombatEnd is compared with the next one the game raises.
+    /// Before 0.31.1 it was left over, and the next fight's end was compared with this fight's state (177V1Z0CN13T
+    /// floor 7 against floor 5's: floor, HP, gold, deck and RNG all "wrong").
+    /// </summary>
+    private async Task TakeUndoneCombatEndAsync(SessionRecord session, int fightEnd)
+    {
+        const BoundaryType type = BoundaryType.CombatEnd;
+        int wanted = _consumedBoundaries.GetValueOrDefault(type) + 1;
+        SetWaiting($"Waiting for the fight's end undone by the resume at #{session.Index}");
+        bool seen = await WaitUntilAsync(() =>
+        {
+            EndWonCombatWithoutEndedEvent();
+            return _observedBoundaries.GetValueOrDefault(type) >= wanted;
+        }, TimeoutFor(type));
+        if (!seen) { Log.Line($"#{session.Index}: the resume went back to fight-end checkpoint #{fightEnd}, whose CombatEnd it undid; the replay raised none (passed over)."); return; }
+        _consumedBoundaries[type] = wanted;
+        Log.Line($"#{session.Index}: the resume went back to fight-end checkpoint #{fightEnd} and undid the fight's CombatEnd: the one the replay raised is taken (not compared).");
+    }
 
     private async Task<bool> CheckBoundaryAsync(ReplayStep step, BoundaryRecord boundary)
     {

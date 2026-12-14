@@ -622,6 +622,30 @@ static class SelfTest
         Check(Role(12) == StepRole.ResumeEcho, "resume script: a gap's room entry is echoed (the load of its checkpoint raises it)");
         var s2 = (SessionRecord)records[7];
         Check(s2.InPlace && !s2.Reloaded && ((SessionRecord)records[2]).Reloaded && ((SessionRecord)records[10]).IsGap, "resume script: Session kinds");
+
+        // A continue back to a fight's end (point 2) undid its CombatEnd (type 5), written after that checkpoint: the
+        // reader leaves it out, and the replay takes the one it raised itself (177V1Z0CN13T floor 5).
+        CborValue Loaded(int kind, ulong checkpoint) => Session(kind).Set(43, checkpoint);
+        var fight = new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Bnd(1, 5, "CombatRoom", 1)),
+            Rec(1, Cp(1, 5, Save("SEEDX", 99, 10))),
+            Rec(2, Bnd(4, 5, "CombatRoom")),
+            Rec(3, Cp(2, 5, Save("SEEDX", 99, 10))),
+            Rec(5, Loaded(0, 3)),
+            Rec(6, Cp(0, 5, Save("SEEDX", 99, 10))),
+            Rec(7, Bnd(1, 5, "CombatRoom", 6)),
+            Rec(8, Bnd(5, 7, "CombatRoom")),
+            Rec(9, Loaded(0, 6)),
+            Rec(10, Session(1)),
+            Rec(11, Bnd(5, 7, "CombatRoom")),
+            Rec(12, Session(3)),
+        };
+        var fs = ReplayScript.Build(fight);
+        Check(fs.FightEndUndoneBy((SessionRecord)fight[4]) == 3, "a continue to a fight-end checkpoint with its CombatEnd superseded undid that CombatEnd");
+        Check(fs.FightEndUndoneBy((SessionRecord)fight[8]) == null, "a continue after the fight's live CombatEnd undid none");
+        Check(fs.FightEndUndoneBy((SessionRecord)fight[9]) == null, "a rollback after a live CombatEnd undid none (no key 43: the last live checkpoint)");
+        Check(fs.FightEndUndoneBy((SessionRecord)fight[11]) == null, "a Session in place undid nothing");
     }
 
     static void Lines()

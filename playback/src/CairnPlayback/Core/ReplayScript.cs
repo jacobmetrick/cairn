@@ -270,6 +270,32 @@ public sealed class ReplayScript
     }
 
     /// <summary>
+    /// The fight-end checkpoint a reload (Session key 42 = 0 or 1) went back to when the fight's CombatEnd boundary was
+    /// written after it and so was undone by the reload (superseded, format spec 5.6): the reader leaves it out, but a
+    /// replay that played the fight from before that checkpoint raised the CombatEnd itself, and the game raises none on
+    /// the reload (it lands on the reward screen). Null otherwise. The checkpoint is key 43, or the last live checkpoint
+    /// before the Session. 177V1Z0CN13T (k12): a Save and Quit on floor 5's rewards, checkpoint #206, CombatEnd #207
+    /// superseded; floor 7's CombatEnd was compared with floor 5's.
+    /// </summary>
+    public int? FightEndUndoneBy(SessionRecord session)
+    {
+        if (!session.Reloaded) return null;
+        int at = -1;
+        for (int i = 0; i < Records.Count; i++)
+            if (ReferenceEquals(Records[i], session)) { at = i; break; }
+        if (at < 0) return null;
+        for (int i = at - 1; i >= 0; i--)
+        {
+            var r = Records[i];
+            if (r is BoundaryRecord { Type: BoundaryType.CombatEnd }) return null;
+            if (r.KindValue != (int)RecordKind.Checkpoint) continue;
+            if (session.LoadedCheckpoint is { } loaded && r.Index != loaded) continue;
+            return r.Raw.Int(1) == 2 ? r.Index : null;
+        }
+        return null;
+    }
+
+    /// <summary>
     /// True when the checkpoint was saved inside the game's <c>EnterAct</c>, before the act's entry finished: the act
     /// entry was recorded after it and before the first decision. That is the first room of a run that starts with Neow
     /// (<c>EnterAct</c> enters it through <c>EnterMapCoord</c>, which saves, then raises <c>ActEntered</c> and runs
