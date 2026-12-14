@@ -225,6 +225,7 @@ internal sealed partial class RecordingSession
         // The copied records keep their times (the source's segments); the player's play is a segment of its own.
         session._clock.StartSegment();
         session.Subscribe();
+        session.StartSideData();
         ModEntry.Log($"Recording the handed-over run as a branch of {sourceName}: tapes/{name} starts with its {start.Records.Count} record(s) " +
                      $"before #{copyEnd} (of {start.Info.SourceRecords}); {reason}.");
         return session;
@@ -331,6 +332,7 @@ internal sealed partial class RecordingSession
         {
             var caps = new List<int>(BaseCapabilities) { 4 };
             if (RecorderConfig.Current.DumpCombatStates) caps.Add(8);
+            if (RecorderConfig.Current.RecordAttention) caps.Add(10);
             if (GameFacts.IsMultiplayer(state)) caps.Add(12);
             caps.Sort();
             var header = GameFacts.Header(state, startsMidRun, caps, inventory, declared?.Config);
@@ -355,6 +357,7 @@ internal sealed partial class RecordingSession
             // The resumed save's mod state is written as occasion 2 at its checkpoint.
         }
         session.Subscribe();
+        session.StartSideData();
         return session;
     }
 
@@ -417,6 +420,7 @@ internal sealed partial class RecordingSession
             if (_restSite != null) _restSite.AfterPlayerOptionChosen -= OnRestSiteOptionChosen;
             if (_treasure != null) _treasure.RelicsAwarded -= OnRelicsAwarded;
             if (_checksums != null) _checksums.ChecksumGenerated -= OnChecksumGenerated;
+            UnsubscribeSideData();
             rm.RoomEntered -= OnRoomEntered;
             rm.RoomExited -= OnRoomExited;
             rm.ActEntered -= OnActEntered;
@@ -471,6 +475,7 @@ internal sealed partial class RecordingSession
         if (_ended) return;
         Guarded("mod choice", FlushModChoices);
         Guarded("fight-end checkpoint", FlushFightEnd);
+        CloseSideViews();
         WriteBoundary(BoundaryType.RunEnd, includeRng: true);
         FlushReserved();
         bool abandoned = RunManager.Instance.IsAbandoned;
@@ -534,6 +539,7 @@ internal sealed partial class RecordingSession
             ModEntry.LogError($"The tape writer stopped ({_sink.Failed}); nothing more is recorded this session.");
         }
         _clock.Apply(record, stamp);
+        AttachSideData(record); // keys 33 and 34 ride on the next record written (format spec 5.12)
         return _sink.Append(record);
     }
 

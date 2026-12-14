@@ -63,12 +63,43 @@ static class SelfTest
             Browser(dir);
             RunHistory(dir);
             ModBuilds();
+            Attention();
         }
         finally { Directory.Delete(dir, true); }
         Console.WriteLine(_fails == 0 ? $"selftest: OK ({_checks} checks)" : $"selftest: {_fails} of {_checks} checks FAILED");
         return _fails == 0 ? 0 : 1;
     }
 
+    /// <summary>Attention and offers (format spec 5.12) as the overlay's lines, from the format's own vector; none on a tape without them.</summary>
+    static void Attention()
+    {
+        string? dir = AppContext.BaseDirectory;
+        while (dir != null && !File.Exists(Path.Combine(dir, "format", "vectors", "attention.cairn"))) dir = Path.GetDirectoryName(dir);
+        Check(dir != null, "attention: the format's vector attention.cairn found");
+        if (dir == null) return;
+        var t = TapeReader.Read(File.ReadAllBytes(Path.Combine(dir, "format", "vectors", "attention.cairn")));
+        var records = t.Records.Select(CairnPlayback.Core.TapeRecord.From).ToList();
+        Check(AttentionLines.Any(records), "attention: the vector has attention records");
+        var before = AttentionLines.Between(records, 3, 4).Select(l => l.Text).ToList();
+        Check(before.SequenceEqual(new[] { "Hovered Bash (0.8 s)", "Looked at the discard pile (1.2 s)", "Inspected Burning Blood (0.6 s)", "Emote: thumbs up", "Pinged End Turn" }),
+            "attention: the hovers, screens and moments before the first action, oldest first: " + string.Join(" | ", before));
+        var claim = AttentionLines.Between(records, 4, 6, name: id => id == "CARD.ANGER" ? "Anger!" : null).Select(l => l.Text).ToList();
+        Check(claim.SequenceEqual(new[] { "Rewards: 15 gold, Fire Potion, a card", "Card reward: Anger!, Clothesline+, Shrug It Off", "Rewards screen (4.8 s)", "Hovered Anger! (0.7 s)" }),
+            "attention: offers first, names from the game when it has them: " + string.Join(" | ", claim));
+        var shop = AttentionLines.Between(records, 6, 10).Select(l => l.Text).ToList();
+        Check(shop.Contains("Player 2: Looked at Newscreentype (0.5 s)") && shop.Contains("Player 2: Pinged the map at column 4, row 8") && shop.Contains("… and 3 more")
+              && shop.Contains("Shop: Cleave 50g, Finesse+ 75g on sale, Anchor 150g, Block Potion 50g sold out, card removal 75g")
+              && shop.Contains("Options: Take, Trade (Anchor), Leave (locked)"),
+            "attention: a teammate, a name the tables lack, an overflow, a shop and an event: " + string.Join(" | ", shop));
+        Check(AttentionLines.Between(records, 6, 10, localSlot: 1).Any(l => l.Text == "Looked at Newscreentype (0.5 s)"), "attention: the replayed seat's own entries have no prefix");
+        var plain = t.Records.Select(r =>
+        {
+            var v = CborValue.NewMap();
+            v.Pairs.AddRange(r.Value.Pairs.Where(p => !(p.Key.Type == CborType.UInt && p.Key.U is 33 or 34)));
+            return CairnPlayback.Core.TapeRecord.From(new Cairn.Tape.TapeRecord { Number = r.Number, Bytes = v.Encode() });
+        }).ToList();
+        Check(!AttentionLines.Any(plain) && AttentionLines.Between(plain, -1, int.MaxValue).Count == 0, "attention: a tape without the keys gives nothing");
+    }
     /// <summary>The mod build check (ModBuildCheck): game major.minor, gameplay mods by version, hashes only noted.</summary>
     static void ModBuilds()
     {

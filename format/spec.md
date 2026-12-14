@@ -382,6 +382,23 @@ the branch `[name, version]`. No Session record marks the hand-off: nothing was 
 branched tape from a save: its checkpoints are the source's. A reader replays and seeks a branched tape as any tape.
 Its copied records keep their decision timing (5.13), so its run time goes on from the source's.
 
+### 5.12 Attention and offers (keys 33, 34)
+
+What the players looked at and signalled (key 33: screens, hovers, emotes, pings) and what the game offered the
+recording player (key 34: card rewards, choose-a-card and choose-a-relic screens, chests, reward screens, shops, event
+options), between one record and the next (registry 2.1 and 2.2; SPGN's E17, with no nulls and model IDs as text).
+Neither changes the run. Both keys **ride on the next record written**, of any kind, and describe the gap before it:
+they add no records, so record numbers and the index stay what they would be without them. A record carries key 33
+only when something ended in the gap, key 34 only when something was offered. A view still open when the run ends is
+written on the run's last records; one open at a save and quit is lost. A tape started with them promises capability 10
+(the recorder's `record_attention` setting). Records written after a resume or in a branched tape carry them as the
+setting is then, whatever the header says, so a reader looks for the keys on every record (readers do not test flags
+yet, 5.10).
+
+A reader never treats either key as an input: a replay is correct without them. They describe the recording machine (a
+teammate's screens and hovers arrive with network latency; an offer to a teammate is not recorded). Records copied into
+a branched tape (5.11) keep them. Two recordings of the same run differ in key 33 and may carry key 34 on other records.
+
 ### 5.13 Decision timing (keys 22–28, header key 146)
 
 How long the player took over each decision, and when every record was written (registry 2.3; SPGN's E12, cairn-old-spgn

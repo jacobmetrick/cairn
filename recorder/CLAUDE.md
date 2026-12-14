@@ -51,13 +51,13 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
     another folder; the new name is lower case with a hash, the same on every OS, so the case problem is gone.
 - **Settings on the game's Mods screen** (1.16.0, `ModsScreenSettings.cs`): with this mod selected in main menu → Mods,
   a small panel under its name (Harmony postfixes on `NModInfoContainer.Fill` and `Clear`, as Run History Plus and Run
-  Resumer do theirs) with a check box for `record_take_over`;
+  Resumer do theirs) with a check box for `record_take_over` and (1.18.0) one for `record_attention`;
   each change is written to `config.json` at once (`RecorderConfig.Save`, keys it does not know kept). Not BaseLib's
   config screen: a class built on BaseLib's config class makes the whole DLL fail to load without BaseLib (the game
   reads every type of a mod's DLL, and of its `extra_dlls`), and the game has no optional dependency (2026-12-13).
   sts2-envs deletes this `config.json` at each launch of a lean `cairn` env, so a change there lasts one launch.
 - **Config** (`config.json`): `enabled`, `record_take_over` (1.15.0; off by default from 1.17.0: when on, a run Playback hands over is recorded as a
-  branched tape), `record_checksums`, `dump_combat_states` (cap 8), `record_unsaved_runs`
+  branched tape), `record_attention` and `min_hover_ms` (1.18.0, "Attention and offers" below), `record_checksums`, `dump_combat_states` (cap 8), `record_unsaved_runs`
   (off by default; replays are unsaved runs, so a dual-run env turns it on), `repack`, `mod_state`,
   `mod_state_exclude`, `mod_state_changes`, `config_scan`, `check_round_trip` (unset: follows `record_unsaved_runs`;
   `check_raw_inputs` before 1.9.0), `record_replays` (1.7.0, a test option, off: a run the new Cairn Playback drives,
@@ -67,7 +67,7 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
 
 ## What a session writes
 
-- **New run:** header (registry 1; caps 1 2 3 4 5 7 11, plus 8 with dumps and 12 in co-op), Boundary run start,
+- **New run:** header (registry 1; caps 1 2 3 4 5 7 11, plus 8 with dumps, 10 with `record_attention` and 12 in co-op), Boundary run start,
   point-0 Checkpoint (`RunManager.ToSave(null)` at `RunStarted`; skipped if the game cannot save there yet).
 - **Every save the game makes** (`SaveManager.SaveRun` prefix, called whether or not the run saves, so replays get
   them too): point 1 at a map move (a body-chunk cut first), 2 at a fight's end, 3 when an event room ends. The save
@@ -174,6 +174,20 @@ ending (it does not save) is closed as abandoned with no RunEnd (`CloseUnsavedBr
 first among the prefixes (1.15.0): Playback's driven-run guard skips `SaveRunHistory` and had kept the RunEnd's entry from
 being built for every re-record since Playback 0.25.1.
 
+## Attention and offers (1.18.0, format spec 5.12)
+
+`record_attention` (on by default, the user's choice of 2026-12-13; a check box "Record what you look at" on the Mods screen panel; `min_hover_ms`, 250 by
+default) records what the players looked at (key 33: the local player's screens from capstones, inspect screens and
+the map; every player's hovers through the game's `HoveredModelTracker` and rest-site hovers; a teammate's screen from
+their cursor messages; emotes and pings) and what the game offered the recording player (key 34: card rewards,
+choose-a-card and choose-a-relic screens, chests, reward screens, shops, event options), ported from cairn-old-spgn's
+E17 (`SideData.cs`, `SidePatches.cs`; the game-free logs and codes in `Attention.cs`, unit-tested). Both ride on the next
+record `Append` writes (`AttachSideData`), so they add no records. Each hook is a patch of its own found by name
+(`Prepare`), left out when the game lacks the method, and catches its own exceptions; a failure turns attention off for
+the session and the recording goes on. A new tape with it on promises capability 10. The setting is read at each
+session's start. A headless replay records only offers (nobody hovers or opens screens). Size: a few KB a run
+(`../docs/MIGRATION-MEASURES.md` "Attention").
+
 ## Decision timing (1.19.0, format spec 5.13)
 
 Every record gets keys 22–28 (registry 2.3, capability 9 in a new tape's header), ported from the old world's E12
@@ -190,7 +204,7 @@ story; MIGRATION-MEASURES "Decision timing" the size (about +4 KB on a played fu
 
 ## Not ported yet (later steps of design 11.3)
 
-Attention and offers (E17), the run-end patch drift Fault. The old recorder's built-in mod declarations
+The run-end patch drift Fault. The old recorder's built-in mod declarations
 (`ModDeclarations.json`) are not ported on purpose: product code never names a mod. Capability 4 is promised at the
 header; a session that later cannot read counters leaves Checkpoint key 5 out (the header cannot be changed then).
 

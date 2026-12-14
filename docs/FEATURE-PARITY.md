@@ -24,8 +24,8 @@ Written by hand; rewrite the affected rows when a build step of design 11.3 land
 In one line: the recording side and the unattended replay check are at parity or better, and since Playback 0.9.0 a
 person can replay from the game: the tape browser, the overlay (Step, Play/Pause, speed, Skip, Back) and a floor strip
 to seek, with the player's own moves refused while it replays (0.11.0), and Take over with a branched tape (Playback
-0.27.0, Recorder 1.15.0). Decision timing is recorded and played back (Recorder 1.19.0, Playback 0.29.0). Still
-missing: the old game builds.
+0.27.0, Recorder 1.15.0). Attention and offers are recorded and shown (Recorder 1.18.0, Playback 0.28.0), and decision
+timing is recorded and played back (Recorder 1.19.0, Playback 0.29.0). Still missing: the old game builds.
 
 Paths: old `recorder/src/CairnRecorder/...` and `playback/src/CairnPlayback/...`; new `recorder/src/CairnRecorder/...`
 and `playback/src/CairnPlayback/...`. Gaps are the ranked list in [`NEW-WORLD-GAPS.md`](NEW-WORLD-GAPS.md); build steps
@@ -51,7 +51,7 @@ are design 11.3.
 | Fault records: handler exception, mod-state failure | Yes | `RecordingSession.cs`, `Records.MakeFault` |
 | Fault when Harmony patches change during the run | No | `PatchDrift` is ported in `Mods/ModInventory.cs` but never called (`recorder/CLAUDE.md` "Not ported yet") |
 | Decision timing (E12, keys 22–28: think time, pause, focus, lag, game speed; `FocusWatch`, `TapeClock`) | Yes | Recorder 1.19.0 (format spec 5.13, capability 9): `TapeClock.cs`, `TimingPatches.cs`; a held record (a fight end's checkpoint) is timed at its moment. A re-record keeps the original run's start time beside its own (header key 146). MIGRATION-MEASURES "Decision timing": about +4 KB on a played full run |
-| Attention and offers (E17, keys 33 and 34: screens, hovers, emotes, pings, offered cards, relics and stock) | No | Not ported. Capability 10 is reserved. As above |
+| Attention and offers (E17, keys 33 and 34: screens, hovers, emotes, pings, offered cards, relics and stock) | Yes | Recorder 1.18.0 (`Attention.cs`, `SideData.cs`, `SidePatches.cs`; format spec 5.12, registry 2.1 and 2.2, capability 10): the old E17 hooks, with a slot always written and model IDs as text. Each hook is left out when the game lacks its method. A few KB a run (`docs/MIGRATION-MEASURES.md` "Attention") |
 | Daily, custom and ascension run parameters | Yes | `GameFacts.cs` |
 | Save and quit keeps the run's recording; resume writes a Session record | Yes | Better: continue, rollback, gap or in-place Session (key 42) in a new segment of the same tape (`TapeCatalog.cs`, 1.3.0) |
 | Rollbacks counted; records a reload undid counted as discarded | Yes | Superseded records stay in the file and are marked; the Session names the checkpoint it resumes from |
@@ -60,7 +60,7 @@ are design 11.3.
 | Every record flushed to disk; a torn tail is dropped on read | Yes | `FileTapeStorage` fsyncs each append; tail recovery is in `Cairn.Tape` |
 | Settings in `config.json`: `enabled`, `record_checksums`, `dump_combat_states`, `record_unsaved_runs`, `mod_state`, `mod_state_exclude`, `mod_state_changes`, `config_scan` | Yes | `RecorderConfig.cs`. New setting: `repack` |
 | Settings `record_replays` (`_rerecord_` journals), `stale_journal_days`, `write_in_progress_tapes`, `config_version` migration | Replaced | `record_unsaved_runs` records the old Playback's replays; `record_replays` (1.7.0) the new Playback's. No journals or snapshots are left to configure |
-| Settings `record_attention`, `record_offers`, `min_hover_ms`, `mod_choice_call_site` | No | Go with the E12 and E17 rows above; `mod_choice_call_site` (a debug option for kind 16 key 4) is not ported |
+| Settings `record_attention`, `record_offers`, `min_hover_ms`, `mod_choice_call_site` | Partial | `record_attention` (on by default, also a check box on the game's Mods screen) covers both keys, `min_hover_ms` as before (1.18.0); no separate `record_offers`. `mod_choice_call_site` (a debug option for kind 16 key 4) is not ported |
 | Storage `%APPDATA%\SlayTheSpire2\cairn-recorder\`; first launch migrates the old `spgn-recorder` folder | Replaced | The game's mod storage folder, `mod_data/cairnrecorder-7a75b30c05ff7899/data/` (rule R5; 1.8.0, `src/Cairn.Mods`). The old world's files are not migrated (new format); the new Recorder's own before 1.8.0 (`mod_data/CairnRecorder/`) are moved at start |
 | v0.115 `ModStorage` backend | Yes | Recorder 1.8.0 and Playback 0.14.0 (2026-12-12): `src/Cairn.Mods` (`IModFiles`), the game's `ModStorage` on v0.115 and later, plain files in the same folder on v0.114 (Mega Crit's rule 5 encourages the move and plans to require it). On v0.115 a recording through it replays clean and a replay records nothing. `recorder/CLAUDE.md` "Storage" |
 | Nothing recorded while Cairn Playback replays (`PlaybackStatus.IsReplaying` by reflection) | Yes | Recorder 1.7.0 (`PlaybackLink.cs`): the new Playback's `PlaybackStatus.DrivesRun` by reflection; a run it drives is never recorded unless the test option `record_replays` is on (sts2-envs `rerecord`). The old Playback's replays (route-A re-records) follow `record_unsaved_runs`. A replay's hand-off at Take over is recorded as a branch (Recorder 1.15.0, the row below) |
@@ -116,7 +116,7 @@ are design 11.3.
 | Daily runs (mode mapping, `CharacterCardsInference`) | Yes | Daily parameters come with the checkpoint save; the act-entry hooks a Neow checkpoint skips (Cursed Run's curse) run after the load (0.6.1): the one daily tape (`25_11_2026_1P`) replays clean |
 | Console command replay (kinds 15 and 17) | Yes | `Replay/ConsoleReplay.cs`, `TurnStartConsole.cs` (0.5.0) |
 | Per-replay log `logs/TAPE_TIME.log` | Yes | The replay's log in `CheckRun.cs` and `ReplayController.cs` |
-| Attention display (`AttentionShow`, `--cairn-show-attention`) | No | Needs E17 in the Recorder first |
+| Attention display (`AttentionShow`, `--cairn-show-attention`) | Partial | Playback 0.28.0: the overlay's Attention section (closed by default, absent on a tape without the keys) lists what the player looked at and was offered before the decision the replay waits at, with the game's names (`Core/AttentionLines.cs`). Not ported: opening the pile and deck views as the game's screens, `--cairn-show-attention`, the check's `attention-*` results |
 | In-game history for the game-over screen (`ReplayHistory`) | No | Not found in the new code (uncertain) |
 | Game-build guard (refuses a game of another major.minor) | Yes | `ModEntry.cs`, `GameBuild.cs` |
 | Game builds v0.111, v0.113, v0.114 | Partial | v0.114 and v0.115. Old builds are "Later" (design 13; 89 route-C scenarios) |
@@ -203,7 +203,7 @@ over" at the end. There is no need to consult the old lists again.
 | Branches on a run's page | Run History lists a branched tape as its own entry; the source run's page could list its branches too. Later (`TAKE-OVER.md` section 7) |
 | Undo and redo in a live run | Step back a decision or a floor while playing (not replaying), recorded on the tape as it happens; perhaps behind a setting. Redo is offered while the player has not done anything different since the undo. It works much like a run handed over after a seek: Take over is built (Playback 0.27.0). Logged for later (the user, 2026-12-13) |
 | Show the paths a reload undid (Playback) | A save and quit or a rollback marks what the reload undid as superseded, and a replay skips it (format spec 5.6), so a replay follows the path that went on. Wanted later: a toggle in Details to watch the undone paths too, rejoining the trunk at the reload. Parked 2026-12-12; 尖塔replay has it as "show all attempts" (docs/research/JIANTA-REPLAY-TECHNIQUES.md section 4: the kept route should be the one that reaches the run's end) |
-| Attention display toggle | Show what the recording player looked at and was offered (old E17). Needs the Recorder to write it first. **Wanted next** (2026-12-12) |
+| Attention display toggle | Built (Recorder 1.18.0, Playback 0.28.0): the overlay's Attention section; see the Recorder and Playback rows. Later, perhaps: the pile and deck views opened as the old Playback did, hovers drawn on the cards |
 | Choose the seat to watch | Watch a co-op tape as any seat, not only the recorded one. Not in the first overlay. **Wanted next** (2026-12-12) |
 | Decision timing, recorded and played back | **Built** (Recorder 1.19.0, Playback 0.29.0, format spec 5.13; `playback/docs/DECISION-TIMING.md`): the Recorder writes E12's keys 22–28; the run timer shows the recorded run's time during a replay and goes on from it after Take over; "As played" beside the speed slider paces decisions as they were played (pauses and time away skipped, a wait over 15 s shortened, each said under the row); a re-record keeps the original start time (header key 146, Run History matches on it) and, of a timed tape, the original `run_time` in its saves beside its own timing. Left for a person's look in a window: UI-MANUAL-TESTS section K |
 | Back with Workshop mods, and Back during autoplay | Neither is tested yet. **Wanted next** (2026-12-12) |
