@@ -279,6 +279,13 @@ may cover it in a small window (hide the panel with F8 to read it).
 | K12 | A tape you played and saved and quit mid-run, then continued (two segments) | The timer at a decision after the resume matches what the game showed when you played it, give or take a second |
 | K13 | Run History after re-recording a timed tape (`sts2env.ps1 rerecord`) | The re-record sits with the original run's `.run` (same start time, header key 146), not as a run of its own |
 
+K1–K13 passed in a window on 2026-12-14 (the user, Playback 0.30.1 and Recorder 1.19.0, `cn-timing-look`). K12 on a
+Fool run the user played with a Save and Quit (4:32, two segments); K13 on its re-record, which Run History lists with
+the original under the one `.run` (as a second copy of the seat: the charm shows the original, and that is fine). The
+re-record's replay showed an older Playback check bug (a CombatEnd after a continue on a reward screen compared with
+the resume's state; 0.28.0 the same), being fixed on its own. Giving up a taken-over run showed the game's debug death
+quote (a run that does not save has no history entry for the game-over screen), also being fixed on its own.
+
 ## L. Choose the seat to watch (0.30.0, `SEAT-CHOICE.md`)
 
 A co-op run replayed as any player, from Run History and from the overlay's **Watch as** row. Set-up: Run History with
@@ -319,3 +326,26 @@ Take over the pause menu offers the game's **Give Up** only. Use 0QMW9DE588F4 fr
 | M6 | Take over in a fight (floor 9), play a card, then Esc | Resume, Settings, Compendium, **Give Up** only: no Save and Quit, no Quit, no Stop; up and down go round the four |
 | M7 | Give Up, confirm | The game's own game over screen (abandoned); Continue, then Main Menu: back at the main menu, as after any given-up run |
 | M8 | Compendium → Run History | A new entry for the branch (`_takeN`), an abandoned run ended at the floor you gave up on; the original run's entry unchanged; the branch replays from its charm to where you gave up |
+
+## N. The game-over screen of a run Playback drove (0.31.1)
+
+The game builds a run's history entry only for a run it saves, so a replay or a taken-over run used to reach the
+game-over screen with a blank entry: the quote was the game's debug line ("The Ironclad is probably trying to debug
+the game. If you see this message and you're not a Mega Crit programmer, please let us know!"), and the game's log said
+"How did the game end??". Playback 0.31.1 has the game build the entry it would have built, without writing a `.run`
+(`Ui/GameOverHistory.cs`). Use 5GA605Z88E8V (`tapes\rra20` on v0.114, `tapes\v115-r17` on v0.115: two floors, a death
+to a Group of Slimes on floor 2) and 0QMW9DE588F4 (floor 9 for a take-over). Cairn Recorder loaded or not, the same.
+
+| # | Do | Expect |
+|---|---|---|
+| N1 | Replay 5GA605Z88E8V from floor 2 and Play to the end | The game-over screen: a loss banner, then the quote "The Silent was felled by a Group of Slimes" (the slimes' name in gold), never the debug line |
+| N2 | Replay 0QMW9DE588F4 from floor 9, Take over, play a card, then pause menu → Give Up → confirm | The game-over screen's quote is one of the game's "given up" lines for the character ("The Ironclad had simply given up." or another), not the debug line |
+| N3 | Take over in a fight and let the character die (end turn until dead) | The quote names the fight that killed you |
+| N4 | After N1–N3, look in Run History | No new entry from the game (only a branch's tape entry, with "Record a taken-over run" on); the game-over screen wrote no `.run` |
+| N5 | After a real run of your own ended (a `.run` written), go to Run History and replay a tape to its death | The quote is the replayed run's, not your own run's (the game keeps the last entry until the next one) |
+| N6 | On the game-over screen, Continue, then the summary, then Main Menu | As after any run: back at the main menu |
+
+Headless (`--cairn-ui`), 2026-12-14, envs `cn-gameover-114` (v0.114, both mods) and `cn-gameover-115` (v0.115,
+Playback alone): `open,pick:5GA6,start:2,play:45,gameover:combat` (on v0.114 `replay` from floor 1) and
+`open,pick:5GA6,start:2,takeover,handoff:endturn,giveup` (0.31.0's pause-menu Give Up, which checks the screen's quote too), all clean: "felled by a Group of Slimes" and
+"had simply given up", no "How did the game end??" in the log, no `.run` in the history folder.

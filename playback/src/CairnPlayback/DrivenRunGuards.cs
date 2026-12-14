@@ -52,7 +52,7 @@ internal static class DrivenRunGuards
 
     private static bool Skip(MethodBase original)
     {
-        if (!PlaybackStatus.Guarded) return false;
+        if (!PlaybackStatus.Guarded && !GameOverHistory.Building) return false;
         ModEntry.Log($"Playback drives the run: {original.DeclaringType?.Name}.{original.Name} skipped.");
         return true;
     }
