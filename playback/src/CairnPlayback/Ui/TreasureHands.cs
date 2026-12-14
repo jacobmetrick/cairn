@@ -52,6 +52,25 @@ internal static class TreasureHands
         if (Watching) SendAway(__instance);
     }
 
+    /// <summary>
+    /// The relic screen closes (the last round's relics obtained, 0.32.2): every hand goes off the screen, frozen or not.
+    /// The game sends away only the hands it holds shown (<c>UpdateHandVisibility</c> as the local screen changes), and
+    /// in a replay none is: they were sent away while the players picked, and the awards left them on the screen frozen,
+    /// where they stayed after the screen had gone.
+    /// </summary>
+    [HarmonyPatch(typeof(NTreasureRoomRelicCollection), nameof(NTreasureRoomRelicCollection.AnimOut)), HarmonyPostfix]
+    private static void ScreenOutPostfix(NTreasureRoomRelicCollection __instance)
+    {
+        if (!Watching || HandsOf(__instance) is not { } hands) return;
+        foreach (var hand in hands.GetChildren().OfType<NHandImage>())
+            if (GodotObject.IsInstanceValid(hand) && hand.IsInsideTree()) hand.AnimateAway();
+    }
+
+    private static readonly System.Reflection.FieldInfo? HandsField = AccessTools.Field(typeof(NTreasureRoomRelicCollection), "_hands");
+
+    private static NHandImageCollection? HandsOf(NTreasureRoomRelicCollection c) =>
+        HandsField?.GetValue(c) is NHandImageCollection h && GodotObject.IsInstanceValid(h) ? h : null;
+
     /// <summary>Every hand that is free to point (not frozen for the awards, not grabbing) goes off the screen's edge.</summary>
     private static void SendAway(NHandImageCollection hands)
     {
@@ -74,6 +93,28 @@ internal static class TreasureHands
             bool mine = LocalContext.IsMe(hand.Player);
             if (mine) local = hand;
             lines.Add($"hand of slot {hand.Index}{(mine ? " (local)" : "")}: shown {hand.IsShown}, state {StateOf(hand)}, desired {DesiredOf(hand)}");
+        }
+        return lines;
+    }
+
+    /// <summary>
+    /// For <c>--cairn-ui</c>'s <c>handsgone</c>: every hand of the room's hand collection (shown or not), its state, where
+    /// it is drawn and whether that is on the screen; <paramref name="onScreen"/> counts those drawn on it.
+    /// </summary>
+    internal static List<string>? DescribeAll(out int onScreen)
+    {
+        onScreen = 0;
+        var root = ((SceneTree)Engine.GetMainLoop()).Root;
+        var collection = Nodes(root).OfType<NHandImageCollection>().FirstOrDefault(c => c.IsInsideTree());
+        if (collection == null) return null;
+        var screen = collection.GetViewportRect();
+        var lines = new List<string>();
+        foreach (var hand in collection.GetChildren().OfType<NHandImage>())
+        {
+            // The hand is drawn by its texture child (an arm from the screen's edge), not by its own (small) rect.
+            bool drawn = hand.IsVisibleInTree() && Nodes(hand).OfType<TextureRect>().Any(t => t.IsVisibleInTree() && t.Texture != null && screen.Intersects(t.GetGlobalRect()));
+            if (drawn) onScreen++;
+            lines.Add($"hand of slot {hand.Index}: shown {hand.IsShown}, state {StateOf(hand)}, at {hand.GlobalPosition}, desired {DesiredOf(hand)}, {(drawn ? "on the screen" : "off the screen")}");
         }
         return lines;
     }

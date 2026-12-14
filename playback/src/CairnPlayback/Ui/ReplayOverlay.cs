@@ -450,7 +450,7 @@ internal static class ReplayOverlay
         Refresh();
     }
 
-    private static bool HasFocus() => _panel?.GetViewport()?.GuiGetFocusOwner() is { } f && UiKit.Contains(_panel, f);
+    internal static bool HasFocus() => _panel != null && GodotObject.IsInstanceValid(_panel) && _panel.GetViewport()?.GuiGetFocusOwner() is { } f && UiKit.Contains(_panel, f);
 
     /// <summary>For the UI check: where a shown panel sits, and "off the screen" when it is not all on it.</summary>
     private static string PanelPlace()

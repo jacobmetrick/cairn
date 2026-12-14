@@ -247,6 +247,28 @@ internal static class UiCheck
                 if (local.IsShown && lines.Any(l => l.Contains("(local)") && l.Contains("state 0"))) return "the local hand is shown while the players pick";
                 return null;
             }
+            case "handsgone": // after a co-op chest's last award (0.32.2): the relic screen gone, every hand off the screen
+            {
+                List<string>? all = null;
+                int onScreen = 0;
+                bool gone = await WaitAsync(() => (all = TreasureHands.DescribeAll(out onScreen)) == null || onScreen == 0, 5);
+                foreach (string line in all ?? new List<string> { "no hand collection" }) Write("  " + line);
+                return gone ? null : $"{onScreen} hand(s) still on the screen";
+            }
+            case "kbmode": // the game's keyboard-only mode, as a directional key sets it in a window (headless has no window focus)
+            {
+                var cm = MegaCrit.Sts2.Core.Nodes.CommonUi.NControllerManager.Instance;
+                if (cm == null) return "no controller manager";
+                HarmonyLib.AccessTools.PropertySetter(cm.GetType(), "InputType")?.Invoke(cm, new object[] { MegaCrit.Sts2.Core.ControllerInput.InputType.KeyboardOnlyMode });
+                await Frames(2);
+                return cm.IsUsingDirectionalNavigation ? null : "keyboard-only mode not set";
+            }
+            case "overlayfocus": // the overlay holds the focus (after key:F8 in keyboard mode); the owner is written
+            {
+                var owner = ((SceneTree)Engine.GetMainLoop()).Root.GuiGetFocusOwner();
+                Write($"  focus: {(owner == null ? "none" : owner.Name + " (" + owner.GetType().Name + ")")}");
+                return ReplayOverlay.HasFocus() ? null : "the overlay does not have the focus";
+            }
             case "prevturn": return await PressAndSettle("CairnPrevTurn");
             case "nextturn": return await PressAndSettle("CairnNextTurn");
             case "skip": return await PressAndSettle("CairnSkip");
