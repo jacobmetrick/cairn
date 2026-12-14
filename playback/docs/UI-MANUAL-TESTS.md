@@ -311,6 +311,8 @@ a co-op run where only **one** seat's tape is there (import one tape of UKZK8EKN
 
 ## M. Leaving a replay and a taken-over run (0.31.0)
 
+**Passed in a window, 2026-12-14** (the user, env `cn-pmgu`, v0.114, Playback 0.31.0): every case below.
+
 The overlay has no Stop (■) button any more: a replay is left from the game's pause menu (Esc), its **Stop**. After
 Take over the pause menu offers the game's **Give Up** only. Use 0QMW9DE588F4 from Run History; for M6–M8 tick
 "Record a taken-over run" on Cairn Recorder's panel (main menu → Mods) first (M5 needs a branch: from an earlier M6–M8, or `cn-pmgu`'s `_take1`).
