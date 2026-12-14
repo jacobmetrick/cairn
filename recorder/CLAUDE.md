@@ -51,7 +51,7 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
     another folder; the new name is lower case with a hash, the same on every OS, so the case problem is gone.
 - **Settings on the game's Mods screen** (1.16.0, `ModsScreenSettings.cs`): with this mod selected in main menu → Mods,
   a small panel under its name (Harmony postfixes on `NModInfoContainer.Fill` and `Clear`, as Run History Plus and Run
-  Resumer do theirs) with check boxes for `enabled` ("Record runs") and `record_take_over` ("Record a taken-over run");
+  Resumer do theirs) with a check box for `record_take_over`;
   each change is written to `config.json` at once (`RecorderConfig.Save`, keys it does not know kept). Not BaseLib's
   config screen: a class built on BaseLib's config class makes the whole DLL fail to load without BaseLib (the game
   reads every type of a mod's DLL, and of its `extra_dlls`), and the game has no optional dependency (2026-12-13).
