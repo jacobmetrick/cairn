@@ -24,6 +24,9 @@ internal sealed class ChoiceRequest
     public int MaxSelect { get; init; }
     /// <summary>The combat (the game's combat state) the request was asked in; null when asked outside combat.</summary>
     public WeakReference<object>? Combat { get; init; }
+    /// <summary>Shows the game's own screen for this selection, read-only (<see cref="DeckSelectView"/>); null when the
+    /// replay does not know it (a combat's card selections).</summary>
+    public Func<MegaCrit.Sts2.Core.Nodes.Screens.CardSelection.NCardGridSelectionScreen>? Show { get; init; }
 }
 
 /// <summary>
@@ -119,6 +122,7 @@ internal sealed class ReplaySelector : ICardSelector
         {
             Description = $"select {minSelect}-{maxSelect} of {list.Count} cards",
             Options = list,
+            Show = DeckSelectView.Take(list),
             MinSelect = minSelect,
             MaxSelect = maxSelect,
             Combat = combat != null ? new WeakReference<object>(combat) : null,

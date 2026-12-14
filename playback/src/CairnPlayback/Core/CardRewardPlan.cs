@@ -56,12 +56,28 @@ public static class CardRewardPlan
         string? nextClaim = events.FirstOrDefault(e => e.IsClaim && !e.Skipped)?.Model;
         var order = Enumerable.Range(0, offers.Count)
             .OrderBy(i => nextClaim != null && offers[i].Cards.Contains(nextClaim) ? 0 : 1).ToList();
+        // A first choice that closes the screen (Skip) in every offer: the player looked at a reward and left it, so the
+        // tape cannot say which. The reward taken last (or never) comes first: opening the next one taken for the skip
+        // showed the same cards twice in a row (BHZSEBQ0SHYG floor 20: Skip, then Quick Shot, then Epic Retrieval from
+        // the other reward; 0.33.2).
+        if (events[0].Index is int skip && offers.All(o => skip >= o.Cards.Count && skip - o.Cards.Count < o.Alternatives.Count
+                && o.Alternatives[skip - o.Cards.Count] == CardRewardAltKind.Close))
+            order = Enumerable.Range(0, offers.Count).OrderByDescending(i => ClaimedAt(offers[i], events)).ToList();
         foreach (int first in order)
         {
             var state = new State(offers.Count, leftOpen);
             if (Explains(offers, events, 0, first, state)) return first;
         }
         return null;
+    }
+
+    /// <summary>Where the first claim of one of <paramref name="offer"/>'s cards is among <paramref name="events"/>; past
+    /// the end when none is.</summary>
+    private static int ClaimedAt(CardRewardOffer offer, IReadOnlyList<CardRewardEvent> events)
+    {
+        for (int k = 0; k < events.Count; k++)
+            if (events[k] is { IsClaim: true, Skipped: false, Model: { } m } && offer.Cards.Contains(m)) return k;
+        return events.Count;
     }
 
     private sealed class State

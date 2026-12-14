@@ -60,6 +60,7 @@ static class SelfTest
             FightEndLeftovers(dir);
             BlitzScript();
             CardClaimBeforeItsPick();
+            CardRewardPlanSkip();
             Browser(dir);
             RunHistory(dir);
             ModBuilds();
@@ -532,6 +533,33 @@ static class SelfTest
         Check(script.StartingAfter(3).CopyEnd(0, 9) == 4, "take over: steps before a seek's start are not counted");
     }
 
+    /// <summary>Which card reward a choice opens when the rewards screen holds several (CardRewardPlan).</summary>
+    static void CardRewardPlanSkip()
+    {
+        // BHZSEBQ0SHYG floor 20 (a Blitz merchant's two card rewards): Skip [3], then [0] -> QUICK_SHOT, then [2] -> EPIC_RETRIEVAL.
+        var close = new[] { CardRewardAltKind.Close };
+        var offers = new List<CardRewardOffer>
+        {
+            new(new[] { "CARD.A", "CARD.EPIC_RETRIEVAL", "CARD.B" }, close),
+            new(new[] { "CARD.QUICK_SHOT", "CARD.C", "CARD.D" }, close),
+        };
+        var events = new List<CardRewardEvent>
+        {
+            CardRewardEvent.Choice(3), CardRewardEvent.Choice(0), CardRewardEvent.Claim("CARD.QUICK_SHOT"),
+            CardRewardEvent.Choice(1), CardRewardEvent.Claim("CARD.EPIC_RETRIEVAL"),
+        };
+        Check(CardRewardPlan.RewardToOpen(offers, events) == 0, "card reward plan: a skip opens the reward taken last, not the next one taken");
+        Check(CardRewardPlan.RewardToOpen(offers, events.Skip(1).ToList()) == 1, "card reward plan: a pick opens the reward of the next claimed card");
+        var never = new List<CardRewardEvent> { CardRewardEvent.Choice(3), CardRewardEvent.Choice(0), CardRewardEvent.Claim("CARD.QUICK_SHOT") };
+        Check(CardRewardPlan.RewardToOpen(offers, never) == 0, "card reward plan: a skip opens a reward never taken first");
+        var reroll = new List<CardRewardOffer>
+        {
+            new(new[] { "CARD.A", "CARD.EPIC_RETRIEVAL", "CARD.B" }, new[] { CardRewardAltKind.Stay }),
+            new(new[] { "CARD.QUICK_SHOT", "CARD.C", "CARD.D" }, new[] { CardRewardAltKind.Stay }),
+        };
+        var rerolled = new List<CardRewardEvent> { CardRewardEvent.Choice(3), CardRewardEvent.Choice(0), CardRewardEvent.Claim("CARD.X") };
+        Check(CardRewardPlan.RewardToOpen(reroll, rerolled) == 0, "card reward plan: a reroll keeps screen order");
+    }
 
     /// <summary>A card claim before its pick (Recorder 1.9.0, format spec 5.7) drives the replay; one after it is expected.</summary>
     static void CardClaimBeforeItsPick()

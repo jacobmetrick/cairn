@@ -403,7 +403,7 @@ clean, divergences 0: the focus on the overlay's Play at every wait, the game's 
 second round) logged as left out, and after the last award both hands off the screen. The same with the `AnimOut`
 postfix disabled: `handsgone` fails, both hands frozen on the screen.
 
-## P. A card reward's pick shows its cards (0.32.0)
+## P. A card reward's pick shows its cards (0.32.0); deck selections (0.33.2)
 
 The user's look of 2026-12-14: in a replay the card reward screen was never seen, so the cards offered were not either.
 A card claim recorded after its pick (every tape before Cairn Recorder 1.9.0; in co-op, the claims of a seat that did
@@ -437,6 +437,32 @@ pick #143 waits); BHZSEBQ0SHYG `start:20`, its five picks each on its card scree
 `picture` at the older tape's #48 and at UKZK's player 2 #140 shows the three cards and Skip under the paused overlay.
 P1–P11 not yet seen by the user in a window.
 
+
+### P12–P16: deck selections and a skipped card reward (0.33.2)
+
+The user's look at 0.32.1 (env `cn-seat-win`): a Blitz merchant's transform never showed its card screen, watched as
+the player choosing it; and BHZSEBQ0SHYG's floor 20 showed the first card screen, then the same again, then the second.
+Now a deck selection the game has asked for (a transform, an upgrade, an enchantment, a deck pick) waits with the
+game's own screen up, read-only, and a skipped card reward opens the reward taken last. Same env `cn-cardpick`; its
+storage also holds the user's BHZSEBQ0SHYG `…1797000466` (from `tapes\playback`).
+
+| # | Do | Expect |
+|---|---|---|
+| P12 | UKZK8EKNGQ67, player 2's icon, floor 4 (the Blitz merchant); Step until player 2 buys the transform | The next Step's wait shows the game's transform screen over the deck (17 cards), the overlay paused; Step: the transform happens, the screen gone. The card upgrade purchase after it does the same with the upgrade screen |
+| P13 | At that transform screen, click a card | Refused, with the overlay's line; the screen stays, nothing picked |
+| P14 | Back from the transform screen, then Step | Back: the shop before the purchase, no screen left over; Step, Step: the transform screen again |
+| P15 | Player 1's icon, floor 4 | Player 1's own transform waits on its screen (15 cards); player 2's transform and upgrade later go by without a screen (theirs to choose) |
+| P16 | BHZSEBQ0SHYG `…1797000466`, floor 20, Step through the first purchase | Three card screens: Wah Blast/Brighten Up/Epic Retrieval (Skip), Quick Shot/Wah Touch/Deep Stretch (Quick Shot taken), then the first again (Epic Retrieval taken); never the same screen twice in a row |
+
+Headless (`--cairn-ui`), 2026-12-14, `cn-cardpick` with Playback 0.33.2 (tested as 0.32.2, commit af48b2a, and as 0.33.1 after a rebase), all clean except the
+`takeover` the script asked for as player 2 (Take over is hidden when the watched seat is not the tape's): UKZK8EKNGQ67
+`seat:2,start:4` then 14 Steps (`screen NDeckTransformSelectScreen` at #322, `NDeckUpgradeSelectScreen` at #327),
+`try:deckpick` refused ("pick a card"), Back to #323 (by a load, the screen down), Step back to the transform screen,
+Back again and Step, `play:8` through the shop; `seat:1,start:4`: #310 on its screen, player 2's #322 and #327 sent
+without one; BHZSEBQ0SHYG `…1797000466` `start:20` and 9 Steps: reward 1 for the skip #686, reward 2 for #687, reward 1
+for #689. With `-Windowed`, `picture` at #322 shows the game's "Choose a card to Transform." over player 2's deck under
+the paused overlay. Headless `--cairn-check` (env `cn-cardpick-chk`): 0QMW9DE588F4 (both), BHZSEBQ0SHYG (both),
+UKZK8EKNGQ67, 5 of 5 clean. `Playback.Check selftest`: the skip's plan. P12–P16 not yet seen by the user in a window.
 ## Q. Back and Step in a Blitz merchant; the hand after a turn seek (0.32.1)
 
 The user's look of 2026-12-14 (section L's follow-ups). Set-up: the one-tape UKZK8EKNGQ67 run of section L (`tapes\rra20`

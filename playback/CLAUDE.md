@@ -274,6 +274,26 @@ game chiclet shows and the charm's is hidden, smaller or off the screen (`Replay
 `cn-keyhint`, v0.114.0, `-Windowed`): UKZK8EKNGQ67 as each seat and 0QMW9DE588F4, `key:Down,layout,picture`, clean.
 `docs/UI-MANUAL-TESTS.md` D11, D18.
 
+0.33.2, two card screens of the user's windowed look of 2026-12-14 (env `cn-seat-win`). **A deck selection never
+showed** (UKZK8EKNGQ67 floor 4's Blitz merchant watched as player 2: the transform): the replay answers the watched
+player's card selections through its local selector (`ReplaySelector`), which the game asks in place of its screen, so
+the overlay waited at the pick over the shop. Now Harmony prefixes on `CardSelectCmd.FromDeckForTransformation`,
+`FromDeckForUpgrade`, `FromDeckForEnchantment` (the list overload the others call) and `FromDeckGeneric` note the
+screen the game would have shown, the selector's request carries it, and the overlay's wait at a Choice shows it,
+read-only (`Replay/DeckSelectView.cs`): the game's own `NDeckTransformSelectScreen` (or upgrade, enchant, deck pick)
+with the cards offered. Its card clicks are refused by the input guard (`OnCardClicked` of the four screens); it comes
+down before the pick, a Back, a turn seek or the replay's end, and `ScreenAnswer` never takes it for a screen to answer.
+Shown only where the replay waits with the selection already asked: a choice inside its option (a Blitz purchase's
+transform or upgrade, an event's deck pick), as the seat that chooses; a teammate's selection stays off screen (the
+game waits for their message, no screen), as do combat selections and a Smith or a shop removal whose choice the tape
+records before its option (the option starts after the wait, as before). Take over there is still refused ("Step once
+more"). **A Blitz merchant's card rewards showed one screen twice** (BHZSEBQ0SHYG `…1797000466` floor 20: Skip, then
+Quick Shot, then Epic Retrieval, from two rewards): the tape does not say which reward a skip was on, and
+`CardRewardPlan` opened the one holding the next card taken, so the skip and the pick after it showed the same cards.
+Now a first choice that closes the screen (Skip, in every offer) opens the reward taken last or never: Epic Retrieval's,
+then Quick Shot's, then Epic Retrieval's again (UKZK floor 4 as player 1 the same: Tank's, Taunt's, Tank's).
+`Playback.Check selftest` covers it. Proof in `docs/UI-MANUAL-TESTS.md` P12–P16.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
@@ -668,7 +688,7 @@ button, 0.29.0), `timer[:recorded|:N]` (the run timer as the game reads it, writ
 read the tape's time at the last performed record, N: N seconds, within a second), `seat:N` (Run History's icon of player N, 0.30.0), `watch:N` (the overlay's Watch as button of player N, 0.30.0), `page` (Run History's page whole: its selected player icon live and of the shown run, no "Out of date run history"; `quit` checks it when it comes back to Run History, 0.30.1), `entry:prev|next` (the newer or older page, as the screen's arrows, then `page`, 0.30.1), `floor:FLOOR[:POINT]`
 (`POINT` `Room`, `Fight`, `Rewards`, `TurnK`: the chooser's button; without one the room's start), `point:POINT`, `floors`, `prevturn`, `nextturn`, `cards` (each hand card node's state and effects, in the game's log), `hands` (a co-op chest's relic screen, waited for: the cursor shown, each hand's state written, a mouse motion the local hand must not follow; 0.31.6), `handsgone` (after a co-op chest's last award: every hand off the screen; 0.32.2), `kbmode` (the game's keyboard-only mode, as an arrow key sets it in a window; 0.32.2), `overlayfocus` (the overlay must hold the focus; 0.32.2),
 `key:KEY` (through the game's input: `key:F8`), `charm`, `quit` (the pause menu's Stop, 0.31.0), `pause`, `takeover` and `resume` (the Take over button, armed or called off), `handoff:MOVE` (`card`, `endturn` or `cardpick` after Take over: the run must be handed over and the overlay gone), `giveup` (a taken-over run given up through the pause menu, its confirmation and the game over screen, its quote the game's own, 0.31.0 and 0.31.1), `gameover[:abandon|combat|event|win]` (the game over screen's entry and quote, 0.31.1), `endscreen:history|menu` (the game over screen left through Continue and its last button, its label checked, 0.31.3), `pagetext:TEXT` (a label on Run History's page shows TEXT, 0.31.3), `try:MOVE` and `tryok:MOVE` (a move of the player's
-own, `card`, `endturn` or `cardpick` (0.32.0: the first card on an open card reward's screen), that the guard must refuse or let through), `nav:ACTION`, `press`, `focus:NAME`,
+own, `card`, `endturn`, `cardpick` (0.32.0: the first card on an open card reward's screen) or `deckpick` (0.33.2: the first card on a deck selection screen), that the guard must refuse or let through), `nav:ACTION`, `press`, `focus:NAME`,
 `expect:TEXT` (`+` for a space), `wait:SECONDS`, `picture` (with `-Windowed`: a picture of the window in `checks/ui-picture-TIME.png`), `autoslay:SEED` (the game's own AutoSlay, compiled into release builds with its command line off, plays a saved run from the main menu to its end and quits: a run the game writes a `.run` for, for Run History tests), `historyvs:TEXT` (after `open`: the run whose tape holds TEXT and has a `.run`, its tape-only page and the game's `.run` written as the game's JSON to `checks/history-SEED-tape.json` and `-run.json` and compared field by field; any difference fails) `migratevs:PATH` (a `.run` file outside, perhaps from an older game, read by `SaveMigrations` against the game's own load of its copy in the history folder, field by field) (`Ui/UiCheck.cs`). Run 2026-12-12 in `cn-ui-1` on 0QMW9DE588F4, the
 daily 25_11_2026_1P and ER0ZY92QYFGU (floor 38's Battleworn Dummy, an event's fight): browser focus list → strip →
 Replay, Step, Play, Back in a fight and into the previous room's map choice (map open), seeks by the strip both ways and

@@ -630,6 +630,18 @@ internal static class UiCheck
                 holder.EmitSignal(MegaCrit.Sts2.Core.Nodes.Cards.Holders.NCardHolder.SignalName.Pressed, holder);
                 return null;
             }
+            case "deckpick":
+            {
+                // The first card on a deck selection screen (a transform, an upgrade), as the player's click: the grid's
+                // HolderPressed signal, which the screen's OnCardClicked answers (the input guard's entry point).
+                if (MegaCrit.Sts2.Core.Nodes.Screens.Overlays.NOverlayStack.Instance?.Peek() is not MegaCrit.Sts2.Core.Nodes.Screens.CardSelection.NCardGridSelectionScreen screen)
+                    return "no card selection screen on top";
+                if (All(screen).OfType<MegaCrit.Sts2.Core.Nodes.Cards.NCardGrid>().FirstOrDefault() is not { } grid
+                    || All(grid).OfType<MegaCrit.Sts2.Core.Nodes.Cards.Holders.NCardHolder>().FirstOrDefault() is not { } holder)
+                    return "no card on the card selection screen";
+                grid.EmitSignal(MegaCrit.Sts2.Core.Nodes.Cards.NCardGrid.SignalName.HolderPressed, holder);
+                return null;
+            }
             case "endturn":
             {
                 var root = ((SceneTree)Engine.GetMainLoop()).Root;

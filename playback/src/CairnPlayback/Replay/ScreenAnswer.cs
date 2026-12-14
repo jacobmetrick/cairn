@@ -43,7 +43,7 @@ internal static class ScreenAnswer
 
     /// <summary>Screens Playback answers by their own code: card reward, relic and bundle screens.</summary>
     private static bool AnsweredElsewhere(object screen) =>
-        screen is NCardRewardSelectionScreen or NChooseARelicSelection or NChooseABundleSelectionScreen;
+        screen is NCardRewardSelectionScreen or NChooseARelicSelection or NChooseABundleSelectionScreen || DeckSelectView.IsView(screen);
 
     /// <summary>
     /// The screen on top of the overlays when it waits for a card selection and is not one Playback answers by its own

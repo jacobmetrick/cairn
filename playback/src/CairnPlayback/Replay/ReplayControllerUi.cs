@@ -75,6 +75,10 @@ internal sealed partial class ReplayController
             _performing++;
             try { await OpenCardRewardBeforeWaitAsync(step); }
             finally { _performing--; _performedUntil = Godot.Time.GetTicksMsec() + OwnMoveGraceMs; }
+            // A deck selection the game asked the replay's selector for (a transform, an upgrade, an enchantment): its
+            // screen, read-only, for the wait (0.33.2). The selector answers the pick; the screen comes down first.
+            if (_broker.Peek() is { Show: not null } asked && DeckSelectView.Show(asked))
+                Log.Line($"#{step.Record.Index} step {step.Number}: the card selection ({asked.Description}) is on screen for the wait at its pick.");
         }
         PausedAt = step;
         Stuck = stuck;
@@ -88,12 +92,14 @@ internal sealed partial class ReplayController
                     case ReplaySession.Command.Go:
                         return BackGate.Go;
                     case ReplaySession.Command.Back:
+                        DeckSelectView.Close();
                         var gate = await s.BackAsync(this, step);
                         if (gate != BackGate.Go) return gate;
                         break;
                     case ReplaySession.Command.Turn:
                         // A turn seek: a copy written back or a load (as a Back), or forward, where this step is performed
                         // and the replay plays on to the turn's first decision.
+                        DeckSelectView.Close();
                         var (turnGate, forward) = await s.TurnAsync(this, step);
                         if (forward) return BackGate.Go;
                         if (turnGate != BackGate.Go) return turnGate;
@@ -105,6 +111,7 @@ internal sealed partial class ReplayController
         }
         finally
         {
+            DeckSelectView.Close();
             PausedAt = null;
             Stuck = null;
             s.Notify();
