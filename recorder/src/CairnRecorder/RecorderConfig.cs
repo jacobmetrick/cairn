@@ -55,7 +55,7 @@ internal sealed class RecorderConfig
     /// <summary>
     /// What the player looked at and was offered (1.18.0, format spec 5.12, keys 33 and 34, capability 10): screens,
     /// hovers, inspected cards and relics, emotes, pings; card rewards, reward screens, shops, chests and event options.
-    /// On by default: about 1-4 KB a run (2-6 % of a tape; docs/MIGRATION-MEASURES.md "Attention"). Cairn Playback shows it
+    /// On by default (the user's choice, 2026-12-13): about 1-4 KB a run (2-6 % of a tape; docs/MIGRATION-MEASURES.md "Attention"). Cairn Playback shows it
     /// behind its overlay's Attention toggle.
     /// </summary>
     [JsonPropertyName("record_attention")] public bool RecordAttention { get; set; } = true;

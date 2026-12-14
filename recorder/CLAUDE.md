@@ -176,7 +176,7 @@ being built for every re-record since Playback 0.25.1.
 
 ## Attention and offers (1.18.0, format spec 5.12)
 
-`record_attention` (on by default; a check box "Record what you look at" on the Mods screen panel; `min_hover_ms`, 250 by
+`record_attention` (on by default, the user's choice of 2026-12-13; a check box "Record what you look at" on the Mods screen panel; `min_hover_ms`, 250 by
 default) records what the players looked at (key 33: the local player's screens from capstones, inspect screens and
 the map; every player's hovers through the game's `HoveredModelTracker` and rest-site hovers; a teammate's screen from
 their cursor messages; emotes and pings) and what the game offered the recording player (key 34: card rewards,
