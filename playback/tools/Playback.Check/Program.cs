@@ -7,6 +7,7 @@ using CairnPlayback.Core;
 //   info <tape>     a tape's floors and room checkpoints, as a seek sees them (run it on copies in tapes\)
 //   save <tape> N   the save of checkpoint record N, as JSON (for a diff)
 //   script <tape> [N]  the replay script (every step and its role), or from the checkpoint at record N
+//   clock <tapes>   where the run timer's recorded time comes from (timing keys, checkpoint saves, none) and the end's
 //   leftovers <tape>   each fight-end checkpoint's key 6 beside the room's next checkpoint's (players by slot)
 var sw = Stopwatch.StartNew();
 int rc;
@@ -24,6 +25,7 @@ try
         >= 2 when args[0] == "shelf" => Shelf(args[1]),
         >= 2 when args[0] == "fights" => Fights(args.Skip(1).ToArray()),
         >= 2 when args[0] == "builds" => Builds(args.Skip(1).ToArray()),
+        >= 2 when args[0] == "clock" => Clock(args.Skip(1).ToArray()),
         >= 2 when args[0] == "history" => History(args[1], args.Length >= 3 ? args[2] : null),
         _ => Usage(),
     };
@@ -35,6 +37,22 @@ catch (Exception e)
 }
 Console.WriteLine($"({sw.ElapsedMilliseconds} ms)");
 return rc;
+
+// The recorded run time a replay's timer shows (docs/DECISION-TIMING.md section 2): its source and value at the last record.
+static int Clock(string[] paths)
+{
+    foreach (string path in paths.SelectMany(a => Directory.Exists(a) ? Directory.EnumerateFiles(a, "*.cairn", SearchOption.TopDirectoryOnly) : new[] { a }))
+    {
+        var t = PlaybackTape.Open(path);
+        var timing = new RunClock(t.Tape.Records);
+        var saves = new SaveClock(t.Tape.Records);
+        long last = t.Tape.Records.Count > 0 ? t.Tape.Records[^1].Number : -1;
+        string source = timing.HasTiming ? "timing" : saves.HasTimes ? "saves" : "none";
+        long? ms = timing.HasTiming ? timing.MsAt(last) : saves.HasTimes ? saves.MsAt(last) : null;
+        Console.WriteLine($"{Path.GetFileName(path)}\t{source}\t{(ms is long m ? (m / 1000).ToString() : "-")}\t{saves.Count} checkpoints\tsaves end {saves.MsAt(last) / 1000}");
+    }
+    return 0;
+}
 
 static int Usage()
 {

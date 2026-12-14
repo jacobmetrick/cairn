@@ -19,12 +19,16 @@ namespace CairnPlayback;
 /// recorded time while the replay waits as the player did.
 /// </para>
 /// At Take over <see cref="HandOff"/> writes that time into the timer's fields; the player's own time adds to it. A tape
-/// with no timing (before Cairn Recorder 1.19.0, other producers) keeps the game's own clock, as before.
+/// with no timing (before Cairn Recorder 1.19.0) reads its checkpoints' saves instead (<see cref="SaveClock"/>: their
+/// <c>run_time</c> at each checkpoint, run on evenly by record between them), so a route-A re-record of a timed `.spgn`
+/// shows the original player's time; one whose saves all hold 0 (a re-record of an untimed `.spgn`) keeps the game's own
+/// clock, as before (Playback 0.33.0, docs/DECISION-TIMING.md section 2).
 /// </summary>
 internal static class RunTimer
 {
     private static PlaybackTape? _tape;
     private static RunClock? _clock;
+    private static SaveClock? _saveClock;
     private static long _record = -1;
     // Recorded tempo's run-on: from this tick, at most this many ms past the last record's time.
     private static ulong _runOnSince;
@@ -38,6 +42,7 @@ internal static class RunTimer
         {
             _record = -1;
             _clock = new RunClock(tape.Tape.Records);
+            _saveClock = _clock.HasTiming ? null : new SaveClock(tape.Tape.Records);
             _known.Clear();
             _known.Add(tape);
         }
@@ -95,11 +100,27 @@ internal static class RunTimer
         _record = Math.Max(rc.LastPerformedRecordIndex, (rc.Script.StartRecord ?? 0) - 1);
     }
 
+    /// <summary>
+    /// The recorded run's time in ms at record <paramref name="record"/> on <paramref name="tape"/>: its timing keys,
+    /// else its checkpoints' saves; null when it has neither (the game's own clock applies).
+    /// </summary>
+    internal static long? RecordedMsAt(PlaybackTape tape, long record)
+    {
+        var clock = ClockFor(tape);
+        return clock.HasTiming ? clock.MsAt(record) : _saveClock is { HasTimes: true } saves ? saves.MsAt(record) : null;
+    }
+
+    /// <summary>Where the recorded time comes from, for logs and checks: "timing", "saves" or "none".</summary>
+    internal static string SourceOf(PlaybackTape tape) =>
+        ClockFor(tape).HasTiming ? "timing" : _saveClock is { HasTimes: true } ? "saves" : "none";
+
     /// <summary>The recorded run's time in ms the timer shows now, or null when the game's own clock applies.</summary>
     internal static long? ReplayMs()
     {
-        if (!PlaybackStatus.Driving || PlaybackStatus.TakenOver || _clock is not { HasTiming: true } clock) return null;
+        if (!PlaybackStatus.Driving || PlaybackStatus.TakenOver || _clock is not { } clock) return null;
+        if (!clock.HasTiming && _saveClock is not { HasTimes: true }) return null;
         Follow();
+        if (!clock.HasTiming) return _saveClock!.MsAt(_record);
         if (_record != _runOnFrom) _runOnMs = 0;
         long ms = clock.MsAt(_record);
         if (_runOnMs > 0) ms += Math.Min(_runOnMs, (long)(Godot.Time.GetTicksMsec() - _runOnSince));
@@ -114,10 +135,14 @@ internal static class RunTimer
     {
         StopRunOn();
         var clock = ClockFor(tape);
-        if (!clock.HasTiming) { log("Run timer: the tape has no timing (before Cairn Recorder 1.19.0), so the game's own clock goes on."); return null; }
+        if (RecordedMsAt(tape, lastRecord) is not long recordedMs)
+        {
+            log("Run timer: the tape has no timing (before Cairn Recorder 1.19.0) and its saves hold no time, so the game's own clock goes on.");
+            return null;
+        }
         try
         {
-            long seconds = clock.MsAt(lastRecord) / 1000;
+            long seconds = recordedMs / 1000;
             var rm = RunManager.Instance;
             var t = Traverse.Create(rm);
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -127,7 +152,8 @@ internal static class RunTimer
             t.Field("_activeRunTime").SetValue(0L);
             t.Field("_startOfCurrentActiveRunTime").SetValue(now);
             log($"Run timer set to the recorded run's time up to the hand-off: {Format(seconds)} (the replay's own clock was about {Format(own)})" +
-                (clock.Untimed > 0 ? $"; {clock.Untimed} of {clock.Timed + clock.Untimed} live records have no time and count nothing." : "."));
+                (!clock.HasTiming ? "; from the checkpoints' saves (the tape has no timing)."
+                : clock.Untimed > 0 ? $"; {clock.Untimed} of {clock.Timed + clock.Untimed} live records have no time and count nothing." : "."));
             return seconds;
         }
         catch (Exception ex)

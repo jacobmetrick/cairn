@@ -51,6 +51,12 @@ internal static class Seek
         r.OpenMs = tape.OpenMs;
         PlaybackStatus.SetReplayed(tape.Tape.Header, Path.GetFileName(tapeCopy));
         RunTimer.Use(tape);
+        log($"Run timer: the recorded time comes from {RunTimer.SourceOf(tape) switch
+        {
+            "timing" => "the tape's decision timing",
+            "saves" => "the checkpoints' saves (the tape has no timing)",
+            _ => "nowhere (no timing, every save at 0): the game's own clock",
+        }}.");
         if (tape.Tape.Damaged) log($"the tape reports damage: {string.Join("; ", tape.Tape.Problems.Where(p => p.Damage))}");
         // A co-op seat's tape loads as the host of an empty lobby whose other players are the tape (ReplayHostService).
         if (tape.Multiplayer && tape.LocalNetId == null) { r.Detail = "a co-op tape that does not say whose seat recorded it (header key 142)"; return r; }

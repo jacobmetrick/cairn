@@ -361,8 +361,8 @@ internal static class UiCheck
                 // timer:recorded must read the recorded time at the last performed record, timer:N N seconds.
                 long shown = MegaCrit.Sts2.Core.Runs.RunManager.Instance.RunTime;
                 var s = ReplaySession.Current;
-                long? recordedMs = s?.Controller is { } rc ? RunTimer.ClockFor(s.Tape).MsAt(Math.Max(rc.LastPerformedRecordIndex, (rc.Script.StartRecord ?? 0) - 1)) : null;
-                Write($"timer: shows {shown} s ({RunTimer.Format(shown)}); recorded {(recordedMs is long m ? $"{m} ms at #{s!.Controller!.LastPerformedRecordIndex}" : "-")}; timed tape {s?.HasTiming}");
+                long? recordedMs = s?.Controller is { } rc ? RunTimer.RecordedMsAt(s.Tape, Math.Max(rc.LastPerformedRecordIndex, (rc.Script.StartRecord ?? 0) - 1)) : null;
+                Write($"timer: shows {shown} s ({RunTimer.Format(shown)}); recorded {(recordedMs is long m ? $"{m} ms at #{s!.Controller!.LastPerformedRecordIndex}" : "-")}; timed tape {s?.HasTiming}; recorded time from {(s != null ? RunTimer.SourceOf(s.Tape) : "-")}");
                 long? want = arg == "recorded" ? recordedMs / 1000
                     : long.TryParse(arg, NumberStyles.Integer, CultureInfo.InvariantCulture, out long n) ? n : null;
                 if (want is long w && Math.Abs(shown - w) > 1) return $"the timer shows {shown} s, expected {w}";

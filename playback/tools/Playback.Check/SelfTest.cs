@@ -64,10 +64,41 @@ static class SelfTest
             RunHistory(dir);
             ModBuilds();
             Attention();
+            SaveClockCheck();
         }
         finally { Directory.Delete(dir, true); }
         Console.WriteLine(_fails == 0 ? $"selftest: OK ({_checks} checks)" : $"selftest: {_fails} of {_checks} checks FAILED");
         return _fails == 0 ? 0 : 1;
+    }
+
+    /// <summary>The run's time from the checkpoints' saves on a tape without timing (Playback 0.33.0).</summary>
+    static void SaveClockCheck()
+    {
+        static string Timed(long seconds) => "{\"run_time\":" + seconds + ",\"players\":[{\"run_time\":999}],\"rng\":{\"seed\":\"S\"}}";
+        static Cairn.Tape.TapeRecord Rec(long number, CborValue v, bool superseded = false) =>
+            new Cairn.Tape.TapeRecord { Number = number, Kind = v.GetUInt(0) is ulong k ? (long)k : -1, Bytes = CborEncoder.Encode(v), Superseded = superseded };
+        Check(SaveClock.RunTimeOfSave(Encoding.UTF8.GetBytes(Timed(42))) == 42, "save clock: the top-level run_time, not a nested one");
+        Check(SaveClock.RunTimeOfSave(Encoding.UTF8.GetBytes("{\"players\":[{\"run_time\":5}]}")) == null, "save clock: no top-level run_time");
+        var records = new List<Cairn.Tape.TapeRecord>
+        {
+            Rec(0, Cp(0, 1, Timed(0))), Rec(1, Action(1)),
+            Rec(10, Cp(1, 2, Timed(100))), Rec(15, Action(2)),
+            Rec(20, Cp(2, 2, Timed(300))),
+            Rec(25, Cp(1, 3, Timed(9999)), superseded: true),
+            Rec(30, Cp(0, 3, Timed(250))), // a resume to an earlier save: a step
+            Rec(40, Cp(1, 4, Timed(350))), Rec(50, Action(3)),
+        };
+        var c = new SaveClock(records);
+        Check(c.HasTimes && c.Count == 5, $"save clock: five live checkpoints ({c.Count})");
+        Check(c.MsAt(-1) == 0 && c.MsAt(0) == 0, "save clock: 0 at the start");
+        Check(c.MsAt(5) == 50_000, $"save clock: halfway between 0 s and 100 s by record ({c.MsAt(5)})");
+        Check(c.MsAt(10) == 100_000 && c.MsAt(15) == 200_000 && c.MsAt(20) == 300_000, "save clock: each checkpoint's own time, evenly between");
+        Check(c.MsAt(25) == 300_000 && c.MsAt(29) == 300_000, "save clock: a superseded checkpoint counts nothing; before a time that went back it holds");
+        Check(c.MsAt(30) == 250_000 && c.MsAt(35) == 300_000, "save clock: from the resume's save on");
+        Check(c.MsAt(50) == 350_000 && c.MsAt(1000) == 350_000, "save clock: holds after the last checkpoint");
+        var zero = new SaveClock(new List<Cairn.Tape.TapeRecord> { Rec(0, Cp(0, 1, Timed(0))), Rec(9, Cp(1, 2, Timed(0))) });
+        Check(!zero.HasTimes && zero.MsAt(5) == 0, "save clock: every save at 0 (a re-record of an untimed tape) has no times");
+        Check(!new SaveClock(new List<Cairn.Tape.TapeRecord> { Rec(0, Cp(0, 1, Save("S", 1, 1))) }).HasTimes, "save clock: saves without run_time have no times");
     }
 
     /// <summary>Attention and offers (format spec 5.12) as the overlay's lines, from the format's own vector; none on a tape without them.</summary>
