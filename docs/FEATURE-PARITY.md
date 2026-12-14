@@ -208,6 +208,9 @@ over" at the end. There is no need to consult the old lists again.
 | Workshop readiness pass | Before the first Workshop release: each mod's version is kept by hand in two places (csproj `<Version>` and the manifest; they agree today) and the Recorder's `build.ps1` doesn't stamp `min_game_version` the way Playback's does; the Workshop descriptions; a pass over the Workshop rules R1–R5. The Recorder as a dependency of Playback: the game's loader refuses to load a mod whose dependency is missing, disabled or failed (`ModManager.TryLoadMod`, `MISSING_DEPENDENCY`), with no optional kind, so the manifest keeps `dependencies: []`; Steam's Required Items (set by the uploader's `workshop.json`) is separate, and a nudge can go in the description or a Playback notice (checked 2026-12-12). Logged 2026-12-12 |
 | Import RunReplays logs and Retry the Spire snapshots | Converting them to `.cairn` would be a `cairn-tool` job. Parked, still wanted (2026-12-12) |
 | Headless stalls | Only if they recur; the new lane already relaunches after a stall |
+| An HTML report of a run (`cairn-tool`) | An offline page made from a tape: timeline, HP, gold and deck curves, like Spire Rewind's HTML export (`docs/research/REPLAY-MODS-SURVEY.md`). Parked (the user, 2026-12-13) |
+| Online upload and sharing | Sending a tape to a website or paste site, as Replay2's Share, STS2PGN's alphaspire.dev upload and RelayTheSpire Companion do (`docs/research/REPLAY-MODS-MEASURES.md`, "Privacy"). It would need the user's say each time, and the Workshop rules on network use checked first. Parked (the user, 2026-12-13) |
+| Tape storage management | Limits and pruning, as Hindsight (newest 2 runs) and RunItBack (5) do, each pruning when its run leaves history, and Run Resumer deleting archives whose run is gone (`docs/research/REPLAY-MODS-TIER2.md`). Cairn keeps every tape today. Parked (the user, 2026-12-13) |
 
 ## Ideas: possibly new mods
 
@@ -215,7 +218,7 @@ Two ideas from the user (2026-12-13), each perhaps its own mod or tool. Not the 
 
 | Idea | Notes |
 |---|---|
-| Search and filter past runs | Find runs and tapes by criteria: when the run started and ended, character, ascension, co-op or solo, result, and more. A natural home is the compendium's Run History, where Playback 0.22.0 already lists the tapes (`playback/docs/RUN-HISTORY.md`), so it could be a mod beside Playback or a part of it. The tape headers and `.run` files hold most of these fields |
+| Search and filter past runs | Find runs and tapes by criteria: when the run started and ended, character, ascension, co-op or solo, result, and more. A natural home is the compendium's Run History, where Playback 0.22.0 already lists the tapes (`playback/docs/RUN-HISTORY.md`), so it could be a mod beside Playback or a part of it. The tape headers and `.run` files hold most of these fields. When this is built, look at Run History Plus's conveniences too (its own list, filters, sort and faster rendering of the Run History screen; `docs/research/REPLAY-MODS-TIER2.md`): parked with this idea (the user, 2026-12-13) |
 | Launch other game and mod versions to replay a configuration | Start a chosen game version with chosen versions of the mods, for example to replay a tape under the configuration it was recorded with (the tape header records the game version and the mod inventory). A Workshop mod can't launch programs (rule R2), so this would be a tool outside the mods, like sts2-envs' envs and `builds` folder, perhaps with a small mod to hand it a tape |
 
 ## Open follow-ups (not features)
@@ -235,3 +238,6 @@ Checks and fixes found while building, kept here so they aren't lost (2026-12-12
 Not carried over: co-op in the simulator (the new seek loads checkpoints, it does not simulate), the SPGN spec work
 (CDDL and Kaitai checks, spec questions for Spirebird's author, Spirebird's reset-policy entry: `.cairn` has its own
 spec, schema and vectors), and the Spire Codex and mentor items (other projects).
+
+Not wanted (the user, 2026-12-13): a time-based scrub, such as Replay2's ±5 s timeline. Cairn seeks by decision and
+room instead.
