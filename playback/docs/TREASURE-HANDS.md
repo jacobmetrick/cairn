@@ -1,0 +1,87 @@
+# The co-op treasure room's hands and the cursor in a replay
+
+The user's windowed look of 2026-12-14 at UKZK8EKNGQ67 floor 6 (a Blitz chest, a rock-paper-scissors contest): the
+players' hands draw over the screen and under the overlay (fine), but there was no mouse cursor, only the local
+player's hand, so the overlay and the top bar were hard to reach; and with the mouse moved off the window while the
+contest ran, the local hand was gone afterwards. This file says what the game does (v0.114.0 decompile; the three
+types below are the same in v0.115.0), why a replay shows it so, the options, and which one was built.
+
+## 1. What the game does
+
+The chest's relic screen (`NTreasureRoomRelicCollection`) holds a `NHandImageCollection` with one `NHandImage` per
+player, in co-op only (`Initialize` returns at once for one player).
+
+- **The OS cursor is hidden for the whole screen.** `NHandImageCollection.UpdateHandVisibility` ends with
+  `NCursorManager.SetCursorShown(localScreen != SharedRelicPicking)`, and `SetCursorShown(false)` sets
+  `Input.MouseMode` to Hidden. The local screen is `SharedRelicPicking` from the collection's `AnimIn` to its `AnimOut`
+  (`ScreenStateTracker.SetIsInSharedRelicPickingScreen`), unless a capstone screen, the map or an overlay screen is
+  on top. Nothing else in the game calls `SetCursorShown`; `_ExitTree` shows the cursor again.
+- **The local hand is the pointer.** `NHandImageCollection._Input` moves the local hand to every mouse motion
+  (`SetPointingPosition(GetGlobalMousePosition())`), anywhere on the screen, the top bar included, and presses it on
+  a left click. Clicks still reach the top bar and the holders: only the drawing of the cursor is hidden. So in the
+  game itself a player moving to the top bar does it with the hand as cursor.
+- **With a controller or the keyboard** (`IsUsingDirectionalNavigation`), focus on a relic holder points the local hand
+  at it (`ProcessGuiFocus`); focus anywhere else (the top bar, any other control) sends the hand away off the screen's
+  edge (`AnimateAway`), and the focused control's own highlight is all that shows where the player is.
+- **Awards freeze the hands.** `BeforeRelicsAwarded` freezes every hand (`SetFrozenForRelicAwards`): mouse motion is
+  ignored (`SetPointingPosition` does nothing unless the state is None) while the relics are grabbed and a contest's
+  rounds are thrown. `AfterNewRelicPickingRoundStarted` (a Blitz chest's second round) unfreezes them but leaves each
+  hand where it was frozen until the next mouse motion; `DefaultFocusedControl?.TryGrabFocus()` there moves a
+  controller's focus to a holder.
+- **A teammate's hand** follows that teammate's `PeerInputMessage`s (mouse position, mouse down, screen) through the
+  `PeerInputSynchronizer`, and shows only while both players are on the relic screen.
+
+## 2. Why a replay shows it so
+
+- A replay runs the same screen, so the cursor is hidden and the local hand is the pointer, as in the game. But the
+  hand is drawn in the room's layer, under Playback's overlay, so it disappears exactly where the user aims at the
+  overlay's buttons; and during the awards and the contest it is frozen, so there is no pointer at all for those
+  seconds.
+- The hand gone afterwards: the local hand goes away whenever focus moves to a control that is not a holder while the
+  game counts keys or a controller as the input (F8 gives the overlay the focus from the keyboard), and it comes back
+  only with a mouse motion; mouse motion while frozen is dropped. A mouse that stayed off the window after the contest
+  sends no motion, so the hand stayed away (or at its frozen place) until the mouse came back.
+- Teammates' hands: Playback's lobby (`ReplayHostService`) has no peers and the tape has no `PeerInputMessage`s, so a
+  teammate's screen stays None and its hand stays away, except where the game moves hands itself (a grab, a contest's
+  throws).
+- The local hand in a replay belongs to the recorded player, but it follows the viewer's mouse: what it points at says
+  nothing about the run. The picks the replay makes show as the holders' vote icons (`RefreshVotes`).
+
+## 3. Options
+
+- **A. Show the cursor; the local hand is the recorded player's (recommended).** While a replay session drives the
+  run (not after Take over), the cursor stays shown on this screen, and the local hand no longer follows the viewer's
+  mouse or focus: it stays away like the teammates' hands and comes in only where the game moves it (a grab, a
+  contest's throws). The viewer has the normal cursor everywhere, over the overlay and the top bar, and during the
+  awards; the contest still draws every hand. Harmony patches on `NHandImageCollection` (`UpdateHandVisibility`
+  and other postfixes, `_Input` and `ProcessGuiFocus` prefixes), generic, nothing recorded or replayed changes.
+- **B. Show the cursor and keep the game's local hand.** The cursor is shown, and the hand still follows the mouse as
+  the game does. Two pointers on the screen (the hand lags the cursor, `SmoothDamp`), and the hand still points with
+  the viewer's mouse, not the run.
+- **C. A, and every hand points at its player's pick.** As A, and when a replayed pick arrives (`VotesChanged`) each
+  player's hand comes in and points at the holder that player picked, as the game does for a controller's focus. Shows
+  who picked what with the hands as well as the vote icons; more code, and the recording never showed teammates' hands
+  like that (they showed only where the teammate's mouse was).
+- **D. Keep the game's behaviour, draw the hand above the overlay and let it move while frozen.** The pointer stays
+  the hand; it would need the hand reparented above Playback's layers and the frozen state changed, which touches the
+  contest's animation. Not recommended.
+
+## 4. Built: A (Playback 0.31.6)
+
+The user chose A on 2026-12-14. `src/CairnPlayback/Ui/TreasureHands.cs`, Harmony patches on `NHandImageCollection`,
+active while a replay session holds the run (`ReplaySession.Current`, not ended, not taken over; the unattended check
+has no session and keeps the game's behaviour):
+
+- `_Input` and `ProcessGuiFocus` are skipped: no hand follows the viewer's mouse or focus.
+- `UpdateHandVisibility` (postfix): the cursor is shown again (`NCursorManager.SetCursorShown(true)`), and every hand
+  whose state is None (not frozen for the awards, not grabbing) is sent away (`AnimateAway`). It runs after each input
+  state change, so it also undoes `OnInputStateChanged`'s pointing of the local hand at the synced mouse position.
+- `AnimateHandsIn` and `AfterNewRelicPickingRoundStarted` (postfixes): the same sending away, as the screen opens and as
+  a Blitz chest's second round starts (the game leaves the hands at their frozen places there).
+- The awards are the game's: `BeforeRelicsAwarded` freezes every hand at its place round the middle, so all hands come
+  in for the grabs and the contest's throws, and go away again with the next round or the screen's end.
+
+Take over is single player only, so in co-op the "not taken over" condition never applies yet; were it to, the game's
+own behaviour comes back from the next input state change.
+
+Headless proof and the manual cases: `UI-MANUAL-TESTS.md` O.

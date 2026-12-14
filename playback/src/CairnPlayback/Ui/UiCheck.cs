@@ -218,6 +218,27 @@ internal static class UiCheck
             case "cards": // each hand card node's state, in the game's log (a card drawn blank after a turn seek)
                 foreach (string line in HandFacts()) ModEntry.Log("ui cards: " + line);
                 return null;
+            case "hands": // a co-op chest's relic screen (docs/TREASURE-HANDS.md): the cursor shown, no hand following the mouse
+            {
+                if (!await WaitAsync(() => TreasureHands.Describe(out _, out _) != null, 30)) return "no relic screen's hands";
+                await Frames(3);
+                var lines = TreasureHands.Describe(out var hc, out var local)!;
+                foreach (string line in lines) Write("  " + line);
+                if (local == null) return "no local hand";
+                if (!TreasureHands.Watching) return "no replay holds the run";
+                if (!TreasureHands.CursorShown) return "the cursor is hidden";
+                // A mouse motion as the player's mouse makes it: the local hand must not take it.
+                var before = TreasureHands.DesiredOf(local);
+                var to = hc!.GetViewportRect().Size * 0.37f;
+                Input.ParseInputEvent(new InputEventMouseMotion { Position = to, GlobalPosition = to });
+                await Frames(3);
+                var after = TreasureHands.DesiredOf(local);
+                Write($"  mouse moved to {to}: local hand's target {before} -> {after}, cursor shown {TreasureHands.CursorShown}");
+                if (after.DistanceTo(to) < 1f) return "the local hand follows the viewer's mouse";
+                if (!TreasureHands.CursorShown) return "the cursor is hidden after a mouse motion";
+                if (local.IsShown && lines.Any(l => l.Contains("(local)") && l.Contains("state 0"))) return "the local hand is shown while the players pick";
+                return null;
+            }
             case "prevturn": return await PressAndSettle("CairnPrevTurn");
             case "nextturn": return await PressAndSettle("CairnNextTurn");
             case "skip": return await PressAndSettle("CairnSkip");

@@ -373,3 +373,20 @@ yet seen in a window.
 after a taken-over run; 5GA6 at 0/70 with its quote). The taken-over 0QMW9DE588F4 branch's page reads 00:18: that tape is
 a re-record by a replay (Recorder 1.7.0) with no timing and run time 0 in every save, so the game's clock counted only
 the seconds from the load at floor 9 to Give Up (decision timing needs a tape from Recorder 1.19.0 on).
+
+## O. A co-op chest's hands and the cursor (0.31.6, `TREASURE-HANDS.md`)
+
+The game hides the mouse cursor on a co-op chest's relic screen and makes the local hand the pointer; in a replay the
+cursor stays and the hands are the run's (the user's choice A, 2026-12-14). Use UKZK8EKNGQ67 (`tapes\rra20`, v0.114),
+floor 6 (a Blitz chest: two rounds, a rock-paper-scissors contest in the first).
+
+| # | Do | Expect |
+|---|---|---|
+| O1 | Replay UKZK8EKNGQ67 from floor 6, Step until the relics are up, move the mouse around | The normal mouse cursor shows all the time; no hand follows it; the overlay and the top bar are reached and clicked with it |
+| O2 | Step through the picks and the contest (or Play), moving the mouse meanwhile, also off the window and back | The hands come in for the awards and the contest's throws, then go away again; the cursor shows throughout, during the contest too |
+| O3 | In the second round, press F8 and move around the overlay with the keys or a controller | The overlay takes the focus and keeps it; no hand appears or vanishes with the focus |
+
+Headless (`--cairn-ui`), 2026-12-14, env `cn-thands` (v0.114, both mods, the tape in the Recorder's storage):
+`open,pick:UKZK,start:6,step,hands,step,hands,step,hands,step,hands,step,hands`, clean: at each wait of both rounds the
+cursor shown, the hands away while picking (`state 0`, not shown) and frozen in for the awards (`state 1`), and a mouse
+motion leaves the local hand's target alone. Not yet seen in a window.
