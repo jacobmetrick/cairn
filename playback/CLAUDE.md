@@ -294,6 +294,39 @@ Now a first choice that closes the screen (Skip, in every offer) opens the rewar
 then Quick Shot's, then Epic Retrieval's again (UKZK floor 4 as player 1 the same: Tank's, Taunt's, Tank's).
 `Playback.Check selftest` covers it. Proof in `docs/UI-MANUAL-TESTS.md` P12–P16.
 
+0.33.3, the Blitz merchant's room, Back and exit side of the user's windowed look at 0.32.1 (env `cn-seat-win`;
+UKZK8EKNGQ67 as player 2 floor 4, BHZSEBQ0SHYG floor 20). **Leaving the shop hung 15 s per vote** (UKZK #320 and
+#329, BHZSEBQ0SHYG #700): the user had opened the merchant's table (a click on the merchant) to look at the stock, which
+disables the room's proceed button until it closes (`NBlitzMerchantRoom.OpenInventory`), and the Blitz leave-wait
+(`UiDriver.AdvanceToMapAsync`) waited for a usable proceed. A merchant room with its table open now counts as done once
+settled. **Steps pressed during a wait piled up** and then ran that many decisions at once: `ReplaySession.Step` now
+counts a press only while the replay waits at a decision; a press while a step still runs only stops Play.
+**A Back inside the merchant drew the table as after its last purchase** (the bought items' icons hidden, the rest
+greyed, "You can't choose any more items", the room table empty; the user's "nothing is ever shown" and "an empty
+table"): a shop copy's write-back restored the stock and each slot's own fields, but `NBlitzMerchantSlot.UpdateVisual`
+hides an icon and greys a slot once and never undoes it. The copy now notes each Blitz slot's tint and parts'
+visibility and the table's finished (green) look, and `RoomScreens.RebuildBlitz` puts them back, redraws the table's
+tokens from the restored stock and the "choices left" line. A load into the room (Back from after it, a seek) was
+right already. **The merchant's hand slid to the upper left** as the cover came off after a seek or a Back's load into a
+merchant (the hand eases from where the scene put it to its place, `NMerchantHand._Process`; a player entering sees that
+under the map's transition): `LeftoverCardVfx` puts it at its place when a fast-forward ends; and during a replay the
+hand no longer points at a bought slot while the table is closed (`MerchantHandGuard`; the slots are parked off
+screen). New `--cairn-ui` actions: `rug[:close]` (the table opened or closed as a click on the merchant does, its slots,
+tokens and the hand in the log; it fails on an item on offer drawn as used or greyed) and `steps:N` (Step, then N-1
+presses while that step runs; fails on more than one decision). The #687→#686 Back past its target on BHZSEBQ0SHYG was
+0.32.1's (script order) and is not seen: no "passed record" in the runs below.
+
+Proof (envs `cn-blitz-back`, `cn-blitz-sp`, `cn-blitz-misc`, v0.114.0): repro on 0.32.1 with `rug` before the Steps:
+UKZK `seat:2,start:4` Steps at #319 and #327 took 15.1 s and 15.2 s ("not done after the wait … proceed enabled False …
+screen NMerchantInventory"); a window picture after Backs to BHZSEBQ0SHYG #695 showed the finished table. On 0.33.3
+(rebased on main's 0.33.2): the same Steps 0.1 s with the table open, `steps:4`/`steps:5` one decision each, Backs
+through UKZK's shop to #316 with `rug` checks, `watch:1`/`watch:2` there; BHZSEBQ0SHYG `start:20`, Steps, `steps:5`
+out of the room, 9 Backs into floor 19's fight with `rug` checks at #695 and #691, Steps back in; window pictures of the
+table at #695 after Backs (five items, "You may choose 2 more items", the room table's tokens back) and at #700 forward
+and after a Back's load (the same); "the merchant's hand … was put at its place" after each load. Headless Back
+sweeps clean: UKZK seat 2 (350/350, 48 Backs) and seat 1 (342/342, 48 Backs) `rooms:4,319:6,325:4,328:3`,
+BHZSEBQ0SHYG `rooms:4,110:4,370:6,700:6,693:2` (273/273, 112 Backs), 743C77T9VBXN `rooms:4` (52 Backs).
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

@@ -2,6 +2,7 @@ using System.Reflection;
 using Godot;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Cards;
+using MegaCrit.Sts2.Core.Nodes.Screens.Shops;
 using MegaCrit.Sts2.Core.Nodes.Vfx.Cards;
 
 namespace CairnPlayback;
@@ -44,6 +45,8 @@ internal static class LeftoverCardVfx
     /// the update when the fast-forward has just ended, so only the later pass takes it).</param>
     private static void Sweep(bool beforeUpdateToo)
     {
+        try { MerchantHandAtRest(); }
+        catch (Exception ex) { ModEntry.LogError("merchant hand: " + ex.Message); }
         try
         {
             if (MegaCrit.Sts2.Core.Nodes.Rooms.NCombatRoom.Instance is not { } room || !GodotObject.IsInstanceValid(room)) return;
@@ -69,6 +72,24 @@ internal static class LeftoverCardVfx
         catch (Exception ex) { ModEntry.LogError("leftover card scale: " + ex.Message); }
     }
 
+    private static readonly FieldInfo? HandTarget = typeof(NMerchantHand).GetField("_targetPos", Inst);
+    private static readonly FieldInfo? HandTargetNode = typeof(NMerchantHand).GetField("_targetNode", Inst);
+
+    /// <summary>
+    /// The merchant's hand put at its resting place with the table closed (0.33.3). The hand eases toward its place every
+    /// frame (<c>NMerchantHand._Process</c>) from where the room's scene put it, so after a seek or a Back's load into a
+    /// merchant room it slid from the middle of the screen to the upper left as the cover came off, with the table not
+    /// open (the user's look of 2026-12-14; a player entering the room sees that slide under the map's transition).
+    /// </summary>
+    private static void MerchantHandAtRest()
+    {
+        if (MegaCrit.Sts2.Core.Nodes.Rooms.NMerchantRoom.Instance is not { } shop || !GodotObject.IsInstanceValid(shop) || !shop.IsInsideTree()) return;
+        if (shop.Inventory is not { IsOpen: false } rug || rug.MerchantHand is not { } hand || !GodotObject.IsInstanceValid(hand)) return;
+        if (HandTargetNode?.GetValue(hand) != null || HandTarget?.GetValue(hand) is not Vector2 rest || hand.GetParent() is not Node2D body) return;
+        if (body.GlobalPosition.DistanceTo(rest) < 150f) return;
+        ModEntry.Log($"the merchant's hand, at {body.GlobalPosition} after the fast-forward, was put at its place {rest}");
+        body.GlobalPosition = rest;
+    }
     /// <summary>
     /// A hand card's node left small and away by a teammate's card intent (0.32.1). When a teammate's played card waits
     /// for their choice, the game moves its node into the teammate's intent and shrinks it with a tween bound to that node

@@ -214,6 +214,27 @@ internal static class UiCheck
             case "watch": // watch:N: the overlay's "Watch as" button of player N: the run goes on as that player from here
                 return await PressAndSettle("CairnSeat" + arg);
             case "step": return await PressAndSettle("CairnStep");
+            case "steps": // steps:N: Step, then N-1 more presses a frame apart while that step still runs (impatient clicks
+                          // during a slow step): one decision (0.33.3; each press was kept before, and ran a decision)
+            {
+                if (ReplaySession.Current?.Controller?.PausedAt is not { } from) return "the replay does not wait at a decision";
+                Press(Find<Button>("CairnStep"));
+                await Frames(1);
+                int extra = 0;
+                for (int i = 1; i < int.Parse(arg, CultureInfo.InvariantCulture) && ReplaySession.Current?.Controller is { PausedAt: null }; i++, extra++)
+                {
+                    Press(Find<Button>("CairnStep"));
+                    await Frames(1);
+                }
+                ModEntry.Log($"ui steps: {extra} press(es) while step {from.Number} ran");
+                await Frames(3);
+                if (await SettledAsync() is { } why) return why;
+                var to = ReplaySession.Current?.Controller?.PausedAt;
+                await Frames(30);
+                var after = ReplaySession.Current?.Controller?.PausedAt;
+                return after != to ? $"the replay went on past step {to?.Number} to {after?.Number} by itself"
+                    : to != null && to.Number - from.Number > 1 ? $"{to.Number - from.Number} decisions for one wait's Steps (step {from.Number} to {to.Number})" : null;
+            }
             case "back": return await PressAndSettle("CairnBack");
             case "cards": // each hand card node's state, in the game's log (a card drawn blank after a turn seek)
             {
@@ -326,6 +347,28 @@ internal static class UiCheck
             }
             case "gameover": // gameover[:abandon|combat|event|win]: the game-over screen up, its quote the game's own (0.31.1)
                 return await GameOverAsync(arg);
+            case "rug": // rug[:close]: the merchant's table opened as a click on the merchant does (the player looking at the
+                        // stock while the replay waits), or closed; then its slots in the game's log (0.33.3)
+            {
+                if (MegaCrit.Sts2.Core.Nodes.Rooms.NMerchantRoom.Instance is not { } shop || !GodotObject.IsInstanceValid(shop)) return "not in a merchant room";
+                ModEntry.Log($"ui rug: the hand at {(shop.Inventory.MerchantHand.GetParent() as Node2D)?.GlobalPosition}; the table's tokens " + string.Join(", ", Enumerable.Range(1, 6)
+                    .Select(i => shop.MerchantButton.GetNodeOrNull<Sprite2D>($"%Token{i}")).Where(t => t != null)
+                    .Select(t => $"{t!.Name} visible {t.Visible} modulate {t.Modulate} self {t.SelfModulate}")));
+                if (arg == "close") { if (shop.Inventory.IsOpen) shop.Inventory.Close(); }
+                else shop.OpenInventory();
+                await Frames(30);
+                var slots = UiDriver.FindAll<MegaCrit.Sts2.Core.Nodes.Screens.Shops.NMerchantSlot>(shop.Inventory).Where(s => s.Entry != null).ToList();
+                ModEntry.Log($"ui rug: open {shop.Inventory.IsOpen}; proceed enabled {shop.ProceedButton.IsEnabled}; {slots.Count} slot(s): "
+                    + string.Join(", ", slots.Select(s => $"{s.Entry!.GetType().Name} stocked {s.Entry.IsStocked} visible {s.IsVisibleInTree()} modulate {s.Modulate}")));
+                if (arg != "close" && shop.Inventory.IsOpen && slots.Count > 0 && slots.All(s => !s.IsVisibleInTree()))
+                    return "the merchant's table shows no slot";
+                // A Blitz item still on offer is drawn as one: its icon shown, not greyed (0.33.3: a Back inside the
+                // merchant drew the table as after the last purchase).
+                var wrong = UiDriver.FindAll<MegaCrit.Sts2.Core.Nodes.Screens.Shops.NBlitzMerchantSlot>(shop.Inventory)
+                    .Where(s => s.Entry is { IsStocked: true } && (s.GetNodeOrNull<CanvasItem>("%Icon") is { Visible: false } || s.Modulate != Colors.White))
+                    .Select(s => s.Entry!.GetType().Name).ToList();
+                return wrong.Count > 0 ? $"on offer but drawn as used or left: {string.Join(", ", wrong)}" : null;
+            }
             case "details": Press(Find<Button>("CairnDetails")); return null;
             case "attention": // the Attention section's header (0.28.0): open or close it
                 if (Find<Button>("CairnAttention") is not { Visible: true } att) return "no Attention toggle (the tape has no attention records)";

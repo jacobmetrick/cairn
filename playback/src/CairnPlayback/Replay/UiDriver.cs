@@ -78,10 +78,16 @@ internal static class UiDriver
         // once it is done; the replay waits for it without clicking it (that would cast a second vote).
         if (GameBuild.IsBlitz(RunManager.Instance.DebugOnlyGetState()))
         {
+            // A merchant's table the player opened to look at the stock disables the room's proceed button until it
+            // closes (NBlitzMerchantRoom.OpenInventory): the room is done once settled (the user's UKZK8EKNGQ67 floor 4
+            // and BHZSEBQ0SHYG floor 20 waited 15 s per vote before 0.33.3, with the table open).
             bool Done() => RoomSettled() && (FindAll<NProceedButton>(RunNode).Any(Usable)
-                || FindAll<NEventOptionButton>(RunNode).Any(b => Usable(b) && b.Option.IsProceed && !b.Option.IsLocked));
+                || FindAll<NEventOptionButton>(RunNode).Any(b => Usable(b) && b.Option.IsProceed && !b.Option.IsLocked)
+                || NMerchantRoom.Instance is { Inventory.IsOpen: true } shop && GodotObject.IsInstanceValid(shop) && shop.IsInsideTree());
             if (!await c.WaitUntilAsync(Done, c.Seeking ? 3 : 15))
-                c.Log.Line($"Leaving the room: not done after the wait (settled {RoomSettled()}; usable proceed buttons {FindAll<NProceedButton>(RunNode).Count(Usable)}); voting anyway.");
+                c.Log.Line($"Leaving the room: not done after the wait (settled {RoomSettled()}; usable proceed buttons {FindAll<NProceedButton>(RunNode).Count(Usable)}; "
+                    + $"proceed buttons [{string.Join(", ", FindAll<NProceedButton>(RunNode).Select(b => $"{b.GetPath()} enabled {b.IsEnabled} visible {b.IsVisibleInTree()}"))}]; "
+                    + $"screen {MegaCrit.Sts2.Core.Nodes.Screens.ScreenContext.ActiveScreenContext.Instance.GetCurrentScreen()?.GetType().Name ?? "none"}); voting anyway.");
             return;
         }
         // The vote is accepted without the map, so a fast-forward waits 3 s for it at most.

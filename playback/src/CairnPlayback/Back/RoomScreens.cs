@@ -138,6 +138,11 @@ internal static class RoomScreens
     {
         public HashSet<ulong> Children = new();
         public List<(Control Slot, bool Visible, Control.MouseFilterEnum Mouse, Control.FocusModeEnum Focus, Dictionary<FieldInfo, object?> Fields, Dictionary<AnimationPlayer, string> Anims)> Slots = new();
+        /// <summary>A Blitz slot's tint and its parts' visibility (the game hides a used entry's icon and greys one left
+        /// unchosen, once: <c>NBlitzMerchantSlot.UpdateVisual</c>).</summary>
+        public List<(Control Slot, Color Modulate, List<(CanvasItem Part, bool Visible)> Parts)> Looks = new();
+        /// <summary>The Blitz merchant's table had turned to its finished look (green fire) at the copy.</summary>
+        public bool? TableDone;
     }
 
     private static Node? EffectsParent(CopyKind kind) => kind switch
@@ -156,9 +161,58 @@ internal static class RoomScreens
             foreach (var slot in UiDriver.FindAll<NMerchantSlot>(rug).Where(sl => sl.Entry != null))
                 s.Slots.Add((slot, slot.Visible, slot.MouseFilter, slot.FocusMode, SlotFields(slot),
                     slot.FindChildren("*", nameof(AnimationPlayer), true, false).OfType<AnimationPlayer>().ToDictionary(p => p, p => p.AssignedAnimation.ToString())));
+        if (kind == CopyKind.Shop && Rug() is { } rug2)
+            foreach (var slot in UiDriver.FindAll<NBlitzMerchantSlot>(rug2).Where(sl => sl.Entry != null))
+                s.Looks.Add((slot, slot.Modulate, slot.FindChildren("*", nameof(CanvasItem), true, false).OfType<CanvasItem>().Select(p => (p, p.Visible)).ToList()));
+        if (kind == CopyKind.Shop && Table() is { } table) s.TableDone = TableGreen?.GetValue(table) is true;
         return s;
     }
 
+    /// <summary>The Blitz merchant's table in the room (its tokens, one per entry still on offer), or null.</summary>
+    private static NBlitzMerchantButton? Table() =>
+        NMerchantRoom.Instance is { } shop && GodotObject.IsInstanceValid(shop) && shop.IsInsideTree() ? shop.MerchantButton as NBlitzMerchantButton : null;
+
+    private static readonly FieldInfo? TableGreen = typeof(NBlitzMerchantButton).GetField("_hasSwitchedToGreen", Inst);
+    private static readonly MethodInfo? TableTokens = typeof(NBlitzMerchantButton).GetMethod("UpdateTokens", Inst, null, Type.EmptyTypes, null);
+    private static readonly MethodInfo? TableRed = typeof(NBlitzMerchantButton).GetMethod("ShowRed", Inst);
+    private static readonly MethodInfo? RugChoicesText = typeof(NMerchantInventory).GetMethod("UpdateBlitzSelectionText", Inst);
+    private static readonly MethodInfo? RugNavigation = typeof(NMerchantInventory).GetMethod("UpdateNavigation", Inst);
+
+    /// <summary>
+    /// A Blitz merchant after a write-back: each slot's look as noted (a purchase hid its icon and greyed the slots left
+    /// unchosen, which the slot's own UpdateVisual never undoes), the table's tokens from the restored stock, its red fire
+    /// again if it had turned green after the copy, and the table's "choices left" line. Before 0.33.3 a Back inside the
+    /// merchant restored the stock but showed the table as after the last purchase (the user's look of 2026-12-14).
+    /// </summary>
+    private static void RebuildBlitz(Screen screen, Action<string, Action> attempt)
+    {
+        foreach (var (slot, modulate, parts) in screen.Looks)
+            attempt("blitz-slot", () =>
+            {
+                if (!GodotObject.IsInstanceValid(slot)) return;
+                slot.Modulate = modulate;
+                foreach (var (part, visible) in parts)
+                    if (GodotObject.IsInstanceValid(part)) part.Visible = visible;
+            });
+        if (Table() is { } table)
+            attempt("blitz-table", () =>
+            {
+                TableTokens?.Invoke(table, null);
+                if (screen.TableDone == false && TableGreen?.GetValue(table) is true)
+                {
+                    foreach (var name in new[] { "_redTween", "_greenTween" })
+                        (typeof(NBlitzMerchantButton).GetField(name, Inst)?.GetValue(table) as Tween)?.Kill();
+                    TableGreen.SetValue(table, false);
+                    TableRed?.Invoke(table, null);
+                }
+            });
+        if (Rug() is { } rug)
+            attempt("blitz-rug", () =>
+            {
+                RugChoicesText?.Invoke(rug, null);
+                RugNavigation?.Invoke(rug, null);
+            });
+    }
     /// <summary>A slot's own fields of plain types (a used card removal's lock, for one): Godot objects, events and the
     /// entry it shows are left alone.</summary>
     private static Dictionary<FieldInfo, object?> SlotFields(Control slot)
@@ -238,6 +292,7 @@ internal static class RoomScreens
                             }
                         SlotUpdate?.Invoke(slot, null);
                     });
+                RebuildBlitz(screen, Try);
                 break;
             case CopyKind.Event:
                 Try("event", () =>

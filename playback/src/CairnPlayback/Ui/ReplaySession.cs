@@ -177,7 +177,21 @@ internal sealed class ReplaySession
 
     // ---------------------------------------------------------------- what the overlay asks for
 
-    public void Step() { if (Ended || TakenOver) return; TakeOverPending = false; Playing = false; _steps++; Notice = null; Raise(); }
+    /// <summary>
+    /// Step: one decision, counted only while the replay waits at one (or is stuck there). A press while it is still
+    /// performing the last (a room's wait, a fast-forward) only stops Play: the replay stops at the next decision. Before
+    /// 0.33.3 each such press was kept, and the replay then ran that many decisions at once (the user's UKZK8EKNGQ67
+    /// floor 4 merchant, pressing Step during a 15 s wait).
+    /// </summary>
+    public void Step()
+    {
+        if (Ended || TakenOver) return;
+        TakeOverPending = false;
+        Playing = false;
+        if (Controller is { PausedAt: not null } && _steps == 0) _steps++;
+        Notice = null;
+        Raise();
+    }
 
     public void TogglePlay() { if (Ended || TakenOver) return; TakeOverPending = false; Playing = !Playing; _lastGo = 0; _tempo = null; RunTimer.StopRunOn(); Notice = null; Raise(); }
 

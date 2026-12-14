@@ -463,6 +463,7 @@ without one; BHZSEBQ0SHYG `…1797000466` `start:20` and 9 Steps: reward 1 for t
 for #689. With `-Windowed`, `picture` at #322 shows the game's "Choose a card to Transform." over player 2's deck under
 the paused overlay. Headless `--cairn-check` (env `cn-cardpick-chk`): 0QMW9DE588F4 (both), BHZSEBQ0SHYG (both),
 UKZK8EKNGQ67, 5 of 5 clean. `Playback.Check selftest`: the skip's plan. P12–P16 not yet seen by the user in a window.
+
 ## Q. Back and Step in a Blitz merchant; the hand after a turn seek (0.32.1)
 
 The user's look of 2026-12-14 (section L's follow-ups). Set-up: the one-tape UKZK8EKNGQ67 run of section L (`tapes\rra20`
@@ -483,3 +484,25 @@ UKZK `seat:2,start:4`, 14 Steps, 16 Backs (to #303 on floor 3's rewards), 14 Ste
 #305, #311, #323, #326 with Steps and Backs between, `floor:3:Turn6,wait:3,cards` ("a hand card left at scale (0.25,
 0.25) … put back (CARD.SURVIVOR)"); BHZSEBQ0SHYG `start:20`, 9 Steps, 11 Backs (into floor 19's fight), 9 Steps, then
 `floor:12`, 9 Steps, 11 Backs. No "passed record" and no room copy's wait in the logs. Q1–Q6 not yet seen in a window.
+
+The user's look at 0.32.1 (2026-12-14): Q1 and Q5 hung 15 s leaving the merchant and queued the Steps pressed meanwhile,
+and Backs inside the merchant showed the table as after its last purchase; fixed in 0.33.3 (section R).
+
+## R. The Blitz merchant's table, leaving it, and Steps pressed during a wait (0.33.3)
+
+The user's look at 0.32.1, the room, Back and exit side (the card screens are section P). Set-up as section Q.
+
+| # | Do | Expect |
+|---|---|---|
+| R1 | UKZK as player 2, floor 4: click the merchant to open his table, then Step through the purchases and out of the room | No Step waits long; the vote after the Ironclad's purchases (decision 136) and the Silent's (142) are as quick as the others; the table may stay open |
+| R2 | During a slow Step (out of the shop into the next fight), press Step several times | One decision: the replay stops at the fight's first decision, not several decisions later |
+| R3 | Step through the merchant, then Back one decision at a time to before the Silent's first purchase, opening the table after each Back | The table shows what was on offer then: an item undone is back in full colour, "You may choose N more items" counts up; the room's small table shows its tokens again |
+| R4 | From the next fight, Back into the merchant (a load), then open the table | As when leaving it forward: the three bought items gone, the three left greyed, "You can't choose any more items" |
+| R5 | BHZSEBQ0SHYG floor 20: R1 to R4 there (three card-reward purchases) | The same; leaving the room is quick with the table open |
+| R6 | Seek to floor 4 (UKZK) or floor 20 (BHZSEBQ0SHYG), and Back into the merchant from the next fight; watch the upper left as the cover comes off | The merchant's hand does not slide across the screen; it stays at its place |
+
+Headless (`--cairn-ui`, envs `cn-blitz-back`, `cn-blitz-sp`, v0.114.0, Playback 0.33.3 on main's 0.33.2), clean: UKZK
+`seat:2,start:4,rug`, 14 Steps, `steps:5`, 9 Backs with `rug` checks, `watch:1`/`watch:2` at #316, Steps, `steps:4`;
+BHZSEBQ0SHYG `start:20,rug`, 7 Steps, `steps:5`, Backs to #668 with `rug` checks at #695 and #691, `steps:3`, Steps
+back into the shop. Window pictures (`picture`) of R3 and R4 match the expectations. R1–R6 not yet seen by the user in a
+window.
