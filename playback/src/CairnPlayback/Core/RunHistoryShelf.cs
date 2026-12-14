@@ -16,6 +16,9 @@ namespace CairnPlayback.Core
         public long StartTime;
         public string Seed = "";
         public bool HasRunFile;
+        /// <summary>A branched tape's run (Take over): listed by <see cref="SortTime"/>, when it was taken over.</summary>
+        public bool Branch;
+        public long? SortTime;
         /// <summary>The run's tapes, one per seat recorded here (a single-player run has one).</summary>
         public List<TapeRow> Seats = new List<TapeRow>();
 
@@ -50,8 +53,19 @@ namespace CairnPlayback.Core
             foreach (var row in rows.Where(r => r.Error == null))
             {
                 long start = row.StartTime ?? new DateTimeOffset(DateTime.SpecifyKind(row.When, DateTimeKind.Utc)).ToUnixTimeSeconds();
+                // A branched tape (Take over, docs/TAKE-OVER.md section 7) is a run of its own: never its source's .run,
+                // never joined with other tapes, listed by when it was taken over.
+                if (row.BranchedAt is long taken)
+                {
+                    string name = Prefix + taken.ToString(CultureInfo.InvariantCulture) + "_" + row.Seed + "_" + System.IO.Path.GetFileNameWithoutExtension(row.FileName);
+                    if (runs.Any(r => r.Name == name)) continue; // the same file in two sources: the first wins
+                    var branch = new HistoryRun { StartTime = start, Seed = row.Seed, Name = name, Branch = true, SortTime = taken };
+                    branch.Seats.Add(row);
+                    runs.Add(branch);
+                    continue;
+                }
                 // Without key 9 a tape is a run of its own: the recording's start is not the game's.
-                var run = row.StartTime == null ? null : runs.FirstOrDefault(r => r.StartTime == start && r.Seed == row.Seed && r.Seats.All(s => s.StartTime != null));
+                var run = row.StartTime == null ? null : runs.FirstOrDefault(r => !r.Branch && r.StartTime == start && r.Seed == row.Seed && r.Seats.All(s => s.StartTime != null));
                 if (run == null)
                 {
                     run = new HistoryRun { StartTime = start, Seed = row.Seed };
@@ -117,13 +131,17 @@ namespace CairnPlayback.Core
                 if (long.TryParse(stem, NumberStyles.Integer, CultureInfo.InvariantCulture, out long t)) last = t;
                 all.Add((last, order++, n));
             }
-            foreach (var r in runs.Where(r => !r.HasRunFile)) all.Add((r.StartTime, order++, r.Name));
+            foreach (var r in runs.Where(r => !r.HasRunFile)) all.Add((r.SortTime ?? r.StartTime, order++, r.Name));
             return all.OrderBy(x => x.Time).ThenBy(x => x.Order).Select(x => x.Name).ToList();
         }
 
         /// <summary>The run shown in the screen: by the history's start time and seed.</summary>
         public static HistoryRun Find(IEnumerable<HistoryRun> runs, long startTime, string seed) =>
-            runs?.FirstOrDefault(r => r.StartTime == startTime && r.Seed == seed);
+            runs?.FirstOrDefault(r => !r.Branch && r.StartTime == startTime && r.Seed == seed);
+
+        /// <summary>The run listed under <paramref name="name"/> (a branch shares its source's start time and seed).</summary>
+        public static HistoryRun Named(IEnumerable<HistoryRun> runs, string name) =>
+            name == null ? null : runs?.FirstOrDefault(r => r.Name == name);
     }
 
     /// <summary>

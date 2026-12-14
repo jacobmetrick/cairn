@@ -34,7 +34,7 @@ can be a platform account ID, so tools must not print it). Text model IDs are `C
 | 106 | first-run profile | bool | *opt*, only when true. | core 4.5 |
 | 110 | net ID table | text | The game's net-ID vocabulary, as SPGN's NetIdTable key 2. | core 6.2 |
 | 120 | unlocks per player | map net ID → map | E9's map (1 epochs, 2 seen encounters, 3 number of runs). | E9 |
-| 121 | branched from | map | E11's map (source, record indices, reason, time); key 2 is the source's SHA-256 (index key 5) when the source is a `.cairn`. | E11 |
+| 121 | branched from | map | *opt* A branched tape (spec 5.11): section 1.2. | E11 |
 | 122 | build | map | 1 platform (`OS.GetName()`), 2 `main_assembly_hash` (int). | E20 |
 | 130 | mod builds | array of map | E13 part A preamble key 30: per mod, in key 3's order (1 source, 2 Workshop ID, 3 affects gameplay, 4 dll hash, 5 pck hash, 6 extra assemblies, 7 patch summary, 8 other DLL hashes). | E13 A |
 | 131 | unattributed patches | array | E13 part A preamble key 31: `[[owner, methods, outside UI, digest], …]`. *opt* | E13 A |
@@ -59,6 +59,18 @@ can be a platform account ID, so tools must not print it). Text model IDs are `C
 | 8 | array of map | Modifier settings, E10's layout. | E10 |
 | 9 | uint | Run start time (`start_time`), Unix seconds. | E16 |
 | 10 | array of text | Act model IDs in order. | E19 |
+
+### 1.2 Branched from (header key 121, spec 5.11)
+
+| Key | Type | Content | Source |
+|---|---|---|---|
+| 1 | text | The source tape's file name. | E11 |
+| 2 | bytes (32) | The source's content hash: SHA-256 of its records' bytes in record order (index key 5's definition), over the records it had when branched. | E11 |
+| 3 | uint | Records copied: records 0 to this number - 1 are the source's; from this number on, the live play. | E11 |
+| 4 | uint | The source's record count when it was branched. | E11 |
+| 5 | text | Why the replay handed the run over, e.g. `"the player took over"`. | E11 |
+| 6 | uint | When, Unix seconds. | E11 |
+| 7 | `[name, version]` | The recorder that wrote the branch (header key 6 stays the source's). | new |
 
 ## 2. Keys on any record
 

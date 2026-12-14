@@ -15,6 +15,7 @@ namespace CairnPlayback;
 internal static class PauseMenuStop
 {
     public const string NodeName = "CairnStop";
+    public const string QuitName = "CairnQuitRun";
 
     /// <summary>Each frame of a replay: puts Stop in an open pause menu, or takes it out, as the guard holds or not.</summary>
     public static void Follow(Action stop)
@@ -27,33 +28,41 @@ internal static class PauseMenuStop
             if (menu == null || menu.GetNodeOrNull<Control>("%ButtonContainer") is not { } buttons) return;
             var giveUp = buttons.GetNodeOrNull<Control>("GiveUp");
             var saveAndQuit = buttons.GetNodeOrNull<Control>("SaveAndQuit");
-            var mine = buttons.GetNodeOrNull<Control>(NodeName);
-            bool hold = ReplayInputGuard.Guarding != null;
-            if (hold && mine == null)
-            {
-                if (buttons.GetNodeOrNull<Control>("Settings") is not NButton settings || settings.Duplicate() is not NButton stopButton) return;
-                stopButton.Name = NodeName;
-                buttons.AddChild(stopButton);
-                buttons.MoveChild(stopButton, (saveAndQuit ?? giveUp ?? settings).GetIndex() + 1);
-                if (stopButton.GetNodeOrNull<Label>("Label") is { } label)
-                {
-                    if (label is MegaLabel mega) mega.SetTextAutoSize("Stop"); else label.Text = "Stop";
-                }
-                stopButton.TooltipText = "End the replay and go back to the main menu (nothing is saved)";
-                stopButton.Released += _ => stop();
-                if (giveUp != null) giveUp.Visible = false;
-                if (saveAndQuit != null) saveAndQuit.Visible = false;
-                LinkFocus(buttons);
-                ModEntry.Log("pause menu: Stop in place of Give Up and Save and Quit");
-            }
-            else if (!hold && mine != null)
+            // Taken over (docs/TAKE-OVER.md): the player's run, which does not save: Give Up is the game's own, and Quit
+            // stands in for Save and Quit.
+            bool taken = ReplaySession.Current is { TakenOver: true };
+            string? want = ReplayInputGuard.Guarding != null ? NodeName : taken ? QuitName : null;
+            var mine = buttons.GetNodeOrNull<Control>(NodeName) ?? buttons.GetNodeOrNull<Control>(QuitName);
+            if (mine != null && mine.Name.ToString() != want)
             {
                 buttons.RemoveChild(mine);
                 mine.QueueFree();
+                mine = null;
                 if (giveUp != null) giveUp.Visible = true;
                 if (saveAndQuit != null) saveAndQuit.Visible = true;
                 LinkFocus(buttons);
-                ModEntry.Log("pause menu: the game's own buttons back");
+                if (want == null) ModEntry.Log("pause menu: the game's own buttons back");
+            }
+            if (want != null && mine == null)
+            {
+                if (buttons.GetNodeOrNull<Control>("Settings") is not NButton settings || settings.Duplicate() is not NButton stopButton) return;
+                bool quit = want == QuitName;
+                stopButton.Name = want;
+                buttons.AddChild(stopButton);
+                buttons.MoveChild(stopButton, (saveAndQuit ?? giveUp ?? settings).GetIndex() + 1);
+                string text = quit ? "Quit" : "Stop";
+                if (stopButton.GetNodeOrNull<Label>("Label") is { } label)
+                {
+                    if (label is MegaLabel mega) mega.SetTextAutoSize(text); else label.Text = text;
+                }
+                stopButton.TooltipText = quit
+                    ? "Leave the run and go back to the main menu: a taken-over run is not saved (its tape keeps it)"
+                    : "End the replay and go back to the main menu (nothing is saved)";
+                stopButton.Released += _ => stop();
+                if (giveUp != null) giveUp.Visible = quit;
+                if (saveAndQuit != null) saveAndQuit.Visible = false;
+                LinkFocus(buttons);
+                ModEntry.Log(quit ? "pause menu: Quit in place of Save and Quit (a taken-over run does not save)" : "pause menu: Stop in place of Give Up and Save and Quit");
             }
         }
         catch (Exception ex) { ModEntry.LogError("pause menu: " + ex.Message); }

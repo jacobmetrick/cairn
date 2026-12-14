@@ -446,8 +446,14 @@ static class SelfTest
             Rec(7, Buy("BlitzMerchantPrismaticCardRewardEntry")),
             Rec(8, Bnd(2, 4)),
         };
-        var order = ReplayScript.Build(records).Steps.Select(s => s.Record.Index).ToList();
+        var script = ReplayScript.Build(records);
+        var order = script.Steps.Select(s => s.Record.Index).ToList();
         Check(order.SequenceEqual(new[] { 0, 1, 7, 2, 3, 4, 5, 6, 8 }), $"script: a Blitz purchase moves before its effects past a map vote ({string.Join(",", order)})");
+        // Take over (docs/TAKE-OVER.md section 3): the copy ends at the lowest record still to come, not after the last done.
+        Check(script.CopyEnd(2, 9) == 2 && script.PerformedPastCopyEnd(2, 9) == null, "take over: before the moved purchase, the copy ends at its effects");
+        Check(script.CopyEnd(4, 9) == 3 && script.PerformedPastCopyEnd(4, 9)?.Record.Index == 7, "take over: after the moved purchase, its record lies past the copy end (Take over waits)");
+        Check(script.CopyEnd(9, 9) == 9 && script.PerformedPastCopyEnd(9, 9) == null, "take over: at the tape's end every record is copied");
+        Check(script.StartingAfter(3).CopyEnd(0, 9) == 4, "take over: steps before a seek's start are not counted");
     }
 
 
@@ -677,6 +683,19 @@ static class SelfTest
         Check(e.SeatFor(1).FileName == "e1-new.cairn" && e.SeatFor(2).FileName == "e2-real.cairn",
             $"history: a seat with several tapes picks its fullest ({e.SeatFor(1).FileName}, {e.SeatFor(2).FileName})");
         Check(coop.Count(r => r.Seed == "F") == 2, "history: single-player runs of one seed are never joined");
+
+        // Take over (docs/TAKE-OVER.md section 7): a branch is its own entry, by when it was taken over, never the .run's.
+        var taken = Row("B", 200, null, "b1_take1.cairn");
+        taken.BranchedAt = 250;
+        taken.BranchOf = "b1.cairn";
+        var withBranch = RunHistoryShelf.Runs(names, rows.Append(taken), n => n == "200.run" ? "B" : null);
+        var br = withBranch.Single(r => r.Branch);
+        var bRun = withBranch.Single(r => r.Seed == "B" && !r.Branch);
+        Check(withBranch.Count == 5 && br.Name == "cairn:250_B_b1_take1" && !br.HasRunFile && br.Seats.Single() == taken
+            && bRun.HasRunFile && bRun.Seats.Count == 1, "history: a branched tape is a run of its own, its source keeps its .run");
+        var mergedBranch = RunHistoryShelf.Merge(names, withBranch);
+        Check(mergedBranch.IndexOf(br.Name) == mergedBranch.IndexOf("cairn:200_C") + 1, "history: a branch listed by when it was taken over: " + string.Join(" ", mergedBranch));
+        Check(RunHistoryShelf.Find(withBranch, 200, "B") == bRun && RunHistoryShelf.Named(withBranch, br.Name) == br, "history: a page by start time and seed is never the branch's; by its name it is");
 
         // 0.23.0 (format spec 5.9): a RunEnd of Cairn Recorder 1.12.0 holds the run's final save (key 4), preferred
         // over the last checkpoint, as it is (nothing added), with its dread streak and platform.

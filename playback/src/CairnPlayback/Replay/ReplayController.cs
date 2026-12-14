@@ -471,6 +471,8 @@ internal sealed partial class ReplayController
                 if (_stopped || gate == BackGate.Reload) break;
                 if (gate == BackGate.Rewound) continue;
             }
+            // A check's Take over (--cairn-check-takeover, Replay/ReplayControllerTakeOver.cs).
+            if (step.IsDecision) CheckTakeOver(step);
             // The overlay (Replay/ReplayControllerUi.cs): paused, stepping or playing at its speed.
             if (Session != null && step.IsDecision)
             {

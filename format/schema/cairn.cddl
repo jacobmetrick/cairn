@@ -10,6 +10,17 @@ unknown = (* int => any)
 
 ; ---------------------------------------------------------------- header (registry 1)
 
+branched-from = {                     ; registry 1.2
+  1 => tstr,                          ; source file name
+  ? 2 => bstr .size 32,               ; source content hash
+  3 => uint,                          ; records copied
+  ? 4 => uint,                        ; source record count
+  ? 5 => tstr,                        ; reason
+  ? 6 => uint,                        ; when, Unix s
+  ? 7 => [tstr, tstr],                ; branching recorder
+  unknown
+}
+
 header = {
   1 => tstr,                          ; seed
   2 => tstr,                          ; game version
@@ -26,7 +37,7 @@ header = {
   ? 106 => true,                      ; first-run profile
   ? 110 => tstr,                      ; net ID table
   ? 120 => { * net-id => unlocks },
-  ? 121 => { * int => any },          ; branched from (E11)
+  ? 121 => branched-from,             ; spec 5.11, registry 1.2
   ? 122 => { ? 1 => tstr, ? 2 => int, unknown },
   ? 130 => [* { * int => any }],      ; mod builds (E13 A)
   ? 131 => [* [tstr, uint, uint, bstr]],

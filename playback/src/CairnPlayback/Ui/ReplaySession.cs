@@ -113,9 +113,9 @@ internal sealed class ReplaySession
 
     // ---------------------------------------------------------------- what the overlay asks for
 
-    public void Step() { if (Ended) return; Playing = false; _steps++; Notice = null; Raise(); }
+    public void Step() { if (Ended || TakenOver) return; TakeOverPending = false; Playing = false; _steps++; Notice = null; Raise(); }
 
-    public void TogglePlay() { if (Ended) return; Playing = !Playing; _lastGo = 0; Notice = null; Raise(); }
+    public void TogglePlay() { if (Ended || TakenOver) return; TakeOverPending = false; Playing = !Playing; _lastGo = 0; Notice = null; Raise(); }
 
     public void Pause() { Playing = false; Raise(); }
 
@@ -126,15 +126,84 @@ internal sealed class ReplaySession
     internal void Refused(string what)
     {
         RefusedCount++;
-        Notice = $"You can't {what} during a replay: Step or Play moves it on. When it is stuck or at the tape's end you can play.";
+        Notice = $"You can't {what} during a replay: Step or Play moves it on, or Take over plays on from here.";
         Raise();
+    }
+
+    // ---------------------------------------------------------------- take over (docs/TAKE-OVER.md)
+
+    /// <summary>Take over was pressed: the player's next own move ends the replay and the run is theirs.</summary>
+    public bool TakeOverPending { get; private set; }
+
+    /// <summary>The run was handed to the player: the replay is over, the run goes on until the main menu.</summary>
+    public bool TakenOver { get; private set; }
+
+    /// <summary>Why Take over cannot be pressed now, or null when it can.</summary>
+    public string? CannotTakeOver =>
+        Ended || TakenOver ? "The replay is over."
+        : Busy != null ? "Wait until the replay stops."
+        : Controller is not { } c ? "The replay has not started."
+        : c.PausedAt == null && !c.AtEnd ? "Pause first: Take over waits for the replay to stop at a decision."
+        : c.CannotTakeOver;
+
+    public bool CanTakeOver => CannotTakeOver == null;
+
+    /// <summary>Take over: the replay stays paused, and the player's next own move hands the run over (Resume replay goes back).</summary>
+    public void TakeOver()
+    {
+        if (CannotTakeOver is { } why) { Notice = why; Raise(); return; }
+        Playing = false;
+        _steps = 0;
+        TakeOverPending = true;
+        Notice = null;
+        ModEntry.Log("overlay: Take over pressed; the player's next move ends the replay");
+        Raise();
+    }
+
+    /// <summary>Resume replay: Take over is called off, the replay keeps the run.</summary>
+    public void ResumeReplay()
+    {
+        if (!TakeOverPending) return;
+        TakeOverPending = false;
+        ModEntry.Log("overlay: Take over called off (Resume replay)");
+        Raise();
+    }
+
+    /// <summary>
+    /// The player's first own move after Take over (<see cref="ReplayInputGuard"/>), before it runs: the replay ends, the
+    /// run is the player's, and Cairn Recorder records it on as a branch of the tape. False when the run could not be
+    /// handed over here (then the guard refuses the move as before).
+    /// </summary>
+    internal bool HandOff(string move)
+    {
+        if (!TakeOverPending || TakenOver || Controller is not { } c) return false;
+        TakeOverPending = false;
+        if (c.CannotTakeOver is { } why) { Notice = why; Raise(); return false; }
+        TakenOver = true;
+        Playing = false;
+        FastOff();
+        DisarmLift();
+        StepBack.Interactive = false;
+        StepBack.ForgetTarget();
+        StepBack.NewTape();
+        FightCopies.Clear();
+        PlaybackStatus.Driving = false;
+        c.HandOff($"{ReplayController.TakeOverReason} ({move})", stop: true);
+        LoadingScreen.Hide();
+        DrawingOff.EndAll("the run was taken over");
+        ReplayOverlay.Hide();
+        Notice = PlaybackStatus.Recorded ? "The run is yours; Cairn Recorder records it as a branch of the tape." : "The run is yours (not recorded: Cairn Recorder is not loaded).";
+        ModEntry.Log($"replay of {Name} handed over to the player at their move \"{move}\"; the run is not saved");
+        Raise();
+        return true;
     }
 
     public void Skip() { if (Controller?.Stuck != null) { _skip = true; Raise(); } }
 
     public void Back()
     {
-        if (Ended || Busy != null || !CanBack) return;
+        if (Ended || TakenOver || Busy != null || !CanBack) return;
+        TakeOverPending = false;
         Playing = false;
         _back = true;
         Raise();
@@ -196,7 +265,8 @@ internal sealed class ReplaySession
     /// its rewards, the checkpoint before that decision and the replay to it.</summary>
     public void SeekTo(int floor, Point point = Point.Room)
     {
-        if (Ended || Busy != null || Tape.FindRoom(floor) == null) return;
+        if (Ended || TakenOver || Busy != null || Tape.FindRoom(floor) == null) return;
+        TakeOverPending = false;
         if (point != Point.Room && TargetOf(floor, point) == null) { Notice = $"Floor {floor} has no {point.ToString().ToLowerInvariant()} to go to on this tape."; Raise(); return; }
         Playing = false;
         if (point == Point.Room) _seekFloor = floor;
@@ -272,7 +342,7 @@ internal sealed class ReplaySession
 
     /// <summary>A turn seek can be asked for: the replay waits at a decision or at the tape's end, or could not start
     /// (then the seek loads), and nothing else is under way.</summary>
-    public bool CanTurn => !Ended && Busy == null && (Controller is not { } c || c.PausedAt != null || c.AtEnd);
+    public bool CanTurn => !Ended && !TakenOver && Busy == null && (Controller is not { } c || c.PausedAt != null || c.AtEnd);
 
     /// <summary>The previous-turn button: to the start of this turn, or of the one before; from a fight's rewards, its last turn.</summary>
     public void PreviousTurn()
@@ -306,6 +376,7 @@ internal sealed class ReplaySession
     private void SeekRecord(FightSpan fight, int target)
     {
         if (!CanTurn) return;
+        TakeOverPending = false;
         bool past = fight.End is int end && target > end;
         int turn = fight.TurnOf(target);
         string what = past ? $"the end of floor {fight.Floor}'s fight" : $"turn {turn} of floor {fight.Floor}'s fight";
@@ -377,7 +448,8 @@ internal sealed class ReplaySession
         if (Ended) return;
         _quit = true;
         Playing = false;
-        Busy = "Leaving the replay…";
+        TakeOverPending = false;
+        Busy = TakenOver ? "Leaving the run…" : "Leaving the replay…";
         LoadingScreen.Show(Busy);
         Controller?.Stop("quit from the overlay");
         Raise();
@@ -466,6 +538,16 @@ internal sealed class ReplaySession
             Raise();
             await replay.RunAsync();
             if (_quit) break;
+            if (TakenOver)
+            {
+                // The player has the run: nothing more to drive. The session lasts until the main menu (Give Up, the run's
+                // end, or Quit in the pause menu), keeping the profile and the driven-run guards.
+                Controller = null;
+                Busy = null;
+                Raise();
+                while (!_quit) await NextFrameAsync();
+                break;
+            }
             if (replay.PendingReload is { } reload)
             {
                 FastOn();
@@ -549,6 +631,7 @@ internal sealed class ReplaySession
         DisarmLift();
         StepBack.Interactive = false;
         PlaybackStatus.Driving = false;
+        PlaybackStatus.TakenOver = false;
         ReplayProgress.Guard.Release(why);
         LoadingScreen.Hide();
         DrawingOff.EndAll("the replay ended");
@@ -618,6 +701,8 @@ internal sealed class ReplaySession
 
     private void WatchFrame()
     {
+        // Taken over: no replay to watch; the pause menu offers Quit in place of Save and Quit (the overlay is gone).
+        if (TakenOver) { if (!Ended && !_quit) PauseMenuStop.Follow(Quit); return; }
         try { WaitWatch.Tick(this); }
         catch (Exception ex) { ModEntry.LogError("stall watch: " + ex.Message); }
     }

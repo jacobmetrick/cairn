@@ -120,6 +120,7 @@ internal sealed partial class RecordingSession
         try
         {
             Current?.Detach("a new run started while a session was open");
+            LinkPlayback();
             var config = RecorderConfig.Current;
             if (!config.Enabled) return;
             if (PlaybackLink.DrivesRun && !config.RecordReplays)
@@ -144,6 +145,109 @@ internal sealed partial class RecordingSession
     }
 
     public static void OnRunCleanUp() => Current?.Detach("the run was left without ending; the tape stays in progress");
+
+    // ------------------------------------------------------------------ take over (branched tapes, format spec 5.11)
+
+    /// <summary>A branched tape: started from a replay's hand-off (Cairn Playback's Take over).</summary>
+    private bool _branch;
+
+    private static readonly Action<string, byte[], byte[]?, long, string> HandOffHandler = OnHandedOff;
+
+    /// <summary>Listens for Cairn Playback's hand-offs once it is loaded (each run start until it is).</summary>
+    private static void LinkPlayback()
+    {
+        if (_linked) return;
+        _linked = PlaybackLink.ListenForHandOffs(HandOffHandler);
+        if (_linked) ModEntry.Log("Cairn Playback found: a run its replay hands to the player (Take over) is recorded as a branch of the replayed tape.");
+    }
+
+    private static bool _linked;
+
+    /// <summary>
+    /// Cairn Playback handed its replayed run to the player (playback/docs/TAKE-OVER.md), on the game thread, before the
+    /// player's first own move runs: the player's play is recorded into a new tape that starts with the replayed tape's
+    /// records before <paramref name="copyEnd"/> (format spec 5.11). The source's bytes are handed over with the event.
+    /// </summary>
+    private static void OnHandedOff(string sourceName, byte[] file, byte[]? tail, long copyEnd, string reason)
+    {
+        try
+        {
+            if (!PlaybackLink.BranchOnHandOff(RecorderConfig.Current.Enabled, Current != null))
+            {
+                ModEntry.Log($"A replay handed its run to the player ({reason}); not recorded" +
+                             (Current != null ? " because this run is already being recorded (record_replays)." : " (recording is off)."));
+                return;
+            }
+            if (RunManager.Instance.DebugOnlyGetState() is not { } state)
+            {
+                ModEntry.LogError("A replay handed its run to the player, but no run is up; nothing is recorded.");
+                return;
+            }
+            Current = StartBranch(state, sourceName, file, tail, copyEnd, reason);
+        }
+        catch (Exception ex)
+        {
+            ModEntry.LogError($"Could not start recording the handed-over run; the run is unaffected. {ex}");
+            Current = null;
+        }
+    }
+
+    private static RecordingSession StartBranch(RunState state, string sourceName, byte[] file, byte[]? tail, long copyEnd, string reason)
+    {
+        var start = TapeBranch.Build(file, tail, sourceName, copyEnd, reason, DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            GameFacts.RecorderName, GameFacts.RecorderVersion);
+        string name = TapeCatalog.BranchName(GameFacts.Key(state), RecorderStorage.TapeNames());
+        var modState = ModStateCapture.Create();
+        DeclaredState? declared = null;
+        if (modState != null)
+        {
+            try { declared = modState.ReadDeclared(); }
+            catch (Exception ex) { ModEntry.LogError($"Could not read the mods' declared config (left out): {ex.Message}"); }
+        }
+        var sink = TapeSink.CreateBranch(RecorderStorage.Tapes, name, start.Header, start.Records, ModEntry.LogError);
+        var session = new RecordingSession(state, sink, incomplete: false)
+        {
+            _branch = true,
+            _declared = declared,
+            _e10 = state.Modifiers.Select(GameFacts.ModifierProps).ToList(),
+            // The copied records hold the run's mod state from its start: no run-start ModState again.
+            _modStateStarted = true,
+        };
+        session.SeedModStateChanges();
+        session.Subscribe();
+        ModEntry.Log($"Recording the handed-over run as a branch of {sourceName}: tapes/{name} starts with its {start.Records.Count} record(s) " +
+                     $"before #{copyEnd} (of {start.Info.SourceRecords}); {reason}.");
+        return session;
+    }
+
+    /// <summary>A branch starts mid-run: mod state changes are counted from the live run's state, not from nothing.</summary>
+    private void SeedModStateChanges() => Guarded("mod state at the hand-off", () =>
+    {
+        if (_modState == null || _modStateOff) return;
+        var snapshot = _modState.FromJson(SaveManager.ToJson(RunManager.Instance.ToSave(null)));
+        _modStateDigest = snapshot.Digest;
+        _modStateChanges.Reset(snapshot.Entries, snapshot.Omitted);
+    });
+
+    /// <summary>
+    /// A branched run torn down without ending (Quit, or Save and Quit, which saves nothing here) or the game quitting:
+    /// the game will never load it, so its tape is closed now, as abandoned (claims result 2), with no RunEnd.
+    /// </summary>
+    private bool CloseUnsavedBranch(string why)
+    {
+        bool saves;
+        try { saves = RunManager.Instance.ShouldSave; }
+        catch { saves = false; }
+        if (!_branch || saves) return false;
+        _ended = true;
+        Unsubscribe();
+        if (Current == this) Current = null;
+        LogRoundTrips();
+        var claims = CborValue.NewMap().Set(1, 2).Set(2, _state.TotalFloor).Set(3, 0).Set(4, _state.CurrentActIndex);
+        _sink.Close(claims, RecorderConfig.Current.Repack);
+        ModEntry.Log($"The handed-over run was left without ending ({why}); it is not saved, so tapes/{_sink.Name} is closed as abandoned.");
+        return true;
+    }
 
     private static RecordingSession StartNew(RunState state)
     {
@@ -359,6 +463,7 @@ internal sealed partial class RecordingSession
         if (_ended) return;
         Guarded("mod choice", FlushModChoices);
         Guarded("fight-end checkpoint", FlushFightEnd);
+        if (CloseUnsavedBranch(why)) return;
         _ended = true;
         Unsubscribe();
         if (Current == this) Current = null;

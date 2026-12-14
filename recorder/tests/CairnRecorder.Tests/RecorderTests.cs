@@ -245,6 +245,44 @@ public class SessionTapeTests
     }
 
     [Fact]
+    public void Take_over_branch_copies_the_source_and_is_never_resumed()
+    {
+        // The source: a closed tape of two rooms.
+        var mem = new MemoryTapeStorage();
+        string source = TapeCatalog.NewName(Key, mem.Files.Keys);
+        var sink = TapeSink.Create(mem, source, Header(Key), _ => { });
+        WriteRoom(sink, 1, 2);
+        long cp2 = WriteRoom(sink, 2, 5);
+        sink.Close(CborValue.NewMap().Set(1, 1ul), repack: false);
+        Assert.True(sink.Drain(TimeSpan.FromSeconds(10)));
+
+        // Handed over at record cp2 + 4 (floor 2's third action): the branch copies records before it, then goes on.
+        long copyEnd = cp2 + 4;
+        var start = TapeBranch.Build(mem.Read(source), mem.Read(source + TapeFormat.TailSuffix), source, copyEnd, "the player took over", 1700000100, "cairn-recorder", "test");
+        string branch = TapeCatalog.BranchName(Key, mem.Files.Keys);
+        Assert.EndsWith("_take1.cairn", branch);
+        var b = TapeSink.CreateBranch(mem, branch, start.Header, start.Records, _ => { });
+        Assert.Equal(copyEnd, b.NextRecord);
+        Assert.Equal(copyEnd, b.Append(Records.MakeAction(1, 1, new byte[] { 9 }, "NetEndPlayerTurnAction", 99)));
+        b.Detach();
+        Assert.True(b.Drain(TimeSpan.FromSeconds(10)));
+        Assert.Null(b.Failed);
+        var tape = TapeReader.Read(mem.Read(branch), mem.Read(branch + TapeFormat.TailSuffix));
+        Assert.Empty(tape.Problems);
+        Assert.Equal(TapeStatus.InProgress, tape.Status);
+        Assert.Equal(copyEnd + 1, tape.Records.Count);
+        Assert.Equal(copyEnd, BranchInfo.Of(tape.Header)!.Copied);
+        Assert.Equal(2, tape.Index.Checkpoints.Count);
+        Assert.NotEqual(branch, TapeCatalog.BranchName(Key, mem.Files.Keys));
+
+        // A save of floor 2 loaded later is the player's own run: the in-progress branch is never continued.
+        Assert.Equal(ResumeAction.NewTape, TapeCatalog.PlanResume(mem, mem.Files.Keys.ToList(), Key, SaveHash.Of(Save(2, 999))).Action);
+        Assert.True(PlaybackLink.BranchOnHandOff(enabled: true, sessionOpen: false));
+        Assert.False(PlaybackLink.BranchOnHandOff(enabled: true, sessionOpen: true));
+        Assert.False(PlaybackLink.BranchOnHandOff(enabled: false, sessionOpen: false));
+    }
+
+    [Fact]
     public void A_tape_named_before_1_13_1_is_still_resumed()
     {
         // A mod's long character ID: the old stem cut the start time off ("..._1_17971"), the new one keeps it.

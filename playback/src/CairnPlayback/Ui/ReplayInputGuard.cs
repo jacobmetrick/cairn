@@ -17,7 +17,8 @@ namespace CairnPlayback;
 /// <summary>
 /// While a replay from the overlay (<see cref="ReplaySession"/>) runs or waits at a decision, the player's own moves
 /// are refused: the replay performs every move from the tape. Ported from cairn-old-spgn's <c>ReplayInputGuard</c>
-/// (c32aeabb), without its Take over. Moves go through while the replay is stuck on a step it could not perform (do it
+/// (c32aeabb), with its Take over (0.27.0, docs/TAKE-OVER.md: once armed, the first own move hands the run over and goes
+/// through). Moves go through while the replay is stuck on a step it could not perform (do it
 /// by hand, then Skip) and once it waits at the tape's end. The unattended check has no session and no guard.
 /// <para>
 /// Each move is refused where the game starts it, before anything changes: playing a card, using or discarding a
@@ -38,6 +39,11 @@ internal static class ReplayInputGuard
     /// <summary>True when a move of the player's own must be refused now; tells the player why.</summary>
     internal static bool Refuse(string what, bool replayUsesThisPath = false)
     {
+        // Take over (docs/TAKE-OVER.md): once armed, the player's first own move hands the run over, before it runs, and
+        // goes through. The replay is paused, so only a move inside a step is still its own (no grace period).
+        if (ReplayController.Active is { Session: { TakeOverPending: true } s } armed && !(replayUsesThisPath && armed.IsPerformingStep)
+            && s.HandOff(what))
+            return false;
         if (Guarding is not { } c) return false;
         if (replayUsesThisPath && c.IsOwnMove) return false;
         c.Session!.Refused(what);
@@ -54,7 +60,9 @@ internal static class ReplayInputGuard
     [HarmonyPrefix]
     public static bool BeforeEnqueue(GameAction action)
     {
-        if (Guarding is not { } c || c.IsIssuing || c.IsPerformingStep) return true;
+        // Guarded, or Take over armed at a stuck step or the tape's end (then the move hands the run over: Refuse).
+        var c = Guarding ?? (ReplayController.Active is { Session.TakeOverPending: true } armed ? armed : null);
+        if (c == null || c.IsIssuing || c.IsPerformingStep) return true;
         if (ReplayController.Me is not { } me || action.OwnerId != me.NetId) return true;
         string name = action.GetType().Name;
         if (GameQueued.Contains(name)) return true;

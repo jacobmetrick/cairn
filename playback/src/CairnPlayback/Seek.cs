@@ -42,6 +42,7 @@ internal static class Seek
         var r = new SeekResult();
         var total = Stopwatch.StartNew();
         PlaybackStatus.Driving = true;
+        PlaybackStatus.TakenOver = false;
         // A replay keeps its own speed on from before the seek to its end (CheckRun).
         using var speed = SeekSpeed.Current == null ? new SeekSpeed() : null;
         PlaybackTape tape;

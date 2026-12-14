@@ -1,0 +1,147 @@
+# Take over (Playback 0.27.0, Recorder 1.15.0)
+
+At any point of a replay (after a seek, a Back by copy or by load, a turn seek, in a fight or out of one) the player
+can take the run and play on live. Cairn Recorder records what follows as a **branched tape**: the replayed tape's
+records up to the hand-off, copied byte for byte, then the player's own play, in a new file tied to the original by
+header key 121 (format spec 5.11). FEATURE-PARITY rows "Take over (Playback)" and "Branched tape when a replay is taken
+over"; undo/redo in a live run and room retry with rerolls build on this.
+
+## 1. What the old world did, and what carries over
+
+The old Cairn Playback (cairn-old-spgn `playback/src/CairnPlayback/ReplayController.cs`, "taking over";
+`ReplayInputGuard.cs`; `PlaybackStatus.cs`) and Recorder (`recorder/src/SpgnWriter/TapeBranch.cs`, `PlaybackLink.cs`,
+`RecordingSession.StartBranch`):
+
+- **Take over is two steps.** The overlay's Take over pauses the replay and arms the hand-off; the button turns into
+  *Resume replay*, which disarms it. The player's **first own move** (a card, a potion, End Turn, a map vote, a reward,
+  an event option, …) ends the replay inside the input guard, *before the move runs*, and raises
+  `PlaybackStatus.HandedOff`. So the Recorder is listening when the move happens and records it. Carried over as is.
+- **The branch is a prefix copy.** The Recorder copies the replayed tape's records up to the last one the replay
+  performed, byte for byte, marks the copy's preamble with E11 (key 21: source, CRC, indices, reason, time), and goes on
+  recording into the same journal. Carried over: the new tape's header gets key 121 (E11's successor, already in the
+  registry) and the records keep their numbers, so Session key 43, Boundary key 41 and every checkpoint reference stay
+  true.
+- **The run is not saved.** The replay loaded it with saving off, and a hand-off leaves it so; quitting finalizes the
+  branch as abandoned. Carried over (section 5).
+- **Single player only.** In co-op the replay plays the other seats from the tape. Carried over (section 6).
+
+Where the new design differs:
+
+| | Old (SPGN) | New (`.cairn`) |
+|---|---|---|
+| Where the copy ends | The last record the replay performed, then trailing `Discarded` records and a lone `shop_purchase` aux dropped by special cases | The lowest record number of the replay steps not yet performed (section 3): the script's reordering (a purchase moved before its effects) and any aux written before its input are covered by one rule |
+| What the Recorder reads | The replayer's copy of the tape, by path | The tape's bytes, handed over in the event: the Recorder reads nothing outside its own storage (rule R5) |
+| Profile after the hand-off | Released: the player's fights counted again | Kept guarded: a taken-over run never counts (no achievements, stats, unlocks, uploads, run history file), as a replay doesn't. A run that has been rewound and replayed is not a normal run (the FEATURE-PARITY note on rerolls) |
+| Where the hand-off can be | Any pause | Any decision wait, a stuck step, or the tape's end; after a seek, a Back by copy or load, a turn seek alike |
+| Run History | (none) | The branch is an entry of its own (section 7) |
+| Headless check | `--cairn-check-takeover` handed off and stopped | `--cairn-check-takeover=RECORD` hands off and keeps replaying the rest *as the player*, so the Recorder records a whole branch that must itself replay clean (section 8) |
+
+## 2. The hand-off, in Playback
+
+- **Take over** is a button in the overlay's row (single player only; hidden in co-op). It can be pressed while the
+  replay waits at a decision, at a stuck step or at the tape's end, with nothing under way. It stops Play, and its label
+  becomes *Resume replay*. The overlay's line says: "Your next move ends the replay and the run is yours (not saved).
+  Resume replay goes back to it." Step, Play, Back, a turn seek or a floor seek also disarm it, as they ask the replay
+  for something.
+- **The first own move** while it is armed: the input guard (`Ui/ReplayInputGuard`) calls `ReplaySession.HandOff`
+  instead of refusing, then lets the move through. The guard's entry points are the old ones; the last guard (an
+  action of the local player queued outside a step) hands off too. While armed, a move inside a replay step stays the
+  replay's (no grace period: the replay is paused).
+- **HandOff** (`ReplaySession.HandOff`, the game thread, synchronous):
+  1. the copy end: the lowest record number among the replay steps from the current one on (section 3);
+  2. the replay stops (unhooks, gives back the local card selector, ends the fast switches), Back's copies are dropped;
+  3. `PlaybackStatus.Driving` turns false and `PlaybackStatus.TakenOver` true;
+  4. `PlaybackStatus.HandedOff(tapeName, tapeBytes, tailBytes, copyEnd, reason)` is raised (the bytes of Playback's
+     working copy, read from its own storage);
+  5. the overlay and the top-bar charm go; the session stays, in a *taken over* state, until the main menu.
+- **What stays:** `DrivenRunGuards` (no score upload, metrics, stats, run history write) and `ReplayProgress` (the
+  profile kept and put back at the main menu) hold while `TakenOver` is true. The pause menu shows Give Up (the game's
+  own: the run ends abandoned and the Recorder closes the branch with its RunEnd) and *Quit* in place of Save and Quit
+  ("Leave the run: it is not saved; the tape keeps it").
+- **Mid-fight, after a fight copy, after a load.** The replay always waits at a decision with the game where the tape
+  was at that decision: a fight copy written back puts the replay's own bookkeeping back too (`ReplayController.Mark`),
+  and a load replays to the target. So a hand-off needs nothing special after either; the copy end is computed from the
+  live replay's cursor, never from how it got there.
+- **Not allowed:** while a load, a Back, a seek or a fast-forward is under way (the button is disabled), in co-op, and
+  while an input was started early for a later choice (a card reward opened ahead of its pick: `StepBack.StartedEarly`
+  marks it); there the line says to Step once.
+
+## 3. Where the copy ends
+
+The replay script is the tape's live records with roles, mostly in record order, but a purchase is moved before the
+records of its effects (`MovePurchasesBeforeTheirEffects`), and an aux can be written before the input it belongs to
+(`shop_purchase` before `ShopBuy`). So "the last record performed" is not the copy's end. The rule:
+
+> **copy end** = the lowest record number among the script's steps at or after the cursor (the steps not yet
+> performed), or the tape's record count when the replay is at the tape's end.
+
+Records before it are copied, superseded ones too (they stay superseded: the Session that supersedes them is before the
+copy end, since the replay never stops inside a superseded stretch). Every step before the cursor has been performed and
+waited for (expected records are awaited before the next decision), so every copied live record describes something the
+live game did. A record performed out of order and after the copy end (a purchase moved forward) would be lost; at a
+decision wait none is, and the hand-off logs it if it ever happens.
+
+## 4. The branched tape, in the Recorder
+
+`PlaybackLink.Subscribe` adds a handler to `HandedOff` by reflection (no reference to Playback). On a hand-off, when
+recording is enabled and no session is open (a `record_replays` re-record keeps its own session):
+
+1. `Cairn.Tape.TapeBranch.Build` (game-free, in the one reader and writer) reads the source with its tail and returns
+   the branch's header and the records to copy. Header: the source's, with key 121 set (a branch of a branch replaces
+   its key 121; the source's chain stays in the source's own header). Key 6 stays the source's recorder: the copied
+   checkpoints are its, and readers gate on it (Playback's `FightEndLeftoversSettled`); the branching recorder is key
+   121's key 7.
+2. A new tape in the Recorder's storage, `<run stem>_takeN.cairn` (N from 1), written with the header and the copied
+   records through `TapeSink.CreateBranch` (one body chunk for the copy), then the session continues it as its own.
+3. The session starts mid-room with its per-room state empty, which is what it is at a decision boundary: no pending
+   reward, purchase or deck selection crosses a decision. The run-start mod state is not written again (the copy has
+   it), and the change tracker starts from the live run's save.
+4. No Session record: nothing was reloaded, and the ID counters are where the tape had them.
+5. Its end: the run's end writes the run-end Boundary and RunEnd as usual and closes; a run torn down without ending
+   (Quit, Save and Quit) is closed as abandoned (index claims result 2) with no RunEnd, since the game will never load
+   it; a crash leaves it in progress. A resume never continues a branch (`TapeCatalog.PlanResume` skips header key 121):
+   its checkpoints are the source's, and the save a Continue loads is the player's own run's.
+
+Header key 121 (registry 1.2): 1 source file name, 2 source content hash (SHA-256 of the source's records, index key
+5's definition, over all its records as handed over), 3 records copied (the copy end), 4 the source's record count at
+the hand-off, 5 reason, 6 time (Unix s), 7 the branching recorder `[name, version]`. A reader finds the hand-off point
+as key 3: records from it on are the player's.
+
+## 5. Saving: not now (the "save setting" row)
+
+A taken-over run does not save in this build, as in the old world. A setting that saves it was weighed and stays parked,
+because the game has one run save slot: saving would replace `current_run.save`, which may hold the player's own run in
+progress (possibly the very run being replayed), and a run that is then continued from the main menu counts as a
+normal run (progress, achievements, a daily score), though it was rewound and replayed. What it would take, when the
+user wants it: a setting off by default; Take over refused to save while a run save exists (a line saying why);
+`ShouldSave` on at the hand-off; the Recorder's resume then continuing the branch (key 121 tapes allowed only for a
+save first written after the hand-off); and the run marked so it never counts (the game has no field for it: ask
+Mega Crit, or keep the guards on through a resumed branch).
+
+## 6. Co-op: not yet
+
+In co-op the replay plays every other seat from the tape (a host of an empty lobby). Handing the local seat to the
+player while the others stay recorded breaks at the first difference (a teammate's recorded choice no longer fits).
+Taking over as the host with live teammates would need them to join a lobby mid-run, which the game supports only from
+its own saves. So Take over is hidden in co-op, and the input guard's line says so.
+
+## 7. Run History
+
+A branched tape is a run of its own: never attached to the source's `.run`, never joined with other tapes, listed
+under `cairn:` + the hand-off time, seed and file, ordered by when it was taken over. Its page is drawn from its own
+tape (its RunEnd, else its last checkpoint and the floors after it), so it shows how the taken-over run went. The
+charm's tooltip says "Taken over at floor N from the tape of DATE"; the replay of a branch is an ordinary replay. The
+source's entry is unchanged. (Listing a run's branches on its page: later.)
+
+## 8. Tests
+
+- T0: `Cairn.Tape.Check selftest` builds a branch from a written tape (records copied, numbers, superseded records,
+  key 121, content hash) and the `branched` vector; recorder unit tests (the policy, `PlanResume` skipping a branch,
+  the branch name); Playback selftest (the copy end with a reordered purchase).
+- Game, headless: `--cairn-check-takeover=RECORD` (with `--cairn-check`): at the first decision at or after RECORD the
+  check hands off exactly as the overlay does, then replays the rest of the tape as the player would play it (the
+  Recorder recording), every check on. The branch must then read clean (`Cairn.Tape.Check check`), replay clean from
+  its start, and seek and replay clean from floors after the hand-off. Cases: a hand-off mid-fight, after a Back by
+  load (`--cairn-check-back` before it), at a shop.
+- `--cairn-ui`: `takeover` (the button), `resume`, and `tryok:card` or `tryok:endturn` as the first move; then `quit`.
+- In a window: `UI-MANUAL-TESTS.md` section I.

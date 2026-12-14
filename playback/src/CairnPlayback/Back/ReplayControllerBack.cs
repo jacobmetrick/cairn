@@ -145,7 +145,7 @@ internal sealed partial class ReplayController
     /// </summary>
     private async Task<BackGate> BackGateAsync(ReplayStep step)
     {
-        if (!StepBack.Enabled || !step.IsDecision || _preExecuted.Contains(step.Record.Index)) return BackGate.Go;
+        if (!StepBack.Enabled || !step.IsDecision || _preExecuted.Contains(step.Record.Index) || HandedOver) return BackGate.Go;
         // A resume's reset of the counters first: a copy taken before it would hold the counters from before the reset,
         // which runs only once (29NTCMDF6R1Q #815 in the old world).
         _resumeReload?.BeforeRecord(step.Record.Index, Log.Line);

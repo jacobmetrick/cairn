@@ -181,6 +181,33 @@ internal static class UiCheck
             case "prevturn": return await PressAndSettle("CairnPrevTurn");
             case "nextturn": return await PressAndSettle("CairnNextTurn");
             case "skip": return await PressAndSettle("CairnSkip");
+            case "takeover": // the overlay's Take over: armed, the replay paused (docs/TAKE-OVER.md)
+            case "resume":   // the same button again (Resume replay): called off
+            {
+                if (ReplaySession.Current is not { } ts) return "no replay";
+                if (Find<Button>("CairnTakeOver") is not { } tb) return "no Take over button";
+                if (tb.Disabled || !tb.Visible) return $"Take over is {(tb.Disabled ? "disabled" : "hidden")}: {ts.CannotTakeOver}";
+                Press(tb);
+                await Frames(3);
+                return ts.TakeOverPending == (verb == "takeover") ? null : $"Take over is {(ts.TakeOverPending ? "still armed" : "not armed")}";
+            }
+            case "handoff": // handoff:MOVE (card, endturn): the player's first move after Take over hands the run over and goes through
+            {
+                if (ReplaySession.Current is not { } hs) return "no replay";
+                int before = hs.RefusedCount;
+                if (TryMove(arg) is { } why) return why;
+                await WaitAsync(() => hs.TakenOver || hs.RefusedCount > before, 10);
+                if (!hs.TakenOver) return $"'{arg}' did not hand the run over{(hs.RefusedCount > before ? " (refused)" : "")}: {hs.Notice}";
+                await Frames(10);
+                return ReplayOverlay.Visible ? "the overlay is still up after the hand-off" : null;
+            }
+            case "leave": // a taken-over run left through the pause menu's Quit: back at the main menu
+            {
+                if (ReplaySession.Current is not { TakenOver: true } ls) return "no taken-over run";
+                ls.Quit();
+                await WaitAsync(() => ReplaySession.Current == null && MainMenuHook.Menu is { } lm && GodotObject.IsInstanceValid(lm), 60);
+                return ReplaySession.Current != null ? "the taken-over run did not end" : null;
+            }
             case "details": Press(Find<Button>("CairnDetails")); return null;
             case "quit":
                 Press(Find<Button>("CairnQuit"));

@@ -66,6 +66,26 @@ internal static class CheckRun
         return args.FirstOrDefault(a => a.StartsWith(Argument + "=", StringComparison.Ordinal))?[(Argument.Length + 1)..];
     }
 
+    /// <summary><c>--cairn-check-takeover=RECORD</c> (docs/TAKE-OVER.md section 8): at the first decision at or after
+    /// RECORD the check hands the run over as Take over does, then replays the rest as the player, the Recorder recording
+    /// a branch. Once per run.</summary>
+    public const string TakeOverArgument = "--cairn-check-takeover";
+
+    private static int? _takeOverAt;
+    private static bool _takeOverRead;
+
+    public static int? TakeOverAt
+    {
+        get
+        {
+            if (_takeOverRead) return _takeOverAt;
+            _takeOverRead = true;
+            string? v = Args().FirstOrDefault(a => a.StartsWith(TakeOverArgument + "=", StringComparison.Ordinal))?[(TakeOverArgument.Length + 1)..];
+            _takeOverAt = int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int r) ? r : null;
+            return _takeOverAt;
+        }
+    }
+
     private static string? SeekSpec() =>
         Args().FirstOrDefault(a => a.StartsWith(SeekArgument + "=", StringComparison.Ordinal))?[(SeekArgument.Length + 1)..].Trim('"');
 
@@ -73,6 +93,7 @@ internal static class CheckRun
     public static void OnMainMenu()
     {
         PlaybackStatus.Driving = false;
+        PlaybackStatus.TakenOver = false;
         // The UI check drives the browser and the overlay itself; the tapes given to the check are only its tapes folder.
         if (UiCheck.Requested) return;
         if (_done) return;
@@ -233,6 +254,7 @@ internal static class CheckRun
             return;
         }
         PlaybackStatus.Driving = false;
+        PlaybackStatus.TakenOver = false;
         await NextAsync();
     }
 

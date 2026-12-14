@@ -39,6 +39,8 @@ internal static class RunHistoryTapes
     private static int _chooserFloor;
     private static bool _frameConnected;
     private static readonly Dictionary<string, (RunHistory History, TapeHistory.Facts Facts)> Built = new();
+    /// <summary>The name each tape-drawn page was loaded under (<see cref="LoadPrefix"/>), for <see cref="DisplayPrefix"/>.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<RunHistory, string> ShownNames = new();
     private static readonly Dictionary<string, IReadOnlyList<RoomGlyph>> RoomsCache = new();
     private static readonly Dictionary<string, IReadOnlyList<FightSpan>> FightsCache = new();
 
@@ -117,7 +119,9 @@ internal static class RunHistoryTapes
         if (!RunHistoryShelf.IsTapeName(fileName)) return true;
         try
         {
-            __result = new ReadSaveResult<RunHistory>(Build(fileName).History);
+            var built = Build(fileName).History;
+            ShownNames.AddOrUpdate(built, fileName);
+            __result = new ReadSaveResult<RunHistory>(built);
         }
         catch (Exception ex)
         {
@@ -133,7 +137,10 @@ internal static class RunHistoryTapes
         {
             CloseChooser();
             _shown = history;
-            _run = RunHistoryShelf.Find(_runs, history.StartTime, history.Seed);
+            // A page drawn from a tape is found by the name it was loaded under: a branched tape (Take over) shares its
+            // source's start time and seed.
+            _run = (ShownNames.TryGetValue(history, out var shownName) ? RunHistoryShelf.Named(_runs, shownName) : null)
+                ?? RunHistoryShelf.Find(_runs, history.StartTime, history.Seed);
             _seat = _run?.SeatFor(null);
         }
         catch (Exception ex) { ModEntry.LogError("Run History: " + ex.Message); _run = null; _seat = null; }
@@ -333,6 +340,7 @@ internal static class RunHistoryTapes
 
     private static string CharmTip() =>
         _seat == null ? "" : $"Recorded by Cairn ({_seat.FileName}{(_run!.Seats.Count > 1 ? $", one of {_run.Seats.Count} seats" : "")}). "
+            + (_seat.BranchedAt is long taken ? $"Taken over from a replay of {_seat.BranchOf} on {DateTimeOffset.FromUnixTimeSeconds(taken).LocalDateTime:yyyy-MM-dd HH:mm}{(_seat.BranchFloor > 0 ? $" at floor {_seat.BranchFloor}" : "")}, then played on. " : "")
             + (Refusal() is { } refused
                 ? $"It can't be replayed in this game: {refused}"
                 : "Click to replay from the start, or click a floor below to start there.");

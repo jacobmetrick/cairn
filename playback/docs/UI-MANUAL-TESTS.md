@@ -182,3 +182,31 @@ co-op: UKZK8EKNGQ67 floor 8 (11 turns). `docs/TURN-SEEKS.md` has the paths and t
 | H15 | UKZK8EKNGQ67 floor 8 from Run History's floor 8, then Step through turn 1 | No blank card (the 0.20.0 look had some from the start; not reproduced headless) |
 | H16 | Run History: click floor 48, pick turn 5 | The chooser by the glyph shows 1 … 10; the loading screen, then paused at turn 5's first decision |
 | H17 | ER0ZY92QYFGU floor 38 (an event with a fight) | The chooser: Event, 1 2 3, End; 1 lands at the fight's first decision; ▶▶\| at turn 3 goes to the event going on |
+
+## I. Take over (0.27.0, `TAKE-OVER.md`)
+
+The overlay's Take over (a line with a branch going up and right, between Skip and Details): the run is handed to you
+and Cairn Recorder records what you play as a new tape branched from the replayed one. Use 0QMW9DE588F4 (single
+player) in Run History; co-op: UKZK8EKNGQ67. The Recorder must be loaded. After each case, the branched tape is in the
+Recorder's storage as `<seed>_<character>_<mode>_<start>_take1.cairn` (`_take2` …).
+
+| # | Do | Expect |
+|---|---|---|
+| I1 | Look at the panel's row while the replay is paused at a decision | Take over in the same style; its tooltip says your next move ends the replay, the Recorder records the rest as a branch, the run is not saved |
+| I2 | Play, then hover Take over while it plays | Dimmed while playing (it needs the replay stopped at a decision); its tooltip says why |
+| I3 | Paused in a fight (floor 9), press Take over | The button turns into ▶ "Resume replay"; the line under the strip says your next move ends the replay and the run is yours (not saved); nothing else changes |
+| I4 | Press Resume replay, then Step | Take over is called off; Step plays the next recorded move as before |
+| I5 | Take over, then play a card of your own | The card plays; the overlay and the top bar's tape charm go; the fight is yours: draw, energy, intents as they were. No replay move happens after it |
+| I6 | Play the fight on, take the rewards, pick a card, go on to the next room | Everything works as in a normal run; no Cairn line, no refused-move notice |
+| I7 | Pause menu (Esc) after taking over | Give Up is there; Save and Quit is replaced by **Quit** ("not saved; its tape keeps it") |
+| I8 | Quit | Back at the main menu. Run History lists a new entry for the branch (by when you took over), its charm's tooltip "Taken over from a replay of … at floor 9, then played on"; the original run's entry is unchanged |
+| I9 | Replay the branch from its charm, then seek to a floor after the hand-off | It replays clean to where you quit; the floors you played are on the strip |
+| I10 | Take over after a Back by load (Back from floor 10's first decision into floor 9), then an end turn of your own | As I5: the hand-off is at the decision the Back landed on |
+| I11 | Take over after a turn seek (▶▶\| or a turn from the chooser), then a card | As I5 |
+| I12 | Take over at the map (a map vote waiting), then pick another room than the tape did | You go to the room you picked; the branch records it |
+| I13 | Take over in a shop, then buy something | The purchase goes through, gold goes down once; the branch replays it |
+| I14 | Take over at the tape's end (the last decision done, "At the end of the tape") | Allowed; your next move hands over |
+| I15 | Give Up after taking over | The game's own game-over screen; Run History's branch entry shows the abandoned run |
+| I16 | Co-op (UKZK8EKNGQ67) | No Take over button; a refused move's line does not offer it |
+| I17 | Take over, then press Back, Play, Step or a floor on the strip before moving | Take over is called off and the button reads Take over again; that command runs as usual |
+| I18 | Profile: after a taken-over run, look at the compendium's stats and achievements | Unchanged by the taken-over run (as by a replay) |

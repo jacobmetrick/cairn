@@ -144,6 +144,11 @@ internal static class StepBack
         if (Enabled) EarlyChoice[(tapePath, input)] = choice;
     }
 
+    /// <summary>Take over: an input of a later record was started early for a choice before <paramref name="here"/>
+    /// (a card reward opened ahead of its pick), so the game has done what the copy at <paramref name="here"/> lacks.</summary>
+    public static bool StartedEarlyPast(string tapePath, int here) =>
+        EarlyChoice.Any(e => e.Key.Tape == tapePath && e.Value < here && e.Key.Input >= here);
+
     /// <summary>The whole tape's script (a replay from a checkpoint has the steps before it discarded).</summary>
     private static (string Path, List<(int From, int To)> Spans)? _spans;
 

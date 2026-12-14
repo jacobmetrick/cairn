@@ -91,6 +91,9 @@ internal static class TapeCatalog
             catch (TapeFormatException) { continue; }
             if (RunKey.FromHeader(tape.Header) != key) continue;
             if (tape.Status == TapeStatus.Closed) continue;
+            // A branched tape (Take over, spec 5.11) is never resumed: its checkpoints are its source's, and the save the
+            // game loads is the player's own run's, which the branch never wrote.
+            if (BranchInfo.Of(tape.Header) != null) continue;
             if (tape.Damaged) return new ResumePlan(ResumeAction.NewTape, null, null, $"{name} is damaged; a new tape starts mid-run");
             // Only the game's own saves can be loaded back: an event fight's start (point 4) is a save the game never
             // makes, so a save and quit inside that fight continues from the event's room entry (spec 5.6).
@@ -126,6 +129,14 @@ internal static class TapeCatalog
     {
         string name = key.Stem + Extension;
         for (int i = 2; existing.Contains(name); i++) name = $"{key.Stem}_{i}{Extension}";
+        return name;
+    }
+
+    /// <summary>A free name for a branched tape of this run (Take over): the stem, then <c>_take1</c>, <c>_take2</c>…</summary>
+    public static string BranchName(RunKey key, ICollection<string> existing)
+    {
+        string name = "";
+        for (int i = 1; i == 1 || existing.Contains(name); i++) name = $"{key.Stem}_take{i}{Extension}";
         return name;
     }
 }

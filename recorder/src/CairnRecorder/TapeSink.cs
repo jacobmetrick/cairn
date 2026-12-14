@@ -74,6 +74,20 @@ internal sealed class TapeSink : IDisposable
         new(storage, name, 0, () => TapeWriter.Create(storage, name, header), log);
 
     /// <summary>
+    /// A branched tape (format spec 5.11, Take over): the lead and <paramref name="header"/>, then
+    /// <paramref name="copied"/> (the source's records, byte for byte) and a cut, written first on the writer thread. The
+    /// session's own records then follow from record number <c>copied.Count</c>.
+    /// </summary>
+    public static TapeSink CreateBranch(ITapeStorage storage, string name, CborValue header, IReadOnlyList<byte[]> copied, Action<string> log) =>
+        new(storage, name, copied.Count, () =>
+        {
+            var w = TapeWriter.Create(storage, name, header);
+            foreach (var record in copied) w.Append(record);
+            w.Cut();
+            return w;
+        }, log);
+
+    /// <summary>
     /// Continues an in-progress tape (spec 3.3). Opens it at once, on the calling thread, since the caller needs the
     /// record number the session's records start at; a resume happens once per session, at a run's start.
     /// </summary>

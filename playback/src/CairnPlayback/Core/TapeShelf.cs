@@ -41,6 +41,11 @@ namespace CairnPlayback.Core
         /// <summary>The run's players, as their net IDs (header key 120's keys) sorted and joined: compared, never shown
         /// (Steam IDs). Null when the tape names them nowhere.</summary>
         public string PlayerSet;
+        /// <summary>A branched tape (Take over, format spec 5.11: header key 121): when it was taken over (Unix s), else null.</summary>
+        public long? BranchedAt;
+        /// <summary>The tape a branch was taken over from (key 121 key 1), and the floor of its last room before the hand-off (0 unknown).</summary>
+        public string BranchOf;
+        public int BranchFloor;
         /// <summary>When the run's recording started (header key 8), else the file's time; UTC.</summary>
         public DateTime When;
 
@@ -115,6 +120,12 @@ namespace CairnPlayback.Core
             if (header.Get(120) is CborValue unlocks && unlocks.IsMap && unlocks.Pairs.Count > 0)
                 row.PlayerSet = string.Join(",", unlocks.Pairs.Select(p => p.Key.Type == CborType.UInt ? p.Key.U.ToString(CultureInfo.InvariantCulture) : p.Key.Text ?? "").OrderBy(k => k, StringComparer.Ordinal));
             if (header.GetInt(8) is long started && started > 0) row.When = DateTimeOffset.FromUnixTimeSeconds(started).UtcDateTime;
+            if (BranchInfo.Of(header) is BranchInfo branch)
+            {
+                row.BranchedAt = branch.Unix;
+                row.BranchOf = branch.SourceName;
+                if (index != null && index.Rooms.Any(r => r.Record < branch.Copied)) row.BranchFloor = (int)index.Rooms.Where(r => r.Record < branch.Copied).Max(r => r.Floor);
+            }
             row.InProgress = index == null;
             if (index != null)
             {

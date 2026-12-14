@@ -368,6 +368,19 @@ Header key 141 lists capability flags (registry 6), the promises a writer makes 
 holds. Until the first Workshop release every reader handles every capability, so writers set the flags and readers
 don't check them. From that release on, anything new gets a flag, and readers test flags, not recorder versions.
 
+### 5.11 Branched tapes (header key 121)
+
+A **branched tape** is a run handed from a replay to a player (Cairn Playback's Take over, `playback/docs/TAKE-OVER.md`):
+its first records are the replayed tape's, copied byte for byte, then what was played live. Its header is the source's
+header with key 121 set (a branch of a branch replaces the key); every other header key keeps the source's value (key 6
+names the recorder of the copied records, which readers may gate on). The copied records keep their record numbers, so
+Session key 43, Boundary key 41 and the index's references mean the same; superseded records are copied too and stay
+superseded. Key 121 is a map (registry 1.2): 1 the source's file name, 2 the source's content hash (SHA-256 of its
+records' bytes in order, as index key 5), 3 the number of records copied (records from this number on are the live
+play), 4 the source's record count when it was branched, 5 the reason, 6 when (Unix seconds), 7 the recorder that wrote
+the branch `[name, version]`. No Session record marks the hand-off: nothing was reloaded. A recorder never resumes a
+branched tape from a save: its checkpoints are the source's. A reader replays and seeks a branched tape as any tape.
+
 ## 6. Reading
 
 ### 6.1 Closed or in progress

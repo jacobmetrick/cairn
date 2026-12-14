@@ -23,7 +23,7 @@ internal static class ReplayOverlay
     private static CanvasLayer? _layer;
     private static PanelContainer? _panel;
     private static ReplaySession? _session;
-    private static Button? _back, _prevTurn, _play, _step, _nextTurn, _skip, _floors, _details, _quit;
+    private static Button? _back, _prevTurn, _play, _step, _nextTurn, _skip, _takeOver, _floors, _details, _quit;
     private static Control? _charm;
     private static bool _keyDown;
     private static bool _mouseDown;
@@ -82,9 +82,11 @@ internal static class ReplayOverlay
         _step = UiKit.GlyphButton(Glyph.Step, "Step", "perform the next recorded decision", () => { DropChooser(); _session?.Step(); });
         _nextTurn = UiKit.GlyphButton(Glyph.NextTurn, "Next turn", "go to the start of the next turn of the fight", () => _session?.NextTurn());
         _skip = UiKit.GlyphButton(Glyph.Skip, "Skip", "go past the step the replay is stuck on (do it by hand first if needed)", () => _session?.Skip());
+        // Take over (docs/TAKE-OVER.md): pressed again (Resume replay) before the player moves, it is called off.
+        _takeOver = UiKit.GlyphButton(Glyph.TakeOver, "Take over", TakeOverTip, () => { DropChooser(); if (_session is { TakeOverPending: true } s) s.ResumeReplay(); else _session?.TakeOver(); });
         _details = UiKit.GlyphButton(Glyph.Details, "Details", "show or hide the replay's status and speed", ToggleDetails);
         _quit = UiKit.GlyphButton(Glyph.Quit, "Quit", "end the replay and go back to the main menu (nothing is saved)", () => _session?.Quit());
-        foreach (var b in new[] { _prevTurn, _back, _play, _step, _nextTurn, _skip, _details, _quit }) transport.AddChild(b);
+        foreach (var b in new[] { _prevTurn, _back, _play, _step, _nextTurn, _skip, _takeOver, _details, _quit }) transport.AddChild(b);
         box.AddChild(transport);
 
         _hint = UiKit.Label(13, UiKit.Dim, wrap: false, Width - 20);
@@ -342,7 +344,7 @@ internal static class ReplayOverlay
     private static void LinkFocus()
     {
         if (_strip == null || _play == null) return;
-        var transport = new[] { _prevTurn!, _back!, _play, _step!, _nextTurn!, _skip!, _details!, _quit! };
+        var transport = new[] { _prevTurn!, _back!, _play, _step!, _nextTurn!, _skip!, _takeOver!, _details!, _quit! };
         bool speedShown = _speedRow?.Visible == true;
         Control? stripTarget = StripShown ? _strip.ButtonFor(_strip.Marked > 0 ? _strip.Marked : 1) : speedShown ? _speed : null;
         Control? below = speedShown ? _speed : null;
@@ -477,6 +479,14 @@ internal static class ReplayOverlay
 
         bool stuck = s.CanSkip;
         _skip!.Visible = stuck;
+        // Take over: single player only; armed, it reads Resume replay (the play glyph) until the player's next move.
+        bool armed = s.TakeOverPending;
+        _takeOver!.Visible = c?.Script.IsCoop != true;
+        _takeOver.Disabled = !armed && !s.CanTakeOver;
+        _takeOver.Icon = UiKit.Texture(armed ? Glyph.Play : Glyph.TakeOver);
+        _takeOver.AccessibilityName = armed ? "Resume replay" : "Take over";
+        _takeOver.TooltipText = armed ? "Resume replay: call Take over off; the replay keeps the run"
+            : $"Take over: {TakeOverTip}" + (s.CannotTakeOver is { } cannot && !s.Ended ? $". Not now: {cannot}" : "");
         _back!.Disabled = !s.CanBack;
         var at = s.CurrentTurn;
         _prevTurn!.Disabled = !s.CanTurn || s.PreviousTurnTarget == null;
@@ -494,7 +504,7 @@ internal static class ReplayOverlay
         _play.AccessibilityName = playing ? "Pause" : "Play";
         _play.TooltipText = playing ? "Pause: stop at the next decision" : "Play: play the tape's decisions at the chosen speed";
 
-        string busy = s.Busy ?? (c?.Stuck is { } why ? $"Stuck: {Shorten(why, 200)}. Skip goes past it." : null) ?? s.Notice ?? "";
+        string busy = s.Busy ?? (armed ? ArmedLine : null) ?? (c?.Stuck is { } why ? $"Stuck: {Shorten(why, 200)}. Skip goes past it." : null) ?? s.Notice ?? "";
         _busy!.Text = busy;
         _busy.Visible = busy.Length > 0;
 
@@ -534,7 +544,7 @@ internal static class ReplayOverlay
         var parts = new List<string>
         {
             $"prev turn {B(_prevTurn)}", $"back {B(_back)}", $"{_play?.AccessibilityName.ToLowerInvariant()} {B(_play)}", $"step {B(_step)}",
-            $"next turn {B(_nextTurn)}", $"skip {B(_skip)}",
+            $"next turn {B(_nextTurn)}", $"skip {B(_skip)}", $"take over {B(_takeOver)}{(_session?.TakeOverPending == true ? " (armed)" : "")}",
             $"details {(DetailsShown ? "shown" : "hidden")}",
             $"panel {(PanelShown ? "shown" : "hidden")}{PanelPlace()}", $"strip {(StripShown ? "shown" : "hidden")}",
             $"speed {(_speedRow?.Visible == true ? "shown" : "hidden")}", $"charm {(_charm != null && GodotObject.IsInstanceValid(_charm) ? "on" : "none")}{(_keyHint != null && GodotObject.IsInstanceValid(_keyHint) ? (_keyHint.Visible ? " (key shown)" : " (key hidden)") : "")}",
@@ -548,6 +558,12 @@ internal static class ReplayOverlay
         if (_divergence?.Visible == true) parts.Add($"divergence \"{_divergence.Text}\"");
         return "overlay: " + string.Join("; ", parts);
     }
+
+    private const string TakeOverTip =
+        "play on from here yourself: your next move ends the replay, and Cairn Recorder records the rest as a branch of this tape (the run is not saved)";
+
+    private const string ArmedLine =
+        "Your next move ends the replay and the run is yours (not saved). Resume replay goes back to the replay.";
 
     private static string Shorten(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
 }

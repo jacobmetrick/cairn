@@ -22,6 +22,7 @@ static class SelfTest
         TruncateEverywhere();
         FlipBytes();
         ResumeAndRepack();
+        Branch();
         Rejects();
         Console.WriteLine(_fails == 0 ? $"selftest: {_checks} checks OK" : $"selftest: {_fails} of {_checks} checks FAILED");
         return _fails == 0 ? 0 : 1;
@@ -382,6 +383,51 @@ static class SelfTest
         Ok(t3.Records.Count(r => r.Superseded) == quit - 2, "rollback supersedes everything after its checkpoint");
         Ok(t3.Index.Integrity.GetUInt(2) == 1 && t3.Index.Integrity.GetUInt(10) == 1 && t3.Index.Integrity.Get(6)!.IsTrue, "rollback and gap counted, gap marks incomplete");
         Ok(t3.Index.Checkpoints.Select(c => c.Floor).SequenceEqual(new long[] { 1, 9 }), "live checkpoints after rollback and gap");
+    }
+
+    /// <summary>A branched tape (format spec 5.11): a resumed tape's records copied up to a point after its Session, the
+    /// header with key 121, then live records; numbers, superseded records and the source's hash kept.</summary>
+    static void Branch()
+    {
+        var run = Run(8, 9);
+        var s = new MemoryTapeStorage();
+        int quit = run.FindIndex(r => r.cutBefore) + 5;
+        long cp = run.FindIndex(r => r.cutBefore);
+        using (var w = TapeWriter.Create(s, "src.cairn", Header())) Write(w, run, 0, quit);
+        using (var w = TapeWriter.Resume(s, "src.cairn"))
+        {
+            w.Append(CborValue.NewMap().Set(0, (ulong)Kind.Session).Set(42, ResumeKind.Continue).Set(43, (ulong)cp));
+            Write(w, run, (int)cp + 1);
+            w.Close(CborDiag.Parse("{1: 1}"));
+        }
+        var src = TapeReader.Read(s.Read("src.cairn")!);
+        long copyEnd = src.Records.Count - 6;
+        var b = TapeBranch.Build(s.Read("src.cairn")!, s.Read("src.cairn.tail"), "src.cairn", copyEnd, "the player took over", 1797100000, "cairn-recorder", "selftest");
+        Ok(b.Records.Count == copyEnd, "branch: records before the copy end copied");
+        Ok(b.Info.SourceHash.AsSpan().SequenceEqual(src.Index.Sha256), "branch: the source's content hash is index key 5's");
+        Ok(src.Header.Get(BranchInfo.HeaderKey) == null, "branch: the source's header is not changed");
+        using (var w = TapeWriter.Create(s, "br.cairn", b.Header))
+        {
+            foreach (var r in b.Records) w.Append(r);
+            w.Cut();
+            w.Append(CborDiag.Parse("{0: 1, 2: 9, 3: 1, 5: \"NetPlayCardAction\", 6: 999}"));
+            w.Append(CborDiag.Parse("{0: 3, 2: 7, 5: 99, 6: 2, 7: \"\"}"));
+            w.Close(CborDiag.Parse("{1: 2}"));
+        }
+        var t = TapeReader.Read(s.Read("br.cairn")!);
+        Ok(!t.Damaged && t.Status == TapeStatus.Closed, "branch reads clean: " + string.Join("; ", t.Problems));
+        Ok(t.Records.Count == copyEnd + 2, "branch: copied records and the live ones");
+        bool same = true;
+        for (int i = 0; i < copyEnd; i++)
+            same &= t.Records[i].Number == src.Records[i].Number && t.Records[i].Bytes.AsSpan().SequenceEqual(src.Records[i].Bytes) && t.Records[i].Superseded == src.Records[i].Superseded;
+        Ok(same, "branch: copied records keep their bytes, numbers and superseded marks");
+        Ok(t.Records.Count(r => r.Superseded) == src.Records.Count(r => r.Superseded), "branch: the source's superseded records stay superseded");
+        var info = BranchInfo.Of(t.Header);
+        Ok(info != null && info.Copied == copyEnd && info.SourceRecords == src.Records.Count && info.SourceName == "src.cairn"
+            && info.Reason == "the player took over" && info.Unix == 1797100000 && info.RecorderVersion == "selftest", "branch: key 121 reads back");
+        Ok(t.Header.GetText(1) == src.Header.GetText(1) && t.Header.Get(6)!.Items[1].Text == "selftest", "branch: the rest of the header is the source's");
+        var bb = TapeBranch.Build(s.Read("br.cairn")!, null, "br.cairn", 3, "again", 1797100001);
+        Ok(BranchInfo.Of(bb.Header)!.SourceName == "br.cairn" && bb.Header.Pairs.Count(p => p.Key.U == BranchInfo.HeaderKey) == 1, "branch of a branch: key 121 replaced");
     }
 
     static void Rejects()

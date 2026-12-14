@@ -16,6 +16,37 @@ public static class PlaybackStatus
     /// before the run's <c>RunStarted</c>. The Recorder records nothing then. Keep the name and type.
     /// </summary>
     public static bool DrivesRun => Driving;
+
+    /// <summary>
+    /// The run was handed to the player (Take over, docs/TAKE-OVER.md): Playback no longer drives it, but it is still a
+    /// replayed run, so <see cref="DrivenRunGuards"/> and the profile guard hold until the main menu.
+    /// </summary>
+    internal static bool TakenOver { get; set; }
+
+    /// <summary>The driven-run guards hold: Playback drives the run, or drove it and handed it over.</summary>
+    internal static bool Guarded => Driving || TakenOver;
+
+    /// <summary>
+    /// The Recorder's contract (its <c>PlaybackLink</c>, by reflection; Cairn Recorder 1.15.0): the replay handed its run to
+    /// the player. Arguments: the tape's file name, the tape's bytes, its tail sidecar's bytes or null, the copy end (the
+    /// tape's records before it describe the run so far; format spec 5.11) and the reason. Raised on the game thread
+    /// before the player's first own move runs. Keep the name and the type.
+    /// </summary>
+    public static event Action<string, byte[], byte[]?, long, string>? HandedOff;
+
+    /// <summary>Someone listens to <see cref="HandedOff"/> (the Recorder is loaded and enabled to branch).</summary>
+    internal static bool Recorded => HandedOff != null;
+
+    internal static int RaiseHandedOff(string name, byte[] file, byte[]? tail, long copyEnd, string reason)
+    {
+        int heard = 0;
+        foreach (var handler in HandedOff?.GetInvocationList() ?? Array.Empty<Delegate>())
+        {
+            try { ((Action<string, byte[], byte[]?, long, string>)handler)(name, file, tail, copyEnd, reason); heard++; }
+            catch (Exception ex) { ModEntry.LogError($"A hand-off listener failed: {ex}"); }
+        }
+        return heard;
+    }
 }
 
 /// <summary>

@@ -162,6 +162,33 @@ public sealed class ReplayScript
     /// <c>EnterAct</c>, so an act entry recorded between the checkpoint and the room's first decision does not come again
     /// (<see cref="LoadSkipsActEntry"/>).
     /// </summary>
+    /// <summary>
+    /// Take over (docs/TAKE-OVER.md section 3): the first tape record a branched tape does not copy when the replay hands
+    /// the run over with <paramref name="cursor"/> the first step not yet performed: the lowest record number among the
+    /// steps from it on (the script moves a purchase before its effects, and an aux can be written before its input),
+    /// or <paramref name="recordCount"/> at the tape's end. Steps before the start of a seek are left out.
+    /// </summary>
+    public long CopyEnd(int cursor, long recordCount)
+    {
+        long end = recordCount;
+        for (int k = Math.Max(0, cursor); k < Steps.Count; k++)
+            if (Steps[k].Role != StepRole.Discarded && Steps[k].Record.Index < end) end = Steps[k].Record.Index;
+        return end;
+    }
+
+    /// <summary>
+    /// A step before <paramref name="cursor"/> (performed) whose record is at or after the copy end: a purchase the
+    /// script moved before its effects that the replay made while its effects are still to come. A branch there would
+    /// leave it out, so Take over waits for the next decision. Null when there is none.
+    /// </summary>
+    public ReplayStep? PerformedPastCopyEnd(int cursor, long recordCount)
+    {
+        long end = CopyEnd(cursor, recordCount);
+        for (int k = 0; k < Math.Min(cursor, Steps.Count); k++)
+            if (Steps[k].Role != StepRole.Discarded && Steps[k].Record.Index >= end) return Steps[k];
+        return null;
+    }
+
     public ReplayScript StartingAfter(int record)
     {
         var steps = Steps.Select(s => s.Record.Index <= record && s.Role != StepRole.Discarded ? s with { Role = StepRole.Discarded } : s).ToList();
