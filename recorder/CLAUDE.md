@@ -49,7 +49,15 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
     when the mod has one (before 1.9.1 every top-level JSON file was tried when it had no `spgn` block).
   - **Linux:** the old folder was `CairnRecorder` on a case-sensitive file system, where `ModStorage` would have used
     another folder; the new name is lower case with a hash, the same on every OS, so the case problem is gone.
-- **Config** (`config.json`): `enabled`, `record_checksums`, `dump_combat_states` (cap 8), `record_unsaved_runs`
+- **Settings on the game's Mods screen** (1.16.0, `ModsScreenSettings.cs`): with this mod selected in main menu → Mods,
+  a small panel under its name (Harmony postfixes on `NModInfoContainer.Fill` and `Clear`, as Run History Plus and Run
+  Resumer do theirs) with check boxes for `enabled` ("Record runs") and `record_take_over` ("Record a taken-over run");
+  each change is written to `config.json` at once (`RecorderConfig.Save`, keys it does not know kept). Not BaseLib's
+  config screen: a class built on BaseLib's config class makes the whole DLL fail to load without BaseLib (the game
+  reads every type of a mod's DLL, and of its `extra_dlls`), and the game has no optional dependency (2026-12-13).
+  sts2-envs deletes this `config.json` at each launch of a lean `cairn` env, so a change there lasts one launch.
+- **Config** (`config.json`): `enabled`, `record_take_over` (1.15.0, on: a run Playback hands over is recorded as a
+  branched tape), `record_checksums`, `dump_combat_states` (cap 8), `record_unsaved_runs`
   (off by default; replays are unsaved runs, so a dual-run env turns it on), `repack`, `mod_state`,
   `mod_state_exclude`, `mod_state_changes`, `config_scan`, `check_round_trip` (unset: follows `record_unsaved_runs`;
   `check_raw_inputs` before 1.9.0), `record_replays` (1.7.0, a test option, off: a run the new Cairn Playback drives,

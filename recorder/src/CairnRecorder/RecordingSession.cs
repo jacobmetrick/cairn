@@ -172,10 +172,11 @@ internal sealed partial class RecordingSession
     {
         try
         {
-            if (!PlaybackLink.BranchOnHandOff(RecorderConfig.Current.Enabled, Current != null))
+            var config = RecorderConfig.Current;
+            if (!PlaybackLink.BranchOnHandOff(config.Enabled, config.RecordTakeOver, Current != null))
             {
                 ModEntry.Log($"A replay handed its run to the player ({reason}); not recorded" +
-                             (Current != null ? " because this run is already being recorded (record_replays)." : " (recording is off)."));
+                             (Current != null ? " because this run is already being recorded (record_replays)." : !config.Enabled ? " (recording is off)." : " (record_take_over is off)."));
                 return;
             }
             if (RunManager.Instance.DebugOnlyGetState() is not { } state)

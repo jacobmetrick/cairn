@@ -114,6 +114,37 @@ internal static class UiCheck
                 await Frames(5);
                 return RunHistoryTapes.Screen != null ? null : "Run History did not open";
             }
+            case "mods": // mods:MODID: the game's Mods screen from the main menu, that mod's row selected (its info panel filled)
+            {
+                if (MainMenuHook.Menu is not { } mm || !GodotObject.IsInstanceValid(mm)) return "no main menu";
+                var screen = mm.SubmenuStack.PushSubmenuType<MegaCrit.Sts2.Core.Nodes.Screens.ModdingScreen.NModdingScreen>();
+                await Frames(3);
+                var row = All(screen).OfType<MegaCrit.Sts2.Core.Nodes.Screens.ModdingScreen.NModMenuRow>().FirstOrDefault(r => r.Mod?.manifest?.id == arg);
+                if (row == null) return $"no row for {arg} on the Mods screen";
+                screen.OnRowSelected(row);
+                await Frames(5);
+                // The info panel's children and where they sit (a settings panel must not cover the name or the text).
+                if (All(screen).OfType<MegaCrit.Sts2.Core.Nodes.Screens.ModdingScreen.NModInfoContainer>().FirstOrDefault() is { } info)
+                    Write("  mods screen info: " + string.Join("; ", info.GetChildren().OfType<Control>()
+                        .Select(c => $"{c.Name} {(c.Visible ? "shown" : "hidden")} at ({c.GlobalPosition.X:0},{c.GlobalPosition.Y:0}) size ({c.Size.X:0},{c.Size.Y:0})")));
+                return null;
+            }
+            case "tick": // tick:NODE: press the check box of that name (a mod's settings panel), as a click does
+            {
+                if (Find<CheckBox>(arg) is not { } box) return $"no check box {arg}";
+                bool before = box.ButtonPressed;
+                box.ButtonPressed = !before;
+                await Frames(2);
+                Write($"  {arg}: {(box.ButtonPressed ? "on" : "off")}");
+                return box.ButtonPressed != before ? null : $"{arg} did not change";
+            }
+            case "menu": // back to the main menu from a submenu (the Mods screen)
+            {
+                if (MainMenuHook.Menu is not { } mn || !GodotObject.IsInstanceValid(mn)) return "no main menu";
+                mn.SubmenuStack.Pop();
+                await Frames(5);
+                return null;
+            }
             case "autoslay": // autoslay:SEED: the game's own AutoSlay plays a saved run from the main menu to its end
             {
                 // A test of Run History's tape-only pages (0.23.0): a run the game keeps (it writes its .run) that the

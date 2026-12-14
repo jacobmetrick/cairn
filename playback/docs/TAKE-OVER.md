@@ -122,6 +122,10 @@ Header key 121 (registry 1.2): 1 source file name, 2 source content hash (SHA-25
 the hand-off, 5 reason, 6 time (Unix s), 7 the branching recorder `[name, version]`. A reader finds the hand-off point
 as key 3: records from it on are the player's.
 
+Recording the branch is a setting (Cairn Recorder 1.16.0): "Record a taken-over run" on the Recorder's panel in the
+game's Mods screen, `record_take_over` in its `config.json`, on by default. Off, the hand-off happens as usual and
+nothing is recorded (the Recorder's log says why).
+
 ## 5. Saving: not now (the "save setting" row)
 
 A taken-over run does not save in this build, as in the old world. A setting that saves it was weighed and stays parked,

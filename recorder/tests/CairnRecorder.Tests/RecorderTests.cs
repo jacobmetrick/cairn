@@ -277,9 +277,10 @@ public class SessionTapeTests
 
         // A save of floor 2 loaded later is the player's own run: the in-progress branch is never continued.
         Assert.Equal(ResumeAction.NewTape, TapeCatalog.PlanResume(mem, mem.Files.Keys.ToList(), Key, SaveHash.Of(Save(2, 999))).Action);
-        Assert.True(PlaybackLink.BranchOnHandOff(enabled: true, sessionOpen: false));
-        Assert.False(PlaybackLink.BranchOnHandOff(enabled: true, sessionOpen: true));
-        Assert.False(PlaybackLink.BranchOnHandOff(enabled: false, sessionOpen: false));
+        Assert.True(PlaybackLink.BranchOnHandOff(enabled: true, recordTakeOver: true, sessionOpen: false));
+        Assert.False(PlaybackLink.BranchOnHandOff(enabled: true, recordTakeOver: false, sessionOpen: false));
+        Assert.False(PlaybackLink.BranchOnHandOff(enabled: true, recordTakeOver: true, sessionOpen: true));
+        Assert.False(PlaybackLink.BranchOnHandOff(enabled: false, recordTakeOver: true, sessionOpen: false));
     }
 
     [Fact]

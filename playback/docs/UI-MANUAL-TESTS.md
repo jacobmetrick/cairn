@@ -210,3 +210,6 @@ Recorder's storage as `<seed>_<character>_<mode>_<start>_take1.cairn` (`_take2` 
 | I16 | Co-op (UKZK8EKNGQ67) | No Take over button; a refused move's line does not offer it |
 | I17 | Take over, then press Back, Play, Step or a floor on the strip before moving | Take over is called off and the button reads Take over again; that command runs as usual |
 | I18 | Profile: after a taken-over run, look at the compendium's stats and achievements | Unchanged by the taken-over run (as by a replay) |
+| I19 | Main menu → Mods, select Cairn Recorder (Recorder 1.16.0) | Under its name, a panel "Cairn Recorder settings" with two check boxes, "Record runs" and "Record a taken-over run", each with a line saying what it does; it does not cover the description; selecting another mod hides it |
+| I20 | Untick "Record a taken-over run", go back, take over a replay and play a move | The run is yours as in I5, but Run History gets no new branch entry; tick it again and the next Take over makes one |
+| I21 | The Mods screen panel with a controller or the keyboard | Can the check boxes be reached? (The game's own focus goes through the mod rows; not checked yet) |

@@ -80,8 +80,8 @@ internal static class PlaybackLink
     }
 
     /// <summary>
-    /// Whether a hand-off starts a branched recording: recording is on and no session is open (a <c>record_replays</c>
+    /// Whether a hand-off starts a branched recording: recording is on, so is recording a taken-over run (record_take_over), and no session is open (a <c>record_replays</c>
     /// re-record already records the run; a second tape of it would be a copy).
     /// </summary>
-    public static bool BranchOnHandOff(bool enabled, bool sessionOpen) => enabled && !sessionOpen;
+    public static bool BranchOnHandOff(bool enabled, bool recordTakeOver, bool sessionOpen) => enabled && recordTakeOver && !sessionOpen;
 }

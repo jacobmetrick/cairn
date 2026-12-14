@@ -46,6 +46,12 @@ internal sealed class RecorderConfig
     /// <summary>Master switch.</summary>
     [JsonPropertyName("enabled")] public bool Enabled { get; set; } = true;
 
+    /// <summary>
+    /// A run Cairn Playback hands to the player (Take over) is recorded as a branched tape (1.15.0, format spec 5.11). On
+    /// by default; off, what is played after a Take over is not recorded.
+    /// </summary>
+    [JsonPropertyName("record_take_over")] public bool RecordTakeOver { get; set; } = true;
+
     /// <summary>The game's state checksum after each action (record kind 7). Small.</summary>
     [JsonPropertyName("record_checksums")] public bool RecordChecksums { get; set; } = true;
 
@@ -105,6 +111,25 @@ internal sealed class RecorderConfig
         {
             ModEntry.LogError($"Could not read {RecorderStorage.ConfigName}; using defaults. {ex.Message}");
             Current = new RecorderConfig();
+        }
+    }
+
+    /// <summary>Writes <see cref="Current"/> to <c>config.json</c> (a change on the settings page). Keys the file had that
+    /// this version does not know are kept.</summary>
+    public static void Save()
+    {
+        try
+        {
+            var files = RecorderStorage.Files;
+            var node = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(Current)) as System.Text.Json.Nodes.JsonObject ?? new();
+            if (files.ReadText(RecorderStorage.ConfigName) is string old && System.Text.Json.Nodes.JsonNode.Parse(old) is System.Text.Json.Nodes.JsonObject before)
+                foreach (var (key, value) in before)
+                    if (!node.ContainsKey(key)) node[key] = value?.DeepClone();
+            files.WriteText(RecorderStorage.ConfigName, node.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        {
+            ModEntry.LogError($"Could not write {RecorderStorage.ConfigName}; the setting holds for this launch only. {ex.Message}");
         }
     }
 }
