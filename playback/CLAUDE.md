@@ -176,6 +176,14 @@ superseded and left out by the reader) takes the CombatEnd the replay raised its
 over and the next fight's end was compared with it: 177V1Z0CN13T (k12, a Save and Quit on floor 5's rewards) diverged 7
 times at floor 7's CombatEnd, every live value floor 5's. An old bug (0.28.0 had it too). Proof (env `cn-k12-fix`): the
 tape clean from the start (99/99, 130 checksums), from floors 5, 6 and 7, and with Backs across the resume (`216:2,219:3`).
+0.31.3: a continue into a fight resets the ID counters as the fight is set up again. `ResumeReload` stopped its scan at
+the reload's own checkpoint (point 0, after the Session, before the echoed CombatStart), so it never saw that the reload
+is into a fight, and the reset waited for the step loop to reach that checkpoint. 0.13.1 happened to get there first;
+from 0.15.0 on (0.13.1 clean, 0.15.0, 0.18.5, 0.22.0, 0.28.0 and 0.31.2 not) the game passed the fight's first turn
+start before it. KPFVKNM6DRN8 (the hand-played resume tape) then diverged at #545, the floor 13 continue's turn-start
+checksum (2 of 333 differ). Proof (envs `kpf-fix`, `kpf-fix-ra`, v0.114.0): KPFVKNM6DRN8 clean from the start (269/269,
+333 checksums) and from floors 8, 13, 16 and 20; a route-A sample (0HMKWXD21573, 25_11_2026_1P, 29NTCMDF6R1Q,
+4G3Q4R4AM4TA, ER0ZY92QYFGU, N01X283TK851, resume tapes among them) and 177V1Z0CN13T clean from the start.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -248,8 +256,12 @@ boundary was compared with the previous room's snapshot (the "run RNG drift past
 (42 = 2) ends the replay (`ReplayController.GapCheckpoint`); `CheckRun` loads the gap's point-0 checkpoint (seek
 target `#RECORD`; a fight-end save loads pre-finished and counts as ready) and goes on, one check line for the whole
 tape ("went on after N gap(s)"). The hand-played KPFVKNM6DRN8 (continues, a rollback, two gaps; sts2-envs
-`regression\cairn-manifest.json`) replays clean from the start and from floors 8, 13, 16 and 20 (0.6.0; 2026-12-14 from the start on 0.28.0, 0.31.0 and
-0.31.2 alike: 269/269, 2 of 333 checksums differ from #545, "after player turn start", step 168; not looked into yet). A seek compares the
+`regression\cairn-manifest.json`) replays clean from the start and from floors 8, 13, 16 and 20 (0.6.0, and again
+0.31.3). A reload's own checkpoint (point 0) comes after its Session and before the echoes; the scan for a resume into
+a fight goes on past it to the echoed CombatStart (0.31.3). Before, it stopped there, so the reset waited for the step
+loop to reach that checkpoint; from 0.15.0 (0.13.1 is clean; most likely 0.15.0's faster fast-forward) the game passes
+the fight's first turn start first, and KPFVKNM6DRN8's floor 13 continue had its turn-start checksum (#545) taken with
+the counters not yet reset (2 of 333 differ). A seek compares the
 run with the save as set up, before its room is entered (a room's entry hooks, such as Lord's Parasol buying a
 shop's stock, are noted, not a wrong landing).
 
