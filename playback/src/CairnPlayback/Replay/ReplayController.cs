@@ -1366,7 +1366,7 @@ internal sealed partial class ReplayController
     /// <summary>The player's next record after the current step in script order, ignoring discarded ones, or null.</summary>
     internal TapeRecord? NextRecordOf(ulong owner) => NextRecordsOf(owner).FirstOrDefault();
 
-    private IEnumerable<TapeRecord> NextRecordsOf(ulong owner)
+    internal IEnumerable<TapeRecord> NextRecordsOf(ulong owner)
     {
         for (int i = Cursor + 1; i < Script.Steps.Count; i++)
         {
@@ -1483,6 +1483,9 @@ internal sealed partial class ReplayController
             return false;
         }
         uint next = _teammateChoices.GetValueOrDefault(record.Owner);
+        // Watching another seat: the recording player's rest option goes before their choice inside it (Smith's card).
+        if (Script.IsRecordingPlayersAsTeammate(record) && !await CoopView.RestOptionBeforeChoiceAsync(this, step, host, record.Owner))
+            return false;
         // Watching another seat: a card reward the recording player opened and closed on its own screen has no claim
         // that opens it (see CoopView.OpenCardRewardForChoice), so it is opened here. A pick whose claim comes right
         // before it (Recorder 1.9.0 on), or right after it (a claim written after its pick), is opened by that claim; a

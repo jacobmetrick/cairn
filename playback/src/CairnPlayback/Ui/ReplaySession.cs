@@ -559,6 +559,9 @@ internal sealed class ReplaySession
             return await LoadAsync("#" + Tape.FindRoom(Floor)!.Record, Floor);
         }
         ModEntry.Log($"overlay: watching as player {player}: checkpoint #{plan.Checkpoint}, then the replay to record #{t}");
+        // A Back's still over the load and the replay to the decision, as a Back by load has (0.31.5: the switch showed
+        // only the small reel, which keeps drawing, so the fast-forward was seen: the hand dealt, the merchant hurrying).
+        ScreenCover.Show();
         LoadingScreen.ShowSmall();
         FastOn();
         try { return await StepBack.ReloadAsync(TapeCopy, plan, CheckRun.MakeReplay(TapeCopy, this)); }

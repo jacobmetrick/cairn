@@ -299,15 +299,23 @@ a co-op run where only **one** seat's tape is there (import one tape of UKZK8EKN
 | L2 | Pick the other player's icon; hover the charm | The tooltip says "Player N has no tape of their own: this is player M's tape, watched as player N." |
 | L3 | Click the charm | The replay starts as player N: their hand in fights, their HP and gold in the top bar, their rewards and card rewards on screen, their rest-site choice, their shop; the other player's cards are played as a teammate's (their creature acts, their intents show) |
 | L4 | Step through a reward screen and a shop of each player | The watched player's choices happen on the screen; the other player's happen off screen (their deck and gold change in the top bar's player panel) |
-| L5 | Overlay: under the buttons, "Watch as  Player 1  Player 2" | The watched player is gold and can't be pressed; the other is pressable while the replay waits at a decision, dimmed while it plays or loads |
-| L6 | At a decision in a fight, press the other player | A Back's small reel, then the replay waits at the same decision as the other player: their hand, their top bar; it did not start over (the floor strip and decision count say where you are) |
+| L5 | Overlay: under the buttons, "Watch as" and each player's character portrait (0.31.5; "Player N" before) | The watched player's portrait in full colour, can't be pressed; the other greyed as Run History's unpicked icon, pressable while the replay waits at a decision |
+| L6 | At a decision in a fight, press the other player | A Back's still with its reel (0.31.5: the fast-forward is not seen), then the replay waits at the same decision as the other player: their hand, their top bar; it did not start over (the floor strip and decision count say where you are) |
 | L7 | Then Back, Step, a turn seek, a floor seek | Each goes on as the player now watched; the seat stays chosen through every load |
 | L8 | Switch at a reward screen, a shop, a rest site, an event, the map | Each lands on the same place as the other player (their rewards, their shop, their options), or at that player's next decision there |
-| L9 | Attention open (a tape with attention) while watching the seat that did not record | A first line "Recorded by player M's game …", and every entry named "Player M:" or "Player N:"; watching the recording seat again, its own entries have no prefix as before |
+| L9 | Attention open (a tape with attention) while watching the seat that did not record. **Needs a co-op tape with attention, which does not exist yet** (record a co-op run with Cairn Recorder 1.18.0 or later; the route-A co-op tapes predate it: noted 2026-12-14) | A first line "Recorded by player M's game …", and every entry named "Player M:" or "Player N:"; watching the recording seat again, its own entries have no prefix as before |
 | L10 | Leave the replay (Esc, Stop) | Run History shows the run again with the player last watched picked (after L6: the one switched to) |
 | L11 | The two-tape run (743C77T9VBXN): pick each icon | Each picks its own tape (no "watched as" line); Watch as in the overlay still switches to the other seat from the same tape |
 | L12 | A single-player tape | No "Watch as" row; the panel looks as before |
 | L13 | Keyboard or controller only: from the buttons go down | The focus goes to the seat row, then down to Floors; up from the seat row goes back to Play |
+| L14 | 0.31.5: a rest site where both players Smith (UKZK8EKNGQ67 floor 7), watched as each player in turn | The same player forges first either way (player 1 on that floor: they picked their card first); before, the watched player always did |
+| L15 | 0.31.5: the one-tape run's page (UKZK8EKNGQ67, its `.tail` beside it), then pick the other player | HP and gold are the player's (not 0/0); the quote "This run's tape goes on past here …" stays after the pick |
+
+The user's windowed look of 2026-12-14 (env `cn-seat-win`, Playback 0.31.4) found L5, L6, L14 and L15 (fixed in 0.31.5)
+and these, each its own follow-up: a turn seek to floor 2's last turn left a hand card undrawn; a card reward's pick is
+never seen (the card screen is answered at once); Backs through a Blitz merchant's transform and rare card ran together
+and stopped going back; in a treasure room the hands cover the overlay and the top bar for a keyboard. The run time reads
+00:00 on these re-records: their saves hold none (made by a replay before tapes carried time, format spec 5.13).
 
 ## M. Leaving a replay and a taken-over run (0.31.0)
 

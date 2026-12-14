@@ -70,7 +70,8 @@ generic way to do it soundly.
 
 A load does it soundly, and Playback already has every piece: the latest checkpoint before the decision the replay
 waits at is the whole multiplayer save, so it loads with any seat local, and the replay to the decision is a Back's
-(`StepBack.GoTo`, the screen covered by the small reel). So **Watch as** (`ReplaySession.WatchAs`): the replay stops at
+(`StepBack.GoTo`, the screen covered by a Back's still and its reel; 0.30.0 to 0.31.4 had only the small reel, which
+keeps drawing, so the fast-forward was seen). So **Watch as** (`ReplaySession.WatchAs`): the replay stops at
 its wait, the seat is chosen, the whole tape's script is rebuilt for the new seat (its decisions differ: R's claims
 become messages, V's become screens), fight copies are dropped (they were the old seat's), and the checkpoint before the
 first decision of the new seat's script at or after the current record loads, then the replay goes to it and waits
@@ -91,6 +92,11 @@ Not done in place, and why not: see the first paragraph. Nothing in the format w
 - **The watched player's rest-site option.** V's Smith pick comes before V's `rest_option`, with V's own
   `OptionIndexChosenMessage` between them; the look-ahead that starts the option a choice belongs to now passes over
   messages (743C77T9VBXN floor 6 watched as player 2 stopped at the pick).
+- **The recording player's rest-site option before their choice in it (0.31.5).** R's `rest_option` is written when
+  the option is done, after R's choice inside it (Smith's card) and after whatever V did meanwhile. Sent at its record, R's
+  Smith started after V's, so V always forged first (UKZK8EKNGQ67 floor 7: R picked at #487, V chose Smith at #488, R's
+  option done at #493). It is now sent before R's first choice inside it (`CoopView.RestOptionBeforeChoiceAsync`), and
+  not again at its record.
 - **A direct end of the turn** (`end_turn` Aux, Recorder 1.14.0, tapes made under AutoSlay or a tool) has no message a
   host could be handed: watched as another seat, R's direct end of turn stops the replay and says so (no such co-op tape
   exists). The watched player's own is made as before.

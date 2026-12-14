@@ -263,6 +263,23 @@ namespace CairnPlayback.Core
                 floors++;
                 added++;
             }
+            // The game fills a floor's stats as the floor ends: the save of a floor under way (a tape that stops there) or of
+            // the run's end (after the final boss) has them still empty, and the page read 0/0 and no gold (0.31.5). Such a
+            // player takes the save's own HP, max HP and gold, which are theirs as of that save.
+            if (acts.OfType<JsonArray>().LastOrDefault(a => a.Count > 0)?.Last() is JsonObject lastFloor && root["players"] is JsonArray savePlayers)
+            {
+                if (lastFloor["player_stats"] is not JsonArray lastStats) { lastStats = new JsonArray(); lastFloor["player_stats"] = lastStats; }
+                foreach (var sp in savePlayers.OfType<JsonObject>())
+                {
+                    if (sp["net_id"] is not JsonNode id) continue;
+                    var stat = lastStats.OfType<JsonObject>().FirstOrDefault(s => s["player_id"]?.ToJsonString() == id.ToJsonString());
+                    if (stat == null) { stat = new JsonObject { ["player_id"] = id.DeepClone() }; lastStats.Add(stat); }
+                    if ((stat["max_hp"]?.GetValue<int>() ?? 0) > 0) continue;
+                    if (sp["current_hp"] != null) stat["current_hp"] = sp["current_hp"]!.DeepClone();
+                    if (sp["max_hp"] != null) stat["max_hp"] = sp["max_hp"]!.DeepClone();
+                    if (sp["gold"] != null) stat["current_gold"] = sp["gold"]!.DeepClone();
+                }
+            }
             if (died && acts.OfType<JsonArray>().LastOrDefault(a => a.Count > 0)?.Last() is JsonObject end && end["player_stats"] is JsonArray endStats)
                 foreach (var p in endStats.OfType<JsonObject>()) p["current_hp"] = 0;
             // The screen draws one act title per history list: as many acts as the save names.

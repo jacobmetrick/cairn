@@ -201,9 +201,35 @@ internal static class CoopView
         return true;
     }
 
+    // The recording player's rest options sent ahead of their record (by record index), for a choice inside them.
+    private static readonly HashSet<int> SentRestOptions = new();
+
+    /// <summary>
+    /// Before a choice of the recording player inside their rest-site option (Smith's card): that option, which their
+    /// game had started before the choice. Its record comes only when the option is done, after the choice (and after
+    /// whatever the watched player did meanwhile): sent there, the watched player always forged first (UKZK8EKNGQ67
+    /// floor 7 watched as player 2: player 1 picked their card at #487, player 2 chose Smith at #488). False when sending
+    /// it failed.
+    /// </summary>
+    internal static async Task<bool> RestOptionBeforeChoiceAsync(ReplayController c, ReplayStep step, ReplayHostService host, ulong owner)
+    {
+        var aux = c.NextRecordsOf(owner).SkipWhile(r => r is ChoiceRecord).FirstOrDefault() as AuxRecord;
+        if (aux is not { AuxType: AuxRecord.RestOption } || SentRestOptions.Contains(aux.Index)) return true;
+        try { if (RunManager.Instance.RestSiteSynchronizer.GetOptionsForPlayer(owner).Count == 0) return true; }
+        catch (Exception) { return true; } // not at a rest site
+        if (!await RestOptionAsync(c, step, host, aux)) return false;
+        SentRestOptions.Add(aux.Index);
+        return true;
+    }
+
     /// <summary>A rest-site option, by its index among that player's options.</summary>
     private static async Task<bool> RestOptionAsync(ReplayController c, ReplayStep step, ReplayHostService host, AuxRecord aux)
     {
+        if (SentRestOptions.Contains(aux.Index))
+        {
+            c.Log.Line($"#{aux.Index} step {step.Number}: {c.PlayerLabel(aux.Owner)}'s rest option {aux.DataText} was sent before their choice inside it");
+            return true;
+        }
         string option = aux.DataText ?? "";
         var sync = RunManager.Instance.RestSiteSynchronizer;
         int Index()
@@ -408,6 +434,7 @@ internal static class CoopView
     public static void Reset()
     {
         SkippedSets.Clear();
+        SentRestOptions.Clear();
         ChestsOpened.Clear();
         OpenedCards.Clear();
         Spheres.Clear();

@@ -194,6 +194,15 @@ start before it. KPFVKNM6DRN8 (the hand-played resume tape) then diverged at #54
 checksum (2 of 333 differ). Proof (envs `kpf-fix`, `kpf-fix-ra`, v0.114.0): KPFVKNM6DRN8 clean from the start (269/269,
 333 checksums) and from floors 8, 13, 16 and 20; a route-A sample (0HMKWXD21573, 25_11_2026_1P, 29NTCMDF6R1Q,
 4G3Q4R4AM4TA, ER0ZY92QYFGU, N01X283TK851, resume tapes among them) and 177V1Z0CN13T clean from the start.
+0.31.5, the user's windowed look at `docs/UI-MANUAL-TESTS.md` L: the overlay's Watch as row shows each player's character
+portrait (Run History's icon, greyed by the game's own HSV shader as there; "Player N" until the run is up); a seat switch
+is covered by a Back's still (`ScreenCover`; it showed only the small reel, which keeps drawing, so its fast-forward was
+seen); watched as another seat, the recording player's rest option goes before their choice inside it
+(`CoopView.RestOptionBeforeChoiceAsync`: its record comes only when the option is done, so the watched player always
+forged first; UKZK8EKNGQ67 floor 7); a tape-only page whose last floor's stats are still empty (a tape that stops inside
+a floor, a run's end after the final boss) takes each player's HP, max HP and gold from the save (it read 0/0;
+`RunHistoryShelf.Complete`), and picking another player keeps the tape's quote ("This run's tape goes on past here …";
+the game's own quote for such a run is empty).
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

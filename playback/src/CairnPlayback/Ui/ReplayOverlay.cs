@@ -7,13 +7,13 @@ namespace CairnPlayback;
 /// The replay's panel (design 11.3 step 5), top right, over every screen of the run, for a replay from the tape browser
 /// (<see cref="ReplaySession"/>). Ported in spirit from cairn-old-spgn <c>ReplayOverlay</c>, redone:
 /// <list type="bullet">
-/// <item>CD-player buttons (<see cref="UiKit.GlyphButton"/>): Back |◀, Play ▶ / Pause ‖, Step ▶|, Skip ▶▶ (only when the
-/// replay is stuck), Take over, Details ≡; each with its name as tooltip and accessible name, and the focused one's name
+/// <item>CD-player buttons (<see cref="UiKit.GlyphButton"/>): Back |â—€, Play â–¶ / Pause â€–, Step â–¶|, Skip â–¶â–¶ (only when the
+/// replay is stuck), Take over, Details â‰¡; each with its name as tooltip and accessible name, and the focused one's name
 /// shown under the row (a controller has no hover). No Stop/Quit button (0.31.0, the user's ask): a replay is left from
 /// the game's pause menu, its Stop (<see cref="PauseMenuStop"/>).</item>
 /// <item>The floor strip (<see cref="FloorStrip"/>): the run's rooms, the current one marked; selecting one seeks there.</item>
 /// <item>A line for what is under way (a load, a Back) or why the replay is stuck; a divergence line only when there is one.</item>
-/// <item>Details, hidden until ≡: the tape, floor and decision, the current record, the replay's status, and the speed slider.</item>
+/// <item>Details, hidden until â‰¡: the tape, floor and decision, the current record, the replay's status, and the speed slider.</item>
 /// </list>
 /// Everything is reachable with a controller or the keyboard alone (focus neighbours, <see cref="FocusKeeper"/>).
 /// </summary>
@@ -77,7 +77,7 @@ internal static class ReplayOverlay
         var lines = AttentionLines.Between(c.Script.Records, after, upTo, local, ModelTitle);
         const int Max = 10;
         var text = lines.Take(Max).Select(l => l.Text).ToList();
-        if (lines.Count > Max) text.Add($"… {lines.Count - Max} more (in the replay log)");
+        if (lines.Count > Max) text.Add($"â€¦ {lines.Count - Max} more (in the replay log)");
         if (lines.Count > Max) foreach (var l in lines.Skip(Max)) ModEntry.Log($"attention: {l.Text}");
         if (c.Script.ViewsAnotherPlayer && text.Count > 0) text.Insert(0, $"Recorded by player {recording + 1}'s game (what they were offered, and what each player looked at):");
         _attentionText.Text = text.Count == 0 ? "Nothing recorded before this decision." : string.Join("\n", text);
@@ -291,14 +291,77 @@ internal static class ReplayOverlay
         for (int p = 1; p <= seats; p++)
         {
             int player = p;
-            var b = new Button { Text = $"Player {player}", Flat = true, Name = $"CairnSeat{player}", CustomMinimumSize = new Vector2(0, 32) };
+            // Each player's character portrait, as Run History's player icons (0.31.5, the user's ask): the watched one in
+            // full colour, the others greyed by the same shader settings. "Player N" until the run's characters are known.
+            var b = new Button { Text = $"Player {player}", Flat = true, Name = $"CairnSeat{player}", CustomMinimumSize = new Vector2(0, 40) };
             b.AddThemeFontSizeOverride("font_size", 13);
             b.AccessibilityName = $"Watch as player {player}";
+            var icon = new TextureRect
+            {
+                Name = "Portrait", MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false,
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            };
+            icon.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            icon.OffsetLeft = icon.OffsetTop = 2;
+            icon.OffsetRight = icon.OffsetBottom = -2;
+            b.AddChild(icon);
             UiKit.Wire(b, () => { DropChooser(); _session?.WatchAs(player); });
             SeatButtons.Add(b);
             _seatRow.AddChild(b);
         }
         box.AddChild(_seatRow);
+    }
+
+    private static readonly StringName HsvS = new("s"), HsvV = new("v");
+    private static Material? _portraitMaterial;
+    private static bool _portraitMaterialTried;
+
+    /// <summary>The material of Run History's player icon (the game's HSV shader), to grey a portrait as it does; null
+    /// when the scene has none.</summary>
+    private static Material? PortraitMaterial()
+    {
+        if (_portraitMaterialTried) return _portraitMaterial;
+        _portraitMaterialTried = true;
+        try
+        {
+            var scene = MegaCrit.Sts2.Core.Assets.PreloadManager.Cache.GetScene(
+                MegaCrit.Sts2.Core.Nodes.Screens.RunHistoryScreen.NRunHistoryPlayerIcon.scenePath);
+            var inst = scene.Instantiate(PackedScene.GenEditState.Disabled);
+            _portraitMaterial = (inst.GetNodeOrNull<TextureRect>("%Icon")?.Material as ShaderMaterial)?.Duplicate() as Material;
+            inst.Free();
+        }
+        catch (Exception ex) { ModEntry.LogError("Overlay: the portrait shader: " + ex.Message); }
+        return _portraitMaterial;
+    }
+
+    /// <summary>The seat's button shows the player's character portrait, lit or greyed.</summary>
+    private static void ShowPortrait(Button b, int player, bool lit)
+    {
+        if (b.GetNodeOrNull<TextureRect>("Portrait") is not { } icon) return;
+        if (icon.Texture == null)
+        {
+            try
+            {
+                var players = MegaCrit.Sts2.Core.Runs.RunManager.Instance.DebugOnlyGetState()?.Players;
+                if (players != null && player - 1 < players.Count && players[player - 1].Character?.IconTexture is { } tex)
+                {
+                    icon.Texture = tex;
+                    if (PortraitMaterial()?.Duplicate() is Material m) icon.Material = m;
+                    b.Text = "";
+                    b.CustomMinimumSize = new Vector2(40, 40);
+                    icon.Visible = true;
+                }
+            }
+            catch (Exception ex) { ModEntry.LogError("Overlay: a seat's portrait: " + ex.Message); }
+        }
+        if (icon.Texture == null) return;
+        if (icon.Material is ShaderMaterial sm)
+        {
+            sm.SetShaderParameter(HsvS, lit ? 1f : 0.3f);
+            sm.SetShaderParameter(HsvV, lit ? 1f : 0.55f);
+            icon.Modulate = Colors.White;
+        }
+        else icon.Modulate = lit ? Colors.White : new Color(0.55f, 0.55f, 0.55f);
     }
 
     /// <summary>The seat buttons follow the session: the watched player lit, the rest pressable while the replay waits.</summary>
@@ -316,6 +379,7 @@ internal static class ReplayOverlay
             b.Disabled = current || !s.CanWatch;
             b.AddThemeColorOverride("font_color", current ? UiKit.Gold : UiKit.Text);
             b.AddThemeColorOverride("font_disabled_color", current ? UiKit.Gold : UiKit.Dim);
+            ShowPortrait(b, player, current);
             string whose = player == recording ? "their own tape" : $"player {recording}'s tape: their decisions are sent as their messages, this player's are done on the screens";
             b.TooltipText = current
                 ? $"Player {player}: watched now ({whose})"
@@ -769,7 +833,7 @@ internal static class ReplayOverlay
             _strip?.TicksFacts() ?? "no strip",
             _session?.CurrentTurn is { } turn ? $"turn {turn.Turn} of {turn.Fight.Turns.Count}" : "no fight",
             _session?.Controller?.PausedAt is { } paused ? $"at #{paused.Record.Index}" : _session?.Controller?.AtEnd == true ? "at the end" : "running",
-            _session is { Seats: > 1 } ss ? $"watching player {ss.WatchedPlayer} of {ss.Seats} (recorded by player {ss.RecordingPlayer}){(SeatButtons.Count > 0 && SeatButtons.Any(b => !b.Disabled) ? ", seats on" : ", seats off")}" : "single seat",
+            _session is { Seats: > 1 } ss ? $"watching player {ss.WatchedPlayer} of {ss.Seats} (recorded by player {ss.RecordingPlayer}){(SeatButtons.Count > 0 && SeatButtons.Any(b => !b.Disabled) ? ", seats on" : ", seats off")}{(SeatButtons.Count > 0 && SeatButtons.All(b => GodotObject.IsInstanceValid(b) && b.GetNodeOrNull<TextureRect>("Portrait") is { Visible: true, Texture: not null }) ? ", portraits" : ", names")}" : "single seat",
             $"focus {(focus == null ? "none" : UiKit.Contains(_panel, focus) ? focus.Name : "outside:" + focus.Name)}",
         };
         if (_busy?.Visible == true) parts.Add($"line \"{_busy.Text}\"");
@@ -801,5 +865,5 @@ internal static class ReplayOverlay
     private const string ArmedLine =
         "Your next move ends the replay and the run is yours (not saved). Resume replay goes back to the replay.";
 
-    private static string Shorten(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
+    private static string Shorten(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "â€¦";
 }

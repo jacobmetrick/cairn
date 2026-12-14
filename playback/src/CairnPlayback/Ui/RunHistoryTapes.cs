@@ -171,20 +171,29 @@ internal static class RunHistoryTapes
         try
         {
             ShowCharm(__instance);
-            if (_run is { HasRunFile: false } run && Built.TryGetValue(BuiltKey(run), out var b) && b.Facts.End is TapeHistory.End.InProgress or TapeHistory.End.Ended
-                && DeathQuoteField?.GetValue(__instance) is RichTextLabel quote)
-                quote.Text = b.Facts.End == TapeHistory.End.InProgress
-                    ? $"[center]This run's tape goes on past here: it was still being played when last recorded (floor {b.History.MapPointHistory.Sum(a => a.Count)}).[/center]"
-                    : "[center]The tape ends here.[/center]";
+            TapeQuote(__instance);
         }
         catch (Exception ex) { ModEntry.LogError("Run History: the charm: " + ex); }
     }
 
-    private static void SelectPlayerPostfix(NRunHistoryPlayerIcon playerIcon)
+    /// <summary>The quote of a tape-only run that did not end (or whose end the tape lacks): the game's own quote for such
+    /// a run is empty. Set after the page is drawn and after each player icon's pick, which loads the game's quote again
+    /// (0.31.5: picking another player blanked it).</summary>
+    private static void TapeQuote(NRunHistory screen)
+    {
+        if (_run is { HasRunFile: false } run && Built.TryGetValue(BuiltKey(run), out var b) && b.Facts.End is TapeHistory.End.InProgress or TapeHistory.End.Ended
+            && DeathQuoteField?.GetValue(screen) is RichTextLabel quote)
+            quote.Text = b.Facts.End == TapeHistory.End.InProgress
+                ? $"[center]This run's tape goes on past here: it was still being played when last recorded (floor {b.History.MapPointHistory.Sum(a => a.Count)}).[/center]"
+                : "[center]The tape ends here.[/center]";
+    }
+
+    private static void SelectPlayerPostfix(NRunHistory __instance, NRunHistoryPlayerIcon playerIcon)
     {
         try
         {
             if (_run == null) return;
+            TapeQuote(__instance);
             _seat = _run.SeatFor(playerIcon.Player.Id);
             _watch = WatchFor(playerIcon.Player.Id);
             CloseChooser();
