@@ -101,7 +101,7 @@ internal static class ReplayOverlay
     private static Control? _charm;
     private static bool _keyDown;
     private static bool _mouseDown;
-    private static Control? _keyHint, _mapKeyIcon;
+    private static Control? _keyHint;
     private static NinePatchRect? _shadow;
     private static Label? _hint, _busy, _divergence, _title, _record, _status, _speedLabel, _tempoNote;
     private static HSlider? _speed;
@@ -494,32 +494,45 @@ internal static class ReplayOverlay
         parent.AddChild(charm);
         parent.MoveChild(charm, map.GetIndex());
         _charm = charm;
-        AddKeyHint(map, charm);
+        AddKeyHint(charm);
         charm.GetTree().CreateTimer(3, ignoreTimeScale: true).Timeout += () => CharmCapture.Take(charm, "put in");
     }
 
     /// <summary>
     /// The key's chiclet on the charm (0.18.4): in keyboard-only mode the game shows each top-bar button's key under it
-    /// (the button's <c>HotkeyIcon</c>, its <c>KeyboardIcon</c>: a key cap and a label). The charm gets a copy of the map
-    /// button's own, labelled with the overlay's key, placed as the map's is on the map, and shown exactly when the map's
-    /// is (so the game's rules decide: keyboard-only mode, the bar's state). No chiclet when the map has none.
+    /// (the button's <c>HotkeyIcon</c>, its <c>KeyboardIcon</c>: a key cap and a label). The charm gets a copy of one,
+    /// labelled with the overlay's key. 0.33.1: it follows whichever top-bar button's chiclet is shown, not the map's
+    /// alone: in co-op the game hides the map button (the bar shows the act's floors in its place), so its chiclet never
+    /// showed and the charm's went with it (the user's windowed look at 0.32.1: "gone entirely").
     /// </summary>
-    private static void AddKeyHint(Control map, Control charm)
+    private static void AddKeyHint(Control charm)
     {
         _keyHint = null;
-        _mapKeyIcon = null;
-        if (map.GetNodeOrNull<Control>("Control/HotkeyIcon/KeyboardIcon") is not { } icon) return;
-        if (icon.Duplicate() is not Control hint) return;
+        _keyIcons = [];
+        if (charm.GetParent() is not Node row) return;
+        foreach (var button in row.GetChildren().OfType<Control>())
+            if (button != charm && button.GetNodeOrNull<Control>(KeyIconPath) is { } icon) _keyIcons.Add((button, icon));
+        if (_keyIcons.Count == 0 || _keyIcons[0].Icon.Duplicate() is not Control hint) return;
         hint.Name = "CairnKeyHint";
         hint.Visible = false;
         hint.MouseBehaviorRecursive = Control.MouseBehaviorRecursiveEnum.Disabled;
         charm.AddChild(hint);
         hint.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopLeft);
-        hint.ResetSize();
         foreach (var label in All(hint).OfType<Label>()) label.Text = ToggleKey == Key.Escape ? "Esc" : ToggleKey.ToString();
+        hint.ResetSize();
         _keyHint = hint;
-        _mapKeyIcon = icon;
     }
+
+    private const string KeyIconPath = "Control/HotkeyIcon/KeyboardIcon";
+
+    /// <summary>The top bar's buttons beside the charm that have a key chiclet, and theirs.</summary>
+    private static List<(Control Button, Control Icon)> _keyIcons = [];
+
+    /// <summary>
+    /// How much larger than the game's own chiclets the charm's is drawn (0.33.1: the user found it "a little small";
+    /// F8 is a key few players know by heart, and the charm has no other label).
+    /// </summary>
+    private const float KeyHintBoost = 1.35f;
 
     private static IEnumerable<Node> All(Node n)
     {
@@ -527,25 +540,60 @@ internal static class ReplayOverlay
         foreach (var child in n.GetChildren()) foreach (var d in All(child)) yield return d;
     }
 
-    /// <summary>For the UI check's layout: the map's chiclet and the charm's, size and scale on screen.</summary>
-    public static string KeyHintFacts() => _keyHint == null || _mapKeyIcon == null || !GodotObject.IsInstanceValid(_keyHint) || !GodotObject.IsInstanceValid(_mapKeyIcon) ? "no key hint"
-        : $"map key {_mapKeyIcon.Size} scale {_mapKeyIcon.GetGlobalTransform().Scale} shown {_mapKeyIcon.IsVisibleInTree()}; charm key {_keyHint.Size} scale {_keyHint.GetGlobalTransform().Scale} shown {_keyHint.IsVisibleInTree()}";
+    /// <summary>The first live top-bar chiclet shown, else null.</summary>
+    private static (Control Button, Control Icon)? ShownKeyIcon()
+    {
+        foreach (var k in _keyIcons)
+            if (GodotObject.IsInstanceValid(k.Button) && GodotObject.IsInstanceValid(k.Icon) && k.Icon.IsVisibleInTree()) return k;
+        return null;
+    }
 
-    /// <summary>The chiclet shows when the map's does, placed on the charm as the map's is on the map.</summary>
+    /// <summary>For the UI check's layout: the game's chiclet the charm's follows and the charm's, size and scale on screen.</summary>
+    public static string KeyHintFacts()
+    {
+        if (_keyHint == null || !GodotObject.IsInstanceValid(_keyHint)) return "no key hint";
+        var shown = ShownKeyIcon();
+        string game = shown is { } k ? $"{k.Button.Name} key on screen {k.Icon.GetGlobalRect().Size}"
+            : "no game key shown (" + string.Join(", ", _keyIcons.Select(i => i.Button.Name)) + ")";
+        string text = string.Join("/", All(_keyHint).OfType<Label>().Select(l => l.Text));
+        return $"{game}; charm key '{text}' on screen {_keyHint.GetGlobalRect().Size} at {_keyHint.GetGlobalRect().Position} shown {_keyHint.IsVisibleInTree()}";
+    }
+
+    /// <summary>
+    /// For the UI check: why the charm's chiclet is wrong, else null. A game chiclet is shown and the charm's is not, or it
+    /// is not at least as large on screen as the game's, or not on the screen.
+    /// </summary>
+    public static string? KeyHintProblem()
+    {
+        if (ShownKeyIcon() is not { } k) return null;
+        if (_keyHint == null || !GodotObject.IsInstanceValid(_keyHint)) return $"{k.Button.Name}'s key chiclet is shown and the charm has none";
+        if (!_keyHint.IsVisibleInTree()) return $"{k.Button.Name}'s key chiclet is shown and the charm's is hidden";
+        var ours = _keyHint.GetGlobalRect();
+        if (ours.Size.Y < k.Icon.GetGlobalRect().Size.Y) return $"the charm's key chiclet ({ours.Size}) is smaller than {k.Button.Name}'s ({k.Icon.GetGlobalRect().Size})";
+        if (_keyHint.GetViewport() is { } vp && !vp.GetVisibleRect().Encloses(ours)) return $"the charm's key chiclet at {ours} is off the screen";
+        return null;
+    }
+
+    /// <summary>The chiclet shows when a top-bar button's does, placed on the charm as that one is on its button.</summary>
     private static void FollowKeyHint()
     {
-        if (_keyHint == null || !GodotObject.IsInstanceValid(_keyHint) || _mapKeyIcon == null || !GodotObject.IsInstanceValid(_mapKeyIcon)
-            || _charm == null || !GodotObject.IsInstanceValid(_charm) || _mapKeyIcon.GetParent()?.GetParent()?.GetParent() is not Control map) return;
-        bool shown = _mapKeyIcon.IsVisibleInTree();
-        if (_keyHint.Visible != shown) _keyHint.Visible = shown;
-        if (!shown) return;
-        // The map's chiclet is drawn scaled (its HotkeyIcon's scale): the copy takes the same size on screen (0.18.6: it
-        // was a fair bit larger than the map's).
-        var scale = _mapKeyIcon.GetGlobalTransform().Scale / _charm.GetGlobalTransform().Scale;
+        if (_keyHint == null || !GodotObject.IsInstanceValid(_keyHint) || _charm == null || !GodotObject.IsInstanceValid(_charm)) return;
+        var shown = ShownKeyIcon();
+        if (_keyHint.Visible != shown.HasValue) _keyHint.Visible = shown.HasValue;
+        if (shown is not { } k) return;
+        // The game's chiclet is drawn scaled (its HotkeyIcon's scale): the copy takes that size on screen, a little larger
+        // (0.18.6: same size; 0.33.1: KeyHintBoost).
+        var scale = k.Icon.GetGlobalTransform().Scale * KeyHintBoost / _charm.GetGlobalTransform().Scale;
         if (_keyHint.Scale != scale) _keyHint.Scale = scale;
-        // Its own size (its key's label, not the map's), centred where the map's is on the map.
-        var centre = _mapKeyIcon.GetGlobalRect().GetCenter() - map.GlobalPosition + _charm.GlobalPosition;
-        _keyHint.GlobalPosition = centre - _keyHint.Size * scale / 2;
+        // The game's key cap is as tall as its HotkeyIcon lays it out (64), the copy's only as its label (39): a squat cap
+        // with its text low in it. The copy takes the game's height.
+        var tall = new Vector2(0, k.Icon.Size.Y);
+        if (_keyHint.CustomMinimumSize != tall) { _keyHint.CustomMinimumSize = tall; _keyHint.ResetSize(); }
+        // Its own size (its key's label), centred across the charm, its top where the game's is under its button.
+        var at = k.Icon.GetGlobalRect();
+        var top = at.Position.Y - k.Button.GlobalPosition.Y + _charm.GlobalPosition.Y;
+        var size = _keyHint.Size * _keyHint.GetGlobalTransform().Scale;
+        _keyHint.GlobalPosition = new Vector2(_charm.GetGlobalRect().GetCenter().X - size.X / 2, top);
     }
 
     /// <summary>

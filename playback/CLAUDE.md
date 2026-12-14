@@ -265,6 +265,15 @@ the timer from the `.spgn` while the new Recorder recorded), so their replay now
 did; a tape whose saves all hold 0 (a re-record of an untimed `.spgn`) keeps the game's own clock. A seek's log says
 where the time comes from; `--cairn-ui`'s `timer` writes it; `Playback.Check clock <tapes or folders>` lists it per tape.
 
+0.33.1, the user's windowed look of 2026-12-14 (co-op, env `cn-seat-win`): the charm's F8 chiclet had gone. It copied and
+followed the map button's chiclet, and in co-op the game hides the map button (the act's floors are in its place), so
+it never showed. It now follows whichever top-bar button beside the charm shows its chiclet (the map's, else the
+gear's), takes the game's key cap height (the copy was laid out only as tall as its label: a squat cap) and is drawn
+1.35 times the game's size (`KeyHintBoost`; the user found it "a little small"). `--cairn-ui`'s `layout` fails when a
+game chiclet shows and the charm's is hidden, smaller or off the screen (`ReplayOverlay.KeyHintProblem`). Proof (env
+`cn-keyhint`, v0.114.0, `-Windowed`): UKZK8EKNGQ67 as each seat and 0QMW9DE588F4, `key:Down,layout,picture`, clean.
+`docs/UI-MANUAL-TESTS.md` D11, D18.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
