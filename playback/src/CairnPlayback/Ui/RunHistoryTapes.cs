@@ -53,7 +53,8 @@ internal static class RunHistoryTapes
     private static readonly MethodInfo? RefreshAndSelect = AccessTools.Method(typeof(NRunHistory), "RefreshAndSelectRun");
     private static readonly FieldInfo? DateLabelField = AccessTools.Field(typeof(NRunHistory), "_dateLabel");
     private static readonly FieldInfo? DeathQuoteField = AccessTools.Field(typeof(NRunHistory), "_deathQuoteLabel");
-    private static readonly FieldInfo? GlyphHistoryField = AccessTools.Field(typeof(NMapPointHistoryEntry), "_runHistory");
+    private static readonly FieldInfo? SelectedIconField = AccessTools.Field(typeof(NRunHistory), "_selectedPlayerIcon");
+    private static readonly FieldInfo? GlyphHistoryField =AccessTools.Field(typeof(NMapPointHistoryEntry), "_runHistory");
 
     public static IReadOnlyList<HistoryRun> Runs => _runs;
     public static HistoryRun? Run => _run;
@@ -137,8 +138,20 @@ internal static class RunHistoryTapes
         return false;
     }
 
-    private static void DisplayPrefix(RunHistory history)
+    private static void DisplayPrefix(NRunHistory __instance, RunHistory history)
     {
+        // The game's DisplayRun begins with _selectedPlayerIcon.Deselect(): an icon freed since threw there on every later
+        // page ("Out of date run history", the page before left drawn). Playback 0.24.2 to 0.30.0 picked such an icon,
+        // the page before's, queued for deletion, as it came back from a replay (IconOf). A freed or dying icon is let go.
+        try
+        {
+            if (SelectedIconField?.GetValue(__instance) is NRunHistoryPlayerIcon old && !IsLiveIcon(old))
+            {
+                SelectedIconField.SetValue(__instance, null);
+                ModEntry.Log("Run History: the selected player icon was freed; let go before the next page");
+            }
+        }
+        catch (Exception ex) { ModEntry.LogError("Run History: the selected icon: " + ex.Message); }
         try
         {
             CloseChooser();
@@ -280,13 +293,53 @@ internal static class RunHistoryTapes
         return true;
     }
 
+    /// <summary>
+    /// The shown page's icon of player <paramref name="id"/>. The game's DisplayRun queues the page before's icons for
+    /// deletion and adds the new ones in the same frame, so until the frame ends both are in the tree, and in single
+    /// player every page's one player has the same ID. Only a live icon whose player is on the shown page counts.
+    /// </summary>
+    private static NRunHistoryPlayerIcon? IconOf(NRunHistory screen, ulong id) =>
+        All(screen).OfType<NRunHistoryPlayerIcon>().FirstOrDefault(p => IsLiveIcon(p) && p.Player?.Id == id && OnShownPage(p.Player));
+
+    private static bool IsLiveIcon(NRunHistoryPlayerIcon icon) => GodotObject.IsInstanceValid(icon) && !icon.IsQueuedForDeletion();
+
+    private static bool OnShownPage(RunHistoryPlayer? player) =>
+        player != null && _shown?.Players is { } players && players.Any(p => ReferenceEquals(p, player));
+
+    /// <summary>For the UI check (<c>entry:next|prev</c>): the next (older) or previous page, as the screen's arrows load it.</summary>
+    public static string? StepEntry(int delta)
+    {
+        if (Screen is not { } screen || RefreshAndSelect == null) return "Run History is not open";
+        int index = (int?)AccessTools.Field(typeof(NRunHistory), "_index")?.GetValue(screen) ?? -1;
+        int count = (RunNamesField?.GetValue(screen) as List<string>)?.Count ?? 0;
+        int to = index + delta;
+        if (to < 0 || to >= count) return $"no entry {to + 1} of {count}";
+        try { RefreshAndSelect.Invoke(screen, new object[] { to }); }
+        catch (TargetInvocationException ex) { return "the page threw: " + (ex.InnerException ?? ex).Message; }
+        return null;
+    }
+
+    /// <summary>
+    /// For the UI check: null when the page is whole (its selected player icon live and of the shown page, so the deck,
+    /// relics and quote are this run's, and no "Out of date run history"); else what is wrong.
+    /// </summary>
+    public static string? PageProblem()
+    {
+        if (Screen is not { } screen) return "Run History is not open";
+        if (screen.GetNodeOrNull<Control>("%OutOfDateVisual") is { Visible: true }) return "the page shows \"Out of date run history\"";
+        if (SelectedIconField?.GetValue(screen) is not NRunHistoryPlayerIcon icon) return "no player icon selected";
+        if (!IsLiveIcon(icon)) return "the selected player icon is freed or queued for deletion (the page before's)";
+        if (!OnShownPage(icon.Player)) return $"the selected player icon is another page's ({icon.Player?.Character})";
+        return null;
+    }
+
     /// <summary>For the UI check (<c>seat:N</c>): player N's icon on the shown page picked, as a click does. Null when done.</summary>
     public static async Task<string?> PickPlayer(int player)
     {
         if (Screen is not { } screen) return "Run History is not open";
         if (_shown?.Players is not { } players || player < 1 || player > players.Count) return $"the page has no player {player}";
         ulong id = players[player - 1].Id;
-        if (All(screen).OfType<NRunHistoryPlayerIcon>().FirstOrDefault(p => p.Player?.Id == id) is not { } icon) return $"no icon for player {player}";
+        if (IconOf(screen, id) is not { } icon) return $"no icon for player {player}";
         AccessTools.Method(typeof(NRunHistory), "SelectPlayer")?.Invoke(screen, new object[] { icon });
         var tree = (SceneTree)Engine.GetMainLoop();
         for (int i = 0; i < 3; i++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
@@ -812,7 +865,7 @@ internal static class RunHistoryTapes
             int? watched = _returnWatch;
             _returnWatch = null;
             ulong? pick = watched is int w && _shown?.Players is { } shownPlayers && w >= 1 && w <= shownPlayers.Count ? shownPlayers[w - 1].Id : seat.LocalNetId;
-            if (pick is ulong id && All(screen).OfType<NRunHistoryPlayerIcon>().FirstOrDefault(p => p.Player?.Id == id) is { } icon)
+            if (pick is ulong id && IconOf(screen, id) is { } icon)
                 AccessTools.Method(typeof(NRunHistory), "SelectPlayer")?.Invoke(screen, new object[] { icon });
             _seat = seat;
             _watch = pick is ulong p && p != seat.LocalNetId ? WatchFor(p) : null;

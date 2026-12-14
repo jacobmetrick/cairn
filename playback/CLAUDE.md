@@ -147,6 +147,12 @@ switches the seat during a replay by a load at the current decision (`ReplaySess
 screens around the local player, so not in place). Attention watched as another seat names every entry by its player.
 `--cairn-check-seat=N` watches every co-op tape of a check as player N; `--cairn-ui` gains `seat:N` (Run History's
 player icon) and `watch:N` (the overlay's button). Manual cases: `docs/UI-MANUAL-TESTS.md` L.
+0.30.1: back from a replay, Run History picks the shown run's own player icon (`RunHistoryTapes.IconOf`: live and of the
+shown page). Since 0.24.2 the lookup could take the page before's icon, queued for deletion in the same frame and with
+the same ID in single player: that run's deck, relics and quote were drawn on the replayed run's page, and every later
+page showed "Out of date run history" (the game's `DisplayRun` threw on the freed icon). `DisplayRun`'s prefix now lets
+go of a freed selected icon too. `--cairn-ui`: `quit` checks the page it comes back to; new `page` and `entry:prev|next`
+(`docs/RUN-HISTORY.md` section 7.4; manual cases A28–A29).
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -530,7 +536,7 @@ input actions pushed into the viewport (`nav:ui_left`, `press` = `ui_select`), a
 check: clean` or `N failure(s)`. Actions: `open` (the compendium, then its Run History button), `import:PATH` (Run History's Import), `pick:TEXT` (show the run whose tape's file name holds TEXT), `start:FLOOR[:POINT]` (click the floor's glyph and pick the chooser's point: the replay starts and is waited for), `select:FLOOR` (the glyph alone, the chooser left open; in a replay the overlay's strip), `glyph:FLOOR` (focus the glyph, for `nav:ui_select`), `replay` (the charm: from the start; after a `start:` it waits), `refused` (0.25.0: the charm clicked on a tape the mod build check refuses: no replay may start and the page must show the reason),
 `step`, `play:SECONDS` (Play, then Pause), `back`, `skip`, `stuck`, `details`, `speed:X`, `tempo` (the "As played"
 button, 0.29.0), `timer[:recorded|:N]` (the run timer as the game reads it, written to the check file; `recorded`: it must
-read the tape's time at the last performed record, N: N seconds, within a second), `seat:N` (Run History's icon of player N, 0.30.0), `watch:N` (the overlay's Watch as button of player N, 0.30.0), `floor:FLOOR[:POINT]`
+read the tape's time at the last performed record, N: N seconds, within a second), `seat:N` (Run History's icon of player N, 0.30.0), `watch:N` (the overlay's Watch as button of player N, 0.30.0), `page` (Run History's page whole: its selected player icon live and of the shown run, no "Out of date run history"; `quit` checks it when it comes back to Run History, 0.30.1), `entry:prev|next` (the newer or older page, as the screen's arrows, then `page`, 0.30.1), `floor:FLOOR[:POINT]`
 (`POINT` `Room`, `Fight`, `Rewards`, `TurnK`: the chooser's button; without one the room's start), `point:POINT`, `floors`, `prevturn`, `nextturn`, `cards` (each hand card node's state and effects, in the game's log),
 `key:KEY` (through the game's input: `key:F8`), `charm`, `quit`, `takeover` and `resume` (the Take over button, armed or called off), `handoff:MOVE` (`card` or `endturn` after Take over: the run must be handed over and the overlay gone), `leave` (a taken-over run left as the pause menu's Quit does), `try:MOVE` and `tryok:MOVE` (a move of the player's
 own, `card` or `endturn`, that the guard must refuse or let through), `nav:ACTION`, `press`, `focus:NAME`,

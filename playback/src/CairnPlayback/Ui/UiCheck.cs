@@ -260,7 +260,19 @@ internal static class UiCheck
                 if (ReplaySession.Current != null) return "the replay did not end";
                 await Frames(2);
                 await WaitAsync(() => !RunHistoryTapes.Returning, 20); // back to the run in Run History
-                return RunHistoryTapes.Returning ? "the way back to Run History did not finish" : null;
+                if (RunHistoryTapes.Returning) return "the way back to Run History did not finish";
+                // Back on the run's page: it must be whole (0.30.1: the page before's dying icon was picked, its deck
+                // drawn on this run's page and every later page out of date). Frames first, so a dying icon is gone.
+                await Frames(2);
+                return RunHistoryTapes.Screen != null && RunHistoryTapes.PageProblem() is { } back ? "back in Run History: " + back : null;
+            case "page": // Run History's page whole: its selected player icon live and of the shown run, not out of date
+                return RunHistoryTapes.PageProblem();
+            case "entry": // entry:next|prev: the older or newer page, as the screen's arrows; then the page must be whole
+            {
+                if (RunHistoryTapes.StepEntry(arg == "prev" ? -1 : 1) is { } moved) return moved;
+                await Frames(2);
+                return RunHistoryTapes.PageProblem();
+            }
             case "play":
             {
                 double seconds = double.Parse(arg, CultureInfo.InvariantCulture);

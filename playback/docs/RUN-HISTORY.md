@@ -246,6 +246,33 @@ pick:1797080318,expect:4+seat,expect:summary+box,start:2,quit,expect:1797080318,
 quit,expect:0QMW` clean (after each Quit the same run and seat); windowed with `picture`, the charm left of the quote on
 ER0ZY92QYFGU, 0HMKWXD21573 and 0QMW9DE588F4's pages.
 
+## 7.4 Playback 0.30.1: back from a replay with the right player picked
+
+The user's windowed look (2026-12-14, env `cn-timing-look`, after replaying the decision-timing test copy
+TSTR0QMW9DE5): back in Run History the page had the Ironclad's map, HP and gold, the Ironclad's portrait, but the
+Silent's deck, relics and quote; after it every arrow showed "Out of date run history" over that page. Not the test
+tape: any replay started from a page other than the one Run History opens on hit it.
+
+The cause: `ReturnAfterReplay` opens Run History (the game draws its first page, here 5GA605Z88E8V, the Silent), shows
+the replayed run (`RefreshAndSelectRun`, whose `DisplayRun` queues the first page's player icons for deletion and adds
+the new ones), then looks the player's icon up by net ID in the same frame. The page before's icon is still in the tree
+until the frame ends, comes first, and in single player has the same ID (1), so it was picked: `SelectPlayer` drew its
+player's deck, relics and quote (the game takes them from the icon) over the shown run's map and stats, and kept it as
+`_selectedPlayerIcon`. Once freed, the next `DisplayRun`'s first line (`_selectedPlayerIcon.Deselect()`) threw
+`ObjectDisposedException`, which `RefreshAndSelectRun` turns into "Out of date run history" with the page left as it was,
+for good. Since 0.24.2 (the way back); `PickPlayer` (`seat:N`) had the same lookup.
+
+The fix: `IconOf` takes only a live icon (not queued for deletion) whose player is one of the shown page's own; and
+`DisplayRun`'s prefix lets go of a selected icon that is freed or dying, so the page can never stay stuck. Headless:
+`--cairn-ui` `quit` now checks the page it comes back to (`PageProblem`: the selected icon live and of the shown run,
+no out-of-date sign), `page` checks it anywhere, and `entry:prev|next` loads the next page as the arrows do and checks it.
+In `cn-rhstale` (the three tapes of `cn-timing-look`) `open,pick:TSTR,replay,quit,page,entry:prev,page` is clean; the
+same build with the fix reverted fails as the user saw (the icon freed, `entry:prev` threw "Cannot access a disposed
+object", then the out-of-date sign). Manual cases A28–A29.
+
+The page's 00:44 timer is the test copy's own: TSTR0QMW9DE5 is a stretched copy of a headless re-record of an untimed
+tape, whose RunEnd entry has the replay's `run_time` (`DECISION-TIMING.md` section 1), not a bug of this page.
+
 ## 8. Follow-ups
 
 - **Exact tape-only pages: done** (2026-12-13, sections 7.1 and 7.2): a RunEnd record (kind 23, format spec 5.9, chosen

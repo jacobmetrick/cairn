@@ -50,6 +50,17 @@ env `cn-mbc-115` (v0.115) has 9G3VEMF03ZAB's v0.114 tape and 188's v0.115 tape i
 
 A23–A27's text and the refusal are checked headless (`RUN-HISTORY.md` section 8). A23–A27 passed in a window on 2026-12-13 (the user, Playback 0.25.0: A23–A26 in `cn-mbc-115`, A27 in `cn-mbc-114`).
 
+**Back from a replay of an older run (0.30.1, `RUN-HISTORY.md` section 7.4).** Playback 0.24.2–0.30.0 came back from a
+replay with the page before's player picked: the run's portrait, map, HP and gold with another run's deck, relics and
+quote, and from then on every arrow showed "Out of date run history". The env `cn-rhstale` (v0.114, Playback 0.30.1)
+has three single-player tapes in Playback's storage, newest first: 5GA605Z88E8V (Silent, 2 floors), 7X40QM2N7HKV
+(Regent) and the decision-timing test copy TSTR0QMW9DE5 (Ironclad). Launch with `.\sts2env.ps1 solo cn-rhstale`.
+
+| # | Do | Expect |
+|---|---|---|
+| A28 | Run History: arrows to TSTR0QMW9DE5's page (the oldest), click the charm, then Quit the replay at once | Back on TSTR0QMW9DE5's page, all the Ironclad's: the Ironclad's quote, 19 relics, 30 cards, HP 44/89, gold 1116. Not the Silent's deck (13 cards), relics (2) or quote |
+| A29 | Then the arrows both ways, a few times | Each page draws whole; no "Out of date run history" anywhere |
+
 **A content mod uninstalled after its run (0.24.0, Cairn Recorder 1.13.0).** Does a run that used a mod's content
 still draw once the mod is gone, the game's `.run` and the tape-only page alike? The tape-only page is the game's own
 history entry recorded at the run's end (RunEnd key 11, format spec 5.9), so it should do exactly what the `.run` does,
