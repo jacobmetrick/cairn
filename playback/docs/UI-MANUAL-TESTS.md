@@ -265,3 +265,26 @@ may cover it in a small window (hide the panel with F8 to read it).
 | K11 | Untimed tape (5GA605Z88E8V) | "As played" is dimmed, its tooltip says the tape has no decision timing; the timer runs as before this version (the game's own clock) |
 | K12 | A tape you played and saved and quit mid-run, then continued (two segments) | The timer at a decision after the resume matches what the game showed when you played it, give or take a second |
 | K13 | Run History after re-recording a timed tape (`sts2env.ps1 rerecord`) | The re-record sits with the original run's `.run` (same start time, header key 146), not as a run of its own |
+
+## L. Choose the seat to watch (0.30.0, `SEAT-CHOICE.md`)
+
+A co-op run replayed as any player, from Run History and from the overlay's **Watch as** row. Set-up: Run History with
+a co-op run where only **one** seat's tape is there (import one tape of UKZK8EKNGQ67 or 0HMKWXD21573 from
+`tapes\rra20`, or play a co-op run where only one machine records), and a run with both seats' tapes (both of
+743C77T9VBXN).
+
+| # | Do | Expect |
+|---|---|---|
+| L1 | Open the one-tape co-op run; hover the charm | "Recorded by Cairn (…)": the recording player's own icon is picked; no "watched as" line |
+| L2 | Pick the other player's icon; hover the charm | The tooltip says "Player N has no tape of their own: this is player M's tape, watched as player N." |
+| L3 | Click the charm | The replay starts as player N: their hand in fights, their HP and gold in the top bar, their rewards and card rewards on screen, their rest-site choice, their shop; the other player's cards are played as a teammate's (their creature acts, their intents show) |
+| L4 | Step through a reward screen and a shop of each player | The watched player's choices happen on the screen; the other player's happen off screen (their deck and gold change in the top bar's player panel) |
+| L5 | Overlay: under the buttons, "Watch as  Player 1  Player 2" | The watched player is gold and can't be pressed; the other is pressable while the replay waits at a decision, dimmed while it plays or loads |
+| L6 | At a decision in a fight, press the other player | A Back's small reel, then the replay waits at the same decision as the other player: their hand, their top bar; it did not start over (the floor strip and decision count say where you are) |
+| L7 | Then Back, Step, a turn seek, a floor seek | Each goes on as the player now watched; the seat stays chosen through every load |
+| L8 | Switch at a reward screen, a shop, a rest site, an event, the map | Each lands on the same place as the other player (their rewards, their shop, their options), or at that player's next decision there |
+| L9 | Attention open (a tape with attention) while watching the seat that did not record | A first line "Recorded by player M's game …", and every entry named "Player M:" or "Player N:"; watching the recording seat again, its own entries have no prefix as before |
+| L10 | Quit the replay | Run History shows the run again with the player last watched picked (after L6: the one switched to) |
+| L11 | The two-tape run (743C77T9VBXN): pick each icon | Each picks its own tape (no "watched as" line); Watch as in the overlay still switches to the other seat from the same tape |
+| L12 | A single-player tape | No "Watch as" row; the panel looks as before |
+| L13 | Keyboard or controller only: from the buttons go down | The focus goes to the seat row, then down to Floors; up from the seat row goes back to Play |

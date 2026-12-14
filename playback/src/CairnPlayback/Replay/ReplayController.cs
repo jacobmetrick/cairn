@@ -1457,12 +1457,14 @@ internal sealed partial class ReplayController
             return false;
         }
         uint next = _teammateChoices.GetValueOrDefault(record.Owner);
-        // Watching another seat: the recording player's card reward they opened and skipped on its own screen has no
-        // claim right after the choice (see CoopView.OpenCardRewardForChoice), so it is opened here. One whose claim
-        // comes right before or after the pick is opened by that claim.
+        // Watching another seat: a card reward the recording player opened and closed on its own screen has no claim
+        // that opens it (see CoopView.OpenCardRewardForChoice), so it is opened here. A pick whose claim comes right
+        // before it (Recorder 1.9.0 on), or right after it (a claim written after its pick), is opened by that claim; a
+        // claim that comes before a pick of its own belongs to that pick, not this one (UKZK8EKNGQ67 floor 4: a reward
+        // opened and closed, then the claim that took its card).
         if (Script.IsRecordingPlayersAsTeammate(record) && decoded.Result!.Value.type == PlayerChoiceType.Index
-            && NextRecordOf(record.Owner) is not RewardClaimRecord { Type: RewardType.Card, Skipped: false }
-            && PreviousRecordOf(record.Owner) is not RewardClaimRecord { Type: RewardType.Card, Skipped: false })
+            && PreviousRecordOf(record.Owner) is not RewardClaimRecord { Type: RewardType.Card, Skipped: false }
+            && !(NextRecordOf(record.Owner) is RewardClaimRecord { Type: RewardType.Card, Skipped: false } && NextRecordsOf(record.Owner).Skip(1).FirstOrDefault() is not ChoiceRecord))
             CoopView.OpenCardRewardForChoice(this, step, host, record.Owner, NextCardClaimModel(record.Owner));
         uint Reserved()
         {

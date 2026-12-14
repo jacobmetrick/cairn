@@ -95,9 +95,28 @@ Not done in place, and why not: see the first paragraph. Nothing in the format w
   host could be handed: watched as another seat, R's direct end of turn stops the replay and says so (no such co-op tape
   exists). The watched player's own is made as before.
 
-## 5. Proof
+## 5. Proof (2026-12-13, v0.114.0, headless and muted)
 
-TBD
+- **Every co-op run of route A (`tapes\rra20`), each seat's tape watched as each seat** (env `cn-seat`,
+  `--cairn-check-seat=1` and `=2`, replays from the start with every check): 0HMKWXD21573, 4G3Q4R4AM4TA, 743C77T9VBXN,
+  GF3JAA623YPV, UKZK8EKNGQ67 and XR89EH8MLT1J, both seats' tapes: **24 of 24 clean**, 12 of them watched as the seat that
+  did not record the tape (87 to 350 decisions, 70 to 317 state checksums each, none differing; the state of both players
+  checked at every boundary). Before the two fixes of section 4: 743C's player-1 tape as player 2 stopped at floor 6's
+  rest site, UKZK's player-1 tape as player 2 parted at floor 4's Blitz merchant. D206P7HKQDH4 and DWSUAJT21GCM were
+  played with Downfall, which the env does not load: refused by the mod build check, not tried.
+- **Run History and the overlay** (env `cn-seat-u`, one UKZK tape in the Recorder's storage, so player 2 has no tape
+  of their own; `--cairn-ui`, clean three times): the page shows player 1's tape; `seat:2` (player 2's icon) → "player 1's
+  watched as player 2"; the charm replays as player 2; `watch:1` and `watch:2` switch at Neow, in floor 2's fight
+  (checkpoint #15, then the replay to the decision), at its reward screen (#135) and twice inside floor 4's Blitz merchant
+  between a card reward's claim and its pick (#308 to #314 and #315), each landing on the decision it left as the other
+  player, with no divergence in the log; Back, a floor seek and a reward seek keep the seat; Quit comes back to Run
+  History with player 2 picked. A switch's load took 154-356 ms (`Back: loaded checkpoint …` in the log).
+- **Single player is unchanged**: 5GA605Z88E8V, 9G3VEMF03ZAB, GG5MCDR9KWVH and L865GRZWSP5A clean (env `cn-seat-sp`).
+- T0: the self-test's co-op script is also checked watched as the teammate (roles of both players' records, a seek
+  keeping the seat, an unknown seat refused).
+
+Needs a person's look in a window: `UI-MANUAL-TESTS.md` section L (the seat row's look, the tooltips, the watched
+player's screens, a controller).
 
 ## 6. Not done
 

@@ -547,7 +547,11 @@ internal sealed class ReplaySession
         StepBack.NewTape();
         FightCopies.Clear();
         RunHistoryTapes.Watched(player);
-        int? target = WholeScript.Steps.FirstOrDefault(s => s.IsDecision && s.Record.Index >= here)?.Record.Index;
+        // The new seat's first decision from the step the replay waited at, in script order (a purchase moves before its
+        // effects, so record numbers are not the script's order); by record number when that step is not in it.
+        var steps = WholeScript.Steps;
+        int from = steps.ToList().FindIndex(s => s.Record.Index == here);
+        int? target = (from >= 0 ? steps.Skip(from) : steps.Where(s => s.Record.Index >= here)).FirstOrDefault(s => s.IsDecision)?.Record.Index;
         string what = $"player {player}'s view at record #{here}";
         if (target is not int t || StepBack.GoTo(Tape, t, "seat-load", "overlay-seat", what) is not { } plan)
         {

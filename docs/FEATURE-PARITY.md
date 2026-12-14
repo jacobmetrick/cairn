@@ -9,10 +9,10 @@ Written by hand; rewrite the affected rows when a build step of design 11.3 land
 
 | Status | Recorder | Playback | Format and tools | Testing | All |
 |---|---:|---:|---:|---:|---:|
-| Yes | 19 | 21 | 6 | 3 | **49** |
+| Yes | 19 | 22 | 6 | 3 | **50** |
 | Partial | 2 | 7 | 4 | 4 | **17** |
 | No | 6 | 7 | 1 | 0 | **14** |
-| Replaced | 5 | 7 | 3 | 0 | **15** |
+| Replaced | 5 | 6 | 3 | 0 | **14** |
 | Not planned | 3 | 3 | 1 | 0 | **7** |
 
 - **Yes**: the new world has it.
@@ -25,7 +25,8 @@ In one line: the recording side and the unattended replay check are at parity or
 person can replay from the game: the tape browser, the overlay (Step, Play/Pause, speed, Skip, Back) and a floor strip
 to seek, with the player's own moves refused while it replays (0.11.0), and Take over with a branched tape (Playback
 0.27.0, Recorder 1.15.0). Attention and offers are recorded and shown (Recorder 1.18.0, Playback 0.28.0), and decision
-timing is recorded and played back (Recorder 1.19.0, Playback 0.29.0). Still missing: the old game builds.
+timing is recorded and played back (Recorder 1.19.0, Playback 0.29.0). A co-op tape replays as any seat, switched during the
+replay too (Playback 0.30.0). Still missing: the old game builds.
 
 Paths: old `recorder/src/CairnRecorder/...` and `playback/src/CairnPlayback/...`; new `recorder/src/CairnRecorder/...`
 and `playback/src/CairnPlayback/...`. Gaps are the ranked list in [`NEW-WORLD-GAPS.md`](NEW-WORLD-GAPS.md); build steps
@@ -79,7 +80,7 @@ are design 11.3.
 |---|---|---|
 | Tape browser: "Replay tape…" on the main menu, list of tapes from every known folder, in-progress labels, Open folder | Yes | Playback 0.22.0: the browser is replaced by the game's compendium Run History, which lists the tapes beside the `.run` files (a run with both once), the tape charm on a taped run, a floor glyph's click opening its seeks, Import on that screen (`Ui/RunHistoryTapes.cs`, `playback/docs/RUN-HISTORY.md`). Before, Playback 0.9.0 (`Ui/TapeBrowser.cs`, `Core/TapeShelf.cs`): "Replay tape…" on the main menu; tapes from tape sources behind `ITapeSource` (imported tapes in Playback's own storage, the `tapes/` folder of every other mod's storage, generic, through `ModStorage` on v0.115, Playback's copies), each row from the header and stored index (seed, characters, ascension, co-op, result or in progress, last floor); a floor strip to pick where to start. Open folder replaced (rule R2): the folder's path is shown with Copy path, and Import copies a tape picked in an in-game file dialog (or a row from another source) into Playback's storage. Controller and keyboard only |
 | A tape is copied before it is read; originals are never written | Yes | `CheckRun.cs`, `WorkDir.cs` (`TapeFiles`: working copies in Playback's scratch storage, `mod_data/cairnplayback-8a6aec4b9f503a61/scratch/tapes/`, emptied at each start) |
-| "Watch as" any co-op seat (`CoopView`) | Replaced | Each seat's own tape is that seat's view. `CoopView` is not ported |
+| "Watch as" any co-op seat (`CoopView`) | Yes | Playback 0.30.0 (`playback/docs/SEAT-CHOICE.md`): `CoopView` ported (`Replay/CoopView.cs`), since one seat's tape holds every player's decisions. From Run History (a player's icon with no tape of their own replays another seat's tape as that player; a seat's own tape is still preferred) and from the overlay's Watch as row; `--cairn-check-seat=N` headless. No format change. Before 0.30.0: replaced by "each seat's own tape is that seat's view" |
 | "Fast-forward to floor" box | Replaced | Checkpoint seek (`Seek.cs`, `--cairn-check-seek`), from the overlay's floor strip (`Ui/FloorStrip.cs`: the run's rooms with the game's run-history icons, current floor marked; select one to load its room (since 0.12.0 also a fight's start inside an event or a fight's rewards, from a chooser under the strip), checkpoint, forwards or back) and from the browser's strip (where to start) |
 | Damage and cut-short warnings (`RecordingDamage`) | Partial | `Cairn.Tape` reports problems and recovers torn tails, and `cairn-tool verify` shows them. There is no in-game warning or refusal UI (uncertain how a damaged tape shows in a check) |
 | Replay driving: combat and map actions through `PacketReader` and `RequestEnqueue` | Yes | `Replay/TapeDecoding.cs` |
@@ -204,7 +205,7 @@ over" at the end. There is no need to consult the old lists again.
 | Undo and redo in a live run | Step back a decision or a floor while playing (not replaying), recorded on the tape as it happens; perhaps behind a setting. Redo is offered while the player has not done anything different since the undo. It works much like a run handed over after a seek: Take over is built (Playback 0.27.0). Logged for later (the user, 2026-12-13) |
 | Show the paths a reload undid (Playback) | A save and quit or a rollback marks what the reload undid as superseded, and a replay skips it (format spec 5.6), so a replay follows the path that went on. Wanted later: a toggle in Details to watch the undone paths too, rejoining the trunk at the reload. Parked 2026-12-12; 尖塔replay has it as "show all attempts" (docs/research/JIANTA-REPLAY-TECHNIQUES.md section 4: the kept route should be the one that reaches the run's end) |
 | Attention display toggle | Built (Recorder 1.18.0, Playback 0.28.0): the overlay's Attention section; see the Recorder and Playback rows. Later, perhaps: the pile and deck views opened as the old Playback did, hovers drawn on the cards |
-| Choose the seat to watch | Watch a co-op tape as any seat, not only the recorded one. Not in the first overlay. **Wanted next** (2026-12-12) |
+| Choose the seat to watch | **Built** (Playback 0.30.0, `playback/docs/SEAT-CHOICE.md`): any seat from Run History, from that seat's own tape or another seat's; and the stretch goal, the seat switched during a replay (the overlay's Watch as row, a load at the current decision: the game builds its screens around the local player, so not in place). See the Playback row "Watch as" |
 | Decision timing, recorded and played back | **Built** (Recorder 1.19.0, Playback 0.29.0, format spec 5.13; `playback/docs/DECISION-TIMING.md`): the Recorder writes E12's keys 22–28; the run timer shows the recorded run's time during a replay and goes on from it after Take over; "As played" beside the speed slider paces decisions as they were played (pauses and time away skipped, a wait over 15 s shortened, each said under the row); a re-record keeps the original start time (header key 146, Run History matches on it) and, of a timed tape, the original `run_time` in its saves beside its own timing. Left for a person's look in a window: UI-MANUAL-TESTS section K |
 | Back with Workshop mods, and Back during autoplay | Neither is tested yet. **Wanted next** (2026-12-12) |
 | Workshop readiness pass | Before the first Workshop release: each mod's version is kept by hand in two places (csproj `<Version>` and the manifest; they agree today) and the Recorder's `build.ps1` doesn't stamp `min_game_version` the way Playback's does; the Workshop descriptions; a pass over the Workshop rules R1–R5. The Recorder as a dependency of Playback: the game's loader refuses to load a mod whose dependency is missing, disabled or failed (`ModManager.TryLoadMod`, `MISSING_DEPENDENCY`), with no optional kind, so the manifest keeps `dependencies: []`; Steam's Required Items (set by the uploader's `workshop.json`) is separate, and a nudge can go in the description or a Playback notice (checked 2026-12-12). Logged 2026-12-12 |

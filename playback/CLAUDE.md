@@ -137,6 +137,16 @@ under the row, `CairnTempoNote`); moving the slider leaves it; dimmed on an unti
 clock. `PlaybackStatus.ReplayedStartTime` and `ReplayedTape` (public, the Recorder's contract) give a re-record the
 original run's start (header key 146), and Run History matches tapes on it (`TapeShelf`). `--cairn-ui` gains `tempo` and
 `timer[:recorded|:N]`.
+0.30.0: **choose the seat to watch** (`docs/SEAT-CHOICE.md`, no format change): a co-op tape replays as any player, not
+only the seat that recorded it, since a seat's tape holds every player's decisions (the old world's `CoopView`, ported:
+`Replay/CoopView.cs`; `ReplayScript.Build(…, view)`, `LocalPlayerId`, `ViewsAnotherPlayer`). The seat is a player
+number (`SeatChoice.Player`, never a net ID), read wherever the script is built and the checkpoint loads, so seeks,
+Backs and turn seeks keep it. Run History: a player's icon with no tape of their own replays another seat's tape
+watched as that player (the charm's tooltip says so). The overlay's **Watch as** row (co-op only, `CairnSeatN`)
+switches the seat during a replay by a load at the current decision (`ReplaySession.WatchAs`; the game builds its
+screens around the local player, so not in place). Attention watched as another seat names every entry by its player.
+`--cairn-check-seat=N` watches every co-op tape of a check as player N; `--cairn-ui` gains `seat:N` (Run History's
+player icon) and `watch:N` (the overlay's button). Manual cases: `docs/UI-MANUAL-TESTS.md` L.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -148,7 +158,7 @@ original run's start (header key 146), and Run History matches tapes on it (`Tap
   seek), `NetIdTable` (header key 110), `DeckCrc`, `CardRewardPlan`. Ported from cairn-old-spgn `playback/src/Spgn`.
 - `src/CairnPlayback/Replay/`: the replay (design 11.1 "ported"), from cairn-old-spgn `playback/src/CairnPlayback`
   (c32aeabb): `ReplayController` (the old step loop, trimmed to the unattended check: no overlay, pause, take over,
-  watching as another seat, attention), `ConsoleReplay` and `TurnStartConsole` (kinds 15
+  attention; watching as another seat came back in 0.30.0 with `CoopView`), `ConsoleReplay` and `TurnStartConsole` (kinds 15
   and 17: a run-changing command without a co-op action is issued through `DevConsole.ProcessNetCommand` once the
   action executor is idle, with the recorded encounter seed; a refusal goes on when the tape's kind 17 says it was
   refused then too; a command typed during a fight's first turn start runs inside it; other commands are logged and
@@ -191,8 +201,10 @@ resumes, hook actions and kind-13 messages are inputs handed to the game as the 
 claims, purchases and rest options are information; the map move and a shared event's outcome are the host's own.
 Teammate choices use the recorded ID (the checkpoint's counters make it the live one up to a resume; the game holds a
 choice that comes before its reservation), else the latest reserved one. Boundary checks compare every player's state,
-labelled "player N" by slot (never a net ID: Steam IDs). Not ported: watching a tape as another seat (`CoopView`): each
-seat's own tape is that seat's view. Results: `docs/NEW-WORLD-GAPS.md`.
+labelled "player N" by slot (never a net ID: Steam IDs). Watching a tape as another seat (the old `CoopView`) came in
+0.30.0: the seat of `SeatChoice.Player` is local instead, the recording player's own out-of-combat decisions are sent
+as their messages and the watched player's own messages are done on the screens (`docs/SEAT-CHOICE.md`). Results:
+`docs/NEW-WORLD-GAPS.md`.
 
 **Resumes (0.6.0, format spec 5.6).** `Replay/ResumeReload.cs`, ported from cairn-old-spgn: at a continue or
 rollback (Session key 42 = 0 or 1) and at a Session in place (42 = 3: a dual run's old Playback reset the counters
@@ -518,7 +530,7 @@ input actions pushed into the viewport (`nav:ui_left`, `press` = `ui_select`), a
 check: clean` or `N failure(s)`. Actions: `open` (the compendium, then its Run History button), `import:PATH` (Run History's Import), `pick:TEXT` (show the run whose tape's file name holds TEXT), `start:FLOOR[:POINT]` (click the floor's glyph and pick the chooser's point: the replay starts and is waited for), `select:FLOOR` (the glyph alone, the chooser left open; in a replay the overlay's strip), `glyph:FLOOR` (focus the glyph, for `nav:ui_select`), `replay` (the charm: from the start; after a `start:` it waits), `refused` (0.25.0: the charm clicked on a tape the mod build check refuses: no replay may start and the page must show the reason),
 `step`, `play:SECONDS` (Play, then Pause), `back`, `skip`, `stuck`, `details`, `speed:X`, `tempo` (the "As played"
 button, 0.29.0), `timer[:recorded|:N]` (the run timer as the game reads it, written to the check file; `recorded`: it must
-read the tape's time at the last performed record, N: N seconds, within a second), `floor:FLOOR[:POINT]`
+read the tape's time at the last performed record, N: N seconds, within a second), `seat:N` (Run History's icon of player N, 0.30.0), `watch:N` (the overlay's Watch as button of player N, 0.30.0), `floor:FLOOR[:POINT]`
 (`POINT` `Room`, `Fight`, `Rewards`, `TurnK`: the chooser's button; without one the room's start), `point:POINT`, `floors`, `prevturn`, `nextturn`, `cards` (each hand card node's state and effects, in the game's log),
 `key:KEY` (through the game's input: `key:F8`), `charm`, `quit`, `takeover` and `resume` (the Take over button, armed or called off), `handoff:MOVE` (`card` or `endturn` after Take over: the run must be handed over and the overlay gone), `leave` (a taken-over run left as the pause menu's Quit does), `try:MOVE` and `tryok:MOVE` (a move of the player's
 own, `card` or `endturn`, that the guard must refuse or let through), `nav:ACTION`, `press`, `focus:NAME`,
@@ -542,7 +554,7 @@ overlay's floor strip, `builds <tapes or folders> [--game=vX.Y.Z] [--mod=ID@VERS
 `powershell -ExecutionPolicy Bypass -File playback\t0.ps1` (about 10 s): builds `tools\Playback.Check` and runs its
 `selftest` (synthetic tapes written through `Cairn.Tape`: index, floors, room vs fight-end checkpoints, a rollback's
 superseded checkpoint, a tape in progress read with its tail, counters, refused encodings, save facts, check lines,
-a co-op seat's script, Sessions' echoes, a replay from a fight-end checkpoint, the tapes' rows, Run History's runs and a tape-only run's history, the floor strip,
+a co-op seat's script (and watched as another seat), Sessions' echoes, a replay from a fight-end checkpoint, the tapes' rows, Run History's runs and a tape-only run's history, the floor strip,
 a card claim before its pick, the mod build check's comparison),
 then `build.ps1` against every sts2-envs game build from v0.114 on (warnings are errors). `Playback.Check info
 <tape>` lists a tape's room checkpoints as a seek sees them.
