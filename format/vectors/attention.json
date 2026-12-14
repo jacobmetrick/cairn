@@ -1,0 +1,90 @@
+{
+  "description": "Attention and offers (spec 5.12, registry 2.1 and 2.2), closed, capability 10: a rewards screen and a card reward offered (key 34) on the claim's record, a card hovered, a pile and an inspected relic, an emote and a ping (key 33) on the Action after them, a teammate's screen and map ping by slot, a shop's stock and an event's options, an overflow entry, and a game name the tables lack written as text.",
+  "build": [
+    {
+      "op": "create",
+      "header": "{1: \"VECTORSEED03\", 2: \"v0.114.0\", 3: [], 5: {1: [\"CHARACTER.IRONCLAD\"], 2: 0, 3: 1, 4: [], 5: false, 6: 1, 7: false, 9: 1765400000, 10: [\"ACT.OVERGROWTH\", \"ACT.HIVE\", \"ACT.GLORY\"]}, 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 8: 1765400000, 10: false, 100: 2271560481, 101: \"a7b9a9c0\", 103: \"net:v0.114.0\", 122: {1: \"Windows\", 2: -1918903744}, 140: 1, 141: [1, 2, 3, 4, 5, 7, 10]}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 0, 5: 0, 6: 0, 7: \"\"}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 20, 1: 0, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a307d', 5: {1: 0, 2: 0, 3: {1: [0, 0]}}, 8: 13}"
+    },
+    {
+      "op": "cut"
+    },
+    {
+      "op": "append",
+      "record": "{0: 20, 1: 1, 2: 1, 3: 0, 4: h'7b22666c6f6f72223a317d', 5: {1: 1, 2: 0, 3: {1: [0, 0]}}, 8: 13, 33: [[1, 4200, 3900, 0, 2]]}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 1, 5: 1, 6: 0, 7: \"CombatRoom\", 41: 2}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 1, 2: 5, 3: 1, 4: h'0a1b2c', 5: \"NetPlayCardAction\", 6: 1, 33: [[2, 2100, 800, 0, 1, \"CARD.BASH\"], [1, 1500, 1200, 0, 6, 3], [1, 900, 600, 0, 21, \"RELIC.BURNING_BLOOD\"], [3, 300, 0, 7, 512, 488], [4, 100, 0]]}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 5, 5: 1, 6: 0, 7: \"CombatRoom\", 34: [[5, [2, 15], [3, \"POTION.FIRE_POTION\"], [1]]]}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 8, 2: 0, 3: 1, 4: \"CARD.ANGER\", 9: 1, 10: 1, 11: 2, 33: [[1, 5000, 4800, 0, 11], [2, 1700, 700, 0, 1, \"CARD.ANGER\"]], 34: [[1, \"CARD.ANGER\", [\"CARD.CLOTHESLINE\", 1], \"CARD.SHRUG_IT_OFF\"]]}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 20, 1: 1, 2: 2, 3: 0, 4: h'7b22666c6f6f72223a327d', 5: {1: 2, 2: 0, 3: {1: [0, 0]}}, 8: 13, 33: [[1, 2500, 2400, 0, 2], [1, 800, 500, 1, \"NewScreenType\"], [5, 200, 1, 3, 7], [0, 0, 3]]}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 1, 5: 2, 6: 0, 7: \"MerchantRoom\", 41: 7, 34: [[6, [0, 50, 0, \"CARD.CLEAVE\"], [1, 75, 1, [\"CARD.FINESSE\", 1]], [2, 150, 0, \"RELIC.ANCHOR\"], [3, 50, 2, \"POTION.BLOCK_POTION\"], [4, 75, 0]]]}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 9, 2: 0, 3: 0, 4: \"CARD.CLEAVE\", 5: 50, 8: 1, 33: [[2, 3000, 1500, 0, 1, \"CARD.CLEAVE\"]]}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 2, 5: 2, 6: 0, 7: \"MerchantRoom\", 34: [[7, \"INITIAL.TAKE\", [\"INITIAL.TRADE\", false, \"RELIC.ANCHOR\"], [\"INITIAL.LEAVE\", true]]]}"
+    },
+    {
+      "op": "close",
+      "claims": "{1: 0, 2: 2, 3: 10, 4: 0}"
+    }
+  ],
+  "expect": {
+    "status": "closed",
+    "version": "0.1",
+    "header": "{1: \"VECTORSEED03\", 2: \"v0.114.0\", 3: [], 5: {1: [\"CHARACTER.IRONCLAD\"], 2: 0, 3: 1, 4: [], 5: false, 6: 1, 7: false, 9: 1765400000, 10: [\"ACT.OVERGROWTH\", \"ACT.HIVE\", \"ACT.GLORY\"]}, 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 8: 1765400000, 10: false, 100: 2271560481, 101: \"a7b9a9c0\", 103: \"net:v0.114.0\", 122: {1: \"Windows\", 2: -1918903744}, 140: 1, 141: [1, 2, 3, 4, 5, 7, 10]}",
+    "chunks": [
+      "8 header r0 len 207",
+      "231 body+ r0 len 53",
+      "300 body r2 len 459",
+      "775 index r11 len 137"
+    ],
+    "valid_length": 948,
+    "records": [
+      "0 s0@0 {0: 3, 2: 0, 5: 0, 6: 0, 7: \"\"}",
+      "1 s0@11 {0: 20, 1: 0, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a307d', 5: {1: 0, 2: 0, 3: {1: [0, 0]}}, 8: 13}",
+      "2 s0@47 {0: 20, 1: 1, 2: 1, 3: 0, 4: h'7b22666c6f6f72223a317d', 5: {1: 1, 2: 0, 3: {1: [0, 0]}}, 8: 13, 33: [[1, 4200, 3900, 0, 2]]}",
+      "3 s0@96 {0: 3, 2: 1, 5: 1, 6: 0, 7: \"CombatRoom\", 41: 2}",
+      "4 s0@120 {0: 1, 2: 5, 3: 1, 4: h'0a1b2c', 5: \"NetPlayCardAction\", 6: 1, 33: [[2, 2100, 800, 0, 1, \"CARD.BASH\"], [1, 1500, 1200, 0, 6, 3], [1, 900, 600, 0, 21, \"RELIC.BURNING_BLOOD\"], [3, 300, 0, 7, 512, 488], [4, 100, 0]]}",
+      "5 s0@235 {0: 3, 2: 5, 5: 1, 6: 0, 7: \"CombatRoom\", 34: [[5, [2, 15], [3, \"POTION.FIRE_POTION\"], [1]]]}",
+      "6 s0@287 {0: 8, 2: 0, 3: 1, 4: \"CARD.ANGER\", 9: 1, 10: 1, 11: 2, 33: [[1, 5000, 4800, 0, 11], [2, 1700, 700, 0, 1, \"CARD.ANGER\"]], 34: [[1, \"CARD.ANGER\", [\"CARD.CLOTHESLINE\", 1], \"CARD.SHRUG_IT_OFF\"]]}",
+      "7 s0@399 {0: 20, 1: 1, 2: 2, 3: 0, 4: h'7b22666c6f6f72223a327d', 5: {1: 2, 2: 0, 3: {1: [0, 0]}}, 8: 13, 33: [[1, 2500, 2400, 0, 2], [1, 800, 500, 1, \"NewScreenType\"], [5, 200, 1, 3, 7], [0, 0, 3]]}",
+      "8 s0@482 {0: 3, 2: 1, 5: 2, 6: 0, 7: \"MerchantRoom\", 41: 7, 34: [[6, [0, 50, 0, \"CARD.CLEAVE\"], [1, 75, 1, [\"CARD.FINESSE\", 1]], [2, 150, 0, \"RELIC.ANCHOR\"], [3, 50, 2, \"POTION.BLOCK_POTION\"], [4, 75, 0]]]}",
+      "9 s0@598 {0: 9, 2: 0, 3: 0, 4: \"CARD.CLEAVE\", 5: 50, 8: 1, 33: [[2, 3000, 1500, 0, 1, \"CARD.CLEAVE\"]]}",
+      "10 s0@648 {0: 3, 2: 2, 5: 2, 6: 0, 7: \"MerchantRoom\", 34: [[7, \"INITIAL.TAKE\", [\"INITIAL.TRADE\", false, \"RELIC.ANCHOR\"], [\"INITIAL.LEAVE\", true]]]}"
+    ],
+    "tail_records": 0,
+    "stale_tail_records": 0,
+    "problems": [],
+    "index": "{1: 11, 2: [[231, 0, 734]], 3: [[1, 0, 11, 0, 0], [2, 0, 47, 1, 1], [7, 0, 399, 1, 2]], 4: [[3, 0, 96, 1, \"CombatRoom\", 2], [8, 0, 482, 2, \"MerchantRoom\", 7]], 5: h'c4b3eba3baa272be8f7f70628a776e1df6099b0fcc0cf4b0345b70145da07194', 7: {1: 0, 2: 2, 3: 10, 4: 0}, 9: {1: 1, 2: 0, 3: 0, 4: false, 5: 0, 6: false, 10: 0}}",
+    "index_built_matches": true
+  }
+}

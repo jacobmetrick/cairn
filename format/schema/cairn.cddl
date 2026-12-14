@@ -74,9 +74,27 @@ record = action / choice / boundary / session / aux / fault / checksum / reward-
 
 common = (
   ? 22 => uint, ? 23 => uint, ? 24 => uint, ? 25 => uint, ? 26 => uint, ? 27 => uint, ? 28 => { * uint => any },
-  ? 33 => [* any],
-  ? 34 => [* any],
+  ? 33 => [* attention],
+  ? 34 => [* offer],
 )
+
+; attention and offers (registry 2.1, 2.2; spec 5.12)
+code = uint / tstr                    ; a game name a table lacks is written as text
+attention = [0, 0, uint]                                        ; overflow
+          / [1, uint, uint, uint, code, ? (uint / model-id)]    ; screen: ago, duration, slot, screen, detail
+          / [2, uint, uint, uint, 1..4, uint / model-id]        ; hover: ago, duration, slot, hover, what
+          / [3, uint, uint, code, int, int]                     ; emote: ago, slot, reaction, x, y
+          / [4, uint, uint]                                     ; end-turn ping: ago, slot
+          / [5, uint, uint, int, int]                           ; map ping: ago, slot, col, row
+          / [uint, * any]
+offer-card = model-id / [model-id, uint]
+offer = [1, * offer-card]
+      / [2, bool, * offer-card]
+      / [3 / 4, * model-id]
+      / [5, * [code, ? (uint / model-id)]]
+      / [6, * [uint, uint, 0..2, ? offer-card]]
+      / [7, * (tstr / [tstr, bool, ? model-id])]
+      / [uint, * any]
 
 action = { 0 => 1, 2 => uint, 3 => net-id, 4 => bstr, 5 => tstr, ? 6 => uint, common, unknown }
 choice = { 0 => 2, 2 => uint, 3 => net-id, 4 => bstr, 5 => uint, ? 6 => tstr, common, unknown }

@@ -79,8 +79,49 @@ can be a platform account ID, so tools must not print it). Text model IDs are `C
 | 0 | uint | Kind (section 3). Always present. | | core 5 |
 | 1 | | Not written (SPGN's anchor; records are numbered by position). Kinds that define key 1 below use it for their own field. | | core 5.1 |
 | 22–28 | | Decision timing: 22 think time, 23 ms since previous record, 24 segment clock start (Unix ms), 25 paused ms, 26 unfocused ms, 27 input lag, 28 game speed. | 9 | E12 |
-| 33 | array | Attention since the previous record. | 10 | E17 |
-| 34 | array | Offers shown since the previous record. | 10 | E17 |
+| 33 | array | Attention since the previous record (2.1). | 10 | E17 |
+| 34 | array | Offers shown since the previous record (2.2). | 10 | E17 |
+
+### 2.1 Attention (key 33, spec 5.12)
+
+An array of entries, each an array `[type, ago, ...]`. `ago` is the ms from the entry's start to the moment the record
+carrying it was written (the recorder's own clock), so it can reach back before the previous record. `slot` is the
+player's position in the run's player list (the save's `players`, 0 in single player). A **model** is a model ID text
+(`CARD.STRIKE_IRONCLAD`), as in registry 3. A game name that a table below lacks (a later build) is written as text
+in place of its number.
+
+| Type | Entry | What |
+|---|---|---|
+| 0 | `[0, 0, n]` | Overflow: n more entries ended in the gap than one record keeps (64). |
+| 1 | `[1, ago, duration, slot, screen, detail?]` | A screen open for `duration` ms. |
+| 2 | `[2, ago, duration, slot, hover, what]` | A hover held at least the recorder's threshold (`min_hover_ms`, 250 by default). Hover 1 card, 2 relic, 3 potion (`what` a model); 4 rest-site option (`what` its index among the room entry's options, Boundary key 11). |
+| 3 | `[3, ago, slot, reaction, x, y]` | An emote from the reaction wheel; x and y the game's normalized screen position × 1000. |
+| 4 | `[4, ago, slot]` | An end-turn ping. |
+| 5 | `[5, ago, slot, col, row]` | A map ping on node (col, row). |
+
+**Screens** (the game's `NetScreenType`, v0.114.0 order): 1 Room, 2 Map, 3 Settings, 4 Compendium, 5 DeckView, 6
+CardPile, 7 SimpleCardsView, 8 CardSelection, 9 GameOver, 10 PauseMenu, 11 Rewards, 12 Feedback, 13
+SharedRelicPicking, 14 RemotePlayerExpandedState (a teammate's deck, relics and potions); Cairn's own: 20 InspectCard,
+21 InspectRelic. Detail: on 6 the pile (the game's `PileType`: 1 Draw, 2 Hand, 3 Discard, 4 Exhaust, 5 Play, 6
+Deck); on 14 the slot of the player viewed; on 20 and 21 the model. **Reactions** (the game's `ReactionType`): 1
+Exclamation, 2 Skull, 3 ThumbDown, 4 SadSlime, 5 QuestionMark, 6 Heart, 7 ThumbUp, 8 HappyCultist.
+
+### 2.2 Offers (key 34, spec 5.12)
+
+An array of entries, each `[type, ...]`, for the recording player's own screens. A **card** is a model, or `[model,
+upgrades]` when upgraded.
+
+| Type | Entry | Shown by |
+|---|---|---|
+| 1 | `[1, card...]` | A card reward's cards (after relics changed them). |
+| 2 | `[2, can skip, card...]` | A choose-a-card screen (Discover and the like, in or out of a fight). |
+| 3 | `[3, relic...]` | A choose-a-relic screen. |
+| 4 | `[4, relic...]` | A treasure chest's relics. |
+| 5 | `[5, reward...]` | A rewards screen. A reward is `[type]` or `[type, value]`: the type as RewardClaim key 3, then the gold, or the relic, potion or special card's model. |
+| 6 | `[6, entry...]` | A shop's stock as it opens. An entry is `[kind, price, state, model?]`: kind as ShopBuy key 2, state 0 for sale, 1 on sale, 2 sold out; no model for card removal. |
+| 7 | `[7, option...]` | An event page's options (a page with none is not written). An option is its text key, or `[key, locked, relic?]` when it is locked or shows a relic. The usual key `EVENT.pages.PAGE.options.OPTION` of the room's event (Boundary key 10) is written `PAGE.OPTION`; any other key in full. |
+
+One record carries at most 16 offers; more in one gap are dropped.
 
 ## 3. Record kinds and their keys
 

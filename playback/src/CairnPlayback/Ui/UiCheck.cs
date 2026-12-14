@@ -244,6 +244,10 @@ internal static class UiCheck
                 return ReplaySession.Current != null ? "the taken-over run did not end" : null;
             }
             case "details": Press(Find<Button>("CairnDetails")); return null;
+            case "attention": // the Attention section's header (0.28.0): open or close it
+                if (Find<Button>("CairnAttention") is not { Visible: true } att) return "no Attention toggle (the tape has no attention records)";
+                Press(att);
+                return null;
             case "quit":
                 Press(Find<Button>("CairnQuit"));
                 await WaitAsync(() => ReplaySession.Current == null && MainMenuHook.Menu is { } mm && GodotObject.IsInstanceValid(mm), 60);

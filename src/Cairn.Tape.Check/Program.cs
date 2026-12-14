@@ -7,6 +7,7 @@ using Cairn.Tape;
 //   vectors gen <dir>        write the vectors' files and expectations from their build steps
 //   size <spgn> <saves dir> <out dir>   tape-size measure (see src/CLAUDE.md); test data copies only
 //   check <tape>...          recorded tapes (and their .tail sidecars) read clean; sizes and counts only
+//   attention <tape>...      what record keys 33 and 34 cost each tape (written again with and without them, q11)
 var sw = Stopwatch.StartNew();
 int rc;
 try
@@ -18,6 +19,7 @@ try
         >= 3 when args[0] == "vectors" && args[1] == "gen" => Vectors.Gen(args[2]),
         >= 4 when args[0] == "size" => SizeMeasure.Run(args[1], args[2], args[3]),
         >= 2 when args[0] == "check" => TapeCheck.Run(args.Skip(1)),
+        >= 2 when args[0] == "attention" => AttentionCost.Run(args.Skip(1)),
         _ => Usage(),
     };
 }
@@ -31,6 +33,6 @@ return rc;
 
 static int Usage()
 {
-    Console.WriteLine("usage: selftest | vectors check <dir> | vectors gen <dir> | size <spgn> <saves dir> <out dir> | check <tape>...");
+    Console.WriteLine("usage: selftest | vectors check <dir> | vectors gen <dir> | size <spgn> <saves dir> <out dir> | check <tape>... | attention <tape>...");
     return 2;
 }

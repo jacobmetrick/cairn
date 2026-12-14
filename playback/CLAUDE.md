@@ -122,6 +122,12 @@ and where they sit written to the check file), `tick:NODE` (a check box pressed)
 for Cairn Recorder 1.16.0's settings panel there. 0.27.2: Take over's tooltip and the line after a hand-off no longer
 say the run is recorded: Cairn Recorder 1.17.0 records a taken-over run only with "Record a taken-over run" on (off by
 default, the user's choice).
+0.28.0: the overlay's **Attention** section (format spec 5.12, Cairn Recorder 1.18.0): a header under the strip, closed by
+default, that lists what the recording player looked at and was offered before the decision the replay waits at (record
+keys 33 and 34 of the records after the previous decision, up to that decision's record), with the game's names
+(`Core/AttentionLines.cs`, game-free, selftest on the format's `attention` vector; `Ui/ReplayOverlay.cs`). A tape without
+the keys has no header at all. Never a step: the replay is the same either way. `--cairn-ui` gains `attention` (the
+header pressed) and the panel state's `attention none|hidden|shown [lines]`. Manual cases: `docs/UI-MANUAL-TESTS.md` J.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

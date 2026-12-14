@@ -156,6 +156,30 @@ On the same two runs the final save cost +19 and −67 bytes and the entry +227 
 here. A tape in progress, or one torn down by a save and quit, has none. A re-record that plays to the run's end gets
 one too (5GA605Z88E8V's v0.115 re-record, `tapes\rh-end-rr`); the route-A table above changes at its next re-record.
 
+### Attention (Recorder 1.18.0, 2026-12-13): **slightly worse**, by choice (+1–4 KB a run, 2–6%)
+
+Recorder 1.18.0 records what the player looked at (record key 33: screens, hovers, inspected cards and relics, emotes,
+pings) and what the game offered (key 34: card rewards, reward screens, shops, chests, event options), format spec
+5.12, behind `record_attention` (on by default). Each tape written again through `Cairn.Tape` with and without the two
+keys, a cut at each room checkpoint, repacked at q11, so only the keys differ (`Cairn.Tape.Check attention`, and
+`size` with `CAIRN_DROP_ATTENTION=1` for the old tapes):
+
+| Tape | What | Without | With | Change |
+|---|---|---|---|---|
+| 0QMW9DE588F4 (48 floors, re-recorded headless) | offers only: 84 offers, 5 screens | 67,014 B | 67,878 B | +864 B (+1.3%) |
+| 7X40QM2N7HKV (48 floors, re-recorded headless) | offers only: 76 offers, 3 screens | 62,621 B | 64,039 B | +1,418 B (+2.3%) |
+| ER0ZY92QYFGU (48 floors, re-recorded headless) | offers only: 80 offers, 1 screen | 75,650 B | 77,051 B | +1,401 B (+1.9%) |
+| L865GRZWSP5A (played, victory; old world's E17) | hovers, screens, offers | 89.7 KB | 92.8 KB | +3.1 KB |
+| D666EULNXUTP (played, to floor 21; old E17) | hovers, screens, offers | 82.7 KB | 86.5 KB | +3.8 KB |
+| H6X4CRBL4B9A (played, to floor 14; old E17) | hovers, screens, offers | 63.8 KB | 65.8 KB | +2.0 KB |
+| VA5WX19WNGX0 (played, first run, floor 6; old E17) | hovers, screens, offers | 45.2 KB | 46.7 KB | +1.5 KB |
+
+A headless re-record has only the offers: nobody hovers or opens screens, so its key 33 is near empty. What a person's
+looking costs comes from the old world's hand-played tapes, whose E17 keys are the same entries with model net IDs in
+place of the new model ID texts (put through `Cairn.Tape`'s writer without their room saves, so the percent against
+them is not a new tape's): about +1.5 to +4 KB a run, the hovers the largest part. On a 56–73 KB full run that is
+about 2–6% (offers 1.3–2.3% of it). `min_hover_ms` (250 ms by default) trades hovers for space.
+
 ### Old tapes over the whole inventory
 
 Over the whole inventory (175 distinct `.spgn` tapes, 619 MB; per tape: the `bytes` and `dumps` columns of the TSV):

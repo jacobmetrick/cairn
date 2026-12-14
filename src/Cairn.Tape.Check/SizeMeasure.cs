@@ -12,6 +12,9 @@ using Cairn.Tape;
 /// test data only (the user's tapes and saves); the output folder should be git-ignored (`tapes/`).</summary>
 static class SizeMeasure
 {
+    /// <summary>CAIRN_DROP_ATTENTION=1: keys 33 and 34 (attention and offers, registry 2) left out, to measure their cost.</summary>
+    static bool DropAttention => Environment.GetEnvironmentVariable("CAIRN_DROP_ATTENTION") == "1";
+
     public static int Run(string spgnPath, string savesDir, string outDir)
     {
         var spgn = File.ReadAllBytes(spgnPath);
@@ -63,6 +66,7 @@ static class SizeMeasure
                 var m = CborValue.NewMap();
                 foreach (var p in rec.Pairs)
                     if (!(p.Key.Type == CborType.UInt && p.Key.U == 1 && kind != 0)) m.Pairs.Add(p); // no anchors
+                if (DropAttention) m.Pairs.RemoveAll(p => p.Key.Type == CborType.UInt && p.Key.U is 33 or 34);
                 if (kind == Kind.Boundary && m.GetUInt(2) == BoundaryType.RoomEnter && pendingRoomRef)
                 { m.Set(41, (ulong)lastCheckpoint); pendingRoomRef = false; }
                 long t1 = Stopwatch.GetTimestamp();

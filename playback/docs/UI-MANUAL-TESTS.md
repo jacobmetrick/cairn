@@ -214,3 +214,26 @@ Recorder's storage as `<seed>_<character>_<mode>_<start>_take1.cairn` (`_take2` 
 | I19 | Main menu → Mods, select Cairn Recorder (Recorder 1.16.0) | Under its name, a panel "Cairn Recorder settings" with one check box, "Record a taken-over run" (unticked, clearly visible: a cream outline; ticked: gold with a tick, Recorder 1.17.1) and a line saying what it does; it does not cover the description; selecting another mod hides it. Seen in a window 2026-12-13 (Recorder 1.17.0): works; the unticked box was hard to see, now drawn |
 | I20 | With the Recorder's settings as installed (Recorder 1.17.0: "Record a taken-over run" unticked), take over a replay and play a move; then tick it and do it again | The first time the run is yours as in I5 but Run History gets no new branch entry; after ticking it, the next Take over makes one |
 | I21 | The Mods screen panel with a controller or the keyboard | 2026-12-13: the keyboard does not work on that page at all (the game's own focus too); left for now, the user's call |
+
+## J. Attention (Playback 0.28.0, Recorder 1.18.0; format spec 5.12)
+
+What the recording player looked at and was offered before each decision, in the overlay's **Attention** section (a
+header like Floors, closed by default). A tape needs Recorder 1.18.0's "Record what you look at" (on by default) to have
+it; a headless re-record has only the offers (nobody hovers). Set-up: play a few floors in a window with Recorder 1.18.0
+(a fight, a card reward, a shop, an event; hover cards and relics, open the draw and discard piles and the deck,
+inspect a card and a relic, open the map), quit to the menu, then replay that run from Run History.
+
+| # | Do | Expect |
+|---|---|---|
+| J1 | Replay an older tape (any route-A tape) | No Attention header at all; the panel looks as before |
+| J2 | Replay the tape you just played | An "Attention" header under the strip, closed (a triangle up) |
+| J3 | Click it (or confirm on it with the keyboard or a controller) | It opens: lines for the decision the replay waits at: "Hovered Bash (0.8 s)", "Looked at the discard pile (1.2 s)", "Inspected …", "Looked at the map (…)", with the game's own names |
+| J4 | Step through a card reward's pick | Before the pick: "Card reward: A, B, C" and the cards you hovered on that screen |
+| J5 | At a shop's first purchase | "Shop: …" with each card, relic and potion and its price (sale and sold-out marked) |
+| J6 | At an event's option | "Options: …" with the page's options (locked ones marked) |
+| J7 | Play, Back and seek with it open | The lines follow the decision the replay waits at; Back shows the earlier decision's lines again |
+| J8 | A decision with nothing recorded before it | "Nothing recorded before this decision." |
+| J9 | Close it, quit, replay another tape with attention | Closed or open as you left it (for the rest of the launch) |
+| J10 | Main menu → Mods → Cairn Recorder | A second check box, "Record what you look at", ticked by default; unticked, the next run's tape has no attention (J1 behaviour on its replay) |
+| J11 | Co-op, both machines recording | Each tape's lines prefix the teammate's entries "Player N:" (their screens, hovers, emotes, pings) |
+| J12 | Long lists | At most ten lines, then "… N more (in the replay log)"; does the panel get too tall? |

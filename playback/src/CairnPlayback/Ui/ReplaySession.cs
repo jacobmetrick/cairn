@@ -54,6 +54,9 @@ internal sealed class ReplaySession
     private (int Floor, Point Point)? _seekPoint;
     private (int Target, string What)? _turn;
     private ReplayScript? _lookup;
+
+    /// <summary>The whole tape's script as a replay from its start sees it (built once), whatever point this replay started from.</summary>
+    public ReplayScript WholeScript => _lookup ??= Lookup();
     private List<FightSpan>? _fights;
     private ulong _lastGo;
     private SeekSpeed? _fast;

@@ -23,7 +23,72 @@ internal static class ReplayOverlay
     private static CanvasLayer? _layer;
     private static PanelContainer? _panel;
     private static ReplaySession? _session;
-    private static Button? _back, _prevTurn, _play, _step, _nextTurn, _skip, _takeOver, _floors, _details, _quit;
+    private static Button? _back, _prevTurn, _play, _step, _nextTurn, _skip, _takeOver, _floors, _details, _quit, _attention;
+    private static Label? _attentionText;
+    private static bool _hasAttention;
+    private static (int After, int UpTo)? _attentionAt;
+
+    /// <summary>The Attention section is open (0.28.0). Off by default; it stays as set for the rest of the launch.</summary>
+    public static bool ShowAttention { get; private set; }
+
+    /// <summary>The tape has attention records, so the Attention toggle shows.</summary>
+    public static bool AttentionShown => _hasAttention && _attention != null && GodotObject.IsInstanceValid(_attention) && _attention.Visible;
+
+    /// <summary>The lines the Attention section shows now, for the UI check.</summary>
+    public static string AttentionText => _attentionText != null && GodotObject.IsInstanceValid(_attentionText) && _attentionText.Visible ? _attentionText.Text : "";
+
+    public static void ToggleAttention()
+    {
+        ShowAttention = !ShowAttention;
+        if (_attention != null) _attention.Icon = UiKit.Texture(ShowAttention ? Glyph.Opened : Glyph.Closed);
+        if (_attentionText != null) _attentionText.Visible = _hasAttention && ShowAttention;
+        _attentionAt = null;
+        ModEntry.Log($"overlay: attention {(ShowAttention ? "shown" : "hidden")}");
+        LinkFocus();
+        Refresh();
+    }
+
+    /// <summary>
+    /// What the recording player looked at and was offered between the last decision before the one the replay waits at
+    /// and that decision (its own record included: keys 33 and 34 describe the gap before the record that carries them).
+    /// At the tape's end: since the last decision.
+    /// </summary>
+    private static void RefreshAttention(ReplayController? c)
+    {
+        if (_attentionText == null || !_attentionText.Visible || c == null) return;
+        var steps = c.Script.Steps;
+        int cursor = Math.Min(c.Cursor, steps.Count);
+        int upTo = cursor < steps.Count ? steps[cursor].Record.Index : int.MaxValue;
+        // The decision before, from the whole tape's script: a replay started from a checkpoint (a seek, a Back's load)
+        // has no earlier steps of its own, and would otherwise list everything since the tape's start.
+        var whole = _session?.WholeScript.Steps ?? steps;
+        int after = whole.LastOrDefault(st => st.IsDecision && st.Record.Index < upTo)?.Record.Index ?? -1;
+        if (_attentionAt == (after, upTo)) return;
+        _attentionAt = (after, upTo);
+        int local = c.Script.IsCoop && c.Script.RecordingPlayerId is { } me ? Math.Max(0, c.Script.SlotOf(me)) : 0;
+        var lines = AttentionLines.Between(c.Script.Records, after, upTo, local, ModelTitle);
+        const int Max = 10;
+        var text = lines.Take(Max).Select(l => l.Text).ToList();
+        if (lines.Count > Max) text.Add($"… {lines.Count - Max} more (in the replay log)");
+        if (lines.Count > Max) foreach (var l in lines.Skip(Max)) ModEntry.Log($"attention: {l.Text}");
+        _attentionText.Text = text.Count == 0 ? "Nothing recorded before this decision." : string.Join("\n", text);
+    }
+
+    /// <summary>A model's title in the game's language (a card's with its upgrade), or null to fall back on its ID.</summary>
+    private static string? ModelTitle(string id)
+    {
+        try
+        {
+            return MegaCrit.Sts2.Core.Models.ModelDb.GetByIdOrNull<MegaCrit.Sts2.Core.Models.AbstractModel>(MegaCrit.Sts2.Core.Models.ModelId.Deserialize(id)) switch
+            {
+                MegaCrit.Sts2.Core.Models.CardModel card => card.TitleLocString.GetFormattedText(),
+                MegaCrit.Sts2.Core.Models.RelicModel relic => relic.Title.GetFormattedText(),
+                MegaCrit.Sts2.Core.Models.PotionModel potion => potion.Title.GetFormattedText(),
+                _ => null,
+            };
+        }
+        catch { return null; }
+    }
     private static Control? _charm;
     private static bool _keyDown;
     private static bool _mouseDown;
@@ -117,6 +182,27 @@ internal static class ReplayOverlay
         _busy = UiKit.Label(14, new Color(0.75f, 0.9f, 1f), width: Width - 20);
         box.AddChild(_busy);
 
+        // Attention (0.28.0, format spec 5.12): what the recording player looked at and was offered before the decision
+        // the replay waits at. A section that opens and closes like Floors, closed by default; not there at all on a tape
+        // without attention records.
+        _hasAttention = session.Tape.Tape.Records.Any(r => !r.Superseded && (r.Value.Get(33) != null || r.Value.Get(34) != null));
+        _attention = new Button
+        {
+            Flat = true, Text = "Attention", Icon = UiKit.Texture(ShowAttention ? Glyph.Opened : Glyph.Closed), Alignment = HorizontalAlignment.Left,
+            TooltipText = "Attention: show or hide what the recording player looked at and was offered before this decision",
+            Name = "CairnAttention", Visible = _hasAttention,
+        };
+        _attention.AccessibilityName = "Attention";
+        _attention.AddThemeFontSizeOverride("font_size", 13);
+        _attention.AddThemeColorOverride("font_color", UiKit.Dim);
+        UiKit.Wire(_attention, ToggleAttention);
+        box.AddChild(_attention);
+        _attentionText = UiKit.Label(13, UiKit.Text, width: Width - 20);
+        _attentionText.Name = "CairnAttentionLines";
+        _attentionText.Visible = _hasAttention && ShowAttention;
+        box.AddChild(_attentionText);
+        _attentionAt = null;
+
         _detailsBox = new VBoxContainer { Visible = false, Name = "CairnOverlayDetails" };
         _detailsBox.AddThemeConstantOverride("separation", 4);
         _title = UiKit.Label(16, UiKit.Gold, width: Width - 20);
@@ -175,6 +261,9 @@ internal static class ReplayOverlay
         _panel = null;
         _shadow = null;
         _strip = null;
+        _attention = null;
+        _attentionText = null;
+        _hasAttention = false;
         _keeper = null;
         _session = null;
     }
@@ -347,7 +436,8 @@ internal static class ReplayOverlay
         var transport = new[] { _prevTurn!, _back!, _play, _step!, _nextTurn!, _skip!, _takeOver!, _details!, _quit! };
         bool speedShown = _speedRow?.Visible == true;
         Control? stripTarget = StripShown ? _strip.ButtonFor(_strip.Marked > 0 ? _strip.Marked : 1) : speedShown ? _speed : null;
-        Control? below = speedShown ? _speed : null;
+        Control? attention = AttentionShown ? _attention : null;
+        Control? below = speedShown ? _speed : attention;
         // The strip's header sits between the buttons and the strip.
         Control up = _floors ?? (Control)_play;
         _strip.LinkNeighbours(up, below ?? stripTarget);
@@ -368,7 +458,14 @@ internal static class ReplayOverlay
         if (_speed != null && (StripShown ? stripTarget : _play) is { } above)
         {
             _speed.FocusNeighborTop = _speed.GetPathTo(above);
-            _speed.FocusNeighborBottom = _speed.GetPathTo(_speed);
+            _speed.FocusNeighborBottom = _speed.GetPathTo(attention ?? _speed);
+        }
+        // Attention (0.28.0) is the panel's last row: up to the speed slider, the strip or the Floors header.
+        if (attention != null)
+        {
+            Control above2 = speedShown && _speed != null ? _speed : stripTarget ?? (Control?)_floors ?? _play;
+            attention.FocusNeighborTop = attention.GetPathTo(above2);
+            attention.FocusNeighborBottom = attention.FocusNeighborLeft = attention.FocusNeighborRight = attention.GetPathTo(attention);
         }
     }
 
@@ -522,6 +619,7 @@ internal static class ReplayOverlay
                   + (c.Script.IsCoop && ReplayScript.OwnerOf(step.Record) is { } owner ? $" [{c.PlayerLabel(owner)}]" : "");
             _status!.Text = c == null ? (s.Busy ?? "") : (c.Waiting is { } w && c.PausedAt == null ? $"{c.Status}. {w}" : c.PausedAt != null ? (playing ? "Playing" : "Paused at the next decision") : c.Status);
         }
+        RefreshAttention(c);
         UpdateHint();
     }
 
@@ -548,6 +646,7 @@ internal static class ReplayOverlay
             $"details {(DetailsShown ? "shown" : "hidden")}",
             $"panel {(PanelShown ? "shown" : "hidden")}{PanelPlace()}", $"strip {(StripShown ? "shown" : "hidden")}",
             $"speed {(_speedRow?.Visible == true ? "shown" : "hidden")}", $"charm {(_charm != null && GodotObject.IsInstanceValid(_charm) ? "on" : "none")}{(_keyHint != null && GodotObject.IsInstanceValid(_keyHint) ? (_keyHint.Visible ? " (key shown)" : " (key hidden)") : "")}",
+            $"attention {(!AttentionShown ? "none" : ShowAttention ? $"shown [{AttentionText.Replace("\n", " / ")}]" : "hidden")}",
             $"floor marked {_strip?.Marked ?? 0}{(_strip?.Choosing != null ? ", chooser open" : "")}",
             _strip?.TicksFacts() ?? "no strip",
             _session?.CurrentTurn is { } turn ? $"turn {turn.Turn} of {turn.Fight.Turns.Count}" : "no fight",

@@ -26,6 +26,9 @@ internal static class ModsScreenSettings
         ("CairnRecordTakeOver", "Record a taken-over run",
             "When you take over a replay in Cairn Playback, record what you play from there as a new tape branched from the replayed one.",
             c => c.RecordTakeOver, (c, v) => c.RecordTakeOver = v, "record_take_over"),
+        ("CairnRecordAttention", "Record what you look at",
+            "Record the cards, relics and screens you look at and what each reward, shop and event offered, so Cairn Playback can show them. Adds a few KB to a tape. From the next run.",
+            c => c.RecordAttention, (c, v) => c.RecordAttention = v, "record_attention"),
     };
 
     /// <summary>The info panel shows a mod: this one gets the settings panel, any other hides it.</summary>
