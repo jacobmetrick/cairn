@@ -213,6 +213,15 @@ internal static class FightCopies
         if (copy.Kind == CopyKind.Rewards ? (screen = RewardScreenOf()) == null || !OnItsScreen(copy, screen) : RoomScreens.Kind() != copy.Kind) return null;
         long t0 = Stopwatch.GetTimestamp();
         if (screen != null && !await RewardScreen.CloseOverAsync(rc, screen)) return null;
+        // From the map vote after the rewards (the map opened by their proceed, 0.12.0) the map is closed as its back
+        // button closes it, back onto the rewards screen: before 0.32.0 it stayed open over the rewards, and over a card
+        // reward's pick that waits with its cards open.
+        bool mapClosed = false;
+        if (screen != null && MegaCrit.Sts2.Core.Nodes.Screens.Map.NMapScreen.Instance is { IsOpen: true } map)
+        {
+            map.Close(animateOut: false);
+            mapClosed = true;
+        }
         bool skipped = false;
         if (screen == null && RewardScreen.Offered() != null)
         {
@@ -267,6 +276,7 @@ internal static class FightCopies
         return $"in-memory copy of record #{record} ({where}) written back in {restoreMs:F1} ms ({writes} write(s), {errors} field errors, checksum {(exact ? "equal to the copy's" : "DIFFERS from the copy's")}"
             + (renewed > 0 ? $", {renewed} completion source(s) renewed" : "") + $"), screen in {screenMs:F0} ms"
             + (fails.Count > 0 ? $" (screen: {string.Join(", ", fails)})" : "")
+            + (mapClosed ? "; the map closed first" : "")
             + (skipped ? "; the option's rewards screen skipped first" : "")
             + (closed ? "; a screen the option left open closed first" : "");
     }

@@ -208,7 +208,20 @@ relic screen and makes the local hand the pointer, which in a replay sat under t
 and went away with the keyboard's focus. While a replay holds the run the cursor stays shown and the hands are the
 run's (the user's choice A): no hand follows the viewer's mouse or focus, each is sent away while the players pick, and
 the game brings them in for the awards and the contest (`Ui/TreasureHands.cs`, patches on `NHandImageCollection`; the
-same in v0.115). `--cairn-ui` gains `hands`. Manual cases: `docs/UI-MANUAL-TESTS.md` O.
+same in v0.115). `--cairn-ui` gains `hands`. Manual cases: `docs/UI-MANUAL-TESTS.md` P.
+
+0.32.0, the user's windowed look of 2026-12-14: a card reward's pick waits with its cards on screen. A pick whose claim
+comes after it (every tape before Recorder 1.9.0; a co-op seat watched that did not record the tape; a reward opened and
+closed, or skipped) had its step open the reward and answer it at once, so the cards offered were never seen. Before the
+overlay waits at such a pick the replay opens the reward itself, as the pick's step would
+(`ReplayController.OpenCardRewardBeforeWaitAsync`: the look-ahead of `StartInputThatAsksForChoiceAsync` limited to a
+card reward on a rewards screen on top; a Smith, a shop removal and the rest are still started by their step), as a map
+vote waits with the map open; a claim before its pick (1.9.0 on) opened it at its own step already. Only at a wait: a
+Back on its way, a load's or a seek's replay and the unattended check never open it early. The Back gate's copy is taken
+before, on the rewards screen, and a Back from the open card screen closes it over that copy. A Back from a map vote to
+a rewards decision closes the map (`NMapScreen.Close`, as its back button) before the copy is written back: it stayed
+open over the rewards, and over a pick's card screen. `--cairn-ui`'s `try:`, `tryok:` and `handoff:` take `cardpick`
+(the first card on an open card reward's screen). `docs/UI-MANUAL-TESTS.md` P.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -400,7 +413,7 @@ an input (`MarkCardClaimsBeforeTheirPicks`, `PickClaims`): `UiDriver.ClaimReward
 and position on the rewards screen (the screen's `_rewardsSet`; else by type and model, as for every older claim)
 and waits for the card screen, which the pick then answers. So those picks need no look-ahead (`started early
 because choice`); a card reward opened and closed without a pick, and every tape before 1.9.0, still use the look-ahead
-and `CardRewardPlan` (which counts such a claim after its pick). The claim and its pick are one decision (one number in the count, so a tape has as many as before 1.9.0; for Back, made at the claim, or at the first pick when a reward takes two and the claim comes between them: J342LPTVTCR2 #113-#115). So the Back gate takes no
+and `CardRewardPlan` (which counts such a claim after its pick); from the overlay such a pick waits with its reward opened first (0.32.0). The claim and its pick are one decision (one number in the count, so a tape has as many as before 1.9.0; for Back, made at the claim, or at the first pick when a reward takes two and the claim comes between them: J342LPTVTCR2 #113-#115). So the Back gate takes no
 copy at such a pick (0.18.1): the claim's gate took it, and the rewards screen under the open card screen is never idle,
 so 0.16.0 waited out the copy's 5 s at every card pick (MIGRATION-MEASURES "Back time"). A room copy's wait that times
 out is logged ("the copy's wait timed out"); a normal replay has none. The raw feed of 0.10.0 (`--cairn-feed=raw`, RawInputs fed through the game's local methods) was taken
@@ -558,7 +571,8 @@ about it: the shared notes' `overlay-handover.md`; the test lists for a windowed
   something there, `RoomGlyph.RewardsDecided`) loads the latest checkpoint before that point's first decision (a fight
   end's checkpoint lands on the rewards) and replays to it, as a Back's load does (`StepBack.GoTo`, case
   `overlay-seek` in `back-*.tsv`). A map vote waits with the map open (`UiDriver.AdvanceToMapAsync` before the wait):
-  a Back from a fight's first decision showed the room before and Step chose at once.
+  a Back from a fight's first decision showed the room before and Step chose at once. A card reward's pick waits with
+  its cards open (0.32.0, `OpenCardRewardBeforeWaitAsync` before the wait).
 - `LoadingScreen` (0.12.0): a seek (from the main menu or in a run) shows an opaque screen with a turning reel, what
   loads and the tape's name until the replay waits at its first decision (the main menu sped up by fast mode and the
   map's marker flicking to its X are not seen); a Back that loads keeps the screen's still (`ScreenCover`) with a small
@@ -601,8 +615,8 @@ check: clean` or `N failure(s)`. Actions: `open` (the compendium, then its Run H
 button, 0.29.0), `timer[:recorded|:N]` (the run timer as the game reads it, written to the check file; `recorded`: it must
 read the tape's time at the last performed record, N: N seconds, within a second), `seat:N` (Run History's icon of player N, 0.30.0), `watch:N` (the overlay's Watch as button of player N, 0.30.0), `page` (Run History's page whole: its selected player icon live and of the shown run, no "Out of date run history"; `quit` checks it when it comes back to Run History, 0.30.1), `entry:prev|next` (the newer or older page, as the screen's arrows, then `page`, 0.30.1), `floor:FLOOR[:POINT]`
 (`POINT` `Room`, `Fight`, `Rewards`, `TurnK`: the chooser's button; without one the room's start), `point:POINT`, `floors`, `prevturn`, `nextturn`, `cards` (each hand card node's state and effects, in the game's log), `hands` (a co-op chest's relic screen, waited for: the cursor shown, each hand's state written, a mouse motion the local hand must not follow; 0.31.6),
-`key:KEY` (through the game's input: `key:F8`), `charm`, `quit` (the pause menu's Stop, 0.31.0), `pause`, `takeover` and `resume` (the Take over button, armed or called off), `handoff:MOVE` (`card` or `endturn` after Take over: the run must be handed over and the overlay gone), `giveup` (a taken-over run given up through the pause menu, its confirmation and the game over screen, its quote the game's own, 0.31.0 and 0.31.1), `gameover[:abandon|combat|event|win]` (the game over screen's entry and quote, 0.31.1), `endscreen:history|menu` (the game over screen left through Continue and its last button, its label checked, 0.31.3), `pagetext:TEXT` (a label on Run History's page shows TEXT, 0.31.3), `try:MOVE` and `tryok:MOVE` (a move of the player's
-own, `card` or `endturn`, that the guard must refuse or let through), `nav:ACTION`, `press`, `focus:NAME`,
+`key:KEY` (through the game's input: `key:F8`), `charm`, `quit` (the pause menu's Stop, 0.31.0), `pause`, `takeover` and `resume` (the Take over button, armed or called off), `handoff:MOVE` (`card`, `endturn` or `cardpick` after Take over: the run must be handed over and the overlay gone), `giveup` (a taken-over run given up through the pause menu, its confirmation and the game over screen, its quote the game's own, 0.31.0 and 0.31.1), `gameover[:abandon|combat|event|win]` (the game over screen's entry and quote, 0.31.1), `endscreen:history|menu` (the game over screen left through Continue and its last button, its label checked, 0.31.3), `pagetext:TEXT` (a label on Run History's page shows TEXT, 0.31.3), `try:MOVE` and `tryok:MOVE` (a move of the player's
+own, `card`, `endturn` or `cardpick` (0.32.0: the first card on an open card reward's screen), that the guard must refuse or let through), `nav:ACTION`, `press`, `focus:NAME`,
 `expect:TEXT` (`+` for a space), `wait:SECONDS`, `picture` (with `-Windowed`: a picture of the window in `checks/ui-picture-TIME.png`), `autoslay:SEED` (the game's own AutoSlay, compiled into release builds with its command line off, plays a saved run from the main menu to its end and quits: a run the game writes a `.run` for, for Run History tests), `historyvs:TEXT` (after `open`: the run whose tape holds TEXT and has a `.run`, its tape-only page and the game's `.run` written as the game's JSON to `checks/history-SEED-tape.json` and `-run.json` and compared field by field; any difference fails) `migratevs:PATH` (a `.run` file outside, perhaps from an older game, read by `SaveMigrations` against the game's own load of its copy in the history folder, field by field) (`Ui/UiCheck.cs`). Run 2026-12-12 in `cn-ui-1` on 0QMW9DE588F4, the
 daily 25_11_2026_1P and ER0ZY92QYFGU (floor 38's Battleworn Dummy, an event's fight): browser focus list → strip →
 Replay, Step, Play, Back in a fight and into the previous room's map choice (map open), seeks by the strip both ways and

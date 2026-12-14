@@ -252,7 +252,7 @@ internal static class UiCheck
                 await Frames(3);
                 return ts.TakeOverPending == (verb == "takeover") ? null : $"Take over is {(ts.TakeOverPending ? "still armed" : "not armed")}";
             }
-            case "handoff": // handoff:MOVE (card, endturn): the player's first move after Take over hands the run over and goes through
+            case "handoff": // handoff:MOVE (card, endturn, cardpick): the player's first move after Take over hands the run over and goes through
             {
                 if (ReplaySession.Current is not { } hs) return "no replay";
                 int before = hs.RefusedCount;
@@ -575,7 +575,7 @@ internal static class UiCheck
 
     /// <summary>
     /// Makes a move as the player would, through the entry point the game's own input calls: <c>card</c> (the first card
-    /// in hand), <c>endturn</c> (the End Turn button). Returns why it could not, or null.
+    /// in hand), <c>endturn</c> (the End Turn button), <c>cardpick</c> (the first card on an open card reward's screen). Returns why it could not, or null.
     /// </summary>
     private static string? TryMove(string what)
     {
@@ -586,6 +586,17 @@ internal static class UiCheck
                 var card = ReplayController.Me?.PlayerCombatState?.Hand.Cards.FirstOrDefault();
                 if (card == null) return "no card in hand";
                 card.TryManualPlay(null);
+                return null;
+            }
+            case "cardpick":
+            {
+                // The first card on an open card reward's screen, as the player's click: its holder's Pressed signal,
+                // which the screen's SelectCard answers (the input guard's entry point).
+                if (MegaCrit.Sts2.Core.Nodes.Screens.Overlays.NOverlayStack.Instance?.Peek() is not MegaCrit.Sts2.Core.Nodes.Screens.CardSelection.NCardRewardSelectionScreen screen)
+                    return "no card reward screen on top";
+                if (All(screen).OfType<MegaCrit.Sts2.Core.Nodes.Cards.Holders.NCardHolder>().FirstOrDefault() is not { } holder)
+                    return "no card on the card reward screen";
+                holder.EmitSignal(MegaCrit.Sts2.Core.Nodes.Cards.Holders.NCardHolder.SignalName.Pressed, holder);
                 return null;
             }
             case "endturn":

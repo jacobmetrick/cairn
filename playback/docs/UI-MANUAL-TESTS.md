@@ -390,3 +390,37 @@ Headless (`--cairn-ui`), 2026-12-14, env `cn-thands` (v0.114, both mods, the tap
 `open,pick:UKZK,start:6,step,hands,step,hands,step,hands,step,hands,step,hands`, clean: at each wait of both rounds the
 cursor shown, the hands away while picking (`state 0`, not shown) and frozen in for the awards (`state 1`), and a mouse
 motion leaves the local hand's target alone. Not yet seen in a window.
+
+## P. A card reward's pick shows its cards (0.32.0)
+
+The user's look of 2026-12-14: in a replay the card reward screen was never seen, so the cards offered were not either.
+A card claim recorded after its pick (every tape before Cairn Recorder 1.9.0; in co-op, the claims of a seat that did
+not record the tape, so all of the watched player's when it is not the recording seat) left the pick's step to open
+the reward and answer it at once. Now the replay opens the reward before it waits at the pick, as a map vote waits
+with the map open: Step picks. A claim recorded before its pick (Recorder 1.9.0 on, watched as the recording seat)
+already waited with the screen open, between the claim's Step and the pick's. Env `cn-cardpick` (v0.114; in the
+Recorder's storage: 0QMW9DE588F4 from `tapes\rra` (before 1.9.0) and `rra20`, UKZK8EKNGQ67 player 1's tape,
+BHZSEBQ0SHYG), `sts2env.ps1 solo cn-cardpick`.
+
+| # | Do | Expect |
+|---|---|---|
+| P1 | 0QMW9DE588F4, the older tape (`…1797029772`): floor 2's Rewards, then Step once (the gold) | The card screen, "Choose a Card": Bloodletting, Taunt, Shrug It Off and Skip; the overlay paused there. Step: Bloodletting taken, then the map |
+| P2 | At that card screen, click a card yourself, then Skip | Each refused, with the overlay's line; the screen stays |
+| P3 | Back from the card screen | The rewards screen (the gold not yet taken); Step, Step: the card screen again |
+| P4 | Step to the map, then Back | The card screen again, the map closed (before 0.32.0 a Back from the map to the rewards left the map open over them) |
+| P5 | Floor 7's Rewards (the elite), Step twice | The card screen of the reward the player skipped; Step: skipped, then the map |
+| P6 | Floor 2's Rewards, Play at 1 a second | The card screen shows for its moment before the pick, as each decision does |
+| P7 | At floor 7's card screen, Take over, then click a card | The run is yours with that card taken; the overlay gone |
+| P8 | The newer tape (`…1797079657`), floor 2's Rewards, Step, Step | The card reward opens on the claim's Step and waits there (as before 0.32.0); Step picks |
+| P9 | UKZK8EKNGQ67, player 2's icon, floor 2's Rewards | The replay starts on player 2's card screen (Dagger Spray, Cloak and Dagger, Poisoned Stab). Player 1's icon: the second Step opens Taunt's screen |
+| P10 | BHZSEBQ0SHYG floor 20 (the Blitz merchant), Step through its card purchases | Each purchase's card screen shows before its pick, the first one too (a reward opened and closed: Skip) |
+| P11 | Seek to floor 8, and Back from floor 3's first decision | No card screen flashes on the way; the replay waits only where it lands |
+
+Headless (`--cairn-ui`), 2026-12-14, `cn-cardpick` with Playback 0.32.0, all clean: the older 0QMW tape
+`start:2:Rewards,step` (card screen at #48), `try:cardpick` refused, Back to #47 and Step again, Step to the map and Back
+(card screen at #48, map closed), floor 7's skipped reward (#246) and Back to it from the map, `takeover,handoff:cardpick`;
+`start:3,back` (to #50 by a load replayed across #48 without stopping), `play:6` over floor 2's rewards, `floor:8`;
+UKZK8EKNGQ67 `seat:2,start:2:Rewards` (player 2's pick #140 waits on its card screen) and `seat:1` (claim #142 opens it,
+pick #143 waits); BHZSEBQ0SHYG `start:20`, its five picks each on its card screen, Backs among them. With `-Windowed`,
+`picture` at the older tape's #48 and at UKZK's player 2 #140 shows the three cards and Skip under the paused overlay.
+P1–P11 not yet seen by the user in a window.

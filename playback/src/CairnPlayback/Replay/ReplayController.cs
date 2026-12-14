@@ -1036,9 +1036,9 @@ internal sealed partial class ReplayController
         SetWaiting("Waiting for the game to ask for this choice");
 
         // The choice may belong to an input recorded after it: a card reward taken from the rewards screen, a rest
-        // site Smith, a shop card removal. Start that input now so the game asks.
-        bool Asking() => _broker.HasPending || UiDriver.FindPendingCardReward() != null || UiDriver.FindPendingRelicSelection() != null
-            || UiDriver.FindPendingBundleSelection() != null || ScreenAnswer.FindPending() != null;
+        // site Smith, a shop card removal. Start that input now so the game asks. (Before the overlay's wait at a card
+        // reward's pick, that reward is open already: OpenCardRewardBeforeWaitAsync.)
+        bool Asking() => IsAskingForChoice();
         // The input's screen may not be up yet (Brain Leech's card reward appears after its damage), so keep trying until
         // the game asks or one input has been started, within the same 10 seconds.
         var deadline = Time.GetTicksMsec() + 10000;
@@ -1099,12 +1099,50 @@ internal sealed partial class ReplayController
         _ => r.ToString(),
     };
 
-    /// <summary>Starts the recorded input a choice belongs to, if its screen is up. True when something was started.</summary>
-    private async Task<bool> StartInputThatAsksForChoiceAsync(ReplayStep choiceStep)
+    /// <summary>The game asks for a choice now: a selector's request, a card reward's pick, a relic or bundle choice, a
+    /// card screen shown without the selector.</summary>
+    private bool IsAskingForChoice() => _broker.HasPending || UiDriver.FindPendingCardReward() != null || UiDriver.FindPendingRelicSelection() != null
+        || UiDriver.FindPendingBundleSelection() != null || ScreenAnswer.FindPending() != null;
+
+    /// <summary>
+    /// Before the overlay waits at <paramref name="step"/>, a card reward's pick whose reward the replay opens itself (a
+    /// tape before Cairn Recorder 1.9.0, whose claim comes after its pick; a co-op seat watched that did not record the
+    /// tape; a card reward opened and closed before it is claimed, or skipped): the reward is opened first, as the pick's
+    /// own step would, so the wait shows the cards offered and Step picks. The player saw that screen; before 0.32.0 the
+    /// step opened it and answered it at once, and the cards offered were never seen. A claim written before its pick
+    /// (Recorder 1.9.0 on) opened the screen at its own step already. Only a card reward on a rewards screen on top: a
+    /// rest site's Smith, a shop's removal and the rest are still started by their step. The Back gate took its copy
+    /// before this, on the rewards screen, and a Back from the open card screen closes it over that copy
+    /// (<c>FightCopies.RestoreInRoomAsync</c>), as from a pick after its claim.
+    /// </summary>
+    internal async Task OpenCardRewardBeforeWaitAsync(ReplayStep step)
+    {
+        if (step.Role != StepRole.Choice || Script.IsTeammates(step.Record) || IsAskingForChoice()) return;
+        if (UiDriver.CardRewardOffers().Count == 0) return;
+        if (!_choices.TryGetValue(step.Record.Index, out var decoded) || !decoded.Ok) return;
+        try
+        {
+            if (!await StartInputThatAsksForChoiceAsync(step, cardRewardsOnly: true)) return;
+            if (await WaitUntilAsync(() => UiDriver.FindPendingCardReward() != null, 5))
+                Log.Line($"#{step.Record.Index} step {step.Number}: the card reward is open for the wait at its pick.");
+        }
+        catch (Exception ex)
+        {
+            // The step opens it then, as before.
+            ModEntry.LogError($"Opening the card reward before the wait at #{step.Record.Index} failed: {ex}");
+        }
+    }
+
+    /// <summary>
+    /// Starts the recorded input a choice belongs to, if its screen is up. True when something was started. With
+    /// <paramref name="cardRewardsOnly"/>, only a card reward on the rewards screen is opened, and nothing when the input
+    /// the choice belongs to is something else (<see cref="OpenCardRewardBeforeWaitAsync"/>).
+    /// </summary>
+    private async Task<bool> StartInputThatAsksForChoiceAsync(ReplayStep choiceStep, bool cardRewardsOnly = false)
     {
         // A card removal the player opened in a shop and cancelled: an empty deck choice and no removal purchase after
         // it. Open the removal service; the empty choice cancels it.
-        if (IsCancelledShopRemoval(choiceStep) && await UiDriver.OpenCardRemovalAsync(this, choiceStep))
+        if (!cardRewardsOnly && IsCancelledShopRemoval(choiceStep) && await UiDriver.OpenCardRemovalAsync(this, choiceStep))
         {
             Log.Line($"#{choiceStep.Record.Index}: opened the shop's card removal for this empty deck choice (cancelled in the recording).");
             return true;
@@ -1116,6 +1154,7 @@ internal sealed partial class ReplayController
             var s = Script.Steps[i];
             // A teammate's records are theirs: their choices come with their own messages.
             if (Script.IsTeammates(s.Record)) continue;
+            if (cardRewardsOnly && s.Record is RestOptionRecord or AuxRecord { AuxType: AuxRecord.RestOption } or ShopBuyRecord) return false;
             // A rest option the player opened and cancelled (a Smith closed without upgrading) has only its kind-10
             // record, no aux rest_option. Open it so the game asks; the empty choice then cancels it.
             if (s.Record is RestOptionRecord opened
@@ -1147,7 +1186,12 @@ internal sealed partial class ReplayController
                 return true;
             }
             // A card reward may also be taken before a later skip or map vote; keep looking past actions.
-            if (s.Role == StepRole.Input && s.Record is not ActionRecord) break;
+            if (s.Role == StepRole.Input && s.Record is not ActionRecord)
+            {
+                // The choice belongs to another input (a claim that asks, say): no card reward to open for the wait.
+                if (cardRewardsOnly) return false;
+                break;
+            }
         }
         // Card rewards that the player skipped are recorded only after the map vote; open one if it is on screen.
         if (!await UiDriver.OpenCardRewardAsync(this)) return false;

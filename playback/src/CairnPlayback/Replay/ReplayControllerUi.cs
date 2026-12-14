@@ -68,6 +68,14 @@ internal sealed partial class ReplayController
             try { await UiDriver.AdvanceToMapAsync(this); }
             finally { _performing--; _performedUntil = Godot.Time.GetTicksMsec() + OwnMoveGraceMs; }
         }
+        // A card reward's pick waits with the cards offered on screen, as the player saw them: the replay opens the reward
+        // first when the pick's own step would (a claim recorded after its pick); a claim before its pick opened it already.
+        if (stuck == null && step.Role == StepRole.Choice)
+        {
+            _performing++;
+            try { await OpenCardRewardBeforeWaitAsync(step); }
+            finally { _performing--; _performedUntil = Godot.Time.GetTicksMsec() + OwnMoveGraceMs; }
+        }
         PausedAt = step;
         Stuck = stuck;
         s.Notify();
