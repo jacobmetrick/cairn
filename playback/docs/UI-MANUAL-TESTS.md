@@ -306,7 +306,7 @@ a co-op run where only **one** seat's tape is there (import one tape of UKZK8EKN
 
 The overlay has no Stop (■) button any more: a replay is left from the game's pause menu (Esc), its **Stop**. After
 Take over the pause menu offers the game's **Give Up** only. Use 0QMW9DE588F4 from Run History; for M6–M8 tick
-"Record a taken-over run" on Cairn Recorder's panel (main menu → Mods) first.
+"Record a taken-over run" on Cairn Recorder's panel (main menu → Mods) first (M5 needs a branch: from an earlier M6–M8, or `cn-pmgu`'s `_take1`).
 
 | # | Do | Expect |
 |---|---|---|
@@ -314,7 +314,8 @@ Take over the pause menu offers the game's **Give Up** only. Use 0QMW9DE588F4 fr
 | M2 | F8, then the right arrow along the row | The focus goes Play → … → Take over → Details and stops at Details; down still goes to Floors |
 | M3 | Esc while the replay waits at a decision | Resume, Settings, Compendium, **Stop** (in the menu's blue); no Give Up, no Save and Quit; up and down go round the four |
 | M4 | Stop | "Leaving the replay…", then back on the run's page in Run History |
-| M5 | Esc at a stuck step (or at the tape's end, Step to the last decision), then Stop | The same four buttons with Stop (not the game's Give Up and Save and Quit); Stop leaves as in M4 |
+| M5 | The tape's end mid-run: in Run History pick a `_takeN` branch of 0QMW9DE588F4 (it ends in floor 9's fight, where Take over was), click floor 9, Play until the overlay's buttons dim (the tape's end), then Esc and Stop | The same four buttons with Stop (not the game's Give Up and Save and Quit); Stop leaves as in M4. (A stuck step can't be made on purpose in a window; the headless check's `stuck` covers it) |
+| M5b | The tape's end at the run's end: 0QMW9DE588F4 itself, floor 48, Play to its end (the victory screen). Try Esc | Headless, the pause menu opened there (by the top bar's pause button) shows Stop and Stop goes back to Run History. In a window: does Esc open it over the victory screen? If not, the game's own Continue → Main Menu leaves the replay (to the main menu, not Run History): note which |
 | M6 | Take over in a fight (floor 9), play a card, then Esc | Resume, Settings, Compendium, **Give Up** only: no Save and Quit, no Quit, no Stop; up and down go round the four |
 | M7 | Give Up, confirm | The game's own game over screen (abandoned); Continue, then Main Menu: back at the main menu, as after any given-up run |
 | M8 | Compendium → Run History | A new entry for the branch (`_takeN`), an abandoned run ended at the floor you gave up on; the original run's entry unchanged; the branch replays from its charm to where you gave up |
