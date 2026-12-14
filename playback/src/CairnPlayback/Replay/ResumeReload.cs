@@ -63,7 +63,7 @@ internal sealed class ResumeReload
                     // The resume's own checkpoint (point 0) comes before the echoes: it is where the reset applies, but
                     // the scan goes on past it to see whether the reload's room is a fight (an echoed CombatStart).
                     // Stopping there missed the fight, so the reset waited for the step loop to reach the checkpoint,
-                    // which a replay can do after the fight's first turn start (KPFVKNM6DRN8 #545, Playback 0.31.3).
+                    // which a replay can do after the fight's first turn start (KPFVKNM6DRN8 #545, Playback 0.31.4).
                     if (s.Record.KindValue == (int)RecordKind.Checkpoint)
                     {
                         if (apply < 0) apply = s.Record.Index;

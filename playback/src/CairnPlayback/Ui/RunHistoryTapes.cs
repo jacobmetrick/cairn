@@ -818,6 +818,12 @@ internal static class RunHistoryTapes
     private static string? _returnTo;
     private static int? _returnWatch;
 
+    /// <summary>A replay started here goes back to its run in Run History when it ends.</summary>
+    public static bool WillReturn => _returnTo != null;
+
+    /// <summary>The replay's end leads to the main menu instead (a taken-over run, <see cref="MainMenuHook"/>).</summary>
+    public static void ForgetReturn() => _returnTo = null;
+
     /// <summary>The overlay switched the watched seat (<see cref="ReplaySession.WatchAsAsync"/>): the way back picks that player.</summary>
     public static void Watched(int? player)
     {

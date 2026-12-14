@@ -208,7 +208,7 @@ namespace CairnPlayback.Core
                 Checkpoint = last.Record,
                 End = claim == null ? End.InProgress : claim is >= 0 and <= 2 ? (End)claim : End.Ended,
             };
-            facts.SaveJson = Complete(tape.Load(last).SaveJson, rooms, out facts.FloorsAdded);
+            facts.SaveJson = Complete(tape.Load(last).SaveJson, rooms, out facts.FloorsAdded, facts.End is End.Defeat or End.Abandoned);
             return facts;
         }
 
@@ -227,8 +227,9 @@ namespace CairnPlayback.Core
 
         /// <summary>The save with a <c>map_point_history</c> entry for each floor of <paramref name="rooms"/> past the
         /// history's last (a checkpoint can come before the run's last floor): its point and room types, and each player's
-        /// HP and gold as the floor before left them.</summary>
-        public static string Complete(string saveJson, IReadOnlyList<RoomGlyph> rooms, out int added)
+        /// HP and gold as the floor before left them. A run that <paramref name="died"/> (lost, or given up: the game kills
+        /// every player first) ends at 0 HP on its last floor, as the game's run end writes it.</summary>
+        public static string Complete(string saveJson, IReadOnlyList<RoomGlyph> rooms, out int added, bool died = false)
         {
             added = 0;
             var root = JsonNode.Parse(saveJson) as JsonObject ?? throw new System.IO.InvalidDataException("the checkpoint's save is not a JSON object");
@@ -250,7 +251,9 @@ namespace CairnPlayback.Core
                         stats.Add(s);
                     }
                 var room = new JsonObject { ["room_type"] = string.IsNullOrEmpty(g.RoomType) ? "monster" : g.RoomType, ["turns_taken"] = 0 };
-                if (!string.IsNullOrEmpty(g.ModelId)) room["model_id"] = g.ModelId;
+                // The game names a combat room's encounter, an event room's event (its killed-by comes from it).
+                string model = !string.IsNullOrEmpty(g.ModelId) ? g.ModelId : g.Encounter;
+                if (!string.IsNullOrEmpty(model)) room["model_id"] = model;
                 act.Add(new JsonObject
                 {
                     ["map_point_type"] = string.IsNullOrEmpty(g.MapPointType) ? room["room_type"].GetValue<string>() : g.MapPointType,
@@ -260,6 +263,8 @@ namespace CairnPlayback.Core
                 floors++;
                 added++;
             }
+            if (died && acts.OfType<JsonArray>().LastOrDefault(a => a.Count > 0)?.Last() is JsonObject end && end["player_stats"] is JsonArray endStats)
+                foreach (var p in endStats.OfType<JsonObject>()) p["current_hp"] = 0;
             // The screen draws one act title per history list: as many acts as the save names.
             if (root["acts"] is JsonArray actModels) while (acts.Count > actModels.Count && acts.Last() is JsonArray { Count: 0 }) acts.RemoveAt(acts.Count - 1);
             return root.ToJsonString();

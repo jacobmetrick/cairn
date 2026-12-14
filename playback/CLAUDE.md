@@ -176,7 +176,17 @@ superseded and left out by the reader) takes the CombatEnd the replay raised its
 over and the next fight's end was compared with it: 177V1Z0CN13T (k12, a Save and Quit on floor 5's rewards) diverged 7
 times at floor 7's CombatEnd, every live value floor 5's. An old bug (0.28.0 had it too). Proof (env `cn-k12-fix`): the
 tape clean from the start (99/99, 130 checksums), from floors 5, 6 and 7, and with Backs across the resume (`216:2,219:3`).
-0.31.3: a continue into a fight resets the ID counters as the fight is set up again. `ResumeReload` stopped its scan at
+0.31.3, the user's windowed look at `docs/UI-MANUAL-TESTS.md` N: after a replay the game over screen's last button says
+**Run History** (the game's own name for the screen, `main_menu_ui` `RUN_HISTORY.title`) and leads back to the run there,
+as it did; after a taken-over run it is the game's Main Menu and leads to the main menu (the run is the player's;
+`Ui/GameOverButton.cs`, `MainMenuHook`). And a tape-only run drawn from its last checkpoint (a tape without a RunEnd,
+from a Recorder before 1.12.0, such as the route-A re-records 5GA605Z88E8V) that was lost or given up showed full HP and
+no death quote: the floor added from the records had no `model_id` (the strip kept only a boss's encounter) and the floor
+before's HP. Now it is named by its fight's encounter (`RoomGlyph.Encounter`, CombatStart key 8) and every player ends at
+0 HP there, as the game's run end writes it (`TapeHistory.Complete`). `--cairn-ui` gains `endscreen:history|menu` (the
+game over screen left through Continue and its last button, its label checked) and `pagetext:TEXT` (a label on Run
+History's page); `giveup` now checks the button says Main Menu and that Run History does not open.
+0.31.4: a continue into a fight resets the ID counters as the fight is set up again. `ResumeReload` stopped its scan at
 the reload's own checkpoint (point 0, after the Session, before the echoed CombatStart), so it never saw that the reload
 is into a fight, and the reset waited for the step loop to reach that checkpoint. 0.13.1 happened to get there first;
 from 0.15.0 on (0.13.1 clean, 0.15.0, 0.18.5, 0.22.0, 0.28.0 and 0.31.2 not) the game passed the fight's first turn
@@ -257,8 +267,8 @@ boundary was compared with the previous room's snapshot (the "run RNG drift past
 target `#RECORD`; a fight-end save loads pre-finished and counts as ready) and goes on, one check line for the whole
 tape ("went on after N gap(s)"). The hand-played KPFVKNM6DRN8 (continues, a rollback, two gaps; sts2-envs
 `regression\cairn-manifest.json`) replays clean from the start and from floors 8, 13, 16 and 20 (0.6.0, and again
-0.31.3). A reload's own checkpoint (point 0) comes after its Session and before the echoes; the scan for a resume into
-a fight goes on past it to the echoed CombatStart (0.31.3). Before, it stopped there, so the reset waited for the step
+0.31.4). A reload's own checkpoint (point 0) comes after its Session and before the echoes; the scan for a resume into
+a fight goes on past it to the echoed CombatStart (0.31.4). Before, it stopped there, so the reset waited for the step
 loop to reach that checkpoint; from 0.15.0 (0.13.1 is clean; most likely 0.15.0's faster fast-forward) the game passes
 the fight's first turn start first, and KPFVKNM6DRN8's floor 13 continue had its turn-start checksum (#545) taken with
 the counters not yet reset (2 of 333 differ). A seek compares the
@@ -576,7 +586,7 @@ check: clean` or `N failure(s)`. Actions: `open` (the compendium, then its Run H
 button, 0.29.0), `timer[:recorded|:N]` (the run timer as the game reads it, written to the check file; `recorded`: it must
 read the tape's time at the last performed record, N: N seconds, within a second), `seat:N` (Run History's icon of player N, 0.30.0), `watch:N` (the overlay's Watch as button of player N, 0.30.0), `page` (Run History's page whole: its selected player icon live and of the shown run, no "Out of date run history"; `quit` checks it when it comes back to Run History, 0.30.1), `entry:prev|next` (the newer or older page, as the screen's arrows, then `page`, 0.30.1), `floor:FLOOR[:POINT]`
 (`POINT` `Room`, `Fight`, `Rewards`, `TurnK`: the chooser's button; without one the room's start), `point:POINT`, `floors`, `prevturn`, `nextturn`, `cards` (each hand card node's state and effects, in the game's log),
-`key:KEY` (through the game's input: `key:F8`), `charm`, `quit` (the pause menu's Stop, 0.31.0), `pause`, `takeover` and `resume` (the Take over button, armed or called off), `handoff:MOVE` (`card` or `endturn` after Take over: the run must be handed over and the overlay gone), `giveup` (a taken-over run given up through the pause menu, its confirmation and the game over screen, its quote the game's own, 0.31.0 and 0.31.1), `gameover[:abandon|combat|event|win]` (the game over screen's entry and quote, 0.31.1), `try:MOVE` and `tryok:MOVE` (a move of the player's
+`key:KEY` (through the game's input: `key:F8`), `charm`, `quit` (the pause menu's Stop, 0.31.0), `pause`, `takeover` and `resume` (the Take over button, armed or called off), `handoff:MOVE` (`card` or `endturn` after Take over: the run must be handed over and the overlay gone), `giveup` (a taken-over run given up through the pause menu, its confirmation and the game over screen, its quote the game's own, 0.31.0 and 0.31.1), `gameover[:abandon|combat|event|win]` (the game over screen's entry and quote, 0.31.1), `endscreen:history|menu` (the game over screen left through Continue and its last button, its label checked, 0.31.3), `pagetext:TEXT` (a label on Run History's page shows TEXT, 0.31.3), `try:MOVE` and `tryok:MOVE` (a move of the player's
 own, `card` or `endturn`, that the guard must refuse or let through), `nav:ACTION`, `press`, `focus:NAME`,
 `expect:TEXT` (`+` for a space), `wait:SECONDS`, `picture` (with `-Windowed`: a picture of the window in `checks/ui-picture-TIME.png`), `autoslay:SEED` (the game's own AutoSlay, compiled into release builds with its command line off, plays a saved run from the main menu to its end and quits: a run the game writes a `.run` for, for Run History tests), `historyvs:TEXT` (after `open`: the run whose tape holds TEXT and has a `.run`, its tape-only page and the game's `.run` written as the game's JSON to `checks/history-SEED-tape.json` and `-run.json` and compared field by field; any difference fails) `migratevs:PATH` (a `.run` file outside, perhaps from an older game, read by `SaveMigrations` against the game's own load of its copy in the history folder, field by field) (`Ui/UiCheck.cs`). Run 2026-12-12 in `cn-ui-1` on 0QMW9DE588F4, the
 daily 25_11_2026_1P and ER0ZY92QYFGU (floor 38's Battleworn Dummy, an event's fight): browser focus list → strip →

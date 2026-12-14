@@ -345,9 +345,18 @@ to a Group of Slimes on floor 2) and 0QMW9DE588F4 (floor 9 for a take-over). Cai
 | N3 | Take over in a fight and let the character die (end turn until dead) | The quote names the fight that killed you |
 | N4 | After N1–N3, look in Run History | No new entry from the game (only a branch's tape entry, with "Record a taken-over run" on); the game-over screen wrote no `.run` |
 | N5 | After a real run of your own ended (a `.run` written), go to Run History and replay a tape to its death | The quote is the replayed run's, not your own run's (the game keeps the last entry until the next one) |
-| N6 | On the game-over screen, Continue, then the summary, then Main Menu | As after any run: back at the main menu |
+| N6 | On the game-over screen, Continue, then the summary, then its last button | After a replay (N1) it says **Run History** and goes back to the run there (0.31.3); after a taken-over run (N2, N3) it says Main Menu and goes to the main menu |
+| N7 | Run History, the 5GA605Z88E8V run (a tape without a RunEnd, drawn from its last checkpoint) | HP 0/70 and the quote "The Silent was felled by a Group of Slimes" (0.31.3; before, 70/70 and no quote) |
 
 Headless (`--cairn-ui`), 2026-12-14, envs `cn-gameover-114` (v0.114, both mods) and `cn-gameover-115` (v0.115,
 Playback alone): `open,pick:5GA6,start:2,play:45,gameover:combat` (on v0.114 `replay` from floor 1) and
 `open,pick:5GA6,start:2,takeover,handoff:endturn,giveup` (0.31.0's pause-menu Give Up, which checks the screen's quote too), all clean: "felled by a Group of Slimes" and
 "had simply given up", no "How did the game end??" in the log, no `.run` in the history folder.
+
+**Windowed, 2026-12-14** (env `cn-gameover-look`, v0.114, Playback 0.31.1, Recorder 1.19.0): N1–N5 passed. N6: after a
+replay the last button said Main Menu and went back to Run History; the user asked for the button to say so, or for the
+main menu. And 5GA605Z88E8V's page in Run History showed 70/70 and no quote. Both changed in 0.31.3 (N6, N7); headless
+on v0.114 (both mods) and v0.115 (Playback alone), clean:
+`open,pick:5GA6,pagetext:felled,pagetext:0/70,start:2,play:45,gameover:combat,endscreen:history,pagetext:felled` and
+`open,pick:5GA6,start:2,takeover,handoff:endturn,giveup` (last button "Main Menu", no Run History after it). N6 and N7 not
+yet seen in a window.
