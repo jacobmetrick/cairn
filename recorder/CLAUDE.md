@@ -188,9 +188,23 @@ the session and the recording goes on. A new tape with it on promises capability
 session's start. A headless replay records only offers (nobody hovers or opens screens). Size: a few KB a run
 (`../docs/MIGRATION-MEASURES.md` "Attention").
 
+## Decision timing (1.19.0, format spec 5.13)
+
+Every record gets keys 22–28 (registry 2.3, capability 9 in a new tape's header), ported from the old world's E12
+(`TapeClock`): the gap since the record before (23), the segment's Unix start (24: a new tape, a resume's Session, a
+branch's first live record), think time on the local player's decisions (22), paused and unfocused ms of the gap (25,
+26), input lag (27), game speed (28). `TapeClock.cs` (game-free, `TimingTests`) takes a record's moment when the session
+makes it (`Emit`, the held fight-end checkpoint) and adds the keys as `Append` writes it, so held records keep their
+gaps in tape order. `TimingPatches.cs`: `RequestEnqueue` (the input of an action the player asked for), the choice
+offered, the pause flag, the map opened for a move, the window's focus (`FocusWatch`); overlay screens opening and
+closing are in `Mods/ModChoices.cs`'s `OverlayPatches`. Header key 146 (registry 1.3): a run Cairn Playback drives
+(`record_replays`) gets the replayed run's original start and tape name from `PlaybackStatus.ReplayedStartTime` and
+`ReplayedTape` (Playback 0.29.0, by reflection in `PlaybackLink`). `playback/docs/DECISION-TIMING.md` has the whole
+story; MIGRATION-MEASURES "Decision timing" the size (about +4 KB on a played full run).
+
 ## Not ported yet (later steps of design 11.3)
 
-Decision timing (E12), the run-end patch drift Fault. The old recorder's built-in mod declarations
+The run-end patch drift Fault. The old recorder's built-in mod declarations
 (`ModDeclarations.json`) are not ported on purpose: product code never names a mod. Capability 4 is promised at the
 header; a session that later cannot read counters leaves Checkpoint key 5 out (the header cannot be changed then).
 

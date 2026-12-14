@@ -277,7 +277,10 @@ ER0ZY92QYFGU, 0HMKWXD21573 and 0QMW9DE588F4's pages.
   on v0.115 and `open,pick:VW1V,expect:HextechRunes+0.10.3,refused,select:1,expect:(disabled),pick:9G3V,replay,quit`
   on v0.114 without those mods: both clean. The fail-safe
   patches of section 2 are another thing: they keep Run History the game's own on a game build they don't fit.
-- **The run's time** (the user, 2026-12-13): a tape-only page shows the save's `run_time`, which for a re-record is the
+- **The run's time: done** (Recorder 1.19.0, Playback 0.29.0, `DECISION-TIMING.md`): a re-record's header key 146 keeps
+  the original run's start time and Run History matches on it (`TapeShelf`); a re-record of a timed tape carries the
+  original run's `run_time` in its saves and RunEnd (the run timer reads the recorded time during the replay), its own
+  in its timing keys. The request was (the user, 2026-12-13): a tape-only page shows the save's `run_time`, which for a re-record is the
   re-recording replay's time, not the original player's. Record both the original time and the replayed time; best
   done in the decision timing pass (`docs/FEATURE-PARITY.md` "Decision timing"). The start time is the same case: a
   re-record's run params key 9 is the replay's start, shared by tapes re-recorded together, so two re-records of one

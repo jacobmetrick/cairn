@@ -74,9 +74,61 @@ internal sealed partial class RecordingSession
         }
         INetAction net = action.ToNetAction();
         var bytes = Serialize(net);
-        Emit(Records.MakeAction(net.ToId(), action.OwnerId, bytes, net.GetType().Name, action.Id));
+        var input = TakeRequest(action);
+        long? enqueued = action.Id is { } aid && _enqueuedAt.Remove(aid, out long at) ? at : null;
+        Emit(Records.MakeAction(net.ToId(), action.OwnerId, bytes, net.GetType().Name, action.Id), input, input == null ? enqueued : null);
         CheckRoundTrip(net.GetType(), bytes);
     });
+
+    /// <summary>The local player's request for this action, if it was theirs: the same object, or the oldest of its type.</summary>
+    private TapeClock.Input? TakeRequest(GameAction action)
+    {
+        if (_requests.Count == 0 || action.OwnerId != GameFacts.LocalOwner(_state)) return null;
+        int i = _requests.FindIndex(r => ReferenceEquals(r.Action, action));
+        // On a co-op client the action comes back from the host as a new object of the same type.
+        if (i < 0) i = _requests.FindIndex(r => r.Type == action.GetType());
+        if (i < 0) return null;
+        var input = _requests[i].Input;
+        _requests.RemoveAt(i);
+        return input;
+    }
+
+    /// <summary>
+    /// The local player asked for an action (<c>ActionQueueSynchronizer.RequestEnqueue</c>: a card play, a potion, the
+    /// end of the turn, a map move, a relic pick). On a co-op client the action reaches the queue only after the host's
+    /// echo, so its input moment is taken here, not at the enqueue (spec 5.13).
+    /// </summary>
+    public void OnActionRequested(GameAction action) => Guarded("action request", () =>
+    {
+        // A request held during the enemies' turn is requested again at the player's turn; the first one is the input.
+        if (_requests.Any(r => ReferenceEquals(r.Action, action))) return;
+        if (_requests.Count >= 64) _requests.RemoveAt(0);
+        _requests.Add((action, action.GetType(), _clock.TakeInput()));
+    });
+
+    /// <summary>
+    /// An action finished. When it was the local player's or no player's (the game's own), the game is ready for the
+    /// local player again; a teammate's does not wait on them.
+    /// </summary>
+    private void OnAfterActionExecuted(GameAction action) => Guarded("action finished", () =>
+    {
+        ulong owner = action.OwnerId;
+        if (owner == GameFacts.LocalOwner(_state) || !_state.Players.Any(p => p.NetId == owner)) _clock.MarkReady();
+    });
+
+    /// <summary>A screen opened or closed, or the map opened for the next move: the game now waits on the local player.</summary>
+    public void MarkReady() => Guarded("ready", () => _clock.MarkReady());
+
+    /// <summary>An action paused for its owner's choice: a ready moment when the owner is the local player.</summary>
+    public void OnChoiceOffered(ulong owner) => Guarded("choice offered", () =>
+    {
+        if (owner == GameFacts.LocalOwner(_state)) _clock.MarkReady();
+    });
+
+    /// <summary>The game's pause flag changed (<c>RunManager.IsPaused</c>, the pause menu).</summary>
+    public void OnPausedChanged(bool paused) => Guarded("pause", () => _clock.SetPaused(paused));
+
+    private void OnFocusChanged(bool focused) => Guarded("focus", () => _clock.SetUnfocused(!focused));
 
     /// <summary>
     /// <c>PlayerCmd.EndTurn</c> called before it changes anything. With no game action running, the local player's turn
@@ -91,11 +143,12 @@ internal sealed partial class RecordingSession
         var combat = CombatManager.Instance;
         if (!combat.IsInProgress || combat.IsPlayerReadyToEndTurn(player)) return;
         if (_executor?.CurrentlyRunningAction != null) return;
-        Emit(Records.MakeEndTurn(player.NetId, player.PlayerCombatState?.TurnNumber ?? 0, canBackOut));
+        Emit(Records.MakeEndTurn(player.NetId, player.PlayerCombatState?.TurnNumber ?? 0, canBackOut), _clock.TakeInput());
     });
 
     private void OnActionEnqueued(GameAction action) => Guarded("action enqueued", () =>
     {
+        if (action.Id is { } id) _enqueuedAt[id] = _clock.NowMs;
         // An action that gets an ID and is cancelled before it runs (E18): only action_cancelled records its ID.
         _onActionCancelled ??= OnActionCancelled;
         action.BeforeCancelled += _onActionCancelled;
@@ -105,6 +158,7 @@ internal sealed partial class RecordingSession
     {
         if (_onActionCancelled != null) action.BeforeCancelled -= _onActionCancelled;
         if (action.Id is not { } id) return;
+        _enqueuedAt.Remove(id);
         Emit(Records.MakeAux(Records.AuxActionCancelled, action.OwnerId, data: action.GetType().Name, gameActionId: id,
             actionType: action.ActionType.ToString()));
     });
@@ -162,7 +216,7 @@ internal sealed partial class RecordingSession
         // The local player's card reward completed by this pick: its claim comes first (spec 5.5), so a replayer meets
         // the reward (set ID and position, keys 10 and 11) before the pick it opens.
         if (player.NetId == GameFacts.LocalOwner(_state) && TakeCardClaim(player.NetId, result) is { } claim) Emit(claim);
-        Emit(Records.MakeChoice(choiceId, player.NetId, bytes, (int)result.type, GameFacts.CurrentEventPage(_state)));
+        Emit(Records.MakeChoice(choiceId, player.NetId, bytes, (int)result.type, GameFacts.CurrentEventPage(_state)), LocalInput(player.NetId));
         CheckRoundTrip(typeof(NetPlayerChoiceResult), bytes);
         if (player.NetId != GameFacts.LocalOwner(_state)) ObserveTeammateChoice(player.NetId, choiceId, result);
         else ObserveChoice(player.NetId, result);
@@ -251,7 +305,7 @@ internal sealed partial class RecordingSession
     private void OnRestSiteOptionChosen(RestSiteOption option, bool chosen, ulong playerId) => Guarded("rest option", () =>
     {
         if (option == null) return;
-        if (chosen) WriteAux(Records.AuxRestOption, playerId, option.OptionId);
+        if (chosen) WriteAux(Records.AuxRestOption, playerId, option.OptionId, input: LocalInput(playerId));
         var indices = DeckIndices(playerId);
         Emit(Records.MakeRestOption(option.OptionId ?? "", indices, chosen, playerId));
         indices.Clear();
@@ -295,7 +349,7 @@ internal sealed partial class RecordingSession
                 if (option.Length == 0) option = null;
             }
         }
-        WriteAux(Records.AuxEventOption, owner, eventId, option, index);
+        WriteAux(Records.AuxEventOption, owner, eventId, option, index, input: LocalInput(owner));
     });
 
     public void RecordCardSelect(IReadOnlyList<CardModel> offer, Player? player, CardModel? chosen) => Guarded("card select", () =>
@@ -344,21 +398,22 @@ internal sealed partial class RecordingSession
         ulong owner = RewardOwner(reward);
         _pendingCardRewards.Remove(owner);
         _pendingDeckRewards.Remove(owner);
+        // A claim that is the pick itself is the player's input; a card, removal or upgrade reward's pick comes later.
         switch (reward)
         {
             case GoldReward gold:
-                Emit(Claim(gold, RewardGold, owner, gold: gold.Amount));
+                Emit(Claim(gold, RewardGold, owner, gold: gold.Amount), LocalInput(owner));
                 break;
             case RelicReward relic when relic.Relic != null:
-                Emit(Claim(relic, RewardRelic, owner, relic.Relic.Id.ToString()));
+                Emit(Claim(relic, RewardRelic, owner, relic.Relic.Id.ToString()), LocalInput(owner));
                 break;
             case PotionReward potion when potion.Potion != null:
-                Emit(Claim(potion, RewardPotion, owner, potion.Potion.Id.ToString()));
+                Emit(Claim(potion, RewardPotion, owner, potion.Potion.Id.ToString()), LocalInput(owner));
                 break;
             case SpecialCardReward special:
                 var card = special.ToSerializable().SpecialCard;
                 if (card?.Id != null)
-                    Emit(Claim(special, RewardSpecialCard, owner, card.Id.ToString(), card.CurrentUpgradeLevel > 0));
+                    Emit(Claim(special, RewardSpecialCard, owner, card.Id.ToString(), card.CurrentUpgradeLevel > 0), LocalInput(owner));
                 break;
             case CardRemovalReward removal:
                 _pendingDeckRewards[owner] = removal;
@@ -389,7 +444,7 @@ internal sealed partial class RecordingSession
             CardReward => RewardCard,
             _ => null,
         };
-        if (type is { } t) Emit(Claim(reward, t, owner, skipped: true));
+        if (type is { } t) Emit(Claim(reward, t, owner, skipped: true), LocalInput(owner));
     });
 
     private static int DeckRewardType(Reward reward) => reward is CardUpgradeReward ? RewardUpgradeCard : RewardRemoveCard;
@@ -434,7 +489,7 @@ internal sealed partial class RecordingSession
             else if ((i = IndexOf(inventory.RelicEntries, entry)) >= 0) { kind = ShopRelic; slot = i; }
             else if ((i = IndexOf(inventory.PotionEntries, entry)) >= 0) { kind = ShopPotion; slot = i; }
         }
-        _pendingShops[owner] = new PendingShopBuy(entry, kind, slot, model, ignoreCost ? 0 : entry.Cost, upgraded);
+        _pendingShops[owner] = new PendingShopBuy(entry, kind, slot, model, ignoreCost ? 0 : entry.Cost, upgraded, LocalInput(owner));
     });
 
     private static int IndexOf<T>(IReadOnlyList<T>? list, MerchantEntry entry) where T : MerchantEntry
@@ -464,12 +519,12 @@ internal sealed partial class RecordingSession
         {
             var indices = DeckIndices(owner);
             if (indices.Count == 0) return;
-            Emit(Records.MakeShopBuy(pending.Kind, pending.Slot, null, pending.Price, null, indices, owner));
+            Emit(Records.MakeShopBuy(pending.Kind, pending.Slot, null, pending.Price, null, indices, owner), pending.Input);
             indices.Clear();
             return;
         }
         if (pending.Model == null) return;
-        Emit(Records.MakeShopBuy(pending.Kind, pending.Slot, pending.Model, pending.Price, pending.Upgraded, null, owner));
+        Emit(Records.MakeShopBuy(pending.Kind, pending.Slot, pending.Model, pending.Price, pending.Upgraded, null, owner), pending.Input);
     });
 
     public void RecordDeckRemoval(IReadOnlyList<CardModel> cards) => Guarded("deck removal", () =>
@@ -567,7 +622,7 @@ internal sealed partial class RecordingSession
 
     public void RecordCrystalSphereClick(CrystalSphereMinigame game, CrystalSphereCell cell) => Guarded("crystal sphere click", () =>
         WriteAux(Records.AuxCrystalSphereClick, GameFacts.LocalOwner(_state), $"{cell.X},{cell.Y}", game.CrystalSphereTool.ToString(),
-            game.DivinationCount - 1));
+            game.DivinationCount - 1, input: _clock.TakeInput()));
 
     // ------------------------------------------------------------------ mod state (cap 11)
 

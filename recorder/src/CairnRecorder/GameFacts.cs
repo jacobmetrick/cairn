@@ -84,6 +84,9 @@ internal static class GameFacts
         h.Set(142, LocalOwner(state));
         if (startsMidRunFloor is { } floor) h.Set(143, floor);
         if (declaredConfig != null) h.Set(145, Cbor.From(declaredConfig));
+        // A run Cairn Playback drives (a re-record): the replayed run's start beside this one's (spec 5.13).
+        if (PlaybackLink.Replayed is { } replayed)
+            h.Set(ReplayedRun.HeaderKey, new ReplayedRun { StartTime = replayed.StartTime, TapeName = replayed.Tape }.ToCbor());
         return h;
     }
 

@@ -380,6 +380,7 @@ records' bytes in order, as index key 5), 3 the number of records copied (record
 play), 4 the source's record count when it was branched, 5 the reason, 6 when (Unix seconds), 7 the recorder that wrote
 the branch `[name, version]`. No Session record marks the hand-off: nothing was reloaded. A recorder never resumes a
 branched tape from a save: its checkpoints are the source's. A reader replays and seeks a branched tape as any tape.
+Its copied records keep their decision timing (5.13), so its run time goes on from the source's.
 
 ### 5.12 Attention and offers (keys 33, 34)
 
@@ -397,6 +398,46 @@ yet, 5.10).
 A reader never treats either key as an input: a replay is correct without them. They describe the recording machine (a
 teammate's screens and hovers arrive with network latency; an offer to a teammate is not recorded). Records copied into
 a branched tape (5.11) keep them. Two recordings of the same run differ in key 33 and may carry key 34 on other records.
+
+### 5.13 Decision timing (keys 22–28, header key 146)
+
+How long the player took over each decision, and when every record was written (registry 2.3; SPGN's E12, cairn-old-spgn
+`spec/spec/extensions/cairn.md`, whose design and reasons hold here; capability 9). Cairn Recorder 1.19.0 on.
+
+- **Every record** carries key 23, the ms since the record before it in its segment (written even when 0). A
+  **segment** is one clock: a new tape's, a resume's (its Session record) or a hand-off's (the branch's first live
+  record), and its first record also carries key 24, the segment's start in Unix ms. A record without key 23 is
+  untimed and ends its segment; records with key 23 after it stay untimed until one with key 24. Times are whole ms
+  from a monotonic clock.
+- **Of the gap**, key 25 is the ms with the game paused (`RunManager.IsPaused`, the pause menu) and key 26 the ms with
+  the game window unfocused and not paused; both only when above 0.
+- **The local player's decisions** carry key 22, the think time: active ms (pauses and unfocused time out) from the
+  moment the game was last ready for an input to the input. Ready moments: a Boundary written; an action of the local
+  player or of no player finished; an action paused for the local player's choice; an overlay screen opened or closed;
+  the map opened for the next move (not from the top bar); the player's previous input. Absent when none is known yet
+  in the segment. Key 22 is on the local player's Actions they asked for (the request, `RequestEnqueue`, is the input),
+  Choices, RewardClaims that are the pick itself (gold, relic, potion, special card, a skip; not a card, removal or
+  upgrade reward's, whose pick comes later), ShopBuys (the purchase's start), aux `event_option`, `rest_option`,
+  `crystal_sphere_click` and `end_turn`, and ModChoices of theirs.
+- Key 27, the input lag: ms from the input a record stands for to the record (an action queued behind others; a
+  teammate's action from its arrival in the local queue).
+- Key 28, the game speed, on a segment's first record and when it changes: `{1: fast mode name, 2: time scale × 1000}`.
+- A record the recorder holds back and writes later (a fight end's checkpoint until the fight settles, 5.4) is timed
+  at the moment it stands for, so the gaps stay in tape order.
+
+**Reading.** A record's time in its segment is the sum of key 23 from the segment's first record. The **run's time**,
+as the game's own run timer counts it, is key 23 less key 25 summed over the live records in order: superseded records
+(5.6) count nothing, as the game's timer went back to the loaded save's time, and untimed records count nothing (the
+reference: `Cairn.Tape.RunClock`). Key 23 less keys 25 and 26 is the time the player was there. Copied records of a
+branched tape (5.11) keep their bytes and so their times; the live play is a new segment, so a branch's run time is the
+source's up to the copy end plus the player's own.
+
+**A recording of a replay** (a re-record: a run a replayer drives, recorded) has the replay's own start time in run
+params key 9 and the replay's pace in keys 22–28. Header key 146 (registry 1.3) keeps the original run beside it: key 1
+the replayed run's start time (Unix seconds: the replayed tape's own key 146 key 1, else its run params key 9), key 2 the
+replayed tape's file name. A reader matching a tape to the game's history file (`<start_time>.run`) uses key 146 key 1
+when present. While Cairn Playback replays a timed tape the game's run timer reads the recorded run's time, so a
+re-record's saves and RunEnd carry the original run's `run_time`; its keys 22–28 sum to the replay's.
 
 ## 6. Reading
 

@@ -90,6 +90,14 @@ public static class Info
         if (h.GetInt(8) is long start) Line("recorded", Utc(start));
         if (h.Get(10)?.IsTrue == true) Line("multiplayer", "yes");
         if (h.GetInt(143) is long floor) Line("starts", $"mid-run at floor {floor}");
+        // A recording of a replay (format spec 5.13, header key 146): the original run's start beside this one's.
+        if (ReplayedRun.Of(h) is { } replayed)
+            Line("replay of", (replayed.TapeName ?? "a tape") + (replayed.StartTime > 0 ? $", run started {Utc(replayed.StartTime)}" : ""));
+        if (new RunClock(t.Records) is { HasTiming: true } clock && t.Records.Count > 0)
+        {
+            long last = t.Records[^1].Number, ms = clock.MsAt(last), active = clock.ActiveMsAt(last);
+            Line("run time", $"{ms / 3_600_000}:{ms / 60_000 % 60:00}:{ms / 1000 % 60:00} (decision timing; the player there {active / 3_600_000}:{active / 60_000 % 60:00}:{active / 1000 % 60:00})");
+        }
         var loadedMods = h.Get(3);
         Line("mods", loadedMods is { IsArray: true } && loadedMods.Items.Count > 0
             ? string.Join(", ", loadedMods.Items.Select(m => m is { IsArray: true } ? string.Join(" ", m.Items.Select(Text)) : Text(m)))

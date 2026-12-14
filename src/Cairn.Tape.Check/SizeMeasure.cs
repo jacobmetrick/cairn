@@ -12,6 +12,8 @@ using Cairn.Tape;
 /// test data only (the user's tapes and saves); the output folder should be git-ignored (`tapes/`).</summary>
 static class SizeMeasure
 {
+    /// <summary>CAIRN_DROP_TIMING=1: keys 22–28 (decision timing, registry 2) left out, to measure their cost.</summary>
+    static bool DropTiming => Environment.GetEnvironmentVariable("CAIRN_DROP_TIMING") == "1";
     /// <summary>CAIRN_DROP_ATTENTION=1: keys 33 and 34 (attention and offers, registry 2) left out, to measure their cost.</summary>
     static bool DropAttention => Environment.GetEnvironmentVariable("CAIRN_DROP_ATTENTION") == "1";
 
@@ -35,6 +37,7 @@ static class SizeMeasure
         var sw = Stopwatch.StartNew();
         long encodeTicks = 0;
         int si = 0, checkpoints = 0;
+        var preambleTiming = new List<(ulong Key, CborValue Value)>();
         long lastCheckpoint = -1;
         bool pendingRoomRef = false;
         using (var w = TapeWriter.Create(storage, name, header, new TapeWriterOptions { Window = int.Parse(Environment.GetEnvironmentVariable("CAIRN_WINDOW") ?? "22") }))
@@ -43,7 +46,12 @@ static class SizeMeasure
             {
                 var rec = records[r];
                 long kind = (long)(rec.GetUInt(0) ?? 999);
-                if (kind == 0) continue; // preamble: in the header
+                if (kind == 0)
+                {
+                    // preamble: in the header. Its E12 segment start (keys 23, 24, 28) goes onto the first record.
+                    foreach (ulong k in new ulong[] { 23, 24, 28 }) if (rec.Get(k) is CborValue tv) preambleTiming.Add((k, tv));
+                    continue;
+                }
                 if (Environment.GetEnvironmentVariable("CAIRN_SAVES_ONLY") == "1" && r > 2 && r < records.Count - 1 && !(si < saves.Count && (int)saves[si].node["record"]! <= r)) continue; // saves only: to compare with design 7.1
                 if (kind == 11) continue; // net ID table: header key 110
                 while (si < saves.Count && (int)saves[si].node["record"]! <= r)
@@ -64,8 +72,15 @@ static class SizeMeasure
                     si++;
                 }
                 var m = CborValue.NewMap();
+                if (preambleTiming.Count > 0 && !DropTiming && rec.Get(24) == null && rec.Get(23) is CborValue gap && preambleTiming[0].Value is CborValue first)
+                {
+                    foreach (var (k, v) in preambleTiming) rec.Set(k, k == 23 ? CborValue.UInt(gap.U + first.U) : v);
+                    preambleTiming.Clear();
+                }
+                else preambleTiming.Clear();
                 foreach (var p in rec.Pairs)
                     if (!(p.Key.Type == CborType.UInt && p.Key.U == 1 && kind != 0)) m.Pairs.Add(p); // no anchors
+                if (DropTiming) m.Pairs.RemoveAll(p => p.Key.Type == CborType.UInt && p.Key.U is >= 22 and <= 28);
                 if (DropAttention) m.Pairs.RemoveAll(p => p.Key.Type == CborType.UInt && p.Key.U is 33 or 34);
                 if (kind == Kind.Boundary && m.GetUInt(2) == BoundaryType.RoomEnter && pendingRoomRef)
                 { m.Set(41, (ulong)lastCheckpoint); pendingRoomRef = false; }

@@ -16,7 +16,8 @@ namespace CairnPlayback;
 /// (show the run whose tape's file name contains TEXT), <c>start:FLOOR[:POINT]</c> (click that floor's glyph and pick
 /// the chooser's point: the replay starts), <c>select:FLOOR</c> (the glyph alone), <c>replay</c> (the charm: from the start);</item>
 /// <item><c>step</c>, <c>play:SECONDS</c>, <c>back</c>, <c>skip</c>, <c>details</c>, <c>floor:FLOOR</c> (the overlay's glyph),
-/// <c>speed:X</c> (decisions a second, the slider), <c>quit</c>: each presses the control and waits for the replay to wait
+/// <c>speed:X</c> (decisions a second, the slider), <c>tempo</c> (the recorded-tempo button beside it), <c>timer[:recorded|:N]</c>
+/// (the run timer as the game reads it; with an argument it must read the recorded time, or N seconds), <c>quit</c>: each presses the control and waits for the replay to wait
 /// again (paused at a decision, stuck or at the end; 120 s at most);</item>
 /// <item><c>nav:ACTION</c> (an input action pushed for the focused control, pressed then released), <c>press</c>
 /// (<c>nav:ui_select</c> and the wait), <c>focus:NAME</c> (focus the control of that name in the open panel),
@@ -267,6 +268,29 @@ internal static class UiCheck
                 await WaitAsync(() => false, seconds);
                 Press(Find<Button>("CairnPlay"));
                 return await SettledAsync();
+            }
+            case "tempo":
+            {
+                // The recorded-tempo button beside the speed slider (docs/DECISION-TIMING.md).
+                if (Find<Button>("CairnTempo") is not { } tempo) return "no tempo button";
+                if (tempo.Disabled) return "the tempo button is disabled";
+                Press(tempo);
+                await Frames(2);
+                return null;
+            }
+            case "timer":
+            {
+                // The game's run timer as the top bar reads it, and the recorded time it should show (spec 5.13):
+                // written to the check file; with an argument, the seconds it must read (+-1).
+                // timer:recorded must read the recorded time at the last performed record, timer:N N seconds.
+                long shown = MegaCrit.Sts2.Core.Runs.RunManager.Instance.RunTime;
+                var s = ReplaySession.Current;
+                long? recordedMs = s?.Controller is { } rc ? RunTimer.ClockFor(s.Tape).MsAt(Math.Max(rc.LastPerformedRecordIndex, (rc.Script.StartRecord ?? 0) - 1)) : null;
+                Write($"timer: shows {shown} s ({RunTimer.Format(shown)}); recorded {(recordedMs is long m ? $"{m} ms at #{s!.Controller!.LastPerformedRecordIndex}" : "-")}; timed tape {s?.HasTiming}");
+                long? want = arg == "recorded" ? recordedMs / 1000
+                    : long.TryParse(arg, NumberStyles.Integer, CultureInfo.InvariantCulture, out long n) ? n : null;
+                if (want is long w && Math.Abs(shown - w) > 1) return $"the timer shows {shown} s, expected {w}";
+                return null;
             }
             case "speed":
             {

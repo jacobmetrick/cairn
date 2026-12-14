@@ -183,6 +183,31 @@ them is not a new tape's): about +1.5 to +4 KB a run, the hovers the largest par
 player who looks at everything pays up to about 10%. On a 56–73 KB full run of ordinary play that is
 about 2–6% (offers 1.3–2.3% of it). `min_hover_ms` (250 ms by default) trades hovers for space.
 
+### Decision timing (Recorder 1.19.0, 2026-12-13): **worse, about +5% on a full played run**
+
+Recorder 1.19.0 times every record (keys 22–28, format spec 5.13: the gap since the record before, think time on the
+player's decisions, time paused and away, input lag, game speed). Each tape written again through `Cairn.Tape` with and
+without the seven keys, a cut at each room checkpoint, repacked at q11, so only the keys differ (`Cairn.Tape.Check
+timing`; the old world's hand-played tapes, whose E12 keys are the same, through `size` with `CAIRN_DROP_TIMING=1` and
+no room saves, so the percent is against a saveless tape):
+
+| Tape | What | Without | With | Change |
+|---|---|---|---|---|
+| L865GRZWSP5A (played, victory, 52 floors, 42 min; old E12) | 1,261 records, 443 think times | 90,803 B | 95,039 B | +4,236 B (+4.7%) |
+| D666EULNXUTP (played, to floor 21, 13 min; old E12) | 799 records, 292 think times | 85,906 B | 88,576 B | +2,670 B (+3.1%) |
+| H6X4CRBL4B9A (played, to floor 14, 14 min; old E12) | 437 records, two segments | 65,776 B | 67,436 B | +1,660 B (+2.5%) |
+| DWSUAJT21GCM (played, co-op host; old E12) | 294 records, two segments | 57,077 B | 58,791 B | +1,714 B (+3.0%) |
+| VA5WX19WNGX0, F575183ZBYHX, X8B4MJULDAGS (played, short; old E12) | 102–373 records | 26.7–46.6 KB | | +356 to +1,244 B (+1.3% to +2.7%) |
+| 0QMW9DE588F4 (48 floors, re-recorded headless) | 2,687 records, replay pace | 67,079 B | 71,573 B | +4,494 B (+6.7%) |
+| 7X40QM2N7HKV (48 floors, re-recorded headless) | 2,141 records, replay pace | 62,860 B | 64,692 B | +1,832 B (+2.9%) |
+| 5GA605Z88E8V (floor 2, re-recorded headless) | 76 records | 20,755 B | 20,922 B | +167 B (+0.8%) |
+
+About 3 bytes a record after compression, most of it key 23 (one or three bytes a record, as the old design estimated).
+A played full run gains about 4 KB: on the 56–73 KB of a full `.cairn` run that is about 5–7%, near the old world's
+estimate of 4–5% for E12. A headless re-record's gaps are many small numbers with little to compress (0QMW's +6.7%).
+The hand-played runs also say what the cap of recorded tempo meets: a median think of 0.6–1.7 s, the longest 13–78 s
+(`playback/docs/DECISION-TIMING.md`).
+
 ### Old tapes over the whole inventory
 
 Over the whole inventory (175 distinct `.spgn` tapes, 619 MB; per tape: the `bytes` and `dumps` columns of the TSV):

@@ -1,0 +1,102 @@
+# Decision timing: recorded and played back (Recorder 1.19.0, Playback 0.29.0)
+
+`docs/FEATURE-PARITY.md` "Wanted next" (the user, 2026-12-12 and 2026-12-13): the Recorder writes how long each decision
+took, the in-game run timer shows the recorded run's time during a replay, a "recorded tempo" button beside the speed
+slider paces decisions as they were played, and a re-record keeps the original run's start time and time beside the
+replay's. The format is spec 5.13 (`format/spec.md`), registry 1.3 and 2.3.
+
+## 1. What is recorded
+
+The old world's E12 (cairn-old-spgn `spec/spec/extensions/cairn.md`, Cairn Recorder 0.3.0 there), ported unchanged in
+meaning, as record keys 22–28 on every record, capability 9:
+
+| Key | What |
+|---|---|
+| 23 | ms since the previous record (every record, even 0) |
+| 24 | a segment's start, Unix ms (a new tape, a resume, a hand-off) |
+| 22 | think time on the local player's decisions: active ms since the game was last ready for them |
+| 25 / 26 | of the gap, ms paused (the pause menu) / ms with the window unfocused |
+| 27 | input lag: the input to its record (a queued play, a teammate's action from its arrival) |
+| 28 | game speed: fast mode and engine time scale, at a segment's start and when it changes |
+
+So think time is told apart from pauses (25), time away (26) and loading and animations (the rest of 23, outside 22).
+
+- `TapeClock.cs` (game-free, unit tested): the clock. New against the old world: a record's moment is taken when the
+  session makes it and its keys are added as it is written, in tape order, because the new Recorder holds a fight end's
+  checkpoint and the records after it until the fight settles (spec 5.4).
+- `TimingPatches.cs`: the input and ready hooks (`ActionQueueSynchronizer.RequestEnqueue`,
+  `ActionQueueSet.PauseActionForPlayerChoice`, `RunManager.IsPaused`, `NMapScreen.Open`), the window's focus
+  (`FocusWatch`, the root window's `focus_entered`/`focus_exited`; headless has none). The overlay stack's open and close
+  are in `Mods/ModChoices.cs`'s existing `OverlayPatches`.
+- Generic: nothing names a mod; a mod's screen pick (kind 16) gets the local player's think time like any choice.
+
+**The original run beside the replay's (header key 146).** A recording of a run Playback drives (a re-record:
+`record_replays`) has the replay's own start time in run params key 9. Playback now publishes the replayed tape's
+original start (its key 146 key 1, else its key 9) and name (`PlaybackStatus.ReplayedStartTime`, `ReplayedTape`), and
+the Recorder writes them as header key 146. Run History matches a tape to its `.run` by key 146 key 1 when present
+(`TapeShelf`), so two re-records made together are no longer one run (`RUN-HISTORY.md` section 8). The original run's
+**time**: while a timed tape is replayed the game's run timer reads the recorded time (section 2), so the saves and the
+RunEnd of a re-record of a timed tape carry the original run's `run_time`, and its keys 22–28 sum to the replay's time.
+A re-record of an untimed tape (every route-A tape so far) still has the replay's `run_time`: there is no original time
+to give it.
+
+## 2. The run timer during a replay
+
+`Replay/RunTimer.cs` (ported from the old Playback's `HandOffRunTime`, 0.9.43 and 0.9.46): a postfix on the
+`RunManager.RunTime` getter returns the recorded run's time up to the last performed record while Playback drives a timed
+tape: key 23 less key 25 over the live records (`Cairn.Tape.RunClock`), as the game's own timer counts (it stops for the
+pause menu, not for an unfocused window). Records a resume superseded count nothing (the game's timer went back to the
+loaded save's time there; the old Playback counted them).
+
+- **A function of the record**: it holds between records and while paused; a seek, a Back (by copy or by load) and a
+  turn seek land on their record's time, and from a checkpoint the replay shows the checkpoint's time from its first
+  frame (`StartRecord - 1`). Between a Back's or seek's load and its new replay it holds the last value.
+- **In recorded tempo** it runs on in real time while the replay waits as the player did, at most to the next
+  decision's recorded time, then shows that record's time once it is performed.
+- **Take over** (`RunTimer.HandOff`, from `ReplayController.HandOff`): the game's timer fields are set to the recorded
+  time up to the copy end, and the player's own time adds to it under the game's own rules. The branched tape's copied
+  records keep their times and its live play is a new segment, so the branch's run time (spec 5.13 "Reading") goes on
+  from the original's, as the timer does.
+- **A tape without timing** (every tape before Recorder 1.19.0): the game's own clock, as before (the replay's wall time
+  plus the loaded checkpoint's `run_time`). The old Playback froze it at 0:00:00; the user asked for today's behaviour.
+
+## 3. Recorded tempo
+
+A toggle button "As played" right of the speed slider (`CairnTempo`; down from the slider with keys or a controller,
+since the slider takes left and right). Pressed, Play paces each decision as long after the previous Go as the recorded
+gap between the last performed record and the decision's record (`RunClock.Gap`), and starts playing if paused. Moving
+the slider leaves it (the slider's speed again). Disabled, with a tooltip saying why, on a tape without timing.
+
+**What is left out, and why.**
+
+- **Pauses (key 25) are skipped.** The pause menu covers the game: there is nothing to watch, and the game's own timer
+  leaves it out too.
+- **Time with the window unfocused (key 26) is skipped.** It is time away from the game (or in another window); the
+  recording cannot say which, and watching a still screen for it shows nothing.
+- **What is left is shortened to 15 s** (`ReplaySession.TempoCapMs`). A think may be long (a wiki in the same window,
+  a break with the game focused): the hand-played tapes of the old world have a median think of 0.6–1.7 s and a longest
+  of 13–78 s (MIGRATION-MEASURES "Decision timing"); a minute of a still screen reads as a hang. 15 s keeps every
+  ordinary think whole and keeps a long one visibly long.
+- Each wait says so on a line under the speed row (`CairnTempoNote`): "Next decision after 4.2 s, as played", with
+  "the player took 1:12 here, shortened", "paused 0:40, skipped" or "away from the game 0:20, skipped" when that
+  happened.
+- The replay's own animations play inside the wait (the wait runs from the previous Go), so the tempo matches the
+  recording when the game runs at the recorded fast mode; at another fast mode the waits are the same and the
+  animations shorter or longer.
+
+## 4. Size
+
+MIGRATION-MEASURES "Decision timing": each tape written again through `Cairn.Tape` with and without keys 22–28
+(`Cairn.Tape.Check timing`; old tapes through `size` with `CAIRN_DROP_TIMING=1`). About +4.2 KB on a full hand-played
+run (L865GRZWSP5A, 42 minutes, 1,261 records: +4.7% of a saveless tape), +0.4 to +2.7 KB on the shorter ones; on the
+headless re-records +0.2 to +4.5 KB (0.8–6.7%): a replay's gaps are many small numbers.
+
+## 5. Checks
+
+- Unit: `recorder/tests/CairnRecorder.Tests/TimingTests.cs` (the clock: gaps, segments, think time without pauses and
+  focus, lag, held records in tape order, speed; the reader: segments, untimed records, superseded records, the gap,
+  header key 146). Format vector `format/vectors/timing.json`.
+- Headless (sts2-envs env `cn-timing`): a `rerecord` of three route-A tapes; the `--cairn-ui` actions `tempo` and
+  `timer[:recorded|:N]` (UI-MANUAL-TESTS section K says what a person checks in a window). `Cairn.Tape.Check
+  timing-stretch` makes a test copy of a re-record with its gaps stretched and pauses and time away added, so the timer
+  and tempo can be watched on a replay-paced tape.

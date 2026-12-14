@@ -18,6 +18,24 @@ public static class PlaybackStatus
     public static bool DrivesRun => Driving;
 
     /// <summary>
+    /// The Recorder's contract (its <c>PlaybackLink</c>, by reflection; Cairn Recorder 1.19.0): the start time of the run
+    /// the tape Playback drives is of, Unix seconds (header key 146 key 1, else run params key 9; 0 when unknown), and
+    /// that tape's file name. Set before the run's <c>RunStarted</c>, kept until the next replay. A recording of a run
+    /// Playback drives (a re-record) writes them as header key 146, so the original start is kept beside the replay's
+    /// (format spec 5.13). Keep the names and types.
+    /// </summary>
+    public static long ReplayedStartTime { get; private set; }
+
+    /// <summary>See <see cref="ReplayedStartTime"/>.</summary>
+    public static string? ReplayedTape { get; private set; }
+
+    internal static void SetReplayed(Cairn.Tape.CborValue header, string tapeName)
+    {
+        ReplayedStartTime = Cairn.Tape.ReplayedRun.OriginalStartTime(header);
+        ReplayedTape = tapeName;
+    }
+
+    /// <summary>
     /// The run was handed to the player (Take over, docs/TAKE-OVER.md): Playback no longer drives it, but it is still a
     /// replayed run, so <see cref="DrivenRunGuards"/> and the profile guard hold until the main menu.
     /// </summary>

@@ -76,6 +76,8 @@ internal sealed partial class ReplayController
         Log.Line($"Take over at decision {CurrentDecision} (record #{Current?.Record.Index.ToString() ?? "end"}): {reason}. " +
                  $"The tape's records before #{end} (of {Tape.Tape.Records.Count}) describe the run; the rest is the player's.");
         HandedOver = true;
+        // The run's timer goes on from the recorded run's time up to the copy end, as the branch's timing does (spec 5.13).
+        RunTimer.HandOff(Tape, (int)Math.Min(int.MaxValue, end - 1), Log.Line);
         if (stop) Stop($"handed over to the player ({reason})");
         PlaybackStatus.TakenOver = true;
         int heard = PlaybackStatus.RaiseHandedOff(name, file, tail, end, reason);

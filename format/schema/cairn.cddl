@@ -47,6 +47,7 @@ header = {
   ? 142 => net-id,                    ; local net ID
   ? 143 => uint,                      ; starts mid-run at this floor
   ? 145 => { * tstr => { * tstr => any } },
+  ? 146 => { ? 1 => uint, ? 2 => tstr, unknown },  ; replayed run, spec 5.13, registry 1.3
   unknown
 }
 
@@ -73,7 +74,9 @@ record = action / choice / boundary / session / aux / fault / checksum / reward-
        / choice-reserved / reward-set-begun / run-end / unknown-record
 
 common = (
-  ? 22 => uint, ? 23 => uint, ? 24 => uint, ? 25 => uint, ? 26 => uint, ? 27 => uint, ? 28 => { * uint => any },
+  ; decision timing, spec 5.13, registry 2.3
+  ? 22 => uint, ? 23 => uint, ? 24 => uint, ? 25 => uint, ? 26 => uint, ? 27 => uint,
+  ? 28 => { ? 1 => tstr, ? 2 => uint, unknown },
   ? 33 => [* attention],
   ? 34 => [* offer],
 )

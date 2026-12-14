@@ -34,8 +34,67 @@ internal sealed class ReplaySession
     public ReplayController? Controller { get; private set; }
 
     public bool Playing { get; private set; }
-    /// <summary>Decisions a second while playing (<see cref="SpeedScale"/>).</summary>
-    public double Speed { get; set; } = 1;
+    /// <summary>Decisions a second while playing (<see cref="SpeedScale"/>). Setting it (the slider) leaves recorded tempo.</summary>
+    public double Speed
+    {
+        get => _speed;
+        set { _speed = value; if (RecordedTempo) { RecordedTempo = false; RunTimer.StopRunOn(); _tempo = null; } }
+    }
+    private double _speed = 1;
+
+    // ---------------------------------------------------------------- recorded tempo (docs/DECISION-TIMING.md)
+
+    /// <summary>
+    /// The longest wait recorded tempo keeps for one decision: a longer think (the player away from the keys, reading a
+    /// wiki with the game still focused) is shortened to this, with a note. Time paused and with the window unfocused is
+    /// left out before it, with a note.
+    /// </summary>
+    public const long TempoCapMs = 15_000;
+
+    /// <summary>Play paces each decision as the recorded player took it (the button beside the speed slider).</summary>
+    public bool RecordedTempo { get; private set; }
+
+    /// <summary>The tape has decision timing (Cairn Recorder 1.19.0 on): recorded tempo can be chosen.</summary>
+    public bool HasTiming => RunTimer.ClockFor(Tape).HasTiming;
+
+    /// <summary>The wait recorded tempo keeps before the decision it waits at, and why it is shorter than recorded.</summary>
+    public sealed record TempoWait(int Record, long WaitMs, long ActiveMs, long PausedMs, long UnfocusedMs)
+    {
+        public bool Capped => ActiveMs > WaitMs;
+    }
+
+    private TempoWait? _tempo;
+
+    /// <summary>The wait under way in recorded tempo (for the overlay's note), or null.</summary>
+    public TempoWait? Tempo => RecordedTempo && Playing ? _tempo : null;
+
+    /// <summary>The button: recorded tempo on (and Play, if paused), or off again (the slider's speed).</summary>
+    public void ToggleRecordedTempo()
+    {
+        if (Ended || TakenOver || !HasTiming) return;
+        RecordedTempo = !RecordedTempo;
+        _tempo = null;
+        RunTimer.StopRunOn();
+        if (RecordedTempo && !Playing) { TakeOverPending = false; Playing = true; _lastGo = 0; Notice = null; }
+        ModEntry.Log($"overlay: recorded tempo {(RecordedTempo ? "on" : "off")}");
+        Raise();
+    }
+
+    /// <summary>
+    /// Recorded tempo's wait before <paramref name="record"/>: the recorded time from the last performed record to it,
+    /// with paused and unfocused time left out and the rest shortened to <see cref="TempoCapMs"/>.
+    /// </summary>
+    private TempoWait TempoFor(ReplayController rc, int record)
+    {
+        if (_tempo is { } t && t.Record == record) return t;
+        int after = Math.Max(rc.LastPerformedRecordIndex, (rc.Script.StartRecord ?? 0) - 1);
+        var gap = RunTimer.ClockFor(Tape).Gap(after, record);
+        _tempo = new TempoWait(record, Math.Min(gap.ActiveMs, TempoCapMs), gap.ActiveMs, gap.PausedMs, gap.UnfocusedMs);
+        // The timer runs on as the player's did: up to the recorded time the wait stands for (pauses out, as the game's).
+        RunTimer.RunOn(Math.Min(gap.RunMs, _tempo.WaitMs));
+        Raise();
+        return _tempo;
+    }
     /// <summary>A load, a Back or a seek under way (shown instead of the controls' state), else null.</summary>
     public string? Busy { get; private set; }
     /// <summary>The last thing the session wants the player to know (a seek that failed, nothing to go back to).</summary>
@@ -120,9 +179,9 @@ internal sealed class ReplaySession
 
     public void Step() { if (Ended || TakenOver) return; TakeOverPending = false; Playing = false; _steps++; Notice = null; Raise(); }
 
-    public void TogglePlay() { if (Ended || TakenOver) return; TakeOverPending = false; Playing = !Playing; _lastGo = 0; Notice = null; Raise(); }
+    public void TogglePlay() { if (Ended || TakenOver) return; TakeOverPending = false; Playing = !Playing; _lastGo = 0; _tempo = null; RunTimer.StopRunOn(); Notice = null; Raise(); }
 
-    public void Pause() { Playing = false; Raise(); }
+    public void Pause() { Playing = false; _tempo = null; RunTimer.StopRunOn(); Raise(); }
 
     /// <summary>Moves of the player's own the input guard refused (<see cref="ReplayInputGuard"/>).</summary>
     public int RefusedCount { get; private set; }
@@ -553,7 +612,17 @@ internal sealed class ReplaySession
         _skip = false;
         if (rc.AtEnd) return Command.Wait;
         ulong now = Time.GetTicksMsec();
-        if (_steps > 0) { _steps--; _lastGo = now; return Command.Go; }
+        if (_steps > 0) { _steps--; _lastGo = now; _tempo = null; RunTimer.StopRunOn(); return Command.Go; }
+        if (Playing && RecordedTempo && rc.PausedAt is { } at)
+        {
+            // Recorded tempo: from the last Go (or from Play), as long as the player took before this decision.
+            if (_lastGo == 0) _lastGo = now;
+            var wait = TempoFor(rc, at.Record.Index);
+            if (now - _lastGo < (ulong)wait.WaitMs) return Command.Wait;
+            _lastGo = now;
+            _tempo = null;
+            return Command.Go;
+        }
         if (Playing && now - _lastGo >= (ulong)(1000 / Math.Max(SpeedScale.Min, Speed))) { _lastGo = now; return Command.Go; }
         return Command.Wait;
     }
