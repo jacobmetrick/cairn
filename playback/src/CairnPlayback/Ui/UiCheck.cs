@@ -265,20 +265,13 @@ internal static class UiCheck
                 if (FindAny<MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NGameOverScreen>() is not { } over) return "no game over screen after Give Up";
                 Write("  game over screen up");
                 if (await GameOverAsync("abandon") is { } quoteWrong) return quoteWrong; // its quote the game's own (0.31.1)
-                var cont = All(over).OfType<MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NGameOverContinueButton>().FirstOrDefault();
-                if (cont == null) return "no Continue on the game over screen";
-                await WaitAsync(() => cont.IsEnabled, 30);
-                cont.ForceClick();
-                MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NReturnToMainMenuButton? toMenu = null;
-                await WaitAsync(() => !GodotObject.IsInstanceValid(over) || !over.IsVisibleInTree()
-                    || (toMenu = All(over).OfType<MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NReturnToMainMenuButton>().FirstOrDefault()) is { Visible: true, IsEnabled: true }, 90);
-                if (GodotObject.IsInstanceValid(over) && over.IsVisibleInTree())
-                {
-                    if (toMenu is not { Visible: true, IsEnabled: true }) return "the game over screen's Main Menu never came";
-                    toMenu.ForceClick();
-                }
-                await WaitAsync(() => ReplaySession.Current == null && MainMenuHook.Menu is { } gm && GodotObject.IsInstanceValid(gm), 60);
-                return ReplaySession.Current != null ? "the taken-over run did not end" : null;
+                // Out through the game over screen to the main menu, not Run History: the run was the player's (0.31.3).
+                return await LeaveGameOverAsync(over, toHistory: false);
+            }
+            case "endscreen": // endscreen:history|menu: the game over screen left through Continue and its last button (0.31.3)
+            {
+                if (FindAny<MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NGameOverScreen>() is not { } end) return "no game over screen";
+                return await LeaveGameOverAsync(end, toHistory: arg == "history");
             }
             case "gameover": // gameover[:abandon|combat|event|win]: the game-over screen up, its quote the game's own (0.31.1)
                 return await GameOverAsync(arg);
@@ -374,6 +367,16 @@ internal static class UiCheck
                 if (Find<Control>(arg) is not { } c) return $"no control {arg}";
                 c.GrabFocus();
                 return null;
+            }
+            case "pagetext": // pagetext:TEXT (+ for a space): a label on Run History's page shows TEXT (its quote, its HP; 0.31.3)
+            {
+                if (RunHistoryTapes.Screen is not { } hs) return "Run History is not open";
+                string want = arg.Replace('+', ' ');
+                var texts = All(hs).Select(n => n switch { Label l when l.IsVisibleInTree() => l.Text, RichTextLabel r when r.IsVisibleInTree() => r.Text, _ => null })
+                    .Where(x => !string.IsNullOrEmpty(x)).ToList();
+                if (texts.Any(x => x!.Contains(want, StringComparison.Ordinal))) return null;
+                Write("  page texts: " + string.Join(" | ", texts.Select(x => x!.Replace('\n', ' '))));
+                return $"no '{want}' on the page";
             }
             case "expect":
                 arg = arg.Replace('+', ' ');
@@ -605,6 +608,36 @@ internal static class UiCheck
     /// Waits (60 s at most) for the game-over screen and checks the entry it shows (<see cref="GameOverHistory"/>): the
     /// run's own (the expected end when given), and its quote not the game's debug fallback. The quote is written.
     /// </summary>
+    private static async Task<string?> LeaveGameOverAsync(MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NGameOverScreen over, bool toHistory)
+    {
+        // Continue and the last button, as the game's AutoSlay clicks them. That button says Run History after a replay
+        // (it leads back there) and the game's Main Menu after a taken-over run (0.31.3).
+        var cont = All(over).OfType<MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NGameOverContinueButton>().FirstOrDefault();
+        if (cont == null) return "no Continue on the game over screen";
+        await WaitAsync(() => cont.IsEnabled, 30);
+        cont.ForceClick();
+        MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NReturnToMainMenuButton? toMenu = null;
+        await WaitAsync(() => !GodotObject.IsInstanceValid(over) || !over.IsVisibleInTree()
+            || (toMenu = All(over).OfType<MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NReturnToMainMenuButton>().FirstOrDefault()) is { Visible: true, IsEnabled: true }, 90);
+        if (GodotObject.IsInstanceValid(over) && over.IsVisibleInTree())
+        {
+            if (toMenu is not { Visible: true, IsEnabled: true }) return "the game over screen's last button never came";
+            string label = GameOverButton.Label() ?? "";
+            Write($"  game over screen's last button: \"{label}\"");
+            string history = new MegaCrit.Sts2.Core.Localization.LocString("main_menu_ui", "RUN_HISTORY.title").GetFormattedText();
+            if (toHistory != (label == history)) return $"the last button says \"{label}\", expected {(toHistory ? $"\"{history}\"" : "the game's Main Menu")}";
+            toMenu.ForceClick();
+        }
+        await WaitAsync(() => ReplaySession.Current == null && MainMenuHook.Menu is { } gm && GodotObject.IsInstanceValid(gm), 60);
+        if (ReplaySession.Current != null) return "the run did not end";
+        await Frames(2);
+        await WaitAsync(() => !RunHistoryTapes.Returning, 20);
+        await Frames(2);
+        bool inHistory = RunHistoryTapes.Screen != null;
+        if (inHistory != toHistory) return toHistory ? "not back in Run History" : "Run History opened after a taken-over run";
+        return toHistory && RunHistoryTapes.PageProblem() is { } page ? "back in Run History: " + page : null;
+    }
+
     private static async Task<string?> GameOverAsync(string expected)
     {
         var root = ((SceneTree)Engine.GetMainLoop()).Root;

@@ -663,7 +663,7 @@ static class SelfTest
             + Save("SEEDB", 99, 10)[1..];
         const string neow = "{\"map_point_type\":\"ancient\",\"rooms\":[{\"room_type\":\"event\",\"model_id\":\"EVENT.NEOW\"}]}";
         const string unknown = "{\"map_point_type\":\"unknown\",\"rooms\":[{\"room_type\":\"monster\",\"model_id\":\"ENCOUNTER.X\"}]}";
-        const string rest = "{\"map_point_type\":\"rest_site\",\"rooms\":[{\"room_type\":\"rest_site\"}]}";
+        const string rest = "{\"map_point_type\":\"rest_site\",\"player_stats\":[{\"player_id\":1,\"current_hp\":40,\"max_hp\":75,\"current_gold\":99}],\"rooms\":[{\"room_type\":\"rest_site\"}]}";
         var run = CborValue.NewMap().Set(1, CborValue.Arr(CborValue.Str("CHARACTER.THE_FOOL"))).Set(2, 3).Set(6, 1);
         var header = CborValue.NewMap().Set(1, "SEEDB").Set(2, "v0.114.0").Set(5, run).Set(8, 1797000000).Set(10, CborValue.Bool(false)).Set(140, 1);
         var s = new FileTapeStorage(dir);
@@ -726,6 +726,20 @@ static class SelfTest
             $"history: the last floor added from the tape's records ({facts.FloorsAdded} added: {string.Join(",", floors.Select(g => g.RoomType))})");
         string done = TapeHistory.Complete(facts.SaveJson, strip, out int again);
         Check(again == 0 && RoomStrip.FromSaveJson(done).Count == 4, "history: completing a complete history adds nothing");
+        // A run lost (or given up) on a floor added from the records ends at 0 HP there, its max HP as the floor before
+        // left it, and the fight's encounter names the room, as the game writes them (0.31.3: a tape without a RunEnd
+        // drew full HP and no death quote).
+        static string LastStats(string json, string key) =>
+            System.Text.Json.Nodes.JsonNode.Parse(json)!["map_point_history"]!.AsArray().Last()!.AsArray().Last()!["player_stats"]!.AsArray()[0]![key]!.ToJsonString();
+        Check(LastStats(facts.SaveJson, "current_hp") == "0" && LastStats(facts.SaveJson, "max_hp") == "75", "history: a lost run ends at 0 HP: " + LastStats(facts.SaveJson, "current_hp"));
+        string living = TapeHistory.Complete(t.Load(t.Index.Checkpoints.OrderByDescending(c => c.Record).First()).SaveJson, strip, out _);
+        Check(LastStats(living, "current_hp") == "40", "history: a run not lost keeps the floor before's HP");
+        var slimes = new RoomGlyph { Floor = 4, Act = 1, MapPointType = "monster", RoomType = "monster", Encounter = "ENCOUNTER.SLIMES" };
+        string lost = TapeHistory.Complete(t.Load(t.Index.Checkpoints.OrderByDescending(c => c.Record).First()).SaveJson, new[] { slimes }, out _, died: true);
+        var lostFloors = RoomStrip.FromSaveJson(lost);
+        Check(lostFloors.Count == 4 && lostFloors[3].ModelId == "ENCOUNTER.SLIMES" && LastStats(lost, "current_hp") == "0",
+            $"history: a monster room added from the records is named by its encounter ({lostFloors.LastOrDefault()?.ModelId})");
+        Check(strip[3].Encounter == "ENCOUNTER.BIG_BOSS", "strip: a combat room's encounter from its CombatStart");
 
         TapeRow Row(string seed, long? start, ulong? seat, string file, long size = 100) =>
             new TapeRow { Path = Path.Combine(dir, file), Seed = seed, StartTime = start, LocalNetId = seat, Size = size, When = DateTimeOffset.FromUnixTimeSeconds(500).UtcDateTime };

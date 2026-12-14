@@ -16,8 +16,11 @@ internal static class MainMenuHook
     {
         Menu = __instance;
         bool replayed = ReplaySession.Current != null;
+        // A taken-over run is the player's own: its end leads to the main menu, as any run's (0.31.3).
+        bool takenOver = ReplaySession.Current?.TakenOver == true;
+        if (takenOver) RunHistoryTapes.ForgetReturn();
         ReplaySession.OnMainMenu();
-        if (replayed) RunHistoryTapes.ReturnAfterReplay(__instance);
+        if (replayed && !takenOver) RunHistoryTapes.ReturnAfterReplay(__instance);
         UiCheck.OnMainMenu(__instance);
     }
 }

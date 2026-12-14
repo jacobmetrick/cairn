@@ -12,6 +12,10 @@ namespace CairnPlayback.Core
         public int Floor, Act;
         /// <summary>The save's names, as written (<c>monster</c>, <c>unknown</c>, <c>rest_site</c>, …).</summary>
         public string MapPointType = "", RoomType = "", ModelId;
+        /// <summary>A combat room's encounter from the tape's records (CombatStart key 8), for a run's history entry, which
+        /// names it as the room's <c>model_id</c> (the game's killed-by); <see cref="ModelId"/> keeps only a boss's, for the
+        /// strip.</summary>
+        public string Encounter;
         /// <summary>The room checkpoint a seek to this floor loads; null when the tape has none (a floor played before a
         /// tape that starts mid-run, or in a gap): shown, not selectable.</summary>
         public long? Checkpoint;
@@ -126,6 +130,7 @@ namespace CairnPlayback.Core
                     g.RoomType = encounter?.EndsWith("_BOSS", StringComparison.Ordinal) == true ? "boss"
                         : encounter?.EndsWith("_ELITE", StringComparison.Ordinal) == true ? "elite" : "monster";
                     g.MapPointType = g.RoomType;
+                    g.Encounter = encounter;
                     if (g.RoomType == "boss") g.ModelId = encounter;
                     break;
                 case "EventRoom": g.RoomType = "event"; g.MapPointType = "unknown"; g.ModelId = evt; break;
