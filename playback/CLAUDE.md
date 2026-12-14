@@ -222,6 +222,34 @@ before, on the rewards screen, and a Back from the open card screen closes it ov
 a rewards decision closes the map (`NMapScreen.Close`, as its back button) before the copy is written back: it stayed
 open over the rewards, and over a pick's card screen. `--cairn-ui`'s `try:`, `tryok:` and `handoff:` take `cardpick`
 (the first card on an open card reward's screen). `docs/UI-MANUAL-TESTS.md` P.
+0.32.1, two bugs of the user's windowed look of 2026-12-14 (env `cn-seat-win`, UKZK8EKNGQ67 watched as player 2). **Back
+in a Blitz merchant** ran picks together and then stopped going back. A Blitz purchase's record is written after its
+effects (its card choice, its card reward's claims and picks), and the script moves it before them
+(`ReplayScript.MovePurchasesBeforeTheirEffects`), but Back asked "before" by record number: from #319 the previous
+decision was #317, the load's replay met the purchase #318 first, took the target for passed and gave it up there (the
+fast-forward's last steps then ran as one Step), and from #318 the previous decision was #317 again, for ever. Now
+"before" is the script's order (`ReplayScript.Position`, `Precedes`) in `StepBack.PreviousDecision`, the passed-target
+test and `InsideOptionAsync`, so a purchase's card choice is inside its option, one decision with it, as an event's or
+a Smith's (it was a decision of its own whose room copy waited out 5 s with the choice screen open: the Step that did
+nothing for a while); a joined choice still arrives when a load aims at it (a seat switch while the other seat's
+purchase waits for its choice). And a co-op fight copy written back watched as another seat matched the recording
+player's hand to the screen (`FightCopies.RestoreAsync` took `Players[0]`; "hand-remove" in its line): now the local
+player's. **A hand card missing after a turn seek** (floor 3's turn 6, the second card): a teammate's card waiting for
+their choice is moved into their intent and shrunk by a tween bound to its node (`NMultiplayerPlayerIntentHandler`);
+in a fast-forward the node went back to the game's node pool before the tween ended, and the paused tween went on when
+the pool gave the node to a card drawn into the watched player's hand: scale 0.25, at (-23231, 13587) in its holder.
+When a fast-forward ends (and 1.5 s later) a hand card not at rest, with no card effect on it, is put back at scale 1 at
+its holder's origin (`LeftoverCardVfx.HandCardsAtRest`); `--cairn-ui`'s `cards` fails on a hand card not at rest.
+Proof (envs `cn-blitz-back`, `cn-blitz-sp`, `cn-blitz-j342`, `cn-blitz-misc`, v0.114.0, on main's 0.32.0): headless
+`--cairn-check-back=rooms:4,319:6,325:4,328:3` on UKZK8EKNGQ67 as each seat, clean (350/350 and 342/342, 48 Backs
+each; 0.31.5 had `back-incomplete` at #322); BHZSEBQ0SHYG (single player, Blitz merchants on floors 4, 12, 20)
+`rooms:4,110:4,370:6,700:6,693:2`, clean (112 Backs); J342LPTVTCR2 (`rooms:4,86:5,427:5`): no Back passes its target
+(0.31.5: 11 did), its divergence at #545 is the tape's own (0.31.5 without Backs too); 743C77T9VBXN `rooms:4` the same as
+0.31.5 (no Blitz purchase: the script's order is the records'). `--cairn-ui` as player 2 from floor 4: 14 Steps through
+both players' purchases, 16 Backs one decision each back into floor 3's rewards, Steps again, Watch as switches inside
+the shop landing on the decision left, clean, no copy wait; BHZSEBQ0SHYG floors 20 and 12 the same; `floor:3:Turn6,cards`
+clean with "a hand card left at scale (0.25, 0.25) … put back (CARD.SURVIVOR)" (0.31.5: Survivor at 0.25). Only replays
+with Back on are touched (a plain check is unchanged). `docs/UI-MANUAL-TESTS.md` Q.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -405,7 +433,8 @@ rewards screen up (`FightCopies.OnItsScreen`); else the Back loads. A room's opt
 another (a Blitz merchant's card-rewards purchases, floor 20 of BHZSEBQ0SHYG): the copy of a claim on the first screen
 was written back with the second still up, its buttons rebuilt from a set the copy's run had not made yet, and the next
 claim threw ("BOW_SMACK must be added to a RunState") and parted at #689 (`rooms:4`; smallest `693:2`). An old bug: the
-plain replay and the treasure fix of 0.18.8 never touched it.
+plain replay and the treasure fix of 0.18.8 never touched it. 0.32.1: what comes before a decision is the script's
+order, not the record numbers (a Blitz purchase moves before its effects): `ReplayScript.Precedes`.
 
 **Card claims (0.16.0, format spec 5.7).** Recorder 1.9.0 writes a RewardClaim's reward set ID and position (keys 10
 and 11) and the local player's card claim right before the pick that completes it. `ReplayScript` makes such a claim

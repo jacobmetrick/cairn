@@ -316,6 +316,8 @@ and these, each its own follow-up: a turn seek to floor 2's last turn left a han
 never seen (the card screen is answered at once); Backs through a Blitz merchant's transform and rare card ran together
 and stopped going back; in a treasure room the hands cover the overlay and the top bar for a keyboard. The run time reads
 00:00 on these re-records: their saves hold none (made by a replay before tapes carried time, format spec 5.13).
+The hand card and the Blitz merchant's Backs are fixed in 0.32.1 (section Q; the hand card was floor 3's turn 6, not
+floor 2's: the user's log has the seek to record #288).
 
 ## M. Leaving a replay and a taken-over run (0.31.0)
 
@@ -424,3 +426,24 @@ UKZK8EKNGQ67 `seat:2,start:2:Rewards` (player 2's pick #140 waits on its card sc
 pick #143 waits); BHZSEBQ0SHYG `start:20`, its five picks each on its card screen, Backs among them. With `-Windowed`,
 `picture` at the older tape's #48 and at UKZK's player 2 #140 shows the three cards and Skip under the paused overlay.
 P1–P11 not yet seen by the user in a window.
+
+## Q. Back and Step in a Blitz merchant; the hand after a turn seek (0.32.1)
+
+The user's look of 2026-12-14 (section L's follow-ups). Set-up: the one-tape UKZK8EKNGQ67 run of section L (`tapes\rra20`
+`…_1797080262.cairn` with its `.tail`), and BHZSEBQ0SHYG (`tapes\playback`, single player, Blitz merchants on floors
+4, 12 and 20).
+
+| # | Do | Expect |
+|---|---|---|
+| Q1 | UKZK as player 2, floor 4: Step until the Silent has transformed a card, added the rare card and bought the upgrade | Each Step does one thing: a purchase with its card choice is one Step (the choice screen shows, then the pick), never two purchases at once, and no Step sits still for seconds |
+| Q2 | Then Back again and again, past the merchant into floor 3's rewards | Each Back undoes one decision: the upgrade, then the rare card, then the transform, then the Ironclad's purchases one by one; Back never stops going back |
+| Q3 | Step forward again from there | One decision per Step, the same as Q1 |
+| Q4 | Inside the merchant, Watch as player 1, then player 2, between purchases and with a card choice open | Each switch lands where it left (with the other player's choice screen up if it was); Back and Step go on one decision at a time |
+| Q5 | BHZSEBQ0SHYG floor 20 (three card-reward purchases): Step through, then Back out of the room and Step in again | Each purchase opens its card screen and its pick is the next Step; Back from the map goes to before the last purchase, then one purchase per Back |
+| Q6 | UKZK as player 2: the floor strip's floor 3, turn 6 (a turn seek from the run's start) | Every card of the Silent's hand drawn in its place (before: the second card, Survivor, missing) |
+
+Headless (`--cairn-ui`, envs `cn-blitz-back`, `cn-blitz-sp`, v0.114.0, Playback 0.32.1 on main's 0.32.0), clean:
+UKZK `seat:2,start:4`, 14 Steps, 16 Backs (to #303 on floor 3's rewards), 14 Steps, Backs, `watch:1`/`watch:2` at
+#305, #311, #323, #326 with Steps and Backs between, `floor:3:Turn6,wait:3,cards` ("a hand card left at scale (0.25,
+0.25) … put back (CARD.SURVIVOR)"); BHZSEBQ0SHYG `start:20`, 9 Steps, 11 Backs (into floor 19's fight), 9 Steps, then
+`floor:12`, 9 Steps, 11 Backs. No "passed record" and no room copy's wait in the logs. Q1–Q6 not yet seen in a window.

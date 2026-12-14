@@ -172,7 +172,10 @@ internal sealed partial class ReplayController
                 if (joined) Log.Line($"#{step.Record.Index}: a choice inside the option at #{o}; one decision with it.");
             }
         }
-        if (joined) return BackGate.Go;
+        // A joined choice is no decision of its own for Back, but a load can be on its way to it: a seat switch made while
+        // the other seat's Blitz purchase waits for its card choice aims there (UKZK8EKNGQ67 #326 as player 1 to player
+        // 2's #327, 0.32.1). It arrives here, else the replay ran on past it.
+        if (joined) return StepBack.Target == step.Record.Index ? await StepBack.AtGateAsync(this, step) : BackGate.Go;
         // A card pick whose claim came before it (Recorder 1.9.0 on): the claim opened the card screen, and the two are one
         // decision for Back, made at the claim (or at the reward's first pick: J342LPTVTCR2 #113-#115), whose gate took the
         // copy. The rewards screen under the open card screen is not idle until the pick, so a copy here only waited out
@@ -199,7 +202,8 @@ internal sealed partial class ReplayController
     {
         int floor = RunManager.Instance.DebugOnlyGetState()?.TotalFloor ?? -1;
         if (RoomScreens.Kind() is not CopyKind kind) { _roomOpener = null; return null; }
-        if (_roomOpener is { } o && o.Floor == floor && o.Record < step.Record.Index
+        // Before this step in the script's order: a Blitz purchase's record comes after its card choice's (0.32.1).
+        if (_roomOpener is { } o && o.Floor == floor && Script.Precedes(o.Record, step.Record.Index)
             && step.Record is not ActionRecord { TypeName: "NetVoteForMapCoordAction" }
             && RoomScreens.OptionUnderWay(kind)
             && await WaitUntilAsync(() => !RoomScreens.OptionUnderWay(kind) || _broker.HasPending || MegaCrit.Sts2.Core.Nodes.Screens.Overlays.NOverlayStack.Instance?.Peek() != null, 3)

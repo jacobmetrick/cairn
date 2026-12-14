@@ -216,8 +216,16 @@ internal static class UiCheck
             case "step": return await PressAndSettle("CairnStep");
             case "back": return await PressAndSettle("CairnBack");
             case "cards": // each hand card node's state, in the game's log (a card drawn blank after a turn seek)
+            {
                 foreach (string line in HandFacts()) ModEntry.Log("ui cards: " + line);
-                return null;
+                // A hand card's node at rest is at scale 1 in its holder (0.32.1: a teammate's card intent tween, resumed
+                // on a pooled node, left one at 0.25).
+                var small = MegaCrit.Sts2.Core.Nodes.Combat.NPlayerHand.Instance?.CardHolderContainer.GetChildren()
+                    .OfType<MegaCrit.Sts2.Core.Nodes.Cards.Holders.NHandCardHolder>().Select(h => h.CardNode)
+                    .Where(c => c != null && GodotObject.IsInstanceValid(c) && !LeftoverCardVfx.AtRest(c))
+                    .Select(c => $"{c!.Model?.Id.ToString() ?? "?"} at scale {c.Scale}, at {c.Position}").ToList() ?? new List<string>();
+                return small.Count > 0 ? "hand card node(s) not at rest (scale 1 at the holder's origin): " + string.Join(", ", small) : null;
+            }
             case "hands": // a co-op chest's relic screen (docs/TREASURE-HANDS.md): the cursor shown, no hand following the mouse
             {
                 if (!await WaitAsync(() => TreasureHands.Describe(out _, out _) != null, 30)) return "no relic screen's hands";
@@ -509,7 +517,7 @@ internal static class UiCheck
             var flash = flashField?.GetValue(h) as Control;
             string Body(MegaCrit.Sts2.Core.Nodes.Cards.NCard n) => n.Body is { } b ? $"body visible {b.Visible} modulate {b.Modulate} scale {b.Scale}" : "no body";
             yield return $"holder {i++}: visible {h.Visible} in tree {h.IsVisibleInTree()} modulate {h.Modulate} scale {h.Scale} pos {h.Position} flash a {flash?.Modulate.A:0.00}"
-                + (c == null ? " no card node" : $"; card {(c.Model?.Id.ToString() ?? "NO MODEL")} valid {GodotObject.IsInstanceValid(c)} parent {(c.GetParent() == h ? "holder" : c.GetParent()?.Name.ToString() ?? "none")} visible {c.Visible} modulate {c.Modulate} self {c.SelfModulate} scale {c.Scale} visibility {c.Visibility}; {Body(c)}"
+                + (c == null ? " no card node" : $"; card {(c.Model?.Id.ToString() ?? "NO MODEL")} valid {GodotObject.IsInstanceValid(c)} parent {(c.GetParent() == h ? "holder" : c.GetParent()?.Name.ToString() ?? "none")} visible {c.Visible} modulate {c.Modulate} self {c.SelfModulate} scale {c.Scale} at {c.Position} visibility {c.Visibility}; {Body(c)}"
                    + $"; overlay [{Kids(c.OverlayContainer)}] vfx [{Kids(c.CardVfxContainer)}] holder kids [{Kids(h)}]");
         }
         static string Kids(Node? n) => n == null ? "-" : string.Join(", ", n.GetChildren().Select(k => k is CanvasItem ci ? $"{k.Name}:{k.GetType().Name} visible {ci.Visible} a {ci.Modulate.A:0.00}{Overlay(k)}" : $"{k.Name}:{k.GetType().Name}"));

@@ -489,6 +489,11 @@ static class SelfTest
         var script = ReplayScript.Build(records);
         var order = script.Steps.Select(s => s.Record.Index).ToList();
         Check(order.SequenceEqual(new[] { 0, 1, 7, 2, 3, 4, 5, 6, 8 }), $"script: a Blitz purchase moves before its effects past a map vote ({string.Join(",", order)})");
+        // Back asks what comes before a decision by the script's order (0.32.1): the moved purchase #7 comes before its
+        // effects #2-#6, though its record number is higher.
+        Check(script.Position(7) == 2 && script.Position(2) == 3 && script.Position(99) == -1, "script: a record's position is its step's, -1 for none");
+        Check(script.Precedes(7, 2) && !script.Precedes(2, 7) && script.Precedes(1, 7) && !script.Precedes(7, 7), "script: a moved purchase precedes its effects");
+        Check(script.Precedes(98, 99) && !script.Precedes(99, 98), "script: records without steps compare by number");
         // Take over (docs/TAKE-OVER.md section 3): the copy ends at the lowest record still to come, not after the last done.
         Check(script.CopyEnd(2, 9) == 2 && script.PerformedPastCopyEnd(2, 9) == null, "take over: before the moved purchase, the copy ends at its effects");
         Check(script.CopyEnd(4, 9) == 3 && script.PerformedPastCopyEnd(4, 9)?.Record.Index == 7, "take over: after the moved purchase, its record lies past the copy end (Take over waits)");

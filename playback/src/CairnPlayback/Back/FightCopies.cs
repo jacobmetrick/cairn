@@ -421,7 +421,10 @@ internal static class FightCopies
     public static async Task<string?> RestoreAsync(ReplayController rc, int record)
     {
         int at = Copies.FindIndex(c => c.Record == record && c.Kind == CopyKind.Fight);
-        if (at < 0 || RunManager.Instance.DebugOnlyGetState()?.Players[0] is not { PlayerCombatState: { } pcs } player) return null;
+        // The local player, whose hand the screen shows (CombatScreen.Refresh): watched as another seat it is not the first
+        // player (0.32.1: the hand before was the recording player's, so the watched player's card nodes were never matched
+        // and "hand-remove" failed for each of the other player's cards).
+        if (at < 0 || (ReplayController.Me ?? RunManager.Instance.DebugOnlyGetState()?.Players[0]) is not { PlayerCombatState: { } pcs } player) return null;
         var copy = Copies[at];
         long t0 = Stopwatch.GetTimestamp();
         var handBefore = pcs.Hand.Cards.ToList();

@@ -129,6 +129,32 @@ public sealed class ReplayScript
 
     public IReadOnlyList<ReplayStep> Steps { get; }
 
+    private Dictionary<int, int>? _positions;
+
+    /// <summary>
+    /// Where <paramref name="record"/>'s first step stands in <see cref="Steps"/>, or -1. The script's order is not the
+    /// records' order: a Blitz purchase moves before its effects (<see cref="MovePurchasesBeforeTheirEffects"/>), so what
+    /// comes before a decision is asked by position, never by record number (0.32.1: UKZK8EKNGQ67 floor 4, a Back from
+    /// #319 aimed at #317, and the purchase #318 that comes first was taken for a target passed).
+    /// </summary>
+    public int Position(int record)
+    {
+        if (_positions == null)
+        {
+            var p = new Dictionary<int, int>();
+            for (int k = 0; k < Steps.Count; k++) p.TryAdd(Steps[k].Record.Index, k);
+            _positions = p;
+        }
+        return _positions.TryGetValue(record, out int at) ? at : -1;
+    }
+
+    /// <summary>Record <paramref name="a"/>'s step comes before <paramref name="b"/>'s (by record number when either has none).</summary>
+    public bool Precedes(int a, int b)
+    {
+        int pa = Position(a), pb = Position(b);
+        return pa >= 0 && pb >= 0 ? pa < pb : a < b;
+    }
+
     /// <summary>Decisions (inputs and choices) of the whole tape.</summary>
     public int DecisionCount { get; private init; }
 

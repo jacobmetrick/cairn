@@ -173,23 +173,27 @@ internal static class StepBack
     /// <summary>The decision before <paramref name="here"/>, or null at the tape's first. Ported from the old Playback.</summary>
     public static int? PreviousDecision(ReplayController rc, int here)
     {
-        var steps = Full(rc).Steps;
-        for (int k = steps.Count - 1; k >= 0; k--)
+        var full = Full(rc);
+        var steps = full.Steps;
+        // By the script's order, not record numbers: a Blitz purchase's record comes after its effects' (0.32.1).
+        int start = full.Position(here);
+        bool Before(int a) => full.Precedes(a, here);
+        for (int k = (start >= 0 ? start : steps.Count) - 1; k >= 0; k--)
         {
-            if (steps[k].Record.Index >= here || !steps[k].IsDecision) continue;
+            if (!steps[k].IsDecision || steps[k].Record.Index == here || (start < 0 && steps[k].Record.Index >= here)) continue;
             int t = steps[k].Record.Index;
             // A card pick whose claim comes before it (Recorder 1.9.0 on): the claim opened the reward, and the two are one
             // decision, made at the claim.
             // A reward that takes two picks has its claim between them, and the replay starts the claim early for the
             // first (J342LPTVTCR2 #113, #114, #115): then the decision is that first pick.
-            if (Full(rc).PickClaims.TryGetValue(t, out int opener) && opener < here)
-                return EarlyChoice.TryGetValue((rc.TapePath, opener), out int first) && first < here ? first : opener;
+            if (full.PickClaims.TryGetValue(t, out int opener) && Before(opener))
+                return EarlyChoice.TryGetValue((rc.TapePath, opener), out int first) && Before(first) ? first : opener;
             // An input the replay starts early for the choice or claim before it (a Smith and its card): the two are one
             // decision, made at the choice or claim (0VSKKWZQY9D2 #1327 in the old world).
-            if (EarlyChoice.TryGetValue((rc.TapePath, t), out int choice) && choice < here) return choice;
-            // A decision inside an event's or a rest site's option: a card choice the option asked for is one decision
-            // with it; a reward the option offered is one from outside, once its screen has closed.
-            if (Inside.TryGetValue((rc.TapePath, t), out var inside) && inside.Option < here
+            if (EarlyChoice.TryGetValue((rc.TapePath, t), out int choice) && Before(choice)) return choice;
+            // A decision inside an event's, a rest site's or a shop's option: a card choice the option asked for is one
+            // decision with it; a reward the option offered is one from outside, once its screen has closed.
+            if (Inside.TryGetValue((rc.TapePath, t), out var inside) && Before(inside.Option)
                 && (inside.Joined || !Inside.TryGetValue((rc.TapePath, here), out var hereInside) || hereInside.Option != inside.Option))
                 return inside.Option;
             return t;
@@ -264,7 +268,7 @@ internal static class StepBack
         {
             if (t != here)
             {
-                if (here > t) PassedTarget(rc, here);
+                if (Full(rc).Precedes(t, here)) PassedTarget(rc, here);
                 return ReplayController.BackGate.Go;
             }
             await ArriveAsync(rc, here);
@@ -295,7 +299,7 @@ internal static class StepBack
     /// </summary>
     internal static void PassedTarget(ReplayController rc, int here)
     {
-        if (Target is not int t || here <= t) return;
+        if (Target is not int t || !Full(rc).Precedes(t, here)) return;
         string line = $"Back: the replay passed record #{t} without stopping there (at #{here}); the Back ({_path}) is incomplete.";
         rc.Log.Line(line);
         if (!Interactive) return;

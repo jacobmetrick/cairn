@@ -65,7 +65,38 @@ internal static class LeftoverCardVfx
             }
         }
         catch (Exception ex) { ModEntry.LogError("leftover card vfx: " + ex.Message); }
+        try { HandCardsAtRest(); }
+        catch (Exception ex) { ModEntry.LogError("leftover card scale: " + ex.Message); }
     }
+
+    /// <summary>
+    /// A hand card's node left small and away by a teammate's card intent (0.32.1). When a teammate's played card waits
+    /// for their choice, the game moves its node into the teammate's intent and shrinks it with a tween bound to that node
+    /// (<c>NMultiplayerPlayerIntentHandler</c>: position to the intent's global position, scale to 0.25, in 0.2-0.3 s). In a
+    /// fast-forward the choice is made, the card played and its node freed to the game's node pool before that tween ends;
+    /// a bound tween only pauses while its node is out of the tree, so when the pool gave the node to a card drawn into the
+    /// watched player's hand the tween went on, and that card sat at a quarter of its size and far off the screen (the
+    /// intent's global position taken as a place inside the holder): a hand with a card missing (UKZK8EKNGQ67 watched as
+    /// player 2, a turn seek to floor 3's turn 6: the second card, at (-23231, 13587)). A hand card at rest is at scale 1
+    /// and at its holder's origin (the holder itself takes the hand's place and scale), so after a fast-forward one that is
+    /// not, with no card effect on it, is put back there.
+    /// </summary>
+    private static void HandCardsAtRest()
+    {
+        if (MegaCrit.Sts2.Core.Nodes.Combat.NPlayerHand.Instance is not { } hand || !GodotObject.IsInstanceValid(hand)) return;
+        foreach (var holder in hand.CardHolderContainer.GetChildren().OfType<MegaCrit.Sts2.Core.Nodes.Cards.Holders.NHandCardHolder>())
+        {
+            if (holder.CardNode is not { } card || !GodotObject.IsInstanceValid(card) || AtRest(card)) continue;
+            if (card.CardVfxContainer is { } vfx && vfx.GetChildCount() > 0) continue; // a shine under way scales its card
+            ModEntry.Log($"a hand card left at scale {card.Scale}, at {card.Position} in its holder by the fast-forward was put back ({card.Model?.Id.ToString() ?? "?"})");
+            card.Scale = Vector2.One;
+            card.Position = Vector2.Zero;
+        }
+    }
+
+    /// <summary>A hand card's node as its holder keeps it at rest: scale 1, at the holder's origin.</summary>
+    internal static bool AtRest(NCard card) => card.Scale.IsEqualApprox(Vector2.One) && card.Position.Length() < 1f;
+
 
     private static IEnumerable<Node> All(Node n)
     {
