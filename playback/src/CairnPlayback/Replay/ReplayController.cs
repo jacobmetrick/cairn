@@ -653,7 +653,7 @@ internal sealed partial class ReplayController
     /// A reload back to a fight-end checkpoint (point 2) undid the fight's CombatEnd, written after that checkpoint
     /// (<see cref="ReplayScript.FightEndUndoneBy"/>): the tape has none, but this replay played the fight and raised it.
     /// It is taken here, not compared, so the next fight's CombatEnd is compared with the next one the game raises.
-    /// Before 0.31.1 it was left over, and the next fight's end was compared with this fight's state (177V1Z0CN13T
+    /// Before 0.31.2 it was left over, and the next fight's end was compared with this fight's state (177V1Z0CN13T
     /// floor 7 against floor 5's: floor, HP, gold, deck and RNG all "wrong").
     /// </summary>
     private async Task TakeUndoneCombatEndAsync(SessionRecord session, int fightEnd)

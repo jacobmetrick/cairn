@@ -264,6 +264,7 @@ internal static class UiCheck
                 await WaitAsync(() => FindAny<MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NGameOverScreen>() != null, 60);
                 if (FindAny<MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NGameOverScreen>() is not { } over) return "no game over screen after Give Up";
                 Write("  game over screen up");
+                if (await GameOverAsync("abandon") is { } quoteWrong) return quoteWrong; // its quote the game's own (0.31.1)
                 var cont = All(over).OfType<MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NGameOverContinueButton>().FirstOrDefault();
                 if (cont == null) return "no Continue on the game over screen";
                 await WaitAsync(() => cont.IsEnabled, 30);
@@ -279,6 +280,8 @@ internal static class UiCheck
                 await WaitAsync(() => ReplaySession.Current == null && MainMenuHook.Menu is { } gm && GodotObject.IsInstanceValid(gm), 60);
                 return ReplaySession.Current != null ? "the taken-over run did not end" : null;
             }
+            case "gameover": // gameover[:abandon|combat|event|win]: the game-over screen up, its quote the game's own (0.31.1)
+                return await GameOverAsync(arg);
             case "details": Press(Find<Button>("CairnDetails")); return null;
             case "attention": // the Attention section's header (0.28.0): open or close it
                 if (Find<Button>("CairnAttention") is not { Visible: true } att) return "no Attention toggle (the tape has no attention records)";
@@ -597,6 +600,41 @@ internal static class UiCheck
     /// <summary>The first node of that type shown in the tree.</summary>
     private static T? FindAny<T>() where T : Node
         => All(((SceneTree)Engine.GetMainLoop()).Root).OfType<T>().FirstOrDefault(n => n is not CanvasItem c || c.IsVisibleInTree());
+
+    /// <summary>
+    /// Waits (60 s at most) for the game-over screen and checks the entry it shows (<see cref="GameOverHistory"/>): the
+    /// run's own (the expected end when given), and its quote not the game's debug fallback. The quote is written.
+    /// </summary>
+    private static async Task<string?> GameOverAsync(string expected)
+    {
+        var root = ((SceneTree)Engine.GetMainLoop()).Root;
+        MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NGameOverScreen? screen = null;
+        var quoteField = HarmonyLib.AccessTools.Field(typeof(MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NGameOverScreen), "_encounterQuote");
+        if (!await WaitAsync(() => (screen = All(root).OfType<MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NGameOverScreen>()
+                                       .FirstOrDefault(s => s.IsNodeReady())) != null && quoteField?.GetValue(screen) is string, 60))
+            return "no game-over screen";
+        string quote = (string)quoteField!.GetValue(screen)!;
+        Write("game over quote: " + quote.Replace('\n', ' '));
+        var history = MegaCrit.Sts2.Core.Runs.RunManager.Instance.History;
+        if (history == null) return "the run has no history entry";
+        var type = MegaCrit.Sts2.Core.Nodes.Screens.RunHistoryScreen.NRunHistory.GetGameOverType(history);
+        Write($"game over type: {type}");
+        string debug = new MegaCrit.Sts2.Core.Localization.LocString("run_history", "MAP_POINT_HISTORY.debug").GetRawText();
+        // Its words after the last placeholder (it names the character): "... please let us know!"
+        string debugStart = debug[(debug.LastIndexOf('}') + 1)..].Trim();
+        if (type == MegaCrit.Sts2.Core.Nodes.Screens.RunHistoryScreen.GameOverType.None) return "the entry says nothing of how the run ended";
+        if (debugStart.Length > 0 && quote.Contains(debugStart, StringComparison.Ordinal)) return "the debug quote is shown";
+        string? want = expected switch
+        {
+            "" => null,
+            "abandon" => "AbandonedRun",
+            "combat" => "CombatDeath",
+            "event" => "EventDeath",
+            "win" => "FalseVictory",
+            _ => "?" + expected,
+        };
+        return want == null || want == type.ToString() ? null : $"the run ended as {type}, not {expected}";
+    }
 
     private static T? Find<T>(string name, bool byText = false) where T : Control
     {
