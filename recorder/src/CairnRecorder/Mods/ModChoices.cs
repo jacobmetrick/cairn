@@ -20,11 +20,17 @@ namespace CairnRecorder;
 internal static class OverlayPatches
 {
     [HarmonyPostfix, HarmonyPatch(nameof(NOverlayStack.Push))]
-    private static void Pushed(IOverlayScreen screen) => ModScreenWatch.OnPush(screen);
+    private static void Pushed(IOverlayScreen screen)
+    {
+        // A screen opening changes what the player is asked: the game waits on them from here (spec 5.13).
+        RecordingSession.Current?.MarkReady();
+        ModScreenWatch.OnPush(screen);
+    }
 
     [HarmonyPostfix, HarmonyPatch(nameof(NOverlayStack.Remove))]
     private static void Removed(IOverlayScreen screen)
     {
+        RecordingSession.Current?.MarkReady();
         if (screen != null) RecordingSession.Current?.OnModScreenRemoved(screen);
     }
 }
@@ -130,7 +136,7 @@ internal sealed partial class RecordingSession
         public bool Completed;
     }
 
-    private sealed record PendingModChoice(WatchedScreen Screen, CborValue Record);
+    private sealed record PendingModChoice(WatchedScreen Screen, CborValue Record, TapeClock.Input? Input);
 
     private readonly List<WatchedScreen> _modScreens = new();
     private readonly List<PendingModChoice> _pendingModChoices = new();
@@ -210,7 +216,9 @@ internal sealed partial class RecordingSession
         }
         var record = Records.MakeModChoice(watched.Owner, watched.TypeName, field, result,
             outcome == ModChoiceOutcome.Completed ? null : (int)outcome, runAfter, playerAfter);
-        _pendingModChoices.Add(new PendingModChoice(watched, record));
+        // A completed pick of the local player's is their input (spec 5.13 think time).
+        var input = outcome == ModChoiceOutcome.Completed ? LocalInput(watched.Owner) : null;
+        _pendingModChoices.Add(new PendingModChoice(watched, record, input));
         StartModChoiceTimer();
     }
 
@@ -256,7 +264,7 @@ internal sealed partial class RecordingSession
             var held = _pendingModChoices.ToList();
             _pendingModChoices.Clear();
             foreach (var p in held)
-                if (!p.Screen.Covered) Emit(p.Record);
+                if (!p.Screen.Covered) Emit(p.Record, p.Input);
         }
         finally
         {

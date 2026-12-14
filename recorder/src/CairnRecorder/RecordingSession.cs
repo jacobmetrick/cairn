@@ -37,7 +37,7 @@ internal sealed partial class RecordingSession
     private static readonly FieldInfo? CardRewardCards = typeof(CardReward).GetField("_cards", BindingFlags.Instance | BindingFlags.NonPublic);
 
     /// <summary>The capability flags every tape of this recorder promises (registry 6); 4, 6, 8 and 12 are per session.</summary>
-    private static readonly int[] BaseCapabilities = { 1, 2, 3, 5, 7, 11 };
+    private static readonly int[] BaseCapabilities = { 1, 2, 3, 5, 7, 9, 11 };
 
     private readonly RunState _state;
     private readonly TapeSink _sink;
@@ -79,7 +79,14 @@ internal sealed partial class RecordingSession
     private readonly HashSet<Reward> _skippedRewards = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<uint, ulong> _actionOwners = new();
 
-    private sealed record PendingShopBuy(MerchantEntry Entry, int Kind, int Slot, string? Model, int Price, bool? Upgraded);
+    // Decision timing (format spec 5.13): the clock, when each game action entered the local queue (its Action
+    // record's lag), and the local player's action requests not yet executed, oldest first (their input moments).
+    private readonly TapeClock _clock = new();
+    private readonly Dictionary<uint, long> _enqueuedAt = new();
+    private readonly List<(GameAction Action, Type Type, TapeClock.Input Input)> _requests = new();
+
+    private sealed record PendingShopBuy(MerchantEntry Entry, int Kind, int Slot, string? Model, int Price, bool? Upgraded,
+        TapeClock.Input? Input = null);
 
     private RecordingSession(RunState state, TapeSink sink, bool incomplete)
     {
@@ -215,6 +222,8 @@ internal sealed partial class RecordingSession
             _modStateStarted = true,
         };
         session.SeedModStateChanges(start.Records);
+        // The copied records keep their times (the source's segments); the player's play is a segment of its own.
+        session._clock.StartSegment();
         session.Subscribe();
         ModEntry.Log($"Recording the handed-over run as a branch of {sourceName}: tapes/{name} starts with its {start.Records.Count} record(s) " +
                      $"before #{copyEnd} (of {start.Info.SourceRecords}); {reason}.");
@@ -336,6 +345,7 @@ internal sealed partial class RecordingSession
             _declared = declared,
             _e10 = state.Modifiers.Select(GameFacts.ModifierProps).ToList(),
         };
+        session._clock.StartSegment();
         if (resume != null)
         {
             int kind = resume.Action switch { ResumeAction.Rollback => 1, ResumeAction.Gap => 2, _ => 0 };
@@ -353,6 +363,7 @@ internal sealed partial class RecordingSession
         var rm = RunManager.Instance;
         _executor = rm.ActionExecutor;
         _executor.BeforeActionExecuted += OnBeforeActionExecuted;
+        _executor.AfterActionExecuted += OnAfterActionExecuted;
         _queues = rm.ActionQueueSet;
         if (_queues != null)
         {
@@ -378,14 +389,25 @@ internal sealed partial class RecordingSession
             _checksums = tracker;
             _checksums.ChecksumGenerated += OnChecksumGenerated;
         }
+        try { _clock.SetPaused(rm.IsPaused); }
+        catch { /* timing only */ }
+        _onFocusChanged ??= OnFocusChanged;
+        FocusWatch.Start(_onFocusChanged);
     }
+
+    private Action<bool>? _onFocusChanged;
 
     private void Unsubscribe()
     {
         try
         {
             var rm = RunManager.Instance;
-            if (_executor != null) _executor.BeforeActionExecuted -= OnBeforeActionExecuted;
+            if (_executor != null)
+            {
+                _executor.BeforeActionExecuted -= OnBeforeActionExecuted;
+                _executor.AfterActionExecuted -= OnAfterActionExecuted;
+            }
+            FocusWatch.Stop(_onFocusChanged);
             if (_queues != null)
             {
                 _queues.ActionResumed -= OnActionResumed;
@@ -486,27 +508,47 @@ internal sealed partial class RecordingSession
 
     // ------------------------------------------------------------------ writing
 
-    private long Emit(CborValue record)
+    /// <param name="input">The local player's input this record stands for (think time and lag, spec 5.13).</param>
+    /// <param name="inputAtMs">For other records, the clock time of the request the record stands for (lag only).</param>
+    private long Emit(CborValue record, TapeClock.Input? input = null, long? inputAtMs = null)
     {
         // A pick on a mod's screen waits for a Choice that would cover it; any other record comes after it.
         FlushModChoices();
+        ReadSpeed();
+        var stamp = _clock.Take(input, inputAtMs);
         if (record.GetUInt(0) != (ulong)Records.Session) _inPlaceWritten = false;
         if (_heldFightEnd != null)
         {
-            if (!SettlesFightEnd(record)) { _heldAfter.Add(record); return -1; }
+            if (!SettlesFightEnd(record)) { _heldAfter.Add((record, stamp)); return -1; }
             FlushFightEnd();
         }
-        return Append(record);
+        return Append(record, stamp);
     }
 
-    private long Append(CborValue record)
+    /// <summary>Writes a record, its timing keys added in tape order (<see cref="TapeClock.Apply"/>).</summary>
+    private long Append(CborValue record, TapeClock.Stamp stamp)
     {
         if (_sink.Failed != null && !_disarmed)
         {
             _disarmed = true;
             ModEntry.LogError($"The tape writer stopped ({_sink.Failed}); nothing more is recorded this session.");
         }
+        _clock.Apply(record, stamp);
         return _sink.Append(record);
+    }
+
+    /// <summary>
+    /// The game speed (key 28): the fast-mode setting, which the player can change mid-run, and the engine time scale
+    /// (a debug control, open to other mods too, and Cairn Playback's seeks). Both change how long animations take.
+    /// </summary>
+    private void ReadSpeed()
+    {
+        try
+        {
+            string fastMode = SaveManager.Instance.PrefsSave.FastMode.ToString();
+            _clock.SetSpeed(fastMode, (long)Math.Round(Godot.Engine.TimeScale * 1000));
+        }
+        catch { /* timing only: the last known speed stays */ }
     }
 
     // A fight-end checkpoint (point 2) waits for the fight's end to settle before its key 6 is read (1.6.0): the game
@@ -516,7 +558,8 @@ internal sealed partial class RecordingSession
     // before. Written at the side switch (CombatManager.TurnEnded), else before the next record a player's input makes,
     // the next checkpoint or room change, or the session's end.
     private Func<CborValue>? _heldFightEnd;
-    private readonly List<CborValue> _heldAfter = new();
+    private TapeClock.Stamp _heldFightEndStamp;
+    private readonly List<(CborValue Record, TapeClock.Stamp Stamp)> _heldAfter = new();
 
     private static bool SettlesFightEnd(CborValue record)
     {
@@ -540,8 +583,8 @@ internal sealed partial class RecordingSession
         _heldFightEnd = null;
         var held = _heldAfter.ToList();
         _heldAfter.Clear();
-        Append(make());
-        foreach (var r in held) Append(r);
+        Append(make(), _heldFightEndStamp);
+        foreach (var (r, stamp) in held) Append(r, stamp);
     }
 
     /// <summary>The game switched sides (<c>CombatManager.TurnEnded</c>): after a fight's end, its last change to the turn.</summary>
@@ -583,7 +626,12 @@ internal sealed partial class RecordingSession
             ModEntry.LogError($"Recorder fault in {what}; recording stops for this session and the tape is marked incomplete. {ex}");
             try { if (_heldFightEnd != null) FlushFightEnd(); }
             catch { /* the fault below still goes in */ }
-            try { _sink.Append(Records.MakeFault($"{what}: {ex.GetType().Name}: {ex.Message}")); }
+            try
+            {
+                var fault = Records.MakeFault($"{what}: {ex.GetType().Name}: {ex.Message}");
+                _clock.Apply(fault, _clock.Take());
+                _sink.Append(fault);
+            }
             catch { /* nothing more to do */ }
         }
     }
@@ -606,6 +654,8 @@ internal sealed partial class RecordingSession
             roomEnter ? _roomCheckpoint : null));
         if (roomEnter) _roomCheckpoint = null;
         if (type is BoundaryType.RoomEnter or BoundaryType.RoomExit) ResetRoomContext();
+        // A boundary changes what the player can do next (a turn, a room, rewards): the game waits on them from here.
+        _clock.MarkReady();
     });
 
     private static byte[] Json(SerializableRun save) => Encoding.UTF8.GetBytes(SaveManager.ToJson(save));
@@ -732,8 +782,10 @@ internal sealed partial class RecordingSession
             FlushModChoices();
             _inPlaceWritten = false;
             int floor = _state.TotalFloor, schema = SchemaVersion();
+            ReadSpeed();
+            _heldFightEndStamp = _clock.Take();
             _heldFightEnd = () => Records.MakeCheckpoint(point, floor, json, schema, counters, modState, ReadLeftovers());
-            _heldAfter.AddRange(_afterCheckpoint);
+            _heldAfter.AddRange(_afterCheckpoint.Select(r => (r, _heldFightEndStamp)));
             _afterCheckpoint.Clear();
             return;
         }
@@ -831,6 +883,10 @@ internal sealed partial class RecordingSession
         return _packet.Buffer.AsSpan(0, _packet.BytePosition).ToArray();
     }
 
-    private void WriteAux(string type, ulong owner, string? data = null, string? data2 = null, int? index = null, int? gold = null) =>
-        Emit(Records.MakeAux(type, owner, data, data2, index, gold));
+    private void WriteAux(string type, ulong owner, string? data = null, string? data2 = null, int? index = null, int? gold = null,
+        TapeClock.Input? input = null) =>
+        Emit(Records.MakeAux(type, owner, data, data2, index, gold), input);
+
+    /// <summary>The input of a decision by <paramref name="owner"/>, when that is the local player (spec 5.13 think time).</summary>
+    private TapeClock.Input? LocalInput(ulong owner) => owner == GameFacts.LocalOwner(_state) ? _clock.TakeInput() : null;
 }

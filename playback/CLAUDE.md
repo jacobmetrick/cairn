@@ -122,6 +122,15 @@ and where they sit written to the check file), `tick:NODE` (a check box pressed)
 for Cairn Recorder 1.16.0's settings panel there. 0.27.2: Take over's tooltip and the line after a hand-off no longer
 say the run is recorded: Cairn Recorder 1.17.0 records a taken-over run only with "Record a taken-over run" on (off by
 default, the user's choice).
+0.29.0: **decision timing** (`docs/DECISION-TIMING.md`, format spec 5.13, Cairn Recorder 1.19.0): while Playback drives a
+timed tape the run timer reads the recorded run's time at the last performed record (`Replay/RunTimer.cs`, a postfix on
+`RunManager.RunTime`; `Cairn.Tape.RunClock`), after seeks, Backs and turn seeks too, and Take over sets the game's timer
+there. The overlay's "As played" button beside the speed slider (`CairnTempo`) paces Play as the player played
+(`ReplaySession.RecordedTempo`: pauses and unfocused time skipped, a wait over 15 s shortened, each said on the line
+under the row, `CairnTempoNote`); moving the slider leaves it; dimmed on an untimed tape, which keeps the game's own
+clock. `PlaybackStatus.ReplayedStartTime` and `ReplayedTape` (public, the Recorder's contract) give a re-record the
+original run's start (header key 146), and Run History matches tapes on it (`TapeShelf`). `--cairn-ui` gains `tempo` and
+`timer[:recorded|:N]`.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -501,7 +510,9 @@ check's own tapes are then ignored) drives Run History and the overlay through t
 input actions pushed into the viewport (`nav:ui_left`, `press` = `ui_select`), and writes each action's panel state to
 `checks\ui-TIME.txt` (with the screen shown: `map`, the overlay screen on top, `combat`, else the room), ending `UI
 check: clean` or `N failure(s)`. Actions: `open` (the compendium, then its Run History button), `import:PATH` (Run History's Import), `pick:TEXT` (show the run whose tape's file name holds TEXT), `start:FLOOR[:POINT]` (click the floor's glyph and pick the chooser's point: the replay starts and is waited for), `select:FLOOR` (the glyph alone, the chooser left open; in a replay the overlay's strip), `glyph:FLOOR` (focus the glyph, for `nav:ui_select`), `replay` (the charm: from the start; after a `start:` it waits), `refused` (0.25.0: the charm clicked on a tape the mod build check refuses: no replay may start and the page must show the reason),
-`step`, `play:SECONDS` (Play, then Pause), `back`, `skip`, `stuck`, `details`, `speed:X`, `floor:FLOOR[:POINT]`
+`step`, `play:SECONDS` (Play, then Pause), `back`, `skip`, `stuck`, `details`, `speed:X`, `tempo` (the "As played"
+button, 0.29.0), `timer[:recorded|:N]` (the run timer as the game reads it, written to the check file; `recorded`: it must
+read the tape's time at the last performed record, N: N seconds, within a second), `floor:FLOOR[:POINT]`
 (`POINT` `Room`, `Fight`, `Rewards`, `TurnK`: the chooser's button; without one the room's start), `point:POINT`, `floors`, `prevturn`, `nextturn`, `cards` (each hand card node's state and effects, in the game's log),
 `key:KEY` (through the game's input: `key:F8`), `charm`, `quit`, `takeover` and `resume` (the Take over button, armed or called off), `handoff:MOVE` (`card` or `endturn` after Take over: the run must be handed over and the overlay gone), `leave` (a taken-over run left as the pause menu's Quit does), `try:MOVE` and `tryok:MOVE` (a move of the player's
 own, `card` or `endturn`, that the guard must refuse or let through), `nav:ACTION`, `press`, `focus:NAME`,

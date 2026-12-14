@@ -29,8 +29,9 @@ internal static class ReplayOverlay
     private static bool _mouseDown;
     private static Control? _keyHint, _mapKeyIcon;
     private static NinePatchRect? _shadow;
-    private static Label? _hint, _busy, _divergence, _title, _record, _status, _speedLabel;
+    private static Label? _hint, _busy, _divergence, _title, _record, _status, _speedLabel, _tempoNote;
     private static HSlider? _speed;
+    private static Button? _tempo;
     private static VBoxContainer? _detailsBox;
     private static HBoxContainer? _speedRow;
     private static FloorStrip? _strip;
@@ -139,9 +140,25 @@ internal static class ReplayOverlay
         _speed.AccessibilityName = "Speed";
         _speed.AddThemeStyleboxOverride("focus", UiKit.FocusStyle());
         _speed.ValueChanged += v => { if (_session != null) _session.Speed = SpeedScale.FromSlider(v); Refresh(); };
+        // Recorded tempo (docs/DECISION-TIMING.md): each decision as long after the last as the player took; moving the
+        // slider leaves it. Disabled on a tape without timing.
+        _tempo = new Button
+        {
+            Text = "As played", ToggleMode = true, Name = "CairnTempo", FocusMode = Control.FocusModeEnum.All,
+            TooltipText = TempoTip,
+        };
+        _tempo.AccessibilityName = "Recorded tempo";
+        _tempo.AddThemeFontSizeOverride("font_size", 13);
+        _tempo.AddThemeStyleboxOverride("focus", UiKit.FocusStyle());
+        UiKit.Wire(_tempo, () => { DropChooser(); _session?.ToggleRecordedTempo(); });
         _speedRow.AddChild(_speedLabel);
         _speedRow.AddChild(_speed);
+        _speedRow.AddChild(_tempo);
         box.AddChild(_speedRow);
+        _tempoNote = UiKit.Label(13, UiKit.Dim, width: Width - 20);
+        _tempoNote.Name = "CairnTempoNote";
+        _tempoNote.Visible = false;
+        box.AddChild(_tempoNote);
         box.AddChild(_detailsBox);
 
         _panel.AddChild(box);
@@ -368,7 +385,13 @@ internal static class ReplayOverlay
         if (_speed != null && (StripShown ? stripTarget : _play) is { } above)
         {
             _speed.FocusNeighborTop = _speed.GetPathTo(above);
-            _speed.FocusNeighborBottom = _speed.GetPathTo(_speed);
+            // The slider takes left and right for its value: down reaches the tempo button beside it.
+            _speed.FocusNeighborBottom = _speed.GetPathTo(_tempo ?? (Control)_speed);
+            if (_tempo != null)
+            {
+                _tempo.FocusNeighborTop = _tempo.FocusNeighborLeft = _tempo.GetPathTo(_speed);
+                _tempo.FocusNeighborBottom = _tempo.FocusNeighborRight = _tempo.GetPathTo(_tempo);
+            }
         }
     }
 
@@ -498,7 +521,23 @@ internal static class ReplayOverlay
         bool speed = playing || DetailsShown;
         if (_speedRow!.Visible != speed) { _speedRow.Visible = speed; LinkFocus(); }
         PlaceSpeedRow(playing);
-        if (_speedLabel != null) _speedLabel.Text = $"Speed {s.Speed:0.##}/s";
+        if (_speedLabel != null) _speedLabel.Text = s.RecordedTempo ? "Speed: as played" : $"Speed {s.Speed:0.##}/s";
+        if (_tempo != null)
+        {
+            bool timed = s.HasTiming;
+            _tempo.Disabled = !timed || s.Ended || s.TakenOver;
+            _tempo.SetPressedNoSignal(s.RecordedTempo);
+            _tempo.TooltipText = timed ? TempoTip : "Recorded tempo: this tape has no decision timing (recorded before Cairn Recorder 1.19.0)";
+        }
+        if (_tempoNote != null)
+        {
+            string note = TempoNote(s);
+            _tempoNote.Text = note;
+            _tempoNote.Visible = speed && note.Length > 0;
+            // Under the speed row, wherever PlaceSpeedRow put it.
+            if (_tempoNote.GetParent() is Node parent && _speedRow.GetParent() == parent && _tempoNote.GetIndex() != _speedRow.GetIndex() + 1)
+                parent.MoveChild(_tempoNote, _speedRow.GetIndex() + (_tempoNote.GetIndex() < _speedRow.GetIndex() ? 0 : 1));
+        }
         if (_panel != null) _panel.OffsetTop = TopBarBottom() + 8;
         _play.Icon = UiKit.Texture(playing ? Glyph.Pause : Glyph.Play);
         _play.AccessibilityName = playing ? "Pause" : "Play";
@@ -547,7 +586,7 @@ internal static class ReplayOverlay
             $"next turn {B(_nextTurn)}", $"skip {B(_skip)}", $"take over {B(_takeOver)}{(_session?.TakeOverPending == true ? " (armed)" : "")}",
             $"details {(DetailsShown ? "shown" : "hidden")}",
             $"panel {(PanelShown ? "shown" : "hidden")}{PanelPlace()}", $"strip {(StripShown ? "shown" : "hidden")}",
-            $"speed {(_speedRow?.Visible == true ? "shown" : "hidden")}", $"charm {(_charm != null && GodotObject.IsInstanceValid(_charm) ? "on" : "none")}{(_keyHint != null && GodotObject.IsInstanceValid(_keyHint) ? (_keyHint.Visible ? " (key shown)" : " (key hidden)") : "")}",
+            $"speed {(_speedRow?.Visible == true ? "shown" : "hidden")}", $"tempo {(_tempo == null ? "-" : _tempo.Disabled ? "disabled" : _session?.RecordedTempo == true ? "as played" : "slider")}", $"charm {(_charm != null && GodotObject.IsInstanceValid(_charm) ? "on" : "none")}{(_keyHint != null && GodotObject.IsInstanceValid(_keyHint) ? (_keyHint.Visible ? " (key shown)" : " (key hidden)") : "")}",
             $"floor marked {_strip?.Marked ?? 0}{(_strip?.Choosing != null ? ", chooser open" : "")}",
             _strip?.TicksFacts() ?? "no strip",
             _session?.CurrentTurn is { } turn ? $"turn {turn.Turn} of {turn.Fight.Turns.Count}" : "no fight",
@@ -555,9 +594,27 @@ internal static class ReplayOverlay
             $"focus {(focus == null ? "none" : UiKit.Contains(_panel, focus) ? focus.Name : "outside:" + focus.Name)}",
         };
         if (_busy?.Visible == true) parts.Add($"line \"{_busy.Text}\"");
+        if (_tempoNote?.Visible == true) parts.Add($"tempo note \"{_tempoNote.Text}\"");
         if (_divergence?.Visible == true) parts.Add($"divergence \"{_divergence.Text}\"");
         return "overlay: " + string.Join("; ", parts);
     }
+
+    private const string TempoTip =
+        "Recorded tempo: play each decision as long after the last as the player took. Pauses and time away from the game are skipped, and a wait over 15 s is shortened to 15 s. Moving the slider leaves it";
+
+    /// <summary>The line under the speed row in recorded tempo: the wait under way, and what was left out of it.</summary>
+    internal static string TempoNote(ReplaySession s)
+    {
+        if (!s.RecordedTempo) return "";
+        if (s.Tempo is not { } t) return s.Playing ? "As played: each decision as long after the last as the player took." : "As played: press Play.";
+        var parts = new List<string> { $"Next decision after {Seconds(t.WaitMs)}, as played" };
+        if (t.Capped) parts.Add($"the player took {Seconds(t.ActiveMs)} here, shortened");
+        if (t.PausedMs > 0) parts.Add($"paused {Seconds(t.PausedMs)}, skipped");
+        if (t.UnfocusedMs > 0) parts.Add($"away from the game {Seconds(t.UnfocusedMs)}, skipped");
+        return string.Join("; ", parts) + ".";
+    }
+
+    private static string Seconds(long ms) => ms >= 60_000 ? $"{ms / 60_000}:{ms / 1000 % 60:00}" : $"{ms / 1000.0:0.0} s";
 
     private const string TakeOverTip =
         "play on from here yourself: your next move ends the replay (the run is not saved). With \"Record a taken-over run\" on in Cairn Recorder's settings (main menu, Mods), what you play is recorded as a new tape branched from this one";

@@ -44,6 +44,7 @@ can be a platform account ID, so tools must not print it). Text model IDs are `C
 | 142 | local net ID | uint | The net ID of the player whose machine recorded the tape (co-op). | design 8 |
 | 143 | starts mid-run | uint | *opt* The floor the tape starts at; absent when it starts at the run's start (spec 5.5). | design 3.4 |
 | 145 | declared mod config | map mod ID → map text → any | *opt* E13 part C's values at recording start (as ModState key 4). | E13 C |
+| 146 | replayed run | map | *opt* A recording of a run a replayer drove (spec 5.13): section 1.3. | new |
 
 ### 1.1 Run params (header key 5)
 
@@ -72,15 +73,34 @@ can be a platform account ID, so tools must not print it). Text model IDs are `C
 | 6 | uint | When, Unix seconds. | E11 |
 | 7 | `[name, version]` | The recorder that wrote the branch (header key 6 stays the source's). | new |
 
+### 1.3 Replayed run (header key 146, spec 5.13)
+
+| Key | Type | Content | Source |
+|---|---|---|---|
+| 1 | uint | *opt* The replayed run's start time, Unix seconds: the replayed tape's key 146 key 1, else its run params key 9. | new |
+| 2 | text | *opt* The replayed tape's file name. | new |
+
 ## 2. Keys on any record
 
 | Key | Type | Content | Cap | Source |
 |---|---|---|---|---|
 | 0 | uint | Kind (section 3). Always present. | | core 5 |
 | 1 | | Not written (SPGN's anchor; records are numbered by position). Kinds that define key 1 below use it for their own field. | | core 5.1 |
-| 22–28 | | Decision timing: 22 think time, 23 ms since previous record, 24 segment clock start (Unix ms), 25 paused ms, 26 unfocused ms, 27 input lag, 28 game speed. | 9 | E12 |
+| 22–28 | | Decision timing (2.3): 22 think time, 23 ms since previous record, 24 segment clock start (Unix ms), 25 paused ms, 26 unfocused ms, 27 input lag, 28 game speed. | 9 | E12 |
 | 33 | array | Attention since the previous record. | 10 | E17 |
 | 34 | array | Offers shown since the previous record. | 10 | E17 |
+
+### 2.3 Decision timing (keys 22–28, spec 5.13)
+
+| Key | Type | On | Content |
+|---|---|---|---|
+| 22 | uint | the local player's decisions | Think time: active ms (paused and unfocused out) from the game's last ready moment to the input. Absent when none is known yet in the segment. |
+| 23 | uint | every timed record | Ms since the previous record of the segment; on its first record, since the segment's clock started. Absent: untimed, and the segment ends. |
+| 24 | uint | a segment's first record | The segment's start, Unix ms (UTC), the recording computer's clock. |
+| 25 | uint | *opt*, when > 0 | Of the key-23 gap, ms with the game paused. |
+| 26 | uint | *opt*, when > 0 | Of the key-23 gap, ms with the window unfocused and the game not paused. |
+| 27 | uint | *opt*, when > 0 | Ms from the input the record stands for to the record. |
+| 28 | map | a segment's first record, and when it changes | Game speed: 1 the fast-mode setting by name (`Normal`, `Fast`, `Instant`), 2 the engine time scale × 1000. |
 
 ## 3. Record kinds and their keys
 

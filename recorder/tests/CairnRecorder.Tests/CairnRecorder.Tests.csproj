@@ -19,6 +19,7 @@
     <Compile Include="../../../src/Cairn.Mods/OutsideFiles.cs" Link="Cairn.Mods/OutsideFiles.cs" />
     <Compile Include="../../src/CairnRecorder/PlaybackLink.cs" Link="Recorder/PlaybackLink.cs" />
     <Compile Include="../../src/CairnRecorder/RngRewind.cs" Link="Recorder/RngRewind.cs" />
+    <Compile Include="../../src/CairnRecorder/TapeClock.cs" Link="Recorder/TapeClock.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />

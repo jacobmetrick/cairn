@@ -26,6 +26,7 @@ closed file, built otherwise) and whether the built index matches it.
 | resume-gap | A gap: nothing superseded, incomplete |
 | resume-in-place | A Session in place (key 42 = 3): nothing superseded, complete |
 | mid-run-start | Header key 143, a point-0 Checkpoint first |
+| timing | Decision timing (spec 5.13): keys 22–28 across two segments and a rollback, an untimed record ending a segment, header key 146 |
 | branched | A branched tape (spec 5.11): header key 121, the source's records first with their numbers, the live play after the copy end, no Session at the hand-off |
 | unknown-data | Unknown kinds, keys and every CBOR item a reader must accept, kept as written |
 | coop-console | Multiplayer header keys, a teammate's NetMessage, console records and the index's console summary |

@@ -115,7 +115,8 @@ namespace CairnPlayback.Core
             row.Ascension = (int)(run?.GetInt(2) ?? 0);
             row.Players = (int)(run?.GetInt(6) ?? 1);
             row.Coop = header.Get(Key.HeaderMultiplayer) is CborValue m && m.IsTrue;
-            if (run?.GetInt(9) is long gameStart && gameStart > 0) row.StartTime = gameStart;
+            // A re-record's key 9 is the replay's start; key 146 keeps the original's (format spec 5.13), which names its .run.
+            if (ReplayedRun.OriginalStartTime(header) is long gameStart && gameStart > 0) row.StartTime = gameStart;
             row.LocalNetId = header.GetUInt(142);
             if (header.Get(120) is CborValue unlocks && unlocks.IsMap && unlocks.Pairs.Count > 0)
                 row.PlayerSet = string.Join(",", unlocks.Pairs.Select(p => p.Key.Type == CborType.UInt ? p.Key.U.ToString(CultureInfo.InvariantCulture) : p.Key.Text ?? "").OrderBy(k => k, StringComparer.Ordinal));

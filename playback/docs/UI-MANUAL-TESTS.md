@@ -214,3 +214,26 @@ Recorder's storage as `<seed>_<character>_<mode>_<start>_take1.cairn` (`_take2` 
 | I19 | Main menu → Mods, select Cairn Recorder (Recorder 1.16.0) | Under its name, a panel "Cairn Recorder settings" with one check box, "Record a taken-over run" (unticked, clearly visible: a cream outline; ticked: gold with a tick, Recorder 1.17.1) and a line saying what it does; it does not cover the description; selecting another mod hides it. Seen in a window 2026-12-13 (Recorder 1.17.0): works; the unticked box was hard to see, now drawn |
 | I20 | With the Recorder's settings as installed (Recorder 1.17.0: "Record a taken-over run" unticked), take over a replay and play a move; then tick it and do it again | The first time the run is yours as in I5 but Run History gets no new branch entry; after ticking it, the next Take over makes one |
 | I21 | The Mods screen panel with a controller or the keyboard | 2026-12-13: the keyboard does not work on that page at all (the game's own focus too); left for now, the user's call |
+
+## K. Decision timing: the run timer and recorded tempo (0.29.0, `DECISION-TIMING.md`)
+
+Tapes: one recorded by Cairn Recorder 1.19.0 or later (timed: play a few floors in a `cairn` env with the new Recorder,
+or import the stretched test copy `tapes\timing\stretched\TSTR0QMW9DE5_…cairn`, made by `Cairn.Tape.Check
+timing-stretch`), and an older one (5GA605Z88E8V, untimed). The run timer is the top bar's clock; the overlay's panel
+may cover it in a small window (hide the panel with F8 to read it).
+
+| # | Do | Expect |
+|---|---|---|
+| K1 | Timed tape: replay from floor 3, paused at its first decision; read the top bar's timer | The recorded run's time at that point (not 0:00:0x, not the replay's load time); it does not move while paused |
+| K2 | Step a few decisions | The timer jumps forward by the recorded time of each, never backwards |
+| K3 | Back, then a turn seek (\|◀◀), then a floor on the strip | Each lands on its decision's recorded time (earlier after Back, later after a seek forward) |
+| K4 | Play with the slider (2/s) | The timer moves on by the recorded times, faster than real time; the speed row shows "Speed 2/s" and the "As played" button not pressed |
+| K5 | Press "As played" beside the slider | It stays pressed, Play starts if paused, the label reads "Speed: as played", and a line under the row says "Next decision after N s, as played"; decisions come at the recorded pace and the timer counts up in real time between them |
+| K6 | At a decision the player thought long over, or one with a pause or time away (the stretched copy has a 30 s pause every 40 decisions) | The wait is at most 15 s; the line says "the player took …, shortened", "paused …, skipped" or "away from the game …, skipped" |
+| K7 | Move the slider | "As played" is released, the label shows the slider's speed, Play goes on at that speed |
+| K8 | With keys or a controller: focus the slider, press down | The "As played" button takes the focus; confirm toggles it; up goes back to the slider |
+| K9 | Take over in a fight, play a card, read the timer for a few seconds | It reads the recorded time up to the hand-off and counts on from there (the replay log: "Run timer set to the recorded run's time up to the hand-off") |
+| K10 | With "Record a taken-over run" on: take over, play a floor, quit, replay the branch from Run History to after the hand-off | The timer carries on from the original's time past the hand-off: no jump back to 0 |
+| K11 | Untimed tape (5GA605Z88E8V) | "As played" is dimmed, its tooltip says the tape has no decision timing; the timer runs as before this version (the game's own clock) |
+| K12 | A tape you played and saved and quit mid-run, then continued (two segments) | The timer at a decision after the resume matches what the game showed when you played it, give or take a second |
+| K13 | Run History after re-recording a timed tape (`sts2env.ps1 rerecord`) | The re-record sits with the original run's `.run` (same start time, header key 146), not as a run of its own |

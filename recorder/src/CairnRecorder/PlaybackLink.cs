@@ -17,6 +17,10 @@ namespace CairnRecorder;
 /// name, the tape's bytes, its tail sidecar's bytes or null, the copy end: records before it describe the run so far,
 /// and a reason). Raised on the game thread before the player's first own move runs, so the Recorder records that move
 /// in a branched tape (format spec 5.11). The bytes are handed over: the Recorder reads nothing outside its storage.</item>
+/// <item>(Cairn Playback 0.29.0, decision timing: format spec 5.13) public static properties <c>ReplayedStartTime</c>
+/// (<c>long</c>, the original run's start time, Unix seconds, 0 when unknown) and <c>ReplayedTape</c> (<c>string</c>, the
+/// tape's file name): written as header key 146 when a run Playback drives is recorded (<c>record_replays</c>), so a
+/// re-record keeps the original run's start time beside the replay's.</item>
 /// </list>
 /// </summary>
 internal static class PlaybackLink
@@ -57,6 +61,25 @@ internal static class PlaybackLink
         catch (Exception ex) when (ex is TargetInvocationException or MethodAccessException or InvalidOperationException or ArgumentException)
         {
             return false;
+        }
+    }
+
+    /// <summary>The run Playback drives: its original start time and tape name, or null (absent, older, or not driving).</summary>
+    public static (long StartTime, string? Tape)? Replayed
+    {
+        get
+        {
+            try
+            {
+                if (!DrivesRun || StatusType() is not { } t) return null;
+                var start = t.GetProperty("ReplayedStartTime", BindingFlags.Public | BindingFlags.Static);
+                var tape = t.GetProperty("ReplayedTape", BindingFlags.Public | BindingFlags.Static);
+                if (start?.PropertyType != typeof(long)) return null;
+                long s = (long)start.GetValue(null)!;
+                string? name = tape?.PropertyType == typeof(string) ? tape.GetValue(null) as string : null;
+                return s > 0 || name != null ? (s, name) : null;
+            }
+            catch (Exception ex) when (ex is TargetInvocationException or MethodAccessException or InvalidOperationException) { return null; }
         }
     }
 
