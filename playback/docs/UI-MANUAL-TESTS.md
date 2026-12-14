@@ -279,6 +279,13 @@ may cover it in a small window (hide the panel with F8 to read it).
 | K12 | A tape you played and saved and quit mid-run, then continued (two segments) | The timer at a decision after the resume matches what the game showed when you played it, give or take a second |
 | K13 | Run History after re-recording a timed tape (`sts2env.ps1 rerecord`) | The re-record sits with the original run's `.run` (same start time, header key 146), not as a run of its own |
 
+K1–K13 passed in a window on 2026-12-14 (the user, Playback 0.30.1 and Recorder 1.19.0, `cn-timing-look`). K12 on a
+Fool run the user played with a Save and Quit (4:32, two segments); K13 on its re-record, which Run History lists with
+the original under the one `.run` (as a second copy of the seat: the charm shows the original, and that is fine). The
+re-record's replay showed an older Playback check bug (a CombatEnd after a continue on a reward screen compared with
+the resume's state; 0.28.0 the same), being fixed on its own. Giving up a taken-over run showed the game's debug death
+quote (a run that does not save has no history entry for the game-over screen), also being fixed on its own.
+
 ## L. Choose the seat to watch (0.30.0, `SEAT-CHOICE.md`)
 
 A co-op run replayed as any player, from Run History and from the overlay's **Watch as** row. Set-up: Run History with
