@@ -4,7 +4,7 @@ using MegaCrit.Sts2.Core.ControllerInput;
 namespace CairnPlayback;
 
 /// <summary>The overlay's and the browser's button glyphs, CD-player style.</summary>
-internal enum Glyph { Back, Play, Pause, Step, Skip, TakeOver, Details, Quit, Import, Copy, Close, Floors, Tape, Reel, Cassette, TapeFrame, PrevTurn, NextTurn, Opened, Closed }
+internal enum Glyph { Back, Play, Pause, Step, Skip, TakeOver, Details, Import, Copy, Close, Floors, Tape, Reel, Cassette, TapeFrame, PrevTurn, NextTurn, Opened, Closed }
 
 /// <summary>
 /// The pieces the overlay and the tape browser are built from: plain Godot controls (no script subclasses), every one
@@ -278,8 +278,6 @@ internal static class UiKit
         Glyph.TakeOver => new[] { Rect(0.22f, 0.16f, 0.34f, 0.84f), (Shape)((x, y) => MathF.Abs((x - 0.28f) + (y - 0.62f)) < 0.085f && x > 0.28f && x < 0.66f), Tri(0.52f, 0.2f, 0.84f, 0.2f, 0.8f, 0.5f) },
         // ≡  details
         Glyph.Details => new[] { Rect(0.2f, 0.26f, 0.8f, 0.34f), Rect(0.2f, 0.46f, 0.8f, 0.54f), Rect(0.2f, 0.66f, 0.8f, 0.74f) },
-        // ■  stop (quit)
-        Glyph.Quit => new[] { Rect(0.26f, 0.26f, 0.74f, 0.74f) },
         // ⏏-like: arrow down into a tray (import)
         Glyph.Import => new[] { Rect(0.44f, 0.14f, 0.56f, 0.5f), Tri(0.26f, 0.46f, 0.74f, 0.46f, 0.5f, 0.7f), Rect(0.18f, 0.78f, 0.82f, 0.86f) },
         // two sheets (copy)

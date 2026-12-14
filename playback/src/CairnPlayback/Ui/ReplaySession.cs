@@ -689,7 +689,7 @@ internal sealed class ReplaySession
             if (TakenOver)
             {
                 // The player has the run: nothing more to drive. The session lasts until the main menu (Give Up, the run's
-                // end, or Quit in the pause menu), keeping the profile and the driven-run guards.
+                // end), keeping the profile and the driven-run guards.
                 Controller = null;
                 Busy = null;
                 Raise();
@@ -855,7 +855,7 @@ internal sealed class ReplaySession
 
     private void WatchFrame()
     {
-        // Taken over: no replay to watch; the pause menu offers Quit in place of Save and Quit (the overlay is gone).
+        // Taken over: no replay to watch; the pause menu offers the game's Give Up only (the overlay is gone).
         if (TakenOver) { if (!Ended && !_quit) PauseMenuStop.Follow(Quit); return; }
         try { WaitWatch.Tick(this); }
         catch (Exception ex) { ModEntry.LogError("stall watch: " + ex.Message); }

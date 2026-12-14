@@ -8,8 +8,9 @@ namespace CairnPlayback;
 /// (<see cref="ReplaySession"/>). Ported in spirit from cairn-old-spgn <c>ReplayOverlay</c>, redone:
 /// <list type="bullet">
 /// <item>CD-player buttons (<see cref="UiKit.GlyphButton"/>): Back |◀, Play ▶ / Pause ‖, Step ▶|, Skip ▶▶ (only when the
-/// replay is stuck), Details ≡, Quit ■; each with its name as tooltip and accessible name, and the focused one's name
-/// shown under the row (a controller has no hover).</item>
+/// replay is stuck), Take over, Details ≡; each with its name as tooltip and accessible name, and the focused one's name
+/// shown under the row (a controller has no hover). No Stop/Quit button (0.31.0, the user's ask): a replay is left from
+/// the game's pause menu, its Stop (<see cref="PauseMenuStop"/>).</item>
 /// <item>The floor strip (<see cref="FloorStrip"/>): the run's rooms, the current one marked; selecting one seeks there.</item>
 /// <item>A line for what is under way (a load, a Back) or why the replay is stuck; a divergence line only when there is one.</item>
 /// <item>Details, hidden until ≡: the tape, floor and decision, the current record, the replay's status, and the speed slider.</item>
@@ -23,7 +24,7 @@ internal static class ReplayOverlay
     private static CanvasLayer? _layer;
     private static PanelContainer? _panel;
     private static ReplaySession? _session;
-    private static Button? _back, _prevTurn, _play, _step, _nextTurn, _skip, _takeOver, _floors, _details, _quit, _attention;
+    private static Button? _back, _prevTurn, _play, _step, _nextTurn, _skip, _takeOver, _floors, _details, _attention;
     private static Label? _attentionText;
     // Co-op: "Watch as" and one button per player (docs/SEAT-CHOICE.md).
     private static HBoxContainer? _seatRow;
@@ -159,8 +160,7 @@ internal static class ReplayOverlay
         // Take over (docs/TAKE-OVER.md): pressed again (Resume replay) before the player moves, it is called off.
         _takeOver = UiKit.GlyphButton(Glyph.TakeOver, "Take over", TakeOverTip, () => { DropChooser(); if (_session is { TakeOverPending: true } s) s.ResumeReplay(); else _session?.TakeOver(); });
         _details = UiKit.GlyphButton(Glyph.Details, "Details", "show or hide the replay's status and speed", ToggleDetails);
-        _quit = UiKit.GlyphButton(Glyph.Quit, "Quit", "end the replay and go back to the main menu (nothing is saved)", () => _session?.Quit());
-        foreach (var b in new[] { _prevTurn, _back, _play, _step, _nextTurn, _skip, _takeOver, _details, _quit }) transport.AddChild(b);
+        foreach (var b in new[] { _prevTurn, _back, _play, _step, _nextTurn, _skip, _takeOver, _details }) transport.AddChild(b);
         box.AddChild(transport);
         BuildSeatRow(session, box);
 
@@ -512,7 +512,7 @@ internal static class ReplayOverlay
     private static void LinkFocus()
     {
         if (_strip == null || _play == null) return;
-        var transport = new[] { _prevTurn!, _back!, _play, _step!, _nextTurn!, _skip!, _takeOver!, _details!, _quit! };
+        var transport = new[] { _prevTurn!, _back!, _play, _step!, _nextTurn!, _skip!, _takeOver!, _details! };
         bool speedShown = _speedRow?.Visible == true;
         Control? stripTarget = StripShown ? _strip.ButtonFor(_strip.Marked > 0 ? _strip.Marked : 1) : speedShown ? _speed : null;
         Control? attention = AttentionShown ? _attention : null;

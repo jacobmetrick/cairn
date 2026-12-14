@@ -23,6 +23,9 @@ namespace CairnPlayback;
 /// (<c>nav:ui_select</c> and the wait), <c>focus:NAME</c> (focus the control of that name in the open panel),
 /// <c>expect:TEXT</c> (the panels' text must contain TEXT; <c>+</c> stands for a space, which would end the launch
 /// argument), <c>stuck</c> (Step, and the next decision waits as a stuck step would, for Skip), <c>wait:SECONDS</c>.</item>
+/// <item><c>quit</c> leaves the replay through the game's pause menu, its Stop (0.31.0: the overlay has none);
+/// <c>pause</c> opens the pause menu and writes its buttons; <c>giveup</c> ends a taken-over run through the pause
+/// menu's Give Up, its confirmation and the game over screen, back to the main menu.</item>
 /// </list>
 /// The result line: <c>UI check: clean</c> or <c>UI check: N failure(s)</c>. Each action's state is also logged.
 /// </summary>
@@ -242,11 +245,38 @@ internal static class UiCheck
                 await Frames(10);
                 return ReplayOverlay.Visible ? "the overlay is still up after the hand-off" : null;
             }
-            case "leave": // a taken-over run left through the pause menu's Quit: back at the main menu
+            case "pause": // the game's pause menu opened (as Escape or the top bar's pause button): its buttons written
+                return await OpenPauseMenuAsync() is null ? "no pause menu" : null;
+            case "giveup": // a taken-over run ended through the pause menu's Give Up, as the player would (0.31.0)
             {
-                if (ReplaySession.Current is not { TakenOver: true } ls) return "no taken-over run";
-                ls.Quit();
-                await WaitAsync(() => ReplaySession.Current == null && MainMenuHook.Menu is { } lm && GodotObject.IsInstanceValid(lm), 60);
+                // The menu must offer Give Up only (no Save and Quit, no Stop); its confirmation's Yes; the game over
+                // screen's Continue and Main Menu, as the game's AutoSlay clicks them; back at the main menu.
+                if (ReplaySession.Current is not { TakenOver: true }) return "no taken-over run";
+                if (await OpenPauseMenuAsync() is not { } pm) return "no pause menu";
+                if (pm.GetNodeOrNull<MegaCrit.Sts2.Core.Nodes.GodotExtensions.NClickableControl>("GiveUp") is not { Visible: true } giveUp) return "no Give Up in the pause menu";
+                if (pm.GetNodeOrNull<Control>("SaveAndQuit") is { Visible: true }) return "Save and Quit is in the pause menu";
+                if (pm.GetNodeOrNull<Control>(PauseMenuStop.NodeName) is { Visible: true }) return "Stop is in the pause menu";
+                giveUp.ForceClick();
+                await WaitAsync(() => FindAny<MegaCrit.Sts2.Core.Nodes.CommonUi.NAbandonRunConfirmPopup>() != null, 10);
+                if (FindAny<MegaCrit.Sts2.Core.Nodes.CommonUi.NAbandonRunConfirmPopup>() is not { } popup) return "no Give Up confirmation";
+                await Frames(3);
+                popup.GetNode<MegaCrit.Sts2.Core.Nodes.CommonUi.NVerticalPopup>("VerticalPopup").YesButton.ForceClick();
+                await WaitAsync(() => FindAny<MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NGameOverScreen>() != null, 60);
+                if (FindAny<MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NGameOverScreen>() is not { } over) return "no game over screen after Give Up";
+                Write("  game over screen up");
+                var cont = All(over).OfType<MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NGameOverContinueButton>().FirstOrDefault();
+                if (cont == null) return "no Continue on the game over screen";
+                await WaitAsync(() => cont.IsEnabled, 30);
+                cont.ForceClick();
+                MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NReturnToMainMenuButton? toMenu = null;
+                await WaitAsync(() => !GodotObject.IsInstanceValid(over) || !over.IsVisibleInTree()
+                    || (toMenu = All(over).OfType<MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen.NReturnToMainMenuButton>().FirstOrDefault()) is { Visible: true, IsEnabled: true }, 90);
+                if (GodotObject.IsInstanceValid(over) && over.IsVisibleInTree())
+                {
+                    if (toMenu is not { Visible: true, IsEnabled: true }) return "the game over screen's Main Menu never came";
+                    toMenu.ForceClick();
+                }
+                await WaitAsync(() => ReplaySession.Current == null && MainMenuHook.Menu is { } gm && GodotObject.IsInstanceValid(gm), 60);
                 return ReplaySession.Current != null ? "the taken-over run did not end" : null;
             }
             case "details": Press(Find<Button>("CairnDetails")); return null;
@@ -255,7 +285,16 @@ internal static class UiCheck
                 Press(att);
                 return null;
             case "quit":
-                Press(Find<Button>("CairnQuit"));
+            {
+                // The replay left as the player leaves it (0.31.0: the overlay has no Stop): the pause menu's Stop, which
+                // stands in for Give Up and Save and Quit.
+                if (ReplaySession.Current is not { TakenOver: false }) return "no replay to quit";
+                if (await OpenPauseMenuAsync() is not { } pm) return "no pause menu";
+                if (pm.GetNodeOrNull<MegaCrit.Sts2.Core.Nodes.GodotExtensions.NClickableControl>(PauseMenuStop.NodeName) is not { Visible: true } stop) return "no Stop in the pause menu";
+                if (pm.GetNodeOrNull<Control>("GiveUp") is { Visible: true } || pm.GetNodeOrNull<Control>("SaveAndQuit") is { Visible: true })
+                    return "Give Up or Save and Quit is in the pause menu during a replay";
+                stop.ForceClick();
+            }
                 await WaitAsync(() => ReplaySession.Current == null && MainMenuHook.Menu is { } mm && GodotObject.IsInstanceValid(mm), 60);
                 if (ReplaySession.Current != null) return "the replay did not end";
                 await Frames(2);
@@ -534,6 +573,30 @@ internal static class UiCheck
                 return $"unknown move '{what}'";
         }
     }
+
+    /// <summary>
+    /// The game's pause menu, opened as the top bar's pause button opens it (Escape does the same) unless it is up; a few
+    /// frames for <see cref="PauseMenuStop"/> to follow; its shown buttons written to the check file. Returns its button
+    /// container, or null.
+    /// </summary>
+    private static async Task<Control?> OpenPauseMenuAsync()
+    {
+        static Control? Buttons() => FindAny<MegaCrit.Sts2.Core.Nodes.Screens.PauseMenu.NPauseMenu>()?.GetNodeOrNull<Control>("%ButtonContainer");
+        if (Buttons() == null)
+        {
+            if (FindAny<MegaCrit.Sts2.Core.Nodes.TopBar.NTopBarPauseButton>() is not { } pause) return null;
+            pause.ForceClick();
+            await WaitAsync(() => Buttons() != null, 10);
+        }
+        await Frames(5);
+        if (Buttons() is not { } buttons) return null;
+        Write("  pause menu: " + string.Join(", ", buttons.GetChildren().OfType<Control>().Where(c => c.Visible).Select(c => c.Name.ToString())));
+        return buttons;
+    }
+
+    /// <summary>The first node of that type shown in the tree.</summary>
+    private static T? FindAny<T>() where T : Node
+        => All(((SceneTree)Engine.GetMainLoop()).Root).OfType<T>().FirstOrDefault(n => n is not CanvasItem c || c.IsVisibleInTree());
 
     private static T? Find<T>(string name, bool byText = false) where T : Control
     {

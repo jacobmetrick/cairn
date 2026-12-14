@@ -31,7 +31,7 @@ to 0QMW9DE588F4's start time and seed, so that run shows once with its tape atta
 | A13 | Controller or arrow keys: move onto the floor glyphs, press confirm on a fight's floor | The panel opens with the focus on its first button; left and right move along it, confirm starts there, back closes the screen |
 | A14 | Import tape… (bottom left of Run History) | The game's own file dialog, not Windows'. The imported tape's run is shown at once, with "Imported NAME." over the button |
 | A15 | A tape still being recorded (a run in progress with the Recorder on, then Run History from the main menu) | Listed, its quote saying the tape goes on past here, the last recorded floor last on the map |
-| A16 | Quit a replay | Back in Run History on the run it came from (0.24.2), the same player picked in co-op |
+| A16 | Leave a replay (Esc, Stop) | Back in Run History on the run it came from (0.24.2), the same player picked in co-op |
 | A17 | Co-op (a run recorded on both machines, both tapes here; or 0HMKWXD21573, its seats re-recorded twice each) | One entry; clicking the other player's icon makes the charm's tooltip name that seat's tape, and a floor's seeks play that seat's view |
 
 **A tape this game can't replay (0.25.0, the mod build check, `RUN-HISTORY.md` section 8).** A tape from another game
@@ -58,7 +58,7 @@ has three single-player tapes in Playback's storage, newest first: 5GA605Z88E8V 
 
 | # | Do | Expect |
 |---|---|---|
-| A28 | Run History: arrows to TSTR0QMW9DE5's page (the oldest), click the charm, then Quit the replay at once | Back on TSTR0QMW9DE5's page, all the Ironclad's: the Ironclad's quote, 19 relics, 30 cards, HP 44/89, gold 1116. Not the Silent's deck (13 cards), relics (2) or quote |
+| A28 | Run History: arrows to TSTR0QMW9DE5's page (the oldest), click the charm, then leave the replay at once (Esc, Stop) | Back on TSTR0QMW9DE5's page, all the Ironclad's: the Ironclad's quote, 19 relics, 30 cards, HP 44/89, gold 1116. Not the Silent's deck (13 cards), relics (2) or quote |
 | A29 | Then the arrows both ways, a few times | Each page draws whole; no "Out of date run history" anywhere |
 
 **A content mod uninstalled after its run (0.24.0, Cairn Recorder 1.13.0).** Does a run that used a mod's content
@@ -89,7 +89,7 @@ placeholder; with the mod back it draws as with the `.run` (`RUN-HISTORY.md` sec
 | B2 | Seek to another floor from the overlay | The same screen, lifting when the replay waits |
 | B3 | Seek to a fight's rewards | The same, lifting on the reward screen |
 | B4 | Back into an earlier room | The screen's still with a small tape with its two turning reels in the middle, about a second; no game sounds under it |
-| B5 | Quit | "Leaving the replay…" on the loading screen, then the main menu |
+| B5 | Esc, Stop | "Leaving the replay…" on the loading screen, then Run History (or the main menu) |
 | B6 | Several loads | The two reels start at different angles each time, turning together |
 | B7 | Seek to a fight room (ER0ZY92QYFGU act 3) | The loading screen lifts as the fight is set up: its opening effects (the Dazeds shuffled in, Twisted Funnel's poison) play in view |
 
@@ -128,7 +128,7 @@ placeholder; with the mod back it draws as with the `.run` (`RUN-HISTORY.md` sec
 | D14 | Drag the speed slider (Details or Play) | It follows the mouse and lets go when the button is released |
 | D15 | Hover the map's rooms and the top bar's buttons near the panel | The game's tooltips are drawn over the panel, every time, the panel's shadow too |
 | D16 | Click and hold a panel button, move off it, let go | Nothing fires; click and let go on it: it fires as you let go |
-| D17 | Escape during the replay | Stop, in the menu's blue, in place of Give Up and Save and Quit; Stop ends the replay; at a stuck step or the tape's end the game's own buttons are back |
+| D17 | Escape during the replay | Stop, in the menu's blue, in place of Give Up and Save and Quit; Stop ends the replay; at a stuck step and at the tape's end too (0.31.0: before, the game's own buttons came back there) |
 
 ## E. Seeking to a point in a room
 
@@ -210,9 +210,9 @@ Recorder's storage as `<seed>_<character>_<mode>_<start>_take1.cairn` (`_take2` 
 | I4 | Press Resume replay, then Step | Take over is called off; Step plays the next recorded move as before |
 | I5 | Take over, then play a card of your own | The card plays; the overlay and the top bar's tape charm go; the fight is yours: draw, energy, intents as they were. No replay move happens after it |
 | I6 | Play the fight on, take the rewards, pick a card, go on to the next room | Everything works as in a normal run; no Cairn line, no refused-move notice |
-| I7 | Pause menu (Esc) after taking over | Give Up is there; Save and Quit is replaced by **Quit** ("not saved; its tape keeps it") |
-| I8 | Quit | Back at the main menu. Run History lists a new entry for the branch (by when you took over), its charm's tooltip "Taken over from a replay of … at floor 9, then played on"; the original run's entry is unchanged |
-| I9 | Replay the branch from its charm, then seek to a floor after the hand-off | It replays clean to where you quit; the floors you played are on the strip |
+| I7 | Pause menu (Esc) after taking over | Resume, Settings, Compendium and Give Up only (0.31.0): no Save and Quit, no Quit, no Stop |
+| I8 | Give Up, confirm, then the game over screen's Continue and Main Menu | Back at the main menu. Run History lists a new entry for the branch (by when you took over), its charm's tooltip "Taken over from a replay of … at floor 9, then played on"; the original run's entry is unchanged |
+| I9 | Replay the branch from its charm, then seek to a floor after the hand-off | It replays clean to where you gave up; the floors you played are on the strip |
 | I10 | Take over after a Back by load (Back from floor 10's first decision into floor 9), then an end turn of your own | As I5: the hand-off is at the decision the Back landed on |
 | I11 | Take over after a turn seek (▶▶\| or a turn from the chooser), then a card | As I5 |
 | I12 | Take over at the map (a map vote waiting), then pick another room than the tape did | You go to the room you picked; the branch records it |
@@ -295,7 +295,24 @@ a co-op run where only **one** seat's tape is there (import one tape of UKZK8EKN
 | L7 | Then Back, Step, a turn seek, a floor seek | Each goes on as the player now watched; the seat stays chosen through every load |
 | L8 | Switch at a reward screen, a shop, a rest site, an event, the map | Each lands on the same place as the other player (their rewards, their shop, their options), or at that player's next decision there |
 | L9 | Attention open (a tape with attention) while watching the seat that did not record | A first line "Recorded by player M's game …", and every entry named "Player M:" or "Player N:"; watching the recording seat again, its own entries have no prefix as before |
-| L10 | Quit the replay | Run History shows the run again with the player last watched picked (after L6: the one switched to) |
+| L10 | Leave the replay (Esc, Stop) | Run History shows the run again with the player last watched picked (after L6: the one switched to) |
 | L11 | The two-tape run (743C77T9VBXN): pick each icon | Each picks its own tape (no "watched as" line); Watch as in the overlay still switches to the other seat from the same tape |
 | L12 | A single-player tape | No "Watch as" row; the panel looks as before |
 | L13 | Keyboard or controller only: from the buttons go down | The focus goes to the seat row, then down to Floors; up from the seat row goes back to Play |
+
+## M. Leaving a replay and a taken-over run (0.31.0)
+
+The overlay has no Stop (■) button any more: a replay is left from the game's pause menu (Esc), its **Stop**. After
+Take over the pause menu offers the game's **Give Up** only. Use 0QMW9DE588F4 from Run History; for M6–M8 tick
+"Record a taken-over run" on Cairn Recorder's panel (main menu → Mods) first.
+
+| # | Do | Expect |
+|---|---|---|
+| M1 | Look at the overlay's button row | Previous turn, Back, Play, Step, Next turn, (Skip when stuck), Take over, Details: no ■ at the end; the row ends with Details |
+| M2 | F8, then the right arrow along the row | The focus goes Play → … → Take over → Details and stops at Details; down still goes to Floors |
+| M3 | Esc while the replay waits at a decision | Resume, Settings, Compendium, **Stop** (in the menu's blue); no Give Up, no Save and Quit; up and down go round the four |
+| M4 | Stop | "Leaving the replay…", then back on the run's page in Run History |
+| M5 | Esc at a stuck step (or at the tape's end, Step to the last decision), then Stop | The same four buttons with Stop (not the game's Give Up and Save and Quit); Stop leaves as in M4 |
+| M6 | Take over in a fight (floor 9), play a card, then Esc | Resume, Settings, Compendium, **Give Up** only: no Save and Quit, no Quit, no Stop; up and down go round the four |
+| M7 | Give Up, confirm | The game's own game over screen (abandoned); Continue, then Main Menu: back at the main menu, as after any given-up run |
+| M8 | Compendium → Run History | A new entry for the branch (`_takeN`), an abandoned run ended at the floor you gave up on; the original run's entry unchanged; the branch replays from its charm to where you gave up |

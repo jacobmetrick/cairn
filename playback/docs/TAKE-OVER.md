@@ -56,9 +56,11 @@ Where the new design differs:
      working copy, read from its own storage);
   5. the overlay and the top-bar charm go; the session stays, in a *taken over* state, until the main menu.
 - **What stays:** `DrivenRunGuards` (no score upload, metrics, stats, run history write) and `ReplayProgress` (the
-  profile kept and put back at the main menu) hold while `TakenOver` is true. The pause menu shows Give Up (the game's
-  own: the run ends abandoned and the Recorder closes the branch with its RunEnd) and *Quit* in place of Save and Quit
-  ("Leave the run: it is not saved; the tape keeps it").
+  profile kept and put back at the main menu) hold while `TakenOver` is true. The pause menu shows the game's own Give Up
+  and no way to leave but it (0.31.0, the user's ask; 0.27.0 to 0.30.x had a *Quit* in place of Save and Quit): the
+  confirmation, the run ends abandoned, the Recorder closes the branch with its RunEnd (index claims result 2), the
+  game's game over screen, and its Main Menu back to the main menu, where the session ends. Save and Quit for a
+  taken-over run is the parked save setting (section 5).
 - **Mid-fight, after a fight copy, after a load.** The replay always waits at a decision with the game where the tape
   was at that decision: a fight copy written back puts the replay's own bookkeeping back too (`ReplayController.Mark`),
   and a load replays to the target. So a hand-off needs nothing special after either; the copy end is computed from the
@@ -166,8 +168,9 @@ source's entry is unchanged. (Listing a run's branches on its page: later.)
   Recorder recording), every check on. The branch must then read clean (`Cairn.Tape.Check check`), replay clean from
   its start, and seek and replay clean from floors after the hand-off. Cases: a hand-off mid-fight, after a Back by
   load (`--cairn-check-back` before it), at a shop.
-- `--cairn-ui`: `takeover` (the button), `resume`, and `tryok:card` or `tryok:endturn` as the first move; then `quit`.
-- In a window: `UI-MANUAL-TESTS.md` section I.
+- `--cairn-ui`: `takeover` (the button), `resume`, `handoff:card` or `handoff:endturn` as the first move; then
+  `giveup` (0.31.0: the pause menu must offer Give Up only; its confirmation, the game over screen, the main menu).
+- In a window: `UI-MANUAL-TESTS.md` sections I and M.
 
 **Run 2026-12-13** (v0.114, envs `cn-tko`, `cn-tko-br`, `cn-tko-shop`, `cn-tko-ra`; Playback 0.27.0, Recorder 1.15.0),
 all clean: `--cairn-check-takeover` on 0QMW9DE588F4 mid-fight (#315), after two Backs by load (`313:2`), at a map vote
@@ -178,3 +181,10 @@ End Turn → handed over, the overlay gone, Quit → the branch closed as abando
 run; such a branch replays clean from its start and floor 9, also when the hand-off came right after a Step (the
 checksum still to come, section 3). A route-A sample (six rra tapes from the start) is clean. Not run: v0.115 in the
 game (T0 builds it), a window (section I of `UI-MANUAL-TESTS.md`).
+
+**Run 2026-12-14** (v0.114, env `cn-pmgu`; Playback 0.31.0, Recorder 1.19.0 with `record_take_over` on), clean:
+`--cairn-ui` from Run History on 0QMW9DE588F4: floor 9, Step, Take over, End Turn → handed over, `pause` (the menu:
+Resume, Settings, Compendium, GiveUp), `giveup` → the confirmation, "Abandoning an in-progress run", the Recorder's
+"Run ended (abandoned); closing …_take1.cairn", the game over screen, Main Menu, the session ended at the main menu.
+Run History then lists `_take1` as its own run (9 floors). The branch reads clean (closed, claims result 2 floor 9, a
+RunEnd) and replays clean from its start (96 of 96 decisions, 0 checksums differ).

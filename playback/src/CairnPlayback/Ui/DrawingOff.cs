@@ -5,7 +5,7 @@ namespace CairnPlayback;
 
 /// <summary>
 /// While a cover is up (a Back's still, <see cref="ScreenCover"/>, or the seek's opaque <see cref="LoadingScreen"/>), the
-/// game's own scene is not drawn: only Playback's kept layers are (the cover, the loading reel, the overlay with Quit).
+/// game's own scene is not drawn: only Playback's kept layers are (the cover, the loading reel, the overlay).
 /// Nothing else changes: every node still processes, tweens and animations run, game code sees its nodes as visible as
 /// before. Only the root viewport's draw of them is skipped (0.17.0, <c>docs/REPLAY-SPEED.md</c>).
 /// <para>
