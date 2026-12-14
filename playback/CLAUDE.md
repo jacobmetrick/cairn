@@ -108,7 +108,15 @@ player can act in the recorded turn, Playback makes the same call (`ReplayContro
 already ended is left as it is, and another turn number than the recorded one is a divergence. Tapes recorded before
 1.14.0 under such a tool have nothing there and wait at their first turn's end (5VXK7DT52H1H under STS2PGN's script
 mode: floor 2, 6 of 195 decisions).
-Next: take over.
+0.27.0: **Take over** (`docs/TAKE-OVER.md`): the overlay's Take over (single player) arms a hand-off, and the player's
+first own move (through the input guard) ends the replay before it runs and raises `PlaybackStatus.HandedOff` (tape
+name, its bytes and tail, the copy end, a reason), which Cairn Recorder 1.15.0 records as a branched tape (format spec
+5.11). The copy end is the lowest record of the steps not yet performed (`ReplayScript.CopyEnd`); Take over waits where a
+purchase was made ahead of its record, an input was started early or the replay's selector holds a choice
+(`ReplayController.CannotTakeOver`). After it the run does not save, the overlay goes, the driven-run guards and the
+profile guard hold to the main menu (`PlaybackStatus.TakenOver`), and the pause menu has Give Up and Quit. Run History
+lists a branch as its own run (`RunHistoryShelf`, `HistoryRun.Branch`). `--cairn-check-takeover=RECORD` hands off in a
+check and replays the rest as the player.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -464,15 +472,16 @@ about it: the shared notes' `overlay-handover.md`; the test lists for a windowed
   a floor with more than one point opens a chooser under the strip: Event or Fight, Fight, Rewards); Details (hidden
   by default): seed, floor, decision k/N, record, status. The tape charm (`Glyph.Tape`) sits in the top bar's container
   left of the map, put back when a load builds a new top bar.
-- `ReplayInputGuard` (ported, 0.11.0, without Take over): while the replay runs or waits at a decision, the
+- `ReplayInputGuard` (ported, 0.11.0; its Take over in 0.27.0): while the replay runs or waits at a decision, the
   player's own moves are refused where the game starts them (a card play, a potion, End Turn, the map, rewards, a card
   reward's pick, events, rest sites, the shop, the chest; last, any action of the local player queued outside a step
   and not by the game itself), and the overlay says why. The replay's own moves through the same entry points pass
   inside a step, 1.5 s after it, and during a Back or a load. Moves go through while it is stuck (do the step by hand,
-  then Skip) and at the tape's end. No session, no guard: the unattended check is unchanged.
+  then Skip) and at the tape's end. No session, no guard: the unattended check is unchanged. After Take over the
+  first own move hands the run over and goes through (`ReplaySession.HandOff`), wherever the guard catches it.
 - `ReplayProgress` (ported): while a session lasts the player's progress is kept and put back, the progress file is
   not written, and there are no achievements or seen marks. The unattended check has no session and is unchanged.
-- `DrivenRunGuards` (0.25.1): while Playback drives a run (`PlaybackStatus.Driving`, the check included), these game
+- `DrivenRunGuards` (0.25.1): while Playback drives a run (`PlaybackStatus.Driving`, the check included; 0.27.0: and a taken-over run to the main menu, `PlaybackStatus.Guarded`), these game
   methods do nothing: `DailyRunUtility.UploadScore`, `MetricUtilities.UploadRunMetrics`, `UploadSettingsMetric`,
   `UploadAchievementMetric`, `UploadEpochMetric`, `StatsManager` and `SteamStatsManager.IncrementArchitectDamage`, and
   `SaveManager.SaveRunHistory`. Each skip is logged ("Playback drives the run: … skipped."). The run loads with saving
@@ -489,7 +498,7 @@ input actions pushed into the viewport (`nav:ui_left`, `press` = `ui_select`), a
 check: clean` or `N failure(s)`. Actions: `open` (the compendium, then its Run History button), `import:PATH` (Run History's Import), `pick:TEXT` (show the run whose tape's file name holds TEXT), `start:FLOOR[:POINT]` (click the floor's glyph and pick the chooser's point: the replay starts and is waited for), `select:FLOOR` (the glyph alone, the chooser left open; in a replay the overlay's strip), `glyph:FLOOR` (focus the glyph, for `nav:ui_select`), `replay` (the charm: from the start; after a `start:` it waits), `refused` (0.25.0: the charm clicked on a tape the mod build check refuses: no replay may start and the page must show the reason),
 `step`, `play:SECONDS` (Play, then Pause), `back`, `skip`, `stuck`, `details`, `speed:X`, `floor:FLOOR[:POINT]`
 (`POINT` `Room`, `Fight`, `Rewards`, `TurnK`: the chooser's button; without one the room's start), `point:POINT`, `floors`, `prevturn`, `nextturn`, `cards` (each hand card node's state and effects, in the game's log),
-`key:KEY` (through the game's input: `key:F8`), `charm`, `quit`, `try:MOVE` and `tryok:MOVE` (a move of the player's
+`key:KEY` (through the game's input: `key:F8`), `charm`, `quit`, `takeover` and `resume` (the Take over button, armed or called off), `handoff:MOVE` (`card` or `endturn` after Take over: the run must be handed over and the overlay gone), `leave` (a taken-over run left as the pause menu's Quit does), `try:MOVE` and `tryok:MOVE` (a move of the player's
 own, `card` or `endturn`, that the guard must refuse or let through), `nav:ACTION`, `press`, `focus:NAME`,
 `expect:TEXT` (`+` for a space), `wait:SECONDS`, `picture` (with `-Windowed`: a picture of the window in `checks/ui-picture-TIME.png`), `autoslay:SEED` (the game's own AutoSlay, compiled into release builds with its command line off, plays a saved run from the main menu to its end and quits: a run the game writes a `.run` for, for Run History tests), `historyvs:TEXT` (after `open`: the run whose tape holds TEXT and has a `.run`, its tape-only page and the game's `.run` written as the game's JSON to `checks/history-SEED-tape.json` and `-run.json` and compared field by field; any difference fails) `migratevs:PATH` (a `.run` file outside, perhaps from an older game, read by `SaveMigrations` against the game's own load of its copy in the history folder, field by field) (`Ui/UiCheck.cs`). Run 2026-12-12 in `cn-ui-1` on 0QMW9DE588F4, the
 daily 25_11_2026_1P and ER0ZY92QYFGU (floor 38's Battleworn Dummy, an event's fight): browser focus list → strip →

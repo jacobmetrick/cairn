@@ -423,6 +423,15 @@ static class SelfTest
         Check(buy.EntryKind == ShopEntryKind.CharacterCard && buy.Price == 50 && buy.Owner == 1 && buy.Model == "CARD.Y", "records: a purchase");
         Check(DeckCrc.Compute(new[] { new DeckCrc.DeckCard("CARD.B", 0, null, 0), new DeckCrc.DeckCard("CARD.A", 1, "ENCHANTMENT.E", 2) })
             == Crc32C.Compute(Encoding.UTF8.GetBytes("CARD.A:1:ENCHANTMENT.E:2\nCARD.B:0:-:0")), "deck checksum: sorted lines");
+        // Take over in a shop: a purchase's aux before its ShopBuy belongs to the purchase still to make.
+        var shop = ReplayScript.Build(new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Bnd(1, 2, "MerchantRoom")),
+            Rec(1, CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "shop_purchase").Set(3, 1).Set(4, "CARD.Y").Set(6, "card")),
+            Rec(2, CborValue.NewMap().Set(0, (ulong)Kind.ShopBuy).Set(2, 0).Set(3, 1).Set(4, "CARD.Y").Set(5, 50).Set(8, 1)),
+        });
+        int buyAt = shop.Steps.ToList().FindIndex(s => s.Record.Index == 2);
+        Check(shop.Steps[buyAt - 1].Role == StepRole.Info && shop.CopyEnd(buyAt, 3) == 1 && shop.PerformedPastCopyEnd(buyAt, 3) == null, $"take over: a shop_purchase aux before its ShopBuy is not copied ({shop.CopyEnd(buyAt, 3)})");
         var table = NetIdTable.Parse("v0.114.0\n");
         Check(table != null, "net-ID table parses");
     }

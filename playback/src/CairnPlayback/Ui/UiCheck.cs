@@ -195,8 +195,12 @@ internal static class UiCheck
             {
                 if (ReplaySession.Current is not { } hs) return "no replay";
                 int before = hs.RefusedCount;
-                if (TryMove(arg) is { } why) return why;
-                await WaitAsync(() => hs.TakenOver || hs.RefusedCount > before, 10);
+                // As a player would: the move again while the game finishes the replay's last move (Take over stays armed).
+                for (int tries = 0; tries < 20 && !hs.TakenOver && hs.TakeOverPending && hs.RefusedCount == before; tries++)
+                {
+                    if (TryMove(arg) is { } why) return why;
+                    await WaitAsync(() => hs.TakenOver || hs.RefusedCount > before, 0.5);
+                }
                 if (!hs.TakenOver) return $"'{arg}' did not hand the run over{(hs.RefusedCount > before ? " (refused)" : "")}: {hs.Notice}";
                 await Frames(10);
                 return ReplayOverlay.Visible ? "the overlay is still up after the hand-off" : null;

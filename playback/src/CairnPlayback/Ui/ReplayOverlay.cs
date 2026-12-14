@@ -504,7 +504,7 @@ internal static class ReplayOverlay
         _play.AccessibilityName = playing ? "Pause" : "Play";
         _play.TooltipText = playing ? "Pause: stop at the next decision" : "Play: play the tape's decisions at the chosen speed";
 
-        string busy = s.Busy ?? (armed ? ArmedLine : null) ?? (c?.Stuck is { } why ? $"Stuck: {Shorten(why, 200)}. Skip goes past it." : null) ?? s.Notice ?? "";
+        string busy = s.Busy ?? (armed ? s.Notice ?? ArmedLine : null) ?? (c?.Stuck is { } why ? $"Stuck: {Shorten(why, 200)}. Skip goes past it." : null) ?? s.Notice ?? "";
         _busy!.Text = busy;
         _busy.Visible = busy.Length > 0;
 

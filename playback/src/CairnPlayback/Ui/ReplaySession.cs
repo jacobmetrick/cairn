@@ -177,8 +177,9 @@ internal sealed class ReplaySession
     internal bool HandOff(string move)
     {
         if (!TakeOverPending || TakenOver || Controller is not { } c) return false;
+        // The game still finishing the replay's last move: Take over stays armed and the move is refused for now.
+        if (c.CannotTakeOver is { } why) { if (why != ReplayController.StillFinishingText) TakeOverPending = false; Notice = why; Raise(); return false; }
         TakeOverPending = false;
-        if (c.CannotTakeOver is { } why) { Notice = why; Raise(); return false; }
         TakenOver = true;
         Playing = false;
         FastOff();

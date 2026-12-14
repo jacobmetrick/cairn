@@ -213,18 +213,29 @@ internal sealed partial class RecordingSession
             // The copied records hold the run's mod state from its start: no run-start ModState again.
             _modStateStarted = true,
         };
-        session.SeedModStateChanges();
+        session.SeedModStateChanges(start.Records);
         session.Subscribe();
         ModEntry.Log($"Recording the handed-over run as a branch of {sourceName}: tapes/{name} starts with its {start.Records.Count} record(s) " +
                      $"before #{copyEnd} (of {start.Info.SourceRecords}); {reason}.");
         return session;
     }
 
-    /// <summary>A branch starts mid-run: mod state changes are counted from the live run's state, not from nothing.</summary>
-    private void SeedModStateChanges() => Guarded("mod state at the hand-off", () =>
+    /// <summary>
+    /// A branch starts mid-run: mod state changes are counted from the state at the last copied checkpoint's save, which
+    /// is what the source's recorder had built up there (a change made since, before the hand-off, is then written at
+    /// the next save, as the source's recorder wrote it). Without a copied checkpoint: from the live run's state.
+    /// </summary>
+    private void SeedModStateChanges(IReadOnlyList<byte[]> copied) => Guarded("mod state at the hand-off", () =>
     {
         if (_modState == null || _modStateOff) return;
-        var snapshot = _modState.FromJson(SaveManager.ToJson(RunManager.Instance.ToSave(null)));
+        string? json = null;
+        for (int i = copied.Count - 1; i >= 0 && json == null; i--)
+        {
+            var r = CborDecoder.DecodeOne(copied[i]);
+            if (r.GetUInt(0) != (ulong)Kind.Checkpoint || r.GetUInt(1) == Records.PointEventFightStart || (r.GetUInt(3) ?? 0) != 0) continue;
+            if (r.Get(4) is { Type: CborType.Bytes } save) json = Encoding.UTF8.GetString(save.Bytes);
+        }
+        var snapshot = _modState.FromJson(json ?? SaveManager.ToJson(RunManager.Instance.ToSave(null)));
         _modStateDigest = snapshot.Digest;
         _modStateChanges.Reset(snapshot.Entries, snapshot.Omitted);
     });

@@ -52,6 +52,13 @@ internal sealed class ChecksumCheck
 
     public bool HasRecords => _expected.Count > 0;
 
+    /// <summary>
+    /// The record of the next recorded checksum not matched yet, or null. Checksums are matched as the game makes them,
+    /// not waited for, so at the player's speed the last move's checksum can still be to come while the replay waits at
+    /// the next decision (Take over: the copy ends before it, docs/TAKE-OVER.md section 3).
+    /// </summary>
+    public int? PendingRecord => _next < _expected.Count ? _expected[_next].Step.Record.Index : null;
+
     public void Attach()
     {
         if (_expected.Count == 0) return;

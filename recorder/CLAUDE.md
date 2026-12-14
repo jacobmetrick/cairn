@@ -152,10 +152,23 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
   torn-chunk check cover it (`QuitTests`). `build.ps1 -SlowWriter` makes a test build whose writer waits 25 ms a
   record (`CAIRN_SLOW_WRITER`, output in `bin\vMMMM-slow`) to check it in the game.
 
+## Branched tapes (1.15.0, Take over)
+
+Cairn Playback 0.27.0's Take over hands its replayed run to the player (`../playback/docs/TAKE-OVER.md`).
+`PlaybackLink.ListenForHandOffs` subscribes to `PlaybackStatus.HandedOff` by reflection at each run start until found;
+on a hand-off, with recording on and no session open (a `record_replays` re-record already records the run), the session
+starts a new tape `<stem>_takeN.cairn` (`TapeCatalog.BranchName`): `Cairn.Tape.TapeBranch.Build` makes its header (the
+source's, key 121 set; key 6 stays the source's recorder) and the source's records before the copy end, byte for byte
+(format spec 5.11), written first by `TapeSink.CreateBranch`; then the session records as any (no Session record, no
+run-start ModState; mod state changes counted from the live save). The tape's bytes come with the event: nothing is read
+outside this mod's storage. A branch is never resumed (`PlanResume` skips header key 121), and a branched run left without
+ending (it does not save) is closed as abandoned with no RunEnd (`CloseUnsavedBranch`). `RunHistoryWritePatch` runs
+first among the prefixes (1.15.0): Playback's driven-run guard skips `SaveRunHistory` and had kept the RunEnd's entry from
+being built for every re-record since Playback 0.25.1.
+
 ## Not ported yet (later steps of design 11.3)
 
-Decision timing (E12), attention and offers (E17), branched tapes from a Playback hand-off
-(E11), the run-end patch drift Fault. The old recorder's built-in mod declarations
+Decision timing (E12), attention and offers (E17), the run-end patch drift Fault. The old recorder's built-in mod declarations
 (`ModDeclarations.json`) are not ported on purpose: product code never names a mod. Capability 4 is promised at the
 header; a session that later cannot read counters leaves Checkpoint key 5 out (the header cannot be changed then).
 

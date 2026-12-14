@@ -41,9 +41,14 @@ internal static class ReplayInputGuard
     {
         // Take over (docs/TAKE-OVER.md): once armed, the player's first own move hands the run over, before it runs, and
         // goes through. The replay is paused, so only a move inside a step is still its own (no grace period).
-        if (ReplayController.Active is { Session: { TakeOverPending: true } s } armed && !(replayUsesThisPath && armed.IsPerformingStep)
-            && s.HandOff(what))
+        if (ReplayController.Active is { Session: { TakeOverPending: true } s } armed && !(replayUsesThisPath && armed.IsPerformingStep))
+        {
+            if (s.HandOff(what)) return false;
+            // Not handed over (the game still finishing the last move, or a place Take over cannot be): refused, with why.
+            ModEntry.Log($"input guard: \"{what}\" not handed over: {s.Notice}");
+            if (Guarding != null) return true;
             return false;
+        }
         if (Guarding is not { } c) return false;
         if (replayUsesThisPath && c.IsOwnMove) return false;
         c.Session!.Refused(what);

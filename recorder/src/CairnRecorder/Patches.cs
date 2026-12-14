@@ -163,6 +163,10 @@ internal static class RunEndedPatch
 [HarmonyPatch(typeof(SaveManager), nameof(SaveManager.SaveRunHistory))]
 internal static class RunHistoryWritePatch
 {
+    // First among the prefixes (1.15.0): Cairn Playback skips this write while it drives a run or after Take over
+    // (its DrivenRunGuards), and a prefix that skips the original runs before ours otherwise, so the entry was never
+    // built: re-records since Playback 0.25.1, and branched tapes, had no RunEnd.
+    [HarmonyPriority(Priority.First)]
     private static bool Prefix(RunHistory history)
     {
         if (!RunHistoryCapture.Building) return true;

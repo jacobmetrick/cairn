@@ -62,9 +62,11 @@ Where the new design differs:
   was at that decision: a fight copy written back puts the replay's own bookkeeping back too (`ReplayController.Mark`),
   and a load replays to the target. So a hand-off needs nothing special after either; the copy end is computed from the
   live replay's cursor, never from how it got there.
-- **Not allowed:** while a load, a Back, a seek or a fast-forward is under way (the button is disabled), in co-op, and
+- **Not allowed:** while a load, a Back, a seek or a fast-forward is under way (the button is disabled), in co-op,
   while an input was started early for a later choice (a card reward opened ahead of its pick: `StepBack.StartedEarly`
-  marks it); there the line says to Step once.
+  marks it), while a choice the replay answers is open (its card selector holds the game's request), and where a step
+  was performed past the copy end (section 3); there the line says to Step once. While the game is still finishing the
+  replay's last move (section 3), the move is refused with "try again in a moment" and Take over stays armed.
 
 ## 3. Where the copy ends
 
@@ -73,7 +75,20 @@ records of its effects (`MovePurchasesBeforeTheirEffects`), and an aux can be wr
 (`shop_purchase` before `ShopBuy`). So "the last record performed" is not the copy's end. The rule:
 
 > **copy end** = the lowest record number among the script's steps at or after the cursor (the steps not yet
-> performed), or the tape's record count when the replay is at the tape's end.
+> performed), or the tape's record count when the replay is at the tape's end; then lowered to the first recorded
+> checksum the replay has not matched yet, and past a `shop_purchase` aux that sits right before the ShopBuy the replay
+> waits at.
+
+Two refinements found in the game (2026-12-13):
+
+- **A checksum still to come.** The replay matches checksums as the game makes them and does not wait for them, so at
+  the player's speed the replay can wait at the next decision while the last move's action is still finishing (its
+  "finished action execution" checksum not made yet). Copied, that checksum came twice (the copy's and the live one the
+  Recorder heard after the hand-off; 0QMW9DE588F4 #316/#317). So the copy ends before it, and the live one takes its
+  number. If any other performed step lies past that point, the hand-off waits ("try again in a moment").
+- **A purchase's aux.** The Recorder writes a purchase's `shop_purchase` aux and its ShopBuy from one handler, aux
+  first; the aux is information the replay passes on its way to the ShopBuy's wait, so it belongs to the purchase not
+  made yet (the old world's special case, now part of the rule).
 
 Records before it are copied, superseded ones too (they stay superseded: the Session that supersedes them is before the
 copy end, since the replay never stops inside a superseded stretch). Every step before the cursor has been performed and
@@ -145,3 +160,13 @@ source's entry is unchanged. (Listing a run's branches on its page: later.)
   load (`--cairn-check-back` before it), at a shop.
 - `--cairn-ui`: `takeover` (the button), `resume`, and `tryok:card` or `tryok:endturn` as the first move; then `quit`.
 - In a window: `UI-MANUAL-TESTS.md` section I.
+
+**Run 2026-12-13** (v0.114, envs `cn-tko`, `cn-tko-br`, `cn-tko-shop`, `cn-tko-ra`; Playback 0.27.0, Recorder 1.15.0),
+all clean: `--cairn-check-takeover` on 0QMW9DE588F4 mid-fight (#315), after two Backs by load (`313:2`), at a map vote
+(#303), and on ER0ZY92QYFGU in a shop between two purchases (#1389: the copy ends at #1388, the aux left out); each
+branch reads clean (`Cairn.Tape.Check check`, a RunEnd at its end) and replays clean from its start and from floors 9,
+10, 21 and 30. `--cairn-ui` from Run History: floor 9, Step, a refused card, Take over, Resume replay, Step, Take over,
+End Turn → handed over, the overlay gone, Quit → the branch closed as abandoned and listed in Run History as its own
+run; such a branch replays clean from its start and floor 9, also when the hand-off came right after a Step (the
+checksum still to come, section 3). A route-A sample (six rra tapes from the start) is clean. Not run: v0.115 in the
+game (T0 builds it), a window (section I of `UI-MANUAL-TESTS.md`).

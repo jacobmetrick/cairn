@@ -173,6 +173,15 @@ public sealed class ReplayScript
         long end = recordCount;
         for (int k = Math.Max(0, cursor); k < Steps.Count; k++)
             if (Steps[k].Role != StepRole.Discarded && Steps[k].Record.Index < end) end = Steps[k].Record.Index;
+        // A purchase's shop_purchase aux is written just before its ShopBuy, from the same handler, and is information
+        // the replay passes on its way to the ShopBuy's wait: it belongs to the purchase not made yet (the old world's
+        // "Take over in a shop", 2026-12-02).
+        for (int k = Math.Min(cursor, Steps.Count) - 1; k >= 0 && cursor < Steps.Count && Steps[cursor].Record is ShopBuyRecord buy; k--)
+        {
+            var s = Steps[k];
+            if (s.Record.Index != end - 1 || s.Role != StepRole.Info || s.Record is not AuxRecord { AuxType: AuxRecord.ShopPurchase } aux || aux.Owner != buy.Owner) break;
+            end = s.Record.Index;
+        }
         return end;
     }
 
@@ -185,7 +194,7 @@ public sealed class ReplayScript
     {
         long end = CopyEnd(cursor, recordCount);
         for (int k = 0; k < Math.Min(cursor, Steps.Count); k++)
-            if (Steps[k].Role != StepRole.Discarded && Steps[k].Record.Index >= end) return Steps[k];
+            if (Steps[k].Role is not (StepRole.Discarded or StepRole.Info) && Steps[k].Record.Index >= end) return Steps[k];
         return null;
     }
 

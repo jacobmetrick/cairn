@@ -11,8 +11,33 @@ internal sealed partial class ReplayController
 {
     public const string TakeOverReason = "the player took over";
 
+    /// <summary>Why a hand-off waits while the game finishes the replay's last move (the move is refused, Take over stays armed).</summary>
+    internal const string StillFinishingText = "The game is still finishing the replay's last move: try again in a moment.";
+
     /// <summary>The first tape record a branch made now would not copy.</summary>
-    internal long CopyEnd => Script.CopyEnd(Cursor, Tape.Tape.Records.Count);
+    internal long CopyEnd
+    {
+        get
+        {
+            long end = Script.CopyEnd(Cursor, Tape.Tape.Records.Count);
+            // A recorded checksum the game has not made yet (its move still finishing): the branch records it live.
+            if (_checksums?.PendingRecord is int pending && pending < end) end = pending;
+            return end;
+        }
+    }
+
+    /// <summary>A step already performed whose record lies past the copy end because a checksum before it is still to
+    /// come: the game is finishing the last move, and a hand-off now would lose that step.</summary>
+    private bool StillFinishing()
+    {
+        long end = CopyEnd;
+        for (int k = 0; k < Math.Min(Cursor, Script.Steps.Count); k++)
+        {
+            var s = Script.Steps[k];
+            if (s.Role is not (StepRole.Discarded or StepRole.ResumeEcho or StepRole.Info) && s.Record is not ChecksumRecord && s.Record.Index >= end) return true;
+        }
+        return false;
+    }
 
     /// <summary>Why the run cannot be handed over here, or null when it can.</summary>
     internal string? CannotTakeOver
@@ -27,6 +52,7 @@ internal sealed partial class ReplayController
             long end = CopyEnd;
             if (Script.PerformedPastCopyEnd(Cursor, Tape.Tape.Records.Count) is { } ahead)
                 return $"The replay made a move ahead of its place on the tape (record #{ahead.Record.Index}): Step once more, then take over.";
+            if (StillFinishing()) return StillFinishingText;
             if (StepBack.StartedEarlyPast(TapePath, (int)Math.Min(end, int.MaxValue)))
                 return "The replay opened the next reward ahead of its pick: Step once more, then take over.";
             return null;
