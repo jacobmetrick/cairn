@@ -37,8 +37,20 @@ the Recorder writes them as header key 146. Run History matches a tape to its `.
 (`TapeShelf`), so two re-records made together are no longer one run (`RUN-HISTORY.md` section 8). The original run's
 **time**: while a timed tape is replayed the game's run timer reads the recorded time (section 2), so the saves and the
 RunEnd of a re-record of a timed tape carry the original run's `run_time`, and its keys 22–28 sum to the replay's time.
-A re-record of an untimed tape (every route-A tape so far) still has the replay's `run_time`: there is no original time
-to give it.
+A re-record of an untimed tape still has the replay's `run_time`: there is no original time to give it.
+
+**Route A (2026-12-14).** The route-A re-records (`tapes\rra20`, Cairn Recorder 1.7.0, made by the old Playback 0.9.115
+replaying `.spgn` tapes in a `dual` env) have no timing keys, but the old Playback had the same timer patch
+(cairn-old-spgn `HandOffRunTime.RunTimePatch`, 0.9.43): while it replayed a timed `.spgn` (old Cairn Recorder 0.3.0 on,
+E12) the game's timer read the original player's time, so the new Recorder's saves took it. Every route-A re-record of
+a timed original holds it already (last save against the original's E12 time: L865GRZWSP5A 2523 s of 2535, 380 1217
+of 1236, N01X283TK851 661 of 691, VW1VLVVB5EQU 984 of 997, TP82NXS6L4Y2 722 of 731; the rest is played after the last
+checkpoint), 33 tapes in all; the re-records of untimed originals (old Cairn Recorder 0.1.0 and spgn-recorder 0.1.0,
+UKZK8EKNGQ67 among them, and the other producers) hold 0 in every save, since the old Playback froze the timer at
+0:00:00 for them. So neither a timer change in the frozen old world nor a tool writing the `.spgn`'s timing into the
+`.cairn` was needed: Run History already drew those pages with the original's time (from the last checkpoint's save,
+section 7.1 of `RUN-HISTORY.md`), and Playback 0.33.0 makes the replay's timer follow the saves too (section 2).
+`Playback.Check clock <tapes or folders>` says, per tape, where the timer's time comes from and what it reads at the end.
 
 ## 2. The run timer during a replay
 
@@ -57,8 +69,16 @@ loaded save's time there; the old Playback counted them).
   time up to the copy end, and the player's own time adds to it under the game's own rules. The branched tape's copied
   records keep their times and its live play is a new segment, so the branch's run time (spec 5.13 "Reading") goes on
   from the original's, as the timer does.
-- **A tape without timing** (every tape before Recorder 1.19.0): the game's own clock, as before (the replay's wall time
-  plus the loaded checkpoint's `run_time`). The old Playback froze it at 0:00:00; the user asked for today's behaviour.
+- **A tape without timing** (every tape before Recorder 1.19.0), Playback 0.33.0: the timer reads its checkpoints'
+  saves (`Core/SaveClock.cs`): each live checkpoint's `run_time` at its record, run on evenly by record number to the
+  next checkpoint (the record's own time is not on the tape: an estimate between checkpoints, exact at each), holding
+  after the last; a resume whose save went back in time is a step. Still a function of the record, so seeks, Backs and
+  turn seeks land on their record's time, and Take over sets the game's timer from it. A route-A re-record of a timed
+  `.spgn` and a hand-played tape of Recorder 1.18.0 or earlier then show the run's own time; recorded tempo stays
+  dimmed (there are no gaps to pace by). Each seek's log line "Run timer: the recorded time comes from …" says which.
+- **A tape whose saves all hold 0** (a route-A re-record of an untimed `.spgn`): the game's own clock, as before (the
+  replay's wall time plus the loaded checkpoint's `run_time`). The old Playback froze it at 0:00:00; the user asked for
+  today's behaviour.
 
 ## 3. Recorded tempo
 

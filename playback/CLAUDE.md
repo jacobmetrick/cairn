@@ -250,6 +250,13 @@ both players' purchases, 16 Backs one decision each back into floor 3's rewards,
 the shop landing on the decision left, clean, no copy wait; BHZSEBQ0SHYG floors 20 and 12 the same; `floor:3:Turn6,cards`
 clean with "a hand card left at scale (0.25, 0.25) … put back (CARD.SURVIVOR)" (0.31.5: Survivor at 0.25). Only replays
 with Back on are touched (a plain check is unchanged). `docs/UI-MANUAL-TESTS.md` Q.
+0.33.0: **the run timer on a tape without timing reads its checkpoints' saves** (`Core/SaveClock.cs`,
+`Replay/RunTimer.cs`; `docs/DECISION-TIMING.md` sections 1 "Route A" and 2): each live checkpoint's `run_time` at its
+record, run on evenly by record to the next, so seeks, Backs, turn seeks and Take over land on their record's time. The
+route-A re-records of a timed `.spgn` already hold the original player's time in their saves (the old Playback drove
+the timer from the `.spgn` while the new Recorder recorded), so their replay now shows it, as their Run History page
+did; a tape whose saves all hold 0 (a re-record of an untimed `.spgn`) keeps the game's own clock. A seek's log says
+where the time comes from; `--cairn-ui`'s `timer` writes it; `Playback.Check clock <tapes or folders>` lists it per tape.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
