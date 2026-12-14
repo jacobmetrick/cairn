@@ -61,6 +61,8 @@ has three single-player tapes in Playback's storage, newest first: 5GA605Z88E8V 
 | A28 | Run History: arrows to TSTR0QMW9DE5's page (the oldest), click the charm, then Quit the replay at once | Back on TSTR0QMW9DE5's page, all the Ironclad's: the Ironclad's quote, 19 relics, 30 cards, HP 44/89, gold 1116. Not the Silent's deck (13 cards), relics (2) or quote |
 | A29 | Then the arrows both ways, a few times | Each page draws whole; no "Out of date run history" anywhere |
 
+A28–A29 passed in a window on 2026-12-14 (the user, Playback 0.30.1, `cn-rhstale`).
+
 **A content mod uninstalled after its run (0.24.0, Cairn Recorder 1.13.0).** Does a run that used a mod's content
 still draw once the mod is gone, the game's `.run` and the tape-only page alike? The tape-only page is the game's own
 history entry recorded at the run's end (RunEnd key 11, format spec 5.9), so it should do exactly what the `.run` does,
