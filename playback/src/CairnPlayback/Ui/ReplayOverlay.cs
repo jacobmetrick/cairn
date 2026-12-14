@@ -25,6 +25,10 @@ internal static class ReplayOverlay
     private static ReplaySession? _session;
     private static Button? _back, _prevTurn, _play, _step, _nextTurn, _skip, _takeOver, _floors, _details, _quit, _attention;
     private static Label? _attentionText;
+    // Co-op: "Watch as" and one button per player (docs/SEAT-CHOICE.md).
+    private static HBoxContainer? _seatRow;
+    private static readonly List<Button> SeatButtons = new();
+    private static int _seatShown;
     private static bool _hasAttention;
     private static (int After, int UpTo)? _attentionAt;
 
@@ -65,12 +69,16 @@ internal static class ReplayOverlay
         int after = whole.LastOrDefault(st => st.IsDecision && st.Record.Index < upTo)?.Record.Index ?? -1;
         if (_attentionAt == (after, upTo)) return;
         _attentionAt = (after, upTo);
-        int local = c.Script.IsCoop && c.Script.RecordingPlayerId is { } me ? Math.Max(0, c.Script.SlotOf(me)) : 0;
+        // The lines are the recording machine's (format spec 5.12). Watched as another seat (docs/SEAT-CHOICE.md), none is
+        // the watched player's own: every entry is named by its player, and a first line says whose machine it was.
+        int recording = c.Script.IsCoop && c.Script.RecordingPlayerId is { } me ? Math.Max(0, c.Script.SlotOf(me)) : 0;
+        int local = c.Script.ViewsAnotherPlayer ? -1 : recording;
         var lines = AttentionLines.Between(c.Script.Records, after, upTo, local, ModelTitle);
         const int Max = 10;
         var text = lines.Take(Max).Select(l => l.Text).ToList();
         if (lines.Count > Max) text.Add($"… {lines.Count - Max} more (in the replay log)");
         if (lines.Count > Max) foreach (var l in lines.Skip(Max)) ModEntry.Log($"attention: {l.Text}");
+        if (c.Script.ViewsAnotherPlayer && text.Count > 0) text.Insert(0, $"Recorded by player {recording + 1}'s game (what they were offered, and what each player looked at):");
         _attentionText.Text = text.Count == 0 ? "Nothing recorded before this decision." : string.Join("\n", text);
     }
 
@@ -153,6 +161,7 @@ internal static class ReplayOverlay
         _quit = UiKit.GlyphButton(Glyph.Quit, "Quit", "end the replay and go back to the main menu (nothing is saved)", () => _session?.Quit());
         foreach (var b in new[] { _prevTurn, _back, _play, _step, _nextTurn, _skip, _takeOver, _details, _quit }) transport.AddChild(b);
         box.AddChild(transport);
+        BuildSeatRow(session, box);
 
         _hint = UiKit.Label(13, UiKit.Dim, wrap: false, Width - 20);
         _hint.ClipText = true;
@@ -243,6 +252,59 @@ internal static class ReplayOverlay
         _frameConnected = true;
         Refresh();
         if (FocusKeeper.WantsFocus()) _keeper.Grab();
+    }
+
+    /// <summary>
+    /// Co-op tapes: a row under the buttons, "Watch as" and a button per player (docs/SEAT-CHOICE.md). The player watched
+    /// now is lit and disabled; another goes on as that player from the decision the replay waits at
+    /// (<see cref="ReplaySession.WatchAs"/>). Not there for a single-player tape.
+    /// </summary>
+    private static void BuildSeatRow(ReplaySession session, VBoxContainer box)
+    {
+        SeatButtons.Clear();
+        _seatRow = null;
+        int seats = session.Seats;
+        if (seats < 2) return;
+        _seatRow = new HBoxContainer { Name = "CairnSeatRow" };
+        _seatRow.AddThemeConstantOverride("separation", 6);
+        var label = UiKit.Label(13, UiKit.Dim, wrap: false);
+        label.Text = "Watch as";
+        label.VerticalAlignment = VerticalAlignment.Center;
+        _seatRow.AddChild(label);
+        for (int p = 1; p <= seats; p++)
+        {
+            int player = p;
+            var b = new Button { Text = $"Player {player}", Flat = true, Name = $"CairnSeat{player}", CustomMinimumSize = new Vector2(0, 32) };
+            b.AddThemeFontSizeOverride("font_size", 13);
+            b.AccessibilityName = $"Watch as player {player}";
+            UiKit.Wire(b, () => { DropChooser(); _session?.WatchAs(player); });
+            SeatButtons.Add(b);
+            _seatRow.AddChild(b);
+        }
+        box.AddChild(_seatRow);
+    }
+
+    /// <summary>The seat buttons follow the session: the watched player lit, the rest pressable while the replay waits.</summary>
+    private static void RefreshSeats(ReplaySession s)
+    {
+        if (_seatRow == null || !GodotObject.IsInstanceValid(_seatRow)) return;
+        int watched = s.WatchedPlayer, recording = s.RecordingPlayer;
+        // Another seat watched now: the attention lines are named again.
+        if (watched != _seatShown) { _seatShown = watched; _attentionAt = null; }
+        for (int i = 0; i < SeatButtons.Count; i++)
+        {
+            var b = SeatButtons[i];
+            int player = i + 1;
+            bool current = player == watched;
+            b.Disabled = current || !s.CanWatch;
+            b.AddThemeColorOverride("font_color", current ? UiKit.Gold : UiKit.Text);
+            b.AddThemeColorOverride("font_disabled_color", current ? UiKit.Gold : UiKit.Dim);
+            string whose = player == recording ? "their own tape" : $"player {recording}'s tape: their decisions are sent as their messages, this player's are done on the screens";
+            b.TooltipText = current
+                ? $"Player {player}: watched now ({whose})"
+                : $"Watch as player {player}: go on from this decision as that player ({whose}); the run is loaded again here, it does not start over"
+                  + (!s.CanWatch && !s.Ended ? ". Not now: the replay must wait at a decision" : "");
+        }
     }
 
     public static void Hide()
@@ -441,15 +503,29 @@ internal static class ReplayOverlay
         // The strip's header sits between the buttons and the strip.
         Control up = _floors ?? (Control)_play;
         _strip.LinkNeighbours(up, below ?? stripTarget);
+        // Co-op: the seat row sits between the buttons and the Floors header.
+        Control? seat = SeatButtons.Count > 0 && GodotObject.IsInstanceValid(SeatButtons[0]) ? SeatButtons[0] : null;
         foreach (var b in transport)
         {
             b.FocusNeighborTop = b.GetPathTo(b);
-            if (_floors != null) b.FocusNeighborBottom = b.GetPathTo(_floors);
+            if (seat != null) b.FocusNeighborBottom = b.GetPathTo(seat);
+            else if (_floors != null) b.FocusNeighborBottom = b.GetPathTo(_floors);
             else if (stripTarget != null) b.FocusNeighborBottom = b.GetPathTo(stripTarget);
+        }
+        foreach (var b in SeatButtons)
+        {
+            if (!GodotObject.IsInstanceValid(b)) continue;
+            b.FocusNeighborTop = b.GetPathTo(_play);
+            b.FocusNeighborBottom = b.GetPathTo((Control?)_floors ?? stripTarget ?? b);
+        }
+        if (SeatButtons.Count > 0)
+        {
+            SeatButtons[0].FocusNeighborLeft = SeatButtons[0].GetPathTo(SeatButtons[0]);
+            SeatButtons[^1].FocusNeighborRight = SeatButtons[^1].GetPathTo(SeatButtons[^1]);
         }
         if (_floors != null)
         {
-            _floors.FocusNeighborTop = _floors.GetPathTo(_play);
+            _floors.FocusNeighborTop = _floors.GetPathTo(seat ?? _play);
             _floors.FocusNeighborBottom = _floors.GetPathTo(stripTarget ?? _floors);
             _floors.FocusNeighborLeft = _floors.FocusNeighborRight = _floors.GetPathTo(_floors);
         }
@@ -619,6 +695,7 @@ internal static class ReplayOverlay
                   + (c.Script.IsCoop && ReplayScript.OwnerOf(step.Record) is { } owner ? $" [{c.PlayerLabel(owner)}]" : "");
             _status!.Text = c == null ? (s.Busy ?? "") : (c.Waiting is { } w && c.PausedAt == null ? $"{c.Status}. {w}" : c.PausedAt != null ? (playing ? "Playing" : "Paused at the next decision") : c.Status);
         }
+        RefreshSeats(s);
         RefreshAttention(c);
         UpdateHint();
     }
@@ -651,6 +728,7 @@ internal static class ReplayOverlay
             _strip?.TicksFacts() ?? "no strip",
             _session?.CurrentTurn is { } turn ? $"turn {turn.Turn} of {turn.Fight.Turns.Count}" : "no fight",
             _session?.Controller?.PausedAt is { } paused ? $"at #{paused.Record.Index}" : _session?.Controller?.AtEnd == true ? "at the end" : "running",
+            _session is { Seats: > 1 } ss ? $"watching player {ss.WatchedPlayer} of {ss.Seats} (recorded by player {ss.RecordingPlayer}){(SeatButtons.Count > 0 && SeatButtons.Any(b => !b.Disabled) ? ", seats on" : ", seats off")}" : "single seat",
             $"focus {(focus == null ? "none" : UiKit.Contains(_panel, focus) ? focus.Name : "outside:" + focus.Name)}",
         };
         if (_busy?.Visible == true) parts.Add($"line \"{_busy.Text}\"");

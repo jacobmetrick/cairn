@@ -147,8 +147,12 @@ internal sealed partial class ReplayController
             var messages = TapeDecoder.DecodeMessages(Script.Steps.Where(s => s.Role != StepRole.Discarded).Select(s => s.Record), netIds);
             _messages = messages.ToDictionary(m => m.Record.Index);
             int badMessages = messages.Count(m => !m.Ok);
-            Log.Line($"Co-op: replaying as {PlayerLabel(Script.RecordingPlayerId!.Value)} of {Script.PlayerIds.Count}, the host of a lobby whose "
-                + $"other players are the tape; decoded {messages.Count - badMessages}/{messages.Count} teammate messages.");
+            Log.Line($"Co-op: replaying as {PlayerLabel(Script.LocalPlayerId!.Value)} of {Script.PlayerIds.Count}, the host of a lobby whose "
+                + $"other players are the tape; decoded {messages.Count - badMessages}/{messages.Count} players' messages.");
+            if (Script.ViewsAnotherPlayer)
+                Log.Line($"Co-op: watched as {PlayerLabel(Script.LocalPlayerId!.Value)}, not the seat that recorded the tape; "
+                    + $"{PlayerLabel(Script.RecordingPlayerId!.Value)}'s own decisions are sent as their messages (docs/SEAT-CHOICE.md).");
+            CoopView.Reset();
             foreach (var m in messages.Where(m => !m.Ok).Take(20)) Log.Line($"  #{m.Record.Index} {m.Record.TypeName}: {m.Error}");
         }
         PrepareModState();
@@ -177,7 +181,8 @@ internal sealed partial class ReplayController
             + $"and {modState.Digests} room-entry digest(s), checked against the replay.");
         if (modState.Excluded.Count > 0)
             Log.Line($"Note: the recorder left out the state of {string.Join(", ", modState.Excluded)} on purpose (its mod_state_exclude); not recorded, not applied and not in the digests.");
-        if (modState.ConfigValues > 0)
+        if (modState.ConfigValues > 0 && modState.OtherSeatLine is { } otherSeat) Log.Line(otherSeat);
+        else if (modState.ConfigValues > 0)
         {
             Log.Line($"Mod config on the tape ({modState.ConfigValues} value(s), declared or scanned), applied in memory for the replay:");
             foreach (string line in modState.ApplyConfigBeforeRun()) Log.Line(line);
@@ -571,6 +576,9 @@ internal sealed partial class ReplayController
             case StepRole.Input:
                 if (_preExecuted.Contains(step.Record.Index)) return true;
                 if (!await NoScreenWaitingAsync(step)) return false;
+                // Watching a seat that did not record the tape: that player's own messages are done on the screens.
+                if (step.Record is NetMessageRecord own)
+                    return await CoopView.PerformLocalMessageAsync(this, step, own, _messages.GetValueOrDefault(own.Index));
                 return await InputAsync(step);
             default:
                 return true;
@@ -1093,6 +1101,9 @@ internal sealed partial class ReplayController
                 return true;
             }
             if (s.Role is StepRole.Checkpoint or StepRole.Info or StepRole.Choice or StepRole.Discarded) continue;
+            // Watching a seat that did not record the tape: that player's own message (a rest site's option, sent once
+            // its Smith's card was picked) comes between the choice and the rest_option record that opens it.
+            if (s.Record is NetMessageRecord) continue;
             // A Lord's Parasol purchase (a card removal's deck selection) is the game's to start.
             if (s.Role == StepRole.Expected && s.Record is ShopBuyRecord) return false;
             bool started = s.Record switch
@@ -1319,9 +1330,41 @@ internal sealed partial class ReplayController
                 return false;
             }
             default:
+                if (Script.IsRecordingPlayersAsTeammate(step.Record))
+                    return await CoopView.SendRecordingPlayersDecisionAsync(this, step, host);
                 Diverge(step, step.Record.Describe(), "the replayer cannot perform this teammate decision");
                 return false;
         }
+    }
+
+    /// <summary>The player's next record after the current step in script order, ignoring discarded ones, or null.</summary>
+    internal TapeRecord? NextRecordOf(ulong owner) => NextRecordsOf(owner).FirstOrDefault();
+
+    private IEnumerable<TapeRecord> NextRecordsOf(ulong owner)
+    {
+        for (int i = Cursor + 1; i < Script.Steps.Count; i++)
+        {
+            var s = Script.Steps[i];
+            if (s.Role is StepRole.Discarded or StepRole.ResumeEcho) continue;
+            if (ReplayScript.OwnerOf(s.Record) == owner) yield return s.Record;
+        }
+    }
+
+    /// <summary>The card the player takes from the card reward of their next choices, if a card claim follows them.</summary>
+    private string? NextCardClaimModel(ulong owner) =>
+        (NextRecordsOf(owner).SkipWhile(r => r is ChoiceRecord).FirstOrDefault() as RewardClaimRecord) is { Type: RewardType.Card, Skipped: false } claim
+            ? claim.Model : null;
+
+    /// <summary>The player's last record before the current step in script order, ignoring discarded ones, or null.</summary>
+    internal TapeRecord? PreviousRecordOf(ulong owner)
+    {
+        for (int i = Cursor - 1; i >= 0; i--)
+        {
+            var s = Script.Steps[i];
+            if (s.Role is StepRole.Discarded or StepRole.ResumeEcho) continue;
+            if (ReplayScript.OwnerOf(s.Record) == owner) return s.Record;
+        }
+        return null;
     }
 
     /// <summary>
@@ -1343,6 +1386,8 @@ internal sealed partial class ReplayController
             return false;
         }
         var action = decoded.Action!;
+        if (action is NetPickRelicAction && Script.IsRecordingPlayersAsTeammate(record))
+            CoopView.OpenRecordingPlayersChest(this, step, host, record.Owner);
         if (action is NetPickRelicAction pick)
         {
             await WaitForTreasureAwardsAsync(record.Index);
@@ -1412,6 +1457,13 @@ internal sealed partial class ReplayController
             return false;
         }
         uint next = _teammateChoices.GetValueOrDefault(record.Owner);
+        // Watching another seat: the recording player's card reward they opened and skipped on its own screen has no
+        // claim right after the choice (see CoopView.OpenCardRewardForChoice), so it is opened here. One whose claim
+        // comes right before or after the pick is opened by that claim.
+        if (Script.IsRecordingPlayersAsTeammate(record) && decoded.Result!.Value.type == PlayerChoiceType.Index
+            && NextRecordOf(record.Owner) is not RewardClaimRecord { Type: RewardType.Card, Skipped: false }
+            && PreviousRecordOf(record.Owner) is not RewardClaimRecord { Type: RewardType.Card, Skipped: false })
+            CoopView.OpenCardRewardForChoice(this, step, host, record.Owner, NextCardClaimModel(record.Owner));
         uint Reserved()
         {
             var state = RunManager.Instance.DebugOnlyGetState();
@@ -1443,6 +1495,10 @@ internal sealed partial class ReplayController
         _teammateChoices[record.Owner] = id + 1;
         Log.Line($"#{record.Index} step {step.Number}: {PlayerLabel(record.Owner)} chooses {Summarize(decoded.Result!.Value)} (choice {id}, recorded as {record.ChoiceId})");
         host.Deliver(new PlayerChoiceMessage { choiceId = id, result = decoded.Result!.Value }, record.Owner);
+        // Watching another seat: the recording player's card reward opened by its claim right before this pick (Recorder
+        // 1.9.0 on) is taken asynchronously; let it land before their next input, or their next reward opened at once
+        // leaves this one unpicked (UKZK8EKNGQ67 floor 4, a Blitz merchant's two card rewards).
+        await CoopView.AwaitCardTakenAsync(this, record.Owner);
         return true;
     }
 

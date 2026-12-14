@@ -74,12 +74,14 @@ internal sealed class ReplaySession
     /// <paramref name="floor"/> (null: the tape's first room), paused at its first decision. Throws when the tape cannot
     /// be read; the run itself loads in the background, and a load that fails shows in the overlay.
     /// </summary>
-    public static ReplaySession Start(string path, int? floor, Point point = Point.Room, int? turn = null)
+    /// <param name="watch">Co-op: the player number to watch the tape as (docs/SEAT-CHOICE.md), null for its own seat.</param>
+    public static ReplaySession Start(string path, int? floor, Point point = Point.Room, int? turn = null, int? watch = null)
     {
         // Turn 1 is the fight's start (0.20.3, the user's look: "Fight" and "1" were the same place); a later turn is the
         // checkpoint before its first decision, then the replay to it.
         int? laterTurn = turn > 1 ? turn : null;
         if (Current != null) throw new InvalidOperationException("a replay is already running");
+        SeatChoice.Player = watch;
         string copy = TapeFiles.CopyTape(path);
         var tape = TapeFiles.Open(copy);
         ModBuildGate.Require(tape);
@@ -96,7 +98,7 @@ internal sealed class ReplaySession
         StepBack.Interactive = true;
         StepBack.NewTape();
         ReplayProgress.Guard.Begin();
-        ModEntry.Log($"replay of {s.Name} from Run History, from {(floor is int f ? $"floor {f}" : "the start")}");
+        ModEntry.Log($"replay of {s.Name} from Run History, from {(floor is int f ? $"floor {f}" : "the start")}{(watch is int w ? $", watched as player {w}" : "")}");
         LoadingScreen.Show(floor is int at ? $"Loading floor {at}…" : "Loading the tape…", s.Name);
         ReplayOverlay.Show(s);
         // 0.21.1: a session busy for long says where it is (WaitWatch).
@@ -249,13 +251,13 @@ internal sealed class ReplaySession
 
     private ReplayScript Lookup() => ScriptOf(Tape);
 
-    /// <summary>The whole tape's script, as a replay from its start sees it (co-op: the recording seat's).</summary>
+    /// <summary>The whole tape's script, as a replay from its start sees it (co-op: the watched seat's, SeatChoice).</summary>
     public static ReplayScript ScriptOf(PlaybackTape tape)
     {
         var records = tape.Tape.Records.Where(x => !x.Superseded).Select(TapeRecord.From).ToList();
         var first = tape.RoomCheckpoints.OrderBy(c => c.Record).FirstOrDefault();
         var players = tape.Multiplayer && first != null ? SaveFacts.FromSaveJson(tape.Load(first).SaveJson).Players.Select(p => p.NetId).ToList() : null;
-        return ReplayScript.Build(records, players, tape.Multiplayer ? tape.LocalNetId : null);
+        return SeatChoice.Script(tape, records, players);
     }
 
     /// <summary>Plans a seek to a point inside the room (<see cref="StepBack.GoTo"/>); null when it cannot be reached.</summary>
@@ -437,6 +439,74 @@ internal sealed class ReplaySession
         }
     }
 
+    // ---------------------------------------------------------------- the watched seat (docs/SEAT-CHOICE.md)
+
+    private (int Player, int Here)? _watchAs;
+
+    /// <summary>Co-op: the run's player count (the seats the overlay offers), 0 for a single-player tape.</summary>
+    public int Seats => WholeScript.IsCoop ? WholeScript.PlayerIds.Count : 0;
+
+    /// <summary>Co-op: the number of the player watched now (1 for the first slot), 0 for a single-player tape.</summary>
+    public int WatchedPlayer => WholeScript.LocalPlayerId is ulong me ? WholeScript.SlotOf(me) + 1 : 0;
+
+    /// <summary>Co-op: the number of the player who recorded the tape, 0 for a single-player tape.</summary>
+    public int RecordingPlayer => WholeScript.IsCoop && WholeScript.RecordingPlayerId is ulong r ? WholeScript.SlotOf(r) + 1 : 0;
+
+    /// <summary>The watched seat can be switched: a co-op tape, the replay waiting at a decision, nothing under way.</summary>
+    public bool CanWatch => Seats > 1 && !Ended && !TakenOver && Busy == null && Controller is { PausedAt: not null };
+
+    /// <summary>
+    /// The overlay's seat buttons: the run goes on as player <paramref name="player"/> from the decision the replay waits
+    /// at. The game builds its run screens (the hand, the top bar, the deck, the map's marker, the rewards) around the
+    /// local player as a room loads, so the switch is a load at this point with that seat local: the latest checkpoint
+    /// before the decision (the whole multiplayer save), then the replay to it as a Back's load does
+    /// (<see cref="StepBack.GoTo"/>). The replay does not start over; every later seek and Back keeps the seat.
+    /// </summary>
+    public void WatchAs(int player)
+    {
+        if (!CanWatch || player < 1 || player > Seats || player == WatchedPlayer) return;
+        TakeOverPending = false;
+        Playing = false;
+        _watchAs = (player, Controller!.PausedAt!.Record.Index);
+        Busy = $"Watching as player {player}…";
+        Notice = null;
+        ModEntry.Log($"overlay: watch as player {player} asked for at record #{_watchAs.Value.Here}");
+        Raise();
+    }
+
+    /// <summary>The switch asked for: the seat chosen, then the load at the decision the replay waited at.</summary>
+    private async Task<SeekResult> WatchAsAsync()
+    {
+        var (player, here) = _watchAs!.Value;
+        _watchAs = null;
+        SeatChoice.Player = player;
+        // The whole tape's script is the new seat's: its decisions are not the old seat's (the recording player's own
+        // claims and purchases become teammate's messages, the watched player's become screens).
+        _lookup = null;
+        _fights = null;
+        _afterFight.Clear();
+        StepBack.NewTape();
+        FightCopies.Clear();
+        RunHistoryTapes.Watched(player);
+        int? target = WholeScript.Steps.FirstOrDefault(s => s.IsDecision && s.Record.Index >= here)?.Record.Index;
+        string what = $"player {player}'s view at record #{here}";
+        if (target is not int t || StepBack.GoTo(Tape, t, "seat-load", "overlay-seat", what) is not { } plan)
+        {
+            Notice = $"Watching as player {player} from this floor's start: no checkpoint before this decision.";
+            return await LoadAsync("#" + Tape.FindRoom(Floor)!.Record, Floor);
+        }
+        ModEntry.Log($"overlay: watching as player {player}: checkpoint #{plan.Checkpoint}, then the replay to record #{t}");
+        LoadingScreen.ShowSmall();
+        FastOn();
+        try { return await StepBack.ReloadAsync(TapeCopy, plan, CheckRun.MakeReplay(TapeCopy, this)); }
+        catch (Exception ex)
+        {
+            ModEntry.LogError(ex.ToString());
+            StepBack.ForgetTarget();
+            return new SeekResult { Result = "refused", Detail = ex.Message };
+        }
+    }
+
     /// <summary>The UI check: the next decision waits as a stuck step (<see cref="UiCheck"/>).</summary>
     internal bool TestStuck { get; set; }
 
@@ -466,6 +536,7 @@ internal sealed class ReplaySession
     {
         if (_seekFloor is int seek) { rc.Stop($"seek to floor {seek} from the overlay"); return Command.Wait; }
         if (_seekPoint is { } sp) { rc.Stop($"seek to floor {sp.Floor}'s {sp.Point} from the overlay"); return Command.Wait; }
+        if (_watchAs is { } wa) { rc.Stop($"watch as player {wa.Player} from the overlay"); return Command.Wait; }
         if (_turn != null) return Command.Turn;
         if (FastForward) FastOff();
         if (Busy != null) { Busy = null; Raise(); }
@@ -558,6 +629,11 @@ internal sealed class ReplaySession
                 r = await StepBack.ReloadAsync(TapeCopy, reload, CheckRun.MakeReplay(TapeCopy, this));
                 continue;
             }
+            if (_watchAs != null)
+            {
+                r = await WatchAsAsync();
+                continue;
+            }
             if (_seekPoint != null)
             {
                 r = await PointAsync();
@@ -637,6 +713,7 @@ internal sealed class ReplaySession
         PlaybackStatus.Driving = false;
         PlaybackStatus.TakenOver = false;
         ReplayProgress.Guard.Release(why);
+        SeatChoice.Player = null;
         LoadingScreen.Hide();
         DrawingOff.EndAll("the replay ended");
         ReplayOverlay.Hide();

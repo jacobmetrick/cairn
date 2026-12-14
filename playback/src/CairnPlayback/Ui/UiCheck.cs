@@ -204,6 +204,11 @@ internal static class UiCheck
                 await Frames(30);
                 if (ReplaySession.Current != null) return "a replay started";
                 return RunHistoryTapes.Describe().Contains("; refused \"", StringComparison.Ordinal) ? null : "the page shows no refusal";
+            case "seat": // seat:N: Run History's icon of player N picked (docs/SEAT-CHOICE.md); the page says whose tape it shows
+                if (RunHistoryTapes.Screen == null) return "open Run History first";
+                return await RunHistoryTapes.PickPlayer(int.Parse(arg, CultureInfo.InvariantCulture)) is { } noSeat ? noSeat : null;
+            case "watch": // watch:N: the overlay's "Watch as" button of player N: the run goes on as that player from here
+                return await PressAndSettle("CairnSeat" + arg);
             case "step": return await PressAndSettle("CairnStep");
             case "back": return await PressAndSettle("CairnBack");
             case "cards": // each hand card node's state, in the game's log (a card drawn blank after a turn seek)

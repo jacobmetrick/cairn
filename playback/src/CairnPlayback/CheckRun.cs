@@ -27,6 +27,8 @@ internal static class CheckRun
     public const string Argument = "--cairn-check";
     public const string SeekArgument = "--cairn-check-seek";
     public const string ReplayArgument = "--cairn-check-replay";
+    /// <summary><c>--cairn-check-seat=N</c>: co-op tapes are watched as player N (<see cref="SeatChoice"/>).</summary>
+    public const string SeatArgument = "--cairn-check-seat";
 
     private static Queue<(string Path, string Target)>? _queue;
     private static string? _output, _measure, _replayMeasure;
@@ -107,6 +109,9 @@ internal static class CheckRun
             string? given = SeekSpec();
             _replay = given == null || Args().Contains(ReplayArgument);
             ModBuildGate.AnyBuild = Args().Contains(ModBuildGate.AnyBuildArgument);
+            // --cairn-check-seat=N (docs/SEAT-CHOICE.md): every co-op tape of the check is watched as player N (1-based).
+            string? seat = Args().FirstOrDefault(a => a.StartsWith(SeatArgument + "=", StringComparison.Ordinal))?[(SeatArgument.Length + 1)..];
+            SeatChoice.Player = int.TryParse(seat, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n >= 1 ? n : null;
             string spec = given ?? SeekTargets.Start;
             var files = Files(paths).ToList();
             _queue = new Queue<(string, string)>(Targets(files, spec));
@@ -114,7 +119,7 @@ internal static class CheckRun
             Started.Start();
             string what = given == null ? "replay from the start to the end of each tape"
                 : _replay ? $"seek ({SeekArgument}={spec}), then replay to the end of the tape" : $"seek by checkpoint ({SeekArgument}={spec})";
-            Write($"Cairn Playback {ModEntry.BuildLabel} check of {files.Count} tape(s), {_total} run(s) from {paths}: {what}, then back to the main menu.");
+            Write($"Cairn Playback {ModEntry.BuildLabel} check of {files.Count} tape(s), {_total} run(s) from {paths}: {what}{(SeatChoice.Player is int sp ? $", co-op tapes watched as player {sp}" : "")}, then back to the main menu.");
             Write(CheckLine.Columns);
             WorkDir.AppendLine(_measure, "tape\tfloor\ttarget\tseconds\tresult\trecord\troom\topen_ms\tsave_ms\tsetup_ms\tloadrun_ms\tready_ms");
             if (_replay)
@@ -290,9 +295,10 @@ internal static class CheckRun
     internal static Func<PlaybackTape, Checkpoint, ReplayController> MakeReplay(string copy, ReplaySession? session = null) => (tape, cp) =>
     {
         var records = tape.Tape.Records.Where(x => !x.Superseded).Select(Core.TapeRecord.From).ToList();
-        // Co-op: the players in slot order are the checkpoint save's; the replay plays as the tape's own seat.
+        // Co-op: the players in slot order are the checkpoint save's; the replay plays as the chosen seat (SeatChoice),
+        // by default the tape's own.
         var players = tape.Multiplayer ? SaveFacts.FromSaveJson(cp.SaveJson).Players.Select(p => p.NetId).ToList() : null;
-        var script = ReplayScript.Build(records, players, tape.Multiplayer ? tape.LocalNetId : null);
+        var script = SeatChoice.Script(tape, records, players);
         return new ReplayController(copy, tape, script.StartingAfter((int)cp.Record))
         {
             LeftoversFromCheckpoint = cp.Leftovers.Count > 0,

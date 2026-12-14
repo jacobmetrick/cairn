@@ -92,7 +92,7 @@ internal static class Seek
         }
         var t = new CheckpointLoad.Timings();
         RunState state;
-        try { state = await CheckpointLoad.LoadAsync(cp, t, log, r.Replay == null ? null : r.Replay.AfterSetUp, tape.Multiplayer ? tape.LocalNetId : null); }
+        try { state = await CheckpointLoad.LoadAsync(cp, t, log, r.Replay == null ? null : r.Replay.AfterSetUp, SeatChoice.Local(tape, expected.Players.Select(p => p.NetId).ToList())); }
         catch (Exception ex)
         {
             r.Detail = $"checkpoint #{cp.Record} did not load: {ex.GetType().Name}: {ex.Message}";

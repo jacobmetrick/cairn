@@ -39,7 +39,8 @@ internal static class CheckpointLoad
 
     /// <param name="afterSetUp">Called once the run is set up and before its room loads (a replay attaches its checks
     /// there, so it sees the checksums and boundaries the load raises).</param>
-    /// <param name="localNetId">Co-op: the seat that recorded the tape (header key 142). The run loads as the host of
+    /// <param name="localNetId">Co-op: the seat to watch (<see cref="SeatChoice"/>; by default the one that recorded the
+    /// tape, header key 142). The run loads as the host of
     /// an empty lobby (<see cref="ReplayHostService"/>), that seat its local player.</param>
     public static async Task<RunState> LoadAsync(Checkpoint cp, Timings t, Action<string> log, Action? afterSetUp = null, ulong? localNetId = null)
     {

@@ -163,8 +163,9 @@ internal static class StepBack
 
     internal static ReplayScript Full(ReplayController rc)
     {
-        if (_full is { } f && f.Path == rc.TapePath) return f.Script;
-        var s = ReplayScript.Build(rc.Script.Records, rc.Script.IsCoop ? rc.Script.PlayerIds : null, rc.Script.IsCoop ? rc.Script.RecordingPlayerId : null);
+        if (_full is { } f && f.Path == rc.TapePath && f.Script.LocalPlayerId == rc.Script.LocalPlayerId) return f.Script;
+        var s = ReplayScript.Build(rc.Script.Records, rc.Script.IsCoop ? rc.Script.PlayerIds : null, rc.Script.IsCoop ? rc.Script.RecordingPlayerId : null,
+            rc.Script.IsCoop ? rc.Script.LocalPlayerId : null);
         _full = (rc.TapePath, s);
         return s;
     }

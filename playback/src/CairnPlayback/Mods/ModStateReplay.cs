@@ -98,11 +98,13 @@ internal sealed class ModStateReplay
         int digests = records.Count(r => r is BoundaryRecord { Type: BoundaryType.RoomEnter } b && RecordedDigest(b) != null);
         var excluded = modStates.SelectMany(m => m.Excluded).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var firstConfig = modStates.FirstOrDefault(m => m.Config.Count > 0);
-        // Each seat's own tape is that seat's view (no watching as another seat), so the config is always the local
-        // player's own.
+        // The recorded config is the recording player's; watched as another seat (docs/SEAT-CHOICE.md) it is not applied.
+        string? otherSeat = firstConfig == null || !script.ViewsAnotherPlayer || script.RecordingPlayerId is not { } recording || script.LocalPlayerId is not { } local
+            ? null
+            : DeclaredConfigReplay.OtherSeatLine(true, script.SlotOf(recording), script.SlotOf(local), firstConfig.Config.Count);
         return modStates.Count + digests == 0
             ? null
-            : new ModStateReplay(modStates.Count, digests, excluded, firstConfig, null, e10).WithSavePoints(script);
+            : new ModStateReplay(modStates.Count, digests, excluded, firstConfig, otherSeat, e10).WithSavePoints(script);
     }
 
     /// <summary>

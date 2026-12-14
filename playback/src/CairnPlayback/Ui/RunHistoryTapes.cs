@@ -30,6 +30,11 @@ internal static class RunHistoryTapes
     private static RunHistory? _shown;
     private static HistoryRun? _run;
     private static TapeRow? _seat;
+    /// <summary>
+    /// The player number (1-based) the shown seat's tape is watched as when the player picked on the page has no tape of
+    /// their own (docs/SEAT-CHOICE.md): another seat's tape, watched as that player. Null: the tape's own seat.
+    /// </summary>
+    private static int? _watch;
     private static Control? _charm;
     private static Button? _importButton;
     private static Label? _status;
@@ -53,6 +58,7 @@ internal static class RunHistoryTapes
     public static IReadOnlyList<HistoryRun> Runs => _runs;
     public static HistoryRun? Run => _run;
     public static TapeRow? Seat => _seat;
+    public static int? Watch => _watch;
     public static NRunHistory? Screen => _screen != null && GodotObject.IsInstanceValid(_screen) && _screen.IsVisibleInTree() ? _screen : null;
     public static bool ChooserOpen => _chooser != null && GodotObject.IsInstanceValid(_chooser) && _chooser.Visible;
 
@@ -142,8 +148,9 @@ internal static class RunHistoryTapes
             _run = (ShownNames.TryGetValue(history, out var shownName) ? RunHistoryShelf.Named(_runs, shownName) : null)
                 ?? RunHistoryShelf.Find(_runs, history.StartTime, history.Seed);
             _seat = _run?.SeatFor(null);
+            _watch = null;
         }
-        catch (Exception ex) { ModEntry.LogError("Run History: " + ex.Message); _run = null; _seat = null; }
+        catch (Exception ex) { ModEntry.LogError("Run History: " + ex.Message); _run = null; _seat = null; _watch = null; }
     }
 
     private static void DisplayPostfix(NRunHistory __instance)
@@ -166,10 +173,31 @@ internal static class RunHistoryTapes
         {
             if (_run == null) return;
             _seat = _run.SeatFor(playerIcon.Player.Id);
+            _watch = WatchFor(playerIcon.Player.Id);
             CloseChooser();
             ShowSeatState();
         }
         catch (Exception ex) { ModEntry.LogError("Run History: " + ex.Message); }
+    }
+
+    /// <summary>
+    /// The player number to watch the shown seat's tape as when <paramref name="playerId"/> (the icon picked) has no tape
+    /// of their own: a co-op seat's tape drives every player's view (docs/SEAT-CHOICE.md). Null when the tape is that
+    /// player's own, or the page does not list them.
+    /// </summary>
+    private static int? WatchFor(ulong playerId)
+    {
+        if (_seat is not { Coop: true, LocalNetId: ulong own } || own == playerId) return null;
+        int slot = PlayerNumber(playerId);
+        return slot > 0 ? slot : null;
+    }
+
+    /// <summary>The player's number on the shown page (1 for the first, the host's slot), or 0.</summary>
+    private static int PlayerNumber(ulong? playerId)
+    {
+        if (playerId == null || _shown?.Players is not { } players) return 0;
+        for (int i = 0; i < players.Count; i++) if (players[i].Id == playerId) return i + 1;
+        return 0;
     }
 
     private static void HiddenPostfix() => CloseChooser();
@@ -250,6 +278,19 @@ internal static class RunHistoryTapes
         if (i < 0) return false;
         RefreshAndSelect.Invoke(screen, new object[] { i });
         return true;
+    }
+
+    /// <summary>For the UI check (<c>seat:N</c>): player N's icon on the shown page picked, as a click does. Null when done.</summary>
+    public static async Task<string?> PickPlayer(int player)
+    {
+        if (Screen is not { } screen) return "Run History is not open";
+        if (_shown?.Players is not { } players || player < 1 || player > players.Count) return $"the page has no player {player}";
+        ulong id = players[player - 1].Id;
+        if (All(screen).OfType<NRunHistoryPlayerIcon>().FirstOrDefault(p => p.Player?.Id == id) is not { } icon) return $"no icon for player {player}";
+        AccessTools.Method(typeof(NRunHistory), "SelectPlayer")?.Invoke(screen, new object[] { icon });
+        var tree = (SceneTree)Engine.GetMainLoop();
+        for (int i = 0; i < 3; i++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        return null;
     }
 
     /// <summary>The run whose tape's file name contains <paramref name="text"/> (any seat), shown.</summary>
@@ -340,6 +381,7 @@ internal static class RunHistoryTapes
 
     private static string CharmTip() =>
         _seat == null ? "" : $"Recorded by Cairn ({_seat.FileName}{(_run!.Seats.Count > 1 ? $", one of {_run.Seats.Count} seats" : "")}). "
+            + (_watch is int w ? $"Player {w} has no tape of their own: this is player {PlayerNumber(_seat.LocalNetId)}'s tape, watched as player {w}. " : "")
             + (_seat.BranchedAt is long taken ? $"Taken over from a replay of {_seat.BranchOf} on {DateTimeOffset.FromUnixTimeSeconds(taken).LocalDateTime:yyyy-MM-dd HH:mm}{(_seat.BranchFloor > 0 ? $" at floor {_seat.BranchFloor}" : "")}, then played on. " : "")
             + (Refusal() is { } refused
                 ? $"It can't be replayed in this game: {refused}"
@@ -709,8 +751,9 @@ internal static class RunHistoryTapes
             // The first room's start is the tape's start (as the browser's default).
             if (floor is int f && point == ReplaySession.Point.Room && (turn ?? 1) <= 1 && rooms.FirstOrDefault(r => r.Seekable)?.Floor == f) floor = null;
             CloseChooser();
-            ReplaySession.Start(seat.Path, floor, floor == null ? ReplaySession.Point.Room : point, floor == null ? null : turn);
+            ReplaySession.Start(seat.Path, floor, floor == null ? ReplaySession.Point.Room : point, floor == null ? null : turn, _watch);
             _returnTo = seat.Path;
+            _returnWatch = _watch;
         }
         catch (Exception ex)
         {
@@ -720,6 +763,13 @@ internal static class RunHistoryTapes
     }
 
     private static string? _returnTo;
+    private static int? _returnWatch;
+
+    /// <summary>The overlay switched the watched seat (<see cref="ReplaySession.WatchAsAsync"/>): the way back picks that player.</summary>
+    public static void Watched(int? player)
+    {
+        if (_returnTo != null) _returnWatch = player;
+    }
 
     /// <summary>True while <see cref="ReturnAfterReplay"/> opens Run History again.</summary>
     public static bool Returning { get; private set; }
@@ -757,10 +807,15 @@ internal static class RunHistoryTapes
                 return;
             }
             var seat = run.Seats.First(s => s.Path == path);
-            if (seat.LocalNetId is ulong id && _seat?.LocalNetId != id
-                && All(screen).OfType<NRunHistoryPlayerIcon>().FirstOrDefault(p => p.Player?.Id == id) is { } icon)
+            // The player watched last (docs/SEAT-CHOICE.md: another seat than the tape's, perhaps switched to in the
+            // replay), else the tape's own seat.
+            int? watched = _returnWatch;
+            _returnWatch = null;
+            ulong? pick = watched is int w && _shown?.Players is { } shownPlayers && w >= 1 && w <= shownPlayers.Count ? shownPlayers[w - 1].Id : seat.LocalNetId;
+            if (pick is ulong id && All(screen).OfType<NRunHistoryPlayerIcon>().FirstOrDefault(p => p.Player?.Id == id) is { } icon)
                 AccessTools.Method(typeof(NRunHistory), "SelectPlayer")?.Invoke(screen, new object[] { icon });
             _seat = seat;
+            _watch = pick is ulong p && p != seat.LocalNetId ? WatchFor(p) : null;
             ShowSeatState();
             ModEntry.Log($"Run History: back on the replayed run {run.Name}");
         }
@@ -775,7 +830,8 @@ internal static class RunHistoryTapes
         int index = (int?)AccessTools.Field(typeof(NRunHistory), "_index")?.GetValue(screen) ?? -1;
         int count = (RunNamesField?.GetValue(screen) as List<string>)?.Count ?? 0;
         var focus = screen.GetViewport()?.GuiGetFocusOwner();
-        string tape = _run == null ? "no tape" : $"tape {_seat?.FileName} ({(_run.HasRunFile ? "with its .run" : "tape only")}, {_run.Seats.Count} seat(s))";
+        string tape = _run == null ? "no tape" : $"tape {_seat?.FileName} ({(_run.HasRunFile ? "with its .run" : "tape only")}, {_run.Seats.Count} seat(s)"
+            + (_seat?.Coop == true ? $", player {PlayerNumber(_seat.LocalNetId)}'s{(_watch is int w ? $" watched as player {w}" : "")}" : "") + ")";
         string chooser = ChooserOpen
             ? $"chooser floor {_chooserFloor}: {string.Join(" ", UiCheckNames(_chooser!))}"
             : "no chooser";

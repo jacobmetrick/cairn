@@ -563,6 +563,34 @@ static class SelfTest
         Check(!ReplayScript.Build(records).IsCoop && ReplayScript.Build(records).Steps.First(s => s.Record.Index == 9).Role == StepRole.Info,
             "without players, a message is information (single-player script)");
         Throws<ArgumentException>(() => ReplayScript.Build(records, new[] { mate, me }, 7), "a recording seat that is not one of the players is refused");
+
+        // Watched as the teammate (docs/SEAT-CHOICE.md): the same tape, the other seat local.
+        var more = records.Concat(new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(14, CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "event_option").Set(3, me).Set(4, "EVENT.Z").Set(5, 0)),
+            Rec(15, Msg("OptionIndexChosenMessage", mate)),
+            Rec(16, CborValue.NewMap().Set(0, (ulong)Kind.RewardClaim).Set(2, 0).Set(3, 2).Set(4, "POTION.W").Set(9, me)),
+            Rec(17, CborValue.NewMap().Set(0, (ulong)Kind.ShopBuy).Set(2, 0).Set(3, 1).Set(4, "CARD.V").Set(5, 50).Set(8, me)),
+            Rec(18, CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "rest_option").Set(3, mate).Set(4, "SMITH")),
+            Rec(19, CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "rest_option").Set(3, me).Set(4, "HEAL")),
+        }).ToList();
+        var own = ReplayScript.Build(more, new[] { mate, me }, me);
+        var view = ReplayScript.Build(more, new[] { mate, me }, me, mate);
+        StepRole V(int record) => view.Steps.First(s => s.Record.Index == record).Role;
+        StepRole O(int record) => own.Steps.First(s => s.Record.Index == record).Role;
+        Check(!own.ViewsAnotherPlayer && own.LocalPlayerId == me && view.ViewsAnotherPlayer && view.LocalPlayerId == mate && view.RecordingPlayerId == me
+            && view.IsTeammates(more[2]) && !view.IsTeammates(more[3]) && view.IsRecordingPlayersAsTeammate(more[14]) && !view.IsRecordingPlayersAsTeammate(more[15]),
+            "watched as the teammate: that seat is local, the recording player a teammate");
+        Check(V(5) == StepRole.Info && V(6) == StepRole.Input && V(7) == StepRole.Input && V(8) == StepRole.Expected,
+            "watched as the teammate: the recording player's resume and ready signal are sent, the watched seat's follow");
+        Check(V(9) == StepRole.Info && V(10) == StepRole.Input && V(13) == StepRole.Input,
+            "watched as the teammate: their reward and purchase records drive the screens, their messages for them are information");
+        Check(V(14) == StepRole.Input && V(15) == StepRole.Input && V(16) == StepRole.Input && V(17) == StepRole.Input && V(19) == StepRole.Input && V(18) == StepRole.Input,
+            "watched as the teammate: the recording player's event option, claim, purchase and rest option are sent; the watched seat's own message and rest option drive");
+        Check(O(14) == StepRole.Input && O(15) == StepRole.Input && O(18) == StepRole.Info && O(19) == StepRole.Input,
+            "the recording seat's own view is unchanged");
+        Check(view.StartingAfter(1).LocalPlayerId == mate, "a seek keeps the watched seat");
+        Throws<ArgumentException>(() => ReplayScript.Build(records, new[] { mate, me }, me, 7), "a seat to watch that is not one of the players is refused");
     }
 
     /// <summary>Sessions (format spec 5.6): a reload's room entry is an echo, a Session in place echoes nothing.</summary>
