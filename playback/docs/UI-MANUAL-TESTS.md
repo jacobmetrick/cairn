@@ -394,7 +394,7 @@ floor 6 (a Blitz chest: two rounds, a rock-paper-scissors contest in the first).
 | O7 | 0QMW9DE588F4: Step from floor 9's map into floor 10; also floor 10 in the strip, and Back from floor 11 | The chest is open with Strawberry on offer each time the replay waits there; Step takes it. A click on the relic while it waits is refused with the overlay's line, and no pick shows on it |
 
 0.31.6 in a window, 2026-12-14 (the user, Playback 0.32.1, env `cn-seat-win`): the second round's relic took the focus
-from the overlay (O3) and the hands stayed after the last relics (O4); both fixed in 0.32.2, not yet seen in a window.
+from the overlay (O3) and the hands stayed after the last relics (O4); both fixed in 0.32.2; O1–O7 passed in a window 2026-12-15 (section U).
 
 Headless (`--cairn-ui`), env `cn-thands` (v0.114, both mods, the tape in the Recorder's storage). 0.31.6, 2026-12-14:
 `open,pick:UKZK,start:6,step,hands,step,hands,step,hands,step,hands,step,hands`, clean: at each wait of both rounds the
@@ -405,7 +405,7 @@ clean, divergences 0: the focus on the overlay's Play at every wait, the game's 
 second round) logged as left out, and after the last award both hands off the screen. The same with the `AnimOut`
 postfix disabled: `handsgone` fails, both hands frozen on the screen.
 
-0.34.3, 2026-12-14, the same env (the tapes from `tapes\rra20`), O6 and O7 not yet seen in a window. `--cairn-ui`, `chest`
+0.34.3, 2026-12-14, the same env (the tapes from `tapes\rra20`), O6 and O7 passed in a window 2026-12-15 (section U). `--cairn-ui`, `chest`
 after every Step and Back: UKZK8EKNGQ67 and GF3JAA623YPV (a changed pick) and 743C77T9VBXN as each seat, seat switches at
 the second round's picks, single player 0QMW9DE588F4 (floors 10 and 26), BHZSEBQ0SHYG and J342LPTVTCR2 (Blitz, two rounds
 alone) and L865GRZWSP5A, entered from the map, by a seek and by Backs; `try:relicpick` refused with no vote shown, and
@@ -447,7 +447,7 @@ Headless (`--cairn-ui`), 2026-12-14, `cn-cardpick` with Playback 0.32.0, all cle
 UKZK8EKNGQ67 `seat:2,start:2:Rewards` (player 2's pick #140 waits on its card screen) and `seat:1` (claim #142 opens it,
 pick #143 waits); BHZSEBQ0SHYG `start:20`, its five picks each on its card screen, Backs among them. With `-Windowed`,
 `picture` at the older tape's #48 and at UKZK's player 2 #140 shows the three cards and Skip under the paused overlay.
-P1–P11 not yet seen by the user in a window.
+P5, P7, P8 and P10 passed in a window 2026-12-15 (section U), P9 asked; the others are for tapes from before Recorder 1.9.0, not tested (section U).
 
 
 ### P12–P16: deck selections and a skipped card reward (0.33.2)
@@ -474,7 +474,7 @@ Back again and Step, `play:8` through the shop; `seat:1,start:4`: #310 on its sc
 without one; BHZSEBQ0SHYG `…1797000466` `start:20` and 9 Steps: reward 1 for the skip #686, reward 2 for #687, reward 1
 for #689. With `-Windowed`, `picture` at #322 shows the game's "Choose a card to Transform." over player 2's deck under
 the paused overlay. Headless `--cairn-check` (env `cn-cardpick-chk`): 0QMW9DE588F4 (both), BHZSEBQ0SHYG (both),
-UKZK8EKNGQ67, 5 of 5 clean. `Playback.Check selftest`: the skip's plan. P12–P16 not yet seen by the user in a window.
+UKZK8EKNGQ67, 5 of 5 clean. `Playback.Check selftest`: the skip's plan. P12–P16 passed in a window 2026-12-15 (section U).
 
 ### P17–P30: choices in a fight, a Smith, a shop's card removal (0.34.0)
 
@@ -517,7 +517,7 @@ Headless, 2026-12-14, v0.114.0, Playback 0.34.0 (rebased on 0.33.4):
   Its Back sweep (envs `cn-fsel-b1` to `b4`; no views there, it has no overlay), `rooms:4` with RECORD:COUNT at and after
   the picks: 0QMW 217 Backs, 753 174, 7X40 205, UKZK 49, all clean.
 - v0.115.0 (`cn-fsel-115`): every patch applied, 188 (`tapes\v115-r17`) clean; no v0.115 tape has such a pick.
-P17–P30 not yet seen by the user in a window.
+P17–P29 passed in a window 2026-12-15 (section U), P30 asked.
 
 ## Q. Back and Step in a Blitz merchant; the hand after a turn seek (0.32.1)
 
@@ -538,13 +538,13 @@ Headless (`--cairn-ui`, envs `cn-blitz-back`, `cn-blitz-sp`, v0.114.0, Playback 
 UKZK `seat:2,start:4`, 14 Steps, 16 Backs (to #303 on floor 3's rewards), 14 Steps, Backs, `watch:1`/`watch:2` at
 #305, #311, #323, #326 with Steps and Backs between, `floor:3:Turn6,wait:3,cards` ("a hand card left at scale (0.25,
 0.25) … put back (CARD.SURVIVOR)"); BHZSEBQ0SHYG `start:20`, 9 Steps, 11 Backs (into floor 19's fight), 9 Steps, then
-`floor:12`, 9 Steps, 11 Backs. No "passed record" and no room copy's wait in the logs. Q1–Q6 not yet seen in a window.
+`floor:12`, 9 Steps, 11 Backs. No "passed record" and no room copy's wait in the logs. Q1–Q6 passed in a window 2026-12-15 (section U).
 
 The user's look at 0.32.1 (2026-12-14): Q1 and Q5 hung 15 s leaving the merchant and queued the Steps pressed meanwhile,
 and Backs inside the merchant showed the table as after its last purchase; fixed in 0.33.3 (section R).
 
 Q2, Q5 and P14 changed in 0.34.1 (Back stops at each pick inside a purchase; before, it went to before the purchase).
-Headless and in window pictures as `playback/CLAUDE.md` 0.34.1 says; not yet seen by the user in a window.
+Headless and in window pictures as `playback/CLAUDE.md` 0.34.1 says; passed in a window 2026-12-15 (section U).
 
 ## R. The Blitz merchant's table, leaving it, and Steps pressed during a wait (0.33.3)
 
@@ -562,7 +562,7 @@ The user's look at 0.32.1, the room, Back and exit side (the card screens are se
 Headless (`--cairn-ui`, envs `cn-blitz-back`, `cn-blitz-sp`, v0.114.0, Playback 0.33.3 on main's 0.33.2), clean: UKZK
 `seat:2,start:4,rug`, 14 Steps, `steps:5`, 9 Backs with `rug` checks, `watch:1`/`watch:2` at #316, Steps, `steps:4`;
 BHZSEBQ0SHYG `start:20,rug`, 7 Steps, `steps:5`, Backs to #668 with `rug` checks at #695 and #691, `steps:3`, Steps
-back into the shop. Window pictures (`picture`) of R3 and R4 match the expectations. R1–R6 not yet seen by the user in a
+back into the shop. Window pictures (`picture`) of R3 and R4 match the expectations. R1–R6 passed by the user in a
 window.
 
 The user's look at R4 on 0.33.3 (2026-12-14): the room's small table looks empty on the first Back in from the next
@@ -600,7 +600,7 @@ reward or map room lights up.
 
 In the game's window by script (`--cairn-ui` with `-Windowed`, envs `cn-focus-a`, `cn-focus-b`, v0.114.0, Playback 0.34.2),
 2026-12-14, clean: S5, S8 to S10 with S13, S15 and S16; headless S1 to S12 (`FOCUS.md` section 3; Tab itself in
-`cn-focus-c`). Not yet seen by the user.
+`cn-focus-c`). S1–S4, S7–S12 and S15 passed in a window 2026-12-15 (section U), the map key aside; S14 needs a controller.
 
 ## T. Back and seeks pressed while the replay plays (0.34.4)
 
@@ -622,4 +622,34 @@ waits. Tape: 0QMW9DE588F4 (`…_1797079657`); T6 the timed tape of section K.
 
 What to look at: whether the still and the jump feel right in T2, and whether any effect is left frozen on screen after it.
 
-Headless: `--cairn-ui`'s `duringplay:COUNT[:SEED[:BUTTONS]]`, results in `../CLAUDE.md` 0.34.4. Not yet seen by the user.
+Headless: `--cairn-ui`'s `duringplay:COUNT[:SEED[:BUTTONS]]`, results in `../CLAUDE.md` 0.34.4. T1–T8 passed in a window 2026-12-15 (section U).
+
+## U. The user's walkthrough of 2026-12-15 (Playback 0.34.5, Recorder 1.19.0, env `cn-seat-win`, v0.114.0)
+
+**Passed:** D3, D4, D11, D18, O1–O7, P5, P7, P8, P10, P12–P29, Q1–Q6, R1–R6, S1–S4, S7–S12, S15, T1–T8, each with the
+points below where one is named. The 0QMW9DE588F4 cases were partly done on its timed copy TSTR0QMW9DE5
+(`…_1797079657`, the same decisions).
+
+**Asked, no answer yet:** L5, L6, L14, L15, P9, P30, S5, S6, S13, S16 (the last group; the user named only U10 to U12).
+
+**Not done:** S14 (a controller: do S1, S2 and S8 with one at the next look, after the points below); the map key in S9
+(Tab did nothing, probably Spirebird's own Tab hotkey in this env: try without Spirebird); L9 (no co-op tape with
+attention). P1–P4, P6 and P11 were dropped: they use a tape from before Recorder 1.9.0, which no user will have (the
+user: don't spend time on such tapes). The run time from saves (0.33.0) was dropped for the same reason.
+
+**Found.** None is fixed yet. U2, U3, U4 and U9 change how it was designed; the cases passed as written.
+
+| # | Where | What |
+|---|---|---|
+| U1 | Next turn, keys (0QMW floor 2, the fight's end) | The button greys out with the highlight on it, and no key moves the highlight off. It should move by itself to the nearest usable button |
+| U2 | Rest site (0QMW floor 6, P24) | The replay opens on the Smith's cards. Wanted: a stop at the options (Rest, Smith) first, then the cards |
+| U3 | Single-player chest (0QMW floor 10, O7) | The chest is open on arrival. Wanted: one Step opens it, as in co-op |
+| U4 | A skipped card reward (BHZSEBQ0SHYG `…1797079857` floor 20's first purchase; 0QMW floor 7) | Its cards open in the Step before it (the purchase, the Shovel), with no stop at the Rewards screen; a claimed one has that stop. A skip has no claim record, so Playback opens it before the wait (0.32.0) |
+| U5 | The F8 label (D11) | Its upper and lower padding is smaller than that of the game's Tab, Q and Esc |
+| U6 | Speed slider, keys, while playing | Reachable (down three times from Play: Floors, the strip, the slider) but the user did not find it; the slider is drawn above the strip |
+| U7 | F8 off and on, keys | The highlight should come back to where it was, or as near as possible |
+| U8 | UKZK8EKNGQ67 as player 2, floor 3 turn 6 from floor 4 | Right on screen but slow: 6.2 s (a load of 1.2 s, then the fight replayed to turn 6) |
+| U9 | Back at a card pick in an event | Decided: it stops at the pick, as in a shop (today the pick and the option go back together) |
+| U10 | UKZK8EKNGQ67 as player 2, floor 9, the Step to the next floor | About 8 s: the wait for the game's own `NetMoveToMapCoordAction` (#829) timed out after 8.0 s, then the recorded one was sent. Cause not known |
+| U11 | The tape's end | Once the user does something of their own, it should count as a take-over: Give Up alone in the pause menu, no Stop |
+| U12 | The loading screen of a replay | Sometimes a white flash near its end. Not reproduced; the user wonders whether it is another window behind the game |
