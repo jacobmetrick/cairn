@@ -554,7 +554,7 @@ internal static class UiCheck
                 if (Find<Control>(TapeCharm.NodeName) is not { } tape) return "no charm in the top bar";
                 CharmCapture.LogLayout(tape, "ui check");
                 ModEntry.Log("ui layout: " + ReplayOverlay.KeyHintFacts());
-                // 0.33.1: the charm's key chiclet shows whenever a top-bar button's does, at least as large.
+                // The charm's key chiclet shows whenever a top-bar button's does (0.33.1), at its scale and the charm's lower left (0.33.5).
                 return ReplayOverlay.KeyHintProblem();
             }
             case "select": // a floor's glyph clicked, the chooser left open: Run History's while it shows, else the overlay's strip

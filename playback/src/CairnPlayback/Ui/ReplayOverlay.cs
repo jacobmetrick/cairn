@@ -539,12 +539,6 @@ internal static class ReplayOverlay
     /// <summary>The top bar's buttons beside the charm that have a key chiclet, and theirs.</summary>
     private static List<(Control Button, Control Icon)> _keyIcons = [];
 
-    /// <summary>
-    /// How much larger than the game's own chiclets the charm's is drawn (0.33.1: the user found it "a little small";
-    /// F8 is a key few players know by heart, and the charm has no other label).
-    /// </summary>
-    private const float KeyHintBoost = 1.35f;
-
     private static IEnumerable<Node> All(Node n)
     {
         yield return n;
@@ -571,8 +565,8 @@ internal static class ReplayOverlay
     }
 
     /// <summary>
-    /// For the UI check: why the charm's chiclet is wrong, else null. A game chiclet is shown and the charm's is not, or it
-    /// is not at least as large on screen as the game's, or not on the screen.
+    /// For the UI check: why the charm's chiclet is wrong, else null. A game chiclet is shown and the charm's is not, is
+    /// drawn at another scale than the game's, is not at the charm's lower left, or is off the screen.
     /// </summary>
     public static string? KeyHintProblem()
     {
@@ -580,7 +574,11 @@ internal static class ReplayOverlay
         if (_keyHint == null || !GodotObject.IsInstanceValid(_keyHint)) return $"{k.Button.Name}'s key chiclet is shown and the charm has none";
         if (!_keyHint.IsVisibleInTree()) return $"{k.Button.Name}'s key chiclet is shown and the charm's is hidden";
         var ours = _keyHint.GetGlobalRect();
-        if (ours.Size.Y < k.Icon.GetGlobalRect().Size.Y) return $"the charm's key chiclet ({ours.Size}) is smaller than {k.Button.Name}'s ({k.Icon.GetGlobalRect().Size})";
+        var (scale, game) = (_keyHint.GetGlobalTransform().Scale, k.Icon.GetGlobalTransform().Scale);
+        if (!scale.IsEqualApprox(game)) return $"the charm's key chiclet is drawn at scale {scale}, {k.Button.Name}'s at {game}";
+        if (_charm == null || !GodotObject.IsInstanceValid(_charm)) return "no charm";
+        var (at, middle) = (ours.GetCenter(), _charm.GetGlobalRect().GetCenter());
+        if (at.X >= middle.X || at.Y <= middle.Y) return $"the charm's key chiclet at {ours} is not at the lower left of the charm ({_charm.GetGlobalRect()})";
         if (_keyHint.GetViewport() is { } vp && !vp.GetVisibleRect().Encloses(ours)) return $"the charm's key chiclet at {ours} is off the screen";
         return null;
     }
@@ -592,19 +590,13 @@ internal static class ReplayOverlay
         var shown = ShownKeyIcon();
         if (_keyHint.Visible != shown.HasValue) _keyHint.Visible = shown.HasValue;
         if (shown is not { } k) return;
-        // The game's chiclet is drawn scaled (its HotkeyIcon's scale): the copy takes that size on screen, a little larger
-        // (0.18.6: same size; 0.33.1: KeyHintBoost).
-        var scale = k.Icon.GetGlobalTransform().Scale * KeyHintBoost / _charm.GetGlobalTransform().Scale;
+        // The game's chiclet is drawn scaled (its HotkeyIcon's scale): the copy takes the same scale on screen (0.18.6).
+        // 0.33.1 drew it larger and with the game's cap height; the user wanted 0.32.1's size back (0.33.5).
+        var scale = k.Icon.GetGlobalTransform().Scale / _charm.GetGlobalTransform().Scale;
         if (_keyHint.Scale != scale) _keyHint.Scale = scale;
-        // The game's key cap is as tall as its HotkeyIcon lays it out (64), the copy's only as its label (39): a squat cap
-        // with its text low in it. The copy takes the game's height.
-        var tall = new Vector2(0, k.Icon.Size.Y);
-        if (_keyHint.CustomMinimumSize != tall) { _keyHint.CustomMinimumSize = tall; _keyHint.ResetSize(); }
-        // Its own size (its key's label), centred across the charm, its top where the game's is under its button.
-        var at = k.Icon.GetGlobalRect();
-        var top = at.Position.Y - k.Button.GlobalPosition.Y + _charm.GlobalPosition.Y;
-        var size = _keyHint.Size * _keyHint.GetGlobalTransform().Scale;
-        _keyHint.GlobalPosition = new Vector2(_charm.GetGlobalRect().GetCenter().X - size.X / 2, top);
+        // Its own size (its key's label), centred where the game's is on its button: the lower left.
+        var centre = k.Icon.GetGlobalRect().GetCenter() - k.Button.GlobalPosition + _charm.GlobalPosition;
+        _keyHint.GlobalPosition = centre - _keyHint.Size * scale / 2;
     }
 
     /// <summary>

@@ -338,6 +338,14 @@ F8 hiding a focused overlay now really gives the focus to the game's screen (hid
 it), and so does Take over by a game key. `--cairn-ui` gains `focuswatch` and `gamefocus`. Manual cases:
 `docs/UI-MANUAL-TESTS.md` S.
 
+0.33.5, the user's windowed look at 0.33.1's F8 chiclet: its size and place are 0.32.1's again (the game's chiclet
+scale, the copy's own shorter cap, centred where the game's chiclet is on its button: the charm's lower left; no
+`KeyHintBoost`). What stays of 0.33.1 is that it shows in co-op too (the gear's chiclet followed when the map's is
+hidden). `--cairn-ui`'s `layout` fails when it is hidden while a game chiclet shows, at another scale than the game's,
+not at the charm's lower left, or off the screen. Proof (env `cn-keyhint`, v0.114.0,
+`-Windowed`): UKZK8EKNGQ67 as each seat and 0QMW9DE588F4, `key:Down,layout,picture`, clean.
+`docs/UI-MANUAL-TESTS.md` D11, D18.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

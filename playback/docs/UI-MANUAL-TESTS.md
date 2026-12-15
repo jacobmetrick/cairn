@@ -124,14 +124,14 @@ placeholder; with the mod back it draws as with the `.run` (`RUN-HISTORY.md` sec
 | D8 | Look at the panel during play | Top right, just under the top bar (0.12.0 to 0.18.2 put it off the bottom of the screen) |
 | D9 | Press Escape with the panel shown | The panel stays, under the pause menu's dimming and out of reach (no hover, no click); Resume brings it back over the game; the deck view and settings cover it the same way; the map doesn't |
 | D10 | Seek to another floor from the strip | The whole loading screen shows, with no panel over it; the panel comes back with the run |
-| D11 | Press an arrow key (keyboard-only mode), single player | A key chiclet under the charm, "F8", in the style of the map's "Tab" and the deck's "Q", a little larger than theirs (0.33.1) and easy to read; the mouse again hides them all |
+| D11 | Press an arrow key (keyboard-only mode), single player | A small key chiclet, "F8", at the charm's lower left, as the map's "Tab" and the deck's "Q" sit on theirs (0.33.5: the size of 0.32.1 again, its cap a little shorter than theirs); the mouse again hides them all |
 | D12 | Escape, then Resume | The panel stays put while the top bar slides away and back |
 | D13 | Click Play, Step, Floors and a floor of the strip, in a fight | Each acts on the click (0.18.5 and before: they lit on hover and did nothing) |
 | D14 | Drag the speed slider (Details or Play) | It follows the mouse and lets go when the button is released |
 | D15 | Hover the map's rooms and the top bar's buttons near the panel | The game's tooltips are drawn over the panel, every time, the panel's shadow too |
 | D16 | Click and hold a panel button, move off it, let go | Nothing fires; click and let go on it: it fires as you let go |
 | D17 | Escape during the replay | Stop, in the menu's blue, in place of Give Up and Save and Quit; Stop ends the replay; at a stuck step and at the tape's end too (0.31.0: before, the game's own buttons came back there) |
-| D18 | A co-op replay (UKZK8EKNGQ67, either seat): press an arrow key (keyboard-only mode) | The top bar has no map button in co-op (the floors are there instead); the charm still shows "F8" under it, as the deck shows "Q" and the gear "Esc", and the mouse hides them all again. 0.32.1 and before: no chiclet at all in co-op (it followed the hidden map's). Readable at your window's size? |
+| D18 | A co-op replay (UKZK8EKNGQ67, either seat): press an arrow key (keyboard-only mode) | The top bar has no map button in co-op (the floors are there instead); the charm still shows "F8" at its lower left, the same size and place as in single player (D11), as the deck shows "Q" and the gear "Esc", and the mouse hides them all again. 0.32.1 and before: no chiclet at all in co-op (it followed the hidden map's). |
 
 ## E. Seeking to a point in a room
 
