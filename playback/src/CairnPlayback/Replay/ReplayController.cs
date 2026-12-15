@@ -1652,6 +1652,30 @@ internal sealed partial class ReplayController
     internal void SetWaiting(string text) => Waiting = text;
 
     /// <summary>
+    /// Before the overlay waits at a treasure pick: the watched player's chest is open, and the last round's awards are
+    /// over (a Blitz chest's second round), so the wait shows the relics on offer and Step makes the pick. The tape has
+    /// no record of when the recording player opened their own chest; before 0.34.3 their pick's step opened it and
+    /// picked at once, after a teammate's earlier pick when there was one (UKZK8EKNGQ67 floor 6). Not on the way to a
+    /// Back's or a seek's target nor in the unattended check: the pick's step opens it there, as before.
+    /// </summary>
+    private async Task OfferTreasureBeforeWaitAsync(ReplayStep step)
+    {
+        try
+        {
+            bool wasOpen = UiDriver.ShownTreasureRelics() > 0;
+            await UiDriver.OpenTreasureChestAsync(this);
+            await WaitForTreasureAwardsAsync(step.Record.Index);
+            if (!wasOpen)
+                Log.Line($"#{step.Record.Index} step {step.Number}: the chest is {(UiDriver.ShownTreasureRelics() > 0 ? "open" : "still closed")} for the wait at its pick.");
+        }
+        catch (Exception ex)
+        {
+            // The step opens it then, as before.
+            ModEntry.LogError($"Opening the chest before the wait at #{step.Record.Index} failed: {ex}");
+        }
+    }
+
+    /// <summary>
     /// Before a treasure pick: waits until the room's last award animation has obtained its relics and set up the
     /// next round (<see cref="TreasureAwards"/>), as a player waits before picking again.
     /// </summary>

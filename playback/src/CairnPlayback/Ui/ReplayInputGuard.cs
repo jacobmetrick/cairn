@@ -95,9 +95,11 @@ internal static class ReplayInputGuard
     [HarmonyPrefix]
     public static bool BeforeMapVote() => !Refuse("choose a room on the map", replayUsesThisPath: true);
 
+    /// <summary>The replay queues its recorded picks itself and comes this way only for a skip (the proceed button), so a
+    /// relic picked here is always the player's, right after a step too (else its vote showed, though never queued).</summary>
     [HarmonyPatch(typeof(TreasureRoomRelicSynchronizer), nameof(TreasureRoomRelicSynchronizer.PickRelicLocally))]
     [HarmonyPrefix]
-    public static bool BeforeRelicPick() => !Refuse("pick a relic", replayUsesThisPath: true);
+    public static bool BeforeRelicPick(int? index) => !Refuse("pick a relic", replayUsesThisPath: index == null);
 
     [HarmonyPatch(typeof(RewardsSetSynchronizer), nameof(RewardsSetSynchronizer.SelectLocalReward))]
     [HarmonyPrefix]

@@ -377,7 +377,7 @@ after a taken-over run; 5GA6 at 0/70 with its quote). The taken-over 0QMW9DE588F
 a re-record by a replay (Recorder 1.7.0) with no timing and run time 0 in every save, so the game's clock counted only
 the seconds from the load at floor 9 to Give Up (decision timing needs a tape from Recorder 1.19.0 on).
 
-## O. A co-op chest's hands and the cursor (0.31.6, 0.32.2, `TREASURE-HANDS.md`)
+## O. A co-op chest's hands and the cursor; the chest open at its picks (0.31.6, 0.32.2, 0.34.3, `TREASURE-HANDS.md`)
 
 The game hides the mouse cursor on a co-op chest's relic screen and makes the local hand the pointer; in a replay the
 cursor stays and the hands are the run's (the user's choice A, 2026-12-14). Use UKZK8EKNGQ67 (`tapes\rra20`, v0.114),
@@ -390,6 +390,8 @@ floor 6 (a Blitz chest: two rounds, a rock-paper-scissors contest in the first).
 | O3 | In keyboard mode (an arrow key), from floor 6's start press F8, then Step with the keys (Enter on Step) through the chest's opening, the first round's picks, the awards and the contest, into the second round | The focus stays on the overlay's Step throughout: no relic takes it as the chest opens or as the second round's choice becomes active (0.32.2; in 0.31.6 the second round's relic took it); no hand appears or vanishes with the focus |
 | O4 | Step on through the second round's picks and awards, until the relics are taken | When the relic screen closes every hand goes off the screen's edges; none stays over the room (0.32.2; in 0.31.6 both stayed where the awards had left them) |
 | O5 | Back into the chest from the map, then Step to its end again | As O3 and O4: the overlay keeps the focus, the hands go at the end |
+| O6 | Replay UKZK8EKNGQ67 from floor 6 as player 1, Step once, then Step through both rounds; the same as player 2 | The first Step opens the chest: four relics, nobody's pick on them, the replay waiting. The next Step makes the Ironclad's pick (Art of War), the next the teammate's, then the awards play and the second round's two relics wait with no pick on them (0.34.3; before, the chest first showed with Art of War picked) |
+| O7 | 0QMW9DE588F4: Step from floor 9's map into floor 10; also floor 10 in the strip, and Back from floor 11 | The chest is open with Strawberry on offer each time the replay waits there; Step takes it. A click on the relic while it waits is refused with the overlay's line, and no pick shows on it |
 
 0.31.6 in a window, 2026-12-14 (the user, Playback 0.32.1, env `cn-seat-win`): the second round's relic took the focus
 from the overlay (O3) and the hands stayed after the last relics (O4); both fixed in 0.32.2, not yet seen in a window.
@@ -402,6 +404,16 @@ motion leaves the local hand's target alone. 0.32.2, 2026-12-14:
 clean, divergences 0: the focus on the overlay's Play at every wait, the game's two grabs (the chest's opening, the
 second round) logged as left out, and after the last award both hands off the screen. The same with the `AnimOut`
 postfix disabled: `handsgone` fails, both hands frozen on the screen.
+
+0.34.3, 2026-12-14, the same env (the tapes from `tapes\rra20`), O6 and O7 not yet seen in a window. `--cairn-ui`, `chest`
+after every Step and Back: UKZK8EKNGQ67 and GF3JAA623YPV (a changed pick) and 743C77T9VBXN as each seat, seat switches at
+the second round's picks, single player 0QMW9DE588F4 (floors 10 and 26), BHZSEBQ0SHYG and J342LPTVTCR2 (Blitz, two rounds
+alone) and L865GRZWSP5A, entered from the map, by a seek and by Backs; `try:relicpick` refused with no vote shown, and
+`takeover,handoff:relicpick` at the open chest: clean. Before (0.33.4), UKZK8EKNGQ67 as player 1 fails `chest:0` at the
+first pick (closed) and shows the chest first with a pick made. `--cairn-check-back` at the chest decisions of the same
+seven tapes (UKZK8EKNGQ67 as each seat, and `rooms:4`), 120 Backs: every tape clean to its end.
+Those ran before the merge with 0.34.2; merged: UKZK8EKNGQ67 (each seat), 0QMW9DE588F4 and BHZSEBQ0SHYG by `--cairn-ui`, and
+UKZK8EKNGQ67's 53 Backs again, clean.
 
 ## P. A card reward's pick shows its cards (0.32.0); deck selections (0.33.2); every card choice (0.34.0)
 
