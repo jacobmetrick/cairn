@@ -506,3 +506,30 @@ Headless (`--cairn-ui`, envs `cn-blitz-back`, `cn-blitz-sp`, v0.114.0, Playback 
 BHZSEBQ0SHYG `start:20,rug`, 7 Steps, `steps:5`, Backs to #668 with `rug` checks at #695 and #691, `steps:3`, Steps
 back into the shop. Window pictures (`picture`) of R3 and R4 match the expectations. R1–R6 not yet seen by the user in a
 window.
+
+## S. The overlay keeps the keys' focus through a replay (0.33.4, `FOCUS.md`)
+
+Tapes: 0QMW9DE588F4 (`…_1797079657`) and UKZK8EKNGQ67 (`…_1797080262`), both in `tapes\rra20`, each with its `.tail`
+(v0.114). Set-up for each case: start the replay at the floor given, press an arrow key (keyboard-only mode, the game's
+key hints show), press F8 (gold frame on Play), right arrow to Step. "Step" below is Space (or Enter) on that button,
+the mouse left alone. Expect throughout: the gold frame stays on Step, and no card, option, reward or map room lights up.
+
+| # | Do | Expect |
+|---|---|---|
+| S1 | 0QMW floor 2: Step through the whole fight, its turn starts included | The frame stays on Step at every card, at each new hand and at the enemies' turn |
+| S2 | Go on: Step through the rewards, the card reward and the map into floor 3 | The same as each screen opens and closes |
+| S3 | 0QMW floor 4 (Abyssal Baths) and floor 38 (Self Help Book, an enchant screen): Step to the map | The same as the options and the card screen appear |
+| S4 | 0QMW floor 6 (rest site, Smith) and floor 10 (chest): Step to the map | The same |
+| S5 | UKZK floor 4 (Blitz merchant, a transform, card rewards): Step into floor 5's fight, then Back twice with the keys (left arrow to Back) | The frame stays on Step; after each Back it is on Back again once the cover is off |
+| S6 | UKZK floor 7 (rest site): Step to the boss's fight | The same as S4 |
+| S7 | 0QMW floor 3: right arrow on to Play, or left to it, and let it Play through the fight and the rewards; then press it again | The frame stays on Play; the second press pauses |
+| S8 | 0QMW floor 2, frame on Step: press W, then F8; then Q (the deck), Q again, then F8 | W: the first potion slot is highlighted, the frame is gone; Q: the deck opens and the arrows move in it; each F8 gives the frame back |
+| S9 | 0QMW floor 2, frame on Step: press the map key (Tab) | Say what happens: the map opens and its rooms take the arrows, or Tab only moves the frame (not proven headless) |
+| S10 | Frame on Step: Escape, arrows in the pause menu, Resume | The menu takes the arrows; after Resume the game's screen has the focus, F8 gives the frame back |
+| S11 | 0QMW floor 2, frame on Step: press F8 (the panel hides), then arrows; F8 again | A card in the hand is highlighted at once and the arrows move along the hand (before 0.33.4 nothing was); F8 shows the panel with the frame |
+| S12 | 0QMW floor 9: Take over with the keys, then E (End Turn) | The run is yours, the overlay goes, the arrows reach your hand when the next turn starts |
+| S13 | UKZK floor 9: Step to the tape's end, then F8 | The panel hides and the arrows reach the game's screen |
+| S14 | S1, S2 and S8 with a controller, if at hand | The same |
+
+Headless (`--cairn-ui`, envs `cn-focus-a`, `cn-focus-b`, v0.114.0, Playback 0.33.4), 2026-12-14, clean: S1–S8 and S10–S13
+with `focuswatch` and `gamefocus` (`FOCUS.md` section 3). Not yet seen in a window.

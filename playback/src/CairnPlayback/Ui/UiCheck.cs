@@ -66,12 +66,33 @@ internal static class UiCheck
             await Frames(2);
             // A shown panel must be on the screen (0.18.3: it sat under the whole-screen top bar node, off the screen).
             if (error == null && State() is var st && st.Contains("off the screen")) error = "the overlay's panel is off the screen";
+            if (_focusWatched && FocusProblem() is { } leak) error = error == null ? leak : error + "; " + leak;
             if (error != null) { _failures++; Write($"FAIL {raw}: {error}"); }
             // 0.21.1: each action's time, so a slow seek or Back shows where it was slow.
             Write($"{raw} ({took.Elapsed.TotalSeconds:0.0} s) -> {State()}");
         }
         Write(_failures == 0 ? "UI check: clean" : $"UI check: {_failures} failure(s)");
         ((SceneTree)Engine.GetMainLoop()).Quit();
+    }
+
+    private static bool _focusWatched;
+    private static readonly List<string> _focusLeaks = new();
+
+    /// <summary>The focus went to a control that is not the overlay's (<c>focuswatch</c>): its name and the screen.</summary>
+    private static void OnFocusChanged(Control node)
+    {
+        if (ReplayOverlay.HasFocus()) return;
+        _focusLeaks.Add($"{node.Name} ({node.GetType().Name}, {Screen()})");
+    }
+
+    /// <summary>What <c>focuswatch</c> saw since the last action, and where the focus is now; null when all is well.</summary>
+    private static string? FocusProblem()
+    {
+        var owner = ((SceneTree)Engine.GetMainLoop()).Root.GuiGetFocusOwner();
+        string? end = ReplayOverlay.HasFocus() ? null : $"the focus is on {(owner == null ? "nothing" : owner.Name)} at the end";
+        string? went = _focusLeaks.Count > 0 ? "the focus left the overlay for " + string.Join(", ", _focusLeaks) : null;
+        _focusLeaks.Clear();
+        return went != null && end != null ? went + "; " + end : went ?? end;
     }
 
     private static string State()
@@ -289,6 +310,22 @@ internal static class UiCheck
                 var owner = ((SceneTree)Engine.GetMainLoop()).Root.GuiGetFocusOwner();
                 Write($"  focus: {(owner == null ? "none" : owner.Name + " (" + owner.GetType().Name + ")")}");
                 return ReplayOverlay.HasFocus() ? null : "the overlay does not have the focus";
+            }
+            case "gamefocus": // the focus is on a control of the game's (after a game key, F8 hiding the overlay, Take over), not the overlay's
+            {
+                var owner = ((SceneTree)Engine.GetMainLoop()).Root.GuiGetFocusOwner();
+                Write($"  focus: {(owner == null ? "none" : owner.Name + " (" + owner.GetType().Name + ")")}");
+                return ReplayOverlay.HasFocus() ? "the overlay has the focus" : owner == null ? "nothing has the focus" : null;
+            }
+            case "focuswatch": // focuswatch[:off]: from here on an action fails when the focus leaves the overlay during it,
+                               // even for a moment (the viewport's own signal), or is gone at its end
+            {
+                var root = ((SceneTree)Engine.GetMainLoop()).Root;
+                if (_focusWatched) root.GuiFocusChanged -= OnFocusChanged;
+                _focusLeaks.Clear();
+                _focusWatched = arg != "off";
+                if (_focusWatched) root.GuiFocusChanged += OnFocusChanged;
+                return null;
             }
             case "prevturn": return await PressAndSettle("CairnPrevTurn");
             case "nextturn": return await PressAndSettle("CairnNextTurn");

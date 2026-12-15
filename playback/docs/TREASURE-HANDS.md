@@ -97,7 +97,8 @@ The user's look of 2026-12-14 (UKZK8EKNGQ67 floor 6, then Playback 0.32.1) found
   at each. `Ui/TreasureFocus.cs`: while a replay session holds the run and the overlay has the focus, a
   `TryGrabFocus` for a control inside the treasure room is not made (logged "The chest's focus grab for … left out").
   Elsewhere (other rooms, the pause menu, the overlay without the focus) the game's grabs are untouched. Other rooms
-  grab the focus the same way (the combat hand, events); not reported, left as they are.
+  grab the focus the same way (the combat hand, events); 0.33.4 covers them all with one guard, `Ui/GameFocus.cs`, which
+  replaces `TreasureFocus` (`FOCUS.md`).
 - **The hands stayed on the screen after the last relics were taken.** The awards freeze every hand at its place round
   the middle; after the last round the game sends away only the hands it holds shown (`UpdateHandVisibility`, as the
   local screen leaves the relic screen), and in a replay none is shown (section 4 sent them away while picking), so

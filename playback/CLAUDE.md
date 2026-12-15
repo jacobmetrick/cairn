@@ -253,7 +253,7 @@ with Back on are touched (a plain check is unchanged). `docs/UI-MANUAL-TESTS.md`
 0.32.2, the user's windowed look at 0.31.6's co-op chest (`docs/TREASURE-HANDS.md` section 5): in keyboard mode the
 game's focus grabs for the local player's relic (as the chest opens and as a Blitz chest's second round starts, both
 `NodeUtil.TryGrabFocus`) took the focus from the overlay; while a replay holds the run and the overlay has the focus,
-a grab for a control inside the treasure room is left out (`Ui/TreasureFocus.cs`; other rooms' grabs untouched). And
+a grab for a control inside the treasure room is left out (`Ui/TreasureFocus.cs`, since 0.33.4 `Ui/GameFocus.cs` for every screen). And
 the hands stayed on the screen, frozen where the last award left them: the game sends away only hands it holds shown,
 and in a replay none is; the relic screen's close (`NTreasureRoomRelicCollection.AnimOut`) now sends every hand away.
 `--cairn-ui` gains `kbmode` (the game's keyboard-only mode), `overlayfocus` and `handsgone`. Manual cases O3–O5.
@@ -326,6 +326,17 @@ table at #695 after Backs (five items, "You may choose 2 more items", the room t
 and after a Back's load (the same); "the merchant's hand … was put at its place" after each load. Headless Back
 sweeps clean: UKZK seat 2 (350/350, 48 Backs) and seat 1 (342/342, 48 Backs) `rooms:4,319:6,325:4,328:3`,
 BHZSEBQ0SHYG `rooms:4,110:4,370:6,700:6,693:2` (273/273, 112 Backs), 743C77T9VBXN `rooms:4` (52 Backs).
+
+0.33.4: **the game no longer takes the keyboard's or a controller's focus from the overlay anywhere in a replay**
+(`docs/FOCUS.md`; 0.32.2 did it for the treasure room alone). The hand at turn starts and after plays, an event's
+options, rewards, card and deck screens, rest sites, shops and the map all grab the focus through
+`NodeUtil.TryGrabFocus`: while a replay holds the run and the overlay holds the focus, the grab is left out, and a focus
+only dropped (a deck screen's preview, a Back's cover) comes back to the overlay's control the next frame
+(`Ui/GameFocus.cs`, in place of `TreasureFocus`). The viewer's own game keys (potions, deck), the pause menu and popups
+take the focus as before, and nothing changes at the tape's end, after Take over or when the overlay lacks the focus.
+F8 hiding a focused overlay now really gives the focus to the game's screen (hiding dropped it first, so nothing had
+it), and so does Take over by a game key. `--cairn-ui` gains `focuswatch` and `gamefocus`. Manual cases:
+`docs/UI-MANUAL-TESTS.md` S.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -719,7 +730,7 @@ check: clean` or `N failure(s)`. Actions: `open` (the compendium, then its Run H
 `step`, `play:SECONDS` (Play, then Pause), `back`, `skip`, `stuck`, `details`, `speed:X`, `tempo` (the "As played"
 button, 0.29.0), `timer[:recorded|:N]` (the run timer as the game reads it, written to the check file; `recorded`: it must
 read the tape's time at the last performed record, N: N seconds, within a second), `seat:N` (Run History's icon of player N, 0.30.0), `watch:N` (the overlay's Watch as button of player N, 0.30.0), `page` (Run History's page whole: its selected player icon live and of the shown run, no "Out of date run history"; `quit` checks it when it comes back to Run History, 0.30.1), `entry:prev|next` (the newer or older page, as the screen's arrows, then `page`, 0.30.1), `floor:FLOOR[:POINT]`
-(`POINT` `Room`, `Fight`, `Rewards`, `TurnK`: the chooser's button; without one the room's start), `point:POINT`, `floors`, `prevturn`, `nextturn`, `cards` (each hand card node's state and effects, in the game's log), `hands` (a co-op chest's relic screen, waited for: the cursor shown, each hand's state written, a mouse motion the local hand must not follow; 0.31.6), `handsgone` (after a co-op chest's last award: every hand off the screen; 0.32.2), `kbmode` (the game's keyboard-only mode, as an arrow key sets it in a window; 0.32.2), `overlayfocus` (the overlay must hold the focus; 0.32.2),
+(`POINT` `Room`, `Fight`, `Rewards`, `TurnK`: the chooser's button; without one the room's start), `point:POINT`, `floors`, `prevturn`, `nextturn`, `cards` (each hand card node's state and effects, in the game's log), `hands` (a co-op chest's relic screen, waited for: the cursor shown, each hand's state written, a mouse motion the local hand must not follow; 0.31.6), `handsgone` (after a co-op chest's last award: every hand off the screen; 0.32.2), `kbmode` (the game's keyboard-only mode, as an arrow key sets it in a window; 0.32.2), `overlayfocus` (the overlay must hold the focus; 0.32.2), `focuswatch[:off]` (from there on any action fails when the focus leaves the overlay during it, even for a moment, or is gone at its end; 0.33.4), `gamefocus` (the focus must be on a control of the game's; 0.33.4),
 `key:KEY` (through the game's input: `key:F8`), `charm`, `quit` (the pause menu's Stop, 0.31.0), `pause`, `takeover` and `resume` (the Take over button, armed or called off), `handoff:MOVE` (`card`, `endturn` or `cardpick` after Take over: the run must be handed over and the overlay gone), `giveup` (a taken-over run given up through the pause menu, its confirmation and the game over screen, its quote the game's own, 0.31.0 and 0.31.1), `gameover[:abandon|combat|event|win]` (the game over screen's entry and quote, 0.31.1), `endscreen:history|menu` (the game over screen left through Continue and its last button, its label checked, 0.31.3), `pagetext:TEXT` (a label on Run History's page shows TEXT, 0.31.3), `try:MOVE` and `tryok:MOVE` (a move of the player's
 own, `card`, `endturn`, `cardpick` (0.32.0: the first card on an open card reward's screen) or `deckpick` (0.33.2: the first card on a deck selection screen), that the guard must refuse or let through), `nav:ACTION`, `press`, `focus:NAME`,
 `expect:TEXT` (`+` for a space), `wait:SECONDS`, `picture` (with `-Windowed`: a picture of the window in `checks/ui-picture-TIME.png`), `autoslay:SEED` (the game's own AutoSlay, compiled into release builds with its command line off, plays a saved run from the main menu to its end and quits: a run the game writes a `.run` for, for Run History tests), `historyvs:TEXT` (after `open`: the run whose tape holds TEXT and has a `.run`, its tape-only page and the game's `.run` written as the game's JSON to `checks/history-SEED-tape.json` and `-run.json` and compared field by field; any difference fails) `migratevs:PATH` (a `.run` file outside, perhaps from an older game, read by `SaveMigrations` against the game's own load of its copy in the history folder, field by field) (`Ui/UiCheck.cs`). Run 2026-12-12 in `cn-ui-1` on 0QMW9DE588F4, the

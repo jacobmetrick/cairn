@@ -391,6 +391,15 @@ internal static class ReplayOverlay
     public static void Hide()
     {
         var tree = (SceneTree)Engine.GetMainLoop();
+        // Take over with the focus still on the overlay (a move by a game key): the game's screen gets it, or a player
+        // with a controller or the keyboard would have none until the game's next grab.
+        if (_session is { TakenOver: true } && HasFocus())
+            Callable.From(() =>
+            {
+                try { MegaCrit.Sts2.Core.Nodes.Screens.ScreenContext.ActiveScreenContext.Instance.FocusOnDefaultControl(); }
+                catch (Exception ex) { ModEntry.LogError("overlay: " + ex.Message); }
+            }).CallDeferred();
+        GameFocus.LetGo();
         if (_frameConnected) tree.ProcessFrame -= OnFrame;
         if (_charm != null && GodotObject.IsInstanceValid(_charm)) _charm.QueueFree();
         _charm = null;
@@ -439,10 +448,12 @@ internal static class ReplayOverlay
         ModEntry.Log($"overlay: {from} pressed (panel {(_panel.Visible ? "shown" : "hidden")}, input {(FocusKeeper.WantsFocus() ? "keys" : "mouse")})");
         bool keys = FocusKeeper.WantsFocus();
         if (_panel.Visible && keys && fromKey && !HasFocus()) { _keeper.Grab(); Refresh(); return; }
+        bool had = HasFocus(); // before: hiding the panel drops its focus at once
         _panel.Visible = !_panel.Visible;
         if (_panel.Visible) { if (keys) _keeper.Grab(); }
-        else if (HasFocus())
+        else if (had)
         {
+            GameFocus.LetGo();
             _panel.GetViewport()?.GuiReleaseFocus();
             try { MegaCrit.Sts2.Core.Nodes.Screens.ScreenContext.ActiveScreenContext.Instance.FocusOnDefaultControl(); }
             catch (Exception ex) { ModEntry.LogError("overlay: " + ex.Message); }
@@ -773,6 +784,7 @@ internal static class ReplayOverlay
         _keyDown = down;
         // The mouse is the input again: the panel lets go of the focus, so hover and tooltips work as they do elsewhere.
         if (!FocusKeeper.WantsFocus() && HasFocus()) _panel!.GetViewport()?.GuiReleaseFocus();
+        GameFocus.Frame(_keeper!, canHold: _panel!.Visible && _panel.FocusBehaviorRecursive != Control.FocusBehaviorRecursiveEnum.Disabled);
         if (Time.GetTicksMsec() - _lastRefresh > 250) Refresh();
         else UpdateHint();
     }

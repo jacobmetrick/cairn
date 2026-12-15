@@ -309,10 +309,9 @@ internal static class UiKit
 }
 
 /// <summary>
-/// Keeps a controller's or the keyboard's focus inside one panel while it is up (the overlay during a replay, the tape
-/// browser while open): the game moves focus to its own screen's default control when a screen changes or a controller
-/// is first used, which would leave the panel out of reach without a mouse. While the mouse is the input, nothing is
-/// taken. The last focused control of the panel gets the focus back.
+/// A controller's or the keyboard's focus in one panel (the overlay during a replay): given to it when asked, and given
+/// back to its last focused control when the focus was dropped (<see cref="GameFocus"/> says when). While the mouse is
+/// the input, nothing is taken.
 /// </summary>
 internal sealed class FocusKeeper
 {
@@ -326,15 +325,21 @@ internal sealed class FocusKeeper
         _default = fallback;
     }
 
-    /// <summary>Holds focus (when the input is a controller or the keyboard alone); once a frame.</summary>
-    public bool Enabled { get; set; } = true;
+    /// <summary>The focus is on a control of some kind, the panel's or not.</summary>
+    public bool AnyFocus => GodotObject.IsInstanceValid(_root) && _root.GetViewport()?.GuiGetFocusOwner() != null;
 
-    public void Frame()
+    /// <summary>Whether the panel has the focus; its control is kept for <see cref="Restore"/>.</summary>
+    public bool Note()
+    {
+        if (!GodotObject.IsInstanceValid(_root) || _root.GetViewport()?.GuiGetFocusOwner() is not { } owner || !UiKit.Contains(_root, owner)) return false;
+        _last = owner;
+        return true;
+    }
+
+    /// <summary>The focus back to the panel's last focused control (its default one when that is gone), once the panel is seen.</summary>
+    public void Restore()
     {
         if (!GodotObject.IsInstanceValid(_root) || !_root.IsVisibleInTree()) return;
-        var owner = _root.GetViewport()?.GuiGetFocusOwner();
-        if (owner != null && UiKit.Contains(_root, owner)) { _last = owner; return; }
-        if (!Enabled || !WantsFocus()) return;
         var target = _last != null && GodotObject.IsInstanceValid(_last) && _last.IsVisibleInTree() && _last.FocusMode != Control.FocusModeEnum.None ? _last : _default();
         target?.GrabFocus();
     }
