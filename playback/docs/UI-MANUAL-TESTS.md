@@ -116,8 +116,8 @@ placeholder; with the mod back it draws as with the `.run` (`RUN-HISTORY.md` sec
 |---|---|---|
 | D1 | Look at the top bar | A white tape charm left of the map button, in the style of the gear, deck and map, with a dark outline as theirs and a bluish-black body inside the white tape; its reels are a cassette's hubs (a ring with six teeth); on hover it grows and tilts as they do |
 | D2 | Click the charm, and hold it | As the map and gear do: while held it turns a little further and darkens, its reels turn once; let go, it comes back; the panel hides on the press; again, it shows; no highlight stays on it |
-| D3 | Press F8 (`overlay_key` in Playback's `config.json`) | With the mouse as input: the panel hides and shows. With keys or a pad: the first F8 focuses the panel (gold frame on Play), the second hides it |
-| D4 | Press W, then the map key, with the panel shown | The game's potion bar and map take the keys; the panel doesn't take the focus back |
+| D3 | Press F8 (`overlay_key` in Playback's `config.json`) | With the mouse as input: the panel hides and shows. With keys or a pad the shown panel has the focus already (gold frame, 0.34.2): F8 hides it and the game's screen gets the focus, the next shows it with the focus |
+| D4 | Press W, then W again; the map key, then again, with the panel shown | The game's potion bar and map take the keys; the panel takes the focus back as each closes (0.34.2; section S) |
 | D5 | Arrow keys after F8 | Move along the buttons; down goes to the strip, right and left move along it; Enter presses |
 | D6 | Use the keyboard, then the mouse | The gold frame goes away and tooltips show again on hover |
 | D7 | A controller | The game's top-bar navigation reaches the charm; once the panel has the focus, the stick moves through it and the strip |
@@ -403,7 +403,7 @@ clean, divergences 0: the focus on the overlay's Play at every wait, the game's 
 second round) logged as left out, and after the last award both hands off the screen. The same with the `AnimOut`
 postfix disabled: `handsgone` fails, both hands frozen on the screen.
 
-## P. A card reward's pick shows its cards (0.32.0); deck selections (0.33.2)
+## P. A card reward's pick shows its cards (0.32.0); deck selections (0.33.2); every card choice (0.34.0)
 
 The user's look of 2026-12-14: in a replay the card reward screen was never seen, so the cards offered were not either.
 A card claim recorded after its pick (every tape before Cairn Recorder 1.9.0; in co-op, the claims of a seat that did
@@ -450,7 +450,7 @@ storage also holds the user's BHZSEBQ0SHYG `…1797000466` (from `tapes\playback
 |---|---|---|
 | P12 | UKZK8EKNGQ67, player 2's icon, floor 4 (the Blitz merchant); Step until player 2 buys the transform | The next Step's wait shows the game's transform screen over the deck (17 cards), the overlay paused; Step: the transform happens, the screen gone. The card upgrade purchase after it does the same with the upgrade screen |
 | P13 | At that transform screen, click a card | Refused, with the overlay's line; the screen stays, nothing picked |
-| P14 | Back from the transform screen, then Step | Back: the shop before the purchase, no screen left over; Step, Step: the transform screen again |
+| P14 | Back from the transform screen, then Step | Back: the shop before the purchase, no screen left over; Step: the transform screen again. Back from the decision after the pick comes to the transform screen too, nothing transformed yet (0.34.1) |
 | P15 | Player 1's icon, floor 4 | Player 1's own transform waits on its screen (15 cards); player 2's transform and upgrade later go by without a screen (theirs to choose) |
 | P16 | BHZSEBQ0SHYG `…1797000466`, floor 20, Step through the first purchase | Three card screens: Wah Blast/Brighten Up/Epic Retrieval (Skip), Quick Shot/Wah Touch/Deep Stretch (Quick Shot taken), then the first again (Epic Retrieval taken); never the same screen twice in a row |
 
@@ -464,6 +464,49 @@ for #689. With `-Windowed`, `picture` at #322 shows the game's "Choose a card to
 the paused overlay. Headless `--cairn-check` (env `cn-cardpick-chk`): 0QMW9DE588F4 (both), BHZSEBQ0SHYG (both),
 UKZK8EKNGQ67, 5 of 5 clean. `Playback.Check selftest`: the skip's plan. P12–P16 not yet seen by the user in a window.
 
+### P17–P30: choices in a fight, a Smith, a shop's card removal (0.34.0)
+
+Now these wait with the game's own screen up too, read-only, and Step picks. Env `cn-fsel-ui` (v0.114, `sts2env.ps1 solo
+cn-fsel-ui`; its Recorder storage holds the tapes of `tapes\rra20` named here). "0QMW" is 0QMW9DE588F4 `…1797079657`,
+"753" 753HAH1CM4TA `…1797079824`, "7X40" 7X40QM2N7HKV `…1797079696`, "UKZK" UKZK8EKNGQ67 `…1797080262`.
+
+| # | Do | Expect |
+|---|---|---|
+| P17 | 0QMW floor 2, Step four times (Armaments is the fourth) | The hand in its selection mode over the dimmed fight, "Confirm Card to Upgrade": Stomp and Impervious. Step: Stomp is upgraded in the hand, the fight back to normal |
+| P18 | At P17's choice: click a card; press 1; click the eye at the left, twice | The card and the key refused with the overlay's line, nothing picked; the eye shows the fight and then the choice again |
+| P19 | From P17's choice, Back; Step; Step; Back | Back: before Armaments is played, the hand normal. Step: the choice again. Step, Back: the choice again, Stomp not upgraded |
+| P20 | At P17's choice, next turn, then previous turn | Turn 2's start, then turn 1's start; no selection left over the hand |
+| P21 | 753 floor 6 (turn 3: Splash, decision 67), Step to it | "Choose a Card": Leading Strike, Murder, Repeat Shot and Skip. Click Skip: refused. Step: Murder goes into the hand |
+| P22 | 753 floor 27 (turn 1: Cosmic Indifference, decision 510) | The discard pile's cards, "Choose a card to put on top of your Draw Pile.": BEGONE! and Make It So. Step: BEGONE! taken. Decision 517 (Secret Technique): ten cards of the draw pile, Hidden Cache taken |
+| P23 | 0QMW floor 28 | The replay lands on a choice at the turn's start, before any card is played: the hand in its selection mode. Step: Unrelenting and Body Slam are chosen |
+| P24 | 0QMW floor 6 (a rest site) | The Smith's screen over the deck (13 cards), "Choose a card to Upgrade.", before the pick. Step: the Smith, Armaments upgraded |
+| P25 | At P24's screen: click a card; click the back arrow; tick View Upgrades | The first two refused, the screen stays; the cards show upgraded |
+| P26 | From P24, Step, then Back; then Back again | The Smith's screen again, the options as before it; then floor 5's map. Step: the Smith's screen |
+| P27 | 0QMW floor 24 | The Smith's screen; Step: it closes with nothing upgraded (the player changed their mind); Step: Dig |
+| P28 | At P24's screen, Take over | The screen goes and the rest site's options are free. Resume replay: the screen is back. Take over again and choose Smith: the game's own screen, yours to use; the overlay gone |
+| P29 | 7X40 floor 46 (a shop), Step four times | The removal's screen, "Choose a card to Remove.": 33 cards, the curses Clumsy and Debt first. Step: Debt removed for 30 gold. Back: the screen again, Debt in it, the gold back |
+| P30 | UKZK, player 2's icon, floor 2: Step to decision 12 (Survivor). Then player 1's icon, floor 2, decision 17 (Burning Pact). Then floor 7 as each | The Silent's hand, "Choose a card to Discard.": Step discards a Defend. As player 1 that choice goes by unseen and Burning Pact's shows. Floor 7: each sees their own Smith only |
+
+Not shown: the pick of a relic bought in a shop (29NTCMDF6R1Q floor 37, decision 480, Gnarled Hammer): it waits over the
+shop, as before.
+
+Headless, 2026-12-14, v0.114.0, Playback 0.34.0 (rebased on 0.33.4):
+- A whole tape stepped from the overlay, `open,pick:753HAH,replay,to:end`: 873 decisions, 112 picks waited at, 0 not
+  shown, 0 divergences.
+- A Back from a pick and Steps to it again, then past it, a Back into it, the same screen and no divergence each time
+  (`to:RECORD:back`): 0QMW #24, #159, #1039, #1258, #1463; 753 #242, #759, #1693, #1703, #1724, #2034, #2091, #2097,
+  #2122, #2130; 7X40 #994, #1011, #2013; 29NTCMDF6R1Q #1487 (and #1494, not shown); UKZK as player 1 #48, #367, #487 and
+  as player 2 #29, #384, #489. With next and previous turn at 0QMW floor 2 and 753 floor 6, `try:deckpick` refused on
+  each kind, and `start:6,takeover,screen:RestSiteRoom,resume,screen:NDeckUpgradeSelectScreen,takeover,handoff:rest`.
+- Keyboard mode (`kbmode,key:F8,focuswatch`) at 753's #242: the focus stays on the overlay (0.33.4).
+- With `-Windowed`, `picture` at 0QMW #24 and #159, 753 #242 and #1703, 7X40 #2013, UKZK as player 2 #29: the screens as
+  above.
+- The plain check, 8 tapes (0QMW, 753, 7X40, 0VSKKWZQY9D2, 29NTCMDF6R1Q, GF3JAA623YPV, 0HMKWXD21573, UKZK): 8 of 8 clean.
+  Its Back sweep (envs `cn-fsel-b1` to `b4`; no views there, it has no overlay), `rooms:4` with RECORD:COUNT at and after
+  the picks: 0QMW 217 Backs, 753 174, 7X40 205, UKZK 49, all clean.
+- v0.115.0 (`cn-fsel-115`): every patch applied, 188 (`tapes\v115-r17`) clean; no v0.115 tape has such a pick.
+P17–P30 not yet seen by the user in a window.
+
 ## Q. Back and Step in a Blitz merchant; the hand after a turn seek (0.32.1)
 
 The user's look of 2026-12-14 (section L's follow-ups). Set-up: the one-tape UKZK8EKNGQ67 run of section L (`tapes\rra20`
@@ -472,11 +515,11 @@ The user's look of 2026-12-14 (section L's follow-ups). Set-up: the one-tape UKZ
 
 | # | Do | Expect |
 |---|---|---|
-| Q1 | UKZK as player 2, floor 4: Step until the Silent has transformed a card, added the rare card and bought the upgrade | Each Step does one thing: a purchase with its card choice is one Step (the choice screen shows, then the pick), never two purchases at once, and no Step sits still for seconds |
-| Q2 | Then Back again and again, past the merchant into floor 3's rewards | Each Back undoes one decision: the upgrade, then the rare card, then the transform, then the Ironclad's purchases one by one; Back never stops going back |
+| Q1 | UKZK as player 2, floor 4: Step until the Silent has transformed a card, added the rare card and bought the upgrade | Each Step does one thing: the purchase (its choice screen shows), then the pick, never two purchases at once, and no Step sits still for seconds |
+| Q2 | Then Back again and again, past the merchant into floor 3's rewards | Each Back goes to the stop Step came from (0.34.1): the upgrade screen, before the upgrade, before the rare card, the transform screen, before the transform, then the Ironclad's purchases and picks one by one (no screen: theirs); Back never stops going back. As player 1: their three card screens and the transform screen, one Back each (Back passes the rewards screen between two card screens) |
 | Q3 | Step forward again from there | One decision per Step, the same as Q1 |
 | Q4 | Inside the merchant, Watch as player 1, then player 2, between purchases and with a card choice open | Each switch lands where it left (with the other player's choice screen up if it was); Back and Step go on one decision at a time |
-| Q5 | BHZSEBQ0SHYG floor 20 (three card-reward purchases): Step through, then Back out of the room and Step in again | Each purchase opens its card screen and its pick is the next Step; Back from the map goes to before the last purchase, then one purchase per Back |
+| Q5 | BHZSEBQ0SHYG floor 20 (three card-reward purchases): Step through, then Back out of the room and Step in again | Each purchase opens its card screen and its pick is the next Step; Back from the way out goes to the last purchase's card screen, then before it, and so on; in the first purchase the three card screens come one per Back (Epic Retrieval's, Quick Shot's, the skipped one), the earlier picks made and the later ones not, then before the purchase (0.34.1) |
 | Q6 | UKZK as player 2: the floor strip's floor 3, turn 6 (a turn seek from the run's start) | Every card of the Silent's hand drawn in its place (before: the second card, Survivor, missing) |
 
 Headless (`--cairn-ui`, envs `cn-blitz-back`, `cn-blitz-sp`, v0.114.0, Playback 0.32.1 on main's 0.32.0), clean:
@@ -488,6 +531,9 @@ UKZK `seat:2,start:4`, 14 Steps, 16 Backs (to #303 on floor 3's rewards), 14 Ste
 The user's look at 0.32.1 (2026-12-14): Q1 and Q5 hung 15 s leaving the merchant and queued the Steps pressed meanwhile,
 and Backs inside the merchant showed the table as after its last purchase; fixed in 0.33.3 (section R).
 
+Q2, Q5 and P14 changed in 0.34.1 (Back stops at each pick inside a purchase; before, it went to before the purchase).
+Headless and in window pictures as `playback/CLAUDE.md` 0.34.1 says; not yet seen by the user in a window.
+
 ## R. The Blitz merchant's table, leaving it, and Steps pressed during a wait (0.33.3)
 
 The user's look at 0.32.1, the room, Back and exit side (the card screens are section P). Set-up as section Q.
@@ -497,7 +543,7 @@ The user's look at 0.32.1, the room, Back and exit side (the card screens are se
 | R1 | UKZK as player 2, floor 4: click the merchant to open his table, then Step through the purchases and out of the room | No Step waits long; the vote after the Ironclad's purchases (decision 136) and the Silent's (142) are as quick as the others; the table may stay open |
 | R2 | During a slow Step (out of the shop into the next fight), press Step several times | One decision: the replay stops at the fight's first decision, not several decisions later |
 | R3 | Step through the merchant, then Back one decision at a time to before the Silent's first purchase, opening the table after each Back | The table shows what was on offer then: an item undone is back in full colour, "You may choose N more items" counts up; the room's small table shows its tokens again |
-| R4 | From the next fight, Back into the merchant (a load), then open the table | As when leaving it forward: the three bought items gone, the three left greyed, "You can't choose any more items" |
+| R4 | From the next fight, Back into the merchant (a load), then open the table | As when leaving it forward: the three bought items gone, the three left greyed, "You can't choose any more items". Before it is opened, the small table in the room is bare: the game hides every token there once the choices are used, going forward too |
 | R5 | BHZSEBQ0SHYG floor 20: R1 to R4 there (three card-reward purchases) | The same; leaving the room is quick with the table open |
 | R6 | Seek to floor 4 (UKZK) or floor 20 (BHZSEBQ0SHYG), and Back into the merchant from the next fight; watch the upper left as the cover comes off | The merchant's hand does not slide across the screen; it stays at its place |
 
@@ -507,12 +553,19 @@ BHZSEBQ0SHYG `start:20,rug`, 7 Steps, `steps:5`, Backs to #668 with `rug` checks
 back into the shop. Window pictures (`picture`) of R3 and R4 match the expectations. R1–R6 not yet seen by the user in a
 window.
 
-## S. The overlay keeps the keys' focus through a replay (0.33.4, `FOCUS.md`)
+The user's look at R4 on 0.33.3 (2026-12-14): the room's small table looks empty on the first Back in from the next
+floor. It is the game's own look, not the load's: after the last choice the game marks the items left as no longer on
+offer, and the room's table shows a token only for an item on offer (`NBlitzMerchantButton.UpdateTokens`). Window
+pictures on 0.33.4 at UKZK #329 and BHZSEBQ0SHYG #700, reached by Steps and by the Back from the next fight, show the
+same bare table, and the same greyed items once it is opened.
+
+## S. The overlay keeps the keys' focus until F8 dismisses it (0.33.4, 0.34.2, `FOCUS.md`)
 
 Tapes: 0QMW9DE588F4 (`…_1797079657`) and UKZK8EKNGQ67 (`…_1797080262`), both in `tapes\rra20`, each with its `.tail`
-(v0.114). Set-up for each case: start the replay at the floor given, press an arrow key (keyboard-only mode, the game's
-key hints show), press F8 (gold frame on Play), right arrow to Step. "Step" below is Space (or Enter) on that button,
-the mouse left alone. Expect throughout: the gold frame stays on Step, and no card, option, reward or map room lights up.
+(v0.114). Set-up for each case: start the replay at the floor given and press an arrow key (keyboard-only mode: the game's
+key hints show, and the gold frame is on Play at once, no F8 needed), right arrow to Step. "Step" below is Space (or
+Enter) on that button, the mouse left alone. Expect throughout: the gold frame stays on Step, and no card, option,
+reward or map room lights up.
 
 | # | Do | Expect |
 |---|---|---|
@@ -520,16 +573,19 @@ the mouse left alone. Expect throughout: the gold frame stays on Step, and no ca
 | S2 | Go on: Step through the rewards, the card reward and the map into floor 3 | The same as each screen opens and closes |
 | S3 | 0QMW floor 4 (Abyssal Baths) and floor 38 (Self Help Book, an enchant screen): Step to the map | The same as the options and the card screen appear |
 | S4 | 0QMW floor 6 (rest site, Smith) and floor 10 (chest): Step to the map | The same |
-| S5 | UKZK floor 4 (Blitz merchant, a transform, card rewards): Step into floor 5's fight, then Back twice with the keys (left arrow to Back) | The frame stays on Step; after each Back it is on Back again once the cover is off |
+| S5 | UKZK as player 2, floor 4 (Blitz merchant, a transform, card rewards): Step into floor 5's fight, then Back with the keys (left arrow to Back) into floor 4; then from floor 7, Backs into floor 6's chest | The frame stays on Step; after each Back, the ones that reload too, it is on Back again once the cover is off |
 | S6 | UKZK floor 7 (rest site): Step to the boss's fight | The same as S4 |
 | S7 | 0QMW floor 3: right arrow on to Play, or left to it, and let it Play through the fight and the rewards; then press it again | The frame stays on Play; the second press pauses |
-| S8 | 0QMW floor 2, frame on Step: press W, then F8; then Q (the deck), Q again, then F8 | W: the first potion slot is highlighted, the frame is gone; Q: the deck opens and the arrows move in it; each F8 gives the frame back |
-| S9 | 0QMW floor 2, frame on Step: press the map key (Tab) | Say what happens: the map opens and its rooms take the arrows, or Tab only moves the frame (not proven headless) |
-| S10 | Frame on Step: Escape, arrows in the pause menu, Resume | The menu takes the arrows; after Resume the game's screen has the focus, F8 gives the frame back |
+| S8 | 0QMW floor 11, frame on Step: W, arrows; W again. Then W, Space on the potion, Escape | W: the first potion is highlighted, the arrows move along the bar; W again: the frame is back on Step. Space opens the potion's popup with the focus in it; Escape closes it and the frame is back on Step, without F8 |
+| S9 | 0QMW floor 2, frame on Step: Tab, arrows, Tab; Q (the deck), arrows, Space on a card, Escape, Q | The map, the deck and the card shown large each take the arrows while open; the frame is back on Step when the map and the deck close (a mod that uses Tab itself can keep it from opening the map) |
+| S10 | Frame on Step: Escape, arrows in the pause menu, Resume | The menu takes the arrows; after Resume the frame is back on Step, without F8 |
 | S11 | 0QMW floor 2, frame on Step: press F8 (the panel hides), then arrows; F8 again | A card in the hand is highlighted at once and the arrows move along the hand (before 0.33.4 nothing was); F8 shows the panel with the frame |
 | S12 | 0QMW floor 9: Take over with the keys, then E (End Turn) | The run is yours, the overlay goes, the arrows reach your hand when the next turn starts |
-| S13 | UKZK floor 9: Step to the tape's end, then F8 | The panel hides and the arrows reach the game's screen |
+| S13 | UKZK floor 9: Step to the tape's end, then F8 | The frame stays on the overlay at the end; F8 hides the panel and the arrows reach the game's screen |
 | S14 | S1, S2 and S8 with a controller, if at hand | The same |
+| S15 | Frame on Step: move the mouse, then press an arrow key | The frame goes with the mouse and is back on Step with the key |
+| S16 | Frame on Step: seek to another floor from the strip, then switch the player with Watch as (UKZK) | The frame is on the overlay when each is done |
 
-Headless (`--cairn-ui`, envs `cn-focus-a`, `cn-focus-b`, v0.114.0, Playback 0.33.4), 2026-12-14, clean: S1–S8 and S10–S13
-with `focuswatch` and `gamefocus` (`FOCUS.md` section 3). Not yet seen in a window.
+In the game's window by script (`--cairn-ui` with `-Windowed`, envs `cn-focus-a`, `cn-focus-b`, v0.114.0, Playback 0.34.2),
+2026-12-14, clean: S5, S8 to S10 with S13, S15 and S16; headless S1 to S12 (`FOCUS.md` section 3; Tab itself in
+`cn-focus-c`). Not yet seen by the user.

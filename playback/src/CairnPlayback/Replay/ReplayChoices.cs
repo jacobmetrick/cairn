@@ -24,9 +24,9 @@ internal sealed class ChoiceRequest
     public int MaxSelect { get; init; }
     /// <summary>The combat (the game's combat state) the request was asked in; null when asked outside combat.</summary>
     public WeakReference<object>? Combat { get; init; }
-    /// <summary>Shows the game's own screen for this selection, read-only (<see cref="DeckSelectView"/>); null when the
-    /// replay does not know it (a combat's card selections).</summary>
-    public Func<MegaCrit.Sts2.Core.Nodes.Screens.CardSelection.NCardGridSelectionScreen>? Show { get; init; }
+    /// <summary>Shows the game's own selection for this request, read-only (<see cref="DeckSelectView"/>); null when the
+    /// replay does not know it (a mod asking the selector itself).</summary>
+    public Func<ShownSelection>? Show { get; init; }
 }
 
 /// <summary>

@@ -1059,6 +1059,7 @@ internal sealed partial class ReplayController
         if (_broker.HasPending)
         {
             var request = _broker.Dequeue();
+            CheckShownAhead(step, request);
             what = request.Description;
             error = request.Fulfil(recorded);
         }

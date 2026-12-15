@@ -112,6 +112,7 @@ internal static partial class UiCheck
     {
         if (MegaCrit.Sts2.Core.Nodes.Screens.Map.NMapScreen.Instance is { IsOpen: true }) return "map";
         if (MegaCrit.Sts2.Core.Nodes.Screens.Overlays.NOverlayStack.Instance?.Peek() is { } top) return top.GetType().Name;
+        if (DeckSelectView.HandShown) return "hand selection";
         if (MegaCrit.Sts2.Core.Combat.CombatManager.Instance.IsInProgress) return "combat";
         return MegaCrit.Sts2.Core.Runs.RunManager.Instance.DebugOnlyGetState()?.CurrentRoom?.GetType().Name ?? "none";
     }
@@ -256,6 +257,40 @@ internal static partial class UiCheck
                 return after != to ? $"the replay went on past step {to?.Number} to {after?.Number} by itself"
                     : to != null && to.Number - from.Number > 1 ? $"{to.Number - from.Number} decisions for one wait's Steps (step {from.Number} to {to.Number})" : null;
             }
+            case "to": // to:RECORD[:back] (or to:end): Step until the replay waits at RECORD, writing at each of the watched player's
+                       // picks on the way which screen shows it; "not shown" is a pick waited at over the room or the fight (0.34.0).
+                       // With :back, at each such pick a Back and the Steps to it again, then the pick, a Back into it and the pick again
+            {
+                bool backs = arg.EndsWith(":back", StringComparison.Ordinal);
+                if (backs) arg = arg[..^5];
+                int record = arg == "end" ? int.MaxValue : int.Parse(arg, CultureInfo.InvariantCulture);
+                int picks = 0, unseen = 0;
+                for (int n = 0; n < 5000; n++)
+                {
+                    if (ReplaySession.Current?.Controller is not { } c) return "no replay";
+                    if (c.Stuck != null) return $"stuck at {c.PausedAt?.Record.Describe()}: {c.Stuck}";
+                    if (c.PausedAt is { Role: Core.StepRole.Choice } pick && !c.Script.IsTeammates(pick.Record))
+                    {
+                        string on = Screen();
+                        bool shown = on.EndsWith("Screen", StringComparison.Ordinal) || on.EndsWith("Selection", StringComparison.Ordinal) || on == "hand selection";
+                        picks++;
+                        if (!shown) unseen++;
+                        Write($"  pick #{pick.Record.Index} floor {ReplaySession.Current.Floor}: {(shown ? on : $"not shown ({on})")}");
+                        if (backs && pick.Record.Index <= record && await BackAndAgainAsync(pick.Record.Index, on) is { } lost) return lost;
+                    }
+                    // A Back by a load starts a new replay.
+                    c = ReplaySession.Current?.Controller ?? c;
+                    if (c.AtEnd || c.PausedAt is { } at && at.Record.Index >= record)
+                    {
+                        Write($"  {picks} pick(s) waited at, {unseen} not shown");
+                        return record != int.MaxValue && c.PausedAt?.Record.Index != record ? $"went past #{record} to {(c.AtEnd ? "the end" : "#" + c.PausedAt?.Record.Index)}" : null;
+                    }
+                    if (await PressAndSettle("CairnStep") is { } why) return why;
+                }
+                return $"#{record} not reached";
+            }
+            case "screen": // screen:NAME: what is on screen, as each line's "screen" says it (+ for a space; 0.34.0)
+                return Screen() == arg.Replace('+', ' ') ? null : $"the screen is {Screen()}, not {arg.Replace('+', ' ')}";
             case "back": return await PressAndSettle("CairnBack");
             case "duringplay": return await DuringPlayAsync(arg); // Back, turns and floors pressed while the replay plays (UiCheckDuringPlay.cs)
             case "cards": // each hand card node's state, in the game's log (a card drawn blank after a turn seek)
@@ -306,6 +341,10 @@ internal static partial class UiCheck
                 await Frames(2);
                 return cm.IsUsingDirectionalNavigation ? null : "keyboard-only mode not set";
             }
+            case "mousemode": // the mouse is the input again, as a nudge of it in a window (0.34.2)
+                MegaCrit.Sts2.Core.Nodes.CommonUi.NControllerManager.Instance?.ForceMouseMode();
+                await Frames(2);
+                return null;
             case "overlayfocus": // the overlay holds the focus (after key:F8 in keyboard mode); the owner is written
             {
                 var owner = ((SceneTree)Engine.GetMainLoop()).Root.GuiGetFocusOwner();
@@ -648,6 +687,32 @@ internal static partial class UiCheck
         return null;
     }
 
+    /// <summary>At a pick (its record): a Back and Steps to it again, then past it, a Back into it. The screen must be the
+    /// same each time and no divergence more; the replay is left waiting at the pick.</summary>
+    private static async Task<string?> BackAndAgainAsync(int pick, string screen)
+    {
+        int Diverged() => ReplaySession.Current?.Controller?.Divergences.Count ?? -1;
+        int At() => ReplaySession.Current?.Controller is { } c ? c.AtEnd ? int.MaxValue : c.PausedAt?.Record.Index ?? -1 : -1;
+        int before = Diverged();
+        if (await PressAndSettle("CairnBack") is { } why) return why;
+        int back = At();
+        if (back == pick) return $"a Back from the pick #{pick} stayed there";
+        string backScreen = Screen();
+        for (int i = 0; i < 20 && At() != pick; i++) if (await PressAndSettle("CairnStep") is { } no) return no;
+        if (At() != pick) return $"Steps after the Back from #{pick} (to #{back}) went to #{At()}";
+        if (Screen() != screen) return $"pick #{pick} shows {Screen()} after a Back and Steps, {screen} before";
+        if (await PressAndSettle("CairnStep") is { } past) return past;
+        int next = At();
+        string nextScreen = Screen();
+        if (await PressAndSettle("CairnBack") is { } again) return again;
+        int into = At();
+        for (int i = 0; i < 20 && At() != pick; i++) if (await PressAndSettle("CairnStep") is { } no) return no;
+        if (At() != pick) return $"Steps after the Back from #{next} (to #{into}) went to #{At()}";
+        if (Screen() != screen) return $"pick #{pick} shows {Screen()} after a Back into it, {screen} before";
+        Write($"    Back to #{back} ({backScreen}) and again; past it to #{next} ({nextScreen}), Back to #{into}");
+        return before >= 0 && Diverged() > before ? $"{Diverged()} divergence(s) after the Backs at #{pick}, {before} before" : null;
+    }
+
     private static async Task<string?> PressAndSettle(string name)
     {
         if (Find<Button>(name) is not { } b) return $"no button {name}";
@@ -713,14 +778,37 @@ internal static partial class UiCheck
             }
             case "deckpick":
             {
-                // The first card on a deck selection screen (a transform, an upgrade), as the player's click: the grid's
-                // HolderPressed signal, which the screen's OnCardClicked answers (the input guard's entry point).
+                // The first card of a card selection on screen, as the player's click (the input guard's entry points): the
+                // hand in its selection mode (0.34.0: its holder's Pressed signal), the choice of up to three cards (the
+                // same), or a grid (a transform, a pile: the grid's HolderPressed, which the screen's OnCardClicked answers).
+                if (DeckSelectView.HandShown)
+                {
+                    var held = MegaCrit.Sts2.Core.Nodes.Combat.NPlayerHand.Instance?.ActiveHolders.FirstOrDefault();
+                    if (held == null) return "no card to choose in the hand";
+                    held.EmitSignal(MegaCrit.Sts2.Core.Nodes.Cards.Holders.NCardHolder.SignalName.Pressed, held);
+                    return null;
+                }
+                if (MegaCrit.Sts2.Core.Nodes.Screens.Overlays.NOverlayStack.Instance?.Peek() is MegaCrit.Sts2.Core.Nodes.Screens.CardSelection.NChooseACardSelectionScreen choose)
+                {
+                    if (All(choose).OfType<MegaCrit.Sts2.Core.Nodes.Cards.Holders.NCardHolder>().FirstOrDefault() is not { } offered) return "no card on the choice screen";
+                    offered.EmitSignal(MegaCrit.Sts2.Core.Nodes.Cards.Holders.NCardHolder.SignalName.Pressed, offered);
+                    return null;
+                }
                 if (MegaCrit.Sts2.Core.Nodes.Screens.Overlays.NOverlayStack.Instance?.Peek() is not MegaCrit.Sts2.Core.Nodes.Screens.CardSelection.NCardGridSelectionScreen screen)
                     return "no card selection screen on top";
                 if (All(screen).OfType<MegaCrit.Sts2.Core.Nodes.Cards.NCardGrid>().FirstOrDefault() is not { } grid
                     || All(grid).OfType<MegaCrit.Sts2.Core.Nodes.Cards.Holders.NCardHolder>().FirstOrDefault() is not { } holder)
                     return "no card on the card selection screen";
                 grid.EmitSignal(MegaCrit.Sts2.Core.Nodes.Cards.NCardGrid.SignalName.HolderPressed, holder);
+                return null;
+            }
+            case "rest":
+            {
+                // The first rest site option that can be chosen, as the player's click (0.34.0: Take over at a Smith's pick).
+                if (FindAny<MegaCrit.Sts2.Core.Nodes.RestSite.NRestSiteButton>() is not { } option) return "no rest site option";
+                var usable = All(((SceneTree)Engine.GetMainLoop()).Root).OfType<MegaCrit.Sts2.Core.Nodes.RestSite.NRestSiteButton>()
+                    .FirstOrDefault(b => b.IsEnabled && b.Option.OptionId == "SMITH") ?? option;
+                usable.ForceClick();
                 return null;
             }
             case "endturn":

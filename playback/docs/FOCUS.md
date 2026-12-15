@@ -1,9 +1,10 @@
-# The overlay's keyboard focus and the game's focus grabs (Playback 0.33.4)
+# The overlay's keyboard focus and the game's focus grabs (Playback 0.33.4, 0.34.2)
 
-With a controller or in keyboard mode (an arrow key pressed) F8 gives the overlay the focus, so a replay can be driven
-with the keys. The game moves the focus to its own controls as its screens change. In a replay those moves are the
-run's, not the viewer's, and each took the viewer out of the overlay. 0.32.2 fixed the treasure room alone
-(`TREASURE-HANDS.md` section 5); 0.33.4 has one guard for all of them, `src/CairnPlayback/Ui/GameFocus.cs`.
+The rule (the user, 2026-12-14): **while the overlay is shown and the keys or a controller are in use, the overlay has
+the focus, until F8 dismisses it.** The game moves the focus to its own controls as its screens change. In a replay
+those moves are the run's, not the viewer's, and each took the viewer out of the overlay. 0.32.2 fixed the treasure room
+alone (`TREASURE-HANDS.md` section 5); 0.33.4 has one guard for all of them, `src/CairnPlayback/Ui/GameFocus.cs`; 0.34.2
+makes the focus come back by itself from the game's screens the viewer opens.
 
 ## 1. Where the game moves the focus
 
@@ -31,19 +32,29 @@ the tree (a Back's or a seek's cover).
 
 ## 2. The guard
 
-While a replay session holds the run and the overlay holds the focus:
+While a replay session holds the run and the panel is shown, with directional input:
 
-- a `TryGrabFocus` is left out (logged: "The game's focus grab for … left out");
-- a focus that was dropped comes back on the next frame, to the overlay's control that had it (Play when that is gone).
+- a `TryGrabFocus` of the game's is left out (logged: "The game's focus grab for … left out");
+- a focus that is anywhere else comes back on the next frame, to the overlay's control that had it last (Play when there
+  is none). That covers a focus that was dropped, the first arrow key of a replay, an arrow key after the mouse was used,
+  and a screen (a mod's) that calls Godot's `GrabFocus` itself.
 
-The game's behaviour is untouched when the overlay does not hold the focus, with the mouse, at the tape's end, after Take
-over, after Stop, and in the unattended check (no session).
+The viewer's own way to the game borrows the focus, and gives it back by itself (0.34.2; in 0.33.4 only F8 did):
 
-The viewer's own way to the game stays. For 10 frames after one of their game keys (`NHotkeyManager.Dispatch`: the
-potions, the deck) a grab goes through, and so does one inside the capstone screens (the pause menu) or the game's
-popups; the overlay then no longer holds the focus, and F8 gives it back. The confirm key does not count: its release
-after a press on the overlay's focused button reaches the game too, where the chest, the merchant and the ping button
-are bound to it.
+| Borrower | Takes it | Gives it back |
+|---|---|---|
+| Deck and other piles, pause menu, settings (capstone screens), a popup, the feedback screen, an inspected card or relic, the console | Whenever one is open, however it was opened | When the last of them closes |
+| The top bar: potions, relics, the players | By the game's key (W), then the arrows inside it | The key again, the potion popup closing (Escape, or its choice made), or the arrows leaving the bar for the screen below. While a potion's target is picked the game has it |
+| The map | By the game's key (Tab), not when the replay opens it | When it closes |
+
+A key is the viewer's for 10 frames (`NHotkeyManager.Dispatch`). The confirm key does not count: its release after a press
+on the overlay's focused button reaches the game too, where the chest, the merchant and the ping button are bound to it.
+The replay going on (Play) does not end a loan. F8 takes the focus back from the top bar or the map at once. A text field
+being typed in is never left.
+
+The focus is the game's to move when F8 has hidden the panel, with the mouse, while Take over is armed and after it, at
+the tape's end, after Stop, and in the unattended check (no session). Armed or at the end, the overlay keeps the focus
+it has until F8 hides it, which gives it to the game's screen.
 
 Two ways back to the game's screen were fixed with it:
 
@@ -51,7 +62,8 @@ Two ways back to the game's screen were fixed with it:
   panel drops its focus at once, and the code asked after hiding, so nothing had the focus until the game's next grab.
 - Take over by a game key with the focus still on the overlay gives it to the game's screen as the overlay goes.
 
-Limit: a mod's screen that calls Godot's `GrabFocus` itself, not the game's helper, still takes the focus.
+Where the game's screen has nothing to focus (a rest site with every option done) F8 leaves the focus nowhere, as the game
+does; its Proceed key works.
 
 ## 3. Proof
 
@@ -65,8 +77,16 @@ game's). Envs `cn-focus-a`, `cn-focus-b` (v0.114.0, headless), 2026-12-14:
 - 0.33.4, clean, divergences 0: the same two, then 0QMW floors 6 (rest site), 10 (chest), 36 and 38 (events, an enchant
   screen), a rewards seek, turn seeks, Play and Backs; UKZK floors 6 (Blitz chest), 7 (rest site) and 9 to its end;
   753HAH1CM4TA floors 4 and 21 and ER0ZY92QYFGU floors 21 and 36 (shops), ER0Z floor 38's event fight.
-- Still the game's: `key:W` (potions), `key:Q` (deck) and `pause` from a focused overlay, F8 hiding it, Take over by a
-  card and by End Turn. Step pressed by the confirm action (`press`) keeps the focus.
+- Step pressed by the confirm action (`press`) keeps the focus; F8 hiding it, and Take over by a card and by End Turn,
+  give it to the game.
 
-Not proven headless: the map key (Tab opens no map in that harness, on 0.33.3 either), a real controller, a window. The
-manual cases: `UI-MANUAL-TESTS.md` S.
+0.34.2, 2026-12-14, with the game's window open (`-Windowed`): UKZK8EKNGQ67 as player 2 from floor 5 with `focuswatch`,
+its first focus by an arrow key: three Backs (the first a load into floor 4), Steps into floor 5, a seek to floor 7,
+three Backs into floor 6's chest by load, Steps into floor 7, `watch:1` and `watch:2`; then `mousemode`, an arrow key,
+W, Q and the pause menu each borrowing and giving back, the tape's end and F8 there. (0.33.4 passed the same Steps,
+Backs, seek and seat switches in a window too.) 0QMW floor 11: the potion popup and Escape, the map. The same headless,
+and the 45 Steps, seeks, turn seeks, Play and Backs of 0.33.4's proof.
+
+Tab opens no map in an env with the stats mod of sts2-envs' template, which takes Tab itself; without it (env
+`cn-focus-c`) Tab opens the map and gives the focus back. A real controller was not tried. The manual cases:
+`UI-MANUAL-TESTS.md` S.

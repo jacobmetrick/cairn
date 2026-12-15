@@ -325,8 +325,8 @@ internal sealed class FocusKeeper
         _default = fallback;
     }
 
-    /// <summary>The focus is on a control of some kind, the panel's or not.</summary>
-    public bool AnyFocus => GodotObject.IsInstanceValid(_root) && _root.GetViewport()?.GuiGetFocusOwner() != null;
+    /// <summary>The control with the focus, the panel's or not.</summary>
+    public Control? Owner => GodotObject.IsInstanceValid(_root) ? _root.GetViewport()?.GuiGetFocusOwner() : null;
 
     /// <summary>Whether the panel has the focus; its control is kept for <see cref="Restore"/>.</summary>
     public bool Note()

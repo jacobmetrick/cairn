@@ -440,7 +440,8 @@ internal static class ReplayOverlay
     /// <summary>
     /// The overlay's key (and a controller's way in, the charm): with a controller or the keyboard, a shown panel without the focus
     /// takes it, a focused one hides; with the mouse it hides or shows. A hidden panel gives the focus back to the game's
-    /// screen. The panel never takes the focus by itself: the game's own keys (W for the potions, the map's) keep working.
+    /// screen. While the panel is shown the keys' focus is its own (<see cref="GameFocus"/>, 0.34.2; before, it never took it by
+    /// itself): the game's own keys (W for the potions, the deck's, the map's) borrow it.
     /// </summary>
     public static void TogglePanel(bool fromKey, string from = "key")
     {
@@ -450,10 +451,10 @@ internal static class ReplayOverlay
         if (_panel.Visible && keys && fromKey && !HasFocus()) { _keeper.Grab(); Refresh(); return; }
         bool had = HasFocus(); // before: hiding the panel drops its focus at once
         _panel.Visible = !_panel.Visible;
+        if (!_panel.Visible) GameFocus.LetGo();
         if (_panel.Visible) { if (keys) _keeper.Grab(); }
         else if (had)
         {
-            GameFocus.LetGo();
             _panel.GetViewport()?.GuiReleaseFocus();
             try { MegaCrit.Sts2.Core.Nodes.Screens.ScreenContext.ActiveScreenContext.Instance.FocusOnDefaultControl(); }
             catch (Exception ex) { ModEntry.LogError("overlay: " + ex.Message); }
@@ -776,7 +777,7 @@ internal static class ReplayOverlay
         _keyDown = down;
         // The mouse is the input again: the panel lets go of the focus, so hover and tooltips work as they do elsewhere.
         if (!FocusKeeper.WantsFocus() && HasFocus()) _panel!.GetViewport()?.GuiReleaseFocus();
-        GameFocus.Frame(_keeper!, canHold: _panel!.Visible && _panel.FocusBehaviorRecursive != Control.FocusBehaviorRecursiveEnum.Disabled);
+        GameFocus.Frame(_keeper!, _panel!.Visible);
         if (Time.GetTicksMsec() - _lastRefresh > 250) Refresh();
         else UpdateHint();
     }
