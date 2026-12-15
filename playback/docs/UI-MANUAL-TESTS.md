@@ -320,6 +320,8 @@ and stopped going back; in a treasure room the hands cover the overlay and the t
 The hand card and the Blitz merchant's Backs are fixed in 0.32.1 (section Q; the hand card was floor 3's turn 6, not
 floor 2's: the user's log has the seek to record #288).
 
+L5, L6, L14 and L15 passed in a window 2026-12-15 (section U).
+
 ## M. Leaving a replay and a taken-over run (0.31.0)
 
 **Passed in a window, 2026-12-14** (the user, env `cn-pmgu`, v0.114, Playback 0.31.0): every case below.
@@ -447,7 +449,7 @@ Headless (`--cairn-ui`), 2026-12-14, `cn-cardpick` with Playback 0.32.0, all cle
 UKZK8EKNGQ67 `seat:2,start:2:Rewards` (player 2's pick #140 waits on its card screen) and `seat:1` (claim #142 opens it,
 pick #143 waits); BHZSEBQ0SHYG `start:20`, its five picks each on its card screen, Backs among them. With `-Windowed`,
 `picture` at the older tape's #48 and at UKZK's player 2 #140 shows the three cards and Skip under the paused overlay.
-P5, P7, P8 and P10 passed in a window 2026-12-15 (section U), P9 asked; the others are for tapes from before Recorder 1.9.0, not tested (section U).
+P5 and P7–P10 passed in a window 2026-12-15 (section U); the others are for tapes from before Recorder 1.9.0, not tested (section U).
 
 
 ### P12–P16: deck selections and a skipped card reward (0.33.2)
@@ -517,7 +519,7 @@ Headless, 2026-12-14, v0.114.0, Playback 0.34.0 (rebased on 0.33.4):
   Its Back sweep (envs `cn-fsel-b1` to `b4`; no views there, it has no overlay), `rooms:4` with RECORD:COUNT at and after
   the picks: 0QMW 217 Backs, 753 174, 7X40 205, UKZK 49, all clean.
 - v0.115.0 (`cn-fsel-115`): every patch applied, 188 (`tapes\v115-r17`) clean; no v0.115 tape has such a pick.
-P17–P29 passed in a window 2026-12-15 (section U), P30 asked.
+P17–P30 passed in a window 2026-12-15 (section U).
 
 ## Q. Back and Step in a Blitz merchant; the hand after a turn seek (0.32.1)
 
@@ -600,7 +602,7 @@ reward or map room lights up.
 
 In the game's window by script (`--cairn-ui` with `-Windowed`, envs `cn-focus-a`, `cn-focus-b`, v0.114.0, Playback 0.34.2),
 2026-12-14, clean: S5, S8 to S10 with S13, S15 and S16; headless S1 to S12 (`FOCUS.md` section 3; Tab itself in
-`cn-focus-c`). S1–S4, S7–S12 and S15 passed in a window 2026-12-15 (section U), the map key aside; S14 needs a controller.
+`cn-focus-c`). S1–S13, S15 and S16 passed in a window 2026-12-15 (section U), the map key aside; S14 needs a controller.
 
 ## T. Back and seeks pressed while the replay plays (0.34.4)
 
@@ -626,11 +628,9 @@ Headless: `--cairn-ui`'s `duringplay:COUNT[:SEED[:BUTTONS]]`, results in `../CLA
 
 ## U. The user's walkthrough of 2026-12-15 (Playback 0.34.5, Recorder 1.19.0, env `cn-seat-win`, v0.114.0)
 
-**Passed:** D3, D4, D11, D18, O1–O7, P5, P7, P8, P10, P12–P29, Q1–Q6, R1–R6, S1–S4, S7–S12, S15, T1–T8, each with the
+**Passed:** D3, D4, D11, D18, L5, L6, L14, L15, O1–O7, P5, P7–P10, P12–P30, Q1–Q6, R1–R6, S1–S13, S15, S16, T1–T8, each with the
 points below where one is named. The 0QMW9DE588F4 cases were partly done on its timed copy TSTR0QMW9DE5
 (`…_1797079657`, the same decisions).
-
-**Asked, no answer yet:** L5, L6, L14, L15, P9, P30, S5, S6, S13, S16 (the last group; the user named only U10 to U12).
 
 **Not done:** S14 (a controller: do S1, S2 and S8 with one at the next look, after the points below); the map key in S9
 (Tab did nothing, probably Spirebird's own Tab hotkey in this env: try without Spirebird); L9 (no co-op tape with
