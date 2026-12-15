@@ -75,6 +75,7 @@ internal static partial class UiCheck
         ((SceneTree)Engine.GetMainLoop()).Quit();
     }
 
+    private static List<(string Row, float Top, float Height)> _rows = new();
     private static bool _focusWatched;
     private static readonly List<string> _focusLeaks = new();
 
@@ -542,7 +543,7 @@ internal static partial class UiCheck
             }
             case "speed":
             {
-                if (Find<HSlider>("CairnSpeed") is not { } slider) return "no speed slider";
+                if (Find<HSlider>("CairnSpeed") is not { } slider) return "no speed slider (it is in the details)";
                 slider.Value = Core.SpeedScale.ToSlider(double.Parse(arg, CultureInfo.InvariantCulture));
                 return null;
             }
@@ -618,6 +619,20 @@ internal static partial class UiCheck
                 PlaybackStorage.Files.Write(file, image.SavePngToBuffer());
                 ModEntry.Log($"ui picture: {WorkDir.Where(file)}");
                 return null;
+            }
+            case "rows": // rows:keep notes where the panel's rows are; rows:same fails when one of them moved since, or the
+                         // focused control's line is above another row than the details (0.35.2)
+            {
+                await Frames(3);
+                var rows = ReplayOverlay.RowPlaces();
+                Write("  rows: " + string.Join(", ", rows.Select(r => $"{r.Row} {r.Top:0.#}+{r.Height:0.#}")));
+                if (arg == "keep") { _rows = rows; return null; }
+                int hint = rows.FindIndex(r => r.Row == "hint");
+                var wrong = hint < 0 ? new List<string>() : rows.Skip(hint + 1).Where(r => r.Row is not ("details" or "speed")).Select(r => r.Row + " is under the focused control's line").ToList();
+                foreach (var (row, top, _) in _rows.Where(r => r.Row is not "hint"))
+                    if (rows.FindIndex(r => r.Row == row) is var i && (i < 0 || Math.Abs(rows[i].Top - top) > 0.5f)) wrong.Add(i < 0 ? $"{row} went away" : $"{row} moved from {top:0.#} to {rows[i].Top:0.#}");
+                wrong.AddRange(rows.Where(r => r.Row is not "hint" && _rows.All(o => o.Row != r.Row)).Select(r => $"{r.Row} came up"));
+                return wrong.Count > 0 ? string.Join("; ", wrong) : null;
             }
             case "layout": // where the charm sits: its parents up to the window and its neighbours, in the game's log
             {

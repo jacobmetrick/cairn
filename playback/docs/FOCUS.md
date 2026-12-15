@@ -69,7 +69,7 @@ does; its Proceed key works.
 
 - **A control that greys out or goes away under the focus is left** (`LeaveUnusable`): for the nearest usable one to its
   left or right, counted in shown buttons (the left of two as near), else the nearest row's. A closed chooser's focus goes
-  to its floor on the strip; the speed row's, gone with Play, to Play. While a load, a Back or a seek is under way every
+  to its floor on the strip; the speed row's, as the details close, to the Details button. While a load, a Back or a seek is under way every
   button is greyed for it, so the focus stays on the pressed one, and moves only if it is still greyed after.
 - **The arrows follow the screen** (`FocusRows`, `LinkFocus`): up and down go through the rows in the order they are drawn,
   left and right along a row, always to a usable control. Every control has all four: without a link Godot takes the
@@ -116,3 +116,8 @@ Tab opens no map in an env with the stats mod of sts2-envs' template, which take
   UKZK8EKNGQ67's Watch as, and its end (Back). The fight's end, its start and F8 in the game's window too. The scripts of 0.34.2 above as they were
   (in a window the co-op one, as on 0.33.6, finds nothing to focus at floor 7's rest site with its options done, and has one
   Step more than the tape).
+
+0.35.2, 2026-12-15, the same envs: the speed row is in the details only, so while playing the order is the same as when
+not: the buttons, Watch as, Floors, the strip, Attention, then with the details open the slider and As played. The focused
+control's line is the panel's last, above the details. `--cairn-ui`'s `rows:keep` and `rows:same` check that no row moves
+as the focus does or Play starts and stops.

@@ -102,9 +102,9 @@ placeholder; with the mod back it draws as with the `.run` (`RUN-HISTORY.md` sec
 | C1 | Look at the panel | Top right, under the game's top bar (not over the map, deck or settings buttons) ; drawn as the game's tooltips (their background and shadow); the strip's scroll bar and the slider inside its border |
 | C2 | Hover each button | A tooltip with its name and what it does |
 | C3 | Step a few decisions | Each decision played at the game's own speed, with its animations |
-| C4 | Play | The speed slider appears above the strip; decisions at that speed; Pause stops at the next decision |
-| C5 | Drag the slider while playing | Speed changes at once (0.25 to 16 a second) |
-| C6 | Details (≡) | Seed, floor, decision k/N, record, status; the slider stays shown (under the strip when not playing) |
+| C4 | Play | Nothing in the panel moves or comes up (0.35.2; before, the speed slider came up above the strip); decisions at the slider's speed (in the details); Pause stops at the next decision |
+| C5 | Details open, drag the slider while playing | Speed changes at once (0.25 to 16 a second) |
+| C6 | Details (≡) | The speed row (slider, As played) first, then seed, floor, decision k/N, record, status; playing or not, the row stays where it is (0.35.2: only here) |
 | C7 | The "Floors" header over the strip (▼) | The strip collapses, the triangle points up (▲); again, it opens |
 | C8 | Scroll the strip with the wheel | It scrolls sideways; the current floor's bar is gold |
 | C9 | Click a floor on the strip | Seeks there (with the chooser first for a fight or an event with a fight); with the chooser open, that floor is underlined; Back, Play or Step close it and the underline goes back |
@@ -118,7 +118,7 @@ placeholder; with the mod back it draws as with the `.run` (`RUN-HISTORY.md` sec
 | D2 | Click the charm, and hold it | As the map and gear do: while held it turns a little further and darkens, its reels turn once; let go, it comes back; the panel hides on the press; again, it shows; no highlight stays on it |
 | D3 | Press F8 (`overlay_key` in Playback's `config.json`) | With the mouse as input: the panel hides and shows. With keys or a pad the shown panel has the focus already (gold frame, 0.34.2): F8 hides it and the game's screen gets the focus, the next shows it with the focus where it was, or on the nearest button that can be used (0.34.6; on Play before) |
 | D4 | Press W, then W again; the map key, then again, with the panel shown | The game's potion bar and map take the keys; the panel takes the focus back as each closes (0.34.2; section S) |
-| D5 | Arrow keys after F8 | Left and right move along the buttons, past greyed ones; up and down go from row to row as they are drawn (0.34.6): the buttons, Watch as (co-op), Floors, the strip; while playing the speed slider and As played (a timed tape) come between Floors and the strip, as they are on screen; with Details open and not playing they are under the strip. Enter presses |
+| D5 | Arrow keys after F8 | Left and right move along the buttons, past greyed ones; up and down go from row to row as they are drawn (0.34.6): the buttons, Watch as (co-op), Floors, the strip; then Attention (a tape that has it); with Details open, playing or not, the speed slider and As played (a timed tape) come last (0.35.2). The focused control's tooltip is the panel's bottom line, above the details, and no row moves as the frame does (0.35.2; under the buttons before). Enter presses |
 | D6 | Use the keyboard, then the mouse | The gold frame goes away and tooltips show again on hover |
 | D7 | A controller | The game's top-bar navigation reaches the charm; once the panel has the focus, the stick moves through it and the strip |
 | D8 | Look at the panel during play | Top right, just under the top bar (0.12.0 to 0.18.2 put it off the bottom of the screen) |
@@ -127,7 +127,7 @@ placeholder; with the mod back it draws as with the `.run` (`RUN-HISTORY.md` sec
 | D11 | Press an arrow key (keyboard-only mode), single player | A small key chiclet, "F8", at the charm's lower left, as the map's "Tab" and the deck's "Q" sit on theirs (0.33.5: the size of 0.32.1 again; 0.34.6: its cap as tall as theirs, the same room above and below the text); the mouse again hides them all |
 | D12 | Escape, then Resume | The panel stays put while the top bar slides away and back |
 | D13 | Click Play, Step, Floors and a floor of the strip, in a fight | Each acts on the click (0.18.5 and before: they lit on hover and did nothing) |
-| D14 | Drag the speed slider (Details or Play) | It follows the mouse and lets go when the button is released |
+| D14 | Drag the speed slider (Details) | It follows the mouse and lets go when the button is released |
 | D15 | Hover the map's rooms and the top bar's buttons near the panel | The game's tooltips are drawn over the panel, every time, the panel's shadow too |
 | D16 | Click and hold a panel button, move off it, let go | Nothing fires; click and let go on it: it fires as you let go |
 | D17 | Escape during the replay | Stop, in the menu's blue, in place of Give Up and Save and Quit; Stop ends the replay; at a stuck step and at the tape's end too (0.31.0: before, the game's own buttons came back there) |
@@ -269,11 +269,11 @@ may cover it in a small window (hide the panel with F8 to read it).
 | K1 | Timed tape: replay from floor 3, paused at its first decision; read the top bar's timer | The recorded run's time at that point (not 0:00:0x, not the replay's load time); it does not move while paused |
 | K2 | Step a few decisions | The timer jumps forward by the recorded time of each, never backwards |
 | K3 | Back, then a turn seek (\|◀◀), then a floor on the strip | Each lands on its decision's recorded time (earlier after Back, later after a seek forward) |
-| K4 | Play with the slider (2/s) | The timer moves on by the recorded times, faster than real time; the speed row shows "Speed 2/s" and the "As played" button not pressed |
-| K5 | Press "As played" beside the slider | It stays pressed, Play starts if paused, the label reads "Speed: as played", and a line under the row says "Next decision after N s, as played"; decisions come at the recorded pace and the timer counts up in real time between them |
+| K4 | Details open (the speed row is there, 0.35.2), Play with the slider (2/s) | The timer moves on by the recorded times, faster than real time; the speed row shows "Speed 2/s" and the "As played" button not pressed |
+| K5 | Press "As played" beside the slider (Details) | It stays pressed, Play starts if paused, the label reads "Speed: as played", and a line under the row says "Next decision after N s, as played"; decisions come at the recorded pace and the timer counts up in real time between them |
 | K6 | At a decision the player thought long over, or one with a pause or time away (the stretched copy has a 30 s pause every 40 decisions) | The wait is at most 15 s; the line says "the player took …, shortened", "paused …, skipped" or "away from the game …, skipped" |
 | K7 | Move the slider | "As played" is released, the label shows the slider's speed, Play goes on at that speed |
-| K8 | With keys or a controller: focus the slider, press down | The "As played" button takes the focus; confirm toggles it; up goes back to the slider |
+| K8 | With keys or a controller, Details open: down to the slider, down again | The "As played" button takes the focus; confirm toggles it; up goes back to the slider |
 | K9 | Take over in a fight, play a card, read the timer for a few seconds | It reads the recorded time up to the hand-off and counts on from there (the replay log: "Run timer set to the recorded run's time up to the hand-off") |
 | K10 | With "Record a taken-over run" on: take over, play a floor, quit, replay the branch from Run History to after the hand-off | The timer carries on from the original's time past the hand-off: no jump back to 0 |
 | K11 | Untimed tape (5GA605Z88E8V) | "As played" is dimmed, its tooltip says the tape has no decision timing; the timer runs as before this version (the game's own clock) |
@@ -620,7 +620,7 @@ reward or map room lights up.
 | S16 | Frame on Step: seek to another floor from the strip, then switch the player with Watch as (UKZK) | The frame is on the overlay when each is done; after Watch as it is on the other player's button (the watched one is greyed, 0.34.6) |
 | S17 | 0QMW floor 2, frame on Next turn (right arrow): Space until the fight is over and the button greys out; then right, left | The frame moves to Step by itself; right goes to Take over, left back to Step |
 | S18 | Then left to Previous turn: Space until it greys out | The frame moves to Back by itself |
-| S19 | Frame on Play: Space; down, down | Floors, then the speed slider (drawn right under it); left and right change the speed; down again: As played on a timed tape, then the strip; up the same way back |
+| S19 | Frame on Details: Space; down to Floors, the strip, the slider; then up to the buttons, Play, and down again while it plays | The speed slider is the first row of the details, under the strip and the tooltip line; left and right change the speed; down again: As played on a timed tape. The same way and places while playing (0.35.2). With the details closed, Down ends at the strip (or Attention) |
 | S20 | Frame on Details, or a floor of the strip: F8, F8 | The frame is back where it was |
 | S21 | UKZK floor 9: Step to the tape's end | Step greys out and the frame moves to Back; Space there goes back one decision |
 
@@ -680,9 +680,9 @@ P24–P34, Q5).
 | U11 | The tape's end | Once the user does something of their own, it should count as a take-over: Give Up alone in the pause menu, no Stop |
 | U12 | The loading screen of a replay | Sometimes a flash near its end. The user, with every other window minimised: the desktop shows through, so it is the game's window, see-through for a moment. It stays with `draw_under_cover` on; it seems gone in a test build whose `SeekSpeed` (`CoverUps.cs`) leaves the window's vsync alone (it turns it off for a load and back on at its end). Not fixed on main yet. Most loads in the two logs take 1 to 50 frames and about as long without the switch; one wait of 3.4 s took 1,305 frames |
 | U13 | Watch as, keys, at the tape's end (UKZK8EKNGQ67) | Down skips the portraits: both are off there (`CanWatch`). At a decision Down reaches them. No change wanted (the user: it does not matter there) |
-| U14 | The line under the buttons with the focused control's tooltip | Its height changes and moves the rows below. Wanted at the bottom of the panel, above the details when they are shown |
-| U15 | The speed row | Wanted in the details only: Play no longer brings it up |
+| U14 | The line under the buttons with the focused control's tooltip | Its height changes and moves the rows below. Wanted at the bottom of the panel, above the details when they are shown. **Done in 0.35.2** (D5) |
+| U15 | The speed row | Wanted in the details only: Play no longer brings it up. **Done in 0.35.2** (C4, C6, K4, K5, K8, S19); it replaces U6's route |
 
 **The second look, 2026-12-15** (the same env, Playback 0.35.1). Passed: O7, P5, P10, P24, P26, P29 and P31 (the stops of
 0.35.0: U2, U3, U4, U9), and D11 and S17–S20 (U1, U5, U6, U7). U12 to U15 come from it. Still to do: S14 with a
-controller, the map key, and U10 to U12, U14 and U15 once they are fixed.
+controller, the map key, U14 and U15 (done in 0.35.2), and U10 to U12 once they are fixed.

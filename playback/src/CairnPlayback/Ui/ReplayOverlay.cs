@@ -9,7 +9,7 @@ namespace CairnPlayback;
 /// <list type="bullet">
 /// <item>CD-player buttons (<see cref="UiKit.GlyphButton"/>): Back |â—€, Play â–¶ / Pause â€–, Step â–¶|, Skip â–¶â–¶ (only when the
 /// replay is stuck), Take over, Details â‰¡; each with its name as tooltip and accessible name, and the focused one's name
-/// shown under the row (a controller has no hover). No Stop/Quit button (0.31.0, the user's ask): a replay is left from
+/// shown at the panel's bottom, over the details (a controller has no hover). No Stop/Quit button (0.31.0, the user's ask): a replay is left from
 /// the game's pause menu, its Stop (<see cref="PauseMenuStop"/>).</item>
 /// <item>The floor strip (<see cref="FloorStrip"/>): the run's rooms, the current one marked; selecting one seeks there.</item>
 /// <item>A line for what is under way (a load, a Back) or why the replay is stuck; a divergence line only when there is one.</item>
@@ -164,9 +164,6 @@ internal static class ReplayOverlay
         box.AddChild(transport);
         BuildSeatRow(session, box);
 
-        _hint = UiKit.Label(13, UiKit.Dim, wrap: false, Width - 20);
-        _hint.ClipText = true;
-        box.AddChild(_hint);
         _divergence = UiKit.Label(14, UiKit.Warn, width: Width - 20);
         box.AddChild(_divergence);
 
@@ -213,15 +210,20 @@ internal static class ReplayOverlay
         box.AddChild(_attentionText);
         _attentionAt = null;
 
+        // The focused control's line: the panel's last row, over the details (0.35.2, the user's look: under the buttons it
+        // moved the rows below it as it came and went).
+        _hint = UiKit.Label(13, UiKit.Dim, wrap: false, Width - 20);
+        _hint.ClipText = true;
+        box.AddChild(_hint);
+
         _detailsBox = new VBoxContainer { Visible = false, Name = "CairnOverlayDetails" };
         _detailsBox.AddThemeConstantOverride("separation", 4);
         _title = UiKit.Label(16, UiKit.Gold, width: Width - 20);
         _record = UiKit.Label(13, UiKit.Text, width: Width - 20);
         _status = UiKit.Label(13, new Color(0.75f, 0.9f, 1f), width: Width - 20);
-        _detailsBox.AddChild(_title);
-        _detailsBox.AddChild(_record);
-        _detailsBox.AddChild(_status);
-        _speedRow = new HBoxContainer { Visible = false, Name = "CairnSpeedRow" };
+        // The speed row is the details' first, and only there (0.35.2, the user's look; from 0.18.9 Play brought it up over
+        // the strip): nothing moves as Play starts and stops, and the texts under it, which grow and shrink, don't move it.
+        _speedRow = new HBoxContainer { Name = "CairnSpeedRow" };
         _speedLabel = UiKit.Label(14, UiKit.Text, wrap: false, 130);
         _speed = new HSlider
         {
@@ -249,11 +251,14 @@ internal static class ReplayOverlay
         _speedRow.AddChild(_speedLabel);
         _speedRow.AddChild(_speed);
         _speedRow.AddChild(_tempo);
-        box.AddChild(_speedRow);
+        _detailsBox.AddChild(_speedRow);
         _tempoNote = UiKit.Label(13, UiKit.Dim, width: Width - 20);
         _tempoNote.Name = "CairnTempoNote";
         _tempoNote.Visible = false;
-        box.AddChild(_tempoNote);
+        _detailsBox.AddChild(_tempoNote);
+        _detailsBox.AddChild(_title);
+        _detailsBox.AddChild(_record);
+        _detailsBox.AddChild(_status);
         box.AddChild(_detailsBox);
 
         _panel.AddChild(box);
@@ -638,9 +643,8 @@ internal static class ReplayOverlay
 
     /// <summary>
     /// The panel's rows of controls from top to bottom as they are drawn (0.34.6): the buttons, the seats, the Floors
-    /// header, the strip, the speed slider, the "As played" button, the Attention header. The speed row is above the strip
-    /// while playing and under it otherwise (<see cref="PlaceSpeedRow"/>), so the order is the box's own. The slider takes
-    /// left and right for its value, so the button beside it is a row of its own, under it.
+    /// header, the strip, the Attention header, and with the details open the speed slider and the "As played" button. The
+    /// slider takes left and right for its value, so the button beside it is a row of its own, under it.
     /// </summary>
     private static List<Control[]> FocusRows()
     {
@@ -652,7 +656,7 @@ internal static class ReplayOverlay
             else if (child == _seatRow) rows.Add(SeatButtons.ToArray<Control>());
             else if (child == _floors) rows.Add([_floors!]);
             else if (child == _strip.Root) rows.Add(_strip.Buttons.ToArray<Control>());
-            else if (child == _speedRow) { rows.Add([_speed!]); rows.Add([_tempo!]); }
+            else if (child == _detailsBox) { rows.Add([_speed!]); rows.Add([_tempo!]); }
             else if (child == _attention) rows.Add([_attention!]);
         }
         return rows;
@@ -713,7 +717,7 @@ internal static class ReplayOverlay
     /// <summary>
     /// Where the focus goes for <paramref name="last"/>, the control that had it (0.34.6): itself while it is usable (while
     /// something is under way: shown), else the nearest usable one to its left or right, else the nearest row's, above
-    /// first. From the speed row that went with Play: Play. From the point chooser that closed: its floor on the strip.
+    /// first. From the speed row as the details close: the Details button. From the point chooser that closed: its floor on the strip.
     /// Play, or the nearest to it, when nothing had it.
     /// </summary>
     private static Control? Nearest(Control? last)
@@ -721,9 +725,9 @@ internal static class ReplayOverlay
         if (_strip == null || _play == null || !GodotObject.IsInstanceValid(_play)) return null;
         Func<Control?, bool> ok = HoldsFocus ? Shown : Usable;
         if (last != null && ok(last)) return last;
+        if ((last == _speed || last == _tempo) && !Shown(_speed) && ok(_details)) return _details;
         var rows = FocusRows();
-        bool speedGone = (last == _speed || last == _tempo) && !Shown(_speed);
-        int row = last == null || speedGone ? -1
+        int row = last == null ? -1
             : UiKit.Contains(_strip.Root, last) ? rows.FindIndex(r => r.Contains(_strip.Buttons.FirstOrDefault()))
             : rows.FindIndex(r => r.Contains(last));
         if (row < 0) return EntryOf(Transport(), ok) ?? rows.Select(r => EntryOf(r, ok)).FirstOrDefault(c => c != null);
@@ -845,20 +849,6 @@ internal static class ReplayOverlay
         if (under != wasUnder) ModEntry.Log(under ? "overlay: under the game's screen" : "overlay: back over the game");
     }
 
-    /// <summary>
-    /// The speed row above the floor strip while playing (it is what Play is about), under it when only the details show
-    /// it (0.18.9, the user's look).
-    /// </summary>
-    private static void PlaceSpeedRow(bool playing)
-    {
-        if (_speedRow?.GetParent() is not Node box || _strip?.Root.GetParent() != box) return;
-        int strip = _strip.Root.GetIndex(), row = _speedRow.GetIndex();
-        if (playing && row > strip) box.MoveChild(_speedRow, strip);
-        else if (!playing && row < strip) box.MoveChild(_speedRow, _busy != null && _busy.GetParent() == box ? _busy.GetIndex() : strip); // just after the line under the strip (the row leaves its place before it)
-        else return;
-        LinkFocus();
-    }
-
     /// <summary>The strip's chooser closed and its underline back on the replay's floor (Back, Play, Step).</summary>
     private static void DropChooser()
     {
@@ -923,9 +913,6 @@ internal static class ReplayOverlay
         _step!.Disabled = s.Busy != null || c == null || c.AtEnd;
         _play!.Disabled = s.Busy != null || c == null || c.AtEnd;
         bool playing = s.Playing;
-        bool speed = playing || DetailsShown;
-        if (_speedRow!.Visible != speed) { _speedRow.Visible = speed; LinkFocus(); }
-        PlaceSpeedRow(playing);
         if (_speedLabel != null) _speedLabel.Text = s.RecordedTempo ? "Speed: as played" : $"Speed {s.Speed:0.##}/s";
         if (_tempo != null)
         {
@@ -938,10 +925,7 @@ internal static class ReplayOverlay
         {
             string note = TempoNote(s);
             _tempoNote.Text = note;
-            _tempoNote.Visible = speed && note.Length > 0;
-            // Under the speed row, wherever PlaceSpeedRow put it.
-            if (_tempoNote.GetParent() is Node parent && _speedRow.GetParent() == parent && _tempoNote.GetIndex() != _speedRow.GetIndex() + 1)
-                parent.MoveChild(_tempoNote, _speedRow.GetIndex() + (_tempoNote.GetIndex() < _speedRow.GetIndex() ? 0 : 1));
+            _tempoNote.Visible = note.Length > 0;
         }
         if (_panel != null) _panel.OffsetTop = TopBarBottom() + 8;
         _play.Icon = UiKit.Texture(playing ? Glyph.Pause : Glyph.Play);
@@ -972,7 +956,7 @@ internal static class ReplayOverlay
         UpdateHint();
     }
 
-    /// <summary>The focused control's name and what it does, under the buttons: a controller has no hover tooltips.</summary>
+    /// <summary>The focused control's name and what it does, at the panel's bottom: a controller has no hover tooltips.</summary>
     private static void UpdateHint()
     {
         if (_hint == null || _panel == null || !GodotObject.IsInstanceValid(_hint)) return;
@@ -980,6 +964,22 @@ internal static class ReplayOverlay
         string text = focus != null && UiKit.Contains(_panel, focus) ? focus.TooltipText : "";
         if (_hint.Text != text) _hint.Text = text;
         _hint.Visible = text.Length > 0;
+    }
+
+    /// <summary>For the UI check: the shown rows of the panel, top and height in its own pixels, from top to bottom.</summary>
+    public static List<(string Row, float Top, float Height)> RowPlaces()
+    {
+        var rows = new List<(string, float, float)>();
+        void Add(string name, Control? c) { if (Shown(c)) rows.Add((name, c!.GlobalPosition.Y - _panel!.GlobalPosition.Y, c.Size.Y)); }
+        Add("buttons", _play?.GetParent() as Control);
+        Add("seats", _seatRow);
+        Add("floors", _floors);
+        Add("strip", _strip?.Root);
+        Add("attention", _attention);
+        Add("hint", _hint);
+        Add("details", _detailsBox);
+        Add("speed", _speedRow);
+        return rows.OrderBy(r => r.Item2).ToList();
     }
 
     /// <summary>The panel as text (for the headless UI check): what shows, what is enabled, what has focus.</summary>
@@ -994,8 +994,8 @@ internal static class ReplayOverlay
             $"next turn {B(_nextTurn)}", $"skip {B(_skip)}", $"take over {B(_takeOver)}{(_session?.TakeOverPending == true ? " (armed)" : "")}",
             $"details {(DetailsShown ? "shown" : "hidden")}",
             $"panel {(PanelShown ? "shown" : "hidden")}{PanelPlace()}", $"strip {(StripShown ? "shown" : "hidden")}",
-            $"speed {(_speedRow?.Visible == true ? "shown" : "hidden")}", $"tempo {(_tempo == null ? "-" : _tempo.Disabled ? "disabled" : _session?.RecordedTempo == true ? "as played" : "slider")}", $"charm {(_charm != null && GodotObject.IsInstanceValid(_charm) ? "on" : "none")}{(_keyHint != null && GodotObject.IsInstanceValid(_keyHint) ? (_keyHint.Visible ? " (key shown)" : " (key hidden)") : "")}",
-            $"speed {(_speedRow?.Visible == true ? "shown" : "hidden")}", $"charm {(_charm != null && GodotObject.IsInstanceValid(_charm) ? "on" : "none")}{(_keyHint != null && GodotObject.IsInstanceValid(_keyHint) ? (_keyHint.Visible ? " (key shown)" : " (key hidden)") : "")}",
+            $"speed {(Shown(_speedRow) ? "shown" : "hidden")}", $"tempo {(_tempo == null ? "-" : _tempo.Disabled ? "disabled" : _session?.RecordedTempo == true ? "as played" : "slider")}", $"charm {(_charm != null && GodotObject.IsInstanceValid(_charm) ? "on" : "none")}{(_keyHint != null && GodotObject.IsInstanceValid(_keyHint) ? (_keyHint.Visible ? " (key shown)" : " (key hidden)") : "")}",
+            $"speed {(Shown(_speedRow) ? "shown" : "hidden")}", $"charm {(_charm != null && GodotObject.IsInstanceValid(_charm) ? "on" : "none")}{(_keyHint != null && GodotObject.IsInstanceValid(_keyHint) ? (_keyHint.Visible ? " (key shown)" : " (key hidden)") : "")}",
             $"attention {(!AttentionShown ? "none" : ShowAttention ? $"shown [{AttentionText.Replace("\n", " / ")}]" : "hidden")}",
             $"floor marked {_strip?.Marked ?? 0}{(_strip?.Choosing != null ? ", chooser open" : "")}",
             _strip?.TicksFacts() ?? "no strip",
@@ -1005,7 +1005,7 @@ internal static class ReplayOverlay
             $"focus {(focus == null ? "none" : UiKit.Contains(_panel, focus) ? focus.Name : "outside:" + focus.Name)}",
         };
         if (_busy?.Visible == true) parts.Add($"line \"{_busy.Text}\"");
-        if (_tempoNote?.Visible == true) parts.Add($"tempo note \"{_tempoNote.Text}\"");
+        if (Shown(_tempoNote)) parts.Add($"tempo note \"{_tempoNote!.Text}\"");
         if (_divergence?.Visible == true) parts.Add($"divergence \"{_divergence.Text}\"");
         return "overlay: " + string.Join("; ", parts);
     }

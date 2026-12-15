@@ -82,7 +82,7 @@ loaded save's time there; the old Playback counted them).
 
 ## 3. Recorded tempo
 
-A toggle button "As played" right of the speed slider (`CairnTempo`; down from the slider with keys or a controller,
+A toggle button "As played" right of the speed slider, in the details (0.35.2) (`CairnTempo`; down from the slider with keys or a controller,
 since the slider takes left and right). Pressed, Play paces each decision as long after the previous Go as the recorded
 gap between the last performed record and the decision's record (`RunClock.Gap`), and starts playing if paused. Moving
 the slider leaves it (the slider's speed again). Disabled, with a tooltip saying why, on a tape without timing.

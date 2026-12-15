@@ -478,6 +478,13 @@ has the loader take scenes, materials and shaders one at a time, as the game doe
 frame (`AssetLoadInTurn`, always on).
 The "Stall watch" line gains the loader's state (`Replay/AssetLoaderState.cs`).
 
+0.35.2, the user's second look at the overlay (2026-12-15): the focused control's line is the panel's bottom row, above the
+details (under the buttons it moved the rows below it), and the speed row (slider, As played, its note) is the details'
+first row and only there: Play brings nothing up, and nothing moves as it starts and stops. From the slider as the details
+close, the focus goes to Details. `--cairn-ui` gains `rows:keep` and `rows:same` (the panel's rows where they were, the
+focused control's line under them); its `speed` and `tempo` need the details open. `docs/UI-MANUAL-TESTS.md` C4, C6, D5,
+S19.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
@@ -836,8 +843,8 @@ about it: the shared notes' `overlay-handover.md`; the test lists for a windowed
   reel in the corner. While either is up the game's scene is not drawn, only Playback's layers (0.17.0, `DrawingOff`;
   `draw_under_cover` in `config.json` keeps drawing on); headless a Back's cover is an empty layer.
 - `ReplayOverlay`: top right, under the game's top bar; Back, Play/Pause, Step, Skip (only when stuck), Floors (hide or
-  show the strip), Details (0.31.0: no Quit; Stop is in the pause menu); the focused control's name under them; a line for a load, a Back or a stuck step; the
-  divergence line only when there is one; the speed slider while playing or with the details; the floor strip
+  show the strip), Details (0.31.0: no Quit; Stop is in the pause menu); the focused control's line at the bottom, above the details (0.35.2); a line for a load, a Back or a stuck step; the
+  divergence line only when there is one; the speed slider in the details (0.35.2); the floor strip
   (`FloorStrip`: the run's floors with the game's run-history icons, `ImageHelper.GetRoomIconPath`, an unknown room
   drawn as what it became, `unknown_monster` and so on, from the latest room checkpoint's `map_point_history` plus the
   tape's own boundaries for the floor that save lacks, `Core/RoomStrip`; current floor marked; select one to seek, and
