@@ -215,9 +215,10 @@ internal static class FightCopies
         if (screen != null && !await RewardScreen.CloseOverAsync(rc, screen)) return null;
         // From the map vote after the rewards (the map opened by their proceed, 0.12.0) the map is closed as its back
         // button closes it, back onto the rewards screen: before 0.32.0 it stayed open over the rewards, and over a card
-        // reward's pick that waits with its cards open.
+        // reward's pick that waits with its cards open. From any other room too (0.35.0): it stayed open over an event's
+        // pick a Back went to.
         bool mapClosed = false;
-        if (screen != null && MegaCrit.Sts2.Core.Nodes.Screens.Map.NMapScreen.Instance is { IsOpen: true } map)
+        if (MegaCrit.Sts2.Core.Nodes.Screens.Map.NMapScreen.Instance is { IsOpen: true } map)
         {
             map.Close(animateOut: false);
             mapClosed = true;

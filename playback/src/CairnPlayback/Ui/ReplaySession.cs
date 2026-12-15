@@ -63,6 +63,10 @@ internal sealed class ReplaySession
         public bool Capped => ActiveMs > WaitMs;
     }
 
+    /// <summary>Recorded tempo: how long a decision's options show before its choice opens, at most (and at most half of the
+    /// recorded wait, which the tape does not divide).</summary>
+    private const long OptionsTempoMs = 1500;
+
     private TempoWait? _tempo;
 
     /// <summary>The wait under way in recorded tempo (for the overlay's note), or null.</summary>
@@ -319,6 +323,26 @@ internal sealed class ReplaySession
 
     public bool CanSkip => Controller?.Stuck != null;
 
+    private bool _landOpened;
+
+    /// <summary>The next wait is where a Back (or a seat switch made there) arrives: at a decision with an options stop,
+    /// with its choice open, the last stop before where the Back came from. Asked once, at that wait.</summary>
+    internal bool TakeLandOpened()
+    {
+        bool opened = _landOpened;
+        _landOpened = false;
+        return opened;
+    }
+
+    /// <summary>A Back from an open choice to its options that only put the replay's own view away: it is done.</summary>
+    internal void BackAtOptions()
+    {
+        FastOff();
+        Busy = null;
+        _ = TaskHelper.RunSafely(ScreenCover.HideAsync());
+        Raise();
+    }
+
     /// <summary>The points a seek to <paramref name="room"/> can land on, the room's start first.</summary>
     public static IReadOnlyList<Point> PointsOf(RoomGlyph room)
     {
@@ -372,6 +396,7 @@ internal sealed class ReplaySession
     {
         if (Ended || TakenOver || Busy != null || Tape.FindRoom(floor) == null) return;
         TakeOverPending = false;
+        _landOpened = false;
         if (point != Point.Room && TargetOf(floor, point) == null) { Notice = $"Floor {floor} has no {point.ToString().ToLowerInvariant()} to go to on this tape."; Raise(); return; }
         Playing = false;
         if (point == Point.Room) _seekFloor = floor;
@@ -505,6 +530,7 @@ internal sealed class ReplaySession
     {
         var (target, what) = _turn!.Value;
         _turn = null;
+        _landOpened = false;
         FastOn();
         var r = await StepBack.TurnAsync(rc, step, target, what);
         if (r.Gate == ReplayController.BackGate.Go && !r.Forward)
@@ -574,6 +600,7 @@ internal sealed class ReplaySession
         TakeOverPending = false;
         Playing = false;
         _watchAs = (player, Controller!.PausedAt!.Record.Index);
+        _landOpened = Controller.OptionsOpened;
         Busy = $"Watching as player {player}…";
         Notice = null;
         ModEntry.Log($"overlay: watch as player {player} asked for at record #{_watchAs.Value.Here}");
@@ -599,6 +626,8 @@ internal sealed class ReplaySession
         var steps = WholeScript.Steps;
         int from = steps.ToList().FindIndex(s => s.Record.Index == here);
         int? target = (from >= 0 ? steps.Skip(from) : steps.Where(s => s.Record.Index >= here)).FirstOrDefault(s => s.IsDecision)?.Record.Index;
+        // At the same decision the new seat sees what the old one saw (a chest open or still closed); at another, its options.
+        if (target != here) _landOpened = false;
         string what = $"player {player}'s view at record #{here}";
         if (target is not int t || StepBack.GoTo(Tape, t, "seat-load", "overlay-seat", what) is not { } plan)
         {
@@ -666,6 +695,12 @@ internal sealed class ReplaySession
         _skip = false;
         if (rc.AtEnd) return Command.Wait;
         ulong now = Time.GetTicksMsec();
+        // Recorded tempo at a decision's options: a part of the recorded wait, the rest of it with the choice open.
+        if (rc.AtOptions && _steps == 0 && Playing && RecordedTempo && rc.PausedAt is { } options)
+        {
+            if (_lastGo == 0) _lastGo = now;
+            return now - _lastGo < (ulong)Math.Min(OptionsTempoMs, TempoFor(rc, options.Record.Index).WaitMs / 2) ? Command.Wait : Command.Go;
+        }
         if (_steps > 0) { _steps--; _lastGo = now; _tempo = null; RunTimer.StopRunOn(); return Command.Go; }
         if (Playing && RecordedTempo && rc.PausedAt is { } at)
         {
@@ -681,13 +716,15 @@ internal sealed class ReplaySession
         return Command.Wait;
     }
 
-    /// <summary>The overlay's Back, from the decision <paramref name="step"/> the replay waits at.</summary>
-    internal async Task<ReplayController.BackGate> BackAsync(ReplayController rc, ReplayStep step)
+    /// <summary>The overlay's Back, from the decision <paramref name="step"/> the replay waits at: to the one before it, or
+    /// (<paramref name="toOptions"/>) to the same decision with its choice not opened yet.</summary>
+    internal async Task<ReplayController.BackGate> BackAsync(ReplayController rc, ReplayStep step, bool toOptions = false)
     {
         Busy = "Going back…";
         Raise();
         FastOn();
-        var gate = await StepBack.UserBackAsync(rc, step);
+        var gate = await StepBack.UserBackAsync(rc, step, toOptions);
+        _landOpened = !toOptions && gate != ReplayController.BackGate.Go;
         if (gate == ReplayController.BackGate.Go)
         {
             FastOff();

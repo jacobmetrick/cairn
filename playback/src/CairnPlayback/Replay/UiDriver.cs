@@ -144,6 +144,10 @@ internal static class UiDriver
     internal static int ShownTreasureRelics() => FindAll<NTreasureRoom>(RunNode).FirstOrDefault() is { } room
         ? FindAll<NTreasureRoomRelicHolder>(room).Count(h => h.IsVisibleInTree()) : 0;
 
+    /// <summary>A treasure room whose chest the local player can still open.</summary>
+    internal static bool IsTreasureChestClosed => FindAll<NTreasureRoom>(RunNode).FirstOrDefault() is { } room && ShownTreasureRelics() == 0
+        && (room.GetNodeOrNull<NClickableControl>("%Chest") ?? room.GetNodeOrNull<NClickableControl>("Chest")) is { IsEnabled: true };
+
     public static async Task OpenTreasureChestAsync(ReplayController c)
     {
         var room = FindAll<NTreasureRoom>(RunNode).FirstOrDefault();

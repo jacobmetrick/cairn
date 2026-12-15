@@ -125,6 +125,10 @@ open and a card pick with its cards up. In UKZK8EKNGQ67 the Step at #470 opens t
 player's own message as player 2, the wait at the next pick as player 1. Step after a round's last pick now takes as long
 as the awards (about 6 s with a contest) before the replay waits again; before, the next Step took that time.
 
+0.35.0 (the user's walkthrough of 2026-12-15): where the pick is the room's first decision (single player; nobody's
+opened chest comes before it), the replay waits with the chest closed first, and a Step opens it
+(`Replay/OptionsStop.cs`). In co-op the Step at the teammate's opened chest still does.
+
 On the way to a Back's or a seek's target, and in the unattended check, the pick's own step opens the chest as before. A
 treasure room has no room copy, so every Back into or inside it is a load, and the chest's state needs nothing put back.
 

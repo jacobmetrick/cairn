@@ -393,7 +393,7 @@ floor 6 (a Blitz chest: two rounds, a rock-paper-scissors contest in the first).
 | O4 | Step on through the second round's picks and awards, until the relics are taken | When the relic screen closes every hand goes off the screen's edges; none stays over the room (0.32.2; in 0.31.6 both stayed where the awards had left them) |
 | O5 | Back into the chest from the map, then Step to its end again | As O3 and O4: the overlay keeps the focus, the hands go at the end |
 | O6 | Replay UKZK8EKNGQ67 from floor 6 as player 1, Step once, then Step through both rounds; the same as player 2 | The first Step opens the chest: four relics, nobody's pick on them, the replay waiting. The next Step makes the Ironclad's pick (Art of War), the next the teammate's, then the awards play and the second round's two relics wait with no pick on them (0.34.3; before, the chest first showed with Art of War picked) |
-| O7 | 0QMW9DE588F4: Step from floor 9's map into floor 10; also floor 10 in the strip, and Back from floor 11 | The chest is open with Strawberry on offer each time the replay waits there; Step takes it. A click on the relic while it waits is refused with the overlay's line, and no pick shows on it |
+| O7 | 0QMW9DE588F4: Step from floor 9's map into floor 10; also floor 10 in the strip, and Back from floor 10's map | By Step and from the strip the chest is closed (0.35.0); a click on it is refused; Step opens it, Strawberry on offer; Step takes it. Back from the map: the chest open, Strawberry on offer; Back: closed again; Back: floor 9's map. A click on the relic while it waits is refused with the overlay's line, and no pick shows on it |
 
 0.31.6 in a window, 2026-12-14 (the user, Playback 0.32.1, env `cn-seat-win`): the second round's relic took the focus
 from the overlay (O3) and the hands stayed after the last relics (O4); both fixed in 0.32.2; O1–O7 passed in a window 2026-12-15 (section U).
@@ -434,12 +434,12 @@ BHZSEBQ0SHYG), `sts2env.ps1 solo cn-cardpick`.
 | P2 | At that card screen, click a card yourself, then Skip | Each refused, with the overlay's line; the screen stays |
 | P3 | Back from the card screen | The rewards screen (the gold not yet taken); Step, Step: the card screen again |
 | P4 | Step to the map, then Back | The card screen again, the map closed (before 0.32.0 a Back from the map to the rewards left the map open over them) |
-| P5 | Floor 7's Rewards (the elite), Step twice | The card screen of the reward the player skipped; Step: skipped, then the map |
+| P5 | Floor 7's Rewards (the elite), Step twice (the gold, the Shovel) | The rewards screen, the card reward left on it (0.35.0; before, its cards opened with the Shovel's Step). Step: its card screen. Step: skipped, then the map. Back: the card screen; Back: the rewards screen; Back: the Shovel not yet taken |
 | P6 | Floor 2's Rewards, Play at 1 a second | The card screen shows for its moment before the pick, as each decision does |
 | P7 | At floor 7's card screen, Take over, then click a card | The run is yours with that card taken; the overlay gone |
 | P8 | The newer tape (`…1797079657`), floor 2's Rewards, Step, Step | The card reward opens on the claim's Step and waits there (as before 0.32.0); Step picks |
-| P9 | UKZK8EKNGQ67, player 2's icon, floor 2's Rewards | The replay starts on player 2's card screen (Dagger Spray, Cloak and Dagger, Poisoned Stab). Player 1's icon: the second Step opens Taunt's screen |
-| P10 | BHZSEBQ0SHYG floor 20 (the Blitz merchant), Step through its card purchases | Each purchase's card screen shows before its pick, the first one too (a reward opened and closed: Skip) |
+| P9 | UKZK8EKNGQ67, player 2's icon, floor 2's Rewards | The replay starts on player 2's rewards screen (0.35.0); Step: the card screen (Dagger Spray, Cloak and Dagger, Poisoned Stab). Player 1's icon: Taunt's screen opens on the Step from the rewards screen too |
+| P10 | BHZSEBQ0SHYG `…1797079857` floor 20 (the Blitz merchant), Step through its card purchases | Each purchase stops at its rewards screen, then each card screen opens on a Step of its own, the first one too (a reward opened and closed: Skip; its stop at the rewards is new in 0.35.0) |
 | P11 | Seek to floor 8, and Back from floor 3's first decision | No card screen flashes on the way; the replay waits only where it lands |
 
 Headless (`--cairn-ui`), 2026-12-14, `cn-cardpick` with Playback 0.32.0, all clean: the older 0QMW tape
@@ -466,7 +466,7 @@ storage also holds the user's BHZSEBQ0SHYG `…1797000466` (from `tapes\playback
 | P13 | At that transform screen, click a card | Refused, with the overlay's line; the screen stays, nothing picked |
 | P14 | Back from the transform screen, then Step | Back: the shop before the purchase, no screen left over; Step: the transform screen again. Back from the decision after the pick comes to the transform screen too, nothing transformed yet (0.34.1) |
 | P15 | Player 1's icon, floor 4 | Player 1's own transform waits on its screen (15 cards); player 2's transform and upgrade later go by without a screen (theirs to choose) |
-| P16 | BHZSEBQ0SHYG `…1797000466`, floor 20, Step through the first purchase | Three card screens: Wah Blast/Brighten Up/Epic Retrieval (Skip), Quick Shot/Wah Touch/Deep Stretch (Quick Shot taken), then the first again (Epic Retrieval taken); never the same screen twice in a row |
+| P16 | BHZSEBQ0SHYG `…1797000466`, floor 20, Step through the first purchase | The rewards screen before each card screen (0.35.0). Three card screens: Wah Blast/Brighten Up/Epic Retrieval (Skip), Quick Shot/Wah Touch/Deep Stretch (Quick Shot taken), then the first again (Epic Retrieval taken); never the same screen twice in a row |
 
 Headless (`--cairn-ui`), 2026-12-14, `cn-cardpick` with Playback 0.33.2 (tested as 0.32.2, commit af48b2a, and as 0.33.1 after a rebase), all clean except the
 `takeover` the script asked for as player 2 (Take over is hidden when the watched seat is not the tape's): UKZK8EKNGQ67
@@ -493,12 +493,12 @@ cn-fsel-ui`; its Recorder storage holds the tapes of `tapes\rra20` named here). 
 | P21 | 753 floor 6 (turn 3: Splash, decision 67), Step to it | "Choose a Card": Leading Strike, Murder, Repeat Shot and Skip. Click Skip: refused. Step: Murder goes into the hand |
 | P22 | 753 floor 27 (turn 1: Cosmic Indifference, decision 510) | The discard pile's cards, "Choose a card to put on top of your Draw Pile.": BEGONE! and Make It So. Step: BEGONE! taken. Decision 517 (Secret Technique): ten cards of the draw pile, Hidden Cache taken |
 | P23 | 0QMW floor 28 | The replay lands on a choice at the turn's start, before any card is played: the hand in its selection mode. Step: Unrelenting and Body Slam are chosen |
-| P24 | 0QMW floor 6 (a rest site) | The Smith's screen over the deck (13 cards), "Choose a card to Upgrade.", before the pick. Step: the Smith, Armaments upgraded |
-| P25 | At P24's screen: click a card; click the back arrow; tick View Upgrades | The first two refused, the screen stays; the cards show upgraded |
-| P26 | From P24, Step, then Back; then Back again | The Smith's screen again, the options as before it; then floor 5's map. Step: the Smith's screen |
-| P27 | 0QMW floor 24 | The Smith's screen; Step: it closes with nothing upgraded (the player changed their mind); Step: Dig |
-| P28 | At P24's screen, Take over | The screen goes and the rest site's options are free. Resume replay: the screen is back. Take over again and choose Smith: the game's own screen, yours to use; the overlay gone |
-| P29 | 7X40 floor 46 (a shop), Step four times | The removal's screen, "Choose a card to Remove.": 33 cards, the curses Clumsy and Debt first. Step: Debt removed for 30 gold. Back: the screen again, Debt in it, the gold back |
+| P24 | 0QMW floor 6 (a rest site) | The options (Rest, Smith…), nothing chosen (0.35.0). Step: the Smith's screen over the deck (13 cards), "Choose a card to Upgrade.". Step: the Smith, Armaments upgraded |
+| P25 | At P24's card screen: click a card; click the back arrow; tick View Upgrades | The first two refused, the screen stays; the cards show upgraded |
+| P26 | After P24's last Step, Back; Back; Back | The Smith's screen again, nothing upgraded; the options; floor 5's map. Step: the options |
+| P27 | 0QMW floor 24 | The options; Step: the Smith's screen; Step: it closes with nothing upgraded (the player changed their mind); Step: Dig |
+| P28 | At P24's card screen, Take over (at the options before it, Take over leaves them to you as they are) | The screen goes and the rest site's options are free. Resume replay: the screen is back. Take over again and choose Smith: the game's own screen, yours to use; the overlay gone |
+| P29 | 7X40 floor 46 (a shop), Step four times; Step | The shop, the removal not bought (0.35.0); then the removal's screen, "Choose a card to Remove.": 33 cards, the curses Clumsy and Debt first. Step: Debt removed for 30 gold. Back: the screen again, Debt in it, the gold back; Back: the shop |
 | P30 | UKZK, player 2's icon, floor 2: Step to decision 12 (Survivor). Then player 1's icon, floor 2, decision 17 (Burning Pact). Then floor 7 as each | The Silent's hand, "Choose a card to Discard.": Step discards a Defend. As player 1 that choice goes by unseen and Burning Pact's shows. Floor 7: each sees their own Smith only |
 
 Not shown: the pick of a relic bought in a shop (29NTCMDF6R1Q floor 37, decision 480, Gnarled Hammer): it waits over the
@@ -521,6 +521,25 @@ Headless, 2026-12-14, v0.114.0, Playback 0.34.0 (rebased on 0.33.4):
 - v0.115.0 (`cn-fsel-115`): every patch applied, 188 (`tapes\v115-r17`) clean; no v0.115 tape has such a pick.
 P17–P30 passed in a window 2026-12-15 (section U).
 
+### P31–P34: an event's picks; the options before a choice, with the other controls (0.35.0)
+
+The user's walkthrough of 2026-12-15 (section U, U2–U4 and U9): a choice that opens over a screen with options waits at
+that screen first, and Back stops at a pick inside an event. One decision, two waits: the details panel's decision number is the
+same at both, and its status line says "Paused at the options: Step opens the choice" at the first.
+
+| # | Do | Expect |
+|---|---|---|
+| P31 | 0QMW floor 38 (Self-Help Book), Step, Step; then Back, Back, Back | Step: the enchant screen over the deck. Step: enchanted, the map. Back: the enchant screen, the map closed, nothing enchanted yet; Back: the event's options; Back: floor 37's map |
+| P32 | 0QMW floor 1 (Neow, Sealed Deck), Step, Step; then Back twice | The same: the cards to choose from, then the map; Back to the cards, then to Neow's options |
+| P33 | 0QMW floor 6, Play at 1 a second; then floor 10 | The options show for a second, then the Smith's cards, then the pick; the chest closed, then open, then the relic taken |
+| P34 | At the options of P24 (and at P5's rewards screen), click an option; then Take over and click it | Refused with the overlay's line; then the run is yours and the option is done |
+
+Headless (`--cairn-ui`), 2026-12-15, Playback 0.35.0, envs `cn-opt-a` to `-d` (v0.114.0), the `rra20` tapes: the cases
+above with O7, P5, P9, P10, P24, P26, P28, P29 and Q5, the screen and `options` checked at each stop; a click on the Smith, the
+card reward and the chest at their options refused, and after Take over let through; the overlay keeps the focus through
+the rest site's two stops in keyboard mode; whole tapes with a Back at every pick and options stop (`to:end:back`), numbers in
+`../CLAUDE.md` 0.35.0. Not yet seen in a window; no v0.115 tape has an options stop.
+
 ## Q. Back and Step in a Blitz merchant; the hand after a turn seek (0.32.1)
 
 The user's look of 2026-12-14 (section L's follow-ups). Set-up: the one-tape UKZK8EKNGQ67 run of section L (`tapes\rra20`
@@ -533,7 +552,7 @@ The user's look of 2026-12-14 (section L's follow-ups). Set-up: the one-tape UKZ
 | Q2 | Then Back again and again, past the merchant into floor 3's rewards | Each Back goes to the stop Step came from (0.34.1): the upgrade screen, before the upgrade, before the rare card, the transform screen, before the transform, then the Ironclad's purchases and picks one by one (no screen: theirs); Back never stops going back. As player 1: their three card screens and the transform screen, one Back each (Back passes the rewards screen between two card screens) |
 | Q3 | Step forward again from there | One decision per Step, the same as Q1 |
 | Q4 | Inside the merchant, Watch as player 1, then player 2, between purchases and with a card choice open | Each switch lands where it left (with the other player's choice screen up if it was); Back and Step go on one decision at a time |
-| Q5 | BHZSEBQ0SHYG floor 20 (three card-reward purchases): Step through, then Back out of the room and Step in again | Each purchase opens its card screen and its pick is the next Step; Back from the way out goes to the last purchase's card screen, then before it, and so on; in the first purchase the three card screens come one per Back (Epic Retrieval's, Quick Shot's, the skipped one), the earlier picks made and the later ones not, then before the purchase (0.34.1) |
+| Q5 | BHZSEBQ0SHYG floor 20 (three card-reward purchases): Step through, then Back out of the room and Step in again | Each purchase opens its card screen and its pick is the next Step; Back from the way out goes to the last purchase's card screen, then before it, and so on; in the first purchase the three card screens come one per Back (Epic Retrieval's, Quick Shot's, the skipped one), the earlier picks made and the later ones not, then the rewards screen the skipped one opened from (0.35.0), then before the purchase (0.34.1) |
 | Q6 | UKZK as player 2: the floor strip's floor 3, turn 6 (a turn seek from the run's start) | Every card of the Silent's hand drawn in its place (before: the second card, Survivor, missing) |
 
 Headless (`--cairn-ui`, envs `cn-blitz-back`, `cn-blitz-sp`, v0.114.0, Playback 0.32.1 on main's 0.32.0), clean:
@@ -642,19 +661,21 @@ points below where one is named. The 0QMW9DE588F4 cases were partly done on its 
 attention). P1–P4, P6 and P11 were dropped: they use a tape from before Recorder 1.9.0, which no user will have (the
 user: don't spend time on such tapes). The run time from saves (0.33.0) was dropped for the same reason.
 
-**Found.** U1, U5, U6 and U7 are fixed in 0.34.6 (by script and pictures; not yet looked at by the user). U2, U3, U4 and U9 change how it was designed; the cases passed as written.
+**Found.** U1, U5, U6 and U7 are fixed in 0.34.6, and U2, U3, U4 and U9, which changed how it was designed (the cases
+passed as written), are done in 0.35.0: by script, not yet looked at by the user (D3, D5, D11, S16–S21; O7, P5, P9, P10,
+P24–P34, Q5).
 
 | # | Where | What |
 |---|---|---|
 | U1 | Next turn, keys (0QMW floor 2, the fight's end) | The button greys out with the highlight on it, and no key moves the highlight off. It should move by itself to the nearest usable button. **Fixed in 0.34.6** (S17, S18, S21) |
-| U2 | Rest site (0QMW floor 6, P24) | The replay opens on the Smith's cards. Wanted: a stop at the options (Rest, Smith) first, then the cards |
-| U3 | Single-player chest (0QMW floor 10, O7) | The chest is open on arrival. Wanted: one Step opens it, as in co-op |
-| U4 | A skipped card reward (BHZSEBQ0SHYG `…1797079857` floor 20's first purchase; 0QMW floor 7) | Its cards open in the Step before it (the purchase, the Shovel), with no stop at the Rewards screen; a claimed one has that stop. A skip has no claim record, so Playback opens it before the wait (0.32.0) |
+| U2 | Rest site (0QMW floor 6, P24) | The replay opens on the Smith's cards. Wanted: a stop at the options (Rest, Smith) first, then the cards. **Done in 0.35.0** (P24, P26, P27); a shop's card removal the same (P29) |
+| U3 | Single-player chest (0QMW floor 10, O7) | The chest is open on arrival. Wanted: one Step opens it, as in co-op. **Done in 0.35.0** (O7) |
+| U4 | A skipped card reward (BHZSEBQ0SHYG `…1797079857` floor 20's first purchase; 0QMW floor 7) | Its cards open in the Step before it (the purchase, the Shovel), with no stop at the Rewards screen; a claimed one has that stop. A skip has no claim record, so Playback opens it before the wait (0.32.0). **Done in 0.35.0**: the Rewards screen first (P5, P10), also for a co-op seat that did not record the tape (P9) |
 | U5 | The F8 label (D11) | Its upper and lower padding is smaller than that of the game's Tab, Q and Esc. **Fixed in 0.34.6**: the cap is as tall as theirs (D11, D18) |
 | U6 | Speed slider, keys, while playing | Reachable (down three times from Play: Floors, the strip, the slider) but the user did not find it; the slider is drawn above the strip. **Fixed in 0.34.6**: the order is the one on screen, twice down from Play (D5, S19) |
 | U7 | F8 off and on, keys | The highlight should come back to where it was, or as near as possible. **Fixed in 0.34.6** (D3, S20) |
 | U8 | UKZK8EKNGQ67 as player 2, floor 3 turn 6 from floor 4 | Right on screen but slow: 6.2 s (a load of 1.2 s, then the fight replayed to turn 6) |
-| U9 | Back at a card pick in an event | Decided: it stops at the pick, as in a shop (today the pick and the option go back together) |
+| U9 | Back at a card pick in an event | Decided: it stops at the pick, as in a shop (today the pick and the option go back together). **Done in 0.35.0** (P31, P32) |
 | U10 | UKZK8EKNGQ67 as player 2, floor 9, the Step to the next floor | About 8 s: the wait for the game's own `NetMoveToMapCoordAction` (#829) timed out after 8.0 s, then the recorded one was sent. Cause not known |
 | U11 | The tape's end | Once the user does something of their own, it should count as a take-over: Give Up alone in the pause menu, no Stop |
 | U12 | The loading screen of a replay | Sometimes a white flash near its end. Not reproduced; the user wonders whether it is another window behind the game |

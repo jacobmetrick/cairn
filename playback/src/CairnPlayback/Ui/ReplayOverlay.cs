@@ -964,7 +964,7 @@ internal static class ReplayOverlay
             _record!.Text = c == null ? "" : step == null ? $"End of tape ({c.Script.Steps.Count} records)"
                 : $"Record #{step.Record.Index}: {Shorten(step.Record.Describe(), 90)}"
                   + (c.Script.IsCoop && ReplayScript.OwnerOf(step.Record) is { } owner ? $" [{c.PlayerLabel(owner)}]" : "");
-            _status!.Text = c == null ? (s.Busy ?? "") : (c.Waiting is { } w && c.PausedAt == null ? $"{c.Status}. {w}" : c.PausedAt != null ? (playing ? "Playing" : "Paused at the next decision") : c.Status);
+            _status!.Text = c == null ? (s.Busy ?? "") : (c.Waiting is { } w && c.PausedAt == null ? $"{c.Status}. {w}" : c.PausedAt != null ? (playing ? "Playing" : c.AtOptions ? "Paused at the options: Step opens the choice" : "Paused at the next decision") : c.Status);
         }
         RefreshSeats(s);
         RefreshAttention(c);
@@ -1000,7 +1000,7 @@ internal static class ReplayOverlay
             $"floor marked {_strip?.Marked ?? 0}{(_strip?.Choosing != null ? ", chooser open" : "")}",
             _strip?.TicksFacts() ?? "no strip",
             _session?.CurrentTurn is { } turn ? $"turn {turn.Turn} of {turn.Fight.Turns.Count}" : "no fight",
-            _session?.Controller?.PausedAt is { } paused ? $"at #{paused.Record.Index}" : _session?.Controller?.AtEnd == true ? "at the end" : "running",
+            _session?.Controller?.PausedAt is { } paused ? $"at #{paused.Record.Index}{(_session.Controller.AtOptions ? " (options)" : "")}" : _session?.Controller?.AtEnd == true ? "at the end" : "running",
             _session is { Seats: > 1 } ss ? $"watching player {ss.WatchedPlayer} of {ss.Seats} (recorded by player {ss.RecordingPlayer}){(SeatButtons.Count > 0 && SeatButtons.Any(b => !b.Disabled) ? ", seats on" : ", seats off")}{(SeatButtons.Count > 0 && SeatButtons.All(b => GodotObject.IsInstanceValid(b) && b.GetNodeOrNull<TextureRect>("Portrait") is { Visible: true, Texture: not null }) ? ", portraits" : ", names")}" : "single seat",
             $"focus {(focus == null ? "none" : UiKit.Contains(_panel, focus) ? focus.Name : "outside:" + focus.Name)}",
         };

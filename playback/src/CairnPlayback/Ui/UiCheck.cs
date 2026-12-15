@@ -100,7 +100,7 @@ internal static partial class UiCheck
         ReplayOverlay.Refresh();
         var s = ReplaySession.Current;
         string session = s == null ? "no replay" : $"replay floor {s.Floor}, decision {s.Controller?.CurrentDecision}/{s.Controller?.Script.DecisionCount}, "
-            + (s.Controller?.AtEnd == true ? "at the end" : s.Controller?.Stuck != null ? "stuck" : s.Controller?.PausedAt != null ? "waiting" : "running")
+            + (s.Controller?.AtEnd == true ? "at the end" : s.Controller?.Stuck != null ? "stuck" : s.Controller?.AtOptions == true ? "waiting at the options" : s.Controller?.PausedAt != null ? "waiting" : "running")
             + $", {(s.Playing ? "playing" : "paused")}, divergences {s.Controller?.Divergences.Count ?? 0}, screen {Screen()}"
             + (LoadingScreen.Shown ? ", loading screen" : "");
         // The game is drawn again once an action settles (0.17.0): never "drawing off" here.
@@ -257,6 +257,11 @@ internal static partial class UiCheck
                 return after != to ? $"the replay went on past step {to?.Number} to {after?.Number} by itself"
                     : to != null && to.Number - from.Number > 1 ? $"{to.Number - from.Number} decisions for one wait's Steps (step {from.Number} to {to.Number})" : null;
             }
+            case "options": // options[:off]: the replay waits at a decision's options, its choice not open yet (0.35.0); off: it does not
+            {
+                bool at = ReplaySession.Current?.Controller?.AtOptions == true;
+                return at == (arg != "off") ? null : at ? "the replay waits at the options" : "the replay does not wait at the options";
+            }
             case "to": // to:RECORD[:back] (or to:end): Step until the replay waits at RECORD, writing at each of the watched player's
                        // picks on the way which screen shows it; "not shown" is a pick waited at over the room or the fight (0.34.0).
                        // With :back, at each such pick a Back and the Steps to it again, then the pick, a Back into it and the pick again
@@ -264,25 +269,37 @@ internal static partial class UiCheck
                 bool backs = arg.EndsWith(":back", StringComparison.Ordinal);
                 if (backs) arg = arg[..^5];
                 int record = arg == "end" ? int.MaxValue : int.Parse(arg, CultureInfo.InvariantCulture);
-                int picks = 0, unseen = 0;
+                int picks = 0, unseen = 0, stops = 0;
+                string options = "";
                 for (int n = 0; n < 5000; n++)
                 {
                     if (ReplaySession.Current?.Controller is not { } c) return "no replay";
                     if (c.Stuck != null) return $"stuck at {c.PausedAt?.Record.Describe()}: {c.Stuck}";
-                    if (c.PausedAt is { Role: Core.StepRole.Choice } pick && !c.Script.IsTeammates(pick.Record))
+                    if (c.AtOptions)
+                    {
+                        // The stop before a choice opens (0.35.0): what is on screen there, then the Step that opens it.
+                        options = Screen();
+                        stops++;
+                        Write($"  options #{c.PausedAt!.Record.Index} floor {ReplaySession.Current.Floor}: {options}");
+                        int number = c.CurrentDecision, at0 = c.PausedAt.Record.Index;
+                        if (await PressAndSettle("CairnStep") is { } shut) return shut;
+                        if (c.PausedAt?.Record.Index != at0 || c.CurrentDecision != number || c.AtOptions) return $"the Step from the options of #{at0} went to #{c.PausedAt?.Record.Index}";
+                        if (Screen() == options && c.PausedAt.Role == Core.StepRole.Choice) return $"the Step from the options of #{at0} opened nothing ({options})";
+                    }
+                    if (c.PausedAt is { } pick && (pick.Role == Core.StepRole.Choice && !c.Script.IsTeammates(pick.Record) || c.OptionsOpened))
                     {
                         string on = Screen();
-                        bool shown = on.EndsWith("Screen", StringComparison.Ordinal) || on.EndsWith("Selection", StringComparison.Ordinal) || on == "hand selection";
+                        bool shown = on.EndsWith("Screen", StringComparison.Ordinal) || on.EndsWith("Selection", StringComparison.Ordinal) || on == "hand selection" || pick.Role != Core.StepRole.Choice;
                         picks++;
                         if (!shown) unseen++;
                         Write($"  pick #{pick.Record.Index} floor {ReplaySession.Current.Floor}: {(shown ? on : $"not shown ({on})")}");
-                        if (backs && pick.Record.Index <= record && await BackAndAgainAsync(pick.Record.Index, on) is { } lost) return lost;
+                        if (backs && pick.Record.Index <= record && await BackAndAgainAsync(pick.Record.Index, on, c.OptionsOpened ? options : null) is { } lost) return lost;
                     }
                     // A Back by a load starts a new replay.
                     c = ReplaySession.Current?.Controller ?? c;
                     if (c.AtEnd || c.PausedAt is { } at && at.Record.Index >= record)
                     {
-                        Write($"  {picks} pick(s) waited at, {unseen} not shown");
+                        Write($"  {picks} pick(s) waited at, {unseen} not shown; {stops} stop(s) at the options");
                         return record != int.MaxValue && c.PausedAt?.Record.Index != record ? $"went past #{record} to {(c.AtEnd ? "the end" : "#" + c.PausedAt?.Record.Index)}" : null;
                     }
                     if (await PressAndSettle("CairnStep") is { } why) return why;
@@ -702,16 +719,27 @@ internal static partial class UiCheck
 
     /// <summary>At a pick (its record): a Back and Steps to it again, then past it, a Back into it. The screen must be the
     /// same each time and no divergence more; the replay is left waiting at the pick.</summary>
-    private static async Task<string?> BackAndAgainAsync(int pick, string screen)
+    /// <param name="options">The screen at the pick's options, where a Back from it goes first; null for a pick without.</param>
+    private static async Task<string?> BackAndAgainAsync(int pick, string screen, string? options)
     {
         int Diverged() => ReplaySession.Current?.Controller?.Divergences.Count ?? -1;
         int At() => ReplaySession.Current?.Controller is { } c ? c.AtEnd ? int.MaxValue : c.PausedAt?.Record.Index ?? -1 : -1;
+        bool AtOptions() => ReplaySession.Current?.Controller?.AtOptions == true;
         int before = Diverged();
+        if (options != null)
+        {
+            if (await PressAndSettle("CairnBack") is { } shut) return shut;
+            if (At() != pick || !AtOptions()) return $"a Back from the pick #{pick} went to #{At()}, not to its options";
+            if (Screen() != options) return $"the options of #{pick} show {Screen()} after a Back, {options} before";
+            if (await PressAndSettle("CairnStep") is { } reopen) return reopen;
+            if (At() != pick || AtOptions() || Screen() != screen) return $"the options of #{pick} and Step again show {Screen()} at #{At()}, {screen} before";
+            if (await PressAndSettle("CairnBack") is { } shut2) return shut2;
+        }
         if (await PressAndSettle("CairnBack") is { } why) return why;
         int back = At();
         if (back == pick) return $"a Back from the pick #{pick} stayed there";
         string backScreen = Screen();
-        for (int i = 0; i < 20 && At() != pick; i++) if (await PressAndSettle("CairnStep") is { } no) return no;
+        for (int i = 0; i < 20 && (At() != pick || AtOptions()); i++) if (await PressAndSettle("CairnStep") is { } no) return no;
         if (At() != pick) return $"Steps after the Back from #{pick} (to #{back}) went to #{At()}";
         if (Screen() != screen) return $"pick #{pick} shows {Screen()} after a Back and Steps, {screen} before";
         if (await PressAndSettle("CairnStep") is { } past) return past;
@@ -719,7 +747,8 @@ internal static partial class UiCheck
         string nextScreen = Screen();
         if (await PressAndSettle("CairnBack") is { } again) return again;
         int into = At();
-        for (int i = 0; i < 20 && At() != pick; i++) if (await PressAndSettle("CairnStep") is { } no) return no;
+        if (into == pick && AtOptions()) return $"a Back from #{next} into #{pick} stopped at its options";
+        for (int i = 0; i < 20 && (At() != pick || AtOptions()); i++) if (await PressAndSettle("CairnStep") is { } no) return no;
         if (At() != pick) return $"Steps after the Back from #{next} (to #{into}) went to #{At()}";
         if (Screen() != screen) return $"pick #{pick} shows {Screen()} after a Back into it, {screen} before";
         Write($"    Back to #{back} ({backScreen}) and again; past it to #{next} ({nextScreen}), Back to #{into}");
@@ -784,6 +813,23 @@ internal static partial class UiCheck
                 var sync = MegaCrit.Sts2.Core.Runs.RunManager.Instance.TreasureRoomRelicSynchronizer;
                 if (sync.CurrentRelics == null || UiDriver.ShownTreasureRelics() == 0) return "no relic on offer";
                 sync.PickRelicLocally(0);
+                return null;
+            }
+            case "chestclick":
+            {
+                // A treasure room's closed chest, as the player's click (0.35.0: at its options stop).
+                if (FindAny<MegaCrit.Sts2.Core.Nodes.Rooms.NTreasureRoom>() is not { } treasure) return "no treasure room";
+                if ((treasure.GetNodeOrNull<MegaCrit.Sts2.Core.Nodes.GodotExtensions.NClickableControl>("%Chest")
+                     ?? treasure.GetNodeOrNull<MegaCrit.Sts2.Core.Nodes.GodotExtensions.NClickableControl>("Chest")) is not { IsEnabled: true } chest) return "no closed chest";
+                chest.ForceClick();
+                return null;
+            }
+            case "reward":
+            {
+                // The last reward on a rewards screen, as the player's click (0.35.0: a card reward at its options stop).
+                if (FindAny<MegaCrit.Sts2.Core.Nodes.Screens.NRewardsScreen>() is not { } rewards) return "no rewards screen";
+                if (All(rewards).OfType<MegaCrit.Sts2.Core.Nodes.Rewards.NRewardButton>().LastOrDefault(b => b.IsEnabled) is not { } last) return "no reward to take";
+                last.ForceClick();
                 return null;
             }
             case "cardpick":

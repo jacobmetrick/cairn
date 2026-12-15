@@ -97,6 +97,8 @@ the slider leaves it (the slider's speed again). Disabled, with a tooltip saying
   a break with the game focused): the hand-played tapes of the old world have a median think of 0.6–1.7 s and a longest
   of 13–78 s (MIGRATION-MEASURES "Decision timing"); a minute of a still screen reads as a hang. 15 s keeps every
   ordinary think whole and keeps a long one visibly long.
+- A decision that waits at its options first (0.35.0, `Replay/OptionsStop.cs`) shows them for half its wait, 1.5 s at most,
+  and its open choice for the rest: the tape does not say when the player opened it.
 - Each wait says so on a line under the speed row (`CairnTempoNote`): "Next decision after 4.2 s, as played", with
   "the player took 1:12 here, shortened", "paused 0:40, skipped" or "away from the game 0:20, skipped" when that
   happened.

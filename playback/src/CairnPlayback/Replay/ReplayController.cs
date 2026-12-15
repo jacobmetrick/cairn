@@ -1207,7 +1207,19 @@ internal sealed partial class ReplayController
     private async Task<bool> OpenPlannedCardRewardAsync(ReplayStep choiceStep)
     {
         var offers = UiDriver.CardRewardOffers();
-        if (offers.Count < 2) return false;
+        if (PlannedCardReward(offers) is not { } planned) return false;
+        int p = planned.Pick;
+        if (!await UiDriver.OpenCardRewardAsync(this, offers[p].Button)) return false;
+        foreach (int index in planned.Claims) _preExecuted.Add(index);
+        Log.Line($"#{choiceStep.Record.Index}: opened card reward {p + 1} of {offers.Count} ({string.Join(",", offers[p].Offer.Cards)}) for this choice.");
+        return true;
+    }
+
+    /// <summary>Of two or more card rewards on screen, the one the choice at the cursor is for, and the claims that follow
+    /// it; null when the tape does not say or there are fewer.</summary>
+    private (int Pick, List<int> Claims)? PlannedCardReward(List<(MegaCrit.Sts2.Core.Nodes.Rewards.NRewardButton Button, CardRewardOffer Offer)> offers)
+    {
+        if (offers.Count < 2) return null;
         var events = new List<CardRewardEvent>();
         var claims = new List<int>();
         CardRewardEvent? beforePick = null;
@@ -1243,11 +1255,7 @@ internal sealed partial class ReplayController
             break;
         }
         int? pick = CardRewardPlan.RewardToOpen(offers.Select(o => o.Offer).ToList(), events, CardRewardsLeftOpen(end));
-        if (pick is not { } p) return false;
-        if (!await UiDriver.OpenCardRewardAsync(this, offers[p].Button)) return false;
-        foreach (int index in claims) _preExecuted.Add(index);
-        Log.Line($"#{choiceStep.Record.Index}: opened card reward {p + 1} of {offers.Count} ({string.Join(",", offers[p].Offer.Cards)}) for this choice.");
-        return true;
+        return pick is { } p ? (p, claims) : null;
     }
 
     /// <summary>

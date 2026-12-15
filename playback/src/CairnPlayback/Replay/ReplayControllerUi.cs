@@ -19,6 +19,17 @@ internal sealed partial class ReplayController
     /// <summary>Why the step at <see cref="PausedAt"/> could not be performed: Skip goes past it.</summary>
     internal string? Stuck { get; private set; }
 
+    /// <summary>
+    /// The decision at <see cref="PausedAt"/> has a choice that opens over the options the player had (a Smith's cards over
+    /// the rest site's options, a card reward over the rewards, a closed chest: Replay/OptionsStop.cs), and the replay
+    /// waits at the options, nothing opened: Step (or Play) opens the choice, and the next one makes it. Both waits are
+    /// the one decision.
+    /// </summary>
+    internal bool AtOptions { get; private set; }
+
+    /// <summary>The replay waits with that choice open: a Back goes to its options first.</summary>
+    internal bool OptionsOpened { get; private set; }
+
     /// <summary>The replay waits at the end of the tape.</summary>
     internal bool AtEnd { get; private set; }
 
@@ -36,9 +47,10 @@ internal sealed partial class ReplayController
 
     /// <summary>
     /// True when a move through an entry point the replay uses too is the replay's: inside a step or shortly after it,
-    /// or during a Back or a load.
+    /// or during a Back or a load. Not shortly after it at a decision's options (0.35.0): the player's click there would
+    /// choose one of them, and nothing of the replay's is still to come once it waits at them.
     /// </summary>
-    internal bool IsOwnMove => _performing > 0 || Godot.Time.GetTicksMsec() < _performedUntil
+    internal bool IsOwnMove => _performing > 0 || !AtOptions && Godot.Time.GetTicksMsec() < _performedUntil
         || StepBack.Target != null || StepBack.Loading;
 
     /// <summary>Before decision <paramref name="step"/> (after the Back gate took its copies).</summary>
@@ -62,9 +74,24 @@ internal sealed partial class ReplayController
         // The wait's screen first (the map, a card reward, a card selection). Not when a Back or a seek was asked for while
         // the last step ran: the replay leaves this wait at once; should it stay after all, the screen opens then (0.34.4).
         bool open = stuck != null || !s.LeavesNextWait;
+        bool opened = s.TakeLandOpened();
         (Func<ShownSelection> Show, string What, bool Ahead)? selection = null;
-        if (open && stuck == null) selection = await OpenForWaitAsync(step);
-        if (_stopped) return BackGate.Reload;
+        // What waits here: the options alone (0.35.0), or the choice open, where a Back arrives (the last stop before where
+        // it came from) and where the decision has no options of its own.
+        async Task ArriveAsync()
+        {
+            bool options = await HasOptionsStopAsync(step);
+            if (options && !opened)
+            {
+                AtOptions = true;
+                Log.Line($"#{step.Record.Index} step {step.Number}: waiting at the options; the next Step opens the choice.");
+                return;
+            }
+            selection = await OpenForWaitAsync(step);
+            OptionsOpened = options;
+        }
+        if (open && stuck == null) await ArriveAsync();
+        if (_stopped) { AtOptions = OptionsOpened = false; return BackGate.Reload; }
         bool downForTakeOver = false;
         PausedAt = step;
         Stuck = stuck;
@@ -83,13 +110,39 @@ internal sealed partial class ReplayController
                 }
                 switch (s.Next(this, stuck != null))
                 {
+                    case ReplaySession.Command.Go when AtOptions:
+                        // The choice opens; the replay waits again, at the same decision.
+                        AtOptions = false;
+                        PausedAt = null;
+                        s.Notify();
+                        selection = await OpenForWaitAsync(step);
+                        if (_stopped) return BackGate.Reload;
+                        OptionsOpened = true;
+                        PausedAt = step;
+                        s.Notify();
+                        break;
                     case ReplaySession.Command.Go:
                         return BackGate.Go;
+                    case ReplaySession.Command.Back when OptionsOpened:
+                        // To the options: a view of the replay's own comes down (nothing was started); a choice the game
+                        // opened (a card reward, the chest) is undone as any Back undoes one, to this same decision.
+                        DeckSelectView.Close();
+                        if (selection is { Ahead: true })
+                        {
+                            selection = null;
+                            downForTakeOver = false;
+                            OptionsOpened = false;
+                            AtOptions = true;
+                            s.BackAtOptions();
+                            Log.Line($"#{step.Record.Index} step {step.Number}: Back to the options (the card selection put away).");
+                            break;
+                        }
+                        return await s.BackAsync(this, step, toOptions: true);
                     case ReplaySession.Command.Back:
                         DeckSelectView.Close();
                         var gate = await s.BackAsync(this, step);
                         if (gate != BackGate.Go) return gate;
-                        if (!open) { open = true; selection = await OpenForWaitAsync(step); }
+                        if (!open) { open = true; await ArriveAsync(); }
                         break;
                     case ReplaySession.Command.Turn:
                         // A turn seek: a copy written back or a load (as a Back), or forward, where this step is performed
@@ -98,7 +151,7 @@ internal sealed partial class ReplayController
                         var (turnGate, forward) = await s.TurnAsync(this, step);
                         if (forward) return BackGate.Go;
                         if (turnGate != BackGate.Go) return turnGate;
-                        if (!open) { open = true; selection = await OpenForWaitAsync(step); }
+                        if (!open) { open = true; await ArriveAsync(); }
                         break;
                 }
                 await NextFrameAsync();
@@ -110,6 +163,7 @@ internal sealed partial class ReplayController
             DeckSelectView.Close();
             PausedAt = null;
             Stuck = null;
+            AtOptions = OptionsOpened = false;
             s.Notify();
         }
     }
