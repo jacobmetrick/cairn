@@ -425,6 +425,11 @@ but Watcher (Boninall) the tape keeps mod state throughout, so every Back loads 
 0.6 s in a room) and no fight copy is written back; only Watcher (Boninall) tested copies with a mod loaded (59 of its 77).
 `docs/UI-MANUAL-TESTS.md` T.
 
+0.34.5: a Back or a seek pressed while the overlay's wait at a fight's pick still waits for the card to ask (up to 10 s,
+`SelectionForWaitAsync`) ends that wait, and the selection is not shown for it. Proof (env `cn-bwm-play`, v0.114.0):
+`duringplay` with Back alone, 80 presses in ER0ZY92QYFGU's floors 2 and 9 on, clean; `--cairn-check-back=every:1` with
+0.34.1's stops inside shop purchases: BHZSEBQ0SHYG 284 Backs and UKZK8EKNGQ67 345, clean.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

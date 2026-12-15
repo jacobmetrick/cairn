@@ -80,9 +80,11 @@ internal sealed partial class ReplayController
         if (inFight && !IsAskingForChoice())
         {
             SetWaiting("Waiting for the game to ask for this choice");
-            await WaitUntilAsync(IsAskingForChoice, 10);
+            // A Back or a seek asked for meanwhile leaves this wait: not waited out, and no view for it (0.34.5).
+            await WaitUntilAsync(() => IsAskingForChoice() || Session?.LeavesNextWait == true, 10);
             Waiting = null;
         }
+        if (Session?.LeavesNextWait == true) return null;
         if (_broker.Peek() is { } asked) return asked.Show is { } show ? (show, asked.Description, false) : null;
         if (_stopped || inFight || IsAskingForChoice()) return null;
         try
