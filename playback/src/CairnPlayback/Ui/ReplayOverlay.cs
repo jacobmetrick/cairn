@@ -263,7 +263,7 @@ internal static class ReplayOverlay
         DrawingOff.Keep(_layer); // drawn over a Back's still while the game under it is not (hidden under the whole loading screen, 0.18.3)
         LinkFocus();
 
-        _keeper = new FocusKeeper(_panel, () => _play);
+        _keeper = new FocusKeeper(_panel, Nearest);
         session.Changed += Refresh;
         tree.ProcessFrame += OnFrame;
         _frameConnected = true;
@@ -417,6 +417,7 @@ internal static class ReplayOverlay
         _attentionText = null;
         _hasAttention = false;
         _keeper = null;
+        _hadFocus = false;
         _session = null;
     }
 
@@ -562,12 +563,22 @@ internal static class ReplayOverlay
         string game = shown is { } k ? $"{k.Button.Name} key on screen {k.Icon.GetGlobalRect().Size}"
             : "no game key shown (" + string.Join(", ", _keyIcons.Select(i => i.Button.Name)) + ")";
         string text = string.Join("/", All(_keyHint).OfType<Label>().Select(l => l.Text));
-        return $"{game}; charm key '{text}' on screen {_keyHint.GetGlobalRect().Size} at {_keyHint.GetGlobalRect().Position} shown {_keyHint.IsVisibleInTree()}";
+        return $"{game}; charm key '{text}' on screen {_keyHint.GetGlobalRect().Size} at {_keyHint.GetGlobalRect().Position} shown {_keyHint.IsVisibleInTree()}"
+            + (shown is { } g ? $"; room above and below the text: {KeyPadding(g.Icon)} on the game's, {KeyPadding(_keyHint)} on the charm's" : "");
+    }
+
+    /// <summary>The room above and below a chiclet's text inside its cap, in its own pixels.</summary>
+    private static Vector2 KeyPadding(Control cap)
+    {
+        if (All(cap).OfType<Label>().FirstOrDefault() is not { } label) return Vector2.Zero;
+        float top = label.GlobalPosition.Y - cap.GlobalPosition.Y, scale = cap.GetGlobalTransform().Scale.Y;
+        return new Vector2(top / scale, cap.Size.Y - top / scale - label.Size.Y);
     }
 
     /// <summary>
     /// For the UI check: why the charm's chiclet is wrong, else null. A game chiclet is shown and the charm's is not, is
-    /// drawn at another scale than the game's, is not at the charm's lower left, or is off the screen.
+    /// drawn at another scale than the game's, has other room above and below its text (0.34.6), is not at the charm's
+    /// lower left, or is off the screen.
     /// </summary>
     public static string? KeyHintProblem()
     {
@@ -577,6 +588,8 @@ internal static class ReplayOverlay
         var ours = _keyHint.GetGlobalRect();
         var (scale, game) = (_keyHint.GetGlobalTransform().Scale, k.Icon.GetGlobalTransform().Scale);
         if (!scale.IsEqualApprox(game)) return $"the charm's key chiclet is drawn at scale {scale}, {k.Button.Name}'s at {game}";
+        var (padding, theirs) = (KeyPadding(_keyHint), KeyPadding(k.Icon));
+        if (padding.DistanceTo(theirs) > 1) return $"the charm's key chiclet has {padding} above and below its text, {k.Button.Name}'s {theirs}";
         if (_charm == null || !GodotObject.IsInstanceValid(_charm)) return "no charm";
         var (at, middle) = (ours.GetCenter(), _charm.GetGlobalRect().GetCenter());
         if (at.X >= middle.X || at.Y <= middle.Y) return $"the charm's key chiclet at {ours} is not at the lower left of the charm ({_charm.GetGlobalRect()})";
@@ -592,10 +605,12 @@ internal static class ReplayOverlay
         if (_keyHint.Visible != shown.HasValue) _keyHint.Visible = shown.HasValue;
         if (shown is not { } k) return;
         // The game's chiclet is drawn scaled (its HotkeyIcon's scale): the copy takes the same scale on screen (0.18.6).
-        // 0.33.1 drew it larger and with the game's cap height; the user wanted 0.32.1's size back (0.33.5).
+        // 0.33.1 drew it larger; the user wanted 0.32.1's size back (0.33.5), then the game's room above and below the text
+        // (0.34.6): the game's cap is laid out 64 high, the copy only as tall as its text (39).
         var scale = k.Icon.GetGlobalTransform().Scale / _charm.GetGlobalTransform().Scale;
         if (_keyHint.Scale != scale) _keyHint.Scale = scale;
-        // Its own size (its key's label), centred where the game's is on its button: the lower left.
+        if (!Mathf.IsEqualApprox(_keyHint.Size.Y, k.Icon.Size.Y)) _keyHint.Size = new Vector2(_keyHint.Size.X, k.Icon.Size.Y);
+        // Its own width (its key's label), centred where the game's is on its button: the lower left.
         var centre = k.Icon.GetGlobalRect().GetCenter() - k.Button.GlobalPosition + _charm.GlobalPosition;
         _keyHint.GlobalPosition = centre - _keyHint.Size * scale / 2;
     }
@@ -622,67 +637,164 @@ internal static class ReplayOverlay
     }
 
     /// <summary>
-    /// Up and down between the rows: the buttons go down to the strip's current floor, the strip goes up to Play and
-    /// down to the speed slider when the details show; left and right stay inside each row.
+    /// The panel's rows of controls from top to bottom as they are drawn (0.34.6): the buttons, the seats, the Floors
+    /// header, the strip, the speed slider, the "As played" button, the Attention header. The speed row is above the strip
+    /// while playing and under it otherwise (<see cref="PlaceSpeedRow"/>), so the order is the box's own. The slider takes
+    /// left and right for its value, so the button beside it is a row of its own, under it.
+    /// </summary>
+    private static List<Control[]> FocusRows()
+    {
+        var rows = new List<Control[]>();
+        if (_strip?.Root.GetParent() is not { } box) return rows;
+        foreach (var child in box.GetChildren())
+        {
+            if (child == _play!.GetParent()) rows.Add(Transport());
+            else if (child == _seatRow) rows.Add(SeatButtons.ToArray<Control>());
+            else if (child == _floors) rows.Add([_floors!]);
+            else if (child == _strip.Root) rows.Add(_strip.Buttons.ToArray<Control>());
+            else if (child == _speedRow) { rows.Add([_speed!]); rows.Add([_tempo!]); }
+            else if (child == _attention) rows.Add([_attention!]);
+        }
+        return rows;
+    }
+
+    private static Control[] Transport() => [_prevTurn!, _back!, _play!, _step!, _nextTurn!, _skip!, _takeOver!, _details!];
+
+    /// <summary>The control and all above it up to the panel are shown (the panel itself may be hidden).</summary>
+    private static bool Shown(Control? c)
+    {
+        if (c == null || !GodotObject.IsInstanceValid(c)) return false;
+        for (Node? n = c; n != null; n = n.GetParent())
+        {
+            if (n == _panel) return true;
+            if (n is CanvasItem { Visible: false }) return false;
+        }
+        return false;
+    }
+
+    /// <summary>Shown and not greyed out: the focus may be on it.</summary>
+    private static bool Usable(Control? c) => Shown(c) && c is not BaseButton { Disabled: true };
+
+    /// <summary>The control a row is entered at: Play or the nearest to it, the strip's marked floor, else the first that
+    /// will do. Null when none will.</summary>
+    private static Control? EntryOf(Control[] row, Func<Control?, bool> ok)
+    {
+        var wanted = row.Contains(_play) ? _play : _strip != null && row.Length > 0 && row[0] == _strip.Buttons.FirstOrDefault() ? _strip.ButtonFor(_strip.Marked > 0 ? _strip.Marked : 1) : row.FirstOrDefault();
+        return wanted == null ? null : NearestInRow(row, Array.IndexOf(row, wanted), ok);
+    }
+
+    /// <summary>The control at <paramref name="at"/> when it will do, else the nearest to its left or right that will,
+    /// counted in shown controls (the left one of two as near).</summary>
+    private static Control? NearestInRow(Control[] row, int at, Func<Control?, bool> ok)
+    {
+        if (at < 0) return null;
+        if (ok(row[at])) return row[at];
+        var (left, leftSteps) = Walk(row, at, -1, ok);
+        var (right, rightSteps) = Walk(row, at, 1, ok);
+        return left == null ? right : right == null || leftSteps <= rightSteps ? left : right;
+    }
+
+    /// <summary>The first control that will do from <paramref name="at"/> that way, and how many shown ones away it is.</summary>
+    private static (Control? Found, int Steps) Walk(Control[] row, int at, int way, Func<Control?, bool> ok)
+    {
+        int steps = 0;
+        for (int i = at + way; i >= 0 && i < row.Length; i += way)
+        {
+            if (Shown(row[i])) steps++;
+            if (ok(row[i])) return (row[i], steps);
+        }
+        return (null, steps);
+    }
+
+    /// <summary>The replay is starting, or a load, a Back or a seek is under way: every button is greyed for it and comes
+    /// back after it, so the focus stays on the one that was pressed.</summary>
+    private static bool HoldsFocus => _session is { } s && (s.Busy != null || s.Controller == null && s.Notice == null && !s.Ended);
+
+    /// <summary>
+    /// Where the focus goes for <paramref name="last"/>, the control that had it (0.34.6): itself while it is usable (while
+    /// something is under way: shown), else the nearest usable one to its left or right, else the nearest row's, above
+    /// first. From the speed row that went with Play: Play. From the point chooser that closed: its floor on the strip.
+    /// Play, or the nearest to it, when nothing had it.
+    /// </summary>
+    private static Control? Nearest(Control? last)
+    {
+        if (_strip == null || _play == null || !GodotObject.IsInstanceValid(_play)) return null;
+        Func<Control?, bool> ok = HoldsFocus ? Shown : Usable;
+        if (last != null && ok(last)) return last;
+        var rows = FocusRows();
+        bool speedGone = (last == _speed || last == _tempo) && !Shown(_speed);
+        int row = last == null || speedGone ? -1
+            : UiKit.Contains(_strip.Root, last) ? rows.FindIndex(r => r.Contains(_strip.Buttons.FirstOrDefault()))
+            : rows.FindIndex(r => r.Contains(last));
+        if (row < 0) return EntryOf(Transport(), ok) ?? rows.Select(r => EntryOf(r, ok)).FirstOrDefault(c => c != null);
+        int at = Array.IndexOf(rows[row], last);
+        if ((at >= 0 ? NearestInRow(rows[row], at, ok) : EntryOf(rows[row], ok)) is { } here) return here;
+        for (int d = 1; d < rows.Count; d++)
+        {
+            if (row - d >= 0 && EntryOf(rows[row - d], ok) is { } above) return above;
+            if (row + d < rows.Count && EntryOf(rows[row + d], ok) is { } below) return below;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The focus moves by itself off a control that greyed out or went away under it (0.34.6, the user's look: after Next
+    /// turn to a fight's end it stayed on the grey button, and left and right did not move it). Once nothing is under way.
+    /// </summary>
+    private static void LeaveUnusable()
+    {
+        if (_keeper == null || HoldsFocus || !FocusKeeper.WantsFocus() || _panel?.IsVisibleInTree() != true) return;
+        if (_panel.FocusBehaviorRecursive == Control.FocusBehaviorRecursiveEnum.Disabled) return; // under a screen of the game's
+        var owner = _keeper.Owner;
+        bool gone = owner == null && _hadFocus && !Shown(_keeper.Last); // a control that hides drops the focus
+        if (!gone && (owner == null || !UiKit.Contains(_panel, owner) || Usable(owner))) return;
+        _keeper.Restore();
+    }
+
+    private static bool _hadFocus;
+    private static int _linked;
+
+    /// <summary>What the focus neighbours depend on: the rows' order, what is usable, the strip's marked floor and its chooser.</summary>
+    private static int LinksKey()
+    {
+        var key = new HashCode();
+        foreach (var row in FocusRows())
+        {
+            key.Add(row.Length > 0 ? row[0].GetInstanceId() : 0);
+            foreach (var c in row) key.Add(Usable(c));
+        }
+        key.Add(_strip?.Marked ?? 0);
+        key.Add(_strip?.Choosing?.Floor ?? 0);
+        return key.ToHashCode();
+    }
+
+    /// <summary>
+    /// The focus neighbours: up and down go from row to row as they are drawn (<see cref="FocusRows"/>), left and right
+    /// along a row, always to a usable control. Done again whenever one of these changes (<see cref="Refresh"/>).
     /// </summary>
     private static void LinkFocus()
     {
         if (_strip == null || _play == null) return;
-        var transport = new[] { _prevTurn!, _back!, _play, _step!, _nextTurn!, _skip!, _takeOver!, _details! };
-        bool speedShown = _speedRow?.Visible == true;
-        Control? stripTarget = StripShown ? _strip.ButtonFor(_strip.Marked > 0 ? _strip.Marked : 1) : speedShown ? _speed : null;
-        Control? attention = AttentionShown ? _attention : null;
-        Control? below = speedShown ? _speed : attention;
-        // The strip's header sits between the buttons and the strip.
-        Control up = _floors ?? (Control)_play;
-        _strip.LinkNeighbours(up, below ?? stripTarget);
-        // Co-op: the seat row sits between the buttons and the Floors header.
-        Control? seat = SeatButtons.Count > 0 && GodotObject.IsInstanceValid(SeatButtons[0]) ? SeatButtons[0] : null;
-        foreach (var b in transport)
+        _linked = LinksKey();
+        var rows = FocusRows();
+        var entries = rows.Select(r => EntryOf(r, Usable)).ToList();
+        for (int i = 0; i < rows.Count; i++)
         {
-            b.FocusNeighborTop = b.GetPathTo(b);
-            if (seat != null) b.FocusNeighborBottom = b.GetPathTo(seat);
-            else if (_floors != null) b.FocusNeighborBottom = b.GetPathTo(_floors);
-            else if (stripTarget != null) b.FocusNeighborBottom = b.GetPathTo(stripTarget);
-        }
-        foreach (var b in SeatButtons)
-        {
-            if (!GodotObject.IsInstanceValid(b)) continue;
-            b.FocusNeighborTop = b.GetPathTo(_play);
-            b.FocusNeighborBottom = b.GetPathTo((Control?)_floors ?? stripTarget ?? b);
-        }
-        if (SeatButtons.Count > 0)
-        {
-            SeatButtons[0].FocusNeighborLeft = SeatButtons[0].GetPathTo(SeatButtons[0]);
-            SeatButtons[^1].FocusNeighborRight = SeatButtons[^1].GetPathTo(SeatButtons[^1]);
-        }
-        if (_floors != null)
-        {
-            _floors.FocusNeighborTop = _floors.GetPathTo(seat ?? _play);
-            _floors.FocusNeighborBottom = _floors.GetPathTo(stripTarget ?? _floors);
-            _floors.FocusNeighborLeft = _floors.FocusNeighborRight = _floors.GetPathTo(_floors);
-        }
-        transport[0].FocusNeighborLeft = transport[0].GetPathTo(transport[0]);
-        transport[^1].FocusNeighborRight = transport[^1].GetPathTo(transport[^1]);
-        if (_speed != null && (StripShown ? stripTarget : _play) is { } above)
-        {
-            _speed.FocusNeighborTop = _speed.GetPathTo(above);
-            // The slider takes left and right for its value: down reaches the tempo button beside it (0.29.0).
-            _speed.FocusNeighborBottom = _speed.GetPathTo(_tempo ?? (Control)_speed);
-            if (_tempo != null)
+            var row = rows[i];
+            var up = entries.Take(i).LastOrDefault(c => c != null);
+            var down = entries.Skip(i + 1).FirstOrDefault(c => c != null);
+            if (row.Length > 0 && row[0] == _strip.Buttons.FirstOrDefault()) { _strip.LinkNeighbours(up, down); continue; }
+            for (int k = 0; k < row.Length; k++)
             {
-                _tempo.FocusNeighborTop = _tempo.FocusNeighborLeft = _tempo.GetPathTo(_speed);
-                _tempo.FocusNeighborRight = _tempo.GetPathTo(_tempo);
-                _tempo.FocusNeighborBottom = _tempo.GetPathTo(attention ?? (Control)_tempo);
+                var c = row[k];
+                if (!GodotObject.IsInstanceValid(c)) continue;
+                c.FocusNeighborTop = c.GetPathTo(up ?? c);
+                c.FocusNeighborBottom = c.GetPathTo(down ?? c);
+                c.FocusNeighborLeft = c.GetPathTo(Walk(row, k, -1, Usable).Found ?? c);
+                c.FocusNeighborRight = c.GetPathTo(Walk(row, k, 1, Usable).Found ?? c);
             }
         }
-        // Attention (0.28.0) is the panel's last row: up to the tempo button, the speed slider, the strip or the Floors header.
-        if (attention != null)
-        {
-            Control above2 = speedShown && _speed != null ? (_tempo ?? (Control)_speed) : stripTarget ?? (Control?)_floors ?? _play;
-            attention.FocusNeighborTop = attention.GetPathTo(above2);
-            attention.FocusNeighborBottom = attention.FocusNeighborLeft = attention.FocusNeighborRight = attention.GetPathTo(attention);
-        }
+        if (_tempo != null && Usable(_speed)) _tempo.FocusNeighborLeft = _tempo.GetPathTo(_speed); // drawn to its left
     }
 
     /// <summary>
@@ -778,6 +890,8 @@ internal static class ReplayOverlay
         // The mouse is the input again: the panel lets go of the focus, so hover and tooltips work as they do elsewhere.
         if (!FocusKeeper.WantsFocus() && HasFocus()) _panel!.GetViewport()?.GuiReleaseFocus();
         GameFocus.Frame(_keeper!, _panel!.Visible);
+        LeaveUnusable();
+        _hadFocus = HasFocus();
         if (Time.GetTicksMsec() - _lastRefresh > 250) Refresh();
         else UpdateHint();
     }
@@ -854,6 +968,7 @@ internal static class ReplayOverlay
         }
         RefreshSeats(s);
         RefreshAttention(c);
+        if (LinksKey() != _linked) LinkFocus();
         UpdateHint();
     }
 

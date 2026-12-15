@@ -196,14 +196,28 @@ internal sealed class FloorStrip
                 if (!GodotObject.IsInstanceValid(b) || !b.IsInsideTree()) return;
                 b.FocusNeighborLeft = b.GetPathTo(buttons[Math.Max(0, i - 1)]);
                 b.FocusNeighborRight = b.GetPathTo(buttons[Math.Min(buttons.Count - 1, i + 1)]);
-                if (floorButton != null) b.FocusNeighborTop = b.GetPathTo(floorButton);
-                b.FocusNeighborBottom = b.GetPathTo(b);
             }
-            if (floorButton != null && buttons.Count > 0) floorButton.FocusNeighborBottom = floorButton.GetPathTo(buttons[0]);
+            LinkChooser();
             // With the keys, the focus starts on the current turn's tick when the chooser is the current fight's.
             var first = _tickMarked >= 0 && _tickMarked < _ticks.Count ? _ticks[_tickMarked] : buttons.Count > 0 ? buttons[0] : null;
             if (keys && first != null) first.GrabFocus();
         }).CallDeferred();
+    }
+
+    private Control? _below;
+
+    /// <summary>The open chooser between its floor's button and the row under the strip.</summary>
+    private void LinkChooser()
+    {
+        if (Choosing is not { } room || ButtonFor(room.Floor) is not { } floor) return;
+        var buttons = _choices.GetChildren().OfType<Button>().ToList();
+        if (buttons.Count == 0 || !buttons[0].IsInsideTree()) return;
+        floor.FocusNeighborBottom = floor.GetPathTo(buttons[0]);
+        foreach (var b in buttons)
+        {
+            b.FocusNeighborTop = b.GetPathTo(floor);
+            b.FocusNeighborBottom = b.GetPathTo(_below ?? b);
+        }
     }
 
     private (FightSpan Fight, int Turn)? _current;
@@ -256,9 +270,11 @@ internal sealed class FloorStrip
             var b = _buttons[i];
             b.FocusNeighborLeft = b.GetPathTo(_buttons[Math.Max(0, i - 1)]);
             b.FocusNeighborRight = b.GetPathTo(_buttons[Math.Min(_buttons.Count - 1, i + 1)]);
-            if (up != null) b.FocusNeighborTop = b.GetPathTo(up);
-            if (down != null) b.FocusNeighborBottom = b.GetPathTo(down);
+            b.FocusNeighborTop = b.GetPathTo(up ?? b);
+            b.FocusNeighborBottom = b.GetPathTo(down ?? b);
         }
+        _below = down;
+        LinkChooser(); // open while the rows round it change
     }
 
     /// <summary>The button of <paramref name="floor"/>'s glyph (or the nearest floor below), else the first.</summary>

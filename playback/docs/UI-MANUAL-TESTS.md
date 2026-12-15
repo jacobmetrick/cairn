@@ -116,15 +116,15 @@ placeholder; with the mod back it draws as with the `.run` (`RUN-HISTORY.md` sec
 |---|---|---|
 | D1 | Look at the top bar | A white tape charm left of the map button, in the style of the gear, deck and map, with a dark outline as theirs and a bluish-black body inside the white tape; its reels are a cassette's hubs (a ring with six teeth); on hover it grows and tilts as they do |
 | D2 | Click the charm, and hold it | As the map and gear do: while held it turns a little further and darkens, its reels turn once; let go, it comes back; the panel hides on the press; again, it shows; no highlight stays on it |
-| D3 | Press F8 (`overlay_key` in Playback's `config.json`) | With the mouse as input: the panel hides and shows. With keys or a pad the shown panel has the focus already (gold frame, 0.34.2): F8 hides it and the game's screen gets the focus, the next shows it with the focus |
+| D3 | Press F8 (`overlay_key` in Playback's `config.json`) | With the mouse as input: the panel hides and shows. With keys or a pad the shown panel has the focus already (gold frame, 0.34.2): F8 hides it and the game's screen gets the focus, the next shows it with the focus where it was, or on the nearest button that can be used (0.34.6; on Play before) |
 | D4 | Press W, then W again; the map key, then again, with the panel shown | The game's potion bar and map take the keys; the panel takes the focus back as each closes (0.34.2; section S) |
-| D5 | Arrow keys after F8 | Move along the buttons; down goes to the strip, right and left move along it; Enter presses |
+| D5 | Arrow keys after F8 | Left and right move along the buttons, past greyed ones; up and down go from row to row as they are drawn (0.34.6): the buttons, Watch as (co-op), Floors, the strip; while playing the speed slider and As played (a timed tape) come between Floors and the strip, as they are on screen; with Details open and not playing they are under the strip. Enter presses |
 | D6 | Use the keyboard, then the mouse | The gold frame goes away and tooltips show again on hover |
 | D7 | A controller | The game's top-bar navigation reaches the charm; once the panel has the focus, the stick moves through it and the strip |
 | D8 | Look at the panel during play | Top right, just under the top bar (0.12.0 to 0.18.2 put it off the bottom of the screen) |
 | D9 | Press Escape with the panel shown | The panel stays, under the pause menu's dimming and out of reach (no hover, no click); Resume brings it back over the game; the deck view and settings cover it the same way; the map doesn't |
 | D10 | Seek to another floor from the strip | The whole loading screen shows, with no panel over it; the panel comes back with the run |
-| D11 | Press an arrow key (keyboard-only mode), single player | A small key chiclet, "F8", at the charm's lower left, as the map's "Tab" and the deck's "Q" sit on theirs (0.33.5: the size of 0.32.1 again, its cap a little shorter than theirs); the mouse again hides them all |
+| D11 | Press an arrow key (keyboard-only mode), single player | A small key chiclet, "F8", at the charm's lower left, as the map's "Tab" and the deck's "Q" sit on theirs (0.33.5: the size of 0.32.1 again; 0.34.6: its cap as tall as theirs, the same room above and below the text); the mouse again hides them all |
 | D12 | Escape, then Resume | The panel stays put while the top bar slides away and back |
 | D13 | Click Play, Step, Floors and a floor of the strip, in a fight | Each acts on the click (0.18.5 and before: they lit on hover and did nothing) |
 | D14 | Drag the speed slider (Details or Play) | It follows the mouse and lets go when the button is released |
@@ -598,11 +598,16 @@ reward or map room lights up.
 | S13 | UKZK floor 9: Step to the tape's end, then F8 | The frame stays on the overlay at the end; F8 hides the panel and the arrows reach the game's screen |
 | S14 | S1, S2 and S8 with a controller, if at hand | The same |
 | S15 | Frame on Step: move the mouse, then press an arrow key | The frame goes with the mouse and is back on Step with the key |
-| S16 | Frame on Step: seek to another floor from the strip, then switch the player with Watch as (UKZK) | The frame is on the overlay when each is done |
+| S16 | Frame on Step: seek to another floor from the strip, then switch the player with Watch as (UKZK) | The frame is on the overlay when each is done; after Watch as it is on the other player's button (the watched one is greyed, 0.34.6) |
+| S17 | 0QMW floor 2, frame on Next turn (right arrow): Space until the fight is over and the button greys out; then right, left | The frame moves to Step by itself; right goes to Take over, left back to Step |
+| S18 | Then left to Previous turn: Space until it greys out | The frame moves to Back by itself |
+| S19 | Frame on Play: Space; down, down | Floors, then the speed slider (drawn right under it); left and right change the speed; down again: As played on a timed tape, then the strip; up the same way back |
+| S20 | Frame on Details, or a floor of the strip: F8, F8 | The frame is back where it was |
+| S21 | UKZK floor 9: Step to the tape's end | Step greys out and the frame moves to Back; Space there goes back one decision |
 
 In the game's window by script (`--cairn-ui` with `-Windowed`, envs `cn-focus-a`, `cn-focus-b`, v0.114.0, Playback 0.34.2),
 2026-12-14, clean: S5, S8 to S10 with S13, S15 and S16; headless S1 to S12 (`FOCUS.md` section 3; Tab itself in
-`cn-focus-c`). S1–S13, S15 and S16 passed in a window 2026-12-15 (section U), the map key aside; S14 needs a controller.
+`cn-focus-c`). S1–S13, S15 and S16 passed in a window 2026-12-15 (section U), the map key aside; S14 needs a controller. S17–S21: new in 0.34.6, by script only so far (`FOCUS.md` section 3).
 
 ## T. Back and seeks pressed while the replay plays (0.34.4)
 
@@ -632,22 +637,22 @@ Headless: `--cairn-ui`'s `duringplay:COUNT[:SEED[:BUTTONS]]`, results in `../CLA
 points below where one is named. The 0QMW9DE588F4 cases were partly done on its timed copy TSTR0QMW9DE5
 (`…_1797079657`, the same decisions).
 
-**Not done:** S14 (a controller: do S1, S2 and S8 with one at the next look, after the points below); the map key in S9
+**Not done:** S14 (a controller: do S1, S2, S8 and S17–S20 with one at the next look; U1 and U5–U7 are fixed in 0.34.6); the map key in S9
 (Tab did nothing, probably Spirebird's own Tab hotkey in this env: try without Spirebird); L9 (no co-op tape with
 attention). P1–P4, P6 and P11 were dropped: they use a tape from before Recorder 1.9.0, which no user will have (the
 user: don't spend time on such tapes). The run time from saves (0.33.0) was dropped for the same reason.
 
-**Found.** None is fixed yet. U2, U3, U4 and U9 change how it was designed; the cases passed as written.
+**Found.** U1, U5, U6 and U7 are fixed in 0.34.6 (by script and pictures; not yet looked at by the user). U2, U3, U4 and U9 change how it was designed; the cases passed as written.
 
 | # | Where | What |
 |---|---|---|
-| U1 | Next turn, keys (0QMW floor 2, the fight's end) | The button greys out with the highlight on it, and no key moves the highlight off. It should move by itself to the nearest usable button |
+| U1 | Next turn, keys (0QMW floor 2, the fight's end) | The button greys out with the highlight on it, and no key moves the highlight off. It should move by itself to the nearest usable button. **Fixed in 0.34.6** (S17, S18, S21) |
 | U2 | Rest site (0QMW floor 6, P24) | The replay opens on the Smith's cards. Wanted: a stop at the options (Rest, Smith) first, then the cards |
 | U3 | Single-player chest (0QMW floor 10, O7) | The chest is open on arrival. Wanted: one Step opens it, as in co-op |
 | U4 | A skipped card reward (BHZSEBQ0SHYG `…1797079857` floor 20's first purchase; 0QMW floor 7) | Its cards open in the Step before it (the purchase, the Shovel), with no stop at the Rewards screen; a claimed one has that stop. A skip has no claim record, so Playback opens it before the wait (0.32.0) |
-| U5 | The F8 label (D11) | Its upper and lower padding is smaller than that of the game's Tab, Q and Esc |
-| U6 | Speed slider, keys, while playing | Reachable (down three times from Play: Floors, the strip, the slider) but the user did not find it; the slider is drawn above the strip |
-| U7 | F8 off and on, keys | The highlight should come back to where it was, or as near as possible |
+| U5 | The F8 label (D11) | Its upper and lower padding is smaller than that of the game's Tab, Q and Esc. **Fixed in 0.34.6**: the cap is as tall as theirs (D11, D18) |
+| U6 | Speed slider, keys, while playing | Reachable (down three times from Play: Floors, the strip, the slider) but the user did not find it; the slider is drawn above the strip. **Fixed in 0.34.6**: the order is the one on screen, twice down from Play (D5, S19) |
+| U7 | F8 off and on, keys | The highlight should come back to where it was, or as near as possible. **Fixed in 0.34.6** (D3, S20) |
 | U8 | UKZK8EKNGQ67 as player 2, floor 3 turn 6 from floor 4 | Right on screen but slow: 6.2 s (a load of 1.2 s, then the fight replayed to turn 6) |
 | U9 | Back at a card pick in an event | Decided: it stops at the pick, as in a shop (today the pick and the option go back together) |
 | U10 | UKZK8EKNGQ67 as player 2, floor 9, the Step to the next floor | About 8 s: the wait for the game's own `NetMoveToMapCoordAction` (#829) timed out after 8.0 s, then the recorded one was sent. Cause not known |

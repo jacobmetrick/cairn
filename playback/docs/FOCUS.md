@@ -1,4 +1,4 @@
-# The overlay's keyboard focus and the game's focus grabs (Playback 0.33.4, 0.34.2)
+# The overlay's keyboard focus and the game's focus grabs (Playback 0.33.4, 0.34.2, 0.34.6)
 
 The rule (the user, 2026-12-14): **while the overlay is shown and the keys or a controller are in use, the overlay has
 the focus, until F8 dismisses it.** The game moves the focus to its own controls as its screens change. In a replay
@@ -36,7 +36,7 @@ While a replay session holds the run and the panel is shown, with directional in
 
 - a `TryGrabFocus` of the game's is left out (logged: "The game's focus grab for … left out");
 - a focus that is anywhere else comes back on the next frame, to the overlay's control that had it last (Play when there
-  is none). That covers a focus that was dropped, the first arrow key of a replay, an arrow key after the mouse was used,
+  is none, the nearest usable one when it is greyed or gone: section 2.1). That covers a focus that was dropped, the first arrow key of a replay, an arrow key after the mouse was used,
   and a screen (a mod's) that calls Godot's `GrabFocus` itself.
 
 The viewer's own way to the game borrows the focus, and gives it back by itself (0.34.2; in 0.33.4 only F8 did):
@@ -65,6 +65,17 @@ Two ways back to the game's screen were fixed with it:
 Where the game's screen has nothing to focus (a rest site with every option done) F8 leaves the focus nowhere, as the game
 does; its Proceed key works.
 
+### 2.1 Inside the overlay (0.34.6, `Ui/ReplayOverlay.cs`)
+
+- **A control that greys out or goes away under the focus is left** (`LeaveUnusable`): for the nearest usable one to its
+  left or right, counted in shown buttons (the left of two as near), else the nearest row's. A closed chooser's focus goes
+  to its floor on the strip; the speed row's, gone with Play, to Play. While a load, a Back or a seek is under way every
+  button is greyed for it, so the focus stays on the pressed one, and moves only if it is still greyed after.
+- **The arrows follow the screen** (`FocusRows`, `LinkFocus`): up and down go through the rows in the order they are drawn,
+  left and right along a row, always to a usable control. The links are made again whenever a button's state, the rows'
+  order or the marked floor changes.
+- **F8 gives the focus back where it was** (`FocusKeeper.Grab`), by the same rule when that control cannot take it.
+
 ## 3. Proof
 
 `--cairn-ui` gains `focuswatch[:off]` (from there on an action fails when the focus goes to a control outside the overlay
@@ -90,3 +101,16 @@ and the 45 Steps, seeks, turn seeks, Play and Backs of 0.33.4's proof.
 Tab opens no map in an env with the stats mod of sts2-envs' template, which takes Tab itself; without it (env
 `cn-focus-c`) Tab opens the map and gives the focus back. A real controller was not tried. The manual cases:
 `UI-MANUAL-TESTS.md` S.
+
+0.34.6, 2026-12-15, envs `cn-ovk-a`, `cn-ovk-b` (v0.114.0), each script's control checked by `expect:focus+NAME`:
+
+- 0.34.5, 0QMW9DE588F4 from floor 2: after Next turn to the fight's end the focus stayed on the greyed button through
+  left and right (down and up did leave it); F8 twice from Details came back to Play; while playing, down went Floors,
+  the strip, the slider.
+- 0.34.6, the same and more, clean: Next turn to the fight's end (Step, then Take over to its right and back), Previous
+  turn to the fight's start (Back), F8 twice from Details, a floor and Next turn, and over a stretch of Play; Floors,
+  slider, strip down and up while playing, Floors, strip, slider with Details; Details closed from the slider; Skip;
+  a floor's chooser, its End; Backs by copy and by load (the focus stays on Back); Take over armed and called off;
+  UKZK8EKNGQ67's Watch as, and its end (Back). The fight's end, its start and F8 in the game's window too. The scripts of 0.34.2 above as they were
+  (in a window the co-op one, as on 0.33.6, finds nothing to focus at floor 7's rest site with its options done, and has one
+  Step more than the tape).

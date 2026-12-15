@@ -430,6 +430,14 @@ but Watcher (Boninall) the tape keeps mod state throughout, so every Back loads 
 `duringplay` with Back alone, 80 presses in ER0ZY92QYFGU's floors 2 and 9 on, clean; `--cairn-check-back=every:1` with
 0.34.1's stops inside shop purchases: BHZSEBQ0SHYG 284 Backs and UKZK8EKNGQ67 345, clean.
 
+0.34.6, the overlay's keys after the user's walkthrough of 2026-12-15 (`docs/FOCUS.md` section 2.1): a focused button that
+greys out or goes away hands the focus to the nearest usable one (it stayed on Next turn at a fight's end, and left and
+right did not move it), never while a Back, a seek or a load has everything greyed; up and down follow the rows as drawn
+(while playing the speed slider comes before the strip), left and right skip greyed buttons; F8 off and on puts the focus
+back where it was. The charm's F8 chiclet has the game's cap height (its copy was laid out as tall as its text, 39 for
+64), its width and place as before; `--cairn-ui`'s `layout` fails when the room above and below the text differs from the
+game's. `docs/UI-MANUAL-TESTS.md` D3, D5, D11, S16–S21.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

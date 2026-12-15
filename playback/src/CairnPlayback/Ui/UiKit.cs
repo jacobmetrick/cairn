@@ -310,20 +310,25 @@ internal static class UiKit
 
 /// <summary>
 /// A controller's or the keyboard's focus in one panel (the overlay during a replay): given to it when asked, and given
-/// back to its last focused control when the focus was dropped (<see cref="GameFocus"/> says when). While the mouse is
-/// the input, nothing is taken.
+/// back when the focus was dropped (<see cref="GameFocus"/> says when), each time to its last focused control, or the
+/// nearest one when that cannot take it. While the mouse is the input, nothing is taken.
 /// </summary>
 internal sealed class FocusKeeper
 {
     private readonly Control _root;
-    private readonly Func<Control?> _default;
+    private readonly Func<Control?, Control?> _nearest;
     private Control? _last;
 
-    public FocusKeeper(Control root, Func<Control?> fallback)
+    /// <param name="nearest">The control to focus for the one that had the focus last (null: none had, or it is freed):
+    /// itself while it can be used, else the nearest that can.</param>
+    public FocusKeeper(Control root, Func<Control?, Control?> nearest)
     {
         _root = root;
-        _default = fallback;
+        _nearest = nearest;
     }
+
+    /// <summary>The panel's control that had the focus last, or null.</summary>
+    public Control? Last => GodotObject.IsInstanceValid(_last) ? _last : null;
 
     /// <summary>The control with the focus, the panel's or not.</summary>
     public Control? Owner => GodotObject.IsInstanceValid(_root) ? _root.GetViewport()?.GuiGetFocusOwner() : null;
@@ -336,18 +341,17 @@ internal sealed class FocusKeeper
         return true;
     }
 
-    /// <summary>The focus back to the panel's last focused control (its default one when that is gone), once the panel is seen.</summary>
+    /// <summary>The focus back to the panel's last focused control (the nearest to it when that is gone), once the panel is seen.</summary>
     public void Restore()
     {
         if (!GodotObject.IsInstanceValid(_root) || !_root.IsVisibleInTree()) return;
-        var target = _last != null && GodotObject.IsInstanceValid(_last) && _last.IsVisibleInTree() && _last.FocusMode != Control.FocusModeEnum.None ? _last : _default();
-        target?.GrabFocus();
+        Grab();
     }
 
-    /// <summary>Focus now (opening the panel).</summary>
+    /// <summary>Focus now (the panel opened, or shown again by its key): where it was last (0.34.6; the default control before).</summary>
     public void Grab()
     {
-        var target = _default();
+        var target = _nearest(Last);
         target?.GrabFocus();
         _last = target;
     }
