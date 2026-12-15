@@ -497,7 +497,7 @@ The user's look at 0.32.1, the room, Back and exit side (the card screens are se
 | R1 | UKZK as player 2, floor 4: click the merchant to open his table, then Step through the purchases and out of the room | No Step waits long; the vote after the Ironclad's purchases (decision 136) and the Silent's (142) are as quick as the others; the table may stay open |
 | R2 | During a slow Step (out of the shop into the next fight), press Step several times | One decision: the replay stops at the fight's first decision, not several decisions later |
 | R3 | Step through the merchant, then Back one decision at a time to before the Silent's first purchase, opening the table after each Back | The table shows what was on offer then: an item undone is back in full colour, "You may choose N more items" counts up; the room's small table shows its tokens again |
-| R4 | From the next fight, Back into the merchant (a load), then open the table | As when leaving it forward: the three bought items gone, the three left greyed, "You can't choose any more items" |
+| R4 | From the next fight, Back into the merchant (a load), then open the table | As when leaving it forward: the three bought items gone, the three left greyed, "You can't choose any more items". Before it is opened, the small table in the room is bare: the game hides every token there once the choices are used, going forward too |
 | R5 | BHZSEBQ0SHYG floor 20: R1 to R4 there (three card-reward purchases) | The same; leaving the room is quick with the table open |
 | R6 | Seek to floor 4 (UKZK) or floor 20 (BHZSEBQ0SHYG), and Back into the merchant from the next fight; watch the upper left as the cover comes off | The merchant's hand does not slide across the screen; it stays at its place |
 
@@ -506,6 +506,12 @@ Headless (`--cairn-ui`, envs `cn-blitz-back`, `cn-blitz-sp`, v0.114.0, Playback 
 BHZSEBQ0SHYG `start:20,rug`, 7 Steps, `steps:5`, Backs to #668 with `rug` checks at #695 and #691, `steps:3`, Steps
 back into the shop. Window pictures (`picture`) of R3 and R4 match the expectations. R1–R6 not yet seen by the user in a
 window.
+
+The user's look at R4 on 0.33.3 (2026-12-14): the room's small table looks empty on the first Back in from the next
+floor. It is the game's own look, not the load's: after the last choice the game marks the items left as no longer on
+offer, and the room's table shows a token only for an item on offer (`NBlitzMerchantButton.UpdateTokens`). Window
+pictures on 0.33.4 at UKZK #329 and BHZSEBQ0SHYG #700, reached by Steps and by the Back from the next fight, show the
+same bare table, and the same greyed items once it is opened.
 
 ## S. The overlay keeps the keys' focus through a replay (0.33.4, `FOCUS.md`)
 
