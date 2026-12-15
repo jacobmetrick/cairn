@@ -676,6 +676,13 @@ P24–P34, Q5).
 | U7 | F8 off and on, keys | The highlight should come back to where it was, or as near as possible. **Fixed in 0.34.6** (D3, S20) |
 | U8 | UKZK8EKNGQ67 as player 2, floor 3 turn 6 from floor 4 | Right on screen but slow: 6.2 s (a load of 1.2 s, then the fight replayed to turn 6) |
 | U9 | Back at a card pick in an event | Decided: it stops at the pick, as in a shop (today the pick and the option go back together). **Done in 0.35.0** (P31, P32) |
-| U10 | UKZK8EKNGQ67 as player 2, floor 9, the Step to the next floor | About 8 s: the wait for the game's own `NetMoveToMapCoordAction` (#829) timed out after 8.0 s, then the recorded one was sent. Cause not known |
+| U10 | UKZK8EKNGQ67 as player 2, floor 9, the Step to the next floor | About 8 s: the wait for the game's own `NetMoveToMapCoordAction` (#829) timed out after 8.0 s, then the recorded one was sent. Cause not known. The same 8 s watched as player 1, so not the watched seat (0.35.1, the same day) |
 | U11 | The tape's end | Once the user does something of their own, it should count as a take-over: Give Up alone in the pause menu, no Stop |
-| U12 | The loading screen of a replay | Sometimes a white flash near its end. Not reproduced; the user wonders whether it is another window behind the game |
+| U12 | The loading screen of a replay | Sometimes a flash near its end. The user, with every other window minimised: the desktop shows through, so it is the game's window, see-through for a moment. It stays with `draw_under_cover` on; it seems gone in a test build whose `SeekSpeed` (`CoverUps.cs`) leaves the window's vsync alone (it turns it off for a load and back on at its end). Not fixed on main yet. Most loads in the two logs take 1 to 50 frames and about as long without the switch; one wait of 3.4 s took 1,305 frames |
+| U13 | Watch as, keys, at the tape's end (UKZK8EKNGQ67) | Down skips the portraits: both are off there (`CanWatch`). At a decision Down reaches them. No change wanted (the user: it does not matter there) |
+| U14 | The line under the buttons with the focused control's tooltip | Its height changes and moves the rows below. Wanted at the bottom of the panel, above the details when they are shown |
+| U15 | The speed row | Wanted in the details only: Play no longer brings it up |
+
+**The second look, 2026-12-15** (the same env, Playback 0.35.1). Passed: O7, P5, P10, P24, P26, P29 and P31 (the stops of
+0.35.0: U2, U3, U4, U9), and D11 and S17–S20 (U1, U5, U6, U7). U12 to U15 come from it. Still to do: S14 with a
+controller, the map key, and U10 to U12, U14 and U15 once they are fixed.
