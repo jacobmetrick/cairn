@@ -109,3 +109,25 @@ Headless proof (`UI-MANUAL-TESTS.md` O): the focus stays on the overlay through 
 round (both grabs logged as left out), and every hand is off the screen after the last award. With the `AnimOut`
 postfix disabled, `handsgone` fails ("2 hand(s) still on the screen", both frozen at their award places), as the user
 saw.
+
+## 6. The chest opens before its first pick (Playback 0.34.3)
+
+The user's look at 0.33.3 (UKZK8EKNGQ67 floor 6): nothing happened at the first Step, and when the chest first showed, the
+Ironclad had already picked Art of War. The tape has no record of the recording player opening their own chest, so the
+replay opened it inside that player's first pick; a teammate's pick did not open it at all, and their
+`TreasureChestOpenedMessage` (#470) is a decision that shows nothing on the watched player's screen. In the second round
+the replay waited while the first round's awards still ran, with the relics not set out yet.
+
+Now the replay, before it waits at any relic pick (the watched player's or a teammate's), opens the watched player's
+chest and lets the last round's awards finish (`ReplayController.OfferTreasureBeforeWaitAsync`). The wait shows the
+relics on offer and only the picks made before; Step makes the pick. It is the idea of a map vote that waits with the map
+open and a card pick with its cards up. In UKZK8EKNGQ67 the Step at #470 opens the chest as either seat: the watched
+player's own message as player 2, the wait at the next pick as player 1. Step after a round's last pick now takes as long
+as the awards (about 6 s with a contest) before the replay waits again; before, the next Step took that time.
+
+On the way to a Back's or a seek's target, and in the unattended check, the pick's own step opens the chest as before. A
+treasure room has no room copy, so every Back into or inside it is a load, and the chest's state needs nothing put back.
+
+The player's own click on a relic is now always refused: within 1.5 s of a step it passed for the replay's own move, and
+its vote showed although the pick was never queued (`ReplayInputGuard.BeforeRelicPick`; only a skip goes that way in a
+replay).

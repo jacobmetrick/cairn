@@ -325,6 +325,19 @@ internal static partial class UiCheck
                 if (local.IsShown && lines.Any(l => l.Contains("(local)") && l.Contains("state 0"))) return "the local hand is shown while the players pick";
                 return null;
             }
+            case "chest": // chest:N or chest:closed: the treasure room as the replay waits: open, its relics on offer, N of the round's picks made; chest alone: N as the tape has it, nothing to check when the wait is not at a relic pick (0.34.3)
+            {
+                int expected;
+                if (arg is "closed" or "") expected = TreasureAwards.PicksBeforeWait() ?? -1;
+                else expected = int.Parse(arg, CultureInfo.InvariantCulture);
+                if (arg == "" && expected < 0) return null;
+                string facts = TreasureAwards.Describe(out bool open, out int picks);
+                Write("  " + facts);
+                if (arg == "closed") return open ? "the chest is open" : null;
+                if (!open) return "the chest's relics are not on offer";
+                if (TreasureAwards.InProgress) return "the last round's awards are still running";
+                return picks == expected ? null : $"{picks} pick(s) made, expected {expected}";
+            }
             case "handsgone": // after a co-op chest's last award (0.32.2): the relic screen gone, every hand off the screen
             {
                 List<string>? all = null;
@@ -763,6 +776,14 @@ internal static partial class UiCheck
                 var card = ReplayController.Me?.PlayerCombatState?.Hand.Cards.FirstOrDefault();
                 if (card == null) return "no card in hand";
                 card.TryManualPlay(null);
+                return null;
+            }
+            case "relicpick":
+            {
+                // The first relic a treasure room offers, as its holder's click picks it (the input guard's entry point).
+                var sync = MegaCrit.Sts2.Core.Runs.RunManager.Instance.TreasureRoomRelicSynchronizer;
+                if (sync.CurrentRelics == null || UiDriver.ShownTreasureRelics() == 0) return "no relic on offer";
+                sync.PickRelicLocally(0);
                 return null;
             }
             case "cardpick":

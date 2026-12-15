@@ -127,6 +127,14 @@ internal sealed partial class ReplayController
             try { await UiDriver.AdvanceToMapAsync(this); }
             finally { _performing--; _performedUntil = Godot.Time.GetTicksMsec() + OwnMoveGraceMs; }
         }
+        // A chest's relic pick, the watched player's or a teammate's, waits with the chest open and the round's relics on
+        // offer, as the players saw them (0.34.3): the pick's own step opened the chest, and only for the watched player's.
+        if (step.Record is ActionRecord { TypeName: "NetPickRelicAction" })
+        {
+            _performing++;
+            try { await OfferTreasureBeforeWaitAsync(step); }
+            finally { _performing--; _performedUntil = Godot.Time.GetTicksMsec() + OwnMoveGraceMs; }
+        }
         // A card reward's pick waits with the cards offered on screen, as the player saw them: the replay opens the reward
         // first when the pick's own step would (a claim recorded after its pick); a claim before its pick opened it already.
         if (step.Role == StepRole.Choice)

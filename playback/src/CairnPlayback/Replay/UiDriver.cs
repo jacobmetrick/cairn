@@ -140,6 +140,10 @@ internal static class UiDriver
 
     // ---------------------------------------------------------------- treasure
 
+    /// <summary>The relics the treasure room shows on offer: none while its chest is closed.</summary>
+    internal static int ShownTreasureRelics() => FindAll<NTreasureRoom>(RunNode).FirstOrDefault() is { } room
+        ? FindAll<NTreasureRoomRelicHolder>(room).Count(h => h.IsVisibleInTree()) : 0;
+
     public static async Task OpenTreasureChestAsync(ReplayController c)
     {
         var room = FindAll<NTreasureRoom>(RunNode).FirstOrDefault();

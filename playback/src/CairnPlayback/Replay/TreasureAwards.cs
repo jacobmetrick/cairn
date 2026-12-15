@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Godot;
 using HarmonyLib;
+using CairnPlayback.Core;
 using MegaCrit.Sts2.Core.Nodes.Screens.TreasureRoomRelic;
 
 namespace CairnPlayback;
@@ -32,5 +33,37 @@ internal static class TreasureAwards
     private static void Postfix(NTreasureRoomRelicCollection __instance, Task __result)
     {
         if (__result is { IsCompleted: false }) Running.Add((__instance, __result));
+    }
+
+    /// <summary>The players whose pick of the current round the tape has before the relic pick the overlay waits at (a player may change theirs: GF3JAA623YPV #474), or null when it waits at something else.</summary>
+    internal static int? PicksBeforeWait()
+    {
+        static bool IsPick(ReplayStep s) => s.Record is ActionRecord { TypeName: "NetPickRelicAction" };
+        if (ReplaySession.Current?.Controller is not { PausedAt: { } at } c || !IsPick(at)) return null;
+        int players = MegaCrit.Sts2.Core.Runs.RunManager.Instance.DebugOnlyGetState()?.Players.Count ?? 1;
+        var picked = new HashSet<ulong>();
+        foreach (var s in c.Script.Steps)
+        {
+            if (ReferenceEquals(s, at)) break;
+            if (s.Record is ActionRecord { TypeName: "NetVoteForMapCoordAction" }) picked.Clear();
+            else if (s.Record is ActionRecord { TypeName: "NetPickRelicAction" } pick)
+            {
+                picked.Add(pick.Owner);
+                if (picked.Count == players) picked.Clear();
+            }
+        }
+        return picked.Count;
+    }
+
+    /// <summary>For <c>--cairn-ui</c>'s <c>chest</c>: whether the room's relics are on offer on screen, and how many of the current round's picks are made.</summary>
+    internal static string Describe(out bool open, out int picks)
+    {
+        var sync = MegaCrit.Sts2.Core.Runs.RunManager.Instance.TreasureRoomRelicSynchronizer;
+        var players = MegaCrit.Sts2.Core.Runs.RunManager.Instance.DebugOnlyGetState()?.Players;
+        int shown = UiDriver.ShownTreasureRelics();
+        open = shown > 0 && sync.CurrentRelics != null;
+        picks = sync.CurrentRelics == null || players == null ? 0 : players.Count(p => sync.GetPlayerVote(p).voteReceived);
+        return $"chest: {(open ? "open" : "closed")}, {shown} relic(s) shown of {sync.CurrentRelics?.Count ?? 0} "
+            + $"({string.Join(", ", sync.CurrentRelics?.Select(r => r.Id.ToString()) ?? [])}), round {TapeDecoder.TreasureRound()}, {picks} pick(s) made, awards {(InProgress ? "running" : "done")}";
     }
 }
