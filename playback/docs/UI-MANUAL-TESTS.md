@@ -116,8 +116,8 @@ placeholder; with the mod back it draws as with the `.run` (`RUN-HISTORY.md` sec
 |---|---|---|
 | D1 | Look at the top bar | A white tape charm left of the map button, in the style of the gear, deck and map, with a dark outline as theirs and a bluish-black body inside the white tape; its reels are a cassette's hubs (a ring with six teeth); on hover it grows and tilts as they do |
 | D2 | Click the charm, and hold it | As the map and gear do: while held it turns a little further and darkens, its reels turn once; let go, it comes back; the panel hides on the press; again, it shows; no highlight stays on it |
-| D3 | Press F8 (`overlay_key` in Playback's `config.json`) | With the mouse as input: the panel hides and shows. With keys or a pad: the first F8 focuses the panel (gold frame on Play), the second hides it |
-| D4 | Press W, then the map key, with the panel shown | The game's potion bar and map take the keys; the panel doesn't take the focus back |
+| D3 | Press F8 (`overlay_key` in Playback's `config.json`) | With the mouse as input: the panel hides and shows. With keys or a pad the shown panel has the focus already (gold frame, 0.34.2): F8 hides it and the game's screen gets the focus, the next shows it with the focus |
+| D4 | Press W, then W again; the map key, then again, with the panel shown | The game's potion bar and map take the keys; the panel takes the focus back as each closes (0.34.2; section S) |
 | D5 | Arrow keys after F8 | Move along the buttons; down goes to the strip, right and left move along it; Enter presses |
 | D6 | Use the keyboard, then the mouse | The gold frame goes away and tooltips show again on hover |
 | D7 | A controller | The game's top-bar navigation reaches the charm; once the panel has the focus, the stick moves through it and the strip |
@@ -559,12 +559,13 @@ offer, and the room's table shows a token only for an item on offer (`NBlitzMerc
 pictures on 0.33.4 at UKZK #329 and BHZSEBQ0SHYG #700, reached by Steps and by the Back from the next fight, show the
 same bare table, and the same greyed items once it is opened.
 
-## S. The overlay keeps the keys' focus through a replay (0.33.4, `FOCUS.md`)
+## S. The overlay keeps the keys' focus until F8 dismisses it (0.33.4, 0.34.2, `FOCUS.md`)
 
 Tapes: 0QMW9DE588F4 (`…_1797079657`) and UKZK8EKNGQ67 (`…_1797080262`), both in `tapes\rra20`, each with its `.tail`
-(v0.114). Set-up for each case: start the replay at the floor given, press an arrow key (keyboard-only mode, the game's
-key hints show), press F8 (gold frame on Play), right arrow to Step. "Step" below is Space (or Enter) on that button,
-the mouse left alone. Expect throughout: the gold frame stays on Step, and no card, option, reward or map room lights up.
+(v0.114). Set-up for each case: start the replay at the floor given and press an arrow key (keyboard-only mode: the game's
+key hints show, and the gold frame is on Play at once, no F8 needed), right arrow to Step. "Step" below is Space (or
+Enter) on that button, the mouse left alone. Expect throughout: the gold frame stays on Step, and no card, option,
+reward or map room lights up.
 
 | # | Do | Expect |
 |---|---|---|
@@ -572,16 +573,19 @@ the mouse left alone. Expect throughout: the gold frame stays on Step, and no ca
 | S2 | Go on: Step through the rewards, the card reward and the map into floor 3 | The same as each screen opens and closes |
 | S3 | 0QMW floor 4 (Abyssal Baths) and floor 38 (Self Help Book, an enchant screen): Step to the map | The same as the options and the card screen appear |
 | S4 | 0QMW floor 6 (rest site, Smith) and floor 10 (chest): Step to the map | The same |
-| S5 | UKZK floor 4 (Blitz merchant, a transform, card rewards): Step into floor 5's fight, then Back twice with the keys (left arrow to Back) | The frame stays on Step; after each Back it is on Back again once the cover is off |
+| S5 | UKZK as player 2, floor 4 (Blitz merchant, a transform, card rewards): Step into floor 5's fight, then Back with the keys (left arrow to Back) into floor 4; then from floor 7, Backs into floor 6's chest | The frame stays on Step; after each Back, the ones that reload too, it is on Back again once the cover is off |
 | S6 | UKZK floor 7 (rest site): Step to the boss's fight | The same as S4 |
 | S7 | 0QMW floor 3: right arrow on to Play, or left to it, and let it Play through the fight and the rewards; then press it again | The frame stays on Play; the second press pauses |
-| S8 | 0QMW floor 2, frame on Step: press W, then F8; then Q (the deck), Q again, then F8 | W: the first potion slot is highlighted, the frame is gone; Q: the deck opens and the arrows move in it; each F8 gives the frame back |
-| S9 | 0QMW floor 2, frame on Step: press the map key (Tab) | Say what happens: the map opens and its rooms take the arrows, or Tab only moves the frame (not proven headless) |
-| S10 | Frame on Step: Escape, arrows in the pause menu, Resume | The menu takes the arrows; after Resume the game's screen has the focus, F8 gives the frame back |
+| S8 | 0QMW floor 11, frame on Step: W, arrows; W again. Then W, Space on the potion, Escape | W: the first potion is highlighted, the arrows move along the bar; W again: the frame is back on Step. Space opens the potion's popup with the focus in it; Escape closes it and the frame is back on Step, without F8 |
+| S9 | 0QMW floor 2, frame on Step: Tab, arrows, Tab; Q (the deck), arrows, Space on a card, Escape, Q | The map, the deck and the card shown large each take the arrows while open; the frame is back on Step when the map and the deck close (a mod that uses Tab itself can keep it from opening the map) |
+| S10 | Frame on Step: Escape, arrows in the pause menu, Resume | The menu takes the arrows; after Resume the frame is back on Step, without F8 |
 | S11 | 0QMW floor 2, frame on Step: press F8 (the panel hides), then arrows; F8 again | A card in the hand is highlighted at once and the arrows move along the hand (before 0.33.4 nothing was); F8 shows the panel with the frame |
 | S12 | 0QMW floor 9: Take over with the keys, then E (End Turn) | The run is yours, the overlay goes, the arrows reach your hand when the next turn starts |
-| S13 | UKZK floor 9: Step to the tape's end, then F8 | The panel hides and the arrows reach the game's screen |
+| S13 | UKZK floor 9: Step to the tape's end, then F8 | The frame stays on the overlay at the end; F8 hides the panel and the arrows reach the game's screen |
 | S14 | S1, S2 and S8 with a controller, if at hand | The same |
+| S15 | Frame on Step: move the mouse, then press an arrow key | The frame goes with the mouse and is back on Step with the key |
+| S16 | Frame on Step: seek to another floor from the strip, then switch the player with Watch as (UKZK) | The frame is on the overlay when each is done |
 
-Headless (`--cairn-ui`, envs `cn-focus-a`, `cn-focus-b`, v0.114.0, Playback 0.33.4), 2026-12-14, clean: S1–S8 and S10–S13
-with `focuswatch` and `gamefocus` (`FOCUS.md` section 3). Not yet seen in a window.
+In the game's window by script (`--cairn-ui` with `-Windowed`, envs `cn-focus-a`, `cn-focus-b`, v0.114.0, Playback 0.34.2),
+2026-12-14, clean: S5, S8 to S10 with S13, S15 and S16; headless S1 to S12 (`FOCUS.md` section 3; Tab itself in
+`cn-focus-c`). Not yet seen by the user.

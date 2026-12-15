@@ -340,6 +340,10 @@ internal static class UiCheck
                 await Frames(2);
                 return cm.IsUsingDirectionalNavigation ? null : "keyboard-only mode not set";
             }
+            case "mousemode": // the mouse is the input again, as a nudge of it in a window (0.34.2)
+                MegaCrit.Sts2.Core.Nodes.CommonUi.NControllerManager.Instance?.ForceMouseMode();
+                await Frames(2);
+                return null;
             case "overlayfocus": // the overlay holds the focus (after key:F8 in keyboard mode); the owner is written
             {
                 var owner = ((SceneTree)Engine.GetMainLoop()).Root.GuiGetFocusOwner();
