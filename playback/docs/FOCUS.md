@@ -72,7 +72,9 @@ does; its Proceed key works.
   to its floor on the strip; the speed row's, gone with Play, to Play. While a load, a Back or a seek is under way every
   button is greyed for it, so the focus stays on the pressed one, and moves only if it is still greyed after.
 - **The arrows follow the screen** (`FocusRows`, `LinkFocus`): up and down go through the rows in the order they are drawn,
-  left and right along a row, always to a usable control. The links are made again whenever a button's state, the rows'
+  left and right along a row, always to a usable control. Every control has all four: without a link Godot takes the
+  nearest control on the screen, the game's too (at the fight's end its rewards screen, from which the guard took the focus
+  back to the grey button at once: that is why no key left it). The links are made again whenever a button's state, the rows'
   order or the marked floor changes.
 - **F8 gives the focus back where it was** (`FocusKeeper.Grab`), by the same rule when that control cannot take it.
 
@@ -105,7 +107,7 @@ Tab opens no map in an env with the stats mod of sts2-envs' template, which take
 0.34.6, 2026-12-15, envs `cn-ovk-a`, `cn-ovk-b` (v0.114.0), each script's control checked by `expect:focus+NAME`:
 
 - 0.34.5, 0QMW9DE588F4 from floor 2: after Next turn to the fight's end the focus stayed on the greyed button through
-  left and right (down and up did leave it); F8 twice from Details came back to Play; while playing, down went Floors,
+  left and right (down did leave it); F8 twice from Details came back to Play; while playing, down went Floors,
   the strip, the slider.
 - 0.34.6, the same and more, clean: Next turn to the fight's end (Step, then Take over to its right and back), Previous
   turn to the fight's start (Back), F8 twice from Details, a floor and Next turn, and over a stretch of Play; Floors,
