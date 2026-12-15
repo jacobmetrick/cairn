@@ -161,21 +161,24 @@ internal sealed partial class ReplayController
             return await StepBack.AtGateAsync(this, step);
         }
         int? insideOption = null;
-        bool joined = false;
+        bool joined = false, purchase = false;
         if (!CombatManager.Instance.IsInProgress)
         {
             insideOption = await InsideOptionAsync(step);
             if (insideOption is int o)
             {
                 joined = step.Record is ChoiceRecord && _broker.HasPending && RewardScreen.Offered() == null;
-                StepBack.InsideOption(TapePath, step.Record.Index, o, joined);
-                if (joined) Log.Line($"#{step.Record.Index}: a choice inside the option at #{o}; one decision with it.");
+                purchase = RoomScreens.Kind() == CopyKind.Shop;
+                StepBack.InsideOption(TapePath, step.Record.Index, o, joined, purchase);
+                if (joined) Log.Line($"#{step.Record.Index}: a choice inside the option at #{o}; {(purchase ? "a stop of its own for Back (a purchase)" : "one decision with it")}.");
             }
         }
         // A joined choice is no decision of its own for Back, but a load can be on its way to it: a seat switch made while
         // the other seat's Blitz purchase waits for its card choice aims there (UKZK8EKNGQ67 #326 as player 1 to player
         // 2's #327, 0.32.1). It arrives here, else the replay ran on past it.
-        if (joined) return StepBack.Target == step.Record.Index ? await StepBack.AtGateAsync(this, step) : BackGate.Go;
+        // Inside a purchase it is a stop of its own (0.34.1), still without a copy: the room is never idle while the choice's screen
+        // is open (the 5 s waits 0.32.1 took away), and a Back to it starts from the purchase's copy.
+        if (joined) return purchase || StepBack.Target == step.Record.Index ? await StepBack.AtGateAsync(this, step) : BackGate.Go;
         // A card pick whose claim came before it (Recorder 1.9.0 on): the claim opened the card screen, and the two are one
         // decision for Back, made at the claim (or at the reward's first pick: J342LPTVTCR2 #113-#115), whose gate took the
         // copy. The rewards screen under the open card screen is not idle until the pick, so a copy here only waited out

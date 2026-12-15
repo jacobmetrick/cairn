@@ -372,6 +372,24 @@ A teammate's pick never shows the watched player's own open selection. `--cairn-
 `to:end`), `screen:NAME`, `handoff:rest`; `try:deckpick` takes every view. Proof and manual cases:
 `docs/UI-MANUAL-TESTS.md` P17–P30.
 
+0.34.1, **Back stops at each pick inside a shop purchase**, as Step does (the user's choice of 2026-12-14; 0.32.1 had
+made a purchase's choices one decision with it). `StepBack.PreviousDecision` returns a decision reached inside a
+purchase (`InsideOption` with `shop`, the room's kind at the decision) itself, not the purchase; a claim that only opens
+a pick's cards (Recorder 1.9.0 on) is passed on the way back from that pick. Events' options and a Smith stay one
+decision with their choices. A pick with its screen open still takes no room copy (the room is never idle there: the 5 s
+waits of before 0.32.1); a Back to one from outside its screen writes back the copy from before the purchase, or of the
+pick's claim while its rewards screen is up, and the game makes the purchase again up to the pick (paths
+`room-copy-shop+game`, `room-copy-rewards+game`, about 20 to 450 ms); with no such copy, or a teammate's choice in
+between, it loads. Back from a lone pick to its purchase loads, as before. A teammate's purchase has no screen for the
+watched seat: Back stops where Step does, at each of their messages, in the shop's room (unchanged).
+Proof (v0.114.0, envs `cn-blitz-back`, `cn-blitz-sp`, `cn-blitz-j342`, `cn-blitz-misc`): `--cairn-check-back` on
+UKZK8EKNGQ67 as seat 2 (`rooms:4,319:6,325:4,328:3,329:16,322:3,327:5`) and seat 1 (`…,329:15,310:2,315:3,317:4`),
+BHZSEBQ0SHYG (`rooms:8,110:4,370:6,700:9,693:2,697:5,689:4,687:3,686:2`) and 743C77T9VBXN (`rooms:4`), clean;
+J342LPTVTCR2 (`rooms:4,86:5,427:5,113:3`) only its tape's own #545; no Back passed its target. `--cairn-ui`: Steps
+through the merchant and as many Backs as each seat and on BHZSEBQ0SHYG floor 20, the same stops and screens both ways;
+window pictures of #686, #687 and #689 show the same cards and deck size by Step and by Back. `docs/UI-MANUAL-TESTS.md`
+Q1, Q2, Q5, P14.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

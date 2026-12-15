@@ -130,13 +130,18 @@ internal static class StepBack
 
     // ---------------------------------------------------------------- the target
 
-    private static readonly Dictionary<(string Tape, int Decision), (int Option, bool Joined)> Inside = new();
+    private static readonly Dictionary<(string Tape, int Decision), (int Option, bool Joined, bool Shop)> Inside = new();
     private static readonly Dictionary<(string Tape, int Input), int> EarlyChoice = new();
     private static (string Path, ReplayScript Script)? _full;
 
     /// <summary><paramref name="decision"/> was reached inside the option of <paramref name="option"/>; joined: a card
-    /// choice taken with the option, without a pause of its own.</summary>
-    public static void InsideOption(string tapePath, int decision, int option, bool joined) => Inside[(tapePath, decision)] = (option, joined);
+    /// choice taken with the option, without a pause of its own; shop: the option is a purchase, and Back stops at each
+    /// decision inside it, as Step does (the user's choice of 2026-12-14).</summary>
+    public static void InsideOption(string tapePath, int decision, int option, bool joined, bool shop) => Inside[(tapePath, decision)] = (option, joined, shop);
+
+    /// <summary>The purchase <paramref name="decision"/> was made inside (a card pick it asked for), or null.</summary>
+    private static int? PurchaseOf(ReplayController rc, int decision) =>
+        Inside.TryGetValue((rc.TapePath, decision), out var i) && i.Shop && Full(rc).Precedes(i.Option, decision) ? i.Option : null;
 
     /// <summary>The replay started <paramref name="input"/> early because <paramref name="choice"/> belongs to it.</summary>
     public static void StartedEarly(string tapePath, int input, int choice)
@@ -182,6 +187,13 @@ internal static class StepBack
         {
             if (!steps[k].IsDecision || steps[k].Record.Index == here || (start < 0 && steps[k].Record.Index >= here)) continue;
             int t = steps[k].Record.Index;
+            // Inside a shop purchase every decision is a stop of its own, as for Step: each card pick, with its cards on
+            // screen. A claim that only opens a pick's cards is one with that pick, so Back from the pick passes it.
+            if (PurchaseOf(rc, t) != null)
+            {
+                if (full.PickClaims.TryGetValue(here, out int opens) && opens == t) continue;
+                return t;
+            }
             // A card pick whose claim comes before it (Recorder 1.9.0 on): the claim opened the reward, and the two are one
             // decision, made at the claim.
             // A reward that takes two picks has its claim between them, and the replay starts the claim early for the
@@ -446,6 +458,20 @@ internal static class StepBack
                 _ => "room-copy-event",
             };
         }
+        // 2b. To a pick inside a shop purchase: no copy holds the purchase half made with its screen up, so the copy from
+        // before it (the claim that opens the pick's cards, while its rewards screen is still up, else the purchase), and
+        // the game makes the purchase again up to the pick.
+        if (line == null && !noCopy && PurchaseOf(rc, target) is int purchase)
+            foreach (int start in Full(rc).PickClaims.TryGetValue(target, out int claim) ? new[] { claim, purchase } : new[] { purchase })
+            {
+                if (!FightCopies.HasInRoom(start) || !FightCopies.CanRestoreInRoom(start) || TeammateChoiceBetween(rc, start, target)
+                    || await FightCopies.RestoreInRoomAsync(rc, start) is not { } startLine || !rc.BackRewind(start)) continue;
+                rc.Log.Line($"Back: {startLine}; the game replays from record #{start} to #{target}.");
+                Target = target;
+                _path = prefix + (start == purchase ? "room-copy-shop+game" : "room-copy-rewards+game");
+                _detail = $"from the room's copy of record #{start}, the purchase made again in the game up to the target";
+                return ReplayController.BackGate.Rewound;
+            }
         // 3. From an event's fight to a decision of the event before it.
         if (line == null && !noCopy && !atChoice && FightCopies.CanRestoreOverEventFight(target))
         {
@@ -509,6 +535,15 @@ internal static class StepBack
         rc.PendingReload = new Reload(target, cp.Record, cp.Point, prefix + path, here);
         rc.Stop($"Back to record #{target}: loading checkpoint #{cp.Record}");
         return ReplayController.BackGate.Reload;
+    }
+
+    /// <summary>A teammate's choice comes between the two decisions: the game takes its answer once, so a copy from before
+    /// it is not replayed over it (see the no-copy rule in <see cref="ToAsync"/>).</summary>
+    private static bool TeammateChoiceBetween(ReplayController rc, int from, int to)
+    {
+        var full = Full(rc);
+        return full.Steps.Any(s => s.Role == StepRole.Choice && rc.Script.IsTeammates(s.Record)
+            && full.Precedes(from, s.Record.Index) && full.Precedes(s.Record.Index, to));
     }
 
     private static ReplayController.BackGate Failed(ReplayController rc, int target, string path)

@@ -450,7 +450,7 @@ storage also holds the user's BHZSEBQ0SHYG `…1797000466` (from `tapes\playback
 |---|---|---|
 | P12 | UKZK8EKNGQ67, player 2's icon, floor 4 (the Blitz merchant); Step until player 2 buys the transform | The next Step's wait shows the game's transform screen over the deck (17 cards), the overlay paused; Step: the transform happens, the screen gone. The card upgrade purchase after it does the same with the upgrade screen |
 | P13 | At that transform screen, click a card | Refused, with the overlay's line; the screen stays, nothing picked |
-| P14 | Back from the transform screen, then Step | Back: the shop before the purchase, no screen left over; Step, Step: the transform screen again |
+| P14 | Back from the transform screen, then Step | Back: the shop before the purchase, no screen left over; Step: the transform screen again. Back from the decision after the pick comes to the transform screen too, nothing transformed yet (0.34.1) |
 | P15 | Player 1's icon, floor 4 | Player 1's own transform waits on its screen (15 cards); player 2's transform and upgrade later go by without a screen (theirs to choose) |
 | P16 | BHZSEBQ0SHYG `…1797000466`, floor 20, Step through the first purchase | Three card screens: Wah Blast/Brighten Up/Epic Retrieval (Skip), Quick Shot/Wah Touch/Deep Stretch (Quick Shot taken), then the first again (Epic Retrieval taken); never the same screen twice in a row |
 
@@ -515,11 +515,11 @@ The user's look of 2026-12-14 (section L's follow-ups). Set-up: the one-tape UKZ
 
 | # | Do | Expect |
 |---|---|---|
-| Q1 | UKZK as player 2, floor 4: Step until the Silent has transformed a card, added the rare card and bought the upgrade | Each Step does one thing: a purchase with its card choice is one Step (the choice screen shows, then the pick), never two purchases at once, and no Step sits still for seconds |
-| Q2 | Then Back again and again, past the merchant into floor 3's rewards | Each Back undoes one decision: the upgrade, then the rare card, then the transform, then the Ironclad's purchases one by one; Back never stops going back |
+| Q1 | UKZK as player 2, floor 4: Step until the Silent has transformed a card, added the rare card and bought the upgrade | Each Step does one thing: the purchase (its choice screen shows), then the pick, never two purchases at once, and no Step sits still for seconds |
+| Q2 | Then Back again and again, past the merchant into floor 3's rewards | Each Back goes to the stop Step came from (0.34.1): the upgrade screen, before the upgrade, before the rare card, the transform screen, before the transform, then the Ironclad's purchases and picks one by one (no screen: theirs); Back never stops going back. As player 1: their three card screens and the transform screen, one Back each (Back passes the rewards screen between two card screens) |
 | Q3 | Step forward again from there | One decision per Step, the same as Q1 |
 | Q4 | Inside the merchant, Watch as player 1, then player 2, between purchases and with a card choice open | Each switch lands where it left (with the other player's choice screen up if it was); Back and Step go on one decision at a time |
-| Q5 | BHZSEBQ0SHYG floor 20 (three card-reward purchases): Step through, then Back out of the room and Step in again | Each purchase opens its card screen and its pick is the next Step; Back from the map goes to before the last purchase, then one purchase per Back |
+| Q5 | BHZSEBQ0SHYG floor 20 (three card-reward purchases): Step through, then Back out of the room and Step in again | Each purchase opens its card screen and its pick is the next Step; Back from the way out goes to the last purchase's card screen, then before it, and so on; in the first purchase the three card screens come one per Back (Epic Retrieval's, Quick Shot's, the skipped one), the earlier picks made and the later ones not, then before the purchase (0.34.1) |
 | Q6 | UKZK as player 2: the floor strip's floor 3, turn 6 (a turn seek from the run's start) | Every card of the Silent's hand drawn in its place (before: the second card, Survivor, missing) |
 
 Headless (`--cairn-ui`, envs `cn-blitz-back`, `cn-blitz-sp`, v0.114.0, Playback 0.32.1 on main's 0.32.0), clean:
@@ -530,6 +530,9 @@ UKZK `seat:2,start:4`, 14 Steps, 16 Backs (to #303 on floor 3's rewards), 14 Ste
 
 The user's look at 0.32.1 (2026-12-14): Q1 and Q5 hung 15 s leaving the merchant and queued the Steps pressed meanwhile,
 and Backs inside the merchant showed the table as after its last purchase; fixed in 0.33.3 (section R).
+
+Q2, Q5 and P14 changed in 0.34.1 (Back stops at each pick inside a purchase; before, it went to before the purchase).
+Headless and in window pictures as `playback/CLAUDE.md` 0.34.1 says; not yet seen by the user in a window.
 
 ## R. The Blitz merchant's table, leaving it, and Steps pressed during a wait (0.33.3)
 
