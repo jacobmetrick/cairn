@@ -485,6 +485,12 @@ close, the focus goes to Details. `--cairn-ui` gains `rows:keep` and `rows:same`
 focused control's line under them); its `speed` and `tempo` need the details open. `docs/UI-MANUAL-TESTS.md` C4, C6, D5,
 S19.
 
+0.35.3, the same look: **the window's vsync mode is left alone** during a load or a fast-forward (`SeekSpeed`). It went off
+at the start and back on at the end, and each change rebuilds the window's picture: the desktop showed through for a moment
+near the end of a loading screen (U12). Times in a window: `docs/REPLAY-SPEED.md` section 8. The focused control's line
+shows its text in full, on more lines if need be (it was cut off at the panel's edge); over the open details it keeps the
+height of three lines, so they don't move. The texts the overlay shortens end in "…" again (garbled since 0.31.5).
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
@@ -748,11 +754,11 @@ handled, back to the main menu between runs, then the game quits.
   above, label `TAPE at floor N`). A seek alone writes `clean`, `N-divergences` when it landed on another floor, deck,
   relics or max HP than the checkpoint's save, `stuck` when the room never became ready, `refused`.
 
-The replay runs with fast mode Instant, x25, uncapped frames, vsync off and `FastSwitches` from before the load to the
+The replay runs with fast mode Instant, x25, uncapped frames and `FastSwitches` from before the load to the
 tape's end. **Replay speed (0.15.0, `docs/REPLAY-SPEED.md`):** what the old world did, what was measured and what was
 left. A tween the game awaits is run to its end at once (`AwaitedTweensAtOnce`, the game's own
 `FastForwardToCompletion`): a fight's fast-forward took about 70 frames, now about 9, and about 22% less time. `SeekSpeed`
-turns vsync off (the old `FastSeek` did; the port had lost it). A Back's load and a seek during a replay reuse the
+turned vsync off until 0.35.3 (the old `FastSeek` did). A Back's load and a seek during a replay reuse the
 opened tape while its bytes are the same (`PlaybackTape.OpenCached`, through `TapeFiles.Open`). The log has each replay's step timings (wall time
 and frames per kind of step, `Replay/StepTimings.cs`), and each Back by load its load's phases and its fast-forward's
 step timings.

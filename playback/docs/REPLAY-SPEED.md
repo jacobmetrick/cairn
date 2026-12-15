@@ -59,7 +59,7 @@ checkpoint … (teardown, open, script, decode, save, set-up, LoadRun, ready)`),
 | Change | Where | Gain | Exactness |
 |---|---|---|---|
 | **Awaited tweens finished at once** during a replay's fast parts: before the game awaits a tween, it is run to its end with the game's own `TweenHelper.FastForwardToCompletion` (`Tween.CustomStep`, which the game itself uses on card, transition and Vantom tweens); `TweenWait` then completes at entry. Infinitely looping tweens are left alone. | `Replay/FastSwitches.cs` `AwaitedTweensAtOnce` | a fight's fast-forward: frames ÷8 (2330 → about 290 over 54 loads), wall time −22% (three paired rounds: 55.1 → 42.6 s, 61.4 → 48.0 s, 38.4 → 30.1 s) | the tween's steps and callbacks run in their order and end where they would have; only the frame in between goes. Every trial and sweep clean (below). |
-| **Vsync off while seeking** (`SeekSpeed`), the player's mode back after, as the old `FastSeek` did | `CoverUps.cs` | none headless (no vsync there); in a window with the game's default (Adaptive) or On every fast-forward frame waited for the monitor's refresh, and now does not | display only |
+| **Vsync off while seeking** (`SeekSpeed`; taken out again in 0.35.3, section 8), the player's mode back after, as the old `FastSeek` did | `CoverUps.cs` | none headless (no vsync there); in a window with the game's default (Adaptive) or On every fast-forward frame waited for the monitor's refresh, and now does not | display only |
 | **The tape opened once per session**: a Back's load and a seek during a replay reuse the opened copy while its location and bytes (tape and `.tail`) are the same (the files are in the game's mod storage since 0.14.0, which has no write times; comparing the bytes takes well under a millisecond) | `Core/PlaybackTape.OpenCached`, through `TapeFiles.Open` (selftest) | about 40 ms of each load | a tape is read-only once open; a changed file is read again |
 | Step timings and the load's phases in the log | `Replay/StepTimings.cs`, `Back/StepBack.cs`, `Seek.cs` | — | diagnostics only |
 
@@ -130,7 +130,7 @@ at most about 0.25 s, for the riskiest kind of code Playback has.
 - Drawing off under the screen cover (0.17.0, section 7): measure it in a window, with the user present (7.3).
 - The UI check (`--cairn-ui`, env `cn-spd-ui`, LHDBKP9JATAT: Step, Play, five Backs in and out of a fight, floor seeks
   both ways, Quit) is clean on 0.15.0.
-- Vsync off and tweens at once measured in a window (a player's Back): headless shows the frames, not the draws.
+- Tweens at once measured in a window (a player's Back): headless shows the frames, not the draws. Vsync: section 8.
 - The access violation in a Back's load of a fight-end checkpoint (about once per Back sweep since 2026-12-11, always
   right after Spirebird's "Recording resumed run"): find whether it is the game, Godot or the env's mods. Headless
   launches crash with 0xC0000005 in other places too, the old world's sweeps included (stall notes in sts2-envs
@@ -210,3 +210,22 @@ Backs twice, once with `"draw_under_cover": true` in Playback's `config.json` an
   comes back drawn (not black) after every Back, seek, refused load and Quit.
 
 Do not publish the timings in MIGRATION-MEASURES from a loaded machine.
+
+## 8. The window's vsync mode left alone (0.35.3)
+
+From 0.15.0 to 0.35.2 `SeekSpeed` turned the window's vsync off for a load or a fast-forward and back on at its end. The
+user saw the desktop through the game's window for a moment near the end of loading screens, and no longer in a build
+without the switch (2026-12-15). A change of vsync mode rebuilds what the window presents. So the mode stays the player's.
+
+The price was measured in a window (`cn-flash`, v0.114, vsync Adaptive, 60 Hz, 2026-12-15): one `--cairn-ui` script over
+UKZK8EKNGQ67 and 0QMW9DE588F4 with floor and turn seeks and Backs, 17 covers a run, the two builds in turn.
+
+| | With the switch (0.35.2) | Without (0.35.3) |
+|---|---|---|
+| All covers, run 1 / run 2 | 32.6 s / 26.1 s | 31.1 s / 29.8 s |
+| Their frames | 608 / 415 | 343 / 356 |
+| Floor 3 turn 6 from floor 4 | 4.9 s / 3.4 s | 4.8 s / 4.8 s |
+| Floor 8 turn 10 from floor 3 | 7.0 s / 5.1 s | 6.3 s / 6.7 s |
+
+No difference beyond the runs' own spread (two runs each, so a small one can't be ruled out): a fast-forward draws few
+frames since awaited tweens end at once (section 4), so there is little to wait for.

@@ -7,13 +7,13 @@ namespace CairnPlayback;
 /// The replay's panel (design 11.3 step 5), top right, over every screen of the run, for a replay from the tape browser
 /// (<see cref="ReplaySession"/>). Ported in spirit from cairn-old-spgn <c>ReplayOverlay</c>, redone:
 /// <list type="bullet">
-/// <item>CD-player buttons (<see cref="UiKit.GlyphButton"/>): Back |â—€, Play â–¶ / Pause â€–, Step â–¶|, Skip â–¶â–¶ (only when the
-/// replay is stuck), Take over, Details â‰¡; each with its name as tooltip and accessible name, and the focused one's name
+/// <item>CD-player buttons (<see cref="UiKit.GlyphButton"/>): Back |◀, Play ▶ / Pause ‖, Step ▶|, Skip ▶▶ (only when the
+/// replay is stuck), Take over, Details ≡; each with its name as tooltip and accessible name, and the focused one's name
 /// shown at the panel's bottom, over the details (a controller has no hover). No Stop/Quit button (0.31.0, the user's ask): a replay is left from
 /// the game's pause menu, its Stop (<see cref="PauseMenuStop"/>).</item>
 /// <item>The floor strip (<see cref="FloorStrip"/>): the run's rooms, the current one marked; selecting one seeks there.</item>
 /// <item>A line for what is under way (a load, a Back) or why the replay is stuck; a divergence line only when there is one.</item>
-/// <item>Details, hidden until â‰¡: the tape, floor and decision, the current record, the replay's status, and the speed slider.</item>
+/// <item>Details, hidden until ≡: the tape, floor and decision, the current record, the replay's status, and the speed slider.</item>
 /// </list>
 /// Everything is reachable with a controller or the keyboard alone (focus neighbours, <see cref="FocusKeeper"/>).
 /// </summary>
@@ -77,7 +77,7 @@ internal static class ReplayOverlay
         var lines = AttentionLines.Between(c.Script.Records, after, upTo, local, ModelTitle);
         const int Max = 10;
         var text = lines.Take(Max).Select(l => l.Text).ToList();
-        if (lines.Count > Max) text.Add($"â€¦ {lines.Count - Max} more (in the replay log)");
+        if (lines.Count > Max) text.Add($"… {lines.Count - Max} more (in the replay log)");
         if (lines.Count > Max) foreach (var l in lines.Skip(Max)) ModEntry.Log($"attention: {l.Text}");
         if (c.Script.ViewsAnotherPlayer && text.Count > 0) text.Insert(0, $"Recorded by player {recording + 1}'s game (what they were offered, and what each player looked at):");
         _attentionText.Text = text.Count == 0 ? "Nothing recorded before this decision." : string.Join("\n", text);
@@ -212,8 +212,8 @@ internal static class ReplayOverlay
 
         // The focused control's line: the panel's last row, over the details (0.35.2, the user's look: under the buttons it
         // moved the rows below it as it came and went).
-        _hint = UiKit.Label(13, UiKit.Dim, wrap: false, Width - 20);
-        _hint.ClipText = true;
+        // In full, on as many lines as it takes (0.35.3: it was cut off at the panel's edge); see UpdateHint for the details.
+        _hint = UiKit.Label(13, UiKit.Dim, width: Width - 20);
         box.AddChild(_hint);
 
         _detailsBox = new VBoxContainer { Visible = false, Name = "CairnOverlayDetails" };
@@ -385,7 +385,7 @@ internal static class ReplayOverlay
             b.AddThemeColorOverride("font_color", current ? UiKit.Gold : UiKit.Text);
             b.AddThemeColorOverride("font_disabled_color", current ? UiKit.Gold : UiKit.Dim);
             ShowPortrait(b, player, current);
-            string whose = player == recording ? "their own tape" : $"player {recording}'s tape: their decisions are sent as their messages, this player's are done on the screens";
+            string whose = player == recording ? "their own tape" : $"from player {recording}'s tape";
             b.TooltipText = current
                 ? $"Player {player}: watched now ({whose})"
                 : $"Watch as player {player}: go on from this decision as that player ({whose}); the run is loaded again here, it does not start over"
@@ -956,7 +956,11 @@ internal static class ReplayOverlay
         UpdateHint();
     }
 
-    /// <summary>The focused control's name and what it does, at the panel's bottom: a controller has no hover tooltips.</summary>
+    /// <summary>The lines kept for <see cref="_hint"/> while the details show under it.</summary>
+    private const int HintLines = 3;
+
+    /// <summary>The focused control's name and what it does, at the panel's bottom: a controller has no hover tooltips. Over
+    /// the open details it keeps the height of its longest text, so they don't move as the focus does.</summary>
     private static void UpdateHint()
     {
         if (_hint == null || _panel == null || !GodotObject.IsInstanceValid(_hint)) return;
@@ -964,6 +968,9 @@ internal static class ReplayOverlay
         string text = focus != null && UiKit.Contains(_panel, focus) ? focus.TooltipText : "";
         if (_hint.Text != text) _hint.Text = text;
         _hint.Visible = text.Length > 0;
+        float kept = _detailsBox?.Visible == true
+            ? HintLines * _hint.GetLineHeight() + (HintLines - 1) * _hint.GetThemeConstant("line_spacing") : 0;
+        if (_hint.CustomMinimumSize.Y != kept) _hint.CustomMinimumSize = new Vector2(Width - 20, kept);
     }
 
     /// <summary>For the UI check: the shown rows of the panel, top and height in its own pixels, from top to bottom.</summary>
@@ -1011,7 +1018,7 @@ internal static class ReplayOverlay
     }
 
     private const string TempoTip =
-        "Recorded tempo: play each decision as long after the last as the player took. Pauses and time away from the game are skipped, and a wait over 15 s is shortened to 15 s. Moving the slider leaves it";
+        "Recorded tempo: play each decision as long after the last as the player took, 15 s at most; pauses and time away are skipped. Moving the slider leaves it";
 
     /// <summary>The line under the speed row in recorded tempo: the wait under way, and what was left out of it.</summary>
     internal static string TempoNote(ReplaySession s)
@@ -1033,5 +1040,5 @@ internal static class ReplayOverlay
     private const string ArmedLine =
         "Your next move ends the replay and the run is yours (not saved). Resume replay goes back to the replay.";
 
-    private static string Shorten(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "â€¦";
+    private static string Shorten(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
 }
