@@ -78,3 +78,6 @@ Still possible: other temporaries of the same kind in the game's code (a finaliz
 logged stacks), at the rate of ordinary calls. `sts2env.ps1 check` keeps its relaunch. Not adopted, but measured: a
 256 MB gen-0 budget (`DOTNET_GCgen0size=0x10000000` in the game's environment) cut that tape's gen-0 collections from
 261 to 51; worth trying in sts2env if crashes are still seen.
+
+Another source of 0xC0000005 at the asset loader, and of hangs with frames going on, is its parallel loading itself:
+`ASSET-LOADER-STALL.md` (0.35.1).

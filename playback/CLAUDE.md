@@ -471,6 +471,13 @@ the chest's options. Headless check of the seven `rra20` tapes clean; `--cairn-c
 differing, no Back incomplete. v0.115.0 (the three `v115-r17` tapes): the check, `every:1,rooms:4` (79 Backs) and
 `to:end:back` clean; none of those tapes has a decision with an options stop, so the stop itself is not seen there.
 
+0.35.1: **a replay's first load no longer waits for ever on the game's own preload** (`docs/ASSET-LOADER-STALL.md`). The
+game loads up to 128 assets at once, and two scenes with C# scripts can deadlock on Godot's loader threads; the main
+menu's background preload then never ends and every later one, a replay's `LoadRun` included, queues behind it. Playback
+has the loader take scenes, materials and shaders one at a time, as the game does its VFX scenes, and several steps a
+frame (`AssetLoadInTurn`, always on).
+The "Stall watch" line gains the loader's state (`Replay/AssetLoaderState.cs`).
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

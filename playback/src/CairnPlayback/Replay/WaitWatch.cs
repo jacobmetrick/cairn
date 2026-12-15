@@ -108,7 +108,7 @@ internal static class WaitWatch
         string line = $"Stall watch: busy for {busy:0} s ({s.Busy ?? "no busy text"}); "
             + (c == null ? "no replay" : $"replay {c.Status}, at #{c.Current?.Record.Index.ToString() ?? "end"} ({c.Current?.Role}), "
                 + $"waiting \"{c.Waiting ?? "-"}\", paused {(c.PausedAt != null ? "#" + c.PausedAt.Record.Index : "no")}")
-            + $"; Back target {StepBack.Target?.ToString() ?? "none"}, Back loading {StepBack.Loading}; wait under way: {Current}; game: {GameState()}.";
+            + $"; Back target {StepBack.Target?.ToString() ?? "none"}, Back loading {StepBack.Loading}; wait under way: {Current}; game: {GameState()}; asset loader: {AssetLoaderState.Describe()}.";
         ModEntry.Log(line);
         c?.Log.Line(line);
         c?.Log.Flush();
