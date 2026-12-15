@@ -231,6 +231,10 @@ internal static class UiDriver
         return true;
     }
 
+    /// <summary>Rest option <paramref name="optionId"/> can be chosen now (waits a moment for the room, as its quiet choice does).</summary>
+    public static Task<bool> RestOptionReadyAsync(ReplayController c, string optionId) => c.WaitUntilAsync(() =>
+        FindAll<NRestSiteButton>(RunNode).Any(b => Usable(b) && b.Option.OptionId == optionId && b.Option.IsEnabled), 3);
+
     // ---------------------------------------------------------------- rewards
 
     private static NRewardsScreen? RewardsScreen => FindAll<NRewardsScreen>(RunNode).FirstOrDefault(s => s.IsVisibleInTree());
@@ -583,6 +587,10 @@ internal static class UiDriver
         _ = TaskHelper.RunSafely(GameBuild.PurchaseLocal(removal));
         return true;
     }
+
+    /// <summary>The shop's card removal can be bought now (waits a moment for a purchase still running).</summary>
+    public static async Task<bool> CardRemovalReadyAsync(ReplayController c) =>
+        TryInventory() is { CardRemovalEntry: { IsStocked: true } } inventory && await c.WaitUntilAsync(() => !GameBuild.PurchaseInFlight(inventory), 3);
 
     public static async Task<bool> BuyAsync(ReplayController c, ReplayStep step, ShopBuyRecord buy, bool quiet = false)
     {

@@ -75,11 +75,21 @@ internal sealed partial class ReplayController
             _performing++;
             try { await OpenCardRewardBeforeWaitAsync(step); }
             finally { _performing--; _performedUntil = Godot.Time.GetTicksMsec() + OwnMoveGraceMs; }
-            // A deck selection the game asked the replay's selector for (a transform, an upgrade, an enchantment): its
-            // screen, read-only, for the wait (0.33.2). The selector answers the pick; the screen comes down first.
-            if (_broker.Peek() is { Show: not null } asked && DeckSelectView.Show(asked))
-                Log.Line($"#{step.Record.Index} step {step.Number}: the card selection ({asked.Description}) is on screen for the wait at its pick.");
         }
+        // A card selection waits with the game's own screen up, read-only: one the game asked the replay's selector for (a
+        // transform, an upgrade, an enchantment: 0.33.2; a fight's hand, pile or choice of cards: 0.34.0), or a Smith's or a
+        // shop removal's, whose option the pick's step starts (0.34.0). The selector answers the pick; the screen comes down first.
+        (Func<ShownSelection> Show, string What, bool Ahead)? selection = null;
+        if (stuck == null)
+        {
+            _performing++;
+            try { selection = await SelectionForWaitAsync(step); }
+            finally { _performing--; _performedUntil = Godot.Time.GetTicksMsec() + OwnMoveGraceMs; }
+            if (_stopped) return BackGate.Reload;
+            if (selection is { } up && DeckSelectView.Show(up.Show, up.What))
+                Log.Line($"#{step.Record.Index} step {step.Number}: the card selection ({up.What}) is on screen for the wait at its pick.");
+        }
+        bool downForTakeOver = false;
         PausedAt = step;
         Stuck = stuck;
         s.Notify();
@@ -87,6 +97,14 @@ internal sealed partial class ReplayController
         {
             while (!_stopped)
             {
+                // Take over where the option is not started (a Smith, a shop removal): the view makes way for the room, whose
+                // option the player chooses; called off, it comes back.
+                if (selection is { Ahead: true } ahead && s.TakeOverPending != downForTakeOver)
+                {
+                    downForTakeOver = s.TakeOverPending;
+                    if (downForTakeOver) DeckSelectView.Close();
+                    else DeckSelectView.Show(ahead.Show, ahead.What);
+                }
                 switch (s.Next(this, stuck != null))
                 {
                     case ReplaySession.Command.Go:

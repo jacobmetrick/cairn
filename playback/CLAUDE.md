@@ -346,6 +346,32 @@ not at the charm's lower left, or off the screen. Proof (env `cn-keyhint`, v0.11
 `-Windowed`): UKZK8EKNGQ67 as each seat and 0QMW9DE588F4, `key:Down,layout,picture`, clean.
 `docs/UI-MANUAL-TESTS.md` D11, D18.
 
+0.34.0: **every card choice waits on screen: in a fight, at a Smith and at a shop's card removal** (the two gaps 0.33.2
+left; the user's rule: the choice on screen, then Step picks).
+*In a fight* (a card's, potion's or turn start's choice from the hand, a pile or up to three cards) the asking action is
+paused and the game has asked `ReplaySelector`, as for 0.33.2's deck picks. So the same prefixes now cover
+`FromChooseACardScreen`, `FromSimpleGrid`, `FromSimpleGridForRewards`, `FromCombatPile`, `FromHand` and
+`FromHandForUpgrade`, and the wait shows the game's own overlay screen, or the hand in its own selection mode
+(`NPlayerHand.SelectCards`, its result the view's alone, taken down by completing it with no card). The wait comes before
+the card has asked (its animation, a hook's action still to start), so in a fight it waits for the request first (10 s at
+most), and the screen is noted in an `AsyncLocal`, which follows the game's call over that wait. The action is as paused as
+without the view, so Back and turn seeks are unchanged: from the choice a load (`load-in-fight`; a copy is never written
+back over a paused action) or forward, into it the fight copy and the game.
+*A Smith's, a Cook's and a shop removal's pick* is recorded before its option, so the option is not started at the wait.
+`Replay/SelectionAhead.cs` makes only the option's `CardSelectCmd` call, with a selector of the player's own that answers
+"none": the game works out the cards, prompt and order, but reserves no choice ID, pauses and reports nothing, and no
+option or purchase runs. The view is of those cards; Step takes it down, starts the option as before, and compares what
+the game then offers (a difference is logged: "the wait showed"). Chosen over starting the option early: that leaves the
+option waiting in the game, so the room's copy could not be written back (every Back from there a load) and Take over
+would be refused. The price: the options are known by ID, with their prompt and count repeated here; another option's
+pick (a mod's) still waits over the room. Take over there puts the view away, so the room is the player's; Resume replay
+brings it back. Not shown, still: the pick of a relic bought in a shop (Gnarled Hammer, Punch Dagger, Dolly's Mirror,
+Kifuda), recorded before the purchase: the relic asks only once it is bought and paid for.
+A view's back arrow, Skip and confirm are refused too (0.33.2's arrow closed the view); peek and a card's details work.
+A teammate's pick never shows the watched player's own open selection. `--cairn-ui` gains `to:RECORD[:back]` (or
+`to:end`), `screen:NAME`, `handoff:rest`; `try:deckpick` takes every view. Proof and manual cases:
+`docs/UI-MANUAL-TESTS.md` P17–P30.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
@@ -696,7 +722,8 @@ about it: the shared notes' `overlay-handover.md`; the test lists for a windowed
   end's checkpoint lands on the rewards) and replays to it, as a Back's load does (`StepBack.GoTo`, case
   `overlay-seek` in `back-*.tsv`). A map vote waits with the map open (`UiDriver.AdvanceToMapAsync` before the wait):
   a Back from a fight's first decision showed the room before and Step chose at once. A card reward's pick waits with
-  its cards open (0.32.0, `OpenCardRewardBeforeWaitAsync` before the wait).
+  its cards open (0.32.0, `OpenCardRewardBeforeWaitAsync` before the wait), and any other card choice of the watched player with the game's own selection
+  shown read-only (0.33.2, 0.34.0: `DeckSelectView`, `SelectionForWaitAsync`).
 - `LoadingScreen` (0.12.0): a seek (from the main menu or in a run) shows an opaque screen with a turning reel, what
   loads and the tape's name until the replay waits at its first decision (the main menu sped up by fast mode and the
   map's marker flicking to its X are not seen); a Back that loads keeps the screen's still (`ScreenCover`) with a small
@@ -735,12 +762,12 @@ check's own tapes are then ignored) drives Run History and the overlay through t
 input actions pushed into the viewport (`nav:ui_left`, `press` = `ui_select`), and writes each action's panel state to
 `checks\ui-TIME.txt` (with the screen shown: `map`, the overlay screen on top, `combat`, else the room), ending `UI
 check: clean` or `N failure(s)`. Actions: `open` (the compendium, then its Run History button), `import:PATH` (Run History's Import), `pick:TEXT` (show the run whose tape's file name holds TEXT), `start:FLOOR[:POINT]` (click the floor's glyph and pick the chooser's point: the replay starts and is waited for), `select:FLOOR` (the glyph alone, the chooser left open; in a replay the overlay's strip), `glyph:FLOOR` (focus the glyph, for `nav:ui_select`), `replay` (the charm: from the start; after a `start:` it waits), `refused` (0.25.0: the charm clicked on a tape the mod build check refuses: no replay may start and the page must show the reason),
-`step`, `play:SECONDS` (Play, then Pause), `back`, `skip`, `stuck`, `details`, `speed:X`, `tempo` (the "As played"
+`step`, `to:RECORD[:back]` (or `to:end`: Steps to that record, writing at each of the watched player's picks which screen shows it; with `:back` a Back from and one into each, the screen and the divergences the same after; 0.34.0), `screen:NAME` (the screen must be NAME, 0.34.0), `play:SECONDS` (Play, then Pause), `back`, `skip`, `stuck`, `details`, `speed:X`, `tempo` (the "As played"
 button, 0.29.0), `timer[:recorded|:N]` (the run timer as the game reads it, written to the check file; `recorded`: it must
 read the tape's time at the last performed record, N: N seconds, within a second), `seat:N` (Run History's icon of player N, 0.30.0), `watch:N` (the overlay's Watch as button of player N, 0.30.0), `page` (Run History's page whole: its selected player icon live and of the shown run, no "Out of date run history"; `quit` checks it when it comes back to Run History, 0.30.1), `entry:prev|next` (the newer or older page, as the screen's arrows, then `page`, 0.30.1), `floor:FLOOR[:POINT]`
 (`POINT` `Room`, `Fight`, `Rewards`, `TurnK`: the chooser's button; without one the room's start), `point:POINT`, `floors`, `prevturn`, `nextturn`, `cards` (each hand card node's state and effects, in the game's log), `hands` (a co-op chest's relic screen, waited for: the cursor shown, each hand's state written, a mouse motion the local hand must not follow; 0.31.6), `handsgone` (after a co-op chest's last award: every hand off the screen; 0.32.2), `kbmode` (the game's keyboard-only mode, as an arrow key sets it in a window; 0.32.2), `overlayfocus` (the overlay must hold the focus; 0.32.2), `focuswatch[:off]` (from there on any action fails when the focus leaves the overlay during it, even for a moment, or is gone at its end; 0.33.4), `gamefocus` (the focus must be on a control of the game's; 0.33.4),
-`key:KEY` (through the game's input: `key:F8`), `charm`, `quit` (the pause menu's Stop, 0.31.0), `pause`, `takeover` and `resume` (the Take over button, armed or called off), `handoff:MOVE` (`card`, `endturn` or `cardpick` after Take over: the run must be handed over and the overlay gone), `giveup` (a taken-over run given up through the pause menu, its confirmation and the game over screen, its quote the game's own, 0.31.0 and 0.31.1), `gameover[:abandon|combat|event|win]` (the game over screen's entry and quote, 0.31.1), `endscreen:history|menu` (the game over screen left through Continue and its last button, its label checked, 0.31.3), `pagetext:TEXT` (a label on Run History's page shows TEXT, 0.31.3), `try:MOVE` and `tryok:MOVE` (a move of the player's
-own, `card`, `endturn`, `cardpick` (0.32.0: the first card on an open card reward's screen) or `deckpick` (0.33.2: the first card on a deck selection screen), that the guard must refuse or let through), `nav:ACTION`, `press`, `focus:NAME`,
+`key:KEY` (through the game's input: `key:F8`), `charm`, `quit` (the pause menu's Stop, 0.31.0), `pause`, `takeover` and `resume` (the Take over button, armed or called off), `handoff:MOVE` (`card`, `endturn`, `cardpick` or `rest` (a rest site's Smith, 0.34.0) after Take over: the run must be handed over and the overlay gone), `giveup` (a taken-over run given up through the pause menu, its confirmation and the game over screen, its quote the game's own, 0.31.0 and 0.31.1), `gameover[:abandon|combat|event|win]` (the game over screen's entry and quote, 0.31.1), `endscreen:history|menu` (the game over screen left through Continue and its last button, its label checked, 0.31.3), `pagetext:TEXT` (a label on Run History's page shows TEXT, 0.31.3), `try:MOVE` and `tryok:MOVE` (a move of the player's
+own, `card`, `endturn`, `cardpick` (0.32.0: the first card on an open card reward's screen) or `deckpick` (0.33.2: the first card of a card selection on screen; 0.34.0: the hand's and a choice of up to three too), that the guard must refuse or let through), `nav:ACTION`, `press`, `focus:NAME`,
 `expect:TEXT` (`+` for a space), `wait:SECONDS`, `picture` (with `-Windowed`: a picture of the window in `checks/ui-picture-TIME.png`), `autoslay:SEED` (the game's own AutoSlay, compiled into release builds with its command line off, plays a saved run from the main menu to its end and quits: a run the game writes a `.run` for, for Run History tests), `historyvs:TEXT` (after `open`: the run whose tape holds TEXT and has a `.run`, its tape-only page and the game's `.run` written as the game's JSON to `checks/history-SEED-tape.json` and `-run.json` and compared field by field; any difference fails) `migratevs:PATH` (a `.run` file outside, perhaps from an older game, read by `SaveMigrations` against the game's own load of its copy in the history folder, field by field) (`Ui/UiCheck.cs`). Run 2026-12-12 in `cn-ui-1` on 0QMW9DE588F4, the
 daily 25_11_2026_1P and ER0ZY92QYFGU (floor 38's Battleworn Dummy, an event's fight): browser focus list → strip →
 Replay, Step, Play, Back in a fight and into the previous room's map choice (map open), seeks by the strip both ways and

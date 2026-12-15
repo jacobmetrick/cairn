@@ -403,7 +403,7 @@ clean, divergences 0: the focus on the overlay's Play at every wait, the game's 
 second round) logged as left out, and after the last award both hands off the screen. The same with the `AnimOut`
 postfix disabled: `handsgone` fails, both hands frozen on the screen.
 
-## P. A card reward's pick shows its cards (0.32.0); deck selections (0.33.2)
+## P. A card reward's pick shows its cards (0.32.0); deck selections (0.33.2); every card choice (0.34.0)
 
 The user's look of 2026-12-14: in a replay the card reward screen was never seen, so the cards offered were not either.
 A card claim recorded after its pick (every tape before Cairn Recorder 1.9.0; in co-op, the claims of a seat that did
@@ -463,6 +463,49 @@ without one; BHZSEBQ0SHYG `…1797000466` `start:20` and 9 Steps: reward 1 for t
 for #689. With `-Windowed`, `picture` at #322 shows the game's "Choose a card to Transform." over player 2's deck under
 the paused overlay. Headless `--cairn-check` (env `cn-cardpick-chk`): 0QMW9DE588F4 (both), BHZSEBQ0SHYG (both),
 UKZK8EKNGQ67, 5 of 5 clean. `Playback.Check selftest`: the skip's plan. P12–P16 not yet seen by the user in a window.
+
+### P17–P30: choices in a fight, a Smith, a shop's card removal (0.34.0)
+
+Now these wait with the game's own screen up too, read-only, and Step picks. Env `cn-fsel-ui` (v0.114, `sts2env.ps1 solo
+cn-fsel-ui`; its Recorder storage holds the tapes of `tapes\rra20` named here). "0QMW" is 0QMW9DE588F4 `…1797079657`,
+"753" 753HAH1CM4TA `…1797079824`, "7X40" 7X40QM2N7HKV `…1797079696`, "UKZK" UKZK8EKNGQ67 `…1797080262`.
+
+| # | Do | Expect |
+|---|---|---|
+| P17 | 0QMW floor 2, Step four times (Armaments is the fourth) | The hand in its selection mode over the dimmed fight, "Confirm Card to Upgrade": Stomp and Impervious. Step: Stomp is upgraded in the hand, the fight back to normal |
+| P18 | At P17's choice: click a card; press 1; click the eye at the left, twice | The card and the key refused with the overlay's line, nothing picked; the eye shows the fight and then the choice again |
+| P19 | From P17's choice, Back; Step; Step; Back | Back: before Armaments is played, the hand normal. Step: the choice again. Step, Back: the choice again, Stomp not upgraded |
+| P20 | At P17's choice, next turn, then previous turn | Turn 2's start, then turn 1's start; no selection left over the hand |
+| P21 | 753 floor 6 (turn 3: Splash, decision 67), Step to it | "Choose a Card": Leading Strike, Murder, Repeat Shot and Skip. Click Skip: refused. Step: Murder goes into the hand |
+| P22 | 753 floor 27 (turn 1: Cosmic Indifference, decision 510) | The discard pile's cards, "Choose a card to put on top of your Draw Pile.": BEGONE! and Make It So. Step: BEGONE! taken. Decision 517 (Secret Technique): ten cards of the draw pile, Hidden Cache taken |
+| P23 | 0QMW floor 28 | The replay lands on a choice at the turn's start, before any card is played: the hand in its selection mode. Step: Unrelenting and Body Slam are chosen |
+| P24 | 0QMW floor 6 (a rest site) | The Smith's screen over the deck (13 cards), "Choose a card to Upgrade.", before the pick. Step: the Smith, Armaments upgraded |
+| P25 | At P24's screen: click a card; click the back arrow; tick View Upgrades | The first two refused, the screen stays; the cards show upgraded |
+| P26 | From P24, Step, then Back; then Back again | The Smith's screen again, the options as before it; then floor 5's map. Step: the Smith's screen |
+| P27 | 0QMW floor 24 | The Smith's screen; Step: it closes with nothing upgraded (the player changed their mind); Step: Dig |
+| P28 | At P24's screen, Take over | The screen goes and the rest site's options are free. Resume replay: the screen is back. Take over again and choose Smith: the game's own screen, yours to use; the overlay gone |
+| P29 | 7X40 floor 46 (a shop), Step four times | The removal's screen, "Choose a card to Remove.": 33 cards, the curses Clumsy and Debt first. Step: Debt removed for 30 gold. Back: the screen again, Debt in it, the gold back |
+| P30 | UKZK, player 2's icon, floor 2: Step to decision 12 (Survivor). Then player 1's icon, floor 2, decision 17 (Burning Pact). Then floor 7 as each | The Silent's hand, "Choose a card to Discard.": Step discards a Defend. As player 1 that choice goes by unseen and Burning Pact's shows. Floor 7: each sees their own Smith only |
+
+Not shown: the pick of a relic bought in a shop (29NTCMDF6R1Q floor 37, decision 480, Gnarled Hammer): it waits over the
+shop, as before.
+
+Headless, 2026-12-14, v0.114.0, Playback 0.34.0 (rebased on 0.33.4):
+- A whole tape stepped from the overlay, `open,pick:753HAH,replay,to:end`: 873 decisions, 112 picks waited at, 0 not
+  shown, 0 divergences.
+- A Back from a pick and Steps to it again, then past it, a Back into it, the same screen and no divergence each time
+  (`to:RECORD:back`): 0QMW #24, #159, #1039, #1258, #1463; 753 #242, #759, #1693, #1703, #1724, #2034, #2091, #2097,
+  #2122, #2130; 7X40 #994, #1011, #2013; 29NTCMDF6R1Q #1487 (and #1494, not shown); UKZK as player 1 #48, #367, #487 and
+  as player 2 #29, #384, #489. With next and previous turn at 0QMW floor 2 and 753 floor 6, `try:deckpick` refused on
+  each kind, and `start:6,takeover,screen:RestSiteRoom,resume,screen:NDeckUpgradeSelectScreen,takeover,handoff:rest`.
+- Keyboard mode (`kbmode,key:F8,focuswatch`) at 753's #242: the focus stays on the overlay (0.33.4).
+- With `-Windowed`, `picture` at 0QMW #24 and #159, 753 #242 and #1703, 7X40 #2013, UKZK as player 2 #29: the screens as
+  above.
+- The plain check, 8 tapes (0QMW, 753, 7X40, 0VSKKWZQY9D2, 29NTCMDF6R1Q, GF3JAA623YPV, 0HMKWXD21573, UKZK): 8 of 8 clean.
+  Its Back sweep (envs `cn-fsel-b1` to `b4`; no views there, it has no overlay), `rooms:4` with RECORD:COUNT at and after
+  the picks: 0QMW 217 Backs, 753 174, 7X40 205, UKZK 49, all clean.
+- v0.115.0 (`cn-fsel-115`): every patch applied, 188 (`tapes\v115-r17`) clean; no v0.115 tape has such a pick.
+P17–P30 not yet seen by the user in a window.
 
 ## Q. Back and Step in a Blitz merchant; the hand after a turn seek (0.32.1)
 
