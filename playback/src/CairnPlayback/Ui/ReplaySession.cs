@@ -279,17 +279,43 @@ internal sealed class ReplaySession
 
     public void Skip() { if (Controller?.Stuck != null) { _skip = true; Raise(); } }
 
+    /// <summary>
+    /// Back: Play stops, and the replay goes to the previous decision and waits there. While a step runs (Play under way)
+    /// the Back is made at the next wait, with the game idle, so it undoes the step that ran. Before 0.33.6 the button was
+    /// off while a step ran, and during Play nearly every press was lost with the replay playing on.
+    /// </summary>
     public void Back()
     {
-        if (Ended || TakenOver || Busy != null || !CanBack) return;
+        if (Ended || TakenOver || !CanBack) return;
         TakeOverPending = false;
-        Playing = false;
+        Pause();
+        _steps = 0;
         _back = true;
+        // Busy until the Back is made: no other command gets in between, and further presses while it runs are not kept.
+        Busy = "Going back…";
+        Notice = null;
+        HurryStep(cover: true);
         Raise();
     }
 
-    /// <summary>Back can be asked for: the replay waits at a decision (or at the tape's end) and nothing else is under way.</summary>
-    public bool CanBack => Busy == null && Controller is { } c && (c.PausedAt != null || c.AtEnd);
+    /// <summary>A Back or a seek asked for while a step runs is made when the step is done: the rest of it (an enemies'
+    /// turn took 2 to 5 s at the player's speed) runs fast, under a Back's still (a seek has its loading screen).</summary>
+    private void HurryStep(bool cover)
+    {
+        if (Controller is not { PausedAt: null, AtEnd: false }) return;
+        if (cover) ScreenCover.Show();
+        FastOn();
+    }
+
+    /// <summary>Back can be asked for: a replay runs or waits (at a decision, stuck, at the tape's end) and nothing else is under way.</summary>
+    public bool CanBack => Busy == null && Live;
+
+    /// <summary>A replay is there to take a command: it has not stopped for good, and a gap's load is not under way.</summary>
+    private bool Live => Controller is { IsStopped: false, Finished: false };
+
+    /// <summary>A Back, a turn seek, a seek or a seat switch is asked for and leaves the next wait at once: that wait need
+    /// not open the map or a card reward first (<see cref="ReplayController.UiGateAsync"/>).</summary>
+    internal bool LeavesNextWait => _back || _turn != null || _seekFloor != null || _seekPoint != null || _watchAs != null;
 
     public bool CanSkip => Controller?.Stuck != null;
 
@@ -353,6 +379,7 @@ internal sealed class ReplaySession
         Busy = point == Point.Room ? $"Loading floor {floor}…" : $"Loading floor {floor}: {Describe(point, Rooms.First(r => r.Floor == floor)).ToLowerInvariant()}…";
         LoadingScreen.Show(Busy, Name);
         Notice = null;
+        HurryStep(cover: false);
         // The replay stops at its next wait (a decision, a stuck step, the end), so the run is torn down with the game idle.
         Raise();
     }
@@ -394,19 +421,22 @@ internal sealed class ReplaySession
 
     /// <summary>The overlay's previous-turn button goes to: the start of this turn when the replay waits after it, else
     /// the start of the turn before; right after a fight (its rewards), its last turn. Null when there is none, or the
-    /// replay does not wait at a decision.</summary>
+    /// replay is at its end. While a step runs (Play), the start of the turn it is in, also from that turn's first step.</summary>
     public int? PreviousTurnTarget
     {
         get
         {
-            if (Controller?.PausedAt is not { } step) return null;
+            if (!Live || Here is not { } step) return null;
             int here = step.Record.Index;
             if (FightTurns.At(Fights, here) is not { } fight) return JustAfter(here) is { Turns.Count: > 0 } before ? before.Turns[^1] : null;
             int turn = fight.TurnOf(here);
             if (turn == 0) return null;
-            return fight.Turns[turn - 1] < here ? fight.Turns[turn - 1] : fight.TurnStart(turn - 1);
+            return fight.Turns[turn - 1] < here || Controller!.PausedAt == null ? fight.Turns[turn - 1] : fight.TurnStart(turn - 1);
         }
     }
+
+    /// <summary>The decision the replay waits at, or the step it performs now; null at the tape's end.</summary>
+    private ReplayStep? Here => Controller?.PausedAt ?? Controller?.Current;
 
     /// <summary>The overlay's next-turn button goes to: the start of the next turn of this fight; at its last turn, the
     /// first decision after the fight (0.20.3, the user's look: its rewards, or the event going on). Null otherwise.</summary>
@@ -414,19 +444,19 @@ internal sealed class ReplaySession
     {
         get
         {
-            if (Controller?.PausedAt is not { } step || FightTurns.At(Fights, step.Record.Index) is not { } fight) return null;
+            if (!Live || Here is not { } step || FightTurns.At(Fights, step.Record.Index) is not { } fight) return null;
             return fight.TurnStart(fight.TurnOf(step.Record.Index) + 1) ?? AfterFight(fight);
         }
     }
 
-    /// <summary>A turn seek can be asked for: the replay waits at a decision or at the tape's end, or could not start
-    /// (then the seek loads), and nothing else is under way.</summary>
-    public bool CanTurn => !Ended && !TakenOver && Busy == null && (Controller is not { } c || c.PausedAt != null || c.AtEnd);
+    /// <summary>A turn seek can be asked for: a replay runs or waits (while a step runs, the seek is made at the next
+    /// wait, as a Back is), or could not start (then the seek loads), and nothing else is under way.</summary>
+    public bool CanTurn => !Ended && !TakenOver && Busy == null && (Controller == null || Live);
 
     /// <summary>The previous-turn button: to the start of this turn, or of the one before; from a fight's rewards, its last turn.</summary>
     public void PreviousTurn()
     {
-        if (PreviousTurnTarget is not int target || Controller?.PausedAt is not { } step) return;
+        if (PreviousTurnTarget is not int target || Here is not { } step) return;
         var fight = FightTurns.At(Fights, step.Record.Index) ?? JustAfter(step.Record.Index);
         if (fight != null) SeekRecord(fight, target);
     }
@@ -459,10 +489,12 @@ internal sealed class ReplaySession
         bool past = fight.End is int end && target > end;
         int turn = fight.TurnOf(target);
         string what = past ? $"the end of floor {fight.Floor}'s fight" : $"turn {turn} of floor {fight.Floor}'s fight";
-        Playing = false;
+        Pause();
+        _steps = 0;
         _turn = (target, what);
         Busy = past ? "Going to the end of the fight…" : $"Going to turn {turn}…";
         Notice = null;
+        HurryStep(cover: true);
         ModEntry.Log($"overlay: turn seek asked for: {what} (record #{target})");
         Raise();
     }
@@ -478,6 +510,7 @@ internal sealed class ReplaySession
         if (r.Gate == ReplayController.BackGate.Go && !r.Forward)
         {
             FastOff();
+            _ = TaskHelper.RunSafely(ScreenCover.HideAsync());
             Busy = null;
             Raise();
         }
@@ -618,11 +651,11 @@ internal sealed class ReplaySession
         if (_seekPoint is { } sp) { rc.Stop($"seek to floor {sp.Floor}'s {sp.Point} from the overlay"); return Command.Wait; }
         if (_watchAs is { } wa) { rc.Stop($"watch as player {wa.Player} from the overlay"); return Command.Wait; }
         if (_turn != null) return Command.Turn;
+        if (_back) { _back = false; return Command.Back; } // still fast, and busy (BackAsync ends both when it goes nowhere)
         if (FastForward) FastOff();
         if (Busy != null) { Busy = null; Raise(); }
         // The run is up and the replay waits: the loading screen (or a Back's reel) comes off.
         if (LoadingScreen.Shown) LoadingScreen.Hide();
-        if (_back) { _back = false; return Command.Back; }
         if (stuck)
         {
             if (!_skip) return Command.Wait;
@@ -659,6 +692,7 @@ internal sealed class ReplaySession
         {
             FastOff();
             Busy = null;
+            _ = TaskHelper.RunSafely(ScreenCover.HideAsync());
             Notice = "This is the tape's first decision: nothing to go back to.";
             Raise();
         }
@@ -688,6 +722,8 @@ internal sealed class ReplaySession
                 StepBack.ForgetTarget();
                 FastOff();
                 Busy = null;
+                _back = false;
+                _ = TaskHelper.RunSafely(ScreenCover.HideAsync());
                 Notice = $"The replay could not start here: {r.Detail}";
                 LoadingScreen.Hide();
                 Controller = null;
@@ -748,6 +784,10 @@ internal sealed class ReplaySession
             }
             // Stopped for good (a step the replay could not perform and nothing asked of it): wait for a seek or Quit.
             Notice = replay.Status;
+            _back = false;
+            Busy = null;
+            FastOff();
+            _ = TaskHelper.RunSafely(ScreenCover.HideAsync());
             LoadingScreen.Hide();
             Raise();
             while (!_quit && _seekFloor == null && _seekPoint == null && _turn == null) await NextFrameAsync();

@@ -59,27 +59,10 @@ internal sealed partial class ReplayController
         if (stuck != null && StepBack.Target != null) StepBack.ForgetTarget();
         // The UI check's "stuck" action: this decision waits as a stuck step would, for Skip (which then performs it).
         if (stuck == null && s.TakeTestStuck()) { stuck = "the UI check asked for a stuck step here"; Waiting = stuck; }
-        // A map vote waits with the map open, as the player saw it: the vote's own step opens it otherwise (leaving the
-        // rewards or the room first), so the wait showed the room before and Step chose at once. The Back gate took its
-        // copy already, before the room was left.
-        if (stuck == null && step.Record is ActionRecord { TypeName: "NetVoteForMapCoordAction" })
-        {
-            _performing++;
-            try { await UiDriver.AdvanceToMapAsync(this); }
-            finally { _performing--; _performedUntil = Godot.Time.GetTicksMsec() + OwnMoveGraceMs; }
-        }
-        // A card reward's pick waits with the cards offered on screen, as the player saw them: the replay opens the reward
-        // first when the pick's own step would (a claim recorded after its pick); a claim before its pick opened it already.
-        if (stuck == null && step.Role == StepRole.Choice)
-        {
-            _performing++;
-            try { await OpenCardRewardBeforeWaitAsync(step); }
-            finally { _performing--; _performedUntil = Godot.Time.GetTicksMsec() + OwnMoveGraceMs; }
-            // A deck selection the game asked the replay's selector for (a transform, an upgrade, an enchantment): its
-            // screen, read-only, for the wait (0.33.2). The selector answers the pick; the screen comes down first.
-            if (_broker.Peek() is { Show: not null } asked && DeckSelectView.Show(asked))
-                Log.Line($"#{step.Record.Index} step {step.Number}: the card selection ({asked.Description}) is on screen for the wait at its pick.");
-        }
+        // The wait's screen first (the map, a card reward, a deck selection). Not when a Back or a seek was asked for while
+        // the last step ran: the replay leaves this wait at once; should it stay after all, the screen opens then.
+        bool open = stuck != null || !s.LeavesNextWait;
+        if (open && stuck == null) await OpenForWaitAsync(step);
         PausedAt = step;
         Stuck = stuck;
         s.Notify();
@@ -95,6 +78,7 @@ internal sealed partial class ReplayController
                         DeckSelectView.Close();
                         var gate = await s.BackAsync(this, step);
                         if (gate != BackGate.Go) return gate;
+                        if (!open) { open = true; await OpenForWaitAsync(step); }
                         break;
                     case ReplaySession.Command.Turn:
                         // A turn seek: a copy written back or a load (as a Back), or forward, where this step is performed
@@ -103,6 +87,7 @@ internal sealed partial class ReplayController
                         var (turnGate, forward) = await s.TurnAsync(this, step);
                         if (forward) return BackGate.Go;
                         if (turnGate != BackGate.Go) return turnGate;
+                        if (!open) { open = true; await OpenForWaitAsync(step); }
                         break;
                 }
                 await NextFrameAsync();
@@ -115,6 +100,32 @@ internal sealed partial class ReplayController
             PausedAt = null;
             Stuck = null;
             s.Notify();
+        }
+    }
+
+    /// <summary>Opens what the player saw at decision <paramref name="step"/>, for the overlay's wait there.</summary>
+    private async Task OpenForWaitAsync(ReplayStep step)
+    {
+        // A map vote waits with the map open, as the player saw it: the vote's own step opens it otherwise (leaving the
+        // rewards or the room first), so the wait showed the room before and Step chose at once. The Back gate took its
+        // copy already, before the room was left.
+        if (step.Record is ActionRecord { TypeName: "NetVoteForMapCoordAction" })
+        {
+            _performing++;
+            try { await UiDriver.AdvanceToMapAsync(this); }
+            finally { _performing--; _performedUntil = Godot.Time.GetTicksMsec() + OwnMoveGraceMs; }
+        }
+        // A card reward's pick waits with the cards offered on screen, as the player saw them: the replay opens the reward
+        // first when the pick's own step would (a claim recorded after its pick); a claim before its pick opened it already.
+        if (step.Role == StepRole.Choice)
+        {
+            _performing++;
+            try { await OpenCardRewardBeforeWaitAsync(step); }
+            finally { _performing--; _performedUntil = Godot.Time.GetTicksMsec() + OwnMoveGraceMs; }
+            // A deck selection the game asked the replay's selector for (a transform, an upgrade, an enchantment): its
+            // screen, read-only, for the wait (0.33.2). The selector answers the pick; the screen comes down first.
+            if (_broker.Peek() is { Show: not null } asked && DeckSelectView.Show(asked))
+                Log.Line($"#{step.Record.Index} step {step.Number}: the card selection ({asked.Description}) is on screen for the wait at its pick.");
         }
     }
 

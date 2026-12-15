@@ -40,7 +40,7 @@ internal static class StepBack
     /// The check's Backs, comma-separated: <c>RECORD:COUNT</c> (at the first decision at or after RECORD, COUNT Backs in
     /// a row, then the replay plays on to the tape's end), <c>rooms:COUNT</c> (at the last decision of every room: its
     /// way out, usually the map vote) and <c>first:COUNT</c> (at the first decision of every room after the first: each
-    /// Back crosses into the room before).
+    /// Back crosses into the room before); <c>every:COUNT</c> (once at every decision that has one before it).
     /// </summary>
     public static string? Spec { get; } =
         Args.FirstOrDefault(a => a.StartsWith(Argument + "=", StringComparison.Ordinal))?[(Argument.Length + 1)..].Trim('"');
@@ -65,7 +65,7 @@ internal static class StepBack
     private sealed record Case(string Id, int Record, int Count);
 
     private static readonly List<Case> Explicit = new();
-    private static int _roomsCount, _firstCount;
+    private static int _roomsCount, _firstCount, _everyCount;
 
     static StepBack()
     {
@@ -73,11 +73,12 @@ internal static class StepBack
         foreach (string part in Spec.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var bits = part.Split(':');
-            if (bits.Length != 2 || !int.TryParse(bits[1], out int n) || n <= 0) { ModEntry.LogError($"{Argument}: '{part}' is not RECORD:COUNT, rooms:COUNT or first:COUNT"); continue; }
+            if (bits.Length != 2 || !int.TryParse(bits[1], out int n) || n <= 0) { ModEntry.LogError($"{Argument}: '{part}' is not RECORD:COUNT, rooms:COUNT, first:COUNT or every:COUNT"); continue; }
             if (bits[0] == "rooms") _roomsCount = n;
             else if (bits[0] == "first") _firstCount = n;
+            else if (bits[0] == "every") _everyCount = n;
             else if (int.TryParse(bits[0], out int r)) Explicit.Add(new Case(part, r, n));
-            else ModEntry.LogError($"{Argument}: '{part}' is not RECORD:COUNT, rooms:COUNT or first:COUNT");
+            else ModEntry.LogError($"{Argument}: '{part}' is not RECORD:COUNT, rooms:COUNT, first:COUNT or every:COUNT");
         }
     }
 
@@ -330,6 +331,8 @@ internal static class StepBack
         }
         if (_firstCount > 0 && PreviousDecision(rc, here) is int prev && !SameRoom(rc.Script, prev, here) && Started.Add($"first {here}"))
             return new Case($"first@{here}", here, _firstCount);
+        if (_everyCount > 0 && PreviousDecision(rc, here) != null && Started.Add($"every {here}"))
+            return new Case($"every@{here}", here, _everyCount);
         return null;
     }
 

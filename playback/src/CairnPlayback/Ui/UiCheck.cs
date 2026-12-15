@@ -29,7 +29,7 @@ namespace CairnPlayback;
 /// </list>
 /// The result line: <c>UI check: clean</c> or <c>UI check: N failure(s)</c>. Each action's state is also logged.
 /// </summary>
-internal static class UiCheck
+internal static partial class UiCheck
 {
     public const string Argument = "--cairn-ui";
     private static bool _started;
@@ -257,6 +257,7 @@ internal static class UiCheck
                     : to != null && to.Number - from.Number > 1 ? $"{to.Number - from.Number} decisions for one wait's Steps (step {from.Number} to {to.Number})" : null;
             }
             case "back": return await PressAndSettle("CairnBack");
+            case "duringplay": return await DuringPlayAsync(arg); // Back, turns and floors pressed while the replay plays (UiCheckDuringPlay.cs)
             case "cards": // each hand card node's state, in the game's log (a card drawn blank after a turn seek)
             {
                 foreach (string line in HandFacts()) ModEntry.Log("ui cards: " + line);
