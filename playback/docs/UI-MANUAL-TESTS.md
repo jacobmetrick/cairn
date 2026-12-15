@@ -589,3 +589,25 @@ reward or map room lights up.
 In the game's window by script (`--cairn-ui` with `-Windowed`, envs `cn-focus-a`, `cn-focus-b`, v0.114.0, Playback 0.34.2),
 2026-12-14, clean: S5, S8 to S10 with S13, S15 and S16; headless S1 to S12 (`FOCUS.md` section 3; Tab itself in
 `cn-focus-c`). Not yet seen by the user.
+
+## T. Back and seeks pressed while the replay plays (0.34.4)
+
+Back, the turn buttons and a floor on the strip work at any moment of Play, also while a step runs (a card in the air, the
+enemies' turn, a room change). The press stops Play; the rest of the step runs fast under the screen's still, and the replay
+waits at the decision before what you were watching. Further presses while it goes back are not kept; press again once it
+waits. Tape: 0QMW9DE588F4 (`…_1797079657`); T6 the timed tape of section K.
+
+| # | Do | Expect |
+|---|---|---|
+| T1 | Floor 2, Play at 1/s. Press Back while a card is being played | The button is on all through Play. A still, then the card is back in the hand, its effect undone; Play shows (not Pause), nothing moves on |
+| T2 | The same, during the enemies' turn | No 2 to 5 s wait and no attack animations going on: a still, then the hand and energy as before End Turn |
+| T3 | The same at 16/s, Back three times quickly | One Back or more, each one decision; the replay stays paused at the last |
+| T4 | Play across a map choice. Press Back as the next room fades in | The room before, its map open, paused (a load, under a second or so) |
+| T5 | During Play in a fight: previous turn, then Play, then next turn | The start of the turn under way; the start of the next turn; paused each time |
+| T6 | "As played", Back during a long wait and during a step | As T1; the run timer goes back to the decision's time and stands still |
+| T7 | After each of T1 to T6, Play | Goes on from there as the first time, no divergence line, the game at your own speed and its sounds back |
+| T8 | During Play, a floor on the strip | The loading screen at once, then that floor, paused |
+
+What to look at: whether the still and the jump feel right in T2, and whether any effect is left frozen on screen after it.
+
+Headless: `--cairn-ui`'s `duringplay:COUNT[:SEED[:BUTTONS]]`, results in `../CLAUDE.md` 0.34.4. Not yet seen by the user.

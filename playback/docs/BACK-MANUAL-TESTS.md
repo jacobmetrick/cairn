@@ -39,7 +39,7 @@ For each case, note: **pass**, **fail** (what you saw), and the feel (instant, a
 | 15 | The map | Back from the map choice | The previous room's last decision (for example the card reward) |
 | 16 | The tape's first decision | Back | Nothing happens. The line says there's nothing to go back to |
 | 17 | The tape's end | Back | The last decision, paused |
-| 18 | While playing | Pause, then Back | Same as when stepping |
+| 18 | While playing | Back, without Pause, also while a card or the enemies' turn is under way | Play stops; the decision before what you were watching, paused (0.34.4; more in `UI-MANUAL-TESTS.md` T) |
 | 19 | After a seek | Seek to a floor, then Back | The previous room's last decision (a load) |
 | 20 | After a seek to a fight's rewards | Back | Into the fight's last card |
 | 21 | A co-op tape (0HMKWXD21573) | Back over a teammate's choice | Loads (about a second). Their choice is back |

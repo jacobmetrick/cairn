@@ -397,6 +397,24 @@ the focus while the viewer uses them, and it comes back by itself when they clos
 needed F8). The game's again when the panel is hidden, while Take over is armed and after it, and at the tape's end. This
 replaces 0.12.0's "the overlay never takes the focus by itself" ("The UI" below). `--cairn-ui` gains `mousemode`.
 
+0.34.4, **Back during Play, and Back with Workshop mods tested**. Back and the turn buttons were off while a step ran, so
+during Play nearly every press was lost and the replay played on (0.33.5: 18 of 18 Back presses during a step did nothing;
+the few that hit a wait worked). Now a press at any time stops Play and is made at the next wait, the game idle
+(`ReplaySession.Back`, `CanBack`, `CanTurn`), so it undoes the step that ran; the session is busy until then, so no other
+command gets between and further presses are not kept. The rest of the step runs fast under a Back's still (`HurryStep`;
+2 to 5 s in an enemies' turn before, 0.1 to 0.3 s now by a copy); a floor seek hurries the step too. The next wait does
+not open its map, card reward or card selection first when it is left at once (`OpenForWaitAsync`, `LeavesNextWait`).
+While a step runs, previous turn goes to the start of the turn under way. New `--cairn-ui` action
+`duringplay:COUNT[:SEED[:BUTTONS]]` (`Ui/UiCheckDuringPlay.cs`): Play at 0.5 to 16/s or as played, a press at a random
+moment, and the landing checked (paused, the right decision, no divergence, stays there).
+Proof (envs `cn-bwm-*`, v0.114.0, since removed): @@PLAY@@
+Back with Workshop mods, `--cairn-check-back=every:1` on the modded route-A tapes (`rra20`, each at its recorded mod set):
+1,079 Backs, all clean, no checksum differing: Downfall 441 (5 tapes, 2 of them co-op), ActsFromThePast with ActToggler2
+316 (2), Hextech Runes with its sponsor pack 206 (2), Watcher (Boninall) 77, AutoAnthony 21, Watcher (lamali) 18. On all
+but Watcher (Boninall) the tape keeps mod state throughout, so every Back loads (medians 0.6 to 1.3 s in a fight, 0.3 to
+0.6 s in a room) and no fight copy is written back; only Watcher (Boninall) tested copies with a mod loaded (59 of its 77).
+`docs/UI-MANUAL-TESTS.md` T.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
@@ -546,7 +564,7 @@ while Back is possible (`StepBack.Enabled`). The replay loop calls in at four pl
 
 `--cairn-check-back=SPEC` (with `--cairn-check`, a replay from the start): `RECORD:COUNT` (at the first decision at or
 after RECORD, COUNT Backs in a row, then the replay plays on to the end with every check on), `rooms:COUNT` (at every
-room's way out), `first:COUNT` (at every room's first decision: into the room before); comma-separated. Each Back is
+room's way out), `first:COUNT` (at every room's first decision: into the room before), `every:COUNT` (at every decision that has one before it, 0.34.4); comma-separated. Each Back is
 timed from its request to the game idle at the target: `checks\back-TIME.tsv` (tape, case, from, target, path, ms,
 detail), and the check line adds "N Back(s): path n (median)"; `back-incomplete` when a Back never reached its target.
 Paths: `fight-copy`, `room-copy-rewards|event|rest|shop`, `event-over-fight`, `fight-copy+game`,

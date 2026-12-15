@@ -281,7 +281,7 @@ internal sealed class ReplaySession
 
     /// <summary>
     /// Back: Play stops, and the replay goes to the previous decision and waits there. While a step runs (Play under way)
-    /// the Back is made at the next wait, with the game idle, so it undoes the step that ran. Before 0.34.3 the button was
+    /// the Back is made at the next wait, with the game idle, so it undoes the step that ran. Before 0.34.4 the button was
     /// off while a step ran, and during Play nearly every press was lost with the replay playing on.
     /// </summary>
     public void Back()

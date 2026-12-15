@@ -60,7 +60,7 @@ internal sealed partial class ReplayController
         // The UI check's "stuck" action: this decision waits as a stuck step would, for Skip (which then performs it).
         if (stuck == null && s.TakeTestStuck()) { stuck = "the UI check asked for a stuck step here"; Waiting = stuck; }
         // The wait's screen first (the map, a card reward, a card selection). Not when a Back or a seek was asked for while
-        // the last step ran: the replay leaves this wait at once; should it stay after all, the screen opens then (0.34.3).
+        // the last step ran: the replay leaves this wait at once; should it stay after all, the screen opens then (0.34.4).
         bool open = stuck != null || !s.LeavesNextWait;
         (Func<ShownSelection> Show, string What, bool Ahead)? selection = null;
         if (open && stuck == null) selection = await OpenForWaitAsync(step);
