@@ -508,6 +508,13 @@ BHZSEBQ0SHYG, UKZK8EKNGQ67 (each seat's) and J342LPTVTCR2, an event's rewards (0
 a co-op seat that did not record: no timeout. `--cairn-check-back=every:1` on those three tapes (838 Backs), and
 `every:1,rooms:4` on two v0.115.0 tapes (55), clean. A `--cairn-ui` script that tests a guard or a Back needs `wait:2` first.
 
+0.35.6 (U19, the user's look with a controller): **the panel hides and shows with a controller**, two ways
+(`docs/FOCUS.md` section 2.2). The tape charm is in the ring of the top bar's controls (`Ui/CharmNavigation.cs`, a postfix on
+`NTopBar.GetAllNavigableElements`, from which the game makes every link): X (W on the keyboard), left to the charm, A, which
+acts as it is let go. And the right stick pressed in does what F8 does; under Steam Input the game gets only its own actions,
+none on that press, so there it may do nothing (not tried). `--cairn-ui` gains `padmode`, `pad:BUTTON`,
+`along:ACTION:NAME` and `barfocus`. `docs/UI-MANUAL-TESTS.md` D3, D7, S22, S23.
+
 0.36.0, the user's walkthrough (U10, U11). **A co-op map move after a load in act 2 no longer waits 8 s.** The game counts
 the maps it generates from the run's start or load (`MapSelectionSynchronizer.MapGenerationCount`) and moves the party only
 when every vote has exactly its count. The watched player's recorded vote was given the live count, a teammate's was sent
@@ -522,7 +529,7 @@ before it. `--cairn-ui`: `handoff:` works at the tape's end without `takeover`, 
 `pause:stop`, `pause:giveup` (that way out alone, then the menu closed).
 Proof (v0.114.0 and v0.115.0, envs `cn-end-*`): on 0.35.3 the co-op tapes of `rra20` sought to every floor logged the timeout on
 all four UKZK tapes, now none; UKZK, XR89EH8MLT1J and 4G3Q4R4AM4TA whole, watched as each seat, and from floors 8 to 10,
-clean; six single-player tapes and the three v0.115 tapes whole, clean. `docs/TAKE-OVER.md` section 8, `docs/UI-MANUAL-TESTS.md` M5, M9–M11.
+clean; seven single-player tapes and the three v0.115 tapes whole, clean. `docs/TAKE-OVER.md` section 8, `docs/UI-MANUAL-TESTS.md` M5, M9–M11.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

@@ -373,6 +373,37 @@ internal static partial class UiCheck
                 await Frames(2);
                 return cm.IsUsingDirectionalNavigation ? null : "keyboard-only mode not set";
             }
+            case "padmode": // a controller is the input, as its first button sets it in a window (0.35.6)
+            {
+                var cm = MegaCrit.Sts2.Core.Nodes.CommonUi.NControllerManager.Instance;
+                if (cm == null) return "no controller manager";
+                HarmonyLib.AccessTools.PropertySetter(cm.GetType(), "InputType")?.Invoke(cm, new object[] { MegaCrit.Sts2.Core.ControllerInput.InputType.Controller });
+                await Frames(2);
+                return cm.IsUsingDirectionalNavigation ? null : "controller mode not set";
+            }
+            case "pad": // pad:BUTTON: a controller's button pressed and let go (Godot's JoyButton: RightStick), through the game's input
+            {
+                if (!Enum.TryParse<JoyButton>(arg, out var padButton)) return $"no controller button '{arg}'";
+                Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = padButton, Pressed = true });
+                await Frames(3);
+                Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = padButton, Pressed = false });
+                await Frames(3);
+                return null;
+            }
+            case "along": // along:ACTION:NAME: the action (nav:ui_right) until NAME has the focus, 40 times at most; the way is written
+            {
+                string action = arg[..arg.IndexOf(':')], name = arg[(arg.IndexOf(':') + 1)..];
+                var way = new List<string>();
+                for (int i = 0; i < 40; i++)
+                {
+                    await PushAsync(action);
+                    var owner = ((SceneTree)Engine.GetMainLoop()).Root.GuiGetFocusOwner();
+                    way.Add(owner?.Name.ToString() ?? "nothing");
+                    if (owner?.Name == name) break;
+                }
+                Write("  " + string.Join(" > ", way));
+                return way[^1] == name ? null : $"{name} not reached";
+            }
             case "mousemode": // the mouse is the input again, as a nudge of it in a window (0.34.2)
                 MegaCrit.Sts2.Core.Nodes.CommonUi.NControllerManager.Instance?.ForceMouseMode();
                 await Frames(2);
@@ -388,6 +419,12 @@ internal static partial class UiCheck
                 var owner = ((SceneTree)Engine.GetMainLoop()).Root.GuiGetFocusOwner();
                 Write($"  focus: {(owner == null ? "none" : owner.Name + " (" + owner.GetType().Name + ")")}");
                 return ReplayOverlay.HasFocus() ? "the overlay has the focus" : owner == null ? "nothing has the focus" : null;
+            }
+            case "barfocus": // the focus is on a control of the game's top bar (a potion), not the charm nor a screen's (0.35.6)
+            {
+                var owner = ((SceneTree)Engine.GetMainLoop()).Root.GuiGetFocusOwner();
+                Write($"  focus: {(owner == null ? "none" : owner.Name + " (" + owner.GetType().Name + ")")}; window in front {MegaCrit.Sts2.Core.Nodes.NGame.IsGameFocusedWindow()}, input {MegaCrit.Sts2.Core.Nodes.CommonUi.NControllerManager.Instance?.InputType}");
+                return owner != null && owner != ReplayOverlay.Charm && MegaCrit.Sts2.Core.Nodes.NRun.Instance?.GlobalUi?.TopBar?.IsAncestorOf(owner) == true ? null : "the focus is not in the top bar";
             }
             case "focuswatch": // focuswatch[:off]: from here on an action fails when the focus leaves the overlay during it,
                                // even for a moment (the viewport's own signal), or is gone at its end

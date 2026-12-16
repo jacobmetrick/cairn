@@ -1,4 +1,5 @@
 using Godot;
+using MegaCrit.Sts2.Core.ControllerInput;
 
 namespace CairnPlayback;
 
@@ -66,7 +67,8 @@ internal static class TapeArt
 /// with no lasting highlight. Pressed (0.13.5), it does what the game's buttons do while held: turns a further 24° and
 /// darkens to 40% over a quarter second (<c>AnimPressDown</c>), its reels turning once, and comes back as it is let go.
 /// A plain control that takes the mouse press itself (<c>gui_input</c>), and the game's confirm or <c>ui_accept</c> when
-/// focused: a <c>Button</c> here took the focus and never reported a click in a window (2026-12-12, the user's look at
+/// focused, acting as that is let go (0.35.6: the focus then goes elsewhere, and the game acts on the confirm's release,
+/// opening a chest for one, so the charm must be the one that gets it): a <c>Button</c> here took the focus and never reported a click in a window (2026-12-12, the user's look at
 /// 0.13.3). The release is read from the mouse button's state each frame as well, as a release may not come through.
 /// </summary>
 internal static class TapeCharm
@@ -118,7 +120,7 @@ internal static class TapeCharm
         allReels.AddRange(artReels);
 
         Tween? pose = null;
-        bool held = false;
+        bool held = false, heldByKey = false;
         Tween Pose() { pose?.Kill(); return pose = charm.CreateTween().SetParallel().SetIgnoreTimeScale(true); }
         void Hover(bool on)
         {
@@ -150,20 +152,24 @@ internal static class TapeCharm
         }
         void Press(bool byMouse)
         {
-            onClick();
+            if (byMouse) onClick();
             held = true;
+            heldByKey = !byMouse;
             var t = Pose();
             foreach (var c in layers)
                 t.TweenProperty(c, "rotation", art.Rotation + PressTurn, PressSeconds).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
             t.TweenProperty(art, "modulate", new Color(PressDark, PressDark, PressDark), PressSeconds).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
             foreach (var reel in allReels) TapeArt.Spin(reel, 0.4, 1);
             if (byMouse) charm.GetTree().ProcessFrame += WatchReleaseOnce;
-            else charm.GetTree().CreateTimer(PressSeconds, ignoreTimeScale: true).Timeout += Release;
         }
         charm.MouseEntered += () => { if (!held) Hover(true); };
         charm.MouseExited += () => { if (!held && !charm.HasFocus()) Hover(false); };
         charm.FocusEntered += () => { if (!held) Hover(true); };
-        charm.FocusExited += () => { if (!held) Hover(false); };
+        charm.FocusExited += () =>
+        {
+            if (heldByKey) held = heldByKey = false; // the focus left under a held confirm: no press
+            if (!held) Hover(false);
+        };
         charm.GuiInput += e =>
         {
             if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } mb)
@@ -181,6 +187,13 @@ internal static class TapeCharm
             {
                 charm.AcceptEvent();
                 Press(byMouse: false);
+            }
+            else if (heldByKey && (e.IsActionReleased(MegaInput.select) || e.IsActionReleased("ui_accept")))
+            {
+                charm.AcceptEvent();
+                heldByKey = false;
+                Release();
+                onClick();
             }
         };
         return charm;

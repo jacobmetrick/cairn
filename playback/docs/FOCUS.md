@@ -78,6 +78,36 @@ does; its Proceed key works.
   order or the marked floor changes.
 - **F8 gives the focus back where it was** (`FocusKeeper.Grab`), by the same rule when that control cannot take it.
 
+### 2.2 The panel hidden and shown with a controller (0.35.6)
+
+**Through the top bar** (`Ui/CharmNavigation.cs`, `TapeCharm`). The game's top-panel button (X; W on the keyboard) focuses
+the first potion slot, and the bar's controls are a ring: `NTopBar.UpdateNavigation` links each to the next of
+`GetAllNavigableElements`, and the relics' way up takes the nearest of the same list. The charm is added to that list, last,
+so it sits between the last icon and the portrait, and stays in when the game redoes the links (a relic, a potion slot). The
+map, deck and gear are not in the ring; each has a button of its own. The charm is inside the bar, so the bar's loan (above)
+covers it. It acts as the confirm is let go and takes that release: the focus goes elsewhere then, and the game has the
+chest, the merchant and others on the confirm's release. Pressed with the focus on it, it leaves the focus to the game's
+screen (hiding) or to the panel where it was (showing). Where the game's screen has nothing to focus, nothing has the focus,
+as after F8; X still leads to the bar.
+
+**The right stick pressed in** does what F8 does (`ReplayOverlay.StickPressed`: the button's state each frame, any
+controller, the game's window in front). No action of the game's `Controller` list is on it.
+
+What is known about Steam (v0.114.0 and v0.115.0, from the game's code and its `controller_config`):
+
+- Not started through Steam (the test envs), the game reads controllers through Godot, and so does Playback: the press works.
+- Through Steam, the game asks Steam Input for the actions its `game_actions_2868840.vdf` declares and nothing else. No
+  action is for the right stick's press, and none of its four layouts (Xbox, PS5, Switch Pro, Steam Deck) puts anything on
+  it. A mod can't add an action: that file is the game's. So Steam passes nothing on for it as an action.
+- **Not known:** whether Godot still sees the controller itself beside Steam Input. Steam usually hides it from a game with
+  its own actions; then the press does nothing. With Steam Input off for the game, it should work. It needs a try in a game
+  started through Steam.
+- A way round that should work there (not tried): in Steam's controller layout for the game, put the keyboard's F8 on the
+  right stick's click. The first way needs none of this: X, the stick and A are the game's own actions.
+
+The charm's key label shows in keyboard-only mode alone: with a controller the game's buttons show a glyph of theirs, but one
+for the right stick would be wrong wherever Steam does not pass it on.
+
 ## 3. Proof
 
 `--cairn-ui` gains `focuswatch[:off]` (from there on an action fails when the focus goes to a control outside the overlay
@@ -121,3 +151,9 @@ Tab opens no map in an env with the stats mod of sts2-envs' template, which take
 not: the buttons, Watch as, Floors, the strip, Attention, then with the details open the slider and As played. The focused
 control's line is the panel's last, above the details. `--cairn-ui`'s `rows:keep` and `rows:same` check that no row moves
 as the focus does or Play starts and stops.
+
+0.35.6, 2026-12-15, envs `cn-pad-a`, `cn-pad-b` (v0.114.0, not through Steam): `padmode` (controller input), X as the game's
+own `controller_face_button_west`, `along:ui_left:CairnCharm` and `along:ui_right:CairnCharm`, the confirm there, and
+`pad:RightStick`, each from the shown and the hidden panel: 0QMW9DE588F4 floors 2, 10 and 11, UKZK8EKNGQ67 floors 5 and 4 as
+both players and after a Back, and floor 11 on with the keyboard (W): clean. UKZK also with the game's window open. The
+scripts of 0.34.2 and 0.34.6 clean.
