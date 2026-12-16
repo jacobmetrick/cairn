@@ -226,6 +226,10 @@ public class SessionTapeTests
         // A joiner's: the host's save holds the map's drawings in another form, and its clock can be a second off.
         var joiners = TapeCatalog.PlanResume(mem, mem.Files.Keys.ToList(), Key, SaveHash.Of(Encoding.UTF8.GetString(Save(2, 999)).Replace("\"num_reloads\":0", "\"num_reloads\":1,\"map_drawings\":\"H4sI\",\"run_time\":677")));
         Assert.Equal(ResumeAction.Continue, joiners.Action);
+        // And the texts of an event's choice in the history are written for each machine's own player.
+        static string Hash(string mine, string theirs) => SaveHash.Of($"{{\"map_point_history\":[[{{\"player_stats\":[{{\"event_choices\":[{{\"key\":\"A\"{mine}}}]}},{{\"event_choices\":[{{\"key\":\"B\"{theirs}}}]}}]}}]]}}");
+        Assert.Equal(Hash(",\"variables\":{\"Curse\":1}", ""), Hash("", ",\"variables\":{\"Curse\":1}"));
+        Assert.NotEqual(Hash("", ""), SaveHash.Of("{\"map_point_history\":[]}"));
 
         var resumed = TapeSink.Resume(mem, plan.TapeName!, _ => { });
         Assert.Equal(cp2 + 6, resumed.NextRecord);

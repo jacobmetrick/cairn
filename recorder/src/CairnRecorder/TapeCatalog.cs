@@ -154,7 +154,8 @@ internal static class TapeCatalog
 /// The hash a resume compares saves by (design 3.4): SHA-256 of the save's JSON with the fields a load or a later
 /// write changes left out (<c>save_time</c>, <c>num_reloads</c>), re-serialized compactly. The players' drawings on the map
 /// too (1.21.1): no part of the run's state, and in co-op each machine writes them its own way, so a joiner's resume from the
-/// host's save was taken for a gap. Nor the run's clock (1.21.2): a joiner's is often a second off the host's.
+/// host's save was taken for a gap. Nor the run's clock (1.21.2): a joiner's is often a second off the host's. Nor the
+/// texts an event's choice is shown with in the run's history (1.22.1): each machine writes them for its own player alone.
 /// </summary>
 internal static class SaveHash
 {
@@ -169,7 +170,10 @@ internal static class SaveHash
         {
             var node = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { MaxDepth = 512 });
             if (node is JsonObject o)
+            {
                 foreach (var k in Ignored) o.Remove(k);
+                RemoveAll(o["map_point_history"], "variables");
+            }
             canonical = node?.ToJsonString() ?? "";
         }
         catch (JsonException)
@@ -177,6 +181,15 @@ internal static class SaveHash
             canonical = json;
         }
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
+    }
+
+    private static void RemoveAll(JsonNode? node, string key)
+    {
+        if (node is JsonArray list)
+            foreach (var item in list) RemoveAll(item, key);
+        if (node is not JsonObject o) return;
+        o.Remove(key);
+        foreach (var (_, value) in o) RemoveAll(value, key);
     }
 }
 

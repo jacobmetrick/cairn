@@ -685,6 +685,9 @@ right after that one. A held resume is dropped when a fight copy is written back
 Proof (v0.114.0, 2026-12-16): the joiner's tape of `coop-rest` with a Back at every decision (140), which 0.40.0 parted at #213, and
 9DW7SEPGPVPS as player 2 (190), clean.
 
+0.40.2 (Recorder 1.22.1): the watched player's resume comes a frame or more after its choice, when the replay can be past its record:
+that record is its own, not the next one (0.40.1 held it then, and the teammate's went first: a second recording of `coop-acts`, #1328).
+
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

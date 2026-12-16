@@ -28,8 +28,10 @@ internal static class ResumeOrder
     private static ulong _since;
     /// <summary>The one call let through: a hook released can ask and resume inside its own call, which is judged anew.</summary>
     private static bool _pass;
-    /// <summary>The resume records still ahead of the replay's step whose resume the game has already.</summary>
+    /// <summary>The resume records whose resume the game has already.</summary>
     private static readonly HashSet<int> Done = new();
+    /// <summary>The replay's step when this began or a Back last moved it: resumes before it are over. -1: the next step seen.</summary>
+    private static int _from = -1;
 
     /// <summary>The player's resumes held for an action still to be queued: that action is not to wait for them.</summary>
     internal static int HeldOf(ReplayController c, ulong owner) => LaterOwner(c) == null ? 0 : Held.Count(h => h.IsResume && h.Owner == owner);
@@ -38,6 +40,7 @@ internal static class ResumeOrder
     {
         Held.Clear();
         Done.Clear();
+        _from = -1;
         _since = 0;
         _pass = false;
     }
@@ -77,8 +80,19 @@ internal static class ResumeOrder
     private static void Passed(ReplayController c, Item item)
     {
         if (!item.IsResume) return;
+        if (Behind(c, item.Owner) is { } behind) { Done.Add(behind); return; }
         foreach (var (index, owner) in ResumesAhead(c))
             if (owner == item.Owner) { Done.Add(index); return; }
+    }
+
+    /// <summary>The player's own resume record the replay is past, whose resume the game has not raised yet (it comes a frame or
+    /// more after the choice), or null.</summary>
+    private static int? Behind(ReplayController c, ulong owner)
+    {
+        for (int i = Math.Max(_from, 0); i < c.Cursor && i < c.Script.Steps.Count; i++)
+            if (c.Script.Steps[i] is { Role: not (StepRole.Discarded or StepRole.ResumeEcho), Record: AuxRecord { AuxType: AuxRecord.ActionResumed } r }
+                && r.Owner == owner && !Done.Contains(r.Index) && !c.IsEarlyResume(i)) return r.Index;
+        return null;
     }
 
     /// <summary>The resumes still to come on the tape, in their order.</summary>
@@ -96,6 +110,7 @@ internal static class ResumeOrder
     /// <summary>Another player's resume the tape has before this player's next one, or null.</summary>
     private static int? EarlierResume(ReplayController c, ulong owner)
     {
+        if (Behind(c, owner) != null) return null;
         var ahead = ResumesAhead(c).ToList();
         int own = ahead.FindIndex(r => r.Owner == owner);
         return own > 0 ? ahead[0].Index : null;
@@ -104,6 +119,7 @@ internal static class ResumeOrder
     /// <summary>An action was queued, or a frame passed: what can go now goes to the game.</summary>
     internal static void Release(ReplayController c)
     {
+        if (_from < 0 || _from > c.Cursor) _from = c.Cursor;
         while (Held.Count > 0)
         {
             // The first that can go; else the first, for the time limit.
