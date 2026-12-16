@@ -884,6 +884,7 @@ internal static class ReplayOverlay
         _hadFocus = HasFocus();
         if (Time.GetTicksMsec() - _lastRefresh > 250) Refresh();
         else UpdateHint();
+        FitFrame();
     }
 
     public static void Refresh()
@@ -973,6 +974,23 @@ internal static class ReplayOverlay
             ? HintLines * _hint.GetLineHeight() + (HintLines - 1) * _hint.GetThemeConstant("line_spacing") : 0;
         if (_hint.CustomMinimumSize.Y != kept) _hint.CustomMinimumSize = new Vector2(Width - 20, kept);
     }
+
+    /// <summary>
+    /// The panel's frame as high as its content (0.35.4). Godot sizes the frame as the panel is shown again (F8), before the
+    /// focused control's line is back in it, and then takes the content's least height for unchanged since the panel was hidden:
+    /// the line was drawn over the frame's edge (the user's look). Another bottom offset makes it size the frame again; both are
+    /// far above the panel's foot, so the content's height always decides.
+    /// </summary>
+    private static void FitFrame()
+    {
+        if (!_panel!.Visible || Math.Abs(_panel.Size.Y - _panel.GetCombinedMinimumSize().Y) < 0.5f) return;
+        _panel.OffsetBottom = _panel.OffsetBottom == 0 ? 1 : 0;
+    }
+
+    /// <summary>For the UI check: where the room for the rows ends in the panel's frame (its border left out), null when it is
+    /// not shown.</summary>
+    public static float? PanelHeight => _panel != null && GodotObject.IsInstanceValid(_panel) && _panel.Visible
+        ? _panel.Size.Y - _panel.GetThemeStylebox("panel").GetMargin(Side.Bottom) : null;
 
     /// <summary>For the UI check: the shown rows of the panel, top and height in its own pixels, from top to bottom.</summary>
     public static List<(string Row, float Top, float Height)> RowPlaces()
