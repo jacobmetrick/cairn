@@ -68,6 +68,7 @@ internal sealed partial class ReplayController
             int keep = Math.Min(m.Snapshots.GetValueOrDefault(type), list.Count);
             list.RemoveRange(keep, list.Count - keep);
         }
+        ResumeOrder.Reset();
         _liveResumes.Clear();
         foreach (var (k, v) in m.LiveResumes) _liveResumes[k] = v;
         _teammateChoices.Clear();

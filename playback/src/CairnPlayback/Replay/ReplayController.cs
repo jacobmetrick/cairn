@@ -154,6 +154,7 @@ internal sealed partial class ReplayController
                 Log.Line($"Co-op: watched as {PlayerLabel(Script.LocalPlayerId!.Value)}, not the seat that recorded the tape; "
                     + $"{PlayerLabel(Script.RecordingPlayerId!.Value)}'s own decisions are sent as their messages (docs/SEAT-CHOICE.md).");
             CoopView.Reset();
+            ResumeOrder.Reset();
             foreach (var m in messages.Where(m => !m.Ok).Take(20)) Log.Line($"  #{m.Record.Index} {m.Record.TypeName}: {m.Error}");
         }
         PrepareModState();
@@ -422,16 +423,17 @@ internal sealed partial class ReplayController
     private void OnBeforeActionExecuted(GameAction action)
     {
         if (_executor != null) NonInteractiveSwitch.BeforeAction(_executor, action);
-        string? name = null;
-        try { name = action.ToNetAction().GetType().Name; }
-        catch { /* Hook actions have no net form; the recorder writes them as aux hook_action. */ }
-        if (name == null) return;
-        // An action paused for a player choice goes through the executor again when it resumes: not a new action.
+        // An action paused for a player choice goes through the executor again when it resumes: not a new action. A hook's too:
+        // the tape has its resume as any other's (0.39.1; not counted before, so every later action of a teammate waited 5 s).
         if (action.State == MegaCrit.Sts2.Core.Entities.Actions.GameActionState.ReadyToResumeExecuting)
         {
             _liveResumes[action.OwnerId] = _liveResumes.GetValueOrDefault(action.OwnerId) + 1;
             return;
         }
+        string? name = null;
+        try { name = action.ToNetAction().GetType().Name; }
+        catch { /* Hook actions have no net form; the recorder writes them as aux hook_action. */ }
+        if (name == null) return;
         _observedActions.Add(name);
         _observedOwners.Add(action.OwnerId);
     }
@@ -706,6 +708,13 @@ internal sealed partial class ReplayController
                     Log.Line($"#{boundary.Index}: {Describe(boundary)} matches {note}.");
                     return true;
                 }
+        // A loaded fight, entered between two of its first rolls: the recording's counters lie between the two states above.
+        if (diffs.Count > 0 && type == BoundaryType.RoomEnter && snapshot.Alternatives.Count > 0 && snapshot.Alternatives.Any(a => ReferenceEquals(a.Snapshot, _combatSetUp))
+            && StateCheck.Compare(boundary, snapshot.WithCountersBetween(_combatSetUp!, boundary.RunRng), label, abandonedEnd).Count == 0)
+        {
+            Log.Line($"#{boundary.Index}: {Describe(boundary)} lies between the loaded fight's set-up and its room entry ({string.Join("; ", diffs)}).");
+            return true;
+        }
         foreach (string diff in diffs)
             Diverge(step, Describe(boundary), diff, pause: false);
         return true;
@@ -1231,6 +1240,7 @@ internal sealed partial class ReplayController
                 return await TeammateChoiceAsync(step, choice, host);
             case AuxRecord { AuxType: AuxRecord.ActionResumed } resume:
             {
+                if (IsEarlyResume(Cursor)) return true; // sent with its action, later on the tape
                 SetWaiting($"Waiting for {PlayerLabel(resume.Owner)}'s action to pause for their choice");
                 await WaitUntilAsync(() => CoopQueues.PausedForChoice(resume.Owner) != null, 10);
                 uint? id = CoopQueues.PausedForChoice(resume.Owner)?.Id;
@@ -1263,7 +1273,7 @@ internal sealed partial class ReplayController
                 if (decoded.Message is not RestSiteSkippedMessage)
                     await WaitUntilAsync(() => !RunManager.Instance.ActionExecutor.IsRunning, 10);
                 Log.Line($"#{step.Record.Index} step {step.Number}: {PlayerLabel(message.Sender)} sends {message.TypeName}");
-                if (host.Deliver(decoded.Message!, message.Sender)) return true;
+                if (host.Deliver(RecordedSharedEventPick.OnLivePage(decoded.Message!), message.Sender)) return true;
                 Diverge(step, message.TypeName, "nothing in the game handles this message now");
                 return false;
             }
@@ -1322,9 +1332,46 @@ internal sealed partial class ReplayController
             action = action,
             location = RunManager.Instance.RunLocationTargetedBuffer.CurrentLocation,
         }, record.Owner);
-        if (await WaitForObservedActionAsync(step, record.TypeName, 30)) return true;
+        if (await WaitForObservedActionAsync(step, record.TypeName, 30))
+        {
+            if (HasEarlyResume(record)) await ResumeEarlyAsync(record, host);
+            return true;
+        }
         Diverge(step, record.TypeName, $"the game did not execute {who}'s action");
         return false;
+    }
+
+    // A joiner's tape from a Cairn Recorder before 1.21.2 (0.39.1): the host's game was ahead, and its resume of an action came
+    // before that action ran on the joiner's machine. The tape has the resume first, as the joiner's own.
+    private const int EarlyResumeReach = 40;
+
+    /// <summary>The resume at step <paramref name="at"/> is of an action whose record comes after it.</summary>
+    private bool IsEarlyResume(int at)
+    {
+        if (Script.Steps[at].Record is not AuxRecord { AuxType: AuxRecord.ActionResumed, GameActionId: { } id }) return false;
+        for (int i = at + 1; i < Script.Steps.Count && i <= at + EarlyResumeReach; i++)
+        {
+            if (Script.Steps[i].Record is SessionRecord or BoundaryRecord) return false;
+            if (Script.Steps[i].Record is ActionRecord { GameActionId: { } other } && other == id) return true;
+        }
+        return false;
+    }
+
+    private bool HasEarlyResume(ActionRecord action)
+    {
+        for (int i = Cursor - 1; i >= 0 && i >= Cursor - EarlyResumeReach; i--)
+            if (Script.Steps[i].Record is AuxRecord { AuxType: AuxRecord.ActionResumed, GameActionId: { } id } && id == action.GameActionId)
+                return IsEarlyResume(i);
+        return false;
+    }
+
+    private async Task ResumeEarlyAsync(ActionRecord action, ReplayHostService host)
+    {
+        if (!await WaitUntilAsync(() => CoopQueues.PausedForChoice(action.Owner) != null, 5)) return;
+        uint id = CoopQueues.PausedForChoice(action.Owner)!.Id!.Value;
+        Log.Line($"#{action.Index}: {PlayerLabel(action.Owner)} resumes action {id} (its resume is before it on the tape)");
+        host.Deliver(new RequestResumeActionAfterPlayerChoiceMessage { actionId = id, location = RunManager.Instance.RunLocationTargetedBuffer.CurrentLocation }, action.Owner);
+        await WaitUntilAsync(() => CoopQueues.PausedForChoice(action.Owner) == null, 5);
     }
 
     /// <summary>
@@ -1340,13 +1387,15 @@ internal sealed partial class ReplayController
         {
             var s = Script.Steps[i];
             if (s.Role is StepRole.Discarded or StepRole.ResumeEcho) continue;
-            if (s.Record is AuxRecord { AuxType: AuxRecord.ActionResumed } r)
+            if (s.Record is AuxRecord { AuxType: AuxRecord.ActionResumed } r && !IsEarlyResume(i))
                 expected[r.Owner] = expected.GetValueOrDefault(r.Owner) + 1;
         }
-        bool Done() => expected.All(e => _liveResumes.GetValueOrDefault(e.Key) >= e.Value);
+        bool Done() => expected.All(e => _liveResumes.GetValueOrDefault(e.Key) + ResumeOrder.HeldOf(e.Key) >= e.Value);
         if (Done()) return;
-        if (!await WaitUntilAsync(Done, 5))
-            Log.Line($"#{step.Record.Index}: an earlier recorded action resume has not run in the game; going on.");
+        if (await WaitUntilAsync(Done, 5)) return;
+        Log.Line($"#{step.Record.Index}: an earlier recorded action resume has not run in the game; going on.");
+        // Not waited for again at every later action.
+        foreach (var (owner, count) in expected) _liveResumes[owner] = Math.Max(count, _liveResumes.GetValueOrDefault(owner));
     }
 
     /// <summary>
@@ -1525,6 +1574,7 @@ internal sealed partial class ReplayController
     {
         var tree = (SceneTree)Engine.GetMainLoop();
         await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        ResumeOrder.Release(this);
     }
 }
 

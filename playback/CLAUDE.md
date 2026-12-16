@@ -628,6 +628,27 @@ player's own tape, whole and with a Back at every decision (69 and 67), clean; `
 Mends; window pictures of the arrow. Watched as the other player it parts where a Mend was called off: that option is on no
 record of its own (`docs/SEAT-CHOICE.md` section 6). `docs/UI-MANUAL-TESTS.md` V.
 
+0.39.1 (Recorder 1.21.2): **the first co-op run through all three acts** (two players, Ascension 10, 46 floors, saved and quit at a
+rest site, a shop, an event and a reward screen; a scripted recording, sts2-envs `docs/TAPE-COVERAGE.md`) replays from each
+player's tape as each player. What it needed, all of it ordinary co-op play that the short tapes did not have:
+- **The order of what players queue at once** (`Replay/ResumeOrder.cs`): a resumed action and the watched player's hook actions
+  take the next action ID, and the game runs the lowest ID first. A card queued while a teammate's action resolves is on
+  the tape where it ran, after the resume, with the lower ID. While the next ID belongs to an action that comes later on the
+  tape, the resume or hook is held, then given to the game right after that action is queued.
+- **A hook action's resume is counted** as any other: after the first one every later action of a teammate waited 5 s (the run's
+  replay took 7 minutes, now 40 s). A resume that never comes is waited for once.
+- **A host who votes last on a shared event** sends the vote with the next page's number (the game's own slip; the joiner's game
+  logs "This is a bug!" and drops it). On a joiner's tape that vote is taken for the page being voted on
+  (`RecordedSharedEventPick.OnLivePage`).
+- **A resume from a host who is ahead** reaches the joiner before the action ran there: Recorders before 1.21.2 wrote it first
+  and as the joiner's own. Playback sends it with its action (`IsEarlyResume`); 1.21.2 writes it after, with its player.
+- **A loaded fight's room entry between two of its first rolls** (a Back or a seek; a Dread run's floor 11) is no divergence: each run
+  counter may lie between the fight's set-up and the entry (`StateSnapshot.WithCountersBetween`); the turn start's checksum follows.
+Proof (v0.114.0, 2026-12-16): the host's tape 858 of 858, the joiner's 846 of 846, every one of 586 checksums equal, and each
+watched as the other player, and with three Backs at every room's way out; 12 older co-op tapes as before; in single player a
+Daily Climb (48 floors) and a tour of the 17 events no tape had, with a Back at every decision (377 and 101), and a Dread run
+(45 floors, three resumes) with 136 Backs, clean.
+
 0.40.0 (Recorder 1.22.0): **the tape says what a player opened before the choice it leads to**, and the code that worked it out
 is gone ("Openings" below). Gone: the look-ahead that started an input early, the Blitz purchases' reordering, `CardRewardPlan`,
 `SelectionAhead`, `OptionsStop`, the claims before their picks, `shop_cancelled`, and most of `CoopView`'s workarounds:

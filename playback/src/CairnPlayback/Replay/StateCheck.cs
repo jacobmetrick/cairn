@@ -70,6 +70,18 @@ internal sealed class StateSnapshot
     /// </summary>
     public List<(StateSnapshot Snapshot, string Note)> Alternatives { get; } = new();
 
+    /// <summary>This state with each run counter the recording has between <paramref name="earlier"/>'s and this one's taken as
+    /// recorded (0.39.1: a loaded fight rolls its monsters' first moves around the room entry, and the recording's entry fell between
+    /// two rolls; the turn start's state checksum, right after, checks them all).</summary>
+    public StateSnapshot WithCountersBetween(StateSnapshot earlier, IReadOnlyDictionary<int, long>? recorded)
+    {
+        var s = new StateSnapshot { Local = Local, Floor = Floor };
+        foreach (var (id, p) in Players) s.Players[id] = p;
+        foreach (var (key, now) in RunRng)
+            s.RunRng[key] = recorded != null && recorded.TryGetValue(key, out long r) && r >= earlier.RunRng.GetValueOrDefault(key) && r <= now ? r : now;
+        return s;
+    }
+
     public ulong PlayerNetId => Local.NetId;
 
     public static StateSnapshot? Capture(RunState? run, Player? player)

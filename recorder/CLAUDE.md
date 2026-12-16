@@ -104,7 +104,7 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
 - **Resume** (a save loaded: `RunState.FromSerializable` prefix): the loaded save's hash (JSON without `save_time`,
   `num_reloads`) against the in-progress tapes of the same run key, each checkpoint's save put through the game's own
   load round trip first (`SaveManager.FromJson` then `ToJson`: the game's load is lossy, so a save never equals the
-  checkpoint it came from as written; found in a played save and quit, 2026-12-11), and without the map's drawings (1.21.1:
+  checkpoint it came from as written; found in a played save and quit, 2026-12-11), and without the map's drawings and the run's clock (1.21.1, 1.21.2:
   each machine of a co-op run writes them its own way, so a joiner's resume was a gap): continue, rollback or gap in that tape (a new
   segment, Session record, point-0 Checkpoint of the loaded save), else a new tape that starts mid-run (header 143).
   Closed or damaged tapes are never resumed.
@@ -189,6 +189,12 @@ Playback: `../docs/design/opened-record.md`.
 
 A tape in progress from before 1.22.0 is not continued (`TapeCatalog.PlanResume`): its header promises no openings, so the run goes on
 in a new tape that starts mid-run.
+
+## A resume before its action (1.21.2)
+
+In co-op the host can be ahead: its resume of an action arrives while that action still waits to run on the joiner's machine. The
+Aux `action_resumed` is then written right after the action's record, with its player (`_earlyResumes`); before, it came first
+and named the local player. And an action that asks twice is known under the ID its first resume gave it.
 
 ## A shared event's chosen option (1.20.0)
 
