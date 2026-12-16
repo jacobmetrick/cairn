@@ -183,6 +183,12 @@ not what was opened. Now the Aux `shop_cancelled` follows that choice, naming th
 (`WatchShopAttempt`: the attempt's own task, when it ends with nothing bought). Not written for an attempt that asked nothing
 (sold out, too dear). For every player of a co-op run, as `shop_purchase`.
 
+## A resume before its action (1.21.2)
+
+In co-op the host can be ahead: its resume of an action arrives while that action still waits to run on the joiner's machine. The
+Aux `action_resumed` is then written right after the action's record, with its player (`_earlyResumes`); before, it came first
+and named the local player. And an action that asks twice is known under the ID its first resume gave it.
+
 ## A shared event's chosen option (1.20.0)
 
 When players vote on a shared event the host's game picks one of the votes with an RNG no save holds, then tells the
