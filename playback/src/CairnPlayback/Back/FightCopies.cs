@@ -403,12 +403,13 @@ internal static class FightCopies
     /// Before a fight action is issued, with the game idle. None while a player's action waits for their choice (co-op: the
     /// other player acts meanwhile; 0.39.0): the answer completes a task a copy can't hold, so after a write-back the choice
     /// was asked of nobody, or a teammate's completed its task twice. A Back there takes the copy before that action, else loads.
+    /// Nor while a hook action is made but not started (0.40.3), for the same reason.
     /// Nor between the turn's end and the enemies' turn, where co-op waits for each player's ready signal (0.40.1): the game
     /// queues the watched player's own, and after a write-back it was gone (9DW7SEPGPVPS #45, three players: a false divergence).
     /// </summary>
     public static void Capture(ReplayController rc, int record)
     {
-        if (!On(rc) || !CombatManager.Instance.IsInProgress || Has(record) || ReplayController.AnyAwaitingChoice
+        if (!On(rc) || !CombatManager.Instance.IsInProgress || Has(record) || ReplayController.AnyAwaitingChoice || CoopQueues.AnyPendingHook || ResumeOrder.AnyHeld
             || TurnStage()?.StartsWith("turn end signalled", StringComparison.Ordinal) == true) return;
         try
         {

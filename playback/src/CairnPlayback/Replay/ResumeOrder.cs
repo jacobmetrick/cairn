@@ -36,6 +36,8 @@ internal static class ResumeOrder
     /// <summary>The player's resumes held for an action still to be queued: that action is not to wait for them.</summary>
     internal static int HeldOf(ReplayController c, ulong owner) => LaterOwner(c) == null ? 0 : Held.Count(h => h.IsResume && h.Owner == owner);
 
+    internal static bool AnyHeld => Held.Count > 0;
+
     internal static void Reset()
     {
         Held.Clear();

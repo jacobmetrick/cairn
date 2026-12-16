@@ -688,6 +688,10 @@ Proof (v0.114.0, 2026-12-16): the joiner's tape of `coop-rest` with a Back at ev
 0.40.2 (Recorder 1.22.1): the watched player's resume comes a frame or more after its choice, when the replay can be past its record:
 that record is its own, not the next one (0.40.1 held it then, and the teammate's went first: a second recording of `coop-acts`, #1328).
 
+0.40.3: no fight copy while a hook action is made but not started, or held for its place: a copy can't hold it (two spots of `coop-acts`
+with a Back at every decision). Known and left: a Back between the players' last clicks of a won co-op run (The Architect's Proceed),
+while the victory already plays, leaves the run without its end; a seek goes on from anywhere.
+
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

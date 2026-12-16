@@ -105,6 +105,10 @@ internal static class CoopQueues
         return GameQueues.QueuedActions().FirstOrDefault(a => a.OwnerId == owner && a.State == GameActionState.GatheringPlayerChoice);
     }
 
+    /// <summary>Co-op: a hook action is made and waits for its player's request.</summary>
+    public static bool AnyPendingHook => ReplayHostService.Current != null
+        && HookActionsField?.GetValue(RunManager.Instance.ActionQueueSynchronizer) is ICollection { Count: > 0 };
+
     /// <summary>Hook actions the game generated for this owner and is waiting for that player to request.</summary>
     public static IEnumerable<GenericHookGameAction> PendingHooks(ulong owner)
     {
