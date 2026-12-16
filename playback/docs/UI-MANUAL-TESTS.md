@@ -742,6 +742,7 @@ floors, the overlay's strip two, and a click on one of the others says "not on t
 ## W. Openings (Playback 0.40.0, Recorder 1.22.0)
 
 The stops and screens are those of P and U2 to U4, U9; only these can look different. Needs a tape of Recorder 1.22.0 on.
+Tapes for them (sts2-envs env `cn-play-coop`, steps in its `PLAY-NEXT.md`): OPENTAPE1 (W1 to W4, W6), CHESTTAPE1 (W5), DREADRUN01 (W7).
 
 | # | Do | Expect |
 |---|---|---|
