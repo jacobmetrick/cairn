@@ -45,14 +45,14 @@ public sealed class ReplayScript
 
     /// <summary>
     /// Aux records that repeat what another record already drives: the treasure pick is the
-    /// <c>NetPickRelicAction</c>, a shop purchase is the following ShopBuy record, a card select repeats a choice,
-    /// and reward aux records repeat RewardClaim records.
+    /// <c>NetPickRelicAction</c>, a purchase and a rest option are their Opened record, a card select repeats a choice, and
+    /// reward aux records repeat RewardClaim records.
     /// </summary>
     public static readonly IReadOnlySet<string> InfoAuxTypes = new HashSet<string>
     {
         AuxRecord.TreasureRelic,
         AuxRecord.ShopPurchase,
-        AuxRecord.ShopCancelled, // a normal shop's card removal: its empty choice opens it (IsCancelledShopRemoval)
+        AuxRecord.RestOption,
         AuxRecord.CardSelect,
         AuxRecord.RewardObtained,
         AuxRecord.RewardSkipped,
@@ -121,6 +121,7 @@ public sealed class ReplayScript
         RewardClaimRecord rc => rc.Owner,
         ShopBuyRecord sb => sb.Owner,
         RestOptionRecord ro => ro.Owner,
+        OpenedRecord op => op.Owner,
         NetMessageRecord m => m.Sender,
         _ => null,
     };
@@ -133,10 +134,9 @@ public sealed class ReplayScript
     private Dictionary<int, int>? _positions;
 
     /// <summary>
-    /// Where <paramref name="record"/>'s first step stands in <see cref="Steps"/>, or -1. The script's order is not the
-    /// records' order: a Blitz purchase moves before its effects (<see cref="MovePurchasesBeforeTheirEffects"/>), so what
-    /// comes before a decision is asked by position, never by record number (0.32.1: UKZK8EKNGQ67 floor 4, a Back from
-    /// #319 aimed at #317, and the purchase #318 that comes first was taken for a target passed).
+    /// Where <paramref name="record"/>'s first step stands in <see cref="Steps"/>, or -1. The script's order can
+    /// differ from the records' (<see cref="MoveOpenedBeforeEarlyChoices"/>), so what comes before a decision is asked by
+    /// position, never by record number.
     /// </summary>
     public int Position(int record)
     {
@@ -181,29 +181,27 @@ public sealed class ReplayScript
         if (local is { } me)
             for (int i = 0; i < roles.Length; i++) roles[i] = ClassifyCoop(records[i], roles[i], me, recording!.Value);
         MarkResumeEchoes(records, roles);
-        MarkLordsParasolPurchases(records, roles, local);
-        // The recording player's Lord's Parasol purchases are the game's too when another player is watched.
-        if (local != null && local != recording) MarkLordsParasolPurchases(records, roles, recording);
-        var pickClaims = MarkCardClaimsBeforeTheirPicks(records, roles, local);
-        var order = MovePurchasesBeforeTheirEffects(records, roles, local);
+        MarkPurchasesOfTheGame(records, roles);
+        MarkMessagesBeforeTheirOpened(records, roles, local);
+        var order = MoveOpenedBeforeEarlyChoices(records, local);
+        var openers = FindOpeners(records, order, roles, local);
         var steps = new List<ReplayStep>(records.Count);
         int decision = 0;
         foreach (int i in order)
         {
-            // A card claim written before its pick is one decision with that pick (as Back takes them): the pick keeps the
-            // claim's number, so a tape counts as many decisions as before Recorder 1.9.0.
-            int number = roles[i] is StepRole.Input or StepRole.Choice && !pickClaims.ContainsKey(i) ? ++decision : decision;
+            // A card reward opened and its first pick are one decision: the pick keeps the opening's number.
+            bool withOpener = openers.TryGetValue(records[i].Index, out var opener) && opener.RewardType == RewardType.Card;
+            int number = roles[i] is StepRole.Input or StepRole.Choice && !withOpener ? ++decision : decision;
             steps.Add(new ReplayStep(number, records[i], roles[i]));
         }
-        return new ReplayScript(records, steps, coop ? playerIds : null, coop ? recording : null, local) { PickClaims = pickClaims };
+        return new ReplayScript(records, steps, coop ? playerIds : null, coop ? recording : null, local) { Openers = openers.ToDictionary(kv => kv.Key, kv => kv.Value.Index) };
     }
 
     /// <summary>
-    /// The local player's card reward picks whose claim comes right before them (Cairn Recorder 1.9.0 on, format spec
-    /// 5.7): the Choice's record number to its claim's. The claim is the input that opens the reward (by its set ID and
-    /// position) and the pick answers it; the two are one decision for Back (<c>StepBack.PreviousDecision</c>).
+    /// The watched player's choices that an Opened record asked for, first choice only: the Choice's record number to the
+    /// opening's. The replay waits at the opening (the options the player had), then at the choice with its screen open.
     /// </summary>
-    public IReadOnlyDictionary<int, int> PickClaims { get; private init; } = new Dictionary<int, int>();
+    public IReadOnlyDictionary<int, int> Openers { get; private init; } = new Dictionary<int, int>();
 
     /// <summary>
     /// This script for a replay that starts from the checkpoint at tape record <paramref name="record"/> (a seek): every
@@ -215,8 +213,7 @@ public sealed class ReplayScript
     /// <summary>
     /// Take over (docs/TAKE-OVER.md section 3): the first tape record a branched tape does not copy when the replay hands
     /// the run over with <paramref name="cursor"/> the first step not yet performed: the lowest record number among the
-    /// steps from it on (the script moves a purchase before its effects, and an aux can be written before its input),
-    /// or <paramref name="recordCount"/> at the tape's end. Steps before the start of a seek are left out.
+    /// steps from it on, or <paramref name="recordCount"/> at the tape's end. Steps before the start of a seek are left out.
     /// </summary>
     public long CopyEnd(int cursor, long recordCount)
     {
@@ -227,29 +224,7 @@ public sealed class ReplayScript
         // replay does not perform: the player goes on with that run, so a branch leaves its end out (0.36.0).
         foreach (var s in Steps)
             if (IsRunEnd(s) && s.Record.Index < end) end = s.Record.Index;
-        // A purchase's shop_purchase aux is written just before its ShopBuy, from the same handler, and is information
-        // the replay passes on its way to the ShopBuy's wait: it belongs to the purchase not made yet (the old world's
-        // "Take over in a shop", 2026-12-02).
-        for (int k = Math.Min(cursor, Steps.Count) - 1; k >= 0 && cursor < Steps.Count && Steps[cursor].Record is ShopBuyRecord buy; k--)
-        {
-            var s = Steps[k];
-            if (s.Record.Index != end - 1 || s.Role != StepRole.Info || s.Record is not AuxRecord { AuxType: AuxRecord.ShopPurchase } aux || aux.Owner != buy.Owner) break;
-            end = s.Record.Index;
-        }
         return end;
-    }
-
-    /// <summary>
-    /// A step before <paramref name="cursor"/> (performed) whose record is at or after the copy end: a purchase the
-    /// script moved before its effects that the replay made while its effects are still to come. A branch there would
-    /// leave it out, so Take over waits for the next decision. Null when there is none.
-    /// </summary>
-    public ReplayStep? PerformedPastCopyEnd(int cursor, long recordCount)
-    {
-        long end = CopyEnd(cursor, recordCount);
-        for (int k = 0; k < Math.Min(cursor, Steps.Count); k++)
-            if (Steps[k].Role is not (StepRole.Discarded or StepRole.Info) && !IsRunEnd(Steps[k]) && Steps[k].Record.Index >= end) return Steps[k];
-        return null;
     }
 
     /// <summary>
@@ -327,7 +302,7 @@ public sealed class ReplayScript
         }
         return new ReplayScript(Records, steps, PlayerIds, RecordingPlayerId, LocalPlayerId)
         {
-            PickClaims = PickClaims,
+            Openers = Openers,
             DecisionCount = DecisionCount,
             StartRecord = record,
             DecisionsBefore = Steps.Where(s => s.IsDecision && s.Record.Index <= record).Select(s => s.Number).Distinct().Count(),
@@ -395,98 +370,72 @@ public sealed class ReplayScript
         return false;
     }
 
-    /// <summary>A Blitz merchant purchase (v0.113): an aux shop_purchase naming the entry type, with no ShopBuy record. One opened
-    /// and closed without a card too (<c>shop_cancelled</c>, 0.38.0): it is started the same way, before its empty choice.</summary>
-    public static bool IsBlitzPurchase(TapeRecord record) => BlitzEntryType(record) != null;
+    /// <summary>
+    /// A ShopBuy of a purchase a player opened is what came of it (information); one with no Opened before it is the game's:
+    /// Lord's Parasol buys every stocked entry by itself when a merchant room is entered (9LJM56441HVB floors 37 and 46). The
+    /// replay waits for that entry to sell out instead of buying it.
+    /// </summary>
+    private static void MarkPurchasesOfTheGame(IReadOnlyList<TapeRecord> records, StepRole[] roles)
+    {
+        var opened = new HashSet<ulong>();
+        for (int i = 0; i < records.Count; i++)
+        {
+            if (records[i] is BoundaryRecord) opened.Clear();
+            else if (records[i] is OpenedRecord { What: OpenedWhat.Shop } o) opened.Add(o.Owner);
+            else if (records[i] is ShopBuyRecord buy && !opened.Remove(buy.Owner ?? 0) && roles[i] == StepRole.Info) roles[i] = StepRole.Expected;
+        }
+    }
 
-    /// <summary>The Blitz merchant entry type a shop_purchase or shop_cancelled aux record names, or null.</summary>
-    public static string? BlitzEntryType(TapeRecord record) =>
-        record is AuxRecord { AuxType: AuxRecord.ShopPurchase or AuxRecord.ShopCancelled } aux
-            ? new[] { aux.DataText, aux.Data2Text }.FirstOrDefault(t => t?.StartsWith("BlitzMerchant", StringComparison.Ordinal) == true)
-            : null;
+    /// <summary>The watched player's message that chose a rest option, right before its Opened record: that record drives it.</summary>
+    private static void MarkMessagesBeforeTheirOpened(IReadOnlyList<TapeRecord> records, StepRole[] roles, ulong? local)
+    {
+        for (int i = 0; i + 1 < records.Count; i++)
+            if (records[i] is NetMessageRecord { TypeName: "OptionIndexChosenMessage" } m && m.Sender == local
+                && records[i + 1] is OpenedRecord { What: OpenedWhat.Rest } o && o.Owner == local) roles[i] = StepRole.Info;
+    }
 
     /// <summary>
-    /// A Blitz purchase is written when it completes, after the card reward pick, relic claims or deck selection it
-    /// led to (seen on 5N4GN1NF8L8Y). The replayer has to buy first, so each purchase moves in front of the reward
-    /// claims, choices and checksums recorded just before it, back to the previous purchase or other input.
+    /// A teammate's choice can reach the recording machine before the opening it answers is made there (UKZK8EKNGQ67 floor 8:
+    /// the reward was not up yet). Watched as that teammate, the opening goes first: in front of the player's earliest choice
+    /// in the room whose ID is not below the opening's next one (<see cref="OpenedRecord.NextChoice"/>).
     /// </summary>
-    public static List<int> MovePurchasesBeforeTheirEffects(IReadOnlyList<TapeRecord> records, StepRole[] roles, ulong? local = null)
+    private static List<int> MoveOpenedBeforeEarlyChoices(IReadOnlyList<TapeRecord> records, ulong? local)
     {
         var order = Enumerable.Range(0, records.Count).ToList();
-        var previous = new Dictionary<ulong, int>();
-        // On a co-op tape only the purchases the replay drives move (the recording player's): a teammate's purchase
-        // arrives as their own message in recorded order. Only the buyer's own records are its effects.
-        bool Driven(int i) => local == null || OwnerOf(records[i]) is not { } o || o == local || roles[i] == StepRole.Input;
+        if (local == null) return order;
         for (int p = 0; p < order.Count; p++)
         {
-            int original = order[p];
-            if (!IsBlitzPurchase(records[original]) || !Driven(original)) continue;
-            ulong buyer = OwnerOf(records[original]) ?? 0;
-            bool Same(TapeRecord r) => local == null || OwnerOf(r) is not { } o || o == buyer;
-            int last = previous.GetValueOrDefault(buyer, -1);
-            int start = p;
-            while (start > 0)
-            {
-                int k = start - 1;
-                if (order[k] > last && IsPurchaseEffect(records[order[k]]) && Same(records[order[k]]))
-                {
-                    start--;
-                    continue;
-                }
-                // A map vote and move written between a purchase's effects and the purchase itself, all before the
-                // room's exit: the vote was taken while the purchase was still finishing (a dual run's replayer moving
-                // on, J342LPTVTCR2 #83-#86). Look past them when an effect of the same purchase comes before them.
-                int j = k;
-                while (j >= 0 && order[j] > last && IsMapMove(records[order[j]]) && Same(records[order[j]])) j--;
-                if (j < k && j >= 0 && order[j] > last && IsPurchaseEffect(records[order[j]]) && Same(records[order[j]]))
-                {
-                    start = j + 1;
-                    continue;
-                }
-                break;
-            }
-            previous[buyer] = original;
-            if (start == p) continue;
+            if (records[order[p]] is not OpenedRecord { NextChoice: { } next } o || o.Owner != local) continue;
+            int to = p;
+            for (int k = p - 1; k >= 0 && records[order[k]] is not (BoundaryRecord or SessionRecord); k--)
+                if (records[order[k]] is ChoiceRecord c && c.Owner == local && c.ChoiceId >= next) to = k;
+            if (to == p) continue;
+            int moved = order[p];
             order.RemoveAt(p);
-            order.Insert(start, original);
+            order.Insert(to, moved);
         }
         return order;
     }
 
-    private static bool IsMapMove(TapeRecord r) =>
-        r is ActionRecord { TypeName: "NetVoteForMapCoordAction" or "NetMoveToMapCoordAction" };
-
-    private static bool IsPurchaseEffect(TapeRecord r) => r switch
+    /// <summary>The opening that asked for each of the watched player's choices (<see cref="Openers"/>): the latest one
+    /// before it, with no other choice of theirs in between.</summary>
+    private static Dictionary<int, OpenedRecord> FindOpeners(IReadOnlyList<TapeRecord> records, List<int> order, StepRole[] roles, ulong? local)
     {
-        RewardClaimRecord or ChoiceRecord or ChecksumRecord or RestOptionRecord => true,
-        // A potion discarded to make room for the potions a purchase offers, between their claims (EJQXA03K2YT8 #1183).
-        ActionRecord { TypeName: "NetDiscardPotionGameAction" } => true,
-        // On a joiner's tape the host's reward picks and the purchase itself are the host's messages (UKZK8EKNGQ67).
-        NetMessageRecord { TypeName: "RewardSelectedMessage" or "RewardSetSkippedMessage" or "MerchantEntryPurchasedMessage" } => true,
-        AuxRecord { AuxType: AuxRecord.CardSelect or AuxRecord.RewardObtained or AuxRecord.RewardSkipped or AuxRecord.HookAction } => true,
-        // The new Recorder's records written with a reward set or a settled choice.
-        { KindValue: (int)RecordKind.RewardSetBegun or (int)RecordKind.ChoiceReserved } => true,
-        _ => false,
-    };
-
-    /// <summary>
-    /// A card claim that comes right before the Choice of the same player (Cairn Recorder 1.9.0 on: the local player's
-    /// card reward completed by that pick, format spec 5.7) is an input: the replay opens that reward and the Choice
-    /// picks. Earlier tapes, and teammates' claims, write the claim after its pick, where it stays expected.
-    /// </summary>
-    internal static Dictionary<int, int> MarkCardClaimsBeforeTheirPicks(IReadOnlyList<TapeRecord> records, StepRole[] roles, ulong? local)
-    {
-        var pickClaims = new Dictionary<int, int>();
-        for (int i = 0; i + 1 < records.Count; i++)
+        var openers = new Dictionary<int, OpenedRecord>();
+        OpenedRecord? open = null;
+        foreach (int i in order)
         {
-            if (records[i] is not RewardClaimRecord { Type: RewardType.Card, Skipped: false, SetId: not null } claim
-                || records[i + 1] is not ChoiceRecord pick || roles[i] != StepRole.Expected || roles[i + 1] != StepRole.Choice) continue;
-            if (claim.Owner is { } owner && owner != pick.Owner) continue;
-            if (local is { } me && pick.Owner != me) continue;
-            roles[i] = StepRole.Input;
-            pickClaims[pick.Index] = claim.Index;
+            if (local != null && OwnerOf(records[i]) is { } owner && owner != local) continue;
+            switch (records[i])
+            {
+                case OpenedRecord { What: not OpenedWhat.Chest } o when roles[i] == StepRole.Input: open = o; break;
+                case ChoiceRecord c when open != null: openers[c.Index] = open; open = null; break;
+                // What came of an opening that asked for nothing, another input, or the room left.
+                case RewardClaimRecord when roles[i] == StepRole.Input: open = null; break;
+                case ShopBuyRecord or RestOptionRecord or BoundaryRecord or ActionRecord: open = null; break;
+            }
         }
-        return pickClaims;
+        return openers;
     }
 
     /// <summary>
@@ -513,40 +462,16 @@ public sealed class ReplayScript
     }
 
     /// <summary>
-    /// Lord's Parasol buys every stocked entry by itself, for 0 gold, when a merchant room is entered
-    /// (<c>LordsParasol.AfterRoomEntered</c>, v0.114.0). The tape records those as ordinary ShopBuy records at price 0
-    /// right after the room entry (9LJM56441HVB floors 37 and 46). They are the game's doing, so they become
-    /// <see cref="StepRole.Expected"/>: the replayer waits for the entry to sell out instead of buying it. The run ends
-    /// at the first player input or paid purchase. The removal's deck selection (a choice) stays a choice.
-    /// </summary>
-    public static void MarkLordsParasolPurchases(IReadOnlyList<TapeRecord> records, StepRole[] roles, ulong? local = null)
-    {
-        for (int r = 0; r < records.Count; r++)
-        {
-            if (records[r] is not BoundaryRecord { Type: BoundaryType.RoomEnter } room || room.Room != "MerchantRoom") continue;
-            for (int i = r + 1; i < records.Count; i++)
-            {
-                if (roles[i] is StepRole.Discarded or StepRole.ResumeEcho) continue;
-                // On a co-op tape a teammate's purchases arrive as their messages; only the recording player's count.
-                if (local != null && OwnerOf(records[i]) is { } owner && owner != local) continue;
-                if (records[i] is ShopBuyRecord { Price: 0 }) { roles[i] = StepRole.Expected; continue; }
-                if (records[i] is ShopBuyRecord || records[i] is BoundaryRecord) break;
-                if (roles[i] == StepRole.Input) break;
-            }
-        }
-    }
-
-    /// <summary>
     /// Roles on a co-op tape, replayed with every player's inputs as <paramref name="local"/>, the watched player.
     /// A teammate's inputs reached the recording machine as network messages, and the replayer hands them to the game
     /// the same way: their actions, choices, resumes and hook actions, and their kind-13 messages (reward picks,
     /// purchases, event and rest options, votes). What those messages then did (the teammate's reward claims, purchases,
     /// rest options and aux records) is information. The host issues the map move itself. The watched player's own
     /// records keep their single-player roles. When the watched player is not <paramref name="recording"/>
-    /// (<c>docs/SEAT-CHOICE.md</c>), the recording player's own out-of-combat decisions (event and rest options, a Crystal
-    /// Sphere's cells, Blitz purchases, reward claims, purchases) are inputs too, sent as that player's messages
-    /// (<c>CoopView</c>), and the watched player's own messages are inputs performed on the screens, except those their
-    /// claim, purchase and rest-option records drive (a seat's tape has them for every player). Ported from
+    /// (<c>docs/SEAT-CHOICE.md</c>), the recording player's own out-of-combat decisions (event options, a Crystal Sphere's
+    /// cells, what they opened, reward claims) are inputs too, sent as that player's messages (<c>CoopView</c>), and the
+    /// watched player's own messages are inputs performed on the screens, except those their Opened and claim records
+    /// drive (a seat's tape has them for every player). Ported from
     /// cairn-old-spgn <c>ReplayScript.ClassifyCoop</c> (its 0.8.0, "Viewing another player").
     /// </summary>
     public static StepRole ClassifyCoop(TapeRecord record, StepRole single, ulong local, ulong recording)
@@ -569,22 +494,24 @@ public sealed class ReplayScript
             _ when mine => single,
             // A direct end of the turn (Recorder 1.14.0) sent nothing a host could be handed: CoopView stops there and
             // says so, rather than guessing.
-            AuxRecord { AuxType: AuxRecord.EventOption or AuxRecord.RestOption or AuxRecord.CrystalSphereClick or AuxRecord.EndTurn } when recorderAsTeammate => StepRole.Input,
-            AuxRecord a when recorderAsTeammate && IsBlitzPurchase(a) => StepRole.Input,
-            RewardClaimRecord or ShopBuyRecord when recorderAsTeammate => StepRole.Input,
+            AuxRecord { AuxType: AuxRecord.EventOption or AuxRecord.CrystalSphereClick or AuxRecord.EndTurn } when recorderAsTeammate => StepRole.Input,
+            OpenedRecord when recorderAsTeammate => StepRole.Input,
+            // Their skipped claims are the message that leaves the rewards.
+            RewardClaimRecord claim when recorderAsTeammate => claim.Skipped ? StepRole.Input : single,
             _ => StepRole.Info,
         };
     }
 
     /// <summary>
-    /// The watched player's own messages whose effect the tape also records as reward-claim and purchase records (for
-    /// every player): those records drive the screens and the messages are information.
+    /// The watched player's own messages whose effect the tape also records as Opened and reward-claim records (for every
+    /// player): those records drive the screens and the messages are information.
     /// </summary>
     public static readonly IReadOnlySet<string> DrivenByClaimRecords = new HashSet<string>
     {
         "RewardSelectedMessage",
         "RewardSetSkippedMessage",
         "MerchantEntryPurchasedMessage",
+        "TreasureChestOpenedMessage",
     };
 
     /// <summary>
@@ -605,16 +532,13 @@ public sealed class ReplayScript
         AuxRecord { AuxType: AuxRecord.HookAction } => StepRole.Info,
         // The generated Crystal Sphere board is ground truth to compare; each cell click is an input.
         AuxRecord { AuxType: AuxRecord.CrystalSphereBoard } => StepRole.Checkpoint,
-        // Blitz merchants have no ShopBuy record; the aux record names the entry bought, so it drives the purchase.
-        AuxRecord x when IsBlitzPurchase(x) => StepRole.Input,
         AuxRecord x when InfoAuxTypes.Contains(x.AuxType) => StepRole.Info,
         AuxRecord => StepRole.Input,
-        // A rest option is recorded twice (aux rest_option and kind 10); the aux record drives it.
-        RestOptionRecord => StepRole.Info,
-        RewardClaimRecord { Type: RewardType.Card } => StepRole.Expected,
-        RewardClaimRecord { Skipped: true } => StepRole.Expected,
+        // What a player opens is the input; what came of it (a purchase, a rest option, a claim) is written when it is done.
+        OpenedRecord => StepRole.Input,
+        RestOptionRecord or ShopBuyRecord => StepRole.Info,
+        RewardClaimRecord { Skipped: true } or RewardClaimRecord { Type: RewardType.Card or RewardType.RemoveCard or RewardType.CardUpgrade } => StepRole.Expected,
         RewardClaimRecord => StepRole.Input,
-        ShopBuyRecord => StepRole.Input,
         BoundaryRecord or ChecksumRecord => StepRole.Checkpoint,
         // A teammate's message: information on its own; a co-op script makes it an input (ClassifyCoop).
         NetMessageRecord => StepRole.Info,

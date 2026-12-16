@@ -55,13 +55,11 @@ internal static class StepBack
     /// The overlay's Back, from the decision the replay is paused at (<paramref name="step"/>): one Back, by the same
     /// paths as the check's. <see cref="ReplayController.BackGate.Go"/> when there is nothing to go back to.
     /// </summary>
-    /// <param name="toOptions">To the decision itself, before the wait there opened its choice (Replay/OptionsStop.cs): a
-    /// card reward closed over the copy taken at its gate, a chest closed again by a load.</param>
-    public static async Task<ReplayController.BackGate> UserBackAsync(ReplayController rc, ReplayStep step, bool toOptions = false)
+    public static async Task<ReplayController.BackGate> UserBackAsync(ReplayController rc, ReplayStep step)
     {
         _case = "overlay";
         _chainLeft = 0;
-        return toOptions ? await ToAsync(rc, step, step.Record.Index, "") : await BackAsync(rc, step);
+        return await BackAsync(rc, step);
     }
 
     private sealed record Case(string Id, int Record, int Count);
@@ -109,7 +107,6 @@ internal static class StepBack
         Target = null;
         _chainLeft = 0;
         Inside.Clear();
-        EarlyChoice.Clear();
         _full = null;
     }
 
@@ -133,29 +130,20 @@ internal static class StepBack
 
     // ---------------------------------------------------------------- the target
 
-    private static readonly Dictionary<(string Tape, int Decision), (int Option, bool Joined, bool Stops)> Inside = new();
-    private static readonly Dictionary<(string Tape, int Input), int> EarlyChoice = new();
+    private static readonly Dictionary<(string Tape, int Decision), int> Inside = new();
     private static (string Path, ReplayScript Script)? _full;
 
-    /// <summary><paramref name="decision"/> was reached inside the option of <paramref name="option"/>; joined: a card
-    /// choice taken with the option, without a pause of its own; stops: Back stops at each decision inside the option, as
-    /// Step does: a purchase's (the user's choice of 2026-12-14) and an event option's (of 2026-12-15).</summary>
-    public static void InsideOption(string tapePath, int decision, int option, bool joined, bool stops) => Inside[(tapePath, decision)] = (option, joined, stops);
+    /// <summary><paramref name="decision"/> was reached inside the option (or purchase) made at <paramref name="option"/>.</summary>
+    public static void InsideOption(string tapePath, int decision, int option) => Inside[(tapePath, decision)] = option;
 
-    /// <summary>The purchase or event option <paramref name="decision"/> was made inside (a card pick it asked for), or null.</summary>
-    private static int? OptionWithStops(ReplayController rc, int decision) =>
-        Inside.TryGetValue((rc.TapePath, decision), out var i) && i.Stops && Full(rc).Precedes(i.Option, decision) ? i.Option : null;
-
-    /// <summary>The replay started <paramref name="input"/> early because <paramref name="choice"/> belongs to it.</summary>
-    public static void StartedEarly(string tapePath, int input, int choice)
+    /// <summary>What <paramref name="target"/> was reached inside, innermost first: the opening that asked for it, then the
+    /// room's option or purchase around it. The copy from before one of them leads back to it.</summary>
+    private static IEnumerable<int> Around(ReplayController rc, int target)
     {
-        if (Enabled) EarlyChoice[(tapePath, input)] = choice;
+        var full = Full(rc);
+        if (full.Openers.TryGetValue(target, out int opener)) yield return opener;
+        if (Inside.TryGetValue((rc.TapePath, target), out int option) && option != opener && full.Precedes(option, target)) yield return option;
     }
-
-    /// <summary>Take over: an input of a later record was started early for a choice before <paramref name="here"/>
-    /// (a card reward opened ahead of its pick), so the game has done what the copy at <paramref name="here"/> lacks.</summary>
-    public static bool StartedEarlyPast(string tapePath, int here) =>
-        EarlyChoice.Any(e => e.Key.Tape == tapePath && e.Value < here && e.Key.Input >= here);
 
     /// <summary>The whole tape's script (a replay from a checkpoint has the steps before it discarded).</summary>
     private static (string Path, List<(int From, int To)> Spans)? _spans;
@@ -178,41 +166,15 @@ internal static class StepBack
         return s;
     }
 
-    /// <summary>The decision before <paramref name="here"/>, or null at the tape's first. Ported from the old Playback.</summary>
+    /// <summary>The decision before <paramref name="here"/>, or null at the tape's first: Back stops where Step does, at each
+    /// opening and at each choice.</summary>
     public static int? PreviousDecision(ReplayController rc, int here)
     {
         var full = Full(rc);
-        var steps = full.Steps;
-        // By the script's order, not record numbers: a Blitz purchase's record comes after its effects' (0.32.1).
+        // By the script's order, not record numbers (ReplayScript.Position).
         int start = full.Position(here);
-        bool Before(int a) => full.Precedes(a, here);
-        for (int k = (start >= 0 ? start : steps.Count) - 1; k >= 0; k--)
-        {
-            if (!steps[k].IsDecision || steps[k].Record.Index == here || (start < 0 && steps[k].Record.Index >= here)) continue;
-            int t = steps[k].Record.Index;
-            // Inside a shop purchase or an event's option every decision is a stop of its own, as for Step: each card pick, with its cards on
-            // screen. A claim that only opens a pick's cards is one with that pick, so Back from the pick passes it.
-            if (OptionWithStops(rc, t) != null)
-            {
-                if (full.PickClaims.TryGetValue(here, out int opens) && opens == t) continue;
-                return t;
-            }
-            // A card pick whose claim comes before it (Recorder 1.9.0 on): the claim opened the reward, and the two are one
-            // decision, made at the claim.
-            // A reward that takes two picks has its claim between them, and the replay starts the claim early for the
-            // first (J342LPTVTCR2 #113, #114, #115): then the decision is that first pick.
-            if (full.PickClaims.TryGetValue(t, out int opener) && Before(opener))
-                return EarlyChoice.TryGetValue((rc.TapePath, opener), out int first) && Before(first) ? first : opener;
-            // An input the replay starts early for the choice or claim before it (a Smith and its card): the two are one
-            // decision, made at the choice or claim (0VSKKWZQY9D2 #1327 in the old world).
-            if (EarlyChoice.TryGetValue((rc.TapePath, t), out int choice) && Before(choice)) return choice;
-            // A decision inside a rest site's option: a card choice the option asked for is one
-            // decision with it; a reward the option offered is one from outside, once its screen has closed.
-            if (Inside.TryGetValue((rc.TapePath, t), out var inside) && Before(inside.Option)
-                && (inside.Joined || !Inside.TryGetValue((rc.TapePath, here), out var hereInside) || hereInside.Option != inside.Option))
-                return inside.Option;
-            return t;
-        }
+        for (int k = (start >= 0 ? start : full.Steps.Count) - 1; k >= 0; k--)
+            if (full.Steps[k].IsDecision && (start >= 0 || full.Steps[k].Record.Index < here)) return full.Steps[k].Record.Index;
         return null;
     }
 
@@ -429,8 +391,7 @@ internal static class StepBack
         // A choice that cancelled a screen the player opened (a Smith closed without upgrading): the room's copy from
         // before it does not bring back what the cancel then re-enables (LHDBKP9JATAT #1931: after the write-back and
         // the Smith opened and cancelled again, DIG was not available). Reached by a load too.
-        // Not for a Back to this choice's own options (target == here): nothing has been cancelled yet.
-        noCopy |= target != here && rc.IsCancelledChoice(target) && !CombatManager.Instance.IsInProgress;
+        noCopy |= rc.IsCancelledChoice(target) && !CombatManager.Instance.IsInProgress;
         // A tape that keeps mod state (kind 14): a copy holds the game's models, not a mod's own state outside them, so
         // writing one back parted from the tape on the next room's exit (VW1VLVVB5EQU at Neow). A checkpoint's save holds
         // the mods' saved properties and the mod-state replay puts the recorded ones back: a Back loads where mod state is
@@ -464,19 +425,24 @@ internal static class StepBack
                 _ => "room-copy-event",
             };
         }
-        // 2b. To a pick inside a shop purchase or an event's option: no copy holds the option half done with its screen up,
-        // so the copy from before it (the claim that opens the pick's cards, while its rewards screen is still up, else the
-        // purchase or option), and the game does the option again up to the pick.
-        if (line == null && !noCopy && OptionWithStops(rc, target) is int option)
-            foreach (int start in Full(rc).PickClaims.TryGetValue(target, out int claim) ? new[] { claim, option } : new[] { option })
+        // 2b. To a pick, or a decision inside an option: no copy holds the option half done with its screen up, so the copy
+        // from before what opened it, and the game does that again up to the target.
+        if (line == null && !noCopy)
+            foreach (int start in Around(rc, target))
             {
-                if (!FightCopies.HasInRoom(start) || !FightCopies.CanRestoreInRoom(start) || TeammateChoiceBetween(rc, start, target)
-                    || await FightCopies.RestoreInRoomAsync(rc, start) is not { } startLine || !rc.BackRewind(start)) continue;
-                bool inEvent = FightCopies.KindAt(start) == CopyKind.Event;
+                if (!FightCopies.HasInRoom(start) || !FightCopies.CanRestoreInRoom(start) || TeammateChoiceBetween(rc, start, target)) continue;
+                var kind = FightCopies.KindAt(start);
+                if (await FightCopies.RestoreInRoomAsync(rc, start) is not { } startLine || !rc.BackRewind(start)) continue;
                 rc.Log.Line($"Back: {startLine}; the game replays from record #{start} to #{target}.");
                 Target = target;
-                _path = prefix + (start != option ? "room-copy-rewards+game" : inEvent ? "room-copy-event+game" : "room-copy-shop+game");
-                _detail = $"from the room's copy of record #{start}, the {(inEvent ? "option" : "purchase")} made again in the game up to the target";
+                _path = prefix + kind switch
+                {
+                    CopyKind.Rewards => "room-copy-rewards+game",
+                    CopyKind.RestSite => "room-copy-rest+game",
+                    CopyKind.Shop => "room-copy-shop+game",
+                    _ => "room-copy-event+game",
+                };
+                _detail = $"from the room's copy of record #{start}, done again in the game up to the target";
                 return ReplayController.BackGate.Rewound;
             }
         // 3. From an event's fight to a decision of the event before it.

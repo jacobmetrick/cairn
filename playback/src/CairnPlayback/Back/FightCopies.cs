@@ -195,9 +195,10 @@ internal static class FightCopies
         if (copy.Kind == CopyKind.Rewards) return RewardScreenOf() is { } screen && OnItsScreen(copy, screen);
         // Paused on a rewards screen an option offered, for a step back to the option or before it: the screen is
         // skipped first, the option ends, then the copy is written back.
+        // A card selection the player could have closed is closed first, as by its back arrow: what asked for it ends unused.
         // A screen the option left open after it ended (a mini-game's) is closed first, too.
         return RoomScreens.Kind() == copy.Kind
-               && (RoomScreens.Idle(copy.Kind) || RewardScreen.Offered() != null || RoomScreens.LeftOpen(copy.Kind) != null);
+               && (RoomScreens.Idle(copy.Kind) || ReplayController.Active?.CanCloseAsked == true || RewardScreen.Offered() != null || RoomScreens.LeftOpen(copy.Kind) != null);
     }
 
     /// <summary>
@@ -212,7 +213,10 @@ internal static class FightCopies
         NRewardsScreen? screen = null;
         if (copy.Kind == CopyKind.Rewards ? (screen = RewardScreenOf()) == null || !OnItsScreen(copy, screen) : RoomScreens.Kind() != copy.Kind) return null;
         long t0 = Stopwatch.GetTimestamp();
+        bool asked = rc.CanCloseAsked;
+        if (asked) rc.CloseAsked();
         if (screen != null && !await RewardScreen.CloseOverAsync(rc, screen)) return null;
+        if (asked && screen != null && !await rc.WaitUntilAsync(() => RewardScreen.Idle(screen), 3)) return null;
         // From the map vote after the rewards (the map opened by their proceed, 0.12.0) the map is closed as its back
         // button closes it, back onto the rewards screen: before 0.32.0 it stayed open over the rewards, and over a card
         // reward's pick that waits with its cards open. From any other room too (0.35.0): it stayed open over an event's
@@ -277,6 +281,7 @@ internal static class FightCopies
         return $"in-memory copy of record #{record} ({where}) written back in {restoreMs:F1} ms ({writes} write(s), {errors} field errors, checksum {(exact ? "equal to the copy's" : "DIFFERS from the copy's")}"
             + (renewed > 0 ? $", {renewed} completion source(s) renewed" : "") + $"), screen in {screenMs:F0} ms"
             + (fails.Count > 0 ? $" (screen: {string.Join(", ", fails)})" : "")
+            + (asked ? "; the open card selection closed first" : "")
             + (mapClosed ? "; the map closed first" : "")
             + (skipped ? "; the option's rewards screen skipped first" : "")
             + (closed ? "; a screen the option left open closed first" : "");

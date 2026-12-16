@@ -974,7 +974,7 @@ internal static class ReplayOverlay
             _record!.Text = c == null ? "" : step == null ? $"End of tape ({c.Script.Steps.Count} records)"
                 : $"Record #{step.Record.Index}: {Shorten(step.Record.Describe(), 90)}"
                   + (c.Script.IsCoop && ReplayScript.OwnerOf(step.Record) is { } owner ? $" [{c.PlayerLabel(owner)}]" : "");
-            _status!.Text = c == null ? (s.Busy ?? "") : (c.Waiting is { } w && c.PausedAt == null ? $"{c.Status}. {w}" : c.PausedAt != null ? (playing ? "Playing" : c.AtOptions ? "Paused at the options: Step opens the choice" : "Paused at the next decision") : c.Status);
+            _status!.Text = c == null ? (s.Busy ?? "") : (c.Waiting is { } w && c.PausedAt == null ? $"{c.Status}. {w}" : c.PausedAt != null ? (playing ? "Playing" : c.AtOptions ? "Paused at the options: Step opens what was chosen" : "Paused at the next decision") : c.Status);
         }
         RefreshSeats(s);
         RefreshAttention(c);

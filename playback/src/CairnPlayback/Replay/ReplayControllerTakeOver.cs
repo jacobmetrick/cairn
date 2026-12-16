@@ -86,12 +86,7 @@ internal sealed partial class ReplayController
             // A choice the replay answers is open (its card selector holds the game's request): handed over now, the
             // player's pick would go to the replay's selector, which is gone.
             if (_broker.HasPending) return "A choice the replay answers is open: Step once more, then take over.";
-            long end = CopyEnd;
-            if (Script.PerformedPastCopyEnd(Cursor, Tape.Tape.Records.Count) is { } ahead)
-                return $"The replay made a move ahead of its place on the tape (record #{ahead.Record.Index}): Step once more, then take over.";
             if (StillFinishing()) return StillFinishingText;
-            if (StepBack.StartedEarlyPast(TapePath, (int)Math.Min(end, int.MaxValue)))
-                return "The replay opened the next reward ahead of its pick: Step once more, then take over.";
             return null;
         }
     }

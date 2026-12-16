@@ -27,6 +27,9 @@ internal sealed class ChoiceRequest
     /// <summary>Shows the game's own selection for this request, read-only (<see cref="DeckSelectView"/>); null when the
     /// replay does not know it (a mod asking the selector itself).</summary>
     public Func<ShownSelection>? Show { get; init; }
+    /// <summary>Ends the selection with no card and reports nothing, for a Back or Take over from it; null when the player
+    /// could not have closed it.</summary>
+    public Action? Close { get; init; }
 }
 
 /// <summary>
@@ -118,11 +121,13 @@ internal sealed class ReplaySelector : ICardSelector
         var tcs = new TaskCompletionSource<IEnumerable<CardModel>>(TaskCreationOptions.RunContinuationsAsynchronously);
         uint? choiceId = ReservedChoiceId();
         var combat = CombatManager.Instance.DebugOnlyGetState();
+        var show = DeckSelectView.Take(list, out bool closable);
         _broker.Enqueue(new ChoiceRequest
         {
             Description = $"select {minSelect}-{maxSelect} of {list.Count} cards",
             Options = list,
-            Show = DeckSelectView.Take(list),
+            Show = show,
+            Close = closable ? () => tcs.TrySetResult(Array.Empty<CardModel>()) : null,
             MinSelect = minSelect,
             MaxSelect = maxSelect,
             Combat = combat != null ? new WeakReference<object>(combat) : null,

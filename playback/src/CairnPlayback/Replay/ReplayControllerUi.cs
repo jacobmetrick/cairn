@@ -22,15 +22,11 @@ internal sealed partial class ReplayController
     internal string? Stuck { get; private set; }
 
     /// <summary>
-    /// The decision at <see cref="PausedAt"/> has a choice that opens over the options the player had (a Smith's cards over
-    /// the rest site's options, a card reward over the rewards, a closed chest: Replay/OptionsStop.cs), and the replay
-    /// waits at the options, nothing opened: Step (or Play) opens the choice, and the next one makes it. Both waits are
-    /// the one decision.
+    /// The replay waits at something the watched player opened (<see cref="OpenedRecord"/>): the options they had are on
+    /// screen (the rest site's, the shop, the rewards, a closed chest), nothing opened. Step opens it, and the replay waits
+    /// again at the choice it asks for. Both are steps of the tape, so Back stops at each as Step does.
     /// </summary>
-    internal bool AtOptions { get; private set; }
-
-    /// <summary>The replay waits with that choice open: a Back goes to its options first.</summary>
-    internal bool OptionsOpened { get; private set; }
+    internal bool AtOptions => PausedAt?.Record is OpenedRecord opened && !Script.IsTeammates(opened);
 
     /// <summary>The replay waits at the end of the tape.</summary>
     internal bool AtEnd { get; private set; }
@@ -113,25 +109,9 @@ internal sealed partial class ReplayController
         // The wait's screen first (the map, a card reward, a card selection). Not when a Back or a seek was asked for while
         // the last step ran: the replay leaves this wait at once; should it stay after all, the screen opens then (0.34.4).
         bool open = stuck != null || !s.LeavesNextWait;
-        bool opened = s.TakeLandOpened();
-        (Func<ShownSelection> Show, string What, bool Ahead)? selection = null;
-        // What waits here: the options alone (0.35.0), or the choice open, where a Back arrives (the last stop before where
-        // it came from) and where the decision has no options of its own.
-        async Task ArriveAsync()
-        {
-            bool options = await HasOptionsStopAsync(step);
-            if (options && !opened)
-            {
-                AtOptions = true;
-                Log.Line($"#{step.Record.Index} step {step.Number}: waiting at the options; the next Step opens the choice.");
-                return;
-            }
-            selection = await OpenForWaitAsync(step);
-            OptionsOpened = options;
-        }
-        if (open && stuck == null) await ArriveAsync();
-        if (_stopped) { AtOptions = OptionsOpened = false; return BackGate.Reload; }
-        bool downForTakeOver = false;
+        if (open && stuck == null) await OpenForWaitAsync(step);
+        if (_stopped) return BackGate.Reload;
+        bool closing = false;
         PausedAt = step;
         Stuck = stuck;
         s.Notify();
@@ -139,49 +119,23 @@ internal sealed partial class ReplayController
         {
             while (!_stopped)
             {
-                // Take over where the option is not started (a Smith, a shop removal): the view makes way for the room, whose
-                // option the player chooses; called off, it comes back.
-                if (selection is { Ahead: true } ahead && s.TakeOverPending != downForTakeOver)
+                // Take over at a card selection the player could have closed (a Smith, a shop removal): back to where it was
+                // opened first, so the room is theirs. The replay's selector holds the selection itself.
+                if (s.TakeOverPending && !closing && ClosesForTakeOver)
                 {
-                    downForTakeOver = s.TakeOverPending;
-                    if (downForTakeOver) DeckSelectView.Close();
-                    else DeckSelectView.Show(ahead.Show, ahead.What);
+                    closing = true;
+                    var opening = await s.BackAsync(this, step);
+                    if (opening != BackGate.Go) return opening;
                 }
                 switch (s.Next(this, stuck != null))
                 {
-                    case ReplaySession.Command.Go when AtOptions:
-                        // The choice opens; the replay waits again, at the same decision.
-                        AtOptions = false;
-                        PausedAt = null;
-                        s.Notify();
-                        selection = await OpenForWaitAsync(step);
-                        if (_stopped) return BackGate.Reload;
-                        OptionsOpened = true;
-                        PausedAt = step;
-                        s.Notify();
-                        break;
                     case ReplaySession.Command.Go:
                         return BackGate.Go;
-                    case ReplaySession.Command.Back when OptionsOpened:
-                        // To the options: a view of the replay's own comes down (nothing was started); a choice the game
-                        // opened (a card reward, the chest) is undone as any Back undoes one, to this same decision.
-                        DeckSelectView.Close();
-                        if (selection is { Ahead: true })
-                        {
-                            selection = null;
-                            downForTakeOver = false;
-                            OptionsOpened = false;
-                            AtOptions = true;
-                            s.BackAtOptions();
-                            Log.Line($"#{step.Record.Index} step {step.Number}: Back to the options (the card selection put away).");
-                            break;
-                        }
-                        return await s.BackAsync(this, step, toOptions: true);
                     case ReplaySession.Command.Back:
                         DeckSelectView.Close();
                         var gate = await s.BackAsync(this, step);
                         if (gate != BackGate.Go) return gate;
-                        if (!open) { open = true; await ArriveAsync(); }
+                        if (!open) { open = true; await OpenForWaitAsync(step); }
                         break;
                     case ReplaySession.Command.Turn:
                         // A turn seek: a copy written back or a load (as a Back), or forward, where this step is performed
@@ -190,7 +144,7 @@ internal sealed partial class ReplayController
                         var (turnGate, forward) = await s.TurnAsync(this, step);
                         if (forward) return BackGate.Go;
                         if (turnGate != BackGate.Go) return turnGate;
-                        if (!open) { open = true; await ArriveAsync(); }
+                        if (!open) { open = true; await OpenForWaitAsync(step); }
                         break;
                 }
                 await NextFrameAsync();
@@ -202,51 +156,49 @@ internal sealed partial class ReplayController
             DeckSelectView.Close();
             PausedAt = null;
             Stuck = null;
-            AtOptions = OptionsOpened = false;
             s.Notify();
         }
     }
 
-    /// <summary>Opens what the player saw at decision <paramref name="step"/>, for the overlay's wait there; the card
-    /// selection on screen, if it waits with one.</summary>
-    private async Task<(Func<ShownSelection> Show, string What, bool Ahead)?> OpenForWaitAsync(ReplayStep step)
+    /// <summary>The wait is at a selection that can be closed, opened by the decision before it: Take over goes there first.</summary>
+    internal bool ClosesForTakeOver => CanCloseAsked && PausedAt is { } at && Script.Openers.TryGetValue(at.Record.Index, out int opener)
+        && StepBack.PreviousDecision(this, at.Record.Index) == opener;
+
+    /// <summary>Puts on screen what the player saw at decision <paramref name="step"/>, for the overlay's wait there.</summary>
+    private async Task OpenForWaitAsync(ReplayStep step)
     {
-        // A map vote waits with the map open, as the player saw it: the vote's own step opens it otherwise (leaving the
-        // rewards or the room first), so the wait showed the room before and Step chose at once. The Back gate took its
-        // copy already, before the room was left.
-        if (step.Record is ActionRecord { TypeName: "NetVoteForMapCoordAction" })
-        {
-            _performing++;
-            try { await UiDriver.AdvanceToMapAsync(this); }
-            finally { _performing--; _performedUntil = Godot.Time.GetTicksMsec() + OwnMoveGraceMs; }
-        }
-        // A chest's relic pick, the watched player's or a teammate's, waits with the chest open and the round's relics on
-        // offer, as the players saw them (0.34.3): the pick's own step opened the chest, and only for the watched player's.
-        if (step.Record is ActionRecord { TypeName: "NetPickRelicAction" })
-        {
-            _performing++;
-            try { await OfferTreasureBeforeWaitAsync(step); }
-            finally { _performing--; _performedUntil = Godot.Time.GetTicksMsec() + OwnMoveGraceMs; }
-        }
-        // A card reward's pick waits with the cards offered on screen, as the player saw them: the replay opens the reward
-        // first when the pick's own step would (a claim recorded after its pick); a claim before its pick opened it already.
-        if (step.Role == StepRole.Choice)
-        {
-            _performing++;
-            try { await OpenCardRewardBeforeWaitAsync(step); }
-            finally { _performing--; _performedUntil = Godot.Time.GetTicksMsec() + OwnMoveGraceMs; }
-        }
-        // A card selection waits with the game's own screen up, read-only: one the game asked the replay's selector for (a
-        // transform, an upgrade, an enchantment: 0.33.2; a fight's hand, pile or choice of cards: 0.34.0), or a Smith's or a
-        // shop removal's, whose option the pick's step starts (0.34.0). The selector answers the pick; the screen comes down first.
-        (Func<ShownSelection> Show, string What, bool Ahead)? selection = null;
         _performing++;
-        try { selection = await SelectionForWaitAsync(step); }
+        try
+        {
+            // A map vote waits with the map open, as the player saw it: the vote's own step opens it otherwise (leaving the
+            // rewards or the room first), so the wait showed the room before and Step chose at once. The Back gate took its
+            // copy already, before the room was left.
+            if (step.Record is ActionRecord { TypeName: "NetVoteForMapCoordAction" }) await UiDriver.AdvanceToMapAsync(this);
+            // A relic pick waits until the last round's awards are over (a Blitz chest's second round).
+            if (step.Record is ActionRecord { TypeName: "NetPickRelicAction" }) await WaitForTreasureAwardsAsync(step.Record.Index);
+            await ShowSelectionForWaitAsync(step);
+        }
         finally { _performing--; _performedUntil = Godot.Time.GetTicksMsec() + OwnMoveGraceMs; }
-        if (_stopped) return null;
-        if (selection is { } up && DeckSelectView.Show(up.Show, up.What))
-            Log.Line($"#{step.Record.Index} step {step.Number}: the card selection ({up.What}) is on screen for the wait at its pick.");
-        return selection;
+    }
+
+    /// <summary>
+    /// A card selection waits with the game's own screen up, read-only (<see cref="DeckSelectView"/>): the game has asked the
+    /// replay's selector for it. In a fight that is waited for (the asking card's animation or a turn start's hook comes
+    /// first). The selector answers at the pick's step; the screen comes down first.
+    /// </summary>
+    private async Task ShowSelectionForWaitAsync(ReplayStep step)
+    {
+        if (step.Role != StepRole.Choice || Script.IsTeammates(step.Record)) return;
+        if (CombatManager.Instance.IsInProgress && !IsAskingForChoice())
+        {
+            SetWaiting("Waiting for the game to ask for this choice");
+            // A Back or a seek asked for meanwhile leaves this wait: not waited out, and no view for it (0.34.5).
+            await WaitUntilAsync(() => IsAskingForChoice() || Session?.LeavesNextWait == true, 10);
+            Waiting = null;
+        }
+        if (_stopped || Session?.LeavesNextWait == true || _broker.Peek() is not { Show: { } show } asked) return;
+        if (DeckSelectView.Show(show, asked.Description))
+            Log.Line($"#{step.Record.Index} step {step.Number}: the card selection ({asked.Description}) is on screen for the wait at its pick.");
     }
 
     /// <summary>At the tape's end: a Back goes on in this replay (<see cref="BackGate.Rewound"/>); a seek or Quit stops it.</summary>

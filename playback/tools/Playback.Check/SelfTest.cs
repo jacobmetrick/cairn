@@ -58,9 +58,8 @@ static class SelfTest
             FightEndScript();
             FightTurnsScript();
             FightEndLeftovers(dir);
-            BlitzScript();
-            CardClaimBeforeItsPick();
-            CardRewardPlanSkip();
+            OpenedScript();
+            OldTapes();
             Browser(dir);
             RunHistory(dir);
             ModBuilds();
@@ -183,7 +182,7 @@ static class SelfTest
         }
         var header = CborValue.NewMap().Set(2, "v0.114.0")
             .Set(3, CborValue.Arr(Mod("Lib", "v3.4.9"), Mod("Recorder", "1.7.0"), Mod("Rules", "0.10.3")))
-            .Set(130, CborValue.Arr(Build(false), Build(false), Build(true)));
+            .Set(130, CborValue.Arr(Build(false), Build(false), Build(true))).Set(141, CborValue.Arr(CborValue.UInt(13)));
         var mods = ModBuildCheck.RecordedMods(header);
         Check(mods.Count == 3 && !mods[0].AffectsGameplay && !mods[1].AffectsGameplay && mods[2].AffectsGameplay && mods[2].DllHash?.Length == 16,
             "builds: key 3 read with key 130's gameplay flags and hashes");
@@ -209,7 +208,7 @@ static class SelfTest
         var rebuilt = ModBuildCheck.Check(header, "v0.114.0", new List<LiveMod> { new("Rules", "0.10.3", true, Enumerable.Repeat((byte)2, 16).ToArray()) });
         Check(!rebuilt.Refused && rebuilt.Notes.Any(n => n.Contains("dll hash differs")), "builds: same version, another dll: a note");
         var unpaired = CborValue.NewMap().Set(2, "v0.114.0").Set(3, CborValue.Arr(Mod("Lib", "1"), Mod("Tool", "1")))
-            .Set(130, CborValue.Arr(Build(false)));
+            .Set(130, CborValue.Arr(Build(false))).Set(141, CborValue.Arr(CborValue.UInt(13)));
         Check(ModBuildCheck.Check(unpaired, "v0.114.0", new List<LiveMod>()).Reason == "Recorded with Lib 1 and Tool 1, which this game has not loaded.",
             "builds: without a key 130 entry per mod, every recorded mod counts as gameplay");
         Check(ModBuildCheck.MajorMinor("v0.114.0") == "0.114" && ModBuildCheck.MajorMinor("0.115") == "0.115" && ModBuildCheck.MajorMinor("x") == null,
@@ -487,6 +486,7 @@ static class SelfTest
             Rec(12, Bnd(1, 2, "MerchantRoom", 11)),
             Rec(13, CborValue.NewMap().Set(0, (ulong)Kind.Checksum).Set(2, 1).Set(3, 5).Set(4, "Shop")),
             Rec(14, CborValue.NewMap().Set(0, (ulong)Kind.ShopBuy).Set(2, 2).Set(3, 0).Set(4, "RELIC.X").Set(5, 0).Set(8, 1)),
+            Rec(24, Opened(1, 0, "character_card", next: 1).Set(4, "CARD.Y").Set(5, 1).Set(8, 50)),
             Rec(15, CborValue.NewMap().Set(0, (ulong)Kind.ShopBuy).Set(2, 0).Set(3, 1).Set(4, "CARD.Y").Set(5, 50).Set(8, 1)),
             Rec(16, CborValue.NewMap().Set(0, (ulong)Kind.RewardClaim).Set(2, 0).Set(3, 1).Set(4, "CARD.Z").Set(9, 1)),
             Rec(17, CborValue.NewMap().Set(0, 22).Set(1, 1).Set(2, 3)),
@@ -499,16 +499,18 @@ static class SelfTest
         };
         var script = ReplayScript.Build(records);
         StepRole Role(int record) => script.Steps.First(s => s.Record.Index == record).Role;
+        CairnPlayback.Core.TapeRecord At(int record) => records.First(r => r.Index == record);
         Check(Role(0) == StepRole.Checkpoint && Role(1) == StepRole.Info && Role(9) == StepRole.Checkpoint, "script: boundaries and checksums are checks, checkpoints info");
         Check(Role(5) == StepRole.Input && Role(6) == StepRole.Choice && Role(7) == StepRole.Input && Role(8) == StepRole.Expected, "script: event option, choice, vote, the game's map move");
-        Check(Role(14) == StepRole.Expected && Role(15) == StepRole.Input, "script: a 0-gold purchase on entering a shop is the game's (Lord's Parasol), a paid one an input");
+        Check(Role(14) == StepRole.Expected && Role(24) == StepRole.Input && Role(15) == StepRole.Info,
+            "script: a purchase nobody opened is the game's (Lord's Parasol); one a player opened is driven by its opening");
         Check(Role(16) == StepRole.Expected && Role(17) == StepRole.Info && Role(18) == StepRole.Input, "script: card claim expected, reward set info, a run-changing console command an input");
         Check(Role(19) == StepRole.Info && Role(20) == StepRole.Info && Role(21) == StepRole.Info && Role(22) == StepRole.Info, "script: console results, commands that change nothing, a co-op action's command and unknown commands are info");
-        var endTurn = (AuxRecord)records[23];
+        var endTurn = records.OfType<AuxRecord>().Last();
         Check(Role(23) == StepRole.Input && script.Steps.First(s => s.Record.Index == 23).IsDecision && endTurn.AuxType == AuxRecord.EndTurn
             && endTurn.OptionIndex == 2 && endTurn.DataText == "cannot_back_out", "script: a direct end of the turn (aux end_turn) is an input decision with its turn number");
-        var gold = (ConsoleCommandRecord)records[18];
-        Check(gold.Line == "gold 50" && gold.Issuer == 1 && gold.Succeeded == true && gold.Refused == false && gold.EncounterSeed == 12345678901234567890ul && ((ConsoleCommandRecord)records[20]).Result == null && !((ConsoleCommandRecord)records[22]).Known, "records: a console command, its linked result and seed");
+        var gold = (ConsoleCommandRecord)At(18);
+        Check(gold.Line == "gold 50" && gold.Issuer == 1 && gold.Succeeded == true && gold.Refused == false && gold.EncounterSeed == 12345678901234567890ul && ((ConsoleCommandRecord)At(20)).Result == null && !((ConsoleCommandRecord)At(22)).Known, "records: a console command, its linked result and seed");
         Check(script.DecisionCount == 6, $"script: 6 decisions ({script.DecisionCount})");
         var from = script.StartingAfter(2);
         Check(from.Steps.Where(s => s.Record.Index <= 2).All(s => s.Role == StepRole.Discarded) && from.DecisionsBefore == 0, "script: steps up to the checkpoint are not replayed");
@@ -521,19 +523,19 @@ static class SelfTest
             && room.State?.Potions?.Single() == "POTION.A" && room.RunRng?[1] == 2, "records: a room entry's fields and state anchor");
         var sum = (ChecksumRecord)records[9];
         Check(sum.Value == 4000000000u && sum.Context == "Exiting event room", "records: a checksum above 2^31");
-        var buy = (ShopBuyRecord)records[15];
+        var buy = (ShopBuyRecord)At(15);
         Check(buy.EntryKind == ShopEntryKind.CharacterCard && buy.Price == 50 && buy.Owner == 1 && buy.Model == "CARD.Y", "records: a purchase");
         Check(DeckCrc.Compute(new[] { new DeckCrc.DeckCard("CARD.B", 0, null, 0), new DeckCrc.DeckCard("CARD.A", 1, "ENCHANTMENT.E", 2) })
             == Crc32C.Compute(Encoding.UTF8.GetBytes("CARD.A:1:ENCHANTMENT.E:2\nCARD.B:0:-:0")), "deck checksum: sorted lines");
-        // Take over in a shop: a purchase's aux before its ShopBuy belongs to the purchase still to make.
+        // Take over at what a player opened: the copy ends before it.
         var shop = ReplayScript.Build(new List<CairnPlayback.Core.TapeRecord>
         {
             Rec(0, Bnd(1, 2, "MerchantRoom")),
-            Rec(1, CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "shop_purchase").Set(3, 1).Set(4, "CARD.Y").Set(6, "card")),
-            Rec(2, CborValue.NewMap().Set(0, (ulong)Kind.ShopBuy).Set(2, 0).Set(3, 1).Set(4, "CARD.Y").Set(5, 50).Set(8, 1)),
+            Rec(1, Opened(1, 0, "character_card", next: 0)),
+            Rec(2, CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "shop_purchase").Set(3, 1).Set(4, "CARD.Y").Set(6, "card")),
+            Rec(3, CborValue.NewMap().Set(0, (ulong)Kind.ShopBuy).Set(2, 0).Set(3, 1).Set(4, "CARD.Y").Set(5, 50).Set(8, 1)),
         });
-        int buyAt = shop.Steps.ToList().FindIndex(s => s.Record.Index == 2);
-        Check(shop.Steps[buyAt - 1].Role == StepRole.Info && shop.CopyEnd(buyAt, 3) == 1 && shop.PerformedPastCopyEnd(buyAt, 3) == null, $"take over: a shop_purchase aux before its ShopBuy is not copied ({shop.CopyEnd(buyAt, 3)})");
+        Check(shop.CopyEnd(1, 4) == 1 && shop.CopyEnd(4, 4) == 4, "take over: at an opening it is not copied, at the end everything is");
         // Past the end of a tape that ends in a Give Up (0.36.0): the branch does not copy the run's end.
         var given = ReplayScript.Build(new List<CairnPlayback.Core.TapeRecord>
         {
@@ -541,9 +543,9 @@ static class SelfTest
             Rec(1, Bnd(7, 2, "CombatRoom")),
             Rec(2, CborValue.NewMap().Set(0, (ulong)Kind.RunEnd).Set(1, 2)),
         });
-        Check(given.CopyEnd(given.Steps.Count, 3) == 1 && given.PerformedPastCopyEnd(given.Steps.Count, 3) == null, $"take over: a run's end is not copied ({given.CopyEnd(given.Steps.Count, 3)})");
+        Check(given.CopyEnd(given.Steps.Count, 3) == 1, $"take over: a run's end is not copied ({given.CopyEnd(given.Steps.Count, 3)})");
         // The replay of a branch: the player's first own move right after the copy, or none when the copy's last move was still finishing.
-        Check(shop.FirstOwnMove(1) == buyAt && shop.FirstOwnMove(0) == -1 && shop.FirstOwnMove(3) == -1, "take over: a branch's first own move");
+        Check(shop.FirstOwnMove(1) == 1 && shop.FirstOwnMove(0) == -1 && shop.FirstOwnMove(4) == -1, "take over: a branch's first own move");
         // A branch of a branch: the inner copy's gap shows in the checksum IDs (3, then 7 past one move), the latest by the header.
         CborValue Sum(ulong id) => CborValue.NewMap().Set(0, (ulong)Kind.Checksum).Set(2, (ulong)id).Set(3, 1).Set(4, "x");
         CborValue Turn() => CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "end_turn").Set(3, 1);
@@ -557,115 +559,71 @@ static class SelfTest
         Check(table != null, "net-ID table parses");
     }
 
-    /// <summary>
-    /// A Blitz purchase written after its effects and after a map vote taken while it finished (J342LPTVTCR2 #80-#86):
-    /// the purchase moves in front of its effects, past the vote, and not past the previous purchase.
-    /// </summary>
-    static void BlitzScript()
+    /// <summary>An Opened record (kind 19, registry 3.12).</summary>
+    static CborValue Opened(ulong owner, int what, string which, int next, int? set = null, int? position = null)
     {
-        CborValue Buy(string entry) => CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "shop_purchase").Set(3, 1).Set(6, entry).Set(7, 0);
+        var m = CborValue.NewMap().Set(0, (ulong)Kind.Opened).Set(1, owner).Set(2, (ulong)what).Set(3, which).Set(7, (ulong)next);
+        if (set is { } s) m.Set(6, (ulong)s);
+        if (position is { } p) m.Set(5, (ulong)p);
+        return m;
+    }
+
+    static CborValue Pick(ulong owner, int id, int type = 1) =>
+        CborValue.NewMap().Set(0, (ulong)Kind.Choice).Set(2, (ulong)id).Set(3, owner).Set(4, CborValue.Bin(new byte[] { 6 })).Set(5, (ulong)type);
+
+    /// <summary>What a player opens drives the replay, what came of it is information (format spec 5.7, Recorder 1.22.0).</summary>
+    static void OpenedScript()
+    {
+        CborValue Claim(int type) => CborValue.NewMap().Set(0, (ulong)Kind.RewardClaim).Set(2, 5).Set(3, (ulong)type).Set(9, 1);
         var records = new List<CairnPlayback.Core.TapeRecord>
         {
             Rec(0, Bnd(1, 4, "MerchantRoom")),
-            Rec(1, Buy("BlitzMerchantRelicEntry")),
+            Rec(1, Opened(1, 0, "BlitzMerchantCardRewardsEntry", 5)),
             Rec(2, CborValue.NewMap().Set(0, 22).Set(1, 1).Set(2, 4)),
-            Rec(3, CborValue.NewMap().Set(0, (ulong)Kind.Choice).Set(2, 5).Set(3, 1).Set(4, CborValue.Bin(new byte[] { 6 })).Set(5, 6)),
-            Rec(4, Act("NetVoteForMapCoordAction", 18)),
-            Rec(5, Act("NetMoveToMapCoordAction", 19)),
-            Rec(6, CborValue.NewMap().Set(0, (ulong)Kind.RewardClaim).Set(2, 5).Set(3, 1).Set(6, CborValue.Bool(true)).Set(9, 1)),
-            Rec(7, Buy("BlitzMerchantPrismaticCardRewardEntry")),
-            Rec(8, Bnd(2, 4)),
+            Rec(3, Opened(1, 2, "card", 5, 4, 0)),   // opened and skipped
+            Rec(4, Pick(1, 5)),
+            Rec(5, Opened(1, 2, "card", 6, 4, 1)),   // taken
+            Rec(6, Pick(1, 6)),
+            Rec(7, Claim(1)),
+            Rec(8, CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "shop_purchase").Set(3, 1).Set(6, "BlitzMerchantCardRewardsEntry")),
+            Rec(9, Opened(1, 1, "SMITH", 7)),        // a rest option closed
+            Rec(10, Pick(1, 7, 2)),
+            Rec(11, CborValue.NewMap().Set(0, (ulong)Kind.RestOption).Set(2, "SMITH").Set(4, CborValue.Bool(false)).Set(5, 1)),
+            Rec(12, Opened(1, 2, "card_removal", 8, 5, 0)),
+            Rec(13, Pick(1, 8, 2)),
+            Rec(14, Claim(5)),
+            Rec(15, Opened(1, 1, "HEAL", 9)),        // asks for nothing
+            Rec(16, CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "rest_option").Set(3, 1).Set(4, "HEAL")),
+            Rec(17, CborValue.NewMap().Set(0, (ulong)Kind.RestOption).Set(2, "HEAL").Set(4, CborValue.Bool(true)).Set(5, 1)),
+            Rec(18, Pick(1, 9, 2)),                  // not the rest option's
+            Rec(19, Bnd(2, 4)),
         };
         var script = ReplayScript.Build(records);
-        var order = script.Steps.Select(s => s.Record.Index).ToList();
-        Check(order.SequenceEqual(new[] { 0, 1, 7, 2, 3, 4, 5, 6, 8 }), $"script: a Blitz purchase moves before its effects past a map vote ({string.Join(",", order)})");
-        // Back asks what comes before a decision by the script's order (0.32.1): the moved purchase #7 comes before its
-        // effects #2-#6, though its record number is higher.
-        Check(script.Position(7) == 2 && script.Position(2) == 3 && script.Position(99) == -1, "script: a record's position is its step's, -1 for none");
-        Check(script.Precedes(7, 2) && !script.Precedes(2, 7) && script.Precedes(1, 7) && !script.Precedes(7, 7), "script: a moved purchase precedes its effects");
-        Check(script.Precedes(98, 99) && !script.Precedes(99, 98), "script: records without steps compare by number");
-        // Take over (docs/TAKE-OVER.md section 3): the copy ends at the lowest record still to come, not after the last done.
-        Check(script.CopyEnd(2, 9) == 2 && script.PerformedPastCopyEnd(2, 9) == null, "take over: before the moved purchase, the copy ends at its effects");
-        Check(script.CopyEnd(4, 9) == 3 && script.PerformedPastCopyEnd(4, 9)?.Record.Index == 7, "take over: after the moved purchase, its record lies past the copy end (Take over waits)");
-        Check(script.CopyEnd(9, 9) == 9 && script.PerformedPastCopyEnd(9, 9) == null, "take over: at the tape's end every record is copied");
-        Check(script.StartingAfter(3).CopyEnd(0, 9) == 4, "take over: steps before a seek's start are not counted");
-
-        // A transform opened and closed without a card, then opened again and bought (0.38.0, Recorder 1.21.0): each goes
-        // before its own choice, the closed one as an input too.
-        CborValue Closed(string entry) => CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "shop_cancelled").Set(3, 1).Set(6, entry);
-        CborValue Deck(int id, params byte[] payload) => CborValue.NewMap().Set(0, (ulong)Kind.Choice).Set(2, (ulong)id).Set(3, 1).Set(4, CborValue.Bin(payload)).Set(5, 3);
-        var closed = ReplayScript.Build(new List<CairnPlayback.Core.TapeRecord>
-        {
-            Rec(0, Bnd(1, 4, "MerchantRoom")),
-            Rec(1, Deck(7, 3)),
-            Rec(2, Closed("BlitzMerchantCardTransformEntry")),
-            Rec(3, Deck(8, 3, 1)),
-            Rec(4, Buy("BlitzMerchantCardTransformEntry")),
-            Rec(5, Deck(9, 3)),
-            Rec(6, Closed("card_removal")),
-            Rec(7, Bnd(2, 4)),
-        });
-        var closedOrder = closed.Steps.Select(s => s.Record.Index).ToList();
-        Check(closedOrder.SequenceEqual(new[] { 0, 2, 1, 4, 3, 5, 6, 7 }), $"script: a closed Blitz choice goes before its empty choice, not past it ({string.Join(",", closedOrder)})");
-        Check(closed.Steps.First(s => s.Record.Index == 2).Role == StepRole.Input && closed.Steps.First(s => s.Record.Index == 6).Role == StepRole.Info,
-            "script: a closed Blitz choice is an input, a normal shop's closed removal information");
+        StepRole Role(int i) => script.Steps.First(s => s.Record.Index == i).Role;
+        int Number(int i) => script.Steps.First(s => s.Record.Index == i).Number;
+        Check(new[] { 1, 3, 5, 9, 12, 15 }.All(i => Role(i) == StepRole.Input), "opened: every opening is an input");
+        Check(Role(7) == StepRole.Expected && Role(14) == StepRole.Expected && Role(8) == StepRole.Info && Role(11) == StepRole.Info && Role(16) == StepRole.Info,
+            "opened: claims, purchases and rest options are what came of it");
+        Check(script.Steps.Select(s => s.Record.Index).SequenceEqual(Enumerable.Range(0, 20)), "opened: the script's order is the tape's");
+        Check(script.Openers.OrderBy(kv => kv.Key).Select(kv => (kv.Key, kv.Value)).SequenceEqual(new[] { (4, 3), (6, 5), (10, 9), (13, 12) }),
+            $"opened: each choice's opening ({string.Join(",", script.Openers)})");
+        Check(Number(4) == Number(3) && Number(6) == Number(5) && Number(10) == Number(9) + 1, "opened: a card reward and its pick are one decision, a Smith and its card two");
+        Check(script.StartingAfter(2).Openers.Count == 4, "opened: the openings are known after a seek too");
+        Check(script.Precedes(98, 99) && !script.Precedes(99, 98) && script.Position(99) == -1, "script: records without steps compare by number");
+        Check(script.CopyEnd(4, 20) == 4 && script.CopyEnd(20, 20) == 20 && script.StartingAfter(3).CopyEnd(0, 20) == 4, "take over: the copy ends at the step to come");
+        var o = (OpenedRecord)records[5];
+        Check(o.What == OpenedWhat.Reward && o.RewardType == RewardType.Card && o.SetId == 4 && o.Position == 1 && o.NextChoice == 6 && o.ShopKind == null
+            && ((OpenedRecord)records[1]).ShopKind == null && ((OpenedRecord)records[1]).RewardType == RewardType.None, "records: an opening's fields");
     }
 
-    /// <summary>Which card reward a choice opens when the rewards screen holds several (CardRewardPlan).</summary>
-    static void CardRewardPlanSkip()
+    /// <summary>A tape without capability 13 is refused, whatever its game and mods.</summary>
+    static void OldTapes()
     {
-        // BHZSEBQ0SHYG floor 20 (a Blitz merchant's two card rewards): Skip [3], then [0] -> QUICK_SHOT, then [2] -> EPIC_RETRIEVAL.
-        var close = new[] { CardRewardAltKind.Close };
-        var offers = new List<CardRewardOffer>
-        {
-            new(new[] { "CARD.A", "CARD.EPIC_RETRIEVAL", "CARD.B" }, close),
-            new(new[] { "CARD.QUICK_SHOT", "CARD.C", "CARD.D" }, close),
-        };
-        var events = new List<CardRewardEvent>
-        {
-            CardRewardEvent.Choice(3), CardRewardEvent.Choice(0), CardRewardEvent.Claim("CARD.QUICK_SHOT"),
-            CardRewardEvent.Choice(1), CardRewardEvent.Claim("CARD.EPIC_RETRIEVAL"),
-        };
-        Check(CardRewardPlan.RewardToOpen(offers, events) == 0, "card reward plan: a skip opens the reward taken last, not the next one taken");
-        Check(CardRewardPlan.RewardToOpen(offers, events.Skip(1).ToList()) == 1, "card reward plan: a pick opens the reward of the next claimed card");
-        var never = new List<CardRewardEvent> { CardRewardEvent.Choice(3), CardRewardEvent.Choice(0), CardRewardEvent.Claim("CARD.QUICK_SHOT") };
-        Check(CardRewardPlan.RewardToOpen(offers, never) == 0, "card reward plan: a skip opens a reward never taken first");
-        var reroll = new List<CardRewardOffer>
-        {
-            new(new[] { "CARD.A", "CARD.EPIC_RETRIEVAL", "CARD.B" }, new[] { CardRewardAltKind.Stay }),
-            new(new[] { "CARD.QUICK_SHOT", "CARD.C", "CARD.D" }, new[] { CardRewardAltKind.Stay }),
-        };
-        var rerolled = new List<CardRewardEvent> { CardRewardEvent.Choice(3), CardRewardEvent.Choice(0), CardRewardEvent.Claim("CARD.X") };
-        Check(CardRewardPlan.RewardToOpen(reroll, rerolled) == 0, "card reward plan: a reroll keeps screen order");
-    }
-
-    /// <summary>A card claim before its pick (Recorder 1.9.0, format spec 5.7) drives the replay; one after it is expected.</summary>
-    static void CardClaimBeforeItsPick()
-    {
-        CborValue Claim(ulong owner, bool slot) =>
-            slot ? CborValue.NewMap().Set(0, (ulong)Kind.RewardClaim).Set(2, 5).Set(3, 1).Set(4, "CARD.X").Set(9, owner).Set(10, 3).Set(11, 1)
-                 : CborValue.NewMap().Set(0, (ulong)Kind.RewardClaim).Set(2, 5).Set(3, 1).Set(4, "CARD.X").Set(9, owner);
-        CborValue Pick(ulong owner) => CborValue.NewMap().Set(0, (ulong)Kind.Choice).Set(2, 7).Set(3, owner).Set(4, CborValue.Bin(new byte[] { 6 })).Set(5, 6);
-        var records = new List<CairnPlayback.Core.TapeRecord>
-        {
-            Rec(0, Bnd(1, 1, "CombatRoom")),
-            Rec(1, Claim(1, true)),   // Recorder 1.9.0: the claim, then its pick
-            Rec(2, Pick(1)),
-            Rec(3, Pick(1)),          // before 1.9.0: the pick, then its claim
-            Rec(4, Claim(1, false)),
-            Rec(5, Claim(1, true)),   // a claim with its slot not followed by a pick stays expected
-            Rec(6, Bnd(2, 1)),
-        };
-        var script = ReplayScript.Build(records);
-        StepRole RoleOf(int i) => script.Steps.First(s => s.Record.Index == i).Role;
-        Check(RoleOf(1) == StepRole.Input && RoleOf(2) == StepRole.Choice, "card claim before its pick: the claim opens the reward, the pick answers");
-        Check(RoleOf(4) == StepRole.Expected && RoleOf(5) == StepRole.Expected, "card claim after its pick, or with no pick after it: expected");
-        Check(script.PickClaims.Count == 1 && script.PickClaims[2] == 1 && script.StartingAfter(0).PickClaims.Count == 1, "the pick's claim is known, after a seek too");
-        int NumberOf(int i) => script.Steps.First(s => s.Record.Index == i).Number;
-        Check(NumberOf(1) == NumberOf(2) && NumberOf(3) == NumberOf(2) + 1 && script.DecisionCount == 2 && script.StartingAfter(2).DecisionsBefore == 1,
-            "a card claim and its pick are one decision (as many as before Recorder 1.9.0)");
-        var claim = (RewardClaimRecord)records[1];
-        Check(claim.SetId == 3 && claim.Position == 1 && ((RewardClaimRecord)records[4]).SetId == null, "RewardClaim keys 10 and 11");
+        CborValue Header(params ulong[] caps) => CborValue.NewMap().Set(2, "v0.114.0").Set(3, CborValue.Arr()).Set(141, CborValue.Arr(caps.Select(c => CborValue.UInt(c)).ToArray()));
+        Check(ModBuildCheck.OldTape(Header(1, 2, 3)) != null && ModBuildCheck.OldTape(CborValue.NewMap()) != null && ModBuildCheck.OldTape(Header(1, 13)) == null,
+            "a tape from before the Opened record is refused");
+        Check(ModBuildCheck.Check(Header(1), "0.114.0", Array.Empty<LiveMod>()).Refused && !ModBuildCheck.Check(Header(13), "0.114.0", Array.Empty<LiveMod>()).Refused,
+            "Run History says so for its page");
     }
 
     /// <summary>A co-op seat's script (recording seat 1000, teammate 1): the teammate's inputs, the seat's own roles.</summary>
@@ -700,8 +658,8 @@ static class SelfTest
         Check(Role(5) == StepRole.Input && Role(6) == StepRole.Info, "co-op script: a teammate's resume is requested, the seat's own follows from its choice");
         Check(Role(7) == StepRole.Expected && Role(8) == StepRole.Input, "co-op script: the seat's ready signal is the game's, the teammate's is sent");
         Check(Role(9) == StepRole.Input && Role(10) == StepRole.Info, "co-op script: a teammate's message drives, its reward claim is its effect");
-        Check(Role(11) == StepRole.Expected && Role(12) == StepRole.Expected && Role(13) == StepRole.Info,
-            "co-op script: the host decides a shared event and moves on the map; a teammate's purchase is information");
+        Check(Role(11) == StepRole.Expected && Role(12) == StepRole.Expected && Role(13) == StepRole.Expected,
+            "co-op script: the host decides a shared event and moves on the map; a purchase nobody opened is the game's");
         // A host's own pick (Cairn Recorder 1.20.0), the recording player as its sender: the game's to make, as a joiner's.
         var hosts = ReplayScript.Build(records.Append(Rec(14, Msg("SharedEventOptionChosenMessage", me))).ToList(), new[] { me, mate }, me);
         Check(hosts.Steps.First(s => s.Record.Index == 14).Role == StepRole.Expected, "co-op script: a host's own shared event pick is the game's");
@@ -718,6 +676,15 @@ static class SelfTest
             Rec(17, CborValue.NewMap().Set(0, (ulong)Kind.ShopBuy).Set(2, 0).Set(3, 1).Set(4, "CARD.V").Set(5, 50).Set(8, me)),
             Rec(18, CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "rest_option").Set(3, mate).Set(4, "SMITH")),
             Rec(19, CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "rest_option").Set(3, me).Set(4, "HEAL")),
+            Rec(20, Opened(me, 1, "HEAL", 0)),
+            Rec(21, Msg("OptionIndexChosenMessage", mate)),
+            Rec(22, Opened(mate, 1, "SMITH", 4)),
+            Rec(23, Msg("TreasureChestOpenedMessage", mate)),
+            Rec(24, Opened(mate, 3, "", 5)),
+            Rec(25, Pick(mate, 5)),                      // reached this machine before its opening was made here
+            Rec(26, Pick(mate, 6)),
+            Rec(27, Opened(mate, 2, "card", 5, 1, 0)),
+            Rec(28, CborValue.NewMap().Set(0, (ulong)Kind.RewardClaim).Set(2, 5).Set(3, 1).Set(9, me)),
         }).ToList();
         var own = ReplayScript.Build(more, new[] { mate, me }, me);
         var view = ReplayScript.Build(more, new[] { mate, me }, me, mate);
@@ -728,11 +695,15 @@ static class SelfTest
             "watched as the teammate: that seat is local, the recording player a teammate");
         Check(V(5) == StepRole.Info && V(6) == StepRole.Input && V(7) == StepRole.Input && V(8) == StepRole.Expected,
             "watched as the teammate: the recording player's resume and ready signal are sent, the watched seat's follow");
-        Check(V(9) == StepRole.Info && V(10) == StepRole.Input && V(13) == StepRole.Input,
-            "watched as the teammate: their reward and purchase records drive the screens, their messages for them are information");
-        Check(V(14) == StepRole.Input && V(15) == StepRole.Input && V(16) == StepRole.Input && V(17) == StepRole.Input && V(19) == StepRole.Input && V(18) == StepRole.Input,
-            "watched as the teammate: the recording player's event option, claim, purchase and rest option are sent; the watched seat's own message and rest option drive");
-        Check(O(14) == StepRole.Input && O(15) == StepRole.Input && O(18) == StepRole.Info && O(19) == StepRole.Input,
+        Check(V(9) == StepRole.Info && V(10) == StepRole.Input && V(13) == StepRole.Expected,
+            "watched as the teammate: their reward records drive the screens, their messages for them are information");
+        Check(V(14) == StepRole.Input && V(15) == StepRole.Input && V(16) == StepRole.Input && V(20) == StepRole.Input && V(28) == StepRole.Expected,
+            "watched as the teammate: the recording player's event option, claim and openings are sent; the watched seat's own message drives");
+        Check(V(21) == StepRole.Info && V(22) == StepRole.Input && V(23) == StepRole.Info && V(24) == StepRole.Input,
+            "watched as the teammate: their openings drive the screens, the messages of them are information");
+        Check(view.Position(27) == view.Position(25) - 1 && view.Openers[25] == 27 && !view.Openers.ContainsKey(26) && own.Position(27) == own.Position(26) + 1,
+            "watched as the teammate: an opening goes before the pick that reached the recording machine first; not in the recording seat's view");
+        Check(O(14) == StepRole.Input && O(15) == StepRole.Input && O(18) == StepRole.Info && O(20) == StepRole.Input && O(22) == StepRole.Info && O(21) == StepRole.Input && O(23) == StepRole.Input,
             "the recording seat's own view is unchanged");
         Check(view.StartingAfter(1).LocalPlayerId == mate, "a seek keeps the watched seat");
         Throws<ArgumentException>(() => ReplayScript.Build(records, new[] { mate, me }, me, 7), "a seat to watch that is not one of the players is refused");

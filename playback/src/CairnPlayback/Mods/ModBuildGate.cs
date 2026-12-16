@@ -60,6 +60,7 @@ internal static class ModBuildGate
     /// </summary>
     public static List<string> Require(PlaybackTape tape)
     {
+        if (ModBuildCheck.OldTape(tape.Tape.Header) is { } old) throw new InvalidOperationException(old);
         var v = ModBuildCheck.Check(tape.Tape.Header, GameBuild.RunningVersion, LiveHashed);
         if (v.Refused && !AnyBuild) throw new ModBuildRefusedException(v.Reason!);
         var notes = new List<string>();

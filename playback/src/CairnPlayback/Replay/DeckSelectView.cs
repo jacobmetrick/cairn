@@ -32,20 +32,21 @@ internal static class DeckSelectView
     /// <summary>The screen the selection being asked would show, for the selector's request; null outside one. It flows
     /// with the game's async call: a choice a hook asks in a fight waits for its action to start before the selector is
     /// asked, long after the postfix.</summary>
-    private static readonly AsyncLocal<Func<IReadOnlyList<CardModel>, ShownSelection>?> Asked = new();
+    private static readonly AsyncLocal<(Func<IReadOnlyList<CardModel>, ShownSelection>? Show, bool Closable)> Asked = new();
 
     private static ShownSelection? _shown;
 
-    internal static void Asking(Func<IReadOnlyList<CardModel>, ShownSelection> show) => Asked.Value = show;
+    /// <param name="closable">The player can leave the screen without a card (<c>CardSelectorPrefs.Cancelable</c>).</param>
+    internal static void Asking(Func<IReadOnlyList<CardModel>, ShownSelection> show, bool closable = false) => Asked.Value = (show, closable);
 
     /// <summary>The selection's call returned to its caller (asked or still to ask): the caller's own flow has none.</summary>
-    internal static void Returned() => Asked.Value = null;
+    internal static void Returned() => Asked.Value = default;
 
     /// <summary>The screen for the selection asking the selector now, bound to its options; null when none is known.</summary>
-    internal static Func<ShownSelection>? Take(IReadOnlyList<CardModel> options)
+    internal static Func<ShownSelection>? Take(IReadOnlyList<CardModel> options, out bool closable)
     {
-        var show = Asked.Value;
-        Asked.Value = null;
+        (var show, closable) = Asked.Value;
+        Asked.Value = default;
         return show == null ? null : () => show(options);
     }
 
@@ -128,7 +129,7 @@ internal static class DeckSelectViewTransform
 {
     [HarmonyPrefix]
     public static void Before(CardSelectorPrefs prefs, Func<CardModel, CardTransformation>? cardToTransformation) =>
-        DeckSelectView.Asking(cards => DeckSelectView.Overlay(NDeckTransformSelectScreen.ShowScreen(cards, cardToTransformation ?? (c => new CardTransformation(c)), prefs)));
+        DeckSelectView.Asking(cards => DeckSelectView.Overlay(NDeckTransformSelectScreen.ShowScreen(cards, cardToTransformation ?? (c => new CardTransformation(c)), prefs)), prefs.Cancelable);
 
     [HarmonyPostfix]
     public static void After() => DeckSelectView.Returned();
@@ -139,7 +140,7 @@ internal static class DeckSelectViewUpgrade
 {
     [HarmonyPrefix]
     public static void Before(Player player, CardSelectorPrefs prefs) =>
-        DeckSelectView.Asking(cards => DeckSelectView.Overlay(NDeckUpgradeSelectScreen.ShowScreen(cards, prefs, player.RunState)));
+        DeckSelectView.Asking(cards => DeckSelectView.Overlay(NDeckUpgradeSelectScreen.ShowScreen(cards, prefs, player.RunState)), prefs.Cancelable);
 
     [HarmonyPostfix]
     public static void After() => DeckSelectView.Returned();
@@ -151,7 +152,7 @@ internal static class DeckSelectViewEnchant
 {
     [HarmonyPrefix]
     public static void Before(EnchantmentModel enchantment, int amount, CardSelectorPrefs prefs) =>
-        DeckSelectView.Asking(cards => DeckSelectView.Overlay(NDeckEnchantSelectScreen.ShowScreen(cards, enchantment, amount, prefs)));
+        DeckSelectView.Asking(cards => DeckSelectView.Overlay(NDeckEnchantSelectScreen.ShowScreen(cards, enchantment, amount, prefs)), prefs.Cancelable);
 
     [HarmonyPostfix]
     public static void After() => DeckSelectView.Returned();
@@ -162,7 +163,7 @@ internal static class DeckSelectViewGeneric
 {
     [HarmonyPrefix]
     public static void Before(CardSelectorPrefs prefs) =>
-        DeckSelectView.Asking(cards => DeckSelectView.Push(NDeckCardSelectScreen.Create(cards, prefs)));
+        DeckSelectView.Asking(cards => DeckSelectView.Push(NDeckCardSelectScreen.Create(cards, prefs)), prefs.Cancelable);
 
     [HarmonyPostfix]
     public static void After() => DeckSelectView.Returned();

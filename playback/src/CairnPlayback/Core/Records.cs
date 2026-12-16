@@ -24,6 +24,7 @@ public enum RecordKind
     ConsoleCommand = 15,
     ModChoice = 16,
     ConsoleResult = 17,
+    Opened = 19,
     Checkpoint = 20,
     ChoiceReserved = 21,
     RewardSetBegun = 22,
@@ -78,6 +79,7 @@ public class TapeRecord
             RecordKind.RewardClaim => new RewardClaimRecord(index, offset, raw),
             RecordKind.ShopBuy => new ShopBuyRecord(index, offset, raw),
             RecordKind.RestOption => new RestOptionRecord(index, offset, raw),
+            RecordKind.Opened => new OpenedRecord(index, offset, raw),
             RecordKind.PlayResolved => new PlayResolvedRecord(index, offset, raw),
             RecordKind.NetMessage => new NetMessageRecord(index, offset, raw),
             RecordKind.ConsoleCommand => new ConsoleCommandRecord(index, offset, raw),
@@ -268,9 +270,6 @@ public sealed class AuxRecord : TapeRecord
     public const string EventOption = "event_option";
     public const string TreasureRelic = "treasure_relic";
     public const string ShopPurchase = "shop_purchase";
-    /// <summary>Cairn Recorder 1.21.0: a purchase that asked for a card and was closed without one (<see cref="Data2Text"/>: the Blitz
-    /// entry type, or <c>card_removal</c>), written after its empty choice.</summary>
-    public const string ShopCancelled = "shop_cancelled";
     public const string RewardObtained = "reward_obtained";
     public const string RewardSkipped = "reward_skipped";
     public const string CrystalSphereBoard = "crystal_sphere_board";
@@ -447,6 +446,56 @@ public sealed class ShopBuyRecord : TapeRecord
     public IReadOnlyList<int>? DeckIndices { get; }
 
     public override string Describe() => $"ShopBuy {EntryKind} slot {Slot} {Model} for {Price}";
+}
+
+public enum OpenedWhat
+{
+    Shop = 0,
+    Rest = 1,
+    Reward = 2,
+    Chest = 3,
+}
+
+/// <summary>
+/// A player opens a shop entry, a rest-site option, a card, removal or upgrade reward, or a chest (kind 19, registry 3.12,
+/// Cairn Recorder 1.22.0 on): the input, written before anything it asks or does. What came of it is on its own records.
+/// </summary>
+public sealed class OpenedRecord : TapeRecord
+{
+    public OpenedRecord(int index, long offset, CborMap raw) : base(index, offset, raw)
+    {
+        Owner = (ulong)(raw.Long(1) ?? 0);
+        What = (OpenedWhat)(raw.Int(2) ?? -1);
+        Which = raw.String(3) ?? "";
+        Model = raw.String(4);
+        Position = raw.Int(5);
+        SetId = raw.Int(6);
+        NextChoice = raw.Long(7) is { } n ? (uint)n : null;
+        Price = raw.Int(8);
+    }
+
+    public ulong Owner { get; }
+    public OpenedWhat What { get; }
+    /// <summary>The shop entry's kind (<see cref="ShopKind"/>) or class name, the rest option's ID, the reward's kind.</summary>
+    public string Which { get; }
+    public string? Model { get; }
+    /// <summary>The shop slot, or the reward's position in its set.</summary>
+    public int? Position { get; }
+    public int? SetId { get; }
+    /// <summary>The player's next choice ID as it opened: the first choice it asks for has it.</summary>
+    public uint? NextChoice { get; }
+    public int? Price { get; }
+
+    private static readonly string[] ShopKinds = { "character_card", "colorless_card", "relic", "potion", "card_removal" };
+
+    /// <summary>A normal shop's entry; null for an entry named by its class (a Blitz merchant's).</summary>
+    public ShopEntryKind? ShopKind => What == OpenedWhat.Shop && Array.IndexOf(ShopKinds, Which) is var i and >= 0 ? (ShopEntryKind)i : null;
+
+    public RewardType RewardType => What != OpenedWhat.Reward ? RewardType.None
+        : Which switch { "card" => RewardType.Card, "card_removal" => RewardType.RemoveCard, "card_upgrade" => RewardType.CardUpgrade, _ => RewardType.None };
+
+    public override string Describe() => ($"Opened {What switch { OpenedWhat.Shop => "shop", OpenedWhat.Rest => "rest option", OpenedWhat.Reward => "reward", OpenedWhat.Chest => "chest", _ => "?" }} {Which}"
+        + (SetId is { } set ? $" (set #{set} reward {Position})" : Position is { } slot ? $" slot {slot}" : "") + (Model != null ? $" {Model}" : "")).Trim();
 }
 
 public sealed class RestOptionRecord : TapeRecord

@@ -286,19 +286,20 @@ internal static partial class UiCheck
                         options = Screen();
                         stops++;
                         Write($"  options #{c.PausedAt!.Record.Index} floor {ReplaySession.Current.Floor}: {options}");
-                        int number = c.CurrentDecision, at0 = c.PausedAt.Record.Index;
+                        int at0 = c.PausedAt.Record.Index;
                         if (await PressAndSettle("CairnStep") is { } shut) return shut;
-                        if (c.PausedAt?.Record.Index != at0 || c.CurrentDecision != number || c.AtOptions) return $"the Step from the options of #{at0} went to #{c.PausedAt?.Record.Index}";
-                        if (Screen() == options && c.PausedAt.Role == Core.StepRole.Choice) return $"the Step from the options of #{at0} opened nothing ({options})";
+                        if (c.PausedAt?.Record.Index == at0) return $"the Step from the options of #{at0} stayed there";
+                        if (c.PausedAt is { } next && c.Script.Openers.GetValueOrDefault(next.Record.Index, -1) == at0 && Screen() == options)
+                            return $"the Step from the options of #{at0} opened nothing ({options})";
                     }
-                    if (c.PausedAt is { } pick && (pick.Role == Core.StepRole.Choice && !c.Script.IsTeammates(pick.Record) || c.OptionsOpened))
+                    if (c.PausedAt is { Role: Core.StepRole.Choice } pick && !c.Script.IsTeammates(pick.Record))
                     {
                         string on = Screen();
-                        bool shown = on.EndsWith("Screen", StringComparison.Ordinal) || on.EndsWith("Selection", StringComparison.Ordinal) || on == "hand selection" || pick.Role != Core.StepRole.Choice;
+                        bool shown = on.EndsWith("Screen", StringComparison.Ordinal) || on.EndsWith("Selection", StringComparison.Ordinal) || on == "hand selection";
                         picks++;
                         if (!shown) unseen++;
                         Write($"  pick #{pick.Record.Index} floor {ReplaySession.Current.Floor}: {(shown ? on : $"not shown ({on})")}");
-                        if (backs && pick.Record.Index <= record && await BackAndAgainAsync(pick.Record.Index, on, c.OptionsOpened ? options : null) is { } lost) return lost;
+                        if (backs && pick.Record.Index <= record && await BackAndAgainAsync(pick.Record.Index, on, StepBack.PreviousDecision(c, pick.Record.Index) is int opener && c.Script.Openers.GetValueOrDefault(pick.Record.Index, -1) == opener ? (opener, options) : null) is { } lost) return lost;
                     }
                     // A Back by a load starts a new replay.
                     c = ReplaySession.Current?.Controller ?? c;
@@ -803,27 +804,26 @@ internal static partial class UiCheck
 
     /// <summary>At a pick (its record): a Back and Steps to it again, then past it, a Back into it. The screen must be the
     /// same each time and no divergence more; the replay is left waiting at the pick.</summary>
-    /// <param name="options">The screen at the pick's options, where a Back from it goes first; null for a pick without.</param>
-    private static async Task<string?> BackAndAgainAsync(int pick, string screen, string? options)
+    /// <param name="options">The opening right before the pick and the screen there, where a Back from it goes; null for a pick without.</param>
+    private static async Task<string?> BackAndAgainAsync(int pick, string screen, (int Opener, string Screen)? options)
     {
         int Diverged() => ReplaySession.Current?.Controller?.Divergences.Count ?? -1;
         int At() => ReplaySession.Current?.Controller is { } c ? c.AtEnd ? int.MaxValue : c.PausedAt?.Record.Index ?? -1 : -1;
         bool AtOptions() => ReplaySession.Current?.Controller?.AtOptions == true;
         int before = Diverged();
-        if (options != null)
+        if (options is { } o)
         {
             if (await PressAndSettle("CairnBack") is { } shut) return shut;
-            if (At() != pick || !AtOptions()) return $"a Back from the pick #{pick} went to #{At()}, not to its options";
-            if (Screen() != options) return $"the options of #{pick} show {Screen()} after a Back, {options} before";
+            if (At() != o.Opener || !AtOptions()) return $"a Back from the pick #{pick} went to #{At()}, not to its opening #{o.Opener}";
+            if (Screen() != o.Screen) return $"the options of #{pick} show {Screen()} after a Back, {o.Screen} before";
             if (await PressAndSettle("CairnStep") is { } reopen) return reopen;
-            if (At() != pick || AtOptions() || Screen() != screen) return $"the options of #{pick} and Step again show {Screen()} at #{At()}, {screen} before";
-            if (await PressAndSettle("CairnBack") is { } shut2) return shut2;
+            if (At() != pick || Screen() != screen) return $"the options of #{pick} and Step again show {Screen()} at #{At()}, {screen} before";
         }
         if (await PressAndSettle("CairnBack") is { } why) return why;
         int back = At();
         if (back == pick) return $"a Back from the pick #{pick} stayed there";
         string backScreen = Screen();
-        for (int i = 0; i < 20 && (At() != pick || AtOptions()); i++) if (await PressAndSettle("CairnStep") is { } no) return no;
+        for (int i = 0; i < 20 && At() != pick; i++) if (await PressAndSettle("CairnStep") is { } no) return no;
         if (At() != pick) return $"Steps after the Back from #{pick} (to #{back}) went to #{At()}";
         if (Screen() != screen) return $"pick #{pick} shows {Screen()} after a Back and Steps, {screen} before";
         if (await PressAndSettle("CairnStep") is { } past) return past;
@@ -831,8 +831,7 @@ internal static partial class UiCheck
         string nextScreen = Screen();
         if (await PressAndSettle("CairnBack") is { } again) return again;
         int into = At();
-        if (into == pick && AtOptions()) return $"a Back from #{next} into #{pick} stopped at its options";
-        for (int i = 0; i < 20 && (At() != pick || AtOptions()); i++) if (await PressAndSettle("CairnStep") is { } no) return no;
+        for (int i = 0; i < 20 && At() != pick; i++) if (await PressAndSettle("CairnStep") is { } no) return no;
         if (At() != pick) return $"Steps after the Back from #{next} (to #{into}) went to #{At()}";
         if (Screen() != screen) return $"pick #{pick} shows {Screen()} after a Back into it, {screen} before";
         Write($"    Back to #{back} ({backScreen}) and again; past it to #{next} ({nextScreen}), Back to #{into}");

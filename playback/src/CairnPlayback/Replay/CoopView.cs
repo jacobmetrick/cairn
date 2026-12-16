@@ -38,16 +38,12 @@ internal static class CoopView
         {
             case AuxRecord { AuxType: AuxRecord.EventOption } aux:
                 return EventOption(c, step, host, aux);
-            case AuxRecord { AuxType: AuxRecord.RestOption } aux:
-                return await RestOptionAsync(c, step, host, aux);
+            case OpenedRecord opened:
+                return await OpenAsync(c, step, host, opened);
             case RewardClaimRecord claim:
                 return await RewardClaimAsync(c, step, host, claim);
-            case ShopBuyRecord buy:
-                return await PurchaseAsync(c, step, host, buy);
             case AuxRecord { AuxType: AuxRecord.CrystalSphereClick } click:
                 return await CrystalSphereClickAsync(c, step, host, click);
-            case AuxRecord blitz when ReplayScript.BlitzEntryType(blitz) is { } entryType:
-                return await BlitzPurchaseAsync(c, step, host, blitz, entryType);
             default:
                 c.Diverge(step, step.Record.Describe(),
                     $"this decision of {c.PlayerLabel(ReplayScript.OwnerOf(step.Record) ?? 0)} sent no message a host could be handed; watch the tape as that player, or do it by hand and press Skip");
@@ -104,27 +100,22 @@ internal static class CoopView
         return true;
     }
 
-    /// <summary>A Blitz merchant purchase, as <c>MerchantEntryPurchasedMessage</c> for that player's entry of this type.</summary>
-    private static async Task<bool> BlitzPurchaseAsync(ReplayController c, ReplayStep step, ReplayHostService host, AuxRecord aux, string entryType)
+    /// <summary>What the recording player opened, as the message their game sent before anything it asked or did.</summary>
+    private static async Task<bool> OpenAsync(ReplayController c, ReplayStep step, ReplayHostService host, OpenedRecord opened)
     {
-        string who = c.PlayerLabel(aux.Owner);
-        var player = RunManager.Instance.DebugOnlyGetState()?.GetPlayer(aux.Owner);
-        MegaCrit.Sts2.Core.Entities.Merchant.MerchantEntry? entry = null;
-        c.SetWaiting($"Waiting for {who}'s Blitz merchant ({entryType})");
-        bool found = player != null && await c.WaitUntilAsync(() =>
+        switch (opened.What)
         {
-            var inventory = InventoryFor(player);
-            entry = inventory?.BlitzEntries.FirstOrDefault(e => e.IsStocked && e.GetType().Name == entryType);
-            return entry is { Id: not null };
-        }, 15);
-        if (!found)
-        {
-            c.Diverge(step, "shop", $"{who} has no available {entryType}");
-            return false;
+            case OpenedWhat.Shop: return await PurchaseAsync(c, step, host, opened);
+            case OpenedWhat.Rest: return await RestOptionAsync(c, step, host, opened);
+            case OpenedWhat.Reward: return await SelectRewardAsync(c, step, host, opened.Owner, opened.RewardType, null, opened.SetId, opened.Position, wait: false);
+            case OpenedWhat.Chest:
+                c.Log.Line($"#{step.Record.Index} step {step.Number}: {c.PlayerLabel(opened.Owner)} opens their chest");
+                host.Deliver(new TreasureChestOpenedMessage { Location = Location }, opened.Owner);
+                return true;
+            default:
+                c.Diverge(step, opened.Describe(), "this Cairn Playback does not know how to open it");
+                return false;
         }
-        c.Log.Line($"#{aux.Index} step {step.Number}: {who} {(aux.AuxType == AuxRecord.ShopCancelled ? "opens" : "buys")} Blitz {entryType} (entry {entry!.Id})");
-        host.Deliver(new MerchantEntryPurchasedMessage { id = entry.Id!.Value, Location = Location }, aux.Owner);
-        return true;
     }
 
     private static MegaCrit.Sts2.Core.Entities.Merchant.MerchantInventory? InventoryFor(Player player)
@@ -201,27 +192,6 @@ internal static class CoopView
         return true;
     }
 
-    // The recording player's rest options sent ahead of their record (by record index), for a choice inside them.
-    private static readonly HashSet<int> SentRestOptions = new();
-
-    /// <summary>
-    /// Before a choice of the recording player inside their rest-site option (Smith's card): that option, which their
-    /// game had started before the choice. Its record comes only when the option is done, after the choice (and after
-    /// whatever the watched player did meanwhile): sent there, the watched player always forged first (UKZK8EKNGQ67
-    /// floor 7 watched as player 2: player 1 picked their card at #487, player 2 chose Smith at #488). False when sending
-    /// it failed.
-    /// </summary>
-    internal static async Task<bool> RestOptionBeforeChoiceAsync(ReplayController c, ReplayStep step, ReplayHostService host, ulong owner)
-    {
-        var aux = c.NextRecordsOf(owner).SkipWhile(r => r is ChoiceRecord).FirstOrDefault() as AuxRecord;
-        if (aux is not { AuxType: AuxRecord.RestOption } || SentRestOptions.Contains(aux.Index)) return true;
-        try { if (RunManager.Instance.RestSiteSynchronizer.GetOptionsForPlayer(owner).Count == 0) return true; }
-        catch (Exception) { return true; } // not at a rest site
-        if (!await RestOptionAsync(c, step, host, aux)) return false;
-        SentRestOptions.Add(aux.Index);
-        return true;
-    }
-
     /// <summary>
     /// The room is left while another player is watched: the recording player's own skip of their unused rest-site options
     /// is on no record (their game sent it), and the game waits for every player's rest site before it goes on. Sent once
@@ -256,45 +226,26 @@ internal static class CoopView
         await c.WaitUntilAsync(() => Done() >= chosen, 10);
     }
 
-    /// <summary>
-    /// The recording player opened the shop's card removal and closed it without a card: an empty choice on the tape, and no
-    /// record of the opening. Their game had sent the purchase before it, which takes the choice's ID on every machine;
-    /// without it each later choice of theirs is one off (9DW7SEPGPVPS floor 3, 0.37.1).
-    /// </summary>
-    internal static async Task OpenRecordingPlayersRemovalAsync(ReplayController c, ReplayStep step, ReplayHostService host, ulong owner)
-    {
-        var player = RunManager.Instance.DebugOnlyGetState()?.GetPlayer(owner);
-        if (player == null || InventoryFor(player)?.CardRemovalEntry is not { Id: { } id }) return;
-        c.Log.Line($"#{step.Record.Index} step {step.Number}: {c.PlayerLabel(owner)} opens the shop's card removal (closed without a card in the recording)");
-        host.Deliver(new MerchantEntryPurchasedMessage { id = id, Location = Location }, owner);
-        await Task.CompletedTask;
-    }
-
     /// <summary>A rest-site option, by its index among that player's options.</summary>
-    private static async Task<bool> RestOptionAsync(ReplayController c, ReplayStep step, ReplayHostService host, AuxRecord aux)
+    private static async Task<bool> RestOptionAsync(ReplayController c, ReplayStep step, ReplayHostService host, OpenedRecord opened)
     {
-        if (SentRestOptions.Contains(aux.Index))
-        {
-            c.Log.Line($"#{aux.Index} step {step.Number}: {c.PlayerLabel(aux.Owner)}'s rest option {aux.DataText} was sent before their choice inside it");
-            return true;
-        }
-        string option = aux.DataText ?? "";
+        string option = opened.Which;
         var sync = RunManager.Instance.RestSiteSynchronizer;
         int Index()
         {
-            var options = sync.GetOptionsForPlayer(aux.Owner);
+            var options = sync.GetOptionsForPlayer(opened.Owner);
             for (int i = 0; i < options.Count; i++) if (options[i].OptionId == option) return i;
             return -1;
         }
-        c.SetWaiting($"Waiting for {c.PlayerLabel(aux.Owner)}'s rest site option {option}");
+        c.SetWaiting($"Waiting for {c.PlayerLabel(opened.Owner)}'s rest site option {option}");
         if (!await c.WaitUntilAsync(() => Index() >= 0, 15))
         {
-            c.Diverge(step, "rest site", $"{c.PlayerLabel(aux.Owner)} has no rest option {option}");
+            c.Diverge(step, "rest site", $"{c.PlayerLabel(opened.Owner)} has no rest option {option}");
             return false;
         }
         int index = Index();
-        c.Log.Line($"#{aux.Index} step {step.Number}: {c.PlayerLabel(aux.Owner)} chooses rest option {option} (option {index})");
-        host.Deliver(new OptionIndexChosenMessage { type = OptionIndexType.RestSite, optionIndex = (uint)index, location = Location }, aux.Owner);
+        c.Log.Line($"#{opened.Index} step {step.Number}: {c.PlayerLabel(opened.Owner)} chooses rest option {option} (option {index})");
+        host.Deliver(new OptionIndexChosenMessage { type = OptionIndexType.RestSite, optionIndex = (uint)index, location = Location }, opened.Owner);
         return true;
     }
 
@@ -317,134 +268,87 @@ internal static class CoopView
     private static readonly Dictionary<ulong, HashSet<int>> SkippedSets = new();
 
     /// <summary>
-    /// Opens the recording player's card reward for an index choice that no card claim follows: a card reward they
-    /// opened and skipped on its own screen. Its skipped claim is recorded only after the map vote, so nothing else
-    /// opens it, and the choice ID it reserves would otherwise go to that player's next choice (743C77T9VBXN watched as
-    /// the host in the old world: a rest site Smith got the skip's index result and the game threw). True when one was
-    /// opened.
-    /// </summary>
-    internal static bool OpenCardRewardForChoice(ReplayController c, ReplayStep step, ReplayHostService host, ulong owner, string? model)
-    {
-        var player = RunManager.Instance.DebugOnlyGetState()?.GetPlayer(owner);
-        if (player == null || CurrentRewardsSet(player) is not { } set) return false;
-        int i = CardRewardIndex(set, model);
-        if (i < 0) return false;
-        c.Log.Line($"#{step.Record.Index} step {step.Number}: {c.PlayerLabel(owner)} opens their card reward (set {set.Id}, reward {i}) for this choice");
-        host.Deliver(new RewardSelectedMessage { setId = set.Id, rewardIndex = i, location = Location }, owner);
-        return true;
-    }
-
-    /// <summary>
-    /// The first unselected card reward in the set, preferring one that offers <paramref name="model"/> (a Blitz
-    /// card-rewards purchase offers two, and the player may take them in either order), or -1.
-    /// </summary>
-    private static int CardRewardIndex(RewardsSet set, string? model)
-    {
-        int first = -1;
-        for (int i = 0; i < set.Rewards.Count; i++)
-        {
-            if (set.Rewards[i] is not CardReward card || card.SuccessfullySelected) continue;
-            if (model != null && card.Cards.Any(x => x.Id.ToString() == model)) return i;
-            if (first < 0) first = i;
-        }
-        return first;
-    }
-
-    /// <summary>
-    /// A reward claim, as <c>RewardSelectedMessage</c>. A claim that names its set and position (Cairn Recorder 1.9.0
-    /// on, format spec 5.7) selects that reward when it is the player's current set and still unselected; otherwise
-    /// the first unselected reward of its kind in the player's current set. A skipped reward is the player leaving the
-    /// set: <c>RewardSetSkippedMessage</c>, once per set. A card claim recorded right after that player's choice was
-    /// opened and then picked or skipped on its own screen: its opening is sent now, and the choice handed over before
-    /// answers it.
+    /// A reward claim of the recording player's: a gold, potion, relic or special-card reward taken, or a skipped reward,
+    /// which is the player leaving the set (<c>RewardSetSkippedMessage</c>, once per set).
     /// </summary>
     private static async Task<bool> RewardClaimAsync(ReplayController c, ReplayStep step, ReplayHostService host, RewardClaimRecord claim)
     {
         ulong owner = claim.Owner ?? 0;
-        var player = RunManager.Instance.DebugOnlyGetState()?.GetPlayer(owner);
-        if (player == null)
-        {
-            c.Diverge(step, "rewards", $"{c.PlayerLabel(owner)} is not in the replayed run");
-            return false;
-        }
-        // A card claim after the player's pick (every teammate's, and the recording player's before Recorder 1.9.0): the
-        // pick was handed over first and the game holds it until this opens the reward. From 1.9.0 the recording
-        // player's claim comes right before its pick (format spec 5.7), and the pick follows it.
-        bool openedCard = claim.Type == RewardType.Card && c.PreviousRecordOf(owner) is ChoiceRecord && c.NextRecordOf(owner) is not ChoiceRecord;
+        if (!claim.Skipped) return await SelectRewardAsync(c, step, host, owner, claim.Type, claim.Model, claim.SetId, claim.Position, wait: true);
         string who = c.PlayerLabel(owner);
-        if (claim.Skipped && !openedCard)
+        var player = RunManager.Instance.DebugOnlyGetState()?.GetPlayer(owner);
+        c.SetWaiting($"Waiting for {who}'s rewards");
+        if (player == null || !await c.WaitUntilAsync(() => CurrentRewardsSet(player) != null, 10))
         {
-            c.SetWaiting($"Waiting for {who}'s rewards");
-            if (!await c.WaitUntilAsync(() => CurrentRewardsSet(player) != null, 10))
-            {
-                c.Log.Line($"#{claim.Index} step {step.Number}: {who} skips {claim.Type}, but has no rewards open (nothing to send)");
-                return true;
-            }
-            var set = CurrentRewardsSet(player)!;
-            var skipped = SkippedSets.TryGetValue(owner, out var s) ? s : SkippedSets[owner] = new HashSet<int>();
-            if (!skipped.Add(set.Id)) return true;
-            c.Log.Line($"#{claim.Index} step {step.Number}: {who} leaves rewards set {set.Id}");
-            host.Deliver(new RewardSetSkippedMessage { setId = set.Id, location = Location }, owner);
+            c.Log.Line($"#{claim.Index} step {step.Number}: {who} skips {claim.Type}, but has no rewards open (nothing to send)");
             return true;
+        }
+        var set = CurrentRewardsSet(player)!;
+        var skipped = SkippedSets.TryGetValue(owner, out var s) ? s : SkippedSets[owner] = new HashSet<int>();
+        if (!skipped.Add(set.Id)) return true;
+        c.Log.Line($"#{claim.Index} step {step.Number}: {who} leaves rewards set {set.Id}");
+        host.Deliver(new RewardSetSkippedMessage { setId = set.Id, location = Location }, owner);
+        return true;
+    }
+
+    /// <summary>
+    /// A reward selected by the recording player, as <c>RewardSelectedMessage</c>: the one at the recorded set and position
+    /// while it is their current set and unselected, else the first unselected one of its kind there. With
+    /// <paramref name="wait"/> it is waited for until taken, as it is taken asynchronously: a map vote right after could leave
+    /// the room first (UKZK8EKNGQ67's joiner tape watched as the host in the old world). A reward that asks for a pick is
+    /// waited for at its claim (<see cref="AwaitRewardTakenAsync"/>).
+    /// </summary>
+    private static async Task<bool> SelectRewardAsync(ReplayController c, ReplayStep step, ReplayHostService host, ulong owner, RewardType type,
+        string? model, int? setId, int? position, bool wait)
+    {
+        string who = c.PlayerLabel(owner);
+        if (RunManager.Instance.DebugOnlyGetState()?.GetPlayer(owner) is not { } player)
+        {
+            c.Diverge(step, "rewards", $"{who} is not in the replayed run");
+            return false;
         }
         int Index()
         {
-            var set = CurrentRewardsSet(player);
-            if (set == null) return -1;
-            if (claim.SetId is { } id && claim.Position is { } at && set.Id == id && at >= 0 && at < set.Rewards.Count
-                && !set.Rewards[at].SuccessfullySelected && UiDriver.Matches(set.Rewards[at], claim.Type, claim.Model))
-                return at;
-            if (claim.Type == RewardType.Card) return CardRewardIndex(set, claim.Model);
-            for (int i = 0; i < set.Rewards.Count; i++)
-                if (!set.Rewards[i].SuccessfullySelected && UiDriver.Matches(set.Rewards[i], claim.Type, claim.Model)) return i;
+            if (CurrentRewardsSet(player) is not { } set) return -1;
+            bool Is(int i) => !set.Rewards[i].SuccessfullySelected && UiDriver.Matches(set.Rewards[i], type, model);
+            if (set.Id == setId && position is { } at && at >= 0 && at < set.Rewards.Count && Is(at)) return at;
+            for (int i = 0; i < set.Rewards.Count; i++) if (Is(i)) return i;
             return -1;
         }
-        c.SetWaiting($"Waiting for {who}'s {claim.Type} reward");
+        c.SetWaiting($"Waiting for {who}'s {type} reward");
         if (!await c.WaitUntilAsync(() => Index() >= 0, 15))
         {
             var offered = CurrentRewardsSet(player)?.Rewards.Select(r => r.GetType().Name) ?? Array.Empty<string>();
-            c.Diverge(step, "rewards", $"{who} has no {claim.Type} reward {claim.Model} to take (offered: {string.Join(", ", offered)})");
+            c.Diverge(step, "rewards", $"{who} has no {type} reward {model} to take (offered: {string.Join(", ", offered)})");
             return false;
         }
         var current = CurrentRewardsSet(player)!;
         int index = Index();
-        c.Log.Line($"#{claim.Index} step {step.Number}: {who} takes {claim.Type} {claim.Model} (set {current.Id}, reward {index})");
-        var reward = current.Rewards[index];
+        c.Log.Line($"#{step.Record.Index} step {step.Number}: {who} {(wait ? "takes" : "opens")} {type} {model} (set {current.Id}, reward {index})");
+        OpenedRewards[owner] = current.Rewards[index];
         host.Deliver(new RewardSelectedMessage { setId = current.Id, rewardIndex = index, location = Location }, owner);
-        // A card reward opened before its pick (Recorder 1.9.0 on): the pick that follows waits for it to be taken.
-        if (claim.Type == RewardType.Card && !openedCard) OpenedCards[owner] = reward;
-        // The reward is taken asynchronously (a card reward by the choice already handed over); let it land before the
-        // player's next input, or a map vote right after can leave the room before it is in the deck (UKZK8EKNGQ67's
-        // joiner tape watched as the host in the old world: floor 8 RoomExit deck checksum).
-        if (claim.Type != RewardType.Card || openedCard)
-        {
-            c.SetWaiting($"Waiting for {who}'s {claim.Type} reward to be taken");
-            if (!await c.WaitUntilAsync(() => reward.SuccessfullySelected, 5))
-                c.Log.Line($"#{claim.Index}: {who}'s {claim.Type} reward was not taken within 5 s; going on.");
-        }
+        if (wait) await AwaitRewardTakenAsync(c, owner);
         return true;
     }
 
-    /// <summary>The card reward each player's claim opened before its pick, until the pick has been handed over.</summary>
-    private static readonly Dictionary<ulong, Reward> OpenedCards = new();
+    /// <summary>The reward each player selected last, until it is taken.</summary>
+    private static readonly Dictionary<ulong, Reward> OpenedRewards = new();
 
-    /// <summary>
-    /// After a pick of <paramref name="owner"/>'s handed over: the card reward their claim opened right before it, if any,
-    /// is waited for until taken (at most 5 s), so their next input does not open another reward over it.
-    /// </summary>
-    internal static async Task AwaitCardTakenAsync(ReplayController c, ulong owner)
+    /// <summary>The reward <paramref name="owner"/> selected last is waited for until taken (at most 5 s), so their next input
+    /// does not open another over it (UKZK8EKNGQ67 floor 4, a Blitz merchant's two card rewards).</summary>
+    internal static async Task AwaitRewardTakenAsync(ReplayController c, ulong owner)
     {
-        if (!OpenedCards.Remove(owner, out var reward)) return;
+        if (!OpenedRewards.Remove(owner, out var reward)) return;
         string who = c.PlayerLabel(owner);
-        c.SetWaiting($"Waiting for {who}'s card reward to be taken");
+        c.SetWaiting($"Waiting for {who}'s reward to be taken");
         if (!await c.WaitUntilAsync(() => reward.SuccessfullySelected, 5))
-            c.Log.Line($"{who}'s card reward was not taken within 5 s of their pick; going on.");
+            c.Log.Line($"{who}'s {reward.GetType().Name} was not taken within 5 s; going on.");
     }
 
     /// <summary>A purchase, as <c>MerchantEntryPurchasedMessage</c> with the entry's ID in that player's own shop.</summary>
-    private static async Task<bool> PurchaseAsync(ReplayController c, ReplayStep step, ReplayHostService host, ShopBuyRecord buy)
+    private static async Task<bool> PurchaseAsync(ReplayController c, ReplayStep step, ReplayHostService host, OpenedRecord buy)
     {
-        ulong owner = buy.Owner ?? 0;
+        ulong owner = buy.Owner;
         var player = RunManager.Instance.DebugOnlyGetState()?.GetPlayer(owner);
         string who = c.PlayerLabel(owner);
         MegaCrit.Sts2.Core.Entities.Merchant.MerchantEntry? entry = null;
@@ -452,39 +356,25 @@ internal static class CoopView
         bool found = player != null && await c.WaitUntilAsync(() =>
         {
             var inventory = InventoryFor(player);
-            return inventory != null && (entry = UiDriver.FindEntry(inventory, buy)) is { Id: not null };
+            entry = inventory == null ? null : buy.ShopKind != null ? UiDriver.FindEntry(inventory, buy)
+                : inventory.BlitzEntries.FirstOrDefault(e => e.IsStocked && e.GetType().Name == buy.Which);
+            return entry is { Id: not null };
         }, 15);
         if (!found)
         {
-            c.Diverge(step, "shop", $"{who} has no {buy.EntryKind} {buy.Model} for sale in slot {buy.Slot}");
+            c.Diverge(step, "shop", $"{who} has no {buy.Which} {buy.Model} for sale");
             return false;
         }
-        c.Log.Line($"#{buy.Index} step {step.Number}: {who} buys {buy.EntryKind} {buy.Model} (entry {entry!.Id})");
+        c.Log.Line($"#{buy.Index} step {step.Number}: {who} opens shop entry {buy.Which} {buy.Model} (entry {entry!.Id})");
         host.Deliver(new MerchantEntryPurchasedMessage { id = entry.Id!.Value, Location = Location }, owner);
         return true;
-    }
-
-    private static readonly HashSet<(ulong Player, int Floor)> ChestsOpened = new();
-
-    /// <summary>
-    /// Before the recording player's first relic pick in a treasure room: the chest opening their game announced to
-    /// the host (the tape has no record of a local player's own chest opening).
-    /// </summary>
-    public static void OpenRecordingPlayersChest(ReplayController c, ReplayStep step, ReplayHostService host, ulong owner)
-    {
-        int floor = RunManager.Instance.DebugOnlyGetState()?.TotalFloor ?? -1;
-        if (!ChestsOpened.Add((owner, floor))) return;
-        c.Log.Line($"#{step.Record.Index} step {step.Number}: {c.PlayerLabel(owner)} opens their chest");
-        host.Deliver(new TreasureChestOpenedMessage { Location = Location }, owner);
     }
 
     /// <summary>Forgets what was sent in an earlier replay.</summary>
     public static void Reset()
     {
         SkippedSets.Clear();
-        SentRestOptions.Clear();
-        ChestsOpened.Clear();
-        OpenedCards.Clear();
+        OpenedRewards.Clear();
         Spheres.Clear();
     }
 
@@ -499,9 +389,6 @@ internal static class CoopView
         }
         switch (message)
         {
-            case OptionIndexChosenMessage { type: OptionIndexType.RestSite }:
-                // The tape's rest_option record for this player drives the rest site.
-                return true;
             case RestSiteSkippedMessage:
                 // Leaving a rest site with options unused: their game sends this by itself as they leave, and so does this one.
                 return true;
@@ -509,10 +396,6 @@ internal static class CoopView
                 return await UiDriver.ChooseEventOptionAsync(c, step, null, (int)chosen.optionIndex, null);
             case VotedForSharedEventOptionMessage vote:
                 return await UiDriver.ChooseEventOptionAsync(c, step, null, (int)vote.optionIndex, null);
-            case TreasureChestOpenedMessage:
-                await UiDriver.OpenTreasureChestAsync(c);
-                c.Log.Line($"#{record.Index} step {step.Number}: opened the chest");
-                return true;
             case CrystalSphereRewardsMessage sphere:
                 return await FinishLocalSphereAsync(c, step, sphere);
             default:

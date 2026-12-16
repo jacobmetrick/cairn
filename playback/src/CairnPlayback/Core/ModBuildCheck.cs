@@ -62,9 +62,17 @@ public static class ModBuildCheck
         return result;
     }
 
+    /// <summary>
+    /// Why a tape from before Cairn Recorder 1.22.0 is not replayed, or null: it lacks the Opened records (capability 13,
+    /// format spec 5.7), so it does not say what each of its choices belongs to.
+    /// </summary>
+    public static string? OldTape(CborValue header) =>
+        CborMap.ToObject(header.Get(141)) is List<object?> caps && caps.Contains(13L) ? null
+            : "Recorded by an older Cairn Recorder, before 1.22.0, which this Cairn Playback can't replay.";
+
     /// <summary>The check for a tape: its header against the running game's version and loaded mods.</summary>
     public static ModBuildVerdict Check(CborValue header, string? runningVersion, IReadOnlyList<LiveMod> live) =>
-        Compare(header.GetText(2), RecordedMods(header), runningVersion, live);
+        OldTape(header) is { } old ? new ModBuildVerdict(old, Array.Empty<string>()) : Compare(header.GetText(2), RecordedMods(header), runningVersion, live);
 
     /// <summary>
     /// The comparison. <paramref name="runningVersion"/> null or unreadable: the version is not compared (a note);

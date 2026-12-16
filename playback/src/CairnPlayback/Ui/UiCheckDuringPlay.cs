@@ -91,8 +91,6 @@ internal static partial class UiCheck
             if (after > 0 && after != before) bad = $"{after} divergence(s), first: {s.Controller!.Divergences[0]}";
             var made = StepBack.Backs.Skip(rows).ToList();
             if (what == 'f') { if (s.Floor != floorNow) bad ??= $"landed on floor {s.Floor}"; }
-            // From an open choice a Back goes to its options, with no Back made when only the replay's own view was up.
-            else if (made.Count == 0 && s.Controller?.AtOptions == true && what is 'b' or 't') { }
             else if (made.Count == 0 && !(s.Notice?.Contains("first decision") ?? false) && what != 'n') bad ??= "no Back was made";
             else if (made.Count > 0)
             {

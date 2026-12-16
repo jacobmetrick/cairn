@@ -138,6 +138,35 @@ internal static class UiDriver
             $"room {RunManager.Instance.DebugOnlyGetState()?.CurrentRoom?.GetType().Name}).");
     }
 
+    // ---------------------------------------------------------------- openings
+
+    /// <summary>Opens what the watched player opened (<see cref="OpenedRecord"/>): the purchase, rest option, reward or chest
+    /// starts as their click did, and what it asks for is the next records'.</summary>
+    public static async Task<bool> OpenAsync(ReplayController c, ReplayStep step, OpenedRecord opened)
+    {
+        switch (opened.What)
+        {
+            case OpenedWhat.Shop when opened.ShopKind is not null:
+                return await BuyAsync(c, step, opened);
+            case OpenedWhat.Shop:
+                return await BuyBlitzAsync(c, step, opened.Which);
+            case OpenedWhat.Rest:
+                return await ChooseRestOptionAsync(c, step, opened.Which);
+            case OpenedWhat.Reward when opened.RewardType != RewardType.None:
+                if (!await ClaimRewardAsync(c, step, opened.RewardType, null, opened.SetId, opened.Position)) return false;
+                if (opened.RewardType != RewardType.Card || await c.WaitUntilAsync(() => FindPendingCardReward() != null, 5)) return true;
+                c.Diverge(step, "rewards", "the card reward opened no card screen");
+                return false;
+            case OpenedWhat.Chest:
+                await OpenTreasureChestAsync(c);
+                c.Log.Line($"#{step.Record.Index} step {step.Number}: opened the chest");
+                return true;
+            default:
+                c.Diverge(step, opened.Describe(), "this Cairn Playback does not know how to open it");
+                return false;
+        }
+    }
+
     // ---------------------------------------------------------------- treasure
 
     /// <summary>The relics the treasure room shows on offer: none while its chest is closed.</summary>
@@ -217,21 +246,16 @@ internal static class UiDriver
 
     // ---------------------------------------------------------------- rest site
 
-    public static async Task<bool> ChooseRestOptionAsync(ReplayController c, ReplayStep step, string optionId, bool quiet = false)
+    private static async Task<bool> ChooseRestOptionAsync(ReplayController c, ReplayStep step, string optionId)
     {
-        if (quiet && FindAll<NRestSiteRoom>(RunNode).Count == 0) return false;
         c.SetWaiting($"Waiting for rest site option {optionId}");
         NRestSiteButton? target = null;
         bool found = await c.WaitUntilAsync(() =>
-            (target = FindAll<NRestSiteButton>(RunNode).FirstOrDefault(b => Usable(b) && b.Option.OptionId == optionId && b.Option.IsEnabled)) != null,
-            quiet ? 3 : 15);
+            (target = FindAll<NRestSiteButton>(RunNode).FirstOrDefault(b => Usable(b) && b.Option.OptionId == optionId && b.Option.IsEnabled)) != null, 15);
         if (!found)
         {
-            if (!quiet)
-            {
-                var offered = FindAll<NRestSiteButton>(RunNode).Select(b => b.Option.OptionId);
-                c.Diverge(step, "rest site", $"option {optionId} is not available (offered: {string.Join(", ", offered)})");
-            }
+            var offered = FindAll<NRestSiteButton>(RunNode).Select(b => b.Option.OptionId);
+            c.Diverge(step, "rest site", $"option {optionId} is not available (offered: {string.Join(", ", offered)})");
             return false;
         }
         c.Log.Line($"#{step.Record.Index} step {step.Number}: rest option {optionId}");
@@ -239,52 +263,36 @@ internal static class UiDriver
         return true;
     }
 
-    /// <summary>Rest option <paramref name="optionId"/> can be chosen now (waits a moment for the room, as its quiet choice does).</summary>
-    public static Task<bool> RestOptionReadyAsync(ReplayController c, string optionId) => c.WaitUntilAsync(() =>
-        FindAll<NRestSiteButton>(RunNode).Any(b => Usable(b) && b.Option.OptionId == optionId && b.Option.IsEnabled), 3);
-
     // ---------------------------------------------------------------- rewards
 
     private static NRewardsScreen? RewardsScreen => FindAll<NRewardsScreen>(RunNode).FirstOrDefault(s => s.IsVisibleInTree());
 
     public static bool IsRewardsScreenUp => RewardsScreen != null;
 
-    public static bool IsInRestSite => FindAll<NRestSiteRoom>(RunNode).Count > 0;
-
-    /// <summary>True in a shop, the Fake Merchant event's included.</summary>
-    public static bool IsInShop => TryInventory() != null;
-
     /// <summary>
-    /// Claims the reward on the rewards screen: the one the claim names by set ID and position (keys 10 and 11, Cairn
-    /// Recorder 1.9.0 on) when the screen shows that set, else by type and model. A card claim before its pick (an input,
-    /// <see cref="ReplayScript.PickClaims"/>) opens the card reward and waits for its screen to ask; the pick answers it.
+    /// Claims the reward on the rewards screen: the one the claim names by set ID and position (keys 10 and 11) when the
+    /// screen shows that set, else by type and model.
     /// </summary>
-    public static async Task<bool> ClaimRewardAsync(ReplayController c, ReplayStep step, RewardClaimRecord claim)
-    {
-        if (!await ClaimRewardAsync(c, step, claim.Type, claim.Model, claim)) return false;
-        if (claim.Type != RewardType.Card) return true;
-        if (await c.WaitUntilAsync(() => FindPendingCardReward() != null, 5)) return true;
-        c.Diverge(step, "rewards", $"the card reward {claim.Model} opened no card screen");
-        return false;
-    }
+    public static Task<bool> ClaimRewardAsync(ReplayController c, ReplayStep step, RewardClaimRecord claim) =>
+        ClaimRewardAsync(c, step, claim.Type, claim.Model, claim.SetId, claim.Position);
 
     private static readonly FieldInfo? ScreenRewardsSet =
         typeof(NRewardsScreen).GetField("_rewardsSet", BindingFlags.Instance | BindingFlags.NonPublic);
 
-    /// <summary>The reward the claim names by set ID and position, when the rewards screen shows that set; else null.</summary>
-    private static Reward? RewardAtSlot(NRewardsScreen screen, RewardClaimRecord? claim)
+    /// <summary>The reward a record names by set ID and position, when the rewards screen shows that set; else null.</summary>
+    private static Reward? RewardAtSlot(NRewardsScreen screen, int? setId, int? at)
     {
-        if (claim?.SetId is not { } id || claim.Position is not { } position) return null;
+        if (setId is not { } id || at is not { } position) return null;
         if (ScreenRewardsSet?.GetValue(screen) is not RewardsSet set || set.Id != id) return null;
         var rewards = set.Rewards.ToList();
         return position >= 0 && position < rewards.Count ? rewards[position] : null;
     }
 
     /// <summary>
-    /// Clicks the reward of this type (and model, when given) on the rewards screen; the one at the claim's slot first
+    /// Clicks the reward of this type (and model, when given) on the rewards screen; the one at the recorded slot first
     /// (<see cref="RewardAtSlot"/>).
     /// </summary>
-    public static async Task<bool> ClaimRewardAsync(ReplayController c, ReplayStep step, RewardType type, string? model, RewardClaimRecord? claim = null)
+    private static async Task<bool> ClaimRewardAsync(ReplayController c, ReplayStep step, RewardType type, string? model, int? setId, int? position)
     {
         c.SetWaiting($"Waiting for the {type} reward");
         NRewardButton? target = null;
@@ -292,11 +300,9 @@ internal static class UiDriver
         bool found = await c.WaitUntilAsync(() =>
         {
             if (RewardsScreen is not { } screen) return false;
-            var slot = RewardAtSlot(screen, claim);
+            var slot = RewardAtSlot(screen, setId, position);
             target = FindAll<NRewardButton>(screen).Where(b => Usable(b) && Matches(b.Reward, type, model))
                 .OrderBy(b => slot != null && ReferenceEquals(b.Reward, slot) ? 0 : 1)
-                // Of several card rewards, the one offering the card the tape says was taken (see OpenCardRewardAsync).
-                .ThenBy(b => b.Reward is CardReward cr && model != null && cr.Cards.Any(card => card.Id.ToString() == model) ? 0 : 1)
                 .FirstOrDefault();
             exact = target != null && slot != null && ReferenceEquals(target.Reward, slot);
             return target != null;
@@ -308,7 +314,7 @@ internal static class UiDriver
             return false;
         }
         c.Log.Line($"#{step.Record.Index} step {step.Number}: claim {DescribeReward(target!.Reward)}"
-                   + (exact ? $" (set #{claim!.SetId} reward {claim.Position})" : claim?.SetId != null ? " (not at its recorded slot)" : ""));
+                   + (exact ? $" (set #{setId} reward {position})" : setId != null ? " (not at its recorded slot)" : ""));
         target!.ForceClick();
         return true;
     }
@@ -320,6 +326,7 @@ internal static class UiDriver
         RewardType.Relic => reward is RelicReward r && (model == null || r.Relic?.Id.ToString() == model),
         RewardType.Card => reward is CardReward,
         RewardType.RemoveCard => reward?.GetType().Name.Contains("Remov") == true,
+        RewardType.CardUpgrade => reward is CardUpgradeReward,
         RewardType.SpecialCard => reward?.GetType().Name.Contains("Special") == true,
         _ => false,
     };
@@ -331,58 +338,6 @@ internal static class UiDriver
         null => "none",
         _ => reward.GetType().Name,
     };
-
-    /// <summary>
-    /// Clicks a card reward on the rewards screen and waits for its screen to ask for a pick: the one that offers
-    /// <paramref name="model"/> (the card the tape says was taken from it) when given and offered, otherwise the first.
-    /// A screen can hold several card rewards (a Blitz card-rewards entry offers two), and the order they are taken in
-    /// is the order their cards enter the deck; taking them in screen order changed the next fight's draw
-    /// (UKZK8EKNGQ67, floor 4).
-    /// </summary>
-    public static async Task<bool> OpenCardRewardAsync(ReplayController c, string? model = null, RewardClaimRecord? claim = null)
-    {
-        var screen = RewardsScreen;
-        if (screen == null || NOverlayStack.Instance?.Peek() != screen) return false;
-        var buttons = FindAll<NRewardButton>(screen).Where(b => Usable(b) && b.Reward is CardReward).ToList();
-        // The claim's recorded slot first (keys 10 and 11: a card reward opened, then skipped, has it too).
-        var slot = RewardAtSlot(screen, claim);
-        var button = buttons.FirstOrDefault(b => slot != null && ReferenceEquals(b.Reward, slot)) ?? (model == null ? null : buttons.FirstOrDefault(b => ((CardReward)b.Reward!).Cards.Any(card => card.Id.ToString() == model)))
-            ?? buttons.FirstOrDefault();
-        if (button == null) return false;
-        button.ForceClick();
-        return await c.WaitUntilAsync(() => FindPendingCardReward() != null, 5);
-    }
-
-    /// <summary>
-    /// The card rewards on the rewards screen, when it is on top: what each offers (for <see cref="CardRewardPlan"/>)
-    /// and the button that opens it. Empty otherwise.
-    /// </summary>
-    public static List<(NRewardButton Button, CardRewardOffer Offer)> CardRewardOffers()
-    {
-        var result = new List<(NRewardButton, CardRewardOffer)>();
-        var screen = RewardsScreen;
-        if (screen == null || NOverlayStack.Instance?.Peek() != screen) return result;
-        foreach (var b in FindAll<NRewardButton>(screen))
-        {
-            if (!Usable(b) || b.Reward is not CardReward cr) continue;
-            var alternatives = CardRewardAlternative.Generate(cr).Select(a => a.AfterSelected switch
-            {
-                PostAlternateCardRewardAction.EndSelectionAndDoNotCompleteReward => CardRewardAltKind.Close,
-                PostAlternateCardRewardAction.EndSelectionAndCompleteReward => CardRewardAltKind.Complete,
-                _ => CardRewardAltKind.Stay,
-            }).ToList();
-            result.Add((b, new CardRewardOffer(cr.Cards.Select(card => card.Id.ToString()).ToList(), alternatives)));
-        }
-        return result;
-    }
-
-    /// <summary>Clicks this card reward's button and waits for its screen to ask for a pick.</summary>
-    public static async Task<bool> OpenCardRewardAsync(ReplayController c, NRewardButton button)
-    {
-        if (!Usable(button)) return false;
-        button.ForceClick();
-        return await c.WaitUntilAsync(() => FindPendingCardReward() != null, 5);
-    }
 
     private static readonly FieldInfo? CardRewardCompletion =
         typeof(NCardRewardSelectionScreen).GetField("_completionSource", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -584,44 +539,25 @@ internal static class UiDriver
 
     // ---------------------------------------------------------------- shop
 
-    /// <summary>
-    /// Opens the shop's card removal service, as its button does, for a removal the recording opened and cancelled
-    /// (the empty deck choice that follows cancels it). False when not in a shop or the service is used up.
-    /// </summary>
-    public static async Task<bool> OpenCardRemovalAsync(ReplayController c, ReplayStep step)
+    private static async Task<bool> BuyAsync(ReplayController c, ReplayStep step, OpenedRecord buy)
     {
-        if (TryInventory()?.CardRemovalEntry is not { IsStocked: true } removal) return false;
-        if (!await WaitForPurchaseSlotAsync(c, step)) return false;
-        _ = TaskHelper.RunSafely(GameBuild.PurchaseLocal(removal));
-        return true;
-    }
-
-    /// <summary>The shop's card removal can be bought now (waits a moment for a purchase still running).</summary>
-    public static async Task<bool> CardRemovalReadyAsync(ReplayController c) =>
-        TryInventory() is { CardRemovalEntry: { IsStocked: true } } inventory && await c.WaitUntilAsync(() => !GameBuild.PurchaseInFlight(inventory), 3);
-
-    public static async Task<bool> BuyAsync(ReplayController c, ReplayStep step, ShopBuyRecord buy, bool quiet = false)
-    {
-        // A card removal asks for a choice, and so does a relic whose pickup picks cards (Gnarled Hammer, Punch Dagger:
-        // 29NTCMDF6R1Q and 2Q8ER2S6B9XM write the deck choice before the purchase), so only those are started early.
-        if (quiet && buy.EntryKind is not (ShopEntryKind.CardRemoval or ShopEntryKind.Relic)) return false;
-        c.SetWaiting($"Waiting for the shop ({buy.EntryKind} {buy.Model})");
+        c.SetWaiting($"Waiting for the shop ({buy.Which} {buy.Model})");
         MerchantInventory? inventory = null;
-        if (!await c.WaitUntilAsync(() => (inventory = TryInventory()) != null, quiet ? 2 : 15))
+        if (!await c.WaitUntilAsync(() => (inventory = TryInventory()) != null, 15))
         {
-            if (!quiet) c.Diverge(step, "shop", "the game is not in a shop");
+            c.Diverge(step, "shop", "the game is not in a shop");
             return false;
         }
         var entry = FindEntry(inventory!, buy);
         if (entry == null)
         {
-            if (!quiet) c.Diverge(step, "shop", $"{buy.EntryKind} {buy.Model} is not for sale in slot {buy.Slot}");
+            c.Diverge(step, "shop", $"{buy.Which} {buy.Model} is not for sale in slot {buy.Position}");
             return false;
         }
         if (buy.Price is { } price && entry.Cost != price)
             c.Diverge(step, "shop", $"{buy.Model} costs {entry.Cost}, recorded {price}", pause: false);
         if (!await WaitForPurchaseSlotAsync(c, step)) return false;
-        c.Log.Line($"#{buy.Index} step {step.Number}: buy {buy.EntryKind} {buy.Model}");
+        c.Log.Line($"#{buy.Index} step {step.Number}: buy {buy.Which} {buy.Model}");
         _ = TaskHelper.RunSafely(GameBuild.PurchaseLocal(entry));
         return true;
     }
@@ -659,27 +595,26 @@ internal static class UiDriver
 
     private static MerchantEntry? RecordedSlot(MerchantInventory inv, ShopBuyRecord buy)
     {
-#if STS2_0113_OR_LATER // MerchantEntry.Id is new in v0.114; v0.111 matches by slot below
-        if (buy.EntryId is { } id && inv.AllEntries.FirstOrDefault(e => e.Id == id) is { } byId) return byId;
-#endif
-        IReadOnlyList<MerchantEntry> list = buy.EntryKind switch
-        {
-            ShopEntryKind.CharacterCard => inv.CharacterCardEntries,
-            ShopEntryKind.ColorlessCard => inv.ColorlessCardEntries,
-            ShopEntryKind.Relic => inv.RelicEntries,
-            ShopEntryKind.Potion => inv.PotionEntries,
-            _ => inv.CardRemovalEntry is { } r ? new MerchantEntry[] { r } : Array.Empty<MerchantEntry>(),
-        };
+        var list = EntriesOf(inv, buy.EntryKind);
         int slot = buy.EntryKind == ShopEntryKind.CardRemoval ? 0 : buy.Slot;
         return slot >= 0 && slot < list.Count ? list[slot] : null;
     }
+
+    private static IReadOnlyList<MerchantEntry> EntriesOf(MerchantInventory inv, ShopEntryKind kind) => kind switch
+    {
+        ShopEntryKind.CharacterCard => inv.CharacterCardEntries,
+        ShopEntryKind.ColorlessCard => inv.ColorlessCardEntries,
+        ShopEntryKind.Relic => inv.RelicEntries,
+        ShopEntryKind.Potion => inv.PotionEntries,
+        _ => inv.CardRemovalEntry is { } r ? new MerchantEntry[] { r } : Array.Empty<MerchantEntry>(),
+    };
 
     /// <summary>
     /// Buys the first available Blitz merchant entry of the recorded type (for example
     /// <c>BlitzMerchantColorlessCardRewardEntry</c>). The card reward, relic claims or deck selection it opens are
     /// the records that follow.
     /// </summary>
-    public static async Task<bool> BuyBlitzAsync(ReplayController c, ReplayStep step, string entryType)
+    private static async Task<bool> BuyBlitzAsync(ReplayController c, ReplayStep step, string entryType)
     {
         c.SetWaiting($"Waiting for the Blitz merchant ({entryType})");
         MerchantInventory? inventory = null;
@@ -823,25 +758,13 @@ internal static class UiDriver
         catch { return null; }
     }
 
-    internal static MerchantEntry? FindEntry(MerchantInventory inv, ShopBuyRecord buy)
+    /// <summary>The stocked entry of a normal shop that a purchase was opened on: its slot's, else the first of its model.</summary>
+    internal static MerchantEntry? FindEntry(MerchantInventory inv, OpenedRecord buy)
     {
-        // A tape translated from a Spire Codex journal names the entry, which also tells a colorless card from a character card.
-#if STS2_0113_OR_LATER // MerchantEntry.Id is new in v0.114; v0.111 matches by slot below
-        if (buy.EntryId is { } id && inv.AllEntries.FirstOrDefault(e => e.Id == id && e.IsStocked && (buy.Model == null || ModelOf(e) == buy.Model)) is { } byId)
-            return byId;
-#endif
-        IReadOnlyList<MerchantEntry> list = buy.EntryKind switch
-        {
-            ShopEntryKind.CharacterCard => inv.CharacterCardEntries,
-            ShopEntryKind.ColorlessCard => inv.ColorlessCardEntries,
-            ShopEntryKind.Relic => inv.RelicEntries,
-            ShopEntryKind.Potion => inv.PotionEntries,
-            _ => inv.CardRemovalEntry is { } r ? new MerchantEntry[] { r } : Array.Empty<MerchantEntry>(),
-        };
-        if (buy.EntryKind == ShopEntryKind.CardRemoval) return list.FirstOrDefault(e => e.IsStocked);
-        bool IsModel(MerchantEntry e) => buy.Model == null || ModelOf(e) == buy.Model;
-        if (buy.Slot >= 0 && buy.Slot < list.Count && list[buy.Slot].IsStocked && IsModel(list[buy.Slot])) return list[buy.Slot];
-        return list.FirstOrDefault(e => e.IsStocked && IsModel(e));
+        if (buy.ShopKind is not { } kind) return null;
+        var list = EntriesOf(inv, kind);
+        bool IsModel(MerchantEntry e) => e.IsStocked && (buy.Model == null || ModelOf(e) == buy.Model);
+        return buy.Position is { } slot && slot >= 0 && slot < list.Count && IsModel(list[slot]) ? list[slot] : list.FirstOrDefault(IsModel);
     }
 
     private static string? ModelOf(MerchantEntry e) => e switch

@@ -19,14 +19,13 @@ internal sealed partial class ReplayController
 
     /// <summary>
     /// The replay's own state at a copy, written back with it: what it has seen of the game (actions, boundaries and
-    /// their snapshots), the recorded checksums matched, inputs started early, resumes still to reset, teammates' choice
+    /// their snapshots), the recorded checksums matched, resumes still to reset, teammates' choice
     /// IDs, the mod-state replay's progress and a held mod-screen pick. What the game did after the copy is the future again.
     /// </summary>
     internal sealed class Mark
     {
         public int ObservedActions, ObservedActionCursor, Checksums;
         public Dictionary<BoundaryType, int> Observed = new(), Consumed = new(), Snapshots = new();
-        public int[] PreExecuted = Array.Empty<int>();
         public Dictionary<ulong, int> LiveResumes = new();
         public Dictionary<ulong, uint> TeammateChoices = new();
         public (int[], KeyValuePair<int, int>[])? Resume;
@@ -44,7 +43,6 @@ internal sealed partial class ReplayController
         Observed = new(_observedBoundaries),
         Consumed = new(_consumedBoundaries),
         Snapshots = _snapshots.ToDictionary(kv => kv.Key, kv => kv.Value.Count),
-        PreExecuted = _preExecuted.ToArray(),
         LiveResumes = new(_liveResumes),
         TeammateChoices = new(_teammateChoices),
         Resume = _resumeReload?.Save(),
@@ -70,8 +68,6 @@ internal sealed partial class ReplayController
             int keep = Math.Min(m.Snapshots.GetValueOrDefault(type), list.Count);
             list.RemoveRange(keep, list.Count - keep);
         }
-        _preExecuted.Clear();
-        _preExecuted.UnionWith(m.PreExecuted);
         _liveResumes.Clear();
         foreach (var (k, v) in m.LiveResumes) _liveResumes[k] = v;
         _teammateChoices.Clear();
@@ -145,7 +141,7 @@ internal sealed partial class ReplayController
     /// </summary>
     private async Task<BackGate> BackGateAsync(ReplayStep step)
     {
-        if (!StepBack.Enabled || !step.IsDecision || _preExecuted.Contains(step.Record.Index) || HandedOver) return BackGate.Go;
+        if (!StepBack.Enabled || !step.IsDecision || HandedOver) return BackGate.Go;
         // A resume's reset of the counters first: a copy taken before it would hold the counters from before the reset,
         // which runs only once (29NTCMDF6R1Q #815 in the old world).
         _resumeReload?.BeforeRecord(step.Record.Index, Log.Line);
@@ -157,40 +153,26 @@ internal sealed partial class ReplayController
         if (Script.IsTeammates(step.Record))
         {
             if (!CombatManager.Instance.IsInProgress && (StepBack.OnRewardScreen(Script, step.Record.Index) || RoomScreens.Kind() != null))
-                await FightCopies.CaptureInRoomAsync(this, step.Record.Index, step.Record is RewardClaimRecord or ChoiceRecord, waitSeconds: 0);
+                await FightCopies.CaptureInRoomAsync(this, step.Record.Index, step.Record is RewardClaimRecord or ChoiceRecord or OpenedRecord { What: OpenedWhat.Reward }, waitSeconds: 0);
             return await StepBack.AtGateAsync(this, step);
         }
         int? insideOption = null;
-        bool joined = false, stops = false;
         if (!CombatManager.Instance.IsInProgress)
         {
             insideOption = await InsideOptionAsync(step);
-            if (insideOption is int o)
-            {
-                joined = step.Record is ChoiceRecord && _broker.HasPending && RewardScreen.Offered() == null;
-                var kind = RoomScreens.Kind();
-                stops = kind is CopyKind.Shop or CopyKind.Event;
-                StepBack.InsideOption(TapePath, step.Record.Index, o, joined, stops);
-                if (joined) Log.Line($"#{step.Record.Index}: a choice inside the option at #{o}; {(stops ? $"a stop of its own for Back ({(kind == CopyKind.Shop ? "a purchase" : "an event")})" : "one decision with it")}.");
-            }
+            if (insideOption is int o) StepBack.InsideOption(TapePath, step.Record.Index, o);
+            // A choice inside an option or an opening is a stop of its own without a copy: the room is never idle while its
+            // screen is open (waiting for it cost 5 s at every card pick), and a Back to it starts from the copy taken before
+            // what opened it.
+            if (step.Record is ChoiceRecord && (Script.Openers.ContainsKey(step.Record.Index)
+                || insideOption != null && _broker.HasPending && RewardScreen.Offered() == null))
+                return await StepBack.AtGateAsync(this, step);
         }
-        // A joined choice is no decision of its own for Back, but a load can be on its way to it: a seat switch made while
-        // the other seat's Blitz purchase waits for its card choice aims there (UKZK8EKNGQ67 #326 as player 1 to player
-        // 2's #327, 0.32.1). It arrives here, else the replay ran on past it.
-        // Inside a purchase (0.34.1) or an event's option (0.35.0) it is a stop of its own, still without a copy: the room is never idle while the choice's screen
-        // is open (the 5 s waits 0.32.1 took away), and a Back to it starts from the option's copy.
-        if (joined) return stops || StepBack.Target == step.Record.Index ? await StepBack.AtGateAsync(this, step) : BackGate.Go;
-        // A card pick whose claim came before it (Recorder 1.9.0 on): the claim opened the card screen, and the two are one
-        // decision for Back, made at the claim (or at the reward's first pick: J342LPTVTCR2 #113-#115), whose gate took the
-        // copy. The rewards screen under the open card screen is not idle until the pick, so a copy here only waited out
-        // its timeout (5 s at every card pick, LHDBKP9JATAT #279-#280).
-        if (Script.PickClaims.TryGetValue(step.Record.Index, out int claim) && claim < step.Record.Index)
-            return await StepBack.AtGateAsync(this, step);
         // Outside a fight (a won fight's reward screen, a rest site, a shop, an event): a copy of the run first. Inside an
         // option, only a rewards screen it offered can take one (a screen of the option's own holds its progress in nodes).
         if (!CombatManager.Instance.IsInProgress && (StepBack.OnRewardScreen(Script, step.Record.Index) || RoomScreens.Kind() != null)
             && (insideOption == null || RewardScreen.Offered() != null))
-            await FightCopies.CaptureInRoomAsync(this, step.Record.Index, step.Record is RewardClaimRecord or ChoiceRecord, insideOption != null);
+            await FightCopies.CaptureInRoomAsync(this, step.Record.Index, step.Record is RewardClaimRecord or ChoiceRecord or OpenedRecord { What: OpenedWhat.Reward }, insideOption != null);
         return await StepBack.AtGateAsync(this, step);
     }
 
@@ -206,7 +188,6 @@ internal sealed partial class ReplayController
     {
         int floor = RunManager.Instance.DebugOnlyGetState()?.TotalFloor ?? -1;
         if (RoomScreens.Kind() is not CopyKind kind) { _roomOpener = null; return null; }
-        // Before this step in the script's order: a Blitz purchase's record comes after its card choice's (0.32.1).
         if (_roomOpener is { } o && o.Floor == floor && Script.Precedes(o.Record, step.Record.Index)
             && step.Record is not ActionRecord { TypeName: "NetVoteForMapCoordAction" }
             && RoomScreens.OptionUnderWay(kind)
