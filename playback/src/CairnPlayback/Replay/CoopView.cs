@@ -265,11 +265,14 @@ internal static class CoopView
         catch { return null; }
     }
 
-    private static readonly Dictionary<ulong, HashSet<int>> SkippedSets = new();
+    // The sets themselves, not their IDs: a resume starts the IDs at 0 again (0.40.9).
+    private static readonly HashSet<RewardsSet> SkippedSets = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
     /// A reward claim of the recording player's: a gold, potion, relic or special-card reward taken, or a skipped reward,
-    /// which is the player leaving the set (<c>RewardSetSkippedMessage</c>, once per set).
+    /// which is the player leaving the set (<c>RewardSetSkippedMessage</c>, once per set). A tape has one such record for each
+    /// reward left behind, one right after the other: the first left the set, and the others find it gone (0.40.9; each waited
+    /// 10 s for rewards that had closed).
     /// </summary>
     private static async Task<bool> RewardClaimAsync(ReplayController c, ReplayStep step, ReplayHostService host, RewardClaimRecord claim)
     {
@@ -277,6 +280,8 @@ internal static class CoopView
         if (!claim.Skipped) return await SelectRewardAsync(c, step, host, owner, claim.Type, claim.Model, claim.SetId, claim.Position, wait: true);
         string who = c.PlayerLabel(owner);
         var player = RunManager.Instance.DebugOnlyGetState()?.GetPlayer(owner);
+        if (player != null && CurrentRewardsSet(player) == null && c.Cursor > 0 && c.Cursor <= c.Script.Steps.Count
+            && c.Script.Steps[c.Cursor - 1].Record is RewardClaimRecord { Skipped: true } before && before.Owner == claim.Owner) return true;
         c.SetWaiting($"Waiting for {who}'s rewards");
         if (player == null || !await c.WaitUntilAsync(() => CurrentRewardsSet(player) != null, 10))
         {
@@ -284,8 +289,7 @@ internal static class CoopView
             return true;
         }
         var set = CurrentRewardsSet(player)!;
-        var skipped = SkippedSets.TryGetValue(owner, out var s) ? s : SkippedSets[owner] = new HashSet<int>();
-        if (!skipped.Add(set.Id)) return true;
+        if (!SkippedSets.Add(set)) return true;
         c.Log.Line($"#{claim.Index} step {step.Number}: {who} leaves rewards set {set.Id}");
         host.Deliver(new RewardSetSkippedMessage { setId = set.Id, location = Location }, owner);
         return true;

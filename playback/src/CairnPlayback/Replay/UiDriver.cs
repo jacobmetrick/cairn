@@ -54,8 +54,10 @@ internal static class UiDriver
         return found;
     }
 
+    /// <summary>Not a control on its way out (0.40.9): a Back makes a rest site's buttons again, and the old ones are there until the
+    /// frame's end. An option opened on an old one and called off never enabled the room's options again.</summary>
     private static bool Usable(NClickableControl c) =>
-        GodotObject.IsInstanceValid(c) && c.IsEnabled && c.IsVisibleInTree();
+        GodotObject.IsInstanceValid(c) && !c.IsQueuedForDeletion() && c.IsEnabled && c.IsVisibleInTree();
 
     // ---------------------------------------------------------------- map
 

@@ -726,6 +726,15 @@ the copy for Back waited for an event that only a later record of the tape can s
 Neow on `coop-chest` (the host's transform) and `coop-events` (the host's Lost Coffer), where the joiner picks meanwhile: a Back there took
 5.7 s, now 0.5 s. Nothing else changes: no copy was made there before either.
 
+0.40.9, from the user's co-op run played by hand (CRUQVJX51EPJ, two players, a called-off Mend and Smith, a Save and Quit at the
+rest site that undid them; sts2-envs `opened/played/`): two pauses, no divergence. **A player who leaves two or more rewards behind**
+has one skipped RewardClaim for each on the tape, but leaving is one message: watched as another player, each after the first waited
+10 s for rewards that had closed (`CoopView.RewardClaimAsync`). The sets already left are held by object, no longer by ID, which a
+resume starts at 0 again. **An option opened right after a Back rebuilt the rest site's buttons** was clicked on an old button, gone at
+the frame's end; called off, it never enabled the options again, and the next step waited 8 s (`UiDriver.Usable`: no control queued
+for deletion). Proof (v0.114.0, env `cn-mend-cur`): both tapes and MENDTAPE01 as each player, whole and with a Back at every decision,
+clean with no wait timed out (35 to 38 s before, 3 to 5 s now); 24 co-op and other tapes as players 1 and 2, clean.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
