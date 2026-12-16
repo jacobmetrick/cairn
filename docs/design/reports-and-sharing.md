@@ -48,7 +48,7 @@ it says the rules will likely change).
 | Packing what we send | 4 | Encrypted data is rejected, so tapes stay plain Brotli and the link is ordinary https |
 | Where files go | 5 | The mod's own `ModStorage` (not enforced yet). Downloads go there |
 
-The content policy (https://megacrit.com/content-policy/) adds: no charging (donations are allowed), nothing
+The content policy (https://megacrit.com/content-policy/) adds: no charging, paywalls in or outside the game included (donations are allowed), so paid features can't cover the hosting, nothing
 discriminatory, no suggestion of being official. The web page must say it isn't Mega Crit's.
 
 Precedent, not permission: STS2PGN, Replay2 and RelayTheSpire Companion are on the Workshop and upload runs
@@ -62,7 +62,8 @@ Precedent, not permission: STS2PGN, Replay2 and RelayTheSpire Companion are on t
 | Web page by `OpenLink` | No network code; works after a crash; a robot check is possible | The player finds and picks the file |
 | **Both (chosen)** | Each covers the other's gap; one server | The most to build before launch |
 
-If the Workshop check rejects the in-game sender, launch with the web page alone: a rejection carries no penalty and
+**The review can't be tried beforehand:** the uploader holds no scanner, and its `status` only reports on files already
+uploaded (`../FEATURE-PARITY.md`, "Workshop readiness pass"). If it rejects the in-game sender, launch with the web page alone: a rejection carries no penalty and
 the server is the same. **The Recorder stays without network code**, so its "no uploads, no network" line stays true;
 Playback's description must say what it sends and when.
 
@@ -95,8 +96,8 @@ its `.tail`. Text alone is fine. The Recorder's Workshop page links here too, fo
 
 On a run's page: opens the folder and shows the file's name. The game's `ModStorage.ShowFolder()` (v0.115) opens a
 mod's storage folder by itself; we start no program. On v0.114, which lacks it, the path is shown with Copy path. Only
-a closed tape is whole in one file, so for a run in progress it says the `.tail` belongs with it. Check `ShowFolder`
-with the uploader's status check, since rule 2 is about starting programs.
+a closed tape is whole in one file, so for a run in progress it says the `.tail` belongs with it. Whether the
+review minds `ShowFolder` (rule 2 is about starting programs) shows only after an upload (section 3).
 
 ### 4.4 Sharing, later
 
