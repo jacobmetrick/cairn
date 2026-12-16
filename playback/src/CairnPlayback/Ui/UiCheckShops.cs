@@ -58,9 +58,8 @@ internal static partial class UiCheck
         return wanted.Count + toCancel.Count == 0 ? null : $"after {shops} shops not bought: {string.Join(", ", wanted)}; not closed: {string.Join(", ", toCancel)}";
     }
 
-    private static async Task<string?> PurchaseAsync(BlitzMerchantEntry entry, bool cancel)
+    private static async Task<string?> PurchaseAsync(MerchantEntry entry, bool cancel)
     {
-        var rng = new Rng(1);
         var bought = GameBuild.PurchaseLocal(entry);
         for (int screens = 0; !bought.IsCompleted; screens++)
         {
@@ -68,23 +67,30 @@ internal static partial class UiCheck
             if (!await WaitAsync(() => bought.IsCompleted || NOverlayStack.Instance?.Peek() is Node, 15)) return "nothing opened and it did not end";
             await Frames(30);
             if (bought.IsCompleted || NOverlayStack.Instance?.Peek() is not Node screen) continue;
-            if (cancel)
-            {
-                if (All(screen).OfType<NBackButton>().FirstOrDefault(b => b.Name == "Close" && b.IsEnabled) is not { } close) return $"{screen.GetType().Name} has no Close";
-                close.ForceClick();
-                if (!await WaitAsync(() => bought.IsCompleted, 10)) return "closing the screen did not end it";
-                continue;
-            }
-            var handler = typeof(IScreenHandler).Assembly.GetTypes().Where(t => !t.IsAbstract && typeof(IScreenHandler).IsAssignableFrom(t) && t.GetConstructor(Type.EmptyTypes) != null)
-                .Select(t => (IScreenHandler)Activator.CreateInstance(t)!).FirstOrDefault(h => h.ScreenType == screen.GetType());
-            if (handler == null) return $"no handler for {screen.GetType().Name}";
-            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
-            try { await handler.HandleAsync(rng, stop.Token); }
-            catch (Exception ex) { return $"{screen.GetType().Name}: {ex.Message}"; }
+            if (await AnswerScreenAsync(screen, cancel) is { } wrong) return wrong;
+            if (cancel && !await WaitAsync(() => bought.IsCompleted, 10)) return "closing the screen did not end it";
             await Frames(10);
         }
         if (bought.IsFaulted) return bought.Exception!.GetBaseException().Message;
         await Frames(20);
+        return null;
+    }
+
+    /// <summary>Closes a card selection by its Close button, or has the game's own AutoSlay handler for the screen answer it.</summary>
+    private static async Task<string?> AnswerScreenAsync(Node screen, bool cancel)
+    {
+        if (cancel)
+        {
+            if (All(screen).OfType<NBackButton>().FirstOrDefault(b => b.Name == "Close" && b.IsEnabled) is not { } close) return $"{screen.GetType().Name} has no Close";
+            close.ForceClick();
+            return null;
+        }
+        var handler = typeof(IScreenHandler).Assembly.GetTypes().Where(t => !t.IsAbstract && typeof(IScreenHandler).IsAssignableFrom(t) && t.GetConstructor(Type.EmptyTypes) != null)
+            .Select(t => (IScreenHandler)Activator.CreateInstance(t)!).FirstOrDefault(h => h.ScreenType == screen.GetType());
+        if (handler == null) return $"no handler for {screen.GetType().Name}";
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+        try { await handler.HandleAsync(new Rng(1), stop.Token); }
+        catch (Exception ex) { return $"{screen.GetType().Name}: {ex.Message}"; }
         return null;
     }
 }

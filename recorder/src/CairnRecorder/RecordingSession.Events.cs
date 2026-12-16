@@ -306,7 +306,8 @@ internal sealed partial class RecordingSession
     private void WriteOpened(ulong owner, int what, string? which, string? model = null, int? position = null, int? setId = null, int? price = null)
     {
         int slot = _state.GetPlayerSlotIndex(owner);
-        uint? next = _choices?.ChoiceIds is { } ids && slot >= 0 && slot < ids.Count ? ids[slot] : null;
+        // The game's list is empty until a player's first choice reserves an ID: then the next one is 0.
+        uint? next = _choices?.ChoiceIds is { } ids && slot >= 0 ? slot < ids.Count ? ids[slot] : 0 : null;
         Emit(Records.MakeOpened(owner, what, which, model, position, setId, next, price), LocalInput(owner));
     }
 

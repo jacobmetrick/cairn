@@ -291,6 +291,8 @@ internal static partial class UiCheck
                         if (c.PausedAt?.Record.Index == at0) return $"the Step from the options of #{at0} stayed there";
                         if (c.PausedAt is { } next && c.Script.Openers.GetValueOrDefault(next.Record.Index, -1) == at0 && Screen() == options)
                             return $"the Step from the options of #{at0} opened nothing ({options})";
+                        // What was opened asked for nothing, and the next opening is waited at.
+                        if (c.AtOptions) continue;
                     }
                     if (c.PausedAt is { Role: Core.StepRole.Choice } pick && !c.Script.IsTeammates(pick.Record))
                     {
@@ -478,6 +480,8 @@ internal static partial class UiCheck
             }
             case "blitztour": // blitztour[:TYPE+TYPE][:SHOPS]: a taken-over Blitz run buys those items and closes the others' choices (0.38.0)
                 return await BlitzTourAsync(arg);
+            case "openings": // a taken-over run opens, closes and takes a removal reward, a card reward, a Smith and a shop's removal (0.39.0)
+                return await OpeningsAsync();
             case "pause": // the game's pause menu opened (as Escape or the top bar's pause button): its buttons written
             {
                 // pause:stop or pause:giveup (0.36.0): that button and no other way out must be there, then the menu is closed.

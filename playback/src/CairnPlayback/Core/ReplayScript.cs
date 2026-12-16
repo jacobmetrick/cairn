@@ -183,7 +183,7 @@ public sealed class ReplayScript
         MarkResumeEchoes(records, roles);
         MarkPurchasesOfTheGame(records, roles);
         MarkMessagesBeforeTheirOpened(records, roles, local);
-        var order = MoveOpenedBeforeEarlyChoices(records, local);
+        var order = MoveOpenedBeforeEarlyChoices(records, local != recording ? local : null);
         var openers = FindOpeners(records, order, roles, local);
         var steps = new List<ReplayStep>(records.Count);
         int decision = 0;
@@ -399,16 +399,16 @@ public sealed class ReplayScript
     /// the reward was not up yet). Watched as that teammate, the opening goes first: in front of the player's earliest choice
     /// in the room whose ID is not below the opening's next one (<see cref="OpenedRecord.NextChoice"/>).
     /// </summary>
-    private static List<int> MoveOpenedBeforeEarlyChoices(IReadOnlyList<TapeRecord> records, ulong? local)
+    private static List<int> MoveOpenedBeforeEarlyChoices(IReadOnlyList<TapeRecord> records, ulong? teammate)
     {
         var order = Enumerable.Range(0, records.Count).ToList();
-        if (local == null) return order;
+        if (teammate == null) return order;
         for (int p = 0; p < order.Count; p++)
         {
-            if (records[order[p]] is not OpenedRecord { NextChoice: { } next } o || o.Owner != local) continue;
+            if (records[order[p]] is not OpenedRecord { NextChoice: { } next } o || o.Owner != teammate) continue;
             int to = p;
             for (int k = p - 1; k >= 0 && records[order[k]] is not (BoundaryRecord or SessionRecord); k--)
-                if (records[order[k]] is ChoiceRecord c && c.Owner == local && c.ChoiceId >= next) to = k;
+                if (records[order[k]] is ChoiceRecord c && c.Owner == teammate && c.ChoiceId >= next) to = k;
             if (to == p) continue;
             int moved = order[p];
             order.RemoveAt(p);
