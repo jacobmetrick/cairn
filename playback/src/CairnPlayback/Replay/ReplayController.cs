@@ -773,9 +773,8 @@ internal sealed partial class ReplayController
     {
         // A teammate's Lord's Parasol purchases happen in their own shop; only the local shop is checked.
         if (step.Record is ShopBuyRecord teammates && Script.IsTeammates(teammates)) return true;
-        // Watching another seat: the recording player's reward is taken asynchronously by the pick handed over.
-        if (step.Record is RewardClaimRecord { Owner: { } taker } taken && Script.IsRecordingPlayersAsTeammate(taken))
-            await CoopView.AwaitRewardTakenAsync(this, taker);
+        // The claim of a reward that asked for a pick: taken now.
+        if (step.Record is RewardClaimRecord { Skipped: false, Owner: { } taker }) await AwaitRewardTakenAsync(taker);
         if (step.Record is ShopBuyRecord buy) return await UiDriver.WaitForAutomaticPurchaseAsync(this, step, buy);
         if (step.Record is not ActionRecord record) return true;
         SetWaiting($"Waiting for the game to issue {record.TypeName}");
@@ -789,6 +788,25 @@ internal sealed partial class ReplayController
         }
         Diverge(step, record.TypeName, "the game never executed this action");
         return false;
+    }
+
+    /// <summary>The reward each player selected last, until it is taken.</summary>
+    private readonly Dictionary<ulong, MegaCrit.Sts2.Core.Rewards.Reward> _openedRewards = new();
+
+    internal void RewardOpened(ulong owner, MegaCrit.Sts2.Core.Rewards.Reward reward) => _openedRewards[owner] = reward;
+
+    /// <summary>
+    /// The reward <paramref name="owner"/> selected last is waited for until taken (at most 5 s): the game takes it after the
+    /// pick, and what comes next must find it done (the room left at once, the card not in the deck yet; a Blitz merchant's
+    /// second card reward opened over the first, UKZK8EKNGQ67 floor 4).
+    /// </summary>
+    internal async Task AwaitRewardTakenAsync(ulong owner)
+    {
+        if (!_openedRewards.Remove(owner, out var reward) || reward.SuccessfullySelected) return;
+        string who = Script.IsCoop ? PlayerLabel(owner) : "the player";
+        SetWaiting($"Waiting for {who}'s reward to be taken");
+        if (!await WaitUntilAsync(() => reward.SuccessfullySelected, 5))
+            Log.Line($"{who}'s {reward.GetType().Name} was not taken within 5 s; going on.");
     }
 
     private async Task<bool> InputAsync(ReplayStep step)

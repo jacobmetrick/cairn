@@ -296,7 +296,7 @@ internal static class CoopView
     /// while it is their current set and unselected, else the first unselected one of its kind there. With
     /// <paramref name="wait"/> it is waited for until taken, as it is taken asynchronously: a map vote right after could leave
     /// the room first (UKZK8EKNGQ67's joiner tape watched as the host in the old world). A reward that asks for a pick is
-    /// waited for at its claim (<see cref="AwaitRewardTakenAsync"/>).
+    /// waited for at its claim (<see cref="ReplayController.AwaitRewardTakenAsync"/>).
     /// </summary>
     private static async Task<bool> SelectRewardAsync(ReplayController c, ReplayStep step, ReplayHostService host, ulong owner, RewardType type,
         string? model, int? setId, int? position, bool wait)
@@ -325,24 +325,10 @@ internal static class CoopView
         var current = CurrentRewardsSet(player)!;
         int index = Index();
         c.Log.Line($"#{step.Record.Index} step {step.Number}: {who} {(wait ? "takes" : "opens")} {type} {model} (set {current.Id}, reward {index})");
-        OpenedRewards[owner] = current.Rewards[index];
+        c.RewardOpened(owner, current.Rewards[index]);
         host.Deliver(new RewardSelectedMessage { setId = current.Id, rewardIndex = index, location = Location }, owner);
-        if (wait) await AwaitRewardTakenAsync(c, owner);
+        if (wait) await c.AwaitRewardTakenAsync(owner);
         return true;
-    }
-
-    /// <summary>The reward each player selected last, until it is taken.</summary>
-    private static readonly Dictionary<ulong, Reward> OpenedRewards = new();
-
-    /// <summary>The reward <paramref name="owner"/> selected last is waited for until taken (at most 5 s), so their next input
-    /// does not open another over it (UKZK8EKNGQ67 floor 4, a Blitz merchant's two card rewards).</summary>
-    internal static async Task AwaitRewardTakenAsync(ReplayController c, ulong owner)
-    {
-        if (!OpenedRewards.Remove(owner, out var reward)) return;
-        string who = c.PlayerLabel(owner);
-        c.SetWaiting($"Waiting for {who}'s reward to be taken");
-        if (!await c.WaitUntilAsync(() => reward.SuccessfullySelected, 5))
-            c.Log.Line($"{who}'s {reward.GetType().Name} was not taken within 5 s; going on.");
     }
 
     /// <summary>A purchase, as <c>MerchantEntryPurchasedMessage</c> with the entry's ID in that player's own shop.</summary>
@@ -374,7 +360,6 @@ internal static class CoopView
     public static void Reset()
     {
         SkippedSets.Clear();
-        OpenedRewards.Clear();
         Spheres.Clear();
     }
 

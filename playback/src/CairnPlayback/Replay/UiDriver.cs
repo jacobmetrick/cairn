@@ -319,6 +319,7 @@ internal static class UiDriver
         }
         c.Log.Line($"#{step.Record.Index} step {step.Number}: claim {DescribeReward(target!.Reward)}"
                    + (exact ? $" (set #{setId} reward {position})" : setId != null ? " (not at its recorded slot)" : ""));
+        if (ReplayController.Me is { } me && target.Reward is { } reward) c.RewardOpened(me.NetId, reward);
         target!.ForceClick();
         return true;
     }
