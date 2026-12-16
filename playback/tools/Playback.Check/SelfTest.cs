@@ -65,7 +65,7 @@ static class SelfTest
             RunHistory(dir);
             ModBuilds();
             Attention();
-            SaveClockCheck();
+            RecordedTimeCheck();
         }
         finally { Directory.Delete(dir, true); }
         Console.WriteLine(_fails == 0 ? $"selftest: OK ({_checks} checks)" : $"selftest: {_fails} of {_checks} checks FAILED");
@@ -73,13 +73,13 @@ static class SelfTest
     }
 
     /// <summary>The run's time from the checkpoints' saves on a tape without timing (Playback 0.33.0).</summary>
-    static void SaveClockCheck()
+    static void RecordedTimeCheck()
     {
         static string Timed(long seconds) => "{\"run_time\":" + seconds + ",\"players\":[{\"run_time\":999}],\"rng\":{\"seed\":\"S\"}}";
         static Cairn.Tape.TapeRecord Rec(long number, CborValue v, bool superseded = false) =>
             new Cairn.Tape.TapeRecord { Number = number, Kind = v.GetUInt(0) is ulong k ? (long)k : -1, Bytes = CborEncoder.Encode(v), Superseded = superseded };
-        Check(SaveClock.RunTimeOfSave(Encoding.UTF8.GetBytes(Timed(42))) == 42, "save clock: the top-level run_time, not a nested one");
-        Check(SaveClock.RunTimeOfSave(Encoding.UTF8.GetBytes("{\"players\":[{\"run_time\":5}]}")) == null, "save clock: no top-level run_time");
+        Check(RecordedTime.RunTimeOfJson(Encoding.UTF8.GetBytes(Timed(42))) == 42, "save clock: the top-level run_time, not a nested one");
+        Check(RecordedTime.RunTimeOfJson(Encoding.UTF8.GetBytes("{\"players\":[{\"run_time\":5}]}")) == null, "save clock: no top-level run_time");
         var records = new List<Cairn.Tape.TapeRecord>
         {
             Rec(0, Cp(0, 1, Timed(0))), Rec(1, Action(1)),
@@ -89,17 +89,56 @@ static class SelfTest
             Rec(30, Cp(0, 3, Timed(250))), // a resume to an earlier save: a step
             Rec(40, Cp(1, 4, Timed(350))), Rec(50, Action(3)),
         };
-        var c = new SaveClock(records);
-        Check(c.HasTimes && c.Count == 5, $"save clock: five live checkpoints ({c.Count})");
+        var c = new RecordedTime(null, records);
+        Check(c.SavesHaveTimes && !c.PlayersPace && c.Count == 5, $"save clock: five live checkpoints ({c.Count})");
         Check(c.MsAt(-1) == 0 && c.MsAt(0) == 0, "save clock: 0 at the start");
         Check(c.MsAt(5) == 50_000, $"save clock: halfway between 0 s and 100 s by record ({c.MsAt(5)})");
         Check(c.MsAt(10) == 100_000 && c.MsAt(15) == 200_000 && c.MsAt(20) == 300_000, "save clock: each checkpoint's own time, evenly between");
         Check(c.MsAt(25) == 300_000 && c.MsAt(29) == 300_000, "save clock: a superseded checkpoint counts nothing; before a time that went back it holds");
         Check(c.MsAt(30) == 250_000 && c.MsAt(35) == 300_000, "save clock: from the resume's save on");
         Check(c.MsAt(50) == 350_000 && c.MsAt(1000) == 350_000, "save clock: holds after the last checkpoint");
-        var zero = new SaveClock(new List<Cairn.Tape.TapeRecord> { Rec(0, Cp(0, 1, Timed(0))), Rec(9, Cp(1, 2, Timed(0))) });
-        Check(!zero.HasTimes && zero.MsAt(5) == 0, "save clock: every save at 0 (a re-record of an untimed tape) has no times");
-        Check(!new SaveClock(new List<Cairn.Tape.TapeRecord> { Rec(0, Cp(0, 1, Save("S", 1, 1))) }).HasTimes, "save clock: saves without run_time have no times");
+        var zero = new RecordedTime(null, new List<Cairn.Tape.TapeRecord> { Rec(0, Cp(0, 1, Timed(0))), Rec(9, Cp(1, 2, Timed(0))) });
+        Check(!zero.Known && zero.MsAt(5) == 0, "save clock: every save at 0 (a re-record of an untimed tape) has no times");
+        Check(!new RecordedTime(null, new List<Cairn.Tape.TapeRecord> { Rec(0, Cp(0, 1, Save("S", 1, 1))) }).Known, "save clock: saves without run_time have no times");
+
+        // Timed tapes (format spec 5.13): each record is (ms since the last, its save's run_time or -1, starts a segment).
+        static RecordedTime Timing(bool replayed, params (long Gap, long Save, bool Segment)[] rows)
+        {
+            var list = new List<Cairn.Tape.TapeRecord>();
+            foreach (var (gap, save, segment) in rows)
+            {
+                var v = save >= 0 ? Cp(1, 2, Timed(save)) : Action(1);
+                if (gap >= 0) v.Set(TapeTiming.DeltaKey, (ulong)gap);
+                if (segment) v.Set(TapeTiming.SegmentStartKey, 1ul);
+                list.Add(Rec(list.Count, v));
+            }
+            var header = CborValue.NewMap();
+            if (replayed) header.Set(ReplayedRun.HeaderKey, new ReplayedRun { StartTime = 5 }.ToCbor());
+            return new RecordedTime(header, list);
+        }
+        var played = Timing(false, (200, 1, true), (9_000, -1, false), (10_300, 20, false), (4_000, -1, false), (36_000, 61, false), (7_000, -1, false));
+        Check(played.PlayersPace && !played.OfReplay, "run time: a played tape's timing is the player's");
+        Check(played.MsAt(1) == 10_000 && played.MsAt(2) == 20_000 && played.MsAt(3) == 24_000 && played.MsAt(4) == 61_000 && played.MsAt(5) == 68_000,
+            "run time: the saves' times, the keys between them and after the last");
+        // The same run recorded again from a replay of it: the saves hold its time, the keys the replay's.
+        (long, long, bool)[] again = { (200, 1, true), (40, -1, false), (60, 20, false), (30, -1, false), (170, 61, false), (500, -1, false) };
+        foreach (bool marked in new[] { true, false })
+        {
+            var re = Timing(marked, again);
+            Check(re.OfReplay && !re.PlayersPace && re.Known, $"run time: a re-record's timing is not the player's (header key 146: {marked})");
+            Check(re.MsAt(1) == 10_500 && re.MsAt(2) == 20_000 && re.MsAt(3) == 40_500 && re.MsAt(5) == 61_000, $"run time: a re-record shows the original run's time ({marked})");
+        }
+        var frozen = Timing(false, (200, 0, true), (3_000, 0, false), (3_000, 0, false), (3_000, 0, false), (500, -1, false));
+        Check(frozen.OfReplay && !frozen.Known, "run time: a re-record of an untimed tape (every save at 0) does not say the run's time, and its timing is not the player's");
+        var begun = Timing(false, (200, 0, true), (4_000, -1, false), (9_000, -1, false));
+        Check(begun.PlayersPace && begun.MsAt(2) == 13_200, "run time: a tape of the run's first moments goes by its keys");
+        var gapped = Timing(false, (200, 0, true), (30_000, 30, false), (5_000, -1, false), (100, 300, true), (20_000, 320, false));
+        Check(gapped.PlayersPace && gapped.MsAt(2) == 35_000 && gapped.MsAt(3) == 300_000 && gapped.MsAt(4) == 320_000,
+            "run time: play the tape does not have is a step at the save after it");
+        var slept = Timing(false, (0, 0, true), (10_000, 10, false), (12_000, 4_000, false), (10_000, 4_010, false), (10_000, 4_020, false));
+        Check(slept.PlayersPace, "run time: one stretch where the clocks differ does not make a played tape a replay's");
+        var end = CborValue.NewMap().Set(0, (ulong)Kind.RunEnd).Set(11, CborValue.Bin(Encoding.UTF8.GetBytes(Timed(77))));
+        Check(RecordedTime.RunTimeOf(end) == 77, "run time: the RunEnd's history entry");
     }
 
     /// <summary>Attention and offers (format spec 5.12) as the overlay's lines, from the format's own vector; none on a tape without them.</summary>

@@ -52,12 +52,37 @@ UKZK8EKNGQ67 among them, and the other producers) hold 0 in every save, since th
 section 7.1 of `RUN-HISTORY.md`), and Playback 0.33.0 makes the replay's timer follow the saves too (section 2).
 `Playback.Check clock <tapes or folders>` says, per tape, where the timer's time comes from and what it reads at the end.
 
+**Two clocks (2026-12-15, Playback 0.36.1).** A re-record of a timed tape holds both times the user asked for: the original
+run's in its saves and RunEnd, the replay's in its keys. Until 0.36.0 the replay's timer took the keys and Run History the
+saves. Reproduced with Recorder 1.19.0 on N01X283TK851 (the original: 691 s):
+
+| Re-record made by | Saves end | Keys end | Header key 146 | Timer at the end, 0.35.5 | 0.36.1 | Run History |
+|---|---|---|---|---|---|---|
+| the old Playback 0.9.115, from the `.spgn` | 661 s | 16 s | no | 0:00:16 | 0:11:01 | 11:01 |
+| Playback 0.35.5, from the `rra20` tape | 531 s | 8 s | yes | 0:00:08 | 0:08:51 | 8:51 |
+
+"As played" was offered on both, with the replay's pace. What was chosen, and why:
+
+- **Fixed at reading, not at recording.** The tape already holds the right time, and what it says is as the format has it
+  (spec 5.13: a re-record's keys are the replay's pace). Leaving the keys out of a re-record would lose the replay's time,
+  which the user wanted kept, and would not help tapes already made.
+- **The saves say the time** (`Cairn.Tape.RecordedTime`): they hold what the game's timer showed, and Run History reads them.
+  The keys run the time on between two saves where both clocks agree on that stretch (2 s, or a twentieth of it), and after
+  the last one when the timing is the player's; elsewhere it runs on evenly by record. So the timer follows the saves on
+  every tape, also after a gap and on a branch of an untimed tape, where the keys alone said too little.
+- **"As played" needs the player's own timing.** Not with header key 146, nor where the two clocks disagree on more stretches
+  than they agree on. The comparison is needed because the old Playback publishes nothing, so its re-records have no key
+  146; it also covers a re-record of an untimed `.spgn`, whose saves all hold 0. On a run the user played (two segments,
+  275 s) no stretch disagrees. A re-record whose clocks differ by under 2 s in all cannot be told apart, and need not be.
+- Left as it is: in a re-record made by Playback a save's time is that of the last decision performed, so up to one decision
+  early, and such a tape stops at the last decision (531 s above, where the source has 544 s at that save and goes on to 661 s).
+
 ## 2. The run timer during a replay
 
 `Replay/RunTimer.cs` (ported from the old Playback's `HandOffRunTime`, 0.9.43 and 0.9.46): a postfix on the
-`RunManager.RunTime` getter returns the recorded run's time up to the last performed record while Playback drives a timed
-tape: key 23 less key 25 over the live records (`Cairn.Tape.RunClock`), as the game's own timer counts (it stops for the
-pause menu, not for an unfocused window). Records a resume superseded count nothing (the game's timer went back to the
+`RunManager.RunTime` getter returns the recorded run's time up to the last performed record while Playback drives a
+tape that says it (`Cairn.Tape.RecordedTime`, section 1 "Two clocks"; before 0.36.1, on a timed tape, the keys alone: key 23
+less key 25 over the live records). The game's own timer stops for the pause menu, not for an unfocused window. Records a resume superseded count nothing (the game's timer went back to the
 loaded save's time there; the old Playback counted them).
 
 - **A function of the record**: it holds between records and while paused; a seek, a Back (by copy or by load) and a
@@ -70,7 +95,7 @@ loaded save's time there; the old Playback counted them).
   records keep their times and its live play is a new segment, so the branch's run time (spec 5.13 "Reading") goes on
   from the original's, as the timer does.
 - **A tape without timing** (every tape before Recorder 1.19.0), Playback 0.33.0: the timer reads its checkpoints'
-  saves (`Core/SaveClock.cs`): each live checkpoint's `run_time` at its record, run on evenly by record number to the
+  saves (`RecordedTime`): each live checkpoint's `run_time` at its record, run on evenly by record number to the
   next checkpoint (the record's own time is not on the tape: an estimate between checkpoints, exact at each), holding
   after the last; a resume whose save went back in time is a step. Still a function of the record, so seeks, Backs and
   turn seeks land on their record's time, and Take over sets the game's timer from it. A route-A re-record of a timed
@@ -85,7 +110,8 @@ loaded save's time there; the old Playback counted them).
 A toggle button "As played" right of the speed slider, in the details (0.35.2) (`CairnTempo`; down from the slider with keys or a controller,
 since the slider takes left and right). Pressed, Play paces each decision as long after the previous Go as the recorded
 gap between the last performed record and the decision's record (`RunClock.Gap`), and starts playing if paused. Moving
-the slider leaves it (the slider's speed again). Disabled, with a tooltip saying why, on a tape without timing.
+the slider leaves it (the slider's speed again). Disabled, with a tooltip saying why, on a tape without timing and (0.36.1) on a
+recording of a replay, whose timing is the replay's.
 
 **What is left out, and why.**
 

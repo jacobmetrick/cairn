@@ -319,7 +319,9 @@ tape, whose RunEnd entry has the replay's `run_time` (`DECISION-TIMING.md` secti
   old Playback drove the game's timer from the `.spgn`'s timing while the new Recorder recorded: L865GRZWSP5A's page
   says 42:03 (2523 s; the original's timing sums to 2535 s, the rest played after the last checkpoint), 380's 20:17.
   From 0.33.0 the replay's run timer follows the same saves (headless `--cairn-ui` in env `cn-savetime`: `pagetext:42:03`,
-  then `timer:recorded` after a seek, Play, Backs and floor seeks, clean). **A re-record of an untimed original stays at
+  then `timer:recorded` after a seek, Play, Backs and floor seeks, clean). From 0.36.1 the timer follows
+  the saves and the RunEnd on every tape, so it ends at the page's time on a re-record with timing too (`DECISION-TIMING.md`
+  section 1 "Two clocks"). **A re-record of an untimed original stays at
   00:00**: the old Cairn Recorder 0.1.0 tapes (UKZK8EKNGQ67, 0HMKWXD21573, 743C77T9VBXN, GF3JAA623YPV and the rest),
   spgn-recorder 0.1.0 and the other producers (Spirebird) recorded no time, and the old Playback froze the timer at
   0:00:00 for them, so every save of the re-record holds 0 and there is no time to show. Its replay keeps the game's

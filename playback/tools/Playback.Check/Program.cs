@@ -38,18 +38,22 @@ catch (Exception e)
 Console.WriteLine($"({sw.ElapsedMilliseconds} ms)");
 return rc;
 
-// The recorded run time a replay's timer shows (docs/DECISION-TIMING.md section 2): its source and value at the last record.
-static int Clock(string[] paths)
+// The recorded run time a replay's timer shows (docs/DECISION-TIMING.md section 2): its
+// source and value at the last record, and what the keys alone say; --each: at each save (the re-records' two clocks).
+static int Clock(string[] args)
 {
+    var paths = args.Where(a => !a.StartsWith("--"));
     foreach (string path in paths.SelectMany(a => Directory.Exists(a) ? Directory.EnumerateFiles(a, "*.cairn", SearchOption.TopDirectoryOnly) : new[] { a }))
     {
         var t = PlaybackTape.Open(path);
-        var timing = new RunClock(t.Tape.Records);
-        var saves = new SaveClock(t.Tape.Records);
+        var time = new RecordedTime(t.Tape.Header, t.Tape.Records);
         long last = t.Tape.Records.Count > 0 ? t.Tape.Records[^1].Number : -1;
-        string source = timing.HasTiming ? "timing" : saves.HasTimes ? "saves" : "none";
-        long? ms = timing.HasTiming ? timing.MsAt(last) : saves.HasTimes ? saves.MsAt(last) : null;
-        Console.WriteLine($"{Path.GetFileName(path)}\t{source}\t{(ms is long m ? (m / 1000).ToString() : "-")}\t{saves.Count} checkpoints\tsaves end {saves.MsAt(last) / 1000}");
+        string source = time.PlayersPace ? "timing" : time.Known ? "saves" : "none";
+        if (args.Contains("--each"))
+            foreach (var r in t.Tape.Records)
+                if (!r.Superseded && RecordedTime.RunTimeOf(r.Value) is long sec)
+                    Console.WriteLine($"  #{r.Number}\tkeys {time.Keys.MsAt(r.Number) / 1000.0:0.0} s\tsave {sec} s\tthe run {time.MsAt(r.Number) / 1000.0:0.0} s");
+        Console.WriteLine($"{Path.GetFileName(path)}\t{source}{(time.OfReplay ? " (of a replay)" : "")}\t{(time.Known ? (time.MsAt(last) / 1000).ToString() : "-")}\t{time.Count} saves\tkeys end {time.Keys.MsAt(last) / 1000}");
     }
     return 0;
 }

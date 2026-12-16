@@ -53,9 +53,9 @@ internal static class Seek
         RunTimer.Use(tape);
         log($"Run timer: the recorded time comes from {RunTimer.SourceOf(tape) switch
         {
-            "timing" => "the tape's decision timing",
-            "saves" => "the checkpoints' saves (the tape has no timing)",
-            _ => "nowhere (no timing, every save at 0): the game's own clock",
+            "timing" => "the checkpoints' saves and the tape's decision timing",
+            "saves" => $"the checkpoints' saves ({(RunTimer.ClockFor(tape).OfReplay ? "the tape records a replay: its timing is not the player's" : "the tape has no timing")})",
+            _ => "nowhere (no timing of the player's, every save at 0): the game's own clock",
         }}.");
         if (tape.Tape.Damaged) log($"the tape reports damage: {string.Join("; ", tape.Tape.Problems.Where(p => p.Damage))}");
         // A co-op seat's tape loads as the host of an empty lobby whose other players are the tape (ReplayHostService).

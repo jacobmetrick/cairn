@@ -93,10 +93,13 @@ public static class Info
         // A recording of a replay (format spec 5.13, header key 146): the original run's start beside this one's.
         if (ReplayedRun.Of(h) is { } replayed)
             Line("replay of", (replayed.TapeName ?? "a tape") + (replayed.StartTime > 0 ? $", run started {Utc(replayed.StartTime)}" : ""));
-        if (new RunClock(t.Records) is { HasTiming: true } clock && t.Records.Count > 0)
+        if (new RecordedTime(h, t.Records) is { } time && t.Records.Count > 0)
         {
-            long last = t.Records[^1].Number, ms = clock.MsAt(last), active = clock.ActiveMsAt(last);
-            Line("run time", $"{ms / 3_600_000}:{ms / 60_000 % 60:00}:{ms / 1000 % 60:00} (decision timing; the player there {active / 3_600_000}:{active / 60_000 % 60:00}:{active / 1000 % 60:00})");
+            static string Hms(long ms) => $"{ms / 3_600_000}:{ms / 60_000 % 60:00}:{ms / 1000 % 60:00}";
+            long last = t.Records[^1].Number;
+            if (time.PlayersPace) Line("run time", $"{Hms(time.MsAt(last))} (the player there {Hms(time.Keys.ActiveMsAt(last))})");
+            else if (time.Known) Line("run time", $"{Hms(time.MsAt(last))} (from the saves)");
+            if (time.OfReplay && time.Keys.HasTiming) Line("replay time", $"{Hms(time.Keys.MsAt(last))} (the decision timing is the replay's, not the player's)");
         }
         var loadedMods = h.Get(3);
         Line("mods", loadedMods is { IsArray: true } && loadedMods.Items.Count > 0

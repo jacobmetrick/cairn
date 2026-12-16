@@ -428,10 +428,13 @@ How long the player took over each decision, and when every record was written (
 - A record the recorder holds back and writes later (a fight end's checkpoint until the fight settles, 5.4) is timed
   at the moment it stands for, so the gaps stay in tape order.
 
-**Reading.** A record's time in its segment is the sum of key 23 from the segment's first record. The **run's time**,
-as the game's own run timer counts it, is key 23 less key 25 summed over the live records in order: superseded records
-(5.6) count nothing, as the game's timer went back to the loaded save's time, and untimed records count nothing (the
-reference: `Cairn.Tape.RunClock`). Key 23 less keys 25 and 26 is the time the player was there. Copied records of a
+**Reading.** A record's time in its segment is the sum of key 23 from the segment's first record. The **time the
+recording took**, as the game's own run timer counts it, is key 23 less key 25 summed over the live records in order:
+superseded records (5.6) count nothing, as the game's timer went back to the loaded save's time, and untimed records count
+nothing (`Cairn.Tape.RunClock`). The **run's time** is the game's own timer, in the checkpoints' saves and the RunEnd's
+history entry (`run_time`, whole seconds): a reader takes it at each of them, and between two goes by the keys where the
+two clocks agree there (the reference: `Cairn.Tape.RecordedTime`). On a played run both are the same but for rounding and
+play the tape does not have (a gap, 5.6). Key 23 less keys 25 and 26 is the time the player was there. Copied records of a
 branched tape (5.11) keep their bytes and so their times; the live play is a new segment, so a branch's run time is the
 source's up to the copy end plus the player's own.
 
@@ -441,6 +444,10 @@ the replayed run's start time (Unix seconds: the replayed tape's own key 146 key
 replayed tape's file name. A reader matching a tape to the game's history file (`<start_time>.run`) uses key 146 key 1
 when present. While Cairn Playback replays a timed tape the game's run timer reads the recorded run's time, so a
 re-record's saves and RunEnd carry the original run's `run_time`; its keys 22–28 sum to the replay's.
+**So a reader never shows keys 22–28 of such a tape as the player's:** the run's time comes from the saves alone, and its
+pace is not offered as the run's. A tape is a recording of a replay when it has header key 146, or when its saves and its
+keys disagree on more stretches than they agree on: the old Cairn Playback drives the game's timer too but tells the
+recorder nothing, so its re-records have no key 146.
 
 ## 6. Reading
 

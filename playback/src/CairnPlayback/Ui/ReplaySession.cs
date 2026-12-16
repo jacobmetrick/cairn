@@ -55,7 +55,9 @@ internal sealed class ReplaySession
     public bool RecordedTempo { get; private set; }
 
     /// <summary>The tape has decision timing (Cairn Recorder 1.19.0 on): recorded tempo can be chosen.</summary>
-    public bool HasTiming => RunTimer.ClockFor(Tape).HasTiming;
+    public bool HasTiming => RunTimer.ClockFor(Tape).PlayersPace;
+    /// <summary>The tape records a replay: its timing, if any, is the replay's pace (format spec 5.13).</summary>
+    public bool OfReplay => RunTimer.ClockFor(Tape).OfReplay;
 
     /// <summary>The wait recorded tempo keeps before the decision it waits at, and why it is shorter than recorded.</summary>
     public sealed record TempoWait(int Record, long WaitMs, long ActiveMs, long PausedMs, long UnfocusedMs)
@@ -92,10 +94,11 @@ internal sealed class ReplaySession
     {
         if (_tempo is { } t && t.Record == record) return t;
         int after = Math.Max(rc.LastPerformedRecordIndex, (rc.Script.StartRecord ?? 0) - 1);
-        var gap = RunTimer.ClockFor(Tape).Gap(after, record);
+        var clock = RunTimer.ClockFor(Tape);
+        var gap = clock.Keys.Gap(after, record);
         _tempo = new TempoWait(record, Math.Min(gap.ActiveMs, TempoCapMs), gap.ActiveMs, gap.PausedMs, gap.UnfocusedMs);
         // The timer runs on as the player's did: up to the recorded time the wait stands for (pauses out, as the game's).
-        RunTimer.RunOn(Math.Min(gap.RunMs, _tempo.WaitMs));
+        RunTimer.RunOn(Math.Min(clock.MsAt(record) - clock.MsAt(after), _tempo.WaitMs));
         Raise();
         return _tempo;
     }
