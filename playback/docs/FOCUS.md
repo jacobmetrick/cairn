@@ -99,9 +99,9 @@ What is known about Steam (v0.114.0 and v0.115.0, from the game's code and its `
 - Through Steam, the game asks Steam Input for the actions its `game_actions_2868840.vdf` declares and nothing else. No
   action is for the right stick's press, and none of its four layouts (Xbox, PS5, Switch Pro, Steam Deck) puts anything on
   it. A mod can't add an action: that file is the game's. So Steam passes nothing on for it as an action.
-- **Not known:** whether Godot still sees the controller itself beside Steam Input. Steam usually hides it from a game with
-  its own actions; then the press does nothing. With Steam Input off for the game, it should work. It needs a try in a game
-  started through Steam.
+- **Through Steam the press does nothing** (the user, 2026-12-15, the real game v0.115.0 with an Xbox controller, Playback
+  0.37.1): Godot does not see it beside Steam Input either. So no glyph suggests it (U20). X, left to the charm and A works
+  there. With Steam Input off for the game it should work (not tried).
 - A way round that should work there (not tried): in Steam's controller layout for the game, put the keyboard's F8 on the
   right stick's click. The first way needs none of this: X, the stick and A are the game's own actions.
 
