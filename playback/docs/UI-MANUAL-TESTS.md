@@ -736,7 +736,7 @@ Tape: `MENDTAPE01`, the scripted run (sts2-envs `regression/tapes/cairn/syntheti
 | V6 | The same with the arrow keys or a controller | The focus stays on the panel |
 
 **The user's look, 2026-12-16** (env `cn-play-coop`, Playback 0.40.4): the Mend itself looked good. While the arrow was up there was
-no cursor (V5), fixed in 0.40.5. V4 to V6 checked by `--cairn-ui`'s `target` and `overlayfocus` in a window; The user's second look (0.40.6): the cursor is all good (V5); V6 not mentioned. Floors 3 to 9 of this run are the console's rooms: the game writes no save there, so Run History's page shows nine
+no cursor (V5), fixed in 0.40.5. V4 to V6 checked by `--cairn-ui`'s `target` and `overlayfocus` in a window; The user's second look (0.40.6): the cursor is all good (V5); V6 passed in the third look (0.40.9; with keys or controller, not said which). Floors 3 to 9 of this run are the console's rooms: the game writes no save there, so Run History's page shows nine
 floors, the overlay's strip two, and a click on one of the others says "not on this tape".
 
 ## W. Openings (Playback 0.40.0, Recorder 1.22.0)
