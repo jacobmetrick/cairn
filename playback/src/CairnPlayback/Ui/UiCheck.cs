@@ -128,6 +128,9 @@ internal static partial class UiCheck
                 Cairn.Mods.OutsideFiles.Current.Pick(arg);
                 if (RunHistoryTapes.Screen == null) return "Import is on the Run History screen: open it first";
                 return RunHistoryTapes.Import(arg);
+            case "importarea": // Run History has one import area, all of it on the screen (0.37.2)
+                await Frames(3);
+                return RunHistoryTapes.ImportAreaWrong();
             case "open":
             {
                 // The compendium from the main menu, then its Run History button, as the player goes.

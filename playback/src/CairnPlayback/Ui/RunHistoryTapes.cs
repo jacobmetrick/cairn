@@ -21,7 +21,7 @@ namespace CairnPlayback;
 /// </summary>
 internal static class RunHistoryTapes
 {
-    public const string CharmName = "CairnHistoryCharm", ChooserName = "CairnGlyphChooser", ImportName = "CairnImport";
+    public const string CharmName = "CairnHistoryCharm", ChooserName = "CairnGlyphChooser", ImportName = "CairnImport", ImportBoxName = "CairnImportBox";
 
     private static List<HistoryRun> _runs = new();
     private static List<TapeRow> _rows = new();
@@ -642,12 +642,16 @@ internal static class RunHistoryTapes
 
     private static void AddImportButton(NRunHistory screen)
     {
-        if (_importButton != null && GodotObject.IsInstanceValid(_importButton) && _importButton.GetParent() == screen) return;
+        // Once a screen: the list is filled again on each opening and after an import (0.37.2: the button's parent is its box,
+        // not the screen, so another box came on top of the last each time; the user's look).
+        if (_importButton != null && GodotObject.IsInstanceValid(_importButton) && _importButton.GetParent()?.GetParent() == screen) return;
         var box = new VBoxContainer
         {
             AnchorLeft = 0, AnchorTop = 1, AnchorRight = 0, AnchorBottom = 1,
             OffsetLeft = 24, OffsetTop = -96, OffsetRight = 424, OffsetBottom = -24,
-            Name = "CairnImportBox", MouseFilter = Control.MouseFilterEnum.Ignore,
+            // The line over the button may take two lines: it grows up, and the button stays where it is.
+            GrowVertical = Control.GrowDirection.Begin, Alignment = BoxContainer.AlignmentMode.End,
+            Name = ImportBoxName, MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         _status = UiKit.Label(13, UiKit.Text, wrap: true, width: 400);
         _status.Name = "CairnImportStatus";
@@ -657,6 +661,15 @@ internal static class RunHistoryTapes
         _importButton.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
         box.AddChild(_importButton);
         screen.AddChild(box);
+    }
+
+    /// <summary>For the UI check: what is wrong with the import area, else null: more than one, or not all on the screen.</summary>
+    public static string? ImportAreaWrong()
+    {
+        if (Screen is not { } screen) return "Run History is not open";
+        var boxes = screen.GetChildren().OfType<VBoxContainer>().Where(b => b.GetNodeOrNull<Label>("CairnImportStatus") != null && !b.IsQueuedForDeletion()).ToList();
+        if (boxes.Count != 1) return $"{boxes.Count} import areas";
+        return boxes[0].GetViewport().GetVisibleRect().Encloses(boxes[0].GetGlobalRect()) ? null : $"the import area is off the screen: {boxes[0].GetGlobalRect()}";
     }
 
     private static void OpenImportDialog()

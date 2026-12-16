@@ -692,8 +692,9 @@ P24–P34, Q5).
 | U17 | Back from the stop at the Rewards screen of a Blitz purchase (BHZSEBQ0SHYG `…1797079857` floor 20, #686 to #691, 0.35.1) | Lands right but takes 3.5 s: `RewardScreen.cs:77` waits 3 s for the rewards screen an option offered to close (the log has the input guard refusing "leave the rewards" just before), then Back goes by a load. Found in the log of the user's second look. **Fixed in 0.35.5**: wait two seconds or more at that stop, then Back: the shop at once; the same from any Rewards screen of a purchase or an event |
 | U18 | The tooltip line after F8 off and on, keys (0.35.2, 0.35.3) | The line is drawn over the panel's lower edge: the frame keeps the height it had without it. **Fixed in 0.35.4** |
 | U19 | A controller, the tape charm (0.35.5, Xbox Series X) | The user can't move into the top bar to it, so a controller can't hide the panel or show it again. The game's own map, deck and gear buttons are not reached by moving either: each has a controller button (`Hotkeys`), and the top-panel button (X) leads to the potions alone. Free on the game's list: the right stick's press; not known whether Steam Input passes it on. The user chose both ways: the charm in the bar's row, and that press. **Done in 0.35.6** (D3, D7, S22, S23; `FOCUS.md` section 2.2) |
-| U20 | The right stick's press (S23) | Wanted: a glyph that suggests it. The game has one in its controller atlas (`xbox_one/rs.png`, beside `ls.png`). To be decided once it is known whether the press reaches the game through Steam (`FOCUS.md` section 2.2): where it does not, the glyph would suggest something that does nothing |
+| U20 | The right stick's press (S23) | Wanted: a glyph that suggests it. The game has one in its controller atlas (`xbox_one/rs.png`, beside `ls.png`). **Decided 2026-12-15: none.** Through Steam the press does nothing (the sixth look), and the mod's players start the game there |
 | U21 | 9DW7SEPGPVPS floor 8, watched as a player other than the recording one, the Step out of the rest site (0.37.1) | About 15 s in the log, not reported by the user: `FightCopies.cs:161` 5 s (no room copy at #377), then `CoopView.cs:256` 10 s, waiting for player 1's rest option to finish. That player left by the console's `event` command (#374). Seen only there |
+| U22 | Run History after an import | Two Import buttons over each other, the "Imported ..." line through them. **Fixed in 0.37.2** |
 
 **The second look, 2026-12-15** (the same env, Playback 0.35.1). Passed: O7, P5, P10, P24, P26, P29 and P31 (the stops of
 0.35.0: U2, U3, U4, U9), and D11 and S17–S20 (U1, U5, U6, U7). U12 to U15 come from it. Still to do: S14 with a
@@ -713,3 +714,8 @@ S22 and S23 (U19; not through Steam), M5 and M9 to M11 (U10, U11; no timeout in 
 user played (177V1Z0CN13T). With three players for the first time (9DW7SEPGPVPS, each player's tape): the Run History page,
 Watch as, the chest of floor 6 with its contest, the rest site of floor 8, and L9. U20 and U21 come from it. Still to do: S23
 in a game started through Steam, and the map key (S9) without Spirebird.
+
+**The sixth look, 2026-12-15, in the real game started through Steam** (v0.115.0, Playback 0.37.1, Recorder 1.20.0, an Xbox
+controller; BaseLib and SpireCodex from the Workshop; 5GA605Z88E8V by Import tape): the right stick's press (S23) does nothing
+there; the top bar's way (S22) works; the map key (S9, Tab) works, so it was Spirebird that took it in `cn-seat-win`. U22
+comes from it.

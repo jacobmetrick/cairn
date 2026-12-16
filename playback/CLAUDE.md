@@ -582,6 +582,11 @@ Proof (env `cn-three-chk`): each of the three tapes watched as each of the three
 floors 2 to 8, 10 and 12 (81 seeks); Backs as players 1 and 3; the two-player and single-player samples as before. Four
 players, and v0.115 in the game, are not tested.
 
+0.37.2, the user's look in the real game through Steam (v0.115.0): **Run History has one import area.** The check for the one
+already there compared the button's parent (its box) with the screen, so each refill of the list, an import's too, put another
+box on top: two Import buttons over each other, the message through them. Its line now grows up and the button stays.
+`--cairn-ui` gains `importarea`. The same look: the right stick's press does nothing through Steam (`docs/FOCUS.md` 2.2).
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
