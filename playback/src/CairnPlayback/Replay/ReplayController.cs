@@ -1173,6 +1173,10 @@ internal sealed partial class ReplayController
             Diverge(step, "choice for " + what, error);
             return false;
         }
+        // Outside a fight what asked goes on a frame later, and nothing may wait for it: a relic the console gave enchanted its
+        // card after the next command had left the room (0.40.4).
+        if (!CombatManager.Instance.IsInProgress)
+            for (int i = 0; i < 2; i++) await NextFrameAsync();
         return true;
     }
 

@@ -692,6 +692,13 @@ that record is its own, not the next one (0.40.1 held it then, and the teammate'
 with a Back at every decision). Known and left: a Back between the players' last clicks of a won co-op run (The Architect's Proceed),
 while the victory already plays, leaves the run without its end.
 
+0.40.4: after a card choice outside a fight the game gets two frames before the next step: a relic given by the console enchanted its
+card after the next command had left the room (the deck differed at that one exit). **Extra turns, cards and potions at another
+player, four players** (2026-12-16, v0.114.0, sts2-envs `docs/TAPE-COVERAGE.md`): Ambergris, The Hanged Man and Pael's Eye, where in
+co-op one player has the turn alone, cards and potions aimed at the other by each player, and a four-player run from each of the
+four tapes needed no change. With a Back at every decision the extra turns are clean (single player whole; co-op up to a
+console-given relic's card choice, which a Back between two console commands can't ask again).
+
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
