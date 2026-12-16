@@ -73,7 +73,7 @@ internal static class RewardScreen
             await rc.WaitUntilAsync(() => Offered() != null && !RunManager.Instance.ActionExecutor.IsRunning, 3);
         }
         if (Offered() is not { } screen || ProceedPressed == null) return false;
-        ProceedPressed.Invoke(screen, new object?[] { null });
+        rc.AsOwnMove(() => ProceedPressed.Invoke(screen, new object?[] { null }));
         return await rc.WaitUntilAsync(() => !GodotObject.IsInstanceValid(screen) || NOverlayStack.Instance?.Peek() != screen, 3);
     }
 

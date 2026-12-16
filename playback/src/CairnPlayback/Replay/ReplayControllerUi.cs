@@ -50,8 +50,19 @@ internal sealed partial class ReplayController
     /// or during a Back or a load. Not shortly after it at a decision's options (0.35.0): the player's click there would
     /// choose one of them, and nothing of the replay's is still to come once it waits at them.
     /// </summary>
-    internal bool IsOwnMove => _performing > 0 || !AtOptions && Godot.Time.GetTicksMsec() < _performedUntil
+    internal bool IsOwnMove => _performing > 0 || _backMove > 0 || !AtOptions && Godot.Time.GetTicksMsec() < _performedUntil
         || StepBack.Target != null || StepBack.Loading;
+
+    private int _backMove;
+
+    /// <summary>A click a Back makes itself on its way to a copy (leaving a rewards screen): the replay's own for the length
+    /// of the call alone, so the player's stay refused while the Back runs (0.35.5).</summary>
+    internal void AsOwnMove(Action click)
+    {
+        _backMove++;
+        try { click(); }
+        finally { _backMove--; }
+    }
 
     /// <summary>Before decision <paramref name="step"/> (after the Back gate took its copies).</summary>
     private Task<BackGate> UiGateAsync(ReplayStep step) => UiWaitAsync(step, stuck: null);

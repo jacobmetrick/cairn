@@ -497,6 +497,17 @@ again, the line came back right after, and the content's least height then equal
 hidden, so the frame was not sized again. `--cairn-ui`'s `rows:keep`, `rows:same` and the new `rows:inside` fail when a row
 is outside the frame.
 
+0.35.5 (U17): **a Back that leaves a rewards screen an option offered no longer waits 3 s and loads.** Playback leaves the
+screen through its own proceed button, which the input guard refused once the replay had waited there over 1.5 s (the
+grace after a step), or at once at an options stop (0.35.0). Not new: a claimed reward's stop did it too, unseen by the
+scripts, which go back at once, and by the headless check, which has no guard. The one call now counts as the replay's own
+(`ReplayController.AsOwnMove`), so the player's clicks stay refused while a Back runs. Proof (`cn-opt-a` to `-c`,
+v0.114.0): BHZSEBQ0SHYG floor 20, waits of 2 s before each Back: #686 and #693 to their purchases in 26 to 51 ms by
+`room-copy-shop` (3.4 to 3.5 s before), `try:reward` refused; Backs after 1.7 s at every stop of every Blitz merchant of
+BHZSEBQ0SHYG, UKZK8EKNGQ67 (each seat's) and J342LPTVTCR2, an event's rewards (0QMW9DE588F4 floor 40), a skipped reward,
+a co-op seat that did not record: no timeout. `--cairn-check-back=every:1` on those three tapes (838 Backs), and
+`every:1,rooms:4` on two v0.115.0 tapes (55), clean. A `--cairn-ui` script that tests a guard or a Back needs `wait:2` first.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
