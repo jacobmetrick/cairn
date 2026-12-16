@@ -60,7 +60,8 @@ has three single-player tapes in Playback's storage, newest first: 5GA605Z88E8V 
 |---|---|---|
 | A28 | Run History: arrows to TSTR0QMW9DE5's page (the oldest), click the charm, then leave the replay at once (Esc, Stop) | Back on TSTR0QMW9DE5's page, all the Ironclad's: the Ironclad's quote, 19 relics, 30 cards, HP 44/89, gold 1116. Not the Silent's deck (13 cards), relics (2) or quote |
 | A29 | Then the arrows both ways, a few times | Each page draws whole; no "Out of date run history" anywhere |
-| A30 | Run History: the arrows to a run with a very long act (OPENTAPE1) and back, a few times (0.40.6) | The long row runs off the right; every page keeps its left edge |
+| A30 | Run History: the arrows to a run with a very long act (OPENTAPE1) and back, a few times (0.40.6) | Every page keeps its left edge |
+| A31 | That run's page (0.40.7) | Its floors in rows of 19, all on the screen; the last floor's glyph opens the chooser; with the keys, right from a row's end goes to the next row, up and down between the rows. Ordinary runs: one row an act, as before |
 
 A28–A29 passed in a window on 2026-12-14 (the user, Playback 0.30.1, `cn-rhstale`).
 
@@ -735,8 +736,7 @@ Tape: `MENDTAPE01`, the scripted run (sts2-envs `regression/tapes/cairn/syntheti
 | V6 | The same with the arrow keys or a controller | The focus stays on the panel |
 
 **The user's look, 2026-12-16** (env `cn-play-coop`, Playback 0.40.4): the Mend itself looked good. While the arrow was up there was
-no cursor (V5), fixed in 0.40.5. V4 to V6 checked by `--cairn-ui`'s `target` and `overlayfocus` in a window; 0.40.5 not yet seen by
-the user. Floors 3 to 9 of this run are the console's rooms: the game writes no save there, so Run History's page shows nine
+no cursor (V5), fixed in 0.40.5. V4 to V6 checked by `--cairn-ui`'s `target` and `overlayfocus` in a window; The user's second look (0.40.6): the cursor is all good (V5); V6 not mentioned. Floors 3 to 9 of this run are the console's rooms: the game writes no save there, so Run History's page shows nine
 floors, the overlay's strip two, and a click on one of the others says "not on this tape".
 
 ## W. Openings (Playback 0.40.0, Recorder 1.22.0)

@@ -711,8 +711,14 @@ Hidden"), clean now at every Mend as both players, after Backs and with keys; a 
 0.40.6, the user's look: **Run History's page no longer moves off the screen's left** after a run with more floors in an act than
 fit in a row (seen with the console's rooms: OPENTAPE1, about 28 in one act; a mod's long act would do it too). The game's own
 layout: the page grows to both sides for such a row and shrinks with the left edge where it was, 376 px further left each visit,
-on every later page. `RunHistoryTapes.KeepPageLeft` has it grow to the right alone; the row's end is still off the screen. `--cairn-ui`'s
+on every later page. `RunHistoryTapes.KeepPageLeft` has it grow to the right alone; the row's end was still off the screen until 0.40.7. `--cairn-ui`'s
 `page` and `entry` fail when the left edge moved. `docs/UI-MANUAL-TESTS.md` A30.
+
+0.40.7, the user's ask: **an act too long for one row in Run History goes on in further rows** (`RunHistoryTapes.ActReadyPostfix`, a
+postfix on `NActHistoryEntry._Ready`): 19 floors a row beside the act's name, as many as the page has room for; an act that fits is
+the game's own row, untouched. The glyphs are moved, not made again (the game finds them by `Entries`); the keys go along the floors
+in order, and up and down between the rows. Seen in window pictures: OPENTAPE1 (31 floors, two rows), ER0ZY92QYFGU (three acts,
+untouched), and nine rows forced in a throwaway build (the page scrolls). `docs/UI-MANUAL-TESTS.md` A30, A31.
 
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar

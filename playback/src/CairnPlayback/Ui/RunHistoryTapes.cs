@@ -85,6 +85,7 @@ internal static class RunHistoryTapes
         Patch("NRunHistory.DisplayRun", AccessTools.Method(typeof(NRunHistory), "DisplayRun"), prefix: nameof(DisplayPrefix), postfix: nameof(DisplayPostfix));
         Patch("NRunHistory.SelectPlayer", AccessTools.Method(typeof(NRunHistory), "SelectPlayer"), postfix: nameof(SelectPlayerPostfix));
         Patch("NRunHistory.OnSubmenuHidden", AccessTools.Method(typeof(NRunHistory), "OnSubmenuHidden"), postfix: nameof(HiddenPostfix));
+        Patch("NActHistoryEntry._Ready", AccessTools.Method(typeof(NActHistoryEntry), nameof(NActHistoryEntry._Ready)), postfix: nameof(ActReadyPostfix));
         Patch("NMapPointHistoryEntry._Ready", AccessTools.Method(typeof(NMapPointHistoryEntry), nameof(NMapPointHistoryEntry._Ready)), postfix: nameof(GlyphReadyPostfix));
     }
 
@@ -104,6 +105,7 @@ internal static class RunHistoryTapes
 
     private const string PageContent = "ScreenContents/Content";
     private static float? _pageLeft;
+    private static float _pageWidth;
 
     /// <summary>
     /// The page grows to the right alone (0.40.6). An act with more floors than fit on the screen (the console's rooms, a mod's
@@ -115,6 +117,62 @@ internal static class RunHistoryTapes
         if (screen.GetNodeOrNull<Control>(PageContent) is not { } content || content.GrowHorizontal == Control.GrowDirection.End) return;
         content.GrowHorizontal = Control.GrowDirection.End;
         _pageLeft = content.Position.X;
+        _pageWidth = content.Size.X;
+    }
+
+    /// <summary>
+    /// An act with more floors than fit beside its name goes on in further rows under the first (0.40.7; the user's look). The
+    /// game draws one row, whose end was off the screen: the console's rooms, or a mod's long act. An act that fits is left
+    /// as the game made it. The game finds the glyphs by its own list (<c>Entries</c>), so only their place changes.
+    /// </summary>
+    private static void ActReadyPostfix(NActHistoryEntry __instance)
+    {
+        try
+        {
+            var glyphs = __instance.Entries;
+            float room = _pageWidth;
+            for (Node? n = __instance.GetParent(); n is Control c; n = n.GetParent())
+            {
+                if (c is MarginContainer) room -= c.GetThemeConstant("margin_left") + c.GetThemeConstant("margin_right");
+                if (c.Name == "Content") break;
+            }
+            if (_pageWidth <= 0 || glyphs.Count == 0 || __instance.GetCombinedMinimumSize().X <= room) return;
+            float gap = __instance.GetThemeConstant("separation");
+            var size = glyphs[0].GetCombinedMinimumSize();
+            // What stands beside the glyphs: the act's name.
+            float beside = __instance.GetCombinedMinimumSize().X - glyphs.Count * (size.X + gap);
+            int fit = Math.Max(1, (int)((room - beside) / (size.X + gap)));
+            foreach (var name in __instance.GetChildren().OfType<Control>().Where(c => c is not NMapPointHistoryEntry))
+            {
+                // Beside the first row, not the middle of them all.
+                name.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin;
+                name.CustomMinimumSize = new Vector2(name.CustomMinimumSize.X, Math.Max(name.CustomMinimumSize.Y, size.Y));
+            }
+            var rows = new VBoxContainer { Name = "CairnActRows", MouseFilter = Control.MouseFilterEnum.Ignore };
+            HBoxContainer? row = null;
+            for (int i = 0; i < glyphs.Count; i++)
+            {
+                if (i % fit == 0)
+                {
+                    row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+                    row.AddThemeConstantOverride("separation", (int)gap);
+                    rows.AddChild(row);
+                }
+                __instance.RemoveChild(glyphs[i]);
+                row!.AddChild(glyphs[i]);
+            }
+            __instance.AddChild(rows);
+            // The keys: along the floors in order, and up and down between the rows (to a shorter row's last floor).
+            for (int i = 0; i < glyphs.Count; i++)
+            {
+                if (i > 0) glyphs[i].FocusNeighborLeft = glyphs[i - 1].GetPath();
+                if (i + 1 < glyphs.Count) glyphs[i].FocusNeighborRight = glyphs[i + 1].GetPath();
+                if (i >= fit) glyphs[i].FocusNeighborTop = glyphs[i - fit].GetPath();
+                if (i / fit < (glyphs.Count - 1) / fit) glyphs[i].FocusNeighborBottom = glyphs[Math.Min(i + fit, glyphs.Count - 1)].GetPath();
+            }
+            ModEntry.Log($"Run History: an act of {glyphs.Count} floors in {rows.GetChildCount()} rows of {fit} (room {room}, beside {beside}, glyph {size}, gap {gap})");
+        }
+        catch (Exception ex) { ModEntry.LogError("Run History: an act's rows: " + ex); }
     }
 
     private static Exception? OpenedFinalizer(Exception? __exception)
