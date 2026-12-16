@@ -213,9 +213,6 @@ internal sealed partial class RecordingSession
         _reserved.Remove((player.NetId, choiceId));
         CoverModScreens(player.NetId);
         var bytes = Serialize(result);
-        // The local player's card reward completed by this pick: its claim comes first (spec 5.5), so a replayer meets
-        // the reward (set ID and position, keys 10 and 11) before the pick it opens.
-        if (player.NetId == GameFacts.LocalOwner(_state) && TakeCardClaim(player.NetId, result) is { } claim) Emit(claim);
         Emit(Records.MakeChoice(choiceId, player.NetId, bytes, (int)result.type, GameFacts.CurrentEventPage(_state)), LocalInput(player.NetId));
         CheckRoundTrip(typeof(NetPlayerChoiceResult), bytes);
         if (player.NetId != GameFacts.LocalOwner(_state)) ObserveTeammateChoice(player.NetId, choiceId, result);
@@ -302,10 +299,27 @@ internal sealed partial class RecordingSession
         return Records.MakeRewardClaim(reward.RewardsSetIndex, type, owner, model, upgraded, skipped, gold, deckIndices, slot?.SetId, slot?.Position);
     }
 
+    /// <summary>
+    /// A player opens something (kind 19, spec 5.7), before anything it asks or does, with their next choice ID. The click is
+    /// this record's input: what came of it (a purchase, a claim, the option) is written later, without one.
+    /// </summary>
+    private void WriteOpened(ulong owner, int what, string? which, string? model = null, int? position = null, int? setId = null, int? price = null)
+    {
+        int slot = _state.GetPlayerSlotIndex(owner);
+        uint? next = _choices?.ChoiceIds is { } ids && slot >= 0 && slot < ids.Count ? ids[slot] : null;
+        Emit(Records.MakeOpened(owner, what, which, model, position, setId, next, price), LocalInput(owner));
+    }
+
+    private void OnRestSiteOptionOpened(RestSiteOption option, ulong playerId) => Guarded("rest option opened", () =>
+        WriteOpened(playerId, Records.OpenedRest, option?.OptionId ?? ""));
+
+    /// <summary>A player's chest opens (<c>OneOffSynchronizer.DoTreasureRoomRewards</c>), before its gold.</summary>
+    public void OnChestOpening(Player player) => Guarded("chest opened", () => WriteOpened(player.NetId, Records.OpenedChest, null));
+
     private void OnRestSiteOptionChosen(RestSiteOption option, bool chosen, ulong playerId) => Guarded("rest option", () =>
     {
         if (option == null) return;
-        if (chosen) WriteAux(Records.AuxRestOption, playerId, option.OptionId, input: LocalInput(playerId));
+        if (chosen) WriteAux(Records.AuxRestOption, playerId, option.OptionId);
         var indices = DeckIndices(playerId);
         Emit(Records.MakeRestOption(option.OptionId ?? "", indices, chosen, playerId));
         indices.Clear();
@@ -398,7 +412,8 @@ internal sealed partial class RecordingSession
         ulong owner = RewardOwner(reward);
         _pendingCardRewards.Remove(owner);
         _pendingDeckRewards.Remove(owner);
-        // A claim that is the pick itself is the player's input; a card, removal or upgrade reward's pick comes later.
+        // A claim that is the pick itself is the player's input; a card, removal or upgrade reward's pick comes later, so
+        // its opening is recorded here and its claim once the pick is made.
         switch (reward)
         {
             case GoldReward gold:
@@ -417,15 +432,24 @@ internal sealed partial class RecordingSession
                 break;
             case CardRemovalReward removal:
                 _pendingDeckRewards[owner] = removal;
+                OpenReward(removal, owner, "card_removal");
                 break;
             case CardUpgradeReward upgrade:
                 _pendingDeckRewards[owner] = upgrade;
+                OpenReward(upgrade, owner, "card_upgrade");
                 break;
             case CardReward cards:
                 _pendingCardRewards[owner] = cards;
+                OpenReward(cards, owner, "card");
                 break;
         }
     });
+
+    private void OpenReward(Reward reward, ulong owner, string kind)
+    {
+        _rewardSlots.TryGetValue(reward, out var slot);
+        WriteOpened(owner, Records.OpenedReward, kind, position: slot?.Position, setId: slot?.SetId);
+    }
 
     public void RecordRewardSkipped(Reward reward) => Guarded("reward skip", () =>
     {
@@ -452,7 +476,13 @@ internal sealed partial class RecordingSession
     // ShopBuy kinds (registry 3.7).
     private const int ShopCharacterCard = 0, ShopColorlessCard = 1, ShopRelic = 2, ShopPotion = 3, ShopCardRemoval = 4;
 
-    public void RecordShopAttempt(MerchantEntry entry, MerchantInventory? inventory, bool ignoreCost) => Guarded("shop attempt", () =>
+    private static readonly string[] ShopKindNames = { "character_card", "colorless_card", "relic", "potion", "card_removal" };
+
+    /// <summary>
+    /// A purchase starts (<c>MerchantEntry.OnTryPurchaseUnsynchronized</c>). <paramref name="opens"/>: it can go ahead (in
+    /// stock, gold enough) and a player makes it, not the game (Lord's Parasol buys with <c>ignoreCost</c>).
+    /// </summary>
+    public void RecordShopAttempt(MerchantEntry entry, MerchantInventory? inventory, bool ignoreCost, bool opens) => Guarded("shop attempt", () =>
     {
         ulong owner = EntryOwner(entry);
         if (inventory == null && _state.CurrentRoom is MerchantRoom)
@@ -478,6 +508,7 @@ internal sealed partial class RecordingSession
                 break;
             default:
                 _pendingShops.Remove(owner);
+                if (opens) WriteOpened(owner, Records.OpenedShop, entry.GetType().Name);
                 return;
         }
         int slot = 0;
@@ -489,7 +520,8 @@ internal sealed partial class RecordingSession
             else if ((i = IndexOf(inventory.RelicEntries, entry)) >= 0) { kind = ShopRelic; slot = i; }
             else if ((i = IndexOf(inventory.PotionEntries, entry)) >= 0) { kind = ShopPotion; slot = i; }
         }
-        _pendingShops[owner] = new PendingShopBuy(entry, kind, slot, model, ignoreCost ? 0 : entry.Cost, upgraded, LocalInput(owner));
+        _pendingShops[owner] = new PendingShopBuy(entry, kind, slot, model, ignoreCost ? 0 : entry.Cost, upgraded);
+        if (opens) WriteOpened(owner, Records.OpenedShop, ShopKindNames[kind], model, slot, price: entry.Cost);
     });
 
     private static int IndexOf<T>(IReadOnlyList<T>? list, MerchantEntry entry) where T : MerchantEntry
@@ -519,33 +551,13 @@ internal sealed partial class RecordingSession
         {
             var indices = DeckIndices(owner);
             if (indices.Count == 0) return;
-            Emit(Records.MakeShopBuy(pending.Kind, pending.Slot, null, pending.Price, null, indices, owner), pending.Input);
+            Emit(Records.MakeShopBuy(pending.Kind, pending.Slot, null, pending.Price, null, indices, owner));
             indices.Clear();
             return;
         }
         if (pending.Model == null) return;
-        Emit(Records.MakeShopBuy(pending.Kind, pending.Slot, pending.Model, pending.Price, pending.Upgraded, null, owner), pending.Input);
+        Emit(Records.MakeShopBuy(pending.Kind, pending.Slot, pending.Model, pending.Price, pending.Upgraded, null, owner));
     });
-
-    /// <summary>
-    /// A purchase that asks for a card first (a card removal; a Blitz merchant's upgrade, transform, removal or enchantment)
-    /// closed without one (1.21.0): the tape has the empty choice, but nothing said what had been opened. Written right
-    /// after that choice, as <c>shop_purchase</c> is written after its own.
-    /// </summary>
-    public void WatchShopAttempt(MerchantEntry entry, Task<bool> attempt)
-    {
-        if (entry is not (BlitzMerchantEntry or MerchantCardRemovalEntry)) return;
-        void Done(Task<bool> done) => Guarded("shop attempt closed", () =>
-        {
-            if (done.Status != TaskStatus.RanToCompletion || done.Result) return;
-            ulong owner = EntryOwner(entry);
-            _pendingShops.Remove(owner);
-            WriteAux(Records.AuxShopCancelled, owner, data2: entry is MerchantCardRemovalEntry ? "card_removal" : entry.GetType().Name);
-        });
-        if (attempt.IsCompleted) { Done(attempt); return; }
-        // On the thread that ends it (the game's), before anything else of the player's can be written.
-        attempt.ContinueWith(Done, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-    }
 
     public void RecordDeckRemoval(IReadOnlyList<CardModel> cards) => Guarded("deck removal", () =>
     {

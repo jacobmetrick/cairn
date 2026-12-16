@@ -112,6 +112,20 @@ public class RecordsTests
     }
 
     [Fact]
+    public void Opened_records()
+    {
+        var shop = Records.MakeOpened(1, Records.OpenedShop, "relic", "RELIC.X", 2, null, 0, 150);
+        Assert.Equal(19ul, shop.GetUInt(0));
+        Assert.Equal("relic", shop.GetText(3));
+        Assert.Equal(0ul, shop.GetUInt(7));
+        Assert.Equal(150ul, shop.GetUInt(8));
+        Assert.Null(shop.Get(6));
+        var chest = Records.MakeOpened(1, Records.OpenedChest, null, nextChoice: 4);
+        Assert.Null(chest.Get(3));
+        Assert.Equal(4ul, chest.GetUInt(7));
+    }
+
+    [Fact]
     public void Console_records()
     {
         var c = Records.MakeConsoleCommand("fight", new[] { "LOUSE_PROGENITOR" }, 1, null, true, true);
@@ -179,7 +193,8 @@ public class SessionTapeTests
     static readonly RunKey Key = new("SEED1", 1700000000, "CHARACTER.IRONCLAD", 1);
 
     static CborValue Header(RunKey k) => CborValue.NewMap().Set(1, k.Seed)
-        .Set(5, CborValue.NewMap().Set(1, CborValue.Arr(CborValue.Str(k.Character))).Set(3, (ulong)k.GameMode).Set(9, (ulong)k.StartTime));
+        .Set(5, CborValue.NewMap().Set(1, CborValue.Arr(CborValue.Str(k.Character))).Set(3, (ulong)k.GameMode).Set(9, (ulong)k.StartTime))
+        .Set(141, Records.Ints(new long[] { TapeCatalog.OpenedCapability }));
 
     static byte[] Save(int floor, int saveTime) => Encoding.UTF8.GetBytes($"{{\"schema_version\":8,\"save_time\":{saveTime},\"num_reloads\":0,\"floor\":{floor}}}");
 
@@ -226,6 +241,19 @@ public class SessionTapeTests
         // Floor 2's room after its checkpoint was played again: those records are superseded.
         Assert.Equal(5, tape.Records.Count(r => r.Superseded));
         Assert.Equal(new long[] { 1, 1, 0, 1 }, tape.Index.Checkpoints.Select(c => c.Point).ToArray());
+    }
+
+    [Fact]
+    public void A_tape_from_before_the_opened_record_is_not_resumed()
+    {
+        var mem = new MemoryTapeStorage();
+        var old = Header(Key);
+        old.Set(141, Records.Ints(new long[] { 1, 2, 3 }));
+        var sink = TapeSink.Create(mem, TapeCatalog.NewName(Key, mem.Files.Keys), old, _ => { });
+        WriteRoom(sink, 1, 1);
+        sink.Detach();
+        sink.Drain(TimeSpan.FromSeconds(10));
+        Assert.Equal(ResumeAction.NewTape, TapeCatalog.PlanResume(mem, mem.Files.Keys.ToList(), Key, SaveHash.Of(Save(1, 5))).Action);
     }
 
     [Fact]

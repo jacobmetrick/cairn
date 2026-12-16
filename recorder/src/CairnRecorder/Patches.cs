@@ -430,23 +430,34 @@ internal static class RewardModelPatches
     private static void SkippedPotion(PotionModel potion) => RecordingSession.Current?.RecordRewardModel(potion?.Id.ToString(), "potion", false);
 }
 
+/// <summary>A player's chest opens: the local player's from the room's button, a teammate's from their message.</summary>
+[HarmonyPatch]
+internal static class ChestOpeningPatch
+{
+    private static MethodBase? Target() => AccessTools.Method(typeof(OneOffSynchronizer), "DoTreasureRoomRewards", new[] { typeof(Player) });
+
+    private static bool Prepare()
+    {
+        if (Target() != null) return true;
+        ModEntry.LogError("OneOffSynchronizer.DoTreasureRoomRewards(player) not found; a chest's opening is not recorded.");
+        return false;
+    }
+
+    private static MethodBase TargetMethod() => Target()!;
+
+    private static void Prefix(Player player)
+    {
+        if (player != null) RecordingSession.Current?.OnChestOpening(player);
+    }
+}
+
 [HarmonyPatch(typeof(MerchantEntry))]
 internal static class ShopPatches
 {
     [HarmonyPrefix, HarmonyPatch(nameof(MerchantEntry.OnTryPurchaseUnsynchronized))]
     private static void Attempt(MerchantEntry __instance, MerchantInventory? inventory, bool ignoreCost) =>
-        RecordingSession.Current?.RecordShopAttempt(__instance, inventory, ignoreCost);
-
-    /// <summary>Whether the attempt can ask for a card: neither sold out nor too dear (then it fails with no choice).</summary>
-    [HarmonyPrefix, HarmonyPatch(nameof(MerchantEntry.OnTryPurchaseUnsynchronized))]
-    private static void CanAsk(MerchantEntry __instance, bool ignoreCost, out bool __state) =>
-        __state = __instance.IsStocked && (ignoreCost || __instance.EnoughGold);
-
-    [HarmonyPostfix, HarmonyPatch(nameof(MerchantEntry.OnTryPurchaseUnsynchronized))]
-    private static void Attempted(MerchantEntry __instance, bool __state, Task<bool> __result)
-    {
-        if (__state) RecordingSession.Current?.WatchShopAttempt(__instance, __result);
-    }
+        RecordingSession.Current?.RecordShopAttempt(__instance, inventory, ignoreCost,
+            opens: !ignoreCost && __instance.IsStocked && __instance.EnoughGold);
 
     [HarmonyPostfix, HarmonyPatch(nameof(MerchantEntry.InvokePurchaseCompleted))]
     private static void Completed(MerchantEntry __instance) => RecordingSession.Current?.RecordShopPurchase(__instance);

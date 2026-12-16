@@ -69,6 +69,9 @@ internal static class TapeCatalog
 {
     public const string Extension = ".cairn";
 
+    /// <summary>Capability 13 (registry 6): every opening is an Opened record (Recorder 1.22.0 on).</summary>
+    public const int OpenedCapability = 13;
+
     /// <summary>
     /// Compares a loaded save with the in-progress tapes of the same run (newest name first) and plans the session.
     /// A closed or damaged tape is never resumed (spec 3.3): the session starts a new, mid-run tape.
@@ -94,6 +97,9 @@ internal static class TapeCatalog
             // A branched tape (Take over, spec 5.11) is never resumed: its checkpoints are its source's, and the save the
             // game loads is the player's own run's, which the branch never wrote.
             if (BranchInfo.Of(tape.Header) != null) continue;
+            // A tape from before the Opened record (1.22.0) cannot go on with it: its header promises nothing of the kind.
+            if (!HasCapability(tape.Header, OpenedCapability))
+                return new ResumePlan(ResumeAction.NewTape, null, null, $"{name} is from an older Cairn Recorder; a new tape starts mid-run");
             if (tape.Damaged) return new ResumePlan(ResumeAction.NewTape, null, null, $"{name} is damaged; a new tape starts mid-run");
             // Only the game's own saves can be loaded back: an event fight's start (point 4) is a save the game never
             // makes, so a save and quit inside that fight continues from the event's room entry (spec 5.6).
@@ -109,6 +115,9 @@ internal static class TapeCatalog
         }
         return new ResumePlan(ResumeAction.NewTape, null, null, "no in-progress tape of this run");
     }
+
+    private static bool HasCapability(CborValue header, int capability) =>
+        header.Get(141) is { Type: CborType.Array } caps && caps.Items.Any(c => c.Type == CborType.UInt && c.U == (ulong)capability);
 
     private static string? HashOf(Tape tape, long record, Func<byte[], string>? asLoaded)
     {

@@ -166,7 +166,7 @@ One record carries at most 16 offers; more in one gap are dropped.
 | 16 | ModChoice | E13 E |
 | 17 | ConsoleResult | E14 B |
 | 18 | free (RawInput until 2026-12-12: section 7) | |
-| 19 | free | |
+| 19 | Opened (2026-12-16) | spec 5.7, design `../docs/design/opened-record.md` |
 | 20 | Checkpoint | design 5.2 |
 | 21 | ChoiceReserved | design 5.2 |
 | 22 | RewardSetBegun | design 5.2 |
@@ -230,9 +230,8 @@ Keys 2 aux type (text), 3 owner, 4 data, 5 index, 6 data 2, 7 gold, 8 game actio
 name; aux types `event_option`, `rest_option`, `treasure_relic`, `card_select`, `shop_purchase`, `reward_obtained`,
 `reward_skipped`, `crystal_sphere_board`, `crystal_sphere_click`, `hook_action` (core 6.6), `action_resumed` (E5),
 `action_cancelled` (E18), `end_turn` (spec 5.7: the owner's turn ended with no game action; key 5 the turn number,
-key 4 `can_back_out` or `cannot_back_out`; Cairn Recorder 1.14.0), `shop_cancelled` (a purchase that asked for
-a card and was closed without one, right after its empty Choice; key 6 the entry as in `shop_purchase`; Cairn Recorder
-1.21.0). Keys 8–10 are promised by caps 1 and 2.
+key 4 `can_back_out` or `cannot_back_out`; Cairn Recorder 1.14.0). (`shop_cancelled`, a purchase closed
+without a card, was written by Cairn Recorder 1.21.0 alone, for a day; kind 19 says it now.) Keys 8–10 are promised by caps 1 and 2.
 
 ### 3.6 Fault (6), Checksum (7), PlayResolved (12)
 
@@ -346,6 +345,22 @@ and repacked at q11, so only the record differs): a RunEnd adds 0.0–0.4% (−6
 compression window. On the same two runs the final save (1.12.0) cost +19 and −67 bytes and the `RunHistory` +227 and +51:
 both negligible, the entry a few hundred bytes more at most.
 
+### 3.12 Opened (19)
+
+A player opens something that can ask for a choice or whose own record comes once it is done (spec 5.7). Written for every
+player, before anything it asks or does. Cairn Recorder 1.22.0 on, promised by capability 13.
+
+| Key | Type | Content | Cap | Source |
+|---|---|---|---|---|
+| 1 | uint | Player net ID. | 13 | spec 5.7 |
+| 2 | uint | What: 0 shop entry, 1 rest-site option, 2 reward, 3 treasure chest. | 13 | spec 5.7 |
+| 3 | text | *opt* Which. Shop: `character_card`, `colorless_card`, `relic`, `potion`, `card_removal` (ShopBuy key 2's kinds), or the class name of an entry of another kind (a Blitz merchant's). Rest site: the option ID. Reward: `card`, `card_removal` or `card_upgrade`. Absent for a chest. | 13 | spec 5.7 |
+| 4 | text | *opt* Model ID (a shop's card, relic or potion). | 13 | spec 5.7 |
+| 5 | uint | *opt* The shop slot (as ShopBuy key 3), or the reward's position in its set (as RewardClaim key 11). | 13 | spec 5.7 |
+| 6 | uint | *opt* Reward set ID (as RewardClaim key 10). | 13 | spec 5.7 |
+| 7 | uint | *opt* The player's next choice ID as it opens. | 13 | spec 5.7 |
+| 8 | uint | *opt* Price (a shop entry of ShopBuy's kinds). | 13 | spec 5.7 |
+
 ## 4. Index keys
 
 1 record count, 2 segments, 3 checkpoints, 4 rooms, 5 SHA-256, 6 repacked, 7 claims (core 4.3), 9 integrity (core 4.4:
@@ -381,6 +396,7 @@ integrity are not used), 132 console summary (E14). Spec section 4 has the layou
 | 10 | Attention and offers (keys 33, 34). |
 | 11 | Mod state (kind 14, Boundary 30, Checkpoint 7). |
 | 12 | Co-op seat logs (NetMessage 13 for teammates, every player's state). |
+| 13 | Openings (kind 19 for every purchase, rest option, card, removal and upgrade reward and chest a player opens). |
 
 ## 7. Freed numbers
 

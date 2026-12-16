@@ -37,7 +37,7 @@ internal sealed partial class RecordingSession
     private static readonly FieldInfo? CardRewardCards = typeof(CardReward).GetField("_cards", BindingFlags.Instance | BindingFlags.NonPublic);
 
     /// <summary>The capability flags every tape of this recorder promises (registry 6); 4, 6, 8 and 12 are per session.</summary>
-    private static readonly int[] BaseCapabilities = { 1, 2, 3, 5, 7, 9, 11 };
+    private static readonly int[] BaseCapabilities = { 1, 2, 3, 5, 7, 9, 11, TapeCatalog.OpenedCapability };
 
     private readonly RunState _state;
     private readonly TapeSink _sink;
@@ -85,8 +85,7 @@ internal sealed partial class RecordingSession
     private readonly Dictionary<uint, long> _enqueuedAt = new();
     private readonly List<(GameAction Action, Type Type, TapeClock.Input Input)> _requests = new();
 
-    private sealed record PendingShopBuy(MerchantEntry Entry, int Kind, int Slot, string? Model, int Price, bool? Upgraded,
-        TapeClock.Input? Input = null);
+    private sealed record PendingShopBuy(MerchantEntry Entry, int Kind, int Slot, string? Model, int Price, bool? Upgraded);
 
     private RecordingSession(RunState state, TapeSink sink, bool incomplete)
     {
@@ -376,6 +375,7 @@ internal sealed partial class RecordingSession
         _choices = rm.PlayerChoiceSynchronizer;
         _choices.PlayerChoiceReceived += OnPlayerChoiceReceived;
         _restSite = rm.RestSiteSynchronizer;
+        _restSite.BeforePlayerOptionChosen += OnRestSiteOptionOpened;
         _restSite.AfterPlayerOptionChosen += OnRestSiteOptionChosen;
         _treasure = rm.TreasureRoomRelicSynchronizer;
         if (_treasure != null) _treasure.RelicsAwarded += OnRelicsAwarded;
@@ -417,7 +417,11 @@ internal sealed partial class RecordingSession
                 _queues.ActionEnqueued -= OnActionEnqueued;
             }
             if (_choices != null) _choices.PlayerChoiceReceived -= OnPlayerChoiceReceived;
-            if (_restSite != null) _restSite.AfterPlayerOptionChosen -= OnRestSiteOptionChosen;
+            if (_restSite != null)
+            {
+                _restSite.BeforePlayerOptionChosen -= OnRestSiteOptionOpened;
+                _restSite.AfterPlayerOptionChosen -= OnRestSiteOptionChosen;
+            }
             if (_treasure != null) _treasure.RelicsAwarded -= OnRelicsAwarded;
             if (_checksums != null) _checksums.ChecksumGenerated -= OnChecksumGenerated;
             UnsubscribeSideData();
@@ -571,7 +575,7 @@ internal sealed partial class RecordingSession
     {
         switch ((int)(record.GetUInt(0) ?? 0))
         {
-            case Records.Action: case Records.Choice: case Records.Session: case Records.RewardClaim: case Records.ShopBuy:
+            case Records.Action: case Records.Choice: case Records.Session: case Records.RewardClaim: case Records.ShopBuy: case Records.Opened:
             case Records.RestOption: case Records.NetMessage: case Records.ConsoleCommand: case Records.ModChoice:
             case Records.Checkpoint:
                 return true;

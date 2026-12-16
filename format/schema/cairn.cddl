@@ -71,7 +71,7 @@ run-params = {
 
 record = action / choice / boundary / session / aux / fault / checksum / reward-claim / shop-buy / rest-option
        / play-resolved / net-message / mod-state / console-command / mod-choice / console-result / checkpoint
-       / choice-reserved / reward-set-begun / run-end / unknown-record
+       / choice-reserved / reward-set-begun / run-end / opened / unknown-record
 
 common = (
   ; decision timing, spec 5.13, registry 2.3
@@ -166,6 +166,8 @@ counters = { 1 => uint, 2 => uint, 3 => { * net-id => [uint, uint] }, unknown }
 combat-leftovers = [turn: uint, phase: uint, energy: int, stars: uint]   ; phase: 0..5 in v0.114.0 (registry 3.9)
 
 choice-reserved = { 0 => 21, 1 => net-id, 2 => uint, ? 3 => uint, ? 4 => uint, common, unknown }
+; an opening (registry 3.12): what 0 shop entry, 1 rest option, 2 reward, 3 chest
+opened = { 0 => 19, 1 => net-id, 2 => uint, ? 3 => tstr, ? 4 => model-id, ? 5 => uint, ? 6 => uint, ? 7 => uint, ? 8 => uint, common, unknown }
 reward-set-begun = { 0 => 22, 1 => net-id, 2 => uint, common, unknown }
 
 run-end = {

@@ -10,14 +10,14 @@ internal static class Records
 {
     public const int Action = 1, Choice = 2, Boundary = 3, Session = 4, Aux = 5, Fault = 6, Checksum = 7, RewardClaim = 8,
         ShopBuy = 9, RestOption = 10, PlayResolved = 12, NetMessage = 13, ModState = 14, ConsoleCommand = 15,
-        ModChoice = 16, ConsoleResult = 17, Checkpoint = 20, ChoiceReserved = 21, RewardSetBegun = 22, RunEnd = 23;
+        ModChoice = 16, ConsoleResult = 17, Opened = 19, Checkpoint = 20, ChoiceReserved = 21, RewardSetBegun = 22, RunEnd = 23;
 
     // Aux types (registry 3.5).
     public const string AuxEventOption = "event_option", AuxRestOption = "rest_option", AuxTreasureRelic = "treasure_relic",
         AuxCardSelect = "card_select", AuxShopPurchase = "shop_purchase", AuxRewardObtained = "reward_obtained",
         AuxRewardSkipped = "reward_skipped", AuxCrystalSphereBoard = "crystal_sphere_board",
         AuxCrystalSphereClick = "crystal_sphere_click", AuxHookAction = "hook_action", AuxActionResumed = "action_resumed",
-        AuxActionCancelled = "action_cancelled", AuxEndTurn = "end_turn", AuxShopCancelled = "shop_cancelled";
+        AuxActionCancelled = "action_cancelled", AuxEndTurn = "end_turn";
 
     /// <summary>Aux <c>end_turn</c> key 4: whether the player may still take the end of the turn back.</summary>
     public const string EndTurnCanBackOut = "can_back_out", EndTurnCannotBackOut = "cannot_back_out";
@@ -215,6 +215,18 @@ internal static class Records
     /// <summary>A ModChoice result (kind 16 key 8): value type in key 1, the value in key 2, for type 99 its text in key 3.</summary>
     public static CborValue MakeModChoiceResult(int valueType, object? value = null, string? text = null) =>
         CborValue.NewMap().Set(1, valueType).SetIf(2, value).SetIf(3, text);
+
+    // Opened key 2 (registry 3.12): what was opened.
+    public const int OpenedShop = 0, OpenedRest = 1, OpenedReward = 2, OpenedChest = 3;
+
+    /// <summary>
+    /// Opened (kind 19, spec 5.7): a player opens a shop entry, a rest-site option, a card, removal or upgrade reward, or a
+    /// chest, written before anything it asks or does. <paramref name="nextChoice"/>: the player's next choice ID then.
+    /// </summary>
+    public static CborValue MakeOpened(ulong owner, int what, string? which, string? model = null, int? position = null,
+        int? setId = null, uint? nextChoice = null, int? price = null) =>
+        Start(Opened).Set(1, owner).Set(2, what).SetIf(3, which).SetIf(4, model).SetIf(5, position).SetIf(6, setId)
+            .SetIf(7, nextChoice).SetIf(8, price);
 
     public static CborValue MakeRewardSetBegun(ulong owner, int setId) => Start(RewardSetBegun).Set(1, owner).Set(2, setId);
 
