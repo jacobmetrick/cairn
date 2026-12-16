@@ -932,7 +932,8 @@ internal static class ReplayOverlay
         _play.AccessibilityName = playing ? "Pause" : "Play";
         _play.TooltipText = playing ? "Pause: stop at the next decision" : "Play: play the tape's decisions at the chosen speed";
 
-        string busy = s.Busy ?? (armed ? s.Notice ?? ArmedLine : null) ?? (c?.Stuck is { } why ? $"Stuck: {Shorten(why, 200)}. Skip goes past it." : null) ?? s.Notice ?? "";
+        string busy = s.Busy ?? (armed ? s.Notice ?? ArmedLine : null) ?? (c?.Stuck is { } why ? $"Stuck: {Shorten(why, 200)}. Skip goes past it." : null) ?? s.Notice
+            ?? (c is { EndSettled: true, RunOver: false } ? EndLine : "");
         _busy!.Text = busy;
         _busy.Visible = busy.Length > 0;
 
@@ -1039,6 +1040,8 @@ internal static class ReplayOverlay
 
     private const string ArmedLine =
         "Your next move ends the replay and the run is yours (not saved). Resume replay goes back to the replay.";
+
+    private const string EndLine = "The tape ends here. Your next move ends the replay and the run is yours (not saved).";
 
     private static string Shorten(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
 }

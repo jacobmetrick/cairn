@@ -1,4 +1,6 @@
 using CairnPlayback.Core;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Runs;
 
 namespace CairnPlayback;
 
@@ -32,6 +34,32 @@ internal sealed partial class ReplayController
 
     /// <summary>The replay waits at the end of the tape.</summary>
     internal bool AtEnd { get; private set; }
+
+    /// <summary>At the tape's end the game has finished the replay's last step: from here on every move is the player's own,
+    /// and the first one takes the run over (docs/TAKE-OVER.md section 2).</summary>
+    internal bool EndSettled { get; private set; }
+
+    /// <summary>The replay came to the tape's end just now: a click of its last step may still be on its way.</summary>
+    internal bool EndJustReached => AtEnd && Godot.Time.GetTicksMsec() - _endReached < EndClickMs;
+    private ulong _endReached;
+    private const ulong EndClickMs = 300;
+
+    /// <summary>The run itself is over (won, lost or given up): no move is left to take it over with.</summary>
+    internal bool RunOver => RunManager.Instance.IsGameOver || RunManager.Instance.WinTime > 0;
+
+    /// <summary>The wait for <see cref="EndSettled"/>: the game quiet this long, and at most this long in all (a tape that ends
+    /// with an action waiting for a choice never gets quiet).</summary>
+    private const ulong EndQuietMs = 500, EndSettleMaxMs = 30_000;
+
+    private static bool GameBusy()
+    {
+        var rm = RunManager.Instance;
+        var cm = CombatManager.Instance;
+        return rm.IsChangingRooms || rm.ActionExecutor.IsRunning || GameQueues.QueuedActions().Any()
+            || cm.IsInProgress && (cm.EndingPlayerTurnPhaseOne || cm.EndingPlayerTurnPhaseTwo || cm.PlayerActionsDisabled || cm.DebugOnlyGetState()?.CurrentSide != CombatSide.Player
+                // The game takes actions from the start of the turn on, and deals the hand and runs the turn's hooks after that.
+                || Me?.PlayerCombatState?.Phase != PlayerTurnPhase.Play);
+    }
 
     // For the input guard (Ui/ReplayInputGuard.cs), ported from cairn-old-spgn's controller.
     /// <summary>How long after a step the game may still act on the replay's own clicks (a handler that runs later).</summary>
@@ -214,13 +242,21 @@ internal sealed partial class ReplayController
     private async Task<BackGate> UiAtEndAsync()
     {
         var s = Session!;
+        _endReached = Godot.Time.GetTicksMsec();
         AtEnd = true;
         s.Notify();
         Status = Divergences.Count == 0 ? "At the end of the tape, no divergence" : $"At the end of the tape, {Divergences.Count} divergence(s)";
+        ulong busyUntil = _endReached;
         try
         {
             while (!_stopped)
             {
+                if (!EndSettled)
+                {
+                    ulong now = Godot.Time.GetTicksMsec();
+                    if (GameBusy()) busyUntil = now;
+                    EndSettled = now - busyUntil >= EndQuietMs || now - _endReached >= EndSettleMaxMs;
+                }
                 var command = s.Next(this, stuck: false);
                 if (command == ReplaySession.Command.Back && Script.Steps.Count > 0)
                 {
@@ -236,6 +272,6 @@ internal sealed partial class ReplayController
             }
             return BackGate.Reload;
         }
-        finally { AtEnd = false; s.Notify(); }
+        finally { AtEnd = EndSettled = false; s.Notify(); }
     }
 }

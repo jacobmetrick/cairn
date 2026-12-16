@@ -579,6 +579,7 @@ internal sealed partial class ReplayController
                 return await ModChoiceReplay.AnswerAsync(this, step, modChoice);
             case StepRole.Input:
                 if (_preExecuted.Contains(step.Record.Index)) return true;
+                await CloseBranchGapAsync(step);
                 if (!await NoScreenWaitingAsync(step)) return false;
                 // Watching a seat that did not record the tape: that player's own messages are done on the screens.
                 if (step.Record is NetMessageRecord own)
@@ -821,15 +822,7 @@ internal sealed partial class ReplayController
         {
             case NetVoteForMapCoordAction vote:
                 await UiDriver.AdvanceToMapAsync(this);
-                // The map generation count restarts when a run is loaded, so a vote recorded before the checkpoint's
-                // load (or after a resume) can carry another count than the replay's; the game drops a vote whose count
-                // is lower than its own. The vote is for the recorded coordinate on the live map.
-                if (vote.destination is { } dest && dest.mapGenerationCount != RunManager.Instance.MapSelectionSynchronizer.MapGenerationCount)
-                {
-                    dest.mapGenerationCount = RunManager.Instance.MapSelectionSynchronizer.MapGenerationCount;
-                    vote.destination = dest;
-                    action = vote;
-                }
+                action = OnLiveMap(vote);
                 break;
             case NetPickRelicAction pick:
                 await UiDriver.OpenTreasureChestAsync(this);
@@ -877,6 +870,34 @@ internal sealed partial class ReplayController
         if (await WaitForObservedActionAsync(step, record.TypeName, 10)) return true;
         Diverge(step, record.TypeName, "the game did not execute it");
         return false;
+    }
+
+    /// <summary>
+    /// A recorded map vote, any player's, with the live map's generation count. The game counts the maps it generates from
+    /// the run's start or load, so after a seek, a Back by load or a resume a vote can carry another count than the
+    /// replay's; the game drops a vote with a lower count, and moves only once every player's vote has exactly its own.
+    /// Until 0.36.0 only the watched player's vote was changed: in co-op a load in act 2 (the game's count 1, the tape's
+    /// 2) left the teammate's vote uncounted, and each map move waited out 8 s (UKZK8EKNGQ67 floor 9). A vote for a map
+    /// that was replaced before the party moved (its count lower than that of the last vote before the move) stays
+    /// behind the live map, as it was: counted, it could move the party early.
+    /// </summary>
+    private NetVoteForMapCoordAction OnLiveMap(NetVoteForMapCoordAction vote)
+    {
+        if (vote.destination is not { } destination) return vote;
+        int live = RunManager.Instance.MapSelectionSynchronizer.MapGenerationCount;
+        int last = destination.mapGenerationCount;
+        for (int i = Cursor + 1; i < Script.Steps.Count; i++)
+        {
+            var s = Script.Steps[i];
+            if (s.Role is StepRole.Discarded or StepRole.ResumeEcho || s.Record is not ActionRecord later) continue;
+            if (later.TypeName == nameof(NetMoveToMapCoordAction)) break;
+            if (_actions.TryGetValue(later.Index, out var decoded) && decoded.Ok
+                && decoded.Action is NetVoteForMapCoordAction { destination: { } next } other && other.source == vote.source)
+                last = next.mapGenerationCount;
+        }
+        destination.mapGenerationCount = destination.mapGenerationCount < last ? live - 1 : live;
+        vote.destination = destination;
+        return vote;
     }
 
     /// <summary>
@@ -1472,6 +1493,7 @@ internal sealed partial class ReplayController
             await WaitForTreasureAwardsAsync(record.Index);
             action = GameBuild.WithTreasureRound(pick, TapeDecoder.TreasureRound);
         }
+        if (action is NetVoteForMapCoordAction vote) action = OnLiveMap(vote);
         string who = PlayerLabel(record.Owner);
         SetWaiting($"Waiting until the game accepts {who}'s {record.TypeName}");
         var cm = CombatManager.Instance;

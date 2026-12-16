@@ -24,7 +24,8 @@ namespace CairnPlayback;
 /// <c>expect:TEXT</c> (the panels' text must contain TEXT; <c>+</c> stands for a space, which would end the launch
 /// argument), <c>stuck</c> (Step, and the next decision waits as a stuck step would, for Skip), <c>wait:SECONDS</c>.</item>
 /// <item><c>quit</c> leaves the replay through the game's pause menu, its Stop (0.31.0: the overlay has none);
-/// <c>pause</c> opens the pause menu and writes its buttons; <c>giveup</c> ends a taken-over run through the pause
+/// <c>pause</c> opens the pause menu and writes its buttons (<c>pause:stop</c>, <c>pause:giveup</c>: that way out and no
+/// other, then the menu is closed); <c>giveup</c> ends a taken-over run through the pause
 /// menu's Give Up, its confirmation and the game over screen, back to the main menu.</item>
 /// </list>
 /// The result line: <c>UI check: clean</c> or <c>UI check: N failure(s)</c>. Each action's state is also logged.
@@ -411,22 +412,37 @@ internal static partial class UiCheck
                 await Frames(3);
                 return ts.TakeOverPending == (verb == "takeover") ? null : $"Take over is {(ts.TakeOverPending ? "still armed" : "not armed")}";
             }
-            case "handoff": // handoff:MOVE (card, endturn, cardpick): the player's first move after Take over hands the run over and goes through
+            case "handoff": // handoff:MOVE (card, endturn, cardpick, map): the player's first move after Take over, or at the tape's end (0.36.0), hands the run over and goes through
             {
                 if (ReplaySession.Current is not { } hs) return "no replay";
                 int before = hs.RefusedCount;
+                await WaitAsync(() => hs.Controller?.EndJustReached != true, 2); // no player moves that soon after the end
                 // As a player would: the move again while the game finishes the replay's last move (Take over stays armed).
-                for (int tries = 0; tries < 20 && !hs.TakenOver && hs.TakeOverPending && hs.RefusedCount == before; tries++)
+                for (int tries = 0; tries < 60 && !hs.TakenOver && (hs.TakeOverPending || hs.Controller?.AtEnd == true) && (hs.RefusedCount == before || hs.Notice == ReplayController.StillFinishingText); tries++)
                 {
-                    if (TryMove(arg) is { } why) return why;
-                    await WaitAsync(() => hs.TakenOver || hs.RefusedCount > before, 0.5);
+                    before = hs.RefusedCount;
+                    // At the tape's end the hand may still be dealt (the enemies' turn the tape stopped in going on).
+                    if (TryMove(arg) is { } why && (hs.Controller?.AtEnd != true || hs.Controller.EndSettled)) return why;
+                    await WaitAsync(() => hs.TakenOver, 0.5);
                 }
                 if (!hs.TakenOver) return $"'{arg}' did not hand the run over{(hs.RefusedCount > before ? " (refused)" : "")}: {hs.Notice}";
                 await Frames(10);
                 return ReplayOverlay.Visible ? "the overlay is still up after the hand-off" : null;
             }
             case "pause": // the game's pause menu opened (as Escape or the top bar's pause button): its buttons written
-                return await OpenPauseMenuAsync() is null ? "no pause menu" : null;
+            {
+                // pause:stop or pause:giveup (0.36.0): that button and no other way out must be there, then the menu is closed.
+                if (await OpenPauseMenuAsync() is not { } menuButtons) return "no pause menu";
+                if (arg == "") return null;
+                bool Shown(string name) => menuButtons.GetNodeOrNull<Control>(name) is { Visible: true };
+                bool stopWanted = arg == "stop";
+                string? wrongMenu = Shown(PauseMenuStop.NodeName) != stopWanted ? $"Stop is {(stopWanted ? "not " : "")}in the pause menu"
+                    : Shown("GiveUp") == stopWanted ? $"Give Up is {(stopWanted ? "" : "not ")}in the pause menu"
+                    : Shown("SaveAndQuit") ? "Save and Quit is in the pause menu" : null;
+                menuButtons.GetNode<MegaCrit.Sts2.Core.Nodes.GodotExtensions.NClickableControl>("Resume").ForceClick();
+                await WaitAsync(() => FindAny<MegaCrit.Sts2.Core.Nodes.Screens.PauseMenu.NPauseMenu>() == null, 10);
+                return wrongMenu ?? (FindAny<MegaCrit.Sts2.Core.Nodes.Screens.PauseMenu.NPauseMenu>() != null ? "the pause menu did not close" : null);
+            }
             case "giveup": // a taken-over run ended through the pause menu's Give Up, as the player would (0.31.0)
             {
                 // The menu must offer Give Up only (no Save and Quit, no Stop); its confirmation's Yes; the game over
@@ -891,6 +907,23 @@ internal static partial class UiCheck
                 var usable = All(((SceneTree)Engine.GetMainLoop()).Root).OfType<MegaCrit.Sts2.Core.Nodes.RestSite.NRestSiteButton>()
                     .FirstOrDefault(b => b.IsEnabled && b.Option.OptionId == "SMITH") ?? option;
                 usable.ForceClick();
+                return null;
+            }
+            case "map":
+            {
+                // The first room the map lets the player choose (opened if need be), as its click votes for it (0.36.0: at the tape's end).
+                if (MegaCrit.Sts2.Core.Nodes.Screens.Map.NMapScreen.Instance is not { } map) return "no map";
+                if (!map.IsOpen) map.Open();
+                var next = MegaCrit.Sts2.Core.Runs.RunManager.Instance.DebugOnlyGetState()?.CurrentMapPoint?.Children;
+                if (next == null || All(map).OfType<MegaCrit.Sts2.Core.Nodes.Screens.Map.NMapPoint>().FirstOrDefault(p => next.Contains(p.Point)) is not { } point) return "no room to choose on the map";
+                map.OnMapPointSelectedLocally(point);
+                return null;
+            }
+            case "event":
+            {
+                // The first option of the event on screen, as the player's click (0.36.0).
+                if (All(((SceneTree)Engine.GetMainLoop()).Root).OfType<MegaCrit.Sts2.Core.Nodes.Events.NEventOptionButton>().FirstOrDefault(b => b.IsVisibleInTree() && b.IsEnabled) is not { } first) return "no event option";
+                first.ForceClick();
                 return null;
             }
             case "endturn":

@@ -80,7 +80,8 @@ internal sealed class ChecksumCheck
         if (_next >= _expected.Count) { Unmatched++; return; }
         int match = -1;
         for (int i = _next; i < _expected.Count && i < _next + LookAhead; i++)
-            if (Normalize(_expected[i].Record.Context) == live) { match = i; break; }
+            if (_replay.PastBranchGap(_expected[i].Step.Record.Index)) break;
+            else if (Normalize(_expected[i].Record.Context) == live) { match = i; break; }
         if (match < 0) { Unmatched++; return; }
         SkippedRecorded += match - _next;
         var (step, record) = _expected[match];

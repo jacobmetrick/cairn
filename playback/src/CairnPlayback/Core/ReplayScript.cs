@@ -222,6 +222,10 @@ public sealed class ReplayScript
         long end = recordCount;
         for (int k = Math.Max(0, cursor); k < Steps.Count; k++)
             if (Steps[k].Role != StepRole.Discarded && Steps[k].Record.Index < end) end = Steps[k].Record.Index;
+        // A tape that ends in a Give Up ends with its run's end (the RunEnd Boundary, then the RunEnd record), which the
+        // replay does not perform: the player goes on with that run, so a branch leaves its end out (0.36.0).
+        foreach (var s in Steps)
+            if (IsRunEnd(s) && s.Record.Index < end) end = s.Record.Index;
         // A purchase's shop_purchase aux is written just before its ShopBuy, from the same handler, and is information
         // the replay passes on its way to the ShopBuy's wait: it belongs to the purchase not made yet (the old world's
         // "Take over in a shop", 2026-12-02).
@@ -243,9 +247,27 @@ public sealed class ReplayScript
     {
         long end = CopyEnd(cursor, recordCount);
         for (int k = 0; k < Math.Min(cursor, Steps.Count); k++)
-            if (Steps[k].Role is not (StepRole.Discarded or StepRole.Info) && Steps[k].Record.Index >= end) return Steps[k];
+            if (Steps[k].Role is not (StepRole.Discarded or StepRole.Info) && !IsRunEnd(Steps[k]) && Steps[k].Record.Index >= end) return Steps[k];
         return null;
     }
+
+    /// <summary>
+    /// On a branched tape (header key 121, <paramref name="copied"/> records copied): the position of the player's first own
+    /// move when it comes right after the copy, else -1. A branch taken past its source's end (0.36.0) can have a gap
+    /// there: what the game still did by itself after the source's last record (an enemies' turn, the hand dealt) was over
+    /// before the player moved, and no tape holds it. A checksum or boundary first is the copy's last move still
+    /// finishing: no gap.
+    /// </summary>
+    public int FirstOwnMove(long copied)
+    {
+        for (int k = 0; k < Steps.Count; k++)
+            if (Steps[k].Record.Index >= copied && Steps[k].Role is not (StepRole.Discarded or StepRole.Info))
+                return Steps[k].Role == StepRole.Input ? k : -1;
+        return -1;
+    }
+
+    /// <summary>The Boundary that ends a run (the RunEnd record after it is information).</summary>
+    public static bool IsRunEnd(ReplayStep step) => step.Role != StepRole.Discarded && step.Record is BoundaryRecord { Type: BoundaryType.RunEnd };
 
     public ReplayScript StartingAfter(int record)
     {

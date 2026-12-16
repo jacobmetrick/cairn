@@ -205,10 +205,10 @@ internal sealed class ReplaySession
     public int RefusedCount { get; private set; }
 
     /// <summary>The input guard refused a move of the player's own: say why in the overlay.</summary>
-    internal void Refused(string what)
+    internal void Refused(string what, string? why = null)
     {
         RefusedCount++;
-        Notice = $"You can't {what} during a replay: Step or Play moves it on, or Take over plays on from here.";
+        Notice = why ?? $"You can't {what} during a replay: Step or Play moves it on, or Take over plays on from here.";
         Raise();
     }
 
@@ -254,11 +254,12 @@ internal sealed class ReplaySession
     /// <summary>
     /// The player's first own move after Take over (<see cref="ReplayInputGuard"/>), before it runs: the replay ends, the
     /// run is the player's, and Cairn Recorder, if its record_take_over is on, records it as a branch of the tape. False when the run could not be
-    /// handed over here (then the guard refuses the move as before).
+    /// handed over here (then the guard refuses the move as before). At the tape's end Take over need not be pressed (0.36.0):
+    /// nothing of the replay is left, so the first own move takes the run over, in co-op too.
     /// </summary>
     internal bool HandOff(string move)
     {
-        if (!TakeOverPending || TakenOver || Controller is not { } c) return false;
+        if (TakenOver || Ended || Controller is not { } c || !TakeOverPending && !c.EndSettled) return false;
         // The game still finishing the replay's last move: Take over stays armed and the move is refused for now.
         if (c.CannotTakeOver is { } why) { if (why != ReplayController.StillFinishingText) TakeOverPending = false; Notice = why; Raise(); return false; }
         TakeOverPending = false;

@@ -495,6 +495,16 @@ static class SelfTest
         });
         int buyAt = shop.Steps.ToList().FindIndex(s => s.Record.Index == 2);
         Check(shop.Steps[buyAt - 1].Role == StepRole.Info && shop.CopyEnd(buyAt, 3) == 1 && shop.PerformedPastCopyEnd(buyAt, 3) == null, $"take over: a shop_purchase aux before its ShopBuy is not copied ({shop.CopyEnd(buyAt, 3)})");
+        // Past the end of a tape that ends in a Give Up (0.36.0): the branch does not copy the run's end.
+        var given = ReplayScript.Build(new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Bnd(1, 2, "CombatRoom")),
+            Rec(1, Bnd(7, 2, "CombatRoom")),
+            Rec(2, CborValue.NewMap().Set(0, (ulong)Kind.RunEnd).Set(1, 2)),
+        });
+        Check(given.CopyEnd(given.Steps.Count, 3) == 1 && given.PerformedPastCopyEnd(given.Steps.Count, 3) == null, $"take over: a run's end is not copied ({given.CopyEnd(given.Steps.Count, 3)})");
+        // The replay of a branch: the player's first own move right after the copy, or none when the copy's last move was still finishing.
+        Check(shop.FirstOwnMove(1) == buyAt && shop.FirstOwnMove(0) == -1 && shop.FirstOwnMove(3) == -1, "take over: a branch's first own move");
         var table = NetIdTable.Parse("v0.114.0\n");
         Check(table != null, "net-ID table parses");
     }

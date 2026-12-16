@@ -19,7 +19,8 @@ namespace CairnPlayback;
 /// are refused: the replay performs every move from the tape. Ported from cairn-old-spgn's <c>ReplayInputGuard</c>
 /// (c32aeabb), with its Take over (0.27.0, docs/TAKE-OVER.md: once armed, the first own move hands the run over and goes
 /// through). Moves go through while the replay is stuck on a step it could not perform (do it
-/// by hand, then Skip) and once it waits at the tape's end. The unattended check has no session and no guard.
+/// by hand, then Skip). At the tape's end they go through too, and the first one takes the run over (0.36.0). The
+/// unattended check has no session and no guard.
 /// <para>
 /// Each move is refused where the game starts it, before anything changes: playing a card, using or discarding a
 /// potion, End Turn, a map vote, a relic pick, taking a reward, leaving the rewards screen, an event option, a rest-site
@@ -49,6 +50,20 @@ internal static class ReplayInputGuard
             if (Guarding != null) return true;
             return false;
         }
+        // The tape's end (0.36.0): the first own move takes the run over without the button. Until the game has finished the
+        // replay's last step a move waits; in the first moment one through a path the replay uses can still be the replay's.
+        if (ReplayController.Active is { AtEnd: true, Session: { Ended: false, TakenOver: false } end } done)
+        {
+            if (done.IsPerformingStep) return false;
+            if (!done.EndSettled)
+            {
+                if (replayUsesThisPath && done.EndJustReached) return false;
+                end.Refused(what, ReplayController.StillFinishingText);
+                return true;
+            }
+            if (!end.HandOff(what)) ModEntry.Log($"input guard: \"{what}\" at the tape's end did not take the run over: {end.CannotTakeOver}");
+            return false;
+        }
         if (Guarding is not { } c) return false;
         if (replayUsesThisPath && c.IsOwnMove) return false;
         c.Session!.Refused(what);
@@ -65,8 +80,8 @@ internal static class ReplayInputGuard
     [HarmonyPrefix]
     public static bool BeforeEnqueue(GameAction action)
     {
-        // Guarded, or Take over armed at a stuck step or the tape's end (then the move hands the run over: Refuse).
-        var c = Guarding ?? (ReplayController.Active is { Session.TakeOverPending: true } armed ? armed : null);
+        // Guarded, or Take over armed at a stuck step, or the tape's end (then the move hands the run over: Refuse).
+        var c = Guarding ?? (ReplayController.Active is { Session: not null } a && (a.Session.TakeOverPending || a.EndSettled) ? a : null);
         if (c == null || c.IsIssuing || c.IsPerformingStep) return true;
         if (ReplayController.Me is not { } me || action.OwnerId != me.NetId) return true;
         string name = action.GetType().Name;
