@@ -99,7 +99,10 @@ internal static class ReplayOverlay
         catch { return null; }
     }
     private static Control? _charm;
-    private static bool _keyDown;
+    private static bool _keyDown, _stickDown;
+
+    /// <summary>The tape charm in the top bar, or null.</summary>
+    internal static Control? Charm => _charm != null && GodotObject.IsInstanceValid(_charm) && !_charm.IsQueuedForDeletion() ? _charm : null;
     private static bool _mouseDown;
     private static Control? _keyHint;
     private static NinePatchRect? _shadow;
@@ -408,6 +411,7 @@ internal static class ReplayOverlay
         if (_frameConnected) tree.ProcessFrame -= OnFrame;
         if (_charm != null && GodotObject.IsInstanceValid(_charm)) _charm.QueueFree();
         _charm = null;
+        CharmNavigation.Relink(); // the bar's links no longer lead to it
         _frameConnected = false;
         if (_session != null) _session.Changed -= Refresh;
         // A panel under the game's screens is not in the layer.
@@ -455,7 +459,9 @@ internal static class ReplayOverlay
         ModEntry.Log($"overlay: {from} pressed (panel {(_panel.Visible ? "shown" : "hidden")}, input {(FocusKeeper.WantsFocus() ? "keys" : "mouse")})");
         bool keys = FocusKeeper.WantsFocus();
         if (_panel.Visible && keys && fromKey && !HasFocus()) { _keeper.Grab(); Refresh(); return; }
-        bool had = HasFocus(); // before: hiding the panel drops its focus at once
+        // Before: hiding the panel drops its focus at once. The charm pressed with the focus on it (a controller's A) leaves
+        // it too: to the game's screen as the panel hides, to the panel as it shows.
+        bool had = HasFocus() || Charm?.HasFocus() == true;
         _panel.Visible = !_panel.Visible;
         if (!_panel.Visible) GameFocus.LetGo();
         if (_panel.Visible) { if (keys) _keeper.Grab(); }
@@ -513,6 +519,7 @@ internal static class ReplayOverlay
         parent.MoveChild(charm, map.GetIndex());
         _charm = charm;
         AddKeyHint(charm);
+        charm.GetTree().CreateTimer(0.1, ignoreTimeScale: true).Timeout += CharmNavigation.Relink; // once the bar has laid it out
         charm.GetTree().CreateTimer(3, ignoreTimeScale: true).Timeout += () => CharmCapture.Take(charm, "put in");
     }
 
@@ -877,6 +884,12 @@ internal static class ReplayOverlay
         bool down = Input.IsKeyPressed(ToggleKey);
         if (down && !_keyDown) { TogglePanel(fromKey: true, ToggleKey.ToString()); CharmCapture.Take(_charm, ToggleKey.ToString()); }
         _keyDown = down;
+        // A controller's right stick pressed does the same (0.35.6): no button of the game's list, so nothing of the game's
+        // is on it. Its state each frame, as the key's. Under Steam Input the game gets only its own actions, and its
+        // layouts put none on this press: docs/FOCUS.md section 2.2.
+        bool stick = StickPressed();
+        if (stick && !_stickDown) TogglePanel(fromKey: true, "right stick");
+        _stickDown = stick;
         // The mouse is the input again: the panel lets go of the focus, so hover and tooltips work as they do elsewhere.
         if (!FocusKeeper.WantsFocus() && HasFocus()) _panel!.GetViewport()?.GuiReleaseFocus();
         GameFocus.Frame(_keeper!, _panel!.Visible);
@@ -885,6 +898,15 @@ internal static class ReplayOverlay
         if (Time.GetTicksMsec() - _lastRefresh > 250) Refresh();
         else UpdateHint();
         FitFrame();
+    }
+
+    /// <summary>Any controller's right stick is pressed, the game's window in front (a controller is read without it too).</summary>
+    private static bool StickPressed()
+    {
+        for (int device = 0; device < 8; device++)
+            if (Input.IsJoyButtonPressed(device, JoyButton.RightStick))
+                return DisplayServer.GetName() == "headless" || MegaCrit.Sts2.Core.Nodes.NGame.IsGameFocusedWindow();
+        return false;
     }
 
     public static void Refresh()

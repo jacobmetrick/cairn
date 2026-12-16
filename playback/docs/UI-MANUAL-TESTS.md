@@ -116,11 +116,11 @@ placeholder; with the mod back it draws as with the `.run` (`RUN-HISTORY.md` sec
 |---|---|---|
 | D1 | Look at the top bar | A white tape charm left of the map button, in the style of the gear, deck and map, with a dark outline as theirs and a bluish-black body inside the white tape; its reels are a cassette's hubs (a ring with six teeth); on hover it grows and tilts as they do |
 | D2 | Click the charm, and hold it | As the map and gear do: while held it turns a little further and darkens, its reels turn once; let go, it comes back; the panel hides on the press; again, it shows; no highlight stays on it |
-| D3 | Press F8 (`overlay_key` in Playback's `config.json`) | With the mouse as input: the panel hides and shows. With keys or a pad the shown panel has the focus already (gold frame, 0.34.2): F8 hides it and the game's screen gets the focus, the next shows it with the focus where it was, or on the nearest button that can be used (0.34.6; on Play before) |
+| D3 | Press F8 (`overlay_key` in Playback's `config.json`) | With the mouse as input: the panel hides and shows. With keys or a pad the shown panel has the focus already (gold frame, 0.34.2): F8 hides it and the game's screen gets the focus, the next shows it with the focus where it was, or on the nearest button that can be used (0.34.6; on Play before). A controller's right stick pressed in does the same (0.35.6; under Steam only if its layout puts F8 there, `FOCUS.md` section 2.2) |
 | D4 | Press W, then W again; the map key, then again, with the panel shown | The game's potion bar and map take the keys; the panel takes the focus back as each closes (0.34.2; section S) |
 | D5 | Arrow keys after F8 | Left and right move along the buttons, past greyed ones; up and down go from row to row as they are drawn (0.34.6): the buttons, Watch as (co-op), Floors, the strip; then Attention (a tape that has it); with Details open, playing or not, the speed slider and As played (a timed tape) come last (0.35.2). The focused control's tooltip is the panel's bottom line, above the details, and no row moves as the frame does (0.35.2; under the buttons before). Enter presses |
 | D6 | Use the keyboard, then the mouse | The gold frame goes away and tooltips show again on hover |
-| D7 | A controller | The panel has the focus; the stick moves through it and the strip. The charm can't be reached yet (U19) |
+| D7 | A controller | The panel has the focus; the stick moves through it and the strip. X, then left four times (three in a Blitz run) reaches the charm, which grows and tilts as on hover; A hides or shows the panel (0.35.6; S22) |
 | D8 | Look at the panel during play | Top right, just under the top bar (0.12.0 to 0.18.2 put it off the bottom of the screen) |
 | D9 | Press Escape with the panel shown | The panel stays, under the pause menu's dimming and out of reach (no hover, no click); Resume brings it back over the game; the deck view and settings cover it the same way; the map doesn't |
 | D10 | Seek to another floor from the strip | The whole loading screen shows, with no panel over it; the panel comes back with the run |
@@ -615,7 +615,7 @@ reward or map room lights up.
 | S11 | 0QMW floor 2, frame on Step: press F8 (the panel hides), then arrows; F8 again | A card in the hand is highlighted at once and the arrows move along the hand (before 0.33.4 nothing was); F8 shows the panel with the frame |
 | S12 | 0QMW floor 9: Take over with the keys, then E (End Turn) | The run is yours, the overlay goes, the arrows reach your hand when the next turn starts |
 | S13 | UKZK floor 9: Step to the tape's end, then F8 | The frame stays on the overlay at the end; F8 hides the panel and the arrows reach the game's screen |
-| S14 | S1, S2 and S8 with a controller, if at hand | The same |
+| S14 | S1, S2 and S8 with a controller, if at hand, and S22 and S23 | The same |
 | S15 | Frame on Step: move the mouse, then press an arrow key | The frame goes with the mouse and is back on Step with the key |
 | S16 | Frame on Step: seek to another floor from the strip, then switch the player with Watch as (UKZK) | The frame is on the overlay when each is done; after Watch as it is on the other player's button (the watched one is greyed, 0.34.6) |
 | S17 | 0QMW floor 2, frame on Next turn (right arrow): Space until the fight is over and the button greys out; then right, left | The frame moves to Step by itself; right goes to Take over, left back to Step |
@@ -623,6 +623,8 @@ reward or map room lights up.
 | S19 | Frame on Details: Space; down to Floors, the strip, the slider; then up to the buttons, Play, and down again while it plays | The speed slider is the first row of the details, under the strip and the tooltip line; left and right change the speed; down again: As played on a timed tape. The same way and places while playing (0.35.2). With the details closed, Down ends at the strip (or Attention) |
 | S20 | Frame on Details, or a floor of the strip: F8, F8 | The frame is back where it was |
 | S21 | UKZK floor 9: Step to the tape's end | Step greys out and the frame moves to Back; Space there goes back one decision |
+| S22 | 0QMW floor 2 (no potion) and floor 11 (a potion), UKZK floor 5 (co-op); frame on Step. Controller: X, left along the bar to the tape charm, A; X, left to it again, A. Keyboard: W, the left arrow, Space | X leads to the first potion slot; left past gold, HP and the portrait to the charm (the row is a ring: right from the potions gets there too, past the floor icons). A as it is let go: the panel hides and the game's screen has the focus (no chest or shop opens by it); the second time it shows, the frame on Step. Right from the charm goes back to the portrait; X there leaves the bar, to the overlay when it is shown |
+| S23 | Frame on Step, controller: press the right stick in; again. Then X, and the right stick | The panel hides and the game's screen has the focus; it shows with the frame on Step. From the potions the press takes the frame back to the panel, as F8 does. With the game started through Steam nothing may happen: see `FOCUS.md` section 2.2 |
 
 In the game's window by script (`--cairn-ui` with `-Windowed`, envs `cn-focus-a`, `cn-focus-b`, v0.114.0, Playback 0.34.2),
 2026-12-14, clean: S5, S8 to S10 with S13, S15 and S16; headless S1 to S12 (`FOCUS.md` section 3; Tab itself in
@@ -685,7 +687,7 @@ P24–P34, Q5).
 | U16 | The tooltip line and shortened texts | Long texts (Watch as, As played) were cut off at the panel's edge, and shortened ones ended in a garbled "…". **Fixed in 0.35.3**: the line wraps, and over the open details it keeps three lines' height so that they don't move |
 | U17 | Back from the stop at the Rewards screen of a Blitz purchase (BHZSEBQ0SHYG `…1797079857` floor 20, #686 to #691, 0.35.1) | Lands right but takes 3.5 s: `RewardScreen.cs:77` waits 3 s for the rewards screen an option offered to close (the log has the input guard refusing "leave the rewards" just before), then Back goes by a load. Found in the log of the user's second look. **Fixed in 0.35.5**: wait two seconds or more at that stop, then Back: the shop at once; the same from any Rewards screen of a purchase or an event |
 | U18 | The tooltip line after F8 off and on, keys (0.35.2, 0.35.3) | The line is drawn over the panel's lower edge: the frame keeps the height it had without it. **Fixed in 0.35.4** |
-| U19 | A controller, the tape charm (0.35.5, Xbox Series X) | The user can't move into the top bar to it, so a controller can't hide the panel or show it again. The game's own map, deck and gear buttons are not reached by moving either: each has a controller button (`Hotkeys`), and the top-panel button (X) leads to the potions alone. Free on the game's list: the right stick's press; not known whether Steam Input passes it on. Open: the user's choice of the way in |
+| U19 | A controller, the tape charm (0.35.5, Xbox Series X) | The user can't move into the top bar to it, so a controller can't hide the panel or show it again. The game's own map, deck and gear buttons are not reached by moving either: each has a controller button (`Hotkeys`), and the top-panel button (X) leads to the potions alone. Free on the game's list: the right stick's press; not known whether Steam Input passes it on. The user chose both ways: the charm in the bar's row, and that press. **Done in 0.35.6** (D3, D7, S22, S23; `FOCUS.md` section 2.2) |
 
 **The second look, 2026-12-15** (the same env, Playback 0.35.1). Passed: O7, P5, P10, P24, P26, P29 and P31 (the stops of
 0.35.0: U2, U3, U4, U9), and D11 and S17–S20 (U1, U5, U6, U7). U12 to U15 come from it. Still to do: S14 with a
@@ -697,5 +699,5 @@ are fixed.
 
 **The fourth look, 2026-12-15, evening** (the same env, Playback 0.35.5, with an Xbox Series X controller, the first time a
 real one was used): S14 passed (S1, S2 and S8 with it), and with it the panel, the floor strip, Details and the slider, and
-the deck and the pause menu giving the focus back. U17 and U18 passed. U19 comes from it. Still to do: the map key, and U10,
-U11 and U19 once they are done.
+the deck and the pause menu giving the focus back. U17 and U18 passed. U19 comes from it. Still to do: the map key, U19
+(done in 0.35.6: S22, S23), and U10 and U11 once they are done.

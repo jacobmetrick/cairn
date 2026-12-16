@@ -508,6 +508,13 @@ BHZSEBQ0SHYG, UKZK8EKNGQ67 (each seat's) and J342LPTVTCR2, an event's rewards (0
 a co-op seat that did not record: no timeout. `--cairn-check-back=every:1` on those three tapes (838 Backs), and
 `every:1,rooms:4` on two v0.115.0 tapes (55), clean. A `--cairn-ui` script that tests a guard or a Back needs `wait:2` first.
 
+0.35.6 (U19, the user's look with a controller): **the panel hides and shows with a controller**, two ways
+(`docs/FOCUS.md` section 2.2). The tape charm is in the ring of the top bar's controls (`Ui/CharmNavigation.cs`, a postfix on
+`NTopBar.GetAllNavigableElements`, from which the game makes every link): X (W on the keyboard), left to the charm, A, which
+acts as it is let go. And the right stick pressed in does what F8 does; under Steam Input the game gets only its own actions,
+none on that press, so there it may do nothing (not tried). `--cairn-ui` gains `padmode`, `pad:BUTTON`,
+`along:ACTION:NAME` and `barfocus`. `docs/UI-MANUAL-TESTS.md` D3, D7, S22, S23.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
