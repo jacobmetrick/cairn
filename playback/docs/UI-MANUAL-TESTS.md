@@ -753,3 +753,8 @@ Tapes for them (sts2-envs env `cn-play-coop`, steps in its `PLAY-NEXT.md`): OPEN
 | W5 | A chest in co-op, watched as each player | Your chest opens at its own Step, when the player opened it; a teammate who picked before that picks over your closed chest |
 | W6 | As played, at a Smith or a card reward | The options for as long as the player looked at them, then the cards for as long |
 | W7 | Run History on a tape from before Recorder 1.22.0 | The charm dimmed: "Recorded by an older Cairn Recorder, before 1.22.0, which this Cairn Playback can't replay." |
+
+**The user's look, 2026-12-16** (env `cn-play-coop`, Playback 0.40.8; OPENTAPE1, CHESTTAPE1, DREADRUN01): W1 to W7 passed. Two
+questions, neither a bug of ours: OPENTAPE1's floors 2 to 30 show HP 0/0 on Run History, because the game writes a floor's HP and gold
+as the player moves on along the map and the console's `room` and `fight` skip that (the RunEnd's own entry holds the zeros); and
+DREADRUN01 is refused because Recorder 1.21.0 wrote no Opened records.
