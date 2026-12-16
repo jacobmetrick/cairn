@@ -684,7 +684,12 @@ P24–P34, Q5).
 | U15 | The speed row | Wanted in the details only: Play no longer brings it up. **Done in 0.35.2** (C4, C6, K4, K5, K8, S19); it replaces U6's route |
 | U16 | The tooltip line and shortened texts | Long texts (Watch as, As played) were cut off at the panel's edge, and shortened ones ended in a garbled "…". **Fixed in 0.35.3**: the line wraps, and over the open details it keeps three lines' height so that they don't move |
 | U17 | Back from the stop at the Rewards screen of a Blitz purchase (BHZSEBQ0SHYG `…1797079857` floor 20, #686 to #691, 0.35.1) | Lands right but takes 3.5 s: `RewardScreen.cs:77` waits 3 s for the rewards screen an option offered to close (the log has the input guard refusing "leave the rewards" just before), then Back goes by a load. Found in the log of the user's second look; not fixed |
+| U18 | The tooltip line after F8 off and on, keys (0.35.2, 0.35.3) | The line is drawn over the panel's lower edge: the frame keeps the height it had without it. **Fixed in 0.35.4** |
 
 **The second look, 2026-12-15** (the same env, Playback 0.35.1). Passed: O7, P5, P10, P24, P26, P29 and P31 (the stops of
 0.35.0: U2, U3, U4, U9), and D11 and S17–S20 (U1, U5, U6, U7). U12 to U15 come from it. Still to do: S14 with a
 controller, the map key, U14 and U15 (done in 0.35.2), and U10 to U12 once they are fixed.
+
+**The third look, 2026-12-15** (the same env, Playback 0.35.3): U12, U14, U15 and U16 passed ("otherwise all was good"); U18
+comes from it. Still to do: S14 with a controller (the user, that evening), the map key, U18, and U10, U11 and U17 once they
+are fixed.

@@ -621,12 +621,17 @@ internal static partial class UiCheck
                 return null;
             }
             case "rows": // rows:keep notes where the panel's rows are; rows:same fails when one of them moved since, or the
-                         // focused control's line is above another row than the details (0.35.2)
+                         // focused control's line is above another row than the details (0.35.2); both, and rows:inside alone, fail
+                         // when a row is outside the panel's frame (0.35.4)
             {
                 await Frames(3);
                 var rows = ReplayOverlay.RowPlaces();
-                Write("  rows: " + string.Join(", ", rows.Select(r => $"{r.Row} {r.Top:0.#}+{r.Height:0.#}")));
+                Write("  rows: " + string.Join(", ", rows.Select(r => $"{r.Row} {r.Top:0.#}+{r.Height:0.#}")) + $"; frame {ReplayOverlay.PanelHeight:0.#}");
+                // Every row inside the panel's frame (0.35.4): the focused control's line was drawn under it.
+                if (ReplayOverlay.PanelHeight is float frame && rows.Where(r => r.Top + r.Height > frame + 0.5f).Select(r => r.Row).ToList() is { Count: > 0 } outside)
+                    return $"outside the panel (room to {frame:0.#}): {string.Join(", ", outside)}";
                 if (arg == "keep") { _rows = rows; return null; }
+                if (arg == "inside") return null;
                 int hint = rows.FindIndex(r => r.Row == "hint");
                 var wrong = hint < 0 ? new List<string>() : rows.Skip(hint + 1).Where(r => r.Row is not ("details" or "speed")).Select(r => r.Row + " is under the focused control's line").ToList();
                 foreach (var (row, top, _) in _rows.Where(r => r.Row is not "hint"))

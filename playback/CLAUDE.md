@@ -491,6 +491,12 @@ near the end of a loading screen (U12). Times in a window: `docs/REPLAY-SPEED.md
 shows its text in full, on more lines if need be (it was cut off at the panel's edge); over the open details it keeps the
 height of three lines, so they don't move. The texts the overlay shortens end in "…" again (garbled since 0.31.5).
 
+0.35.4, the user's third look: the panel's frame is always as high as its content (`ReplayOverlay.FitFrame`, each frame).
+With the keys, F8 twice left the focused control's line drawn over the frame's edge: Godot sizes a control as it is shown
+again, the line came back right after, and the content's least height then equalled the one from before the panel was
+hidden, so the frame was not sized again. `--cairn-ui`'s `rows:keep`, `rows:same` and the new `rows:inside` fail when a row
+is outside the frame.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
