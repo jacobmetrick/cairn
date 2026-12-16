@@ -10,6 +10,7 @@ using Cairn.Tape;
 //   timing <tape>...         what record keys 22-28 cost each tape (written again with and without them, q11), and its times
 //   timing-stretch <in> <out> <factor>   a test tape: a re-record's timing stretched, pauses and time away added
 //   attention <tape>...      what record keys 33 and 34 cost each tape (written again with and without them, q11)
+//   measure <tapes or folders>   the largest of each size the reader limits, over many tapes
 //   opened <out dir> <tape>...   copies of tapes from before Recorder 1.22.0 with their Opened records written in
 var sw = Stopwatch.StartNew();
 int rc;
@@ -25,6 +26,7 @@ try
         >= 2 when args[0] == "timing" => TimingCost.Run(args.Skip(1)),
         >= 4 when args[0] == "timing-stretch" => TimingStretch.Run(args[1], args[2], double.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture)),
         >= 2 when args[0] == "attention" => AttentionCost.Run(args.Skip(1)),
+        >= 2 when args[0] == "measure" => Measure.Run(args.Skip(1)),
         >= 3 when args[0] == "opened" => OpenedConvert.Run(args[1], args.Skip(2)),
         _ => Usage(),
     };

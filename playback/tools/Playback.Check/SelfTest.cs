@@ -49,6 +49,115 @@ static class SelfTest
         Check(TapeText.Plain("ab\U0001F600", 3) == "ab…", "text: a pair is never split");
     }
 
+    const string Shape = "\"players\":[{\"character_id\":\"CHARACTER.A\",\"net_id\":1,\"deck\":[{\"id\":\"CARD.A\",\"current_upgrade_level\":1}]}],\"acts\":[{}],\"current_act_index\":0,\"rng\":{\"seed\":\"AB12\"}";
+
+    static void Saves()
+    {
+        static string Run(string from = null, string to = null) => "{" + (from == null ? Shape : Shape.Replace(from, to)) + "}";
+        Check(SaveCheck.Problem(Run()) == null, "save: a sound one: " + SaveCheck.Problem(Run()));
+        foreach (var (why, json) in new (string, string)[]
+        {
+            ("null", null), ("empty", ""), ("not an object", "[1]"), ("cut", "{\"players\":["), ("a bad escape", Run("AB12", "\\uD800")),
+            ("upgrades", Run("level\":1", "level\":2000000000")), ("a fraction", Run("level\":1", "level\":1.5")), ("below zero", Run("level\":1", "level\":-5")),
+            ("no players", Run("\"players\":[", "\"playerz\":[")), ("a player twice", Run("}],\"acts", "},{\"character_id\":\"CHARACTER.A\",\"net_id\":1}],\"acts")),
+            ("no character", Run("\"character_id\":\"CHARACTER.A\",", "")), ("a deck of no list", Run("[{\"id\":\"CARD.A\",\"current_upgrade_level\":1}]", "7")),
+            ("no acts", Run("[{}]", "[]")), ("act past the last", Run("index\":0", "index\":3")), ("act below the first", Run("index\":0", "index\":-1")), ("no seed", Run("\"seed\"", "\"sead\"")),
+            ("a seed of markup", Run("AB12", "[b]x[/b]")), ("a long seed", Run("AB12", new string('A', 500))), ("a map too wide", Run("[{}]", "[{\"saved_map\":{\"width\":100000,\"height\":2}}]")),
+            ("a long list", Run("[{}]", "[{\"x\":[" + string.Join(",", Enumerable.Repeat("0", SaveCheck.MaxList + 1)) + "]}]")), ("deep", Run("[{}]", new string('[', 200) + new string(']', 200))),
+            ("drawings of no base64", "{" + Shape + ",\"map_drawings\":\"!!\"}"), ("drawings of no gzip", "{" + Shape + ",\"map_drawings\":\"AAAA\"}"), ("a time past the calendar", "{" + Shape + ",\"start_time\":999999999999999}"),
+        })
+            Check(SaveCheck.Problem(json) is { Length: > 0 }, "save refused: " + why);
+        var ms = new MemoryStream();
+        using (var gz = new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionLevel.Optimal, true)) for (int i = 0; i < 64; i++) gz.Write(new byte[1 << 20]);
+        Check(SaveCheck.Problem("{" + Shape + ",\"map_drawings\":\"" + Convert.ToBase64String(ms.ToArray()) + "\"}")?.Contains("unpack to over") == true, "save refused: drawings that unpack to 64 MB");
+        Check(SaveCheck.HistoryProblem("{\"seed\":\"x\"}") == null && SaveCheck.HistoryProblem("{\"start_time\":1e30}") != null, "history entry: bounds alone");
+        Check(TapeText.WithoutMarkup("{\"seed\":\"AB12\",\"acts\":[\"ACT.A\"]}") == null && TapeText.WithoutMarkup("{\"a\":[{\"s\":\"[img]x[/img]\\u202E\"}]}") == "{\"a\":[{\"s\":\"(img)x(/img)\"}]}", "history entry: no markup");
+    }
+
+    /// <summary>Import's look at a whole tape: sound ones pass, and whatever else is in one is refused with a plain reason.</summary>
+    static void Vet()
+    {
+        static (byte[] File, string Why) Tape(Action<TapeWriter> write)
+        {
+            var s = new MemoryTapeStorage();
+            using (var w = TapeWriter.Create(s, "v.cairn", CborDiag.Parse("{1: \"AB12\", 2: \"v0.114.0\", 3: [], 141: [1, 2, 13]}"))) { write(w); w.Close(CborValue.NewMap().Set(1, 1)); }
+            string why = null;
+            try { TapeVet.Require(s.Read("v.cairn"), null, "v.cairn"); } catch (InvalidDataException e) { why = e.Message; } catch (Exception e) { why = "THREW " + e.GetType().Name; }
+            return (s.Read("v.cairn"), why);
+        }
+        string save = "{" + Shape + "}";
+        Check(Tape(w => { w.Append(Cp(1, 1, save)); w.Append(Room(1, 0)); }).Why == null, "vet: a sound tape");
+        Check(Tape(w => { w.Append(Cp(1, 1, save)); w.Append(Room(1, 0)); w.Append(Cp(1, 2, save.Replace("level\":1", "level\":99999"))); }).Why?.Contains("record 2") == true, "vet: a bad save further on");
+        Check(Tape(w => { w.Append(Cp(1, 1, save)); w.Append(Room(1, 0).Set(6, 2_000_000_000)); }).Why == null, "vet: a room in act 2,000,000,000 costs nothing");
+        Check(Tape(w => { w.Append(Cp(1, 1, save)); for (int i = 1; i <= PlaybackTape.MaxRooms + 1; i++) w.Append(Room(i, 0)); }).Why?.Contains("rooms") == true, "vet: too many rooms");
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        string many = Tape(w => { for (int i = 1; i <= PlaybackTape.MaxRooms; i++) { w.Append(Cp(1, i, save)); w.Append(Room(i, 2 * (i - 1))); } }).Why;
+        Check(many == null && clock.Elapsed.TotalSeconds < 10, $"vet: {PlaybackTape.MaxRooms} rooms in {clock.Elapsed.TotalSeconds:0.0} s ({many})");
+        foreach (string odd in new[] { "{0: 1}", "{0: 3, 2: 4, 5: -9000000000000000000}", "{0: 2, 4: \"x\"}", "{0: 4, 42: 99, 43: 18446744073709551615}", "{0: 14, 1: [1], 2: {1: 1}}", "{0: 23, 4: h'00', 11: h'7b7d'}", "{0: 19, 2: 900}", "{0: 5}", "{0: 13, 4: 1}", "{0: 15, 3: 1}", "{0: 8, 3: -1}" })
+        {
+            string why = Tape(w => { w.Append(Cp(1, 1, save)); w.Append(Room(1, 0)); w.Append(CborDiag.Parse(odd)); }).Why;
+            Check(why == null || !why.StartsWith("THREW"), $"vet: {odd}: {why}");
+        }
+    }
+
+    /// <summary>Tapes of very many records of one kind (a few hundred bytes as a file): looked at whole in seconds, whatever the kind.</summary>
+    static void Heavy()
+    {
+        string save = "{" + Shape + "}";
+        var worst = (Seconds: 0.0, What: "");
+        foreach (string record in new[]
+        {
+            "{0: 1, 3: 1, 4: h'00', 5: \"NetPlayCardAction\"}", "{0: 2, 2: 1, 3: 1, 4: h'0300', 5: 3}", "{0: 3, 2: 4, 5: 1}", "{0: 3, 2: 6, 5: 1}", "{0: 3, 2: 5, 5: 1}", "{0: 3, 2: 2, 5: 1}",
+            "{0: 4, 42: 1, 43: 0}", "{0: 4, 42: 0}", "{0: 4, 42: 2}", "{0: 5, 2: \"event_option\", 3: 1}", "{0: 5, 2: \"action_resumed\", 3: 2}", "{0: 7, 2: 1, 3: 5}", "{0: 8, 3: 1, 9: 1}", "{0: 9, 2: 0, 8: 1}",
+            "{0: 10, 2: \"SMITH\", 5: 1}", "{0: 13, 2: 2, 3: \"OptionIndexChosenMessage\", 4: h'00'}", "{0: 13, 2: 1, 3: \"MerchantEntryPurchasedMessage\", 4: h'00'}", "{0: 14, 1: 3}", "{0: 15, 2: \"gold\", 6: true}", "{0: 16, 1: \"S\"}",
+            "{0: 17, 1: true}", "{0: 19, 1: 1, 2: 2, 3: \"card\", 7: 1}", "{0: 19, 1: 2, 2: 1, 3: \"MEND\", 7: 1}", "{0: 21, 1: 1, 2: 1}", "{0: 22, 1: 1, 2: 1}", "{0: 23}",
+        })
+            foreach (bool coop in new[] { false, true })
+            {
+                var s = new MemoryTapeStorage();
+                string one = save, header = "{1: \"AB12\", 2: \"v0.114.0\", 3: [], 141: [13]}";
+                if (coop) { one = save.Replace("}],\"acts", "},{\"character_id\":\"CHARACTER.B\",\"net_id\":2}],\"acts"); header = "{1: \"AB12\", 2: \"v0.114.0\", 3: [], 10: true, 141: [13], 142: 1}"; }
+                var bytes = CborDiag.Parse(record).Encode();
+                using (var w = TapeWriter.Create(s, "h.cairn", CborDiag.Parse(header), new TapeWriterOptions { Tail = false, Quality = 1 }))
+                {
+                    w.Append(Cp(1, 1, one)); w.Append(Room(1, 0));
+                    for (int i = 0; i < 25_000; i++) w.Append(bytes);
+                    w.Close(null);
+                }
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                string why = null;
+                try { TapeVet.Require(s.Read("h.cairn"), null, "h.cairn"); } catch (InvalidDataException e) { why = e.Message; }
+                if (clock.Elapsed.TotalSeconds > worst.Seconds) worst = (clock.Elapsed.TotalSeconds, record + (coop ? " co-op" : ""));
+                Check(clock.Elapsed.TotalSeconds < 4, $"25,000 of {record}{(coop ? " co-op" : "")}: {clock.Elapsed.TotalSeconds:0.0} s ({why})");
+            }
+        Console.WriteLine($"  25,000 records of one kind: at most {worst.Seconds:0.0} s ({worst.What})");
+    }
+
+    static void Asides()
+    {
+        var a = new SetAside("P on G");
+        Check(a.Add("tapes/x.cairn", 10, "bad\nline") && !a.Add("tapes/x.cairn", 10, "again") && a.Why("tapes/x.cairn", 10) == "bad line" && a.Why("tapes/x.cairn", 11) == null, "aside: a tape, until it grows");
+        Check(new SetAside("P on G", a.ToJson()).Why("tapes/x.cairn", 10) == "bad line" && new SetAside("P2 on G", a.ToJson()).Count == 0, "aside: kept, until Playback changes");
+        foreach (string junk in new[] { "", "{", "[]", "{\"build\":5}", "{\"build\":\"P on G\",\"tapes\":[]}", "null" }) Check(new SetAside("P on G", junk).Count == 0, "aside: junk is nothing");
+        Check(a.Forget("tapes/x.cairn") && a.Count == 0, "aside: imported again");
+        // A tape that does not read is tried once.
+        var bad = new Junk();
+        int failed = 0;
+        for (int i = 0; i < 2; i++) TapeShelf.List(new[] { bad }, a.Why, (f, n, why) => { failed++; a.Add(f, n, why); });
+        Check(failed == 1 && a.Count == 1 && bad.Reads == 2, "aside: Run History tries a bad tape once");
+    }
+
+    sealed class Junk : ITapeSource
+    {
+        public int Reads;
+        public string Label => "junk";
+        public bool Own => true;
+        public IEnumerable<string> Files() => new[] { "junk.cairn" };
+        public byte[] Read(string file) { Reads++; return new byte[100]; }
+        public bool HasTail(string file) => false;
+        public DateTime? Modified(string file) => null;
+    }
+
     static CborValue Cp(long point, long floor, string save, CborValue counters = null, ulong encoding = 0)
     {
         var m = CborValue.NewMap().Set(0, (ulong)Kind.Checkpoint).Set(1, (ulong)point).Set(2, (ulong)floor).Set(3, encoding)
@@ -79,6 +188,10 @@ static class SelfTest
             ResumeScript();
             ConsoleCommands();
             PlainText();
+            Saves();
+            Vet();
+            Heavy();
+            Asides();
             FightEndScript();
             FightTurnsScript();
             FightEndLeftovers(dir);

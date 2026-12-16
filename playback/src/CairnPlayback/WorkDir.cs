@@ -47,7 +47,7 @@ internal static class TapeFiles
 
     /// <summary>A file outside Playback's storage, read once to copy it: only one the player picked (the game's file
     /// dialog, or the game's command line for a check), through <see cref="OutsideFiles"/>; anything else is refused.</summary>
-    private static byte[] ReadOutside(string path) => OutsideFiles.Current.ReadPicked(path);
+    private static byte[] ReadOutside(string path) => OutsideFiles.Current.ReadPicked(path, Cairn.Tape.TapeLimits.FileBytes);
 
     public static PlaybackTape Open(string location)
     {
@@ -61,7 +61,8 @@ internal static class TapeFiles
     /// <paramref name="folder"/> of <paramref name="to"/>, the tape last, and returns the copy's location. A copy of a
     /// file already there is that file.
     /// </summary>
-    public static string CopyInto(string location, IModFiles to, string folder)
+    /// <param name="vet">Looks at the bytes read before any is written (tape, tail); throws to refuse them.</param>
+    public static string CopyInto(string location, IModFiles to, string folder, Action<byte[], byte[]?>? vet = null)
     {
         string name = folder + "/" + Path.GetFileName(location);
         string target = Locate(to, name);
@@ -69,6 +70,7 @@ internal static class TapeFiles
         if (ModFileNames.Check(name) is string why) throw new InvalidDataException($"the file name does not fit the game's storage ({why})");
         byte[]? tail = ReadTail(location);
         byte[] tape = Read(location);
+        vet?.Invoke(tape, tail);
         if (tail != null) to.Write(name + Cairn.Tape.TapeFormat.TailSuffix, tail);
         else to.Delete(name + Cairn.Tape.TapeFormat.TailSuffix);
         to.Write(name, tape);

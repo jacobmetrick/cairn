@@ -1,0 +1,19 @@
+{
+  "description": "500,001 records of three bytes: refused (spec 6.4).",
+  "build": [
+    {
+      "op": "craft",
+      "header": "{1: \"VECTORSEED01\", 2: \"v0.114.0\", 3: [], 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 10: false, 140: 1, 141: [1, 2, 13]}",
+      "body": [
+        {
+          "hex": "a10005",
+          "times": 500001
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "rejected",
+    "reason": "over the limit: CBOR items (at most 1000000)"
+  }
+}

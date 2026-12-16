@@ -22,8 +22,8 @@ namespace CairnPlayback.Core
         public double OpenMs { get; private set; }
 
         public TapeIndex Index => Tape.Index;
-        public string Seed => Tape.Header.GetText(1) ?? "";
-        public string GameVersion => Tape.Header.GetText(2) ?? "";
+        public string Seed => TapeText.Plain(Tape.Header.GetText(1), 100);
+        public string GameVersion => TapeText.Plain(Tape.Header.GetText(2), 40);
         public bool Multiplayer => Tape.Header.Get(Key.HeaderMultiplayer) is CborValue m && m.IsTrue;
         /// <summary>Co-op: the net ID of the player whose machine recorded the tape (header key 142). Never print it:
         /// on a Steam run it is a Steam ID.</summary>
@@ -50,8 +50,13 @@ namespace CairnPlayback.Core
         {
             since ??= Stopwatch.StartNew();
             var tape = TapeReader.Read(file, tail);
+            // What is worked out room by room (the floor strip, the seeks) costs more than the records do. Largest seen: 46 rooms.
+            if (tape.Index.Rooms.Count > MaxRooms || tape.Index.Checkpoints.Count > MaxCheckpoints)
+                throw new InvalidDataException($"the tape holds {tape.Index.Rooms.Count} rooms and {tape.Index.Checkpoints.Count} saves (at most {MaxRooms} and {MaxCheckpoints})");
             return new PlaybackTape { Path = path, Tape = tape, OpenMs = since.Elapsed.TotalMilliseconds };
         }
+
+        public const int MaxRooms = 2_000, MaxCheckpoints = 10_000;
 
         private static (string Path, byte[] File, byte[] Tail, PlaybackTape Tape)? _last;
 
@@ -83,10 +88,17 @@ namespace CairnPlayback.Core
         public IEnumerable<CheckpointEntry> RoomCheckpoints => Index.Checkpoints.Where(c => c.Point == 0 || c.Point == 1);
 
         /// <summary>Room entries (Boundary room enter) whose checkpoint is a room checkpoint of the index.</summary>
-        private IEnumerable<(RoomEntry Room, CheckpointEntry Checkpoint)> RoomsWithCheckpoints =>
-            Index.Rooms.Where(r => r.Floor > 0)
-                .Select(r => (r, RoomCheckpoints.FirstOrDefault(c => c.Record == r.Checkpoint)))
-                .Where(x => x.Item2 != null);
+        private List<(RoomEntry Room, CheckpointEntry Checkpoint)> RoomsWithCheckpoints
+        {
+            get
+            {
+                if (_rooms != null) return _rooms;
+                var byRecord = RoomCheckpoints.ToDictionary(c => c.Record);
+                return _rooms = Index.Rooms.Where(r => r.Floor is > 0 and <= int.MaxValue && byRecord.ContainsKey(r.Checkpoint)).Select(r => (r, byRecord[r.Checkpoint])).ToList();
+            }
+        }
+
+        private List<(RoomEntry, CheckpointEntry)> _rooms;
 
         /// <summary>The floors a seek can land on, in tape order, each once: the room entries' floors, or on a tape
         /// without room entries, the checkpoints' own.</summary>
@@ -95,7 +107,7 @@ namespace CairnPlayback.Core
             get
             {
                 var rooms = RoomsWithCheckpoints.Select(x => (int)x.Room.Floor).Distinct().ToList();
-                return rooms.Count > 0 ? rooms : RoomCheckpoints.Select(c => (int)c.Floor).Where(f => f > 0).Distinct().ToList();
+                return rooms.Count > 0 ? rooms : RoomCheckpoints.Where(c => c.Floor is > 0 and <= int.MaxValue).Select(c => (int)c.Floor).Distinct().ToList();
             }
         }
 
@@ -110,7 +122,7 @@ namespace CairnPlayback.Core
         /// </summary>
         public CheckpointEntry FindRoom(int floor) =>
             RoomsWithCheckpoints.Where(x => x.Room.Floor == floor).Select(x => x.Checkpoint).FirstOrDefault()
-            ?? (RoomsWithCheckpoints.Any() ? null
+            ?? (RoomsWithCheckpoints.Count > 0 ? null
                 : RoomCheckpoints.FirstOrDefault(c => c.Floor == floor && c.Point == 1) ?? RoomCheckpoints.FirstOrDefault(c => c.Floor == floor));
 
         /// <summary>

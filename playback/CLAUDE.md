@@ -751,6 +751,16 @@ game's networked commands and the live command's own `IsNetworked`, never the ta
 actions inside network messages (`Core/RunCommands`, `Replay/ConsoleGate`). A mod's command never runs. `Playback.Check hostile`
 makes the test tapes.
 
+0.43.0 (Recorder 1.22.4): **a stranger's tape can be opened** (`docs/SAFE-TO-OPEN.md`, phase 0 of `../docs/design/reports-and-sharing.md`).
+The reader refuses a tape past the limits of format spec 6.4. Import looks at the whole tape before it copies (`Core/TapeVet`), and a
+stored one that can't be read or drawn is set aside (`Core/SetAside`, `data/aside.json`). Every save is checked before the game's
+loader sees it (`Core/SaveCheck`, `SaveModels`): the game loops as often as a save's numbers say and unpacks its map drawings without a limit. A load
+that fails or takes over 120 s leads back to Run History, which says why. A tape's text is plain wherever it shows (`Core/TapeText`).
+Messages, actions and settings reach only mods the tape was recorded with at this version (`Mods/MatchedMods`). The driven-run guards
+also keep `replays/latest.mcr`, the player's last fight, which each replayed fight wrote over, and the check leaves the progress
+file alone. **New code that reads a tape's text, count or save goes through these.** `--cairn-ui` gains `importrefused:PATH`, `loadfails`
+and `nomarkup:TEXT`; the game test is `tools\Hostile-Check.ps1`.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
@@ -1172,6 +1182,7 @@ overlay's floor strip, `builds <tapes or folders> [--game=vX.Y.Z] [--mod=ID@VERS
 `selftest` (synthetic tapes written through `Cairn.Tape`: index, floors, room vs fight-end checkpoints, a rollback's
 superseded checkpoint, a tape in progress read with its tail, counters, refused encodings, save facts, check lines,
 a co-op seat's script (and watched as another seat), Sessions' echoes, a replay from a fight-end checkpoint, the tapes' rows, Run History's runs and a tape-only run's history, the floor strip,
-openings and the choices they asked for, an older tape refused, the mod build check's comparison),
+openings and the choices they asked for, an older tape refused, the mod build check's comparison, the console commands that may run,
+saves and whole tapes that must be refused, 25,000 records of each kind in little time),
 then `build.ps1` against every sts2-envs game build from v0.114 on (warnings are errors). `Playback.Check info
 <tape>` lists a tape's room checkpoints as a seek sees them.

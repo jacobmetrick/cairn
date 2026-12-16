@@ -1,0 +1,21 @@
+{
+  "description": "A header of a few bytes that unpacks to 256 MiB: refused (spec 6.4).",
+  "build": [
+    {
+      "op": "craft",
+      "header_parts": [
+        {
+          "hex": "a1015a10000000"
+        },
+        {
+          "zeros": 1048576,
+          "times": 256
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "rejected",
+    "reason": "over the limit: the header's bytes (at most 2097152)"
+  }
+}

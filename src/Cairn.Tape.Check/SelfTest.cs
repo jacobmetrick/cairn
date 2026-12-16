@@ -24,6 +24,8 @@ static class SelfTest
         ResumeAndRepack();
         Branch();
         Rejects();
+        Limits();
+        WriterLimits();
         Console.WriteLine(_fails == 0 ? $"selftest: {_checks} checks OK" : $"selftest: {_fails} of {_checks} checks FAILED");
         return _fails == 0 ? 0 : 1;
     }
@@ -64,7 +66,7 @@ static class SelfTest
             try { CborDecoder.DecodeOne(Convert.FromHexString(bad)); } catch (CborException) { threw = true; }
             Ok(threw, $"CBOR rejects malformed {bad}");
             threw = false;
-            try { int p = 0; CborDecoder.Skip(Convert.FromHexString(bad), ref p); if (p != bad.Length / 2) throw new CborException("short"); }
+            try { int p = 0, items = 100; CborDecoder.Skip(Convert.FromHexString(bad), ref p, ref items); if (p != bad.Length / 2) throw new CborException("short"); }
             catch (CborException) { threw = true; }
             Ok(threw, $"CBOR skip rejects malformed {bad}");
         }
@@ -330,6 +332,116 @@ static class SelfTest
             catch (Exception e) { bad++; if (bad < 3) Console.WriteLine("  flip: " + e.GetType().Name + " " + e.Message); }
         }
         Ok(bad == 0, $"{n} damaged copies: no exception but a rejection, records always a prefix ({bad} bad)");
+    }
+
+    /// <summary>Tapes past each of <see cref="TapeLimits"/> (format spec 6.4): refused with the reader's own exception, in a moment
+    /// and without the memory they ask for; just inside, they read.</summary>
+    static void Limits()
+    {
+        byte[] h = Craft.Header(Header());
+        byte seg = TapeFormat.ChunkFlagSegmentStart;
+        byte[] Record(int bytes)
+        {
+            var head = CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(4, CborValue.Bin(new byte[70000])).Encode();
+            var r = new byte[bytes];
+            head.AsSpan(0, 9).CopyTo(r); // {0: 5, 4: h'…'} with a 4-byte length
+            int data = bytes - 9;
+            r[4] = 0x5A; r[5] = (byte)(data >> 24); r[6] = (byte)(data >> 16); r[7] = (byte)(data >> 8); r[8] = (byte)data;
+            return r;
+        }
+        byte[] Items(int items) // {0: 5, 4: [0, 0, …]}: five items and the zeros
+        {
+            int n = items - 5;
+            var r = new byte[9 + n];
+            new byte[] { 0xA2, 0x00, 0x05, 0x04, 0x9A, (byte)(n >> 24), (byte)(n >> 16), (byte)(n >> 8), (byte)n }.CopyTo(r, 0);
+            return r;
+        }
+        byte[] Deep(int levels) => new byte[] { 0xA2, 0x00, 0x05, 0x04 }.Concat(Enumerable.Repeat((byte)0x81, levels - 1)).Append((byte)0).ToArray();
+        byte[] small = { 0xA1, 0x00, 0x05 };
+        void Refused(string what, byte[] file, byte[] tail = null)
+        {
+            GC.Collect();
+            long before = GC.GetTotalAllocatedBytes(true);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            string got = "read";
+            try { TapeReader.Read(file, tail); }
+            catch (TapeLimitException e) { got = e.Message; }
+            catch (Exception e) { got = e.GetType().Name; }
+            long mb = (GC.GetTotalAllocatedBytes(true) - before) >> 20;
+            Ok(got.StartsWith("over the limit"), $"limit: {what}: {got}");
+            Ok(sw.ElapsedMilliseconds < 5000 && mb < 900, $"limit: {what}: {sw.ElapsedMilliseconds} ms, {mb} MB allocated");
+        }
+        void Reads(string what, byte[] file, int records)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            Tape t = null; string why = "";
+            try { t = TapeReader.Read(file); } catch (Exception e) { why = e.Message; }
+            Ok(t is { Damaged: false } && t.Records.Count == records && sw.ElapsedMilliseconds < 10000, $"limit: just inside: {what} ({sw.ElapsedMilliseconds} ms) {why}{t?.Problems.FirstOrDefault()}");
+        }
+        Refused("file", new byte[TapeLimits.FileBytes + 1]);
+        Refused("tail", Craft.Tape(h), new byte[TapeLimits.FileBytes + 1]);
+        var bigHeader = Craft.Brotli(new Craft.Part(new byte[] { 0xA1, 0x01, 0x5A, 0x10, 0, 0, 0 }), new Craft.Part(new byte[1 << 20], 256));
+        Refused("header", Craft.Tape(Chunk.Encode(ChunkKind.Header, TapeFormat.ChunkFlagHeaderBrotli, 0, bigHeader)));
+        Refused("header items", Craft.Tape(Chunk.Encode(ChunkKind.Header, 0, 0, Items(TapeLimits.RecordItems + 1))));
+        Refused("body in one chunk", Craft.Tape(h, Craft.Body(0, seg, new Craft.Part(new byte[1 << 20], 1000))));
+        Refused("body over many records", Craft.Tape(h, Craft.Body(0, seg, new Craft.Part(Record(TapeLimits.RecordBytes), 33))));
+        Refused("one record", Craft.Tape(h, Craft.Body(0, seg, new Craft.Part(Record(TapeLimits.RecordBytes + 1)))));
+        Reads("body", Craft.Tape(h, Craft.Body(0, seg, new Craft.Part(Record(TapeLimits.RecordBytes), 32))), 32);
+        Refused("records", Craft.Tape(h, Craft.Body(0, seg, new Craft.Part(small, TapeLimits.Records + 1))));
+        Refused("a record's items", Craft.Tape(h, Craft.Body(0, seg, new Craft.Part(Items(TapeLimits.RecordItems + 1)))));
+        Refused("items", Craft.Tape(h, Craft.Body(0, seg, new Craft.Part(Items(TapeLimits.RecordItems), 11))));
+        Reads("items", Craft.Tape(h, Craft.Body(0, seg, new Craft.Part(Items(TapeLimits.RecordItems), 10))), 10);
+        Refused("depth", Craft.Tape(h, Craft.Body(0, seg, new Craft.Part(Deep(TapeLimits.Depth + 1)))));
+        Reads("depth", Craft.Tape(h, Craft.Body(0, seg, new Craft.Part(Deep(TapeLimits.Depth)))), 1);
+        Refused("chunks", Craft.Tape(Enumerable.Repeat(Chunk.Encode((ChunkKind)99, 0, 0, default), TapeLimits.Chunks).Prepend(h).ToArray()));
+        Refused("segments", Craft.Tape(Enumerable.Range(0, TapeLimits.Segments + 1).Select(i => Craft.Body((uint)i, seg, new Craft.Part(small))).Prepend(h).ToArray()));
+        var tail = TapeFormat.Lead(TapeFormat.LeadFlagTailFile).Concat(Chunk.Encode(ChunkKind.Tail, 0, 0, Items(TapeLimits.RecordItems + 1))).ToArray();
+        Refused("a tail record's items", Craft.Tape(h), tail);
+        // A tape that claims a resume at every other record, each back to the first checkpoint.
+        var cp = CborDiag.Parse("{0: 20, 1: 1, 2: 1, 3: 0, 4: h'7b7d'}").Encode();
+        var back = CborDiag.Parse("{0: 4, 42: 1, 43: 0}").Encode();
+        Reads("resumes", Craft.Tape(h, Craft.Body(0, seg, new Craft.Part(cp), new Craft.Part(back, 140_000))), 140_001);
+        // An index that names what is not there: the one built from the records is used.
+        var lies = TapeReader.Read(Craft.Close(Craft.Tape(h, Craft.Body(0, seg, new Craft.Part(cp))), 1,
+            CborDiag.Parse("{1: 1, 2: [[0, 0, 0]], 3: [[4000000000, 7, 0, 1, 1]], 4: [[9, 0, 0, 1, \"CombatRoom\", 77]]}").Encode()));
+        Ok(lies.Damaged && lies.Index.Checkpoints.Single().Record == 0 && lies.Index.Rooms.Count == 0, "a lying index is not used");
+        foreach (string odd in new[] { "{2: 5}", "{3: [[1]]}", "{4: [[1, 2, 3, 4, 5, 6]]}", "{1: \"x\"}", "{3: [[1, 99999999999999, 2, 3, 4]]}", "[1]" })
+        {
+            var file = Craft.Close(Craft.Tape(h), 0, CborDiag.Parse(odd).Encode());
+            Ok(TapeReader.Read(file).Problems.Any(p => p.Damage), $"index {odd}: damage, the tape still reads");
+            bool threw = false;
+            try { TapeReader.ReadSummary(file); } catch (TapeFormatException) { threw = true; } catch (Exception e) { Ok(false, $"index {odd}: the summary threw {e.GetType().Name}"); }
+            Ok(threw || odd.StartsWith("{4") || odd.StartsWith("{3: [[1, 9"), $"index {odd}: the summary refuses it");
+        }
+    }
+
+    /// <summary>The writer stops where the reader would refuse, and what it wrote reads.</summary>
+    static void WriterLimits()
+    {
+        var s = new MemoryTapeStorage();
+        bool Refuses(TapeWriter w, CborValue record) { try { w.Append(record); return false; } catch (TapeLimitException) { return true; } }
+        var zeros = CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(4, CborValue.Bin(new byte[3 << 20]));
+        using (var w = TapeWriter.Create(s, "w.cairn", Header()))
+        {
+            Ok(Refuses(w, CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(4, CborValue.Bin(new byte[TapeLimits.RecordBytes]))), "writer: a record too large");
+            int n = 0;
+            while (n < 100 && !Refuses(w, zeros)) n++;
+            Ok(n == TapeLimits.BodyBytes / zeros.Encode().Length, $"writer: stops at the body's limit ({n} records)");
+            // The tail would have outgrown its limit long before: its records went to the body early.
+            Ok(s.Read("w.cairn.tail").Length <= TapeLimits.FileBytes, "writer: the tail stays inside its limit");
+            var t = TapeReader.Read(s.Read("w.cairn"), s.Read("w.cairn.tail"));
+            Ok(!t.Damaged && t.Records.Count == n, $"writer: what it wrote reads ({t.Records.Count})");
+        }
+        // Incompressible: the file's limit comes first, and the tape still closes inside it.
+        var rnd = new Random(5);
+        using (var w = TapeWriter.Create(s, "x.cairn", Header()))
+        {
+            int n = 0;
+            while (n < 100) { var b = new byte[1 << 20]; rnd.NextBytes(b); if (Refuses(w, CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(4, CborValue.Bin(b)))) break; w.Cut(); n++; }
+            w.Close(null);
+            var t = TapeReader.Read(s.Read("x.cairn"));
+            Ok(n is > 1 and < 8 && t.Status == TapeStatus.Closed && !t.Damaged && t.Records.Count == n, $"writer: the file's limit ({n} MB)");
+        }
     }
 
     static void ResumeAndRepack()

@@ -163,19 +163,20 @@ public sealed class ModFilesTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(tape)!);
         File.WriteAllText(tape, "tape");
         File.WriteAllText(tape + TapeFormat.TailSuffix, "tail");
-        Assert.Throws<UnauthorizedAccessException>(() => outside.ReadPicked(tape));
+        Assert.Throws<UnauthorizedAccessException>(() => outside.ReadPicked(tape, 100));
         Assert.False(outside.PickedExists(tape + TapeFormat.TailSuffix));
         outside.Pick(tape);
-        Assert.Equal("tape", Encoding.UTF8.GetString(outside.ReadPicked(tape)));
+        Assert.Equal("tape", Encoding.UTF8.GetString(outside.ReadPicked(tape, 100)));
         Assert.True(outside.PickedExists(tape + TapeFormat.TailSuffix));
-        Assert.Throws<UnauthorizedAccessException>(() => outside.ReadPicked(Path.Combine(_dir, "mods", "secret.txt")));
+        Assert.Throws<InvalidDataException>(() => outside.ReadPicked(tape, 3));
+        Assert.Throws<UnauthorizedAccessException>(() => outside.ReadPicked(Path.Combine(_dir, "mods", "secret.txt"), 100));
         var other = new PlainOutsideFiles();
         Assert.Equal(new[] { tape }, other.PickFolder(Path.GetDirectoryName(tape)!, ".cairn"));
-        Assert.Equal("tail", Encoding.UTF8.GetString(other.ReadPicked(tape + TapeFormat.TailSuffix)));
+        Assert.Equal("tail", Encoding.UTF8.GetString(other.ReadPicked(tape + TapeFormat.TailSuffix, 100)));
 
         var none = new NoOutsideFiles();
         Assert.Null(none.HashModFile(mod, Path.Combine(mod, "SomeMod.dll")));
-        Assert.Throws<UnauthorizedAccessException>(() => none.ReadPicked(tape));
+        Assert.Throws<UnauthorizedAccessException>(() => none.ReadPicked(tape, 100));
     }
 
     [Fact]

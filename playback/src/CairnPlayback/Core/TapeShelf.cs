@@ -65,7 +65,9 @@ namespace CairnPlayback.Core
     {
         public const string Extension = ".cairn";
 
-        public static List<TapeRow> List(IEnumerable<ITapeSource> sources)
+        /// <param name="aside">Why a tape (its location and size) is not to be tried, or null (<see cref="SetAside"/>).</param>
+        /// <param name="failed">Told of a tape that does not read (location, size, why).</param>
+        public static List<TapeRow> List(IEnumerable<ITapeSource> sources, Func<string, long, string> aside = null, Action<string, long, string> failed = null)
         {
             var rows = new List<TapeRow>();
             var seen = new HashSet<(string, long)>();
@@ -76,7 +78,7 @@ namespace CairnPlayback.Core
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
                 foreach (string f in files)
                 {
-                    var row = Describe(source, f);
+                    var row = Describe(source, f, aside, failed);
                     // The same tape in Playback's storage and where it came from: the first source (Playback's own) wins.
                     if (row.Error == null && !seen.Add((row.FileName.ToLowerInvariant(), row.Size))) continue;
                     rows.Add(row);
@@ -86,7 +88,7 @@ namespace CairnPlayback.Core
         }
 
         /// <summary>A tape's row from its header and stored index; a tape in progress has no stored index.</summary>
-        public static TapeRow Describe(ITapeSource source, string path)
+        public static TapeRow Describe(ITapeSource source, string path, Func<string, long, string> aside = null, Action<string, long, string> failed = null)
         {
             var row = new TapeRow { Path = path, Source = source.Label, Own = source.Own };
             try
@@ -94,12 +96,16 @@ namespace CairnPlayback.Core
                 byte[] file = source.Read(path);
                 row.Size = file.Length;
                 row.When = source.Modified(path) ?? DateTime.MinValue;
+                if (aside?.Invoke(path, row.Size) is string why) { row.Error = why; return row; }
                 var (header, index) = TapeReader.ReadSummary(file);
                 Fill(row, header, index, source.HasTail(path));
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or TapeFormatException or InvalidDataException)
+            catch (Exception e) when (e is UnauthorizedAccessException or IOException) { row.Error = e.Message; }
+            // Whatever a damaged or made-up tape makes of it: that tape is not listed, the others are.
+            catch (Exception e) when (e is not OutOfMemoryException)
             {
-                row.Error = e.Message;
+                row.Error = TapeText.Plain(e is TapeFormatException or InvalidDataException ? e.Message : $"{e.GetType().Name}: {e.Message}");
+                failed?.Invoke(path, row.Size, row.Error);
             }
             return row;
         }
@@ -108,10 +114,10 @@ namespace CairnPlayback.Core
         /// index; its tail sidecar stays, empty, so a sidecar alone says nothing).</summary>
         public static void Fill(TapeRow row, CborValue header, TapeIndex index, bool hasTail)
         {
-            row.Seed = header.GetText(1) ?? "";
+            row.Seed = TapeText.Plain(header.GetText(1), 100);
             var run = header.Get(5);
             if (run?.Get(1) is CborValue chars && chars.IsArray)
-                row.Characters = string.Join(" + ", chars.Items.Select(c => CharacterName(c.Text)));
+                row.Characters = string.Join(" + ", chars.Items.Take(SaveCheck.MaxPlayers).Select(c => CharacterName(TapeText.Plain(c.Text, 80))));
             row.Ascension = (int)(run?.GetInt(2) ?? 0);
             row.Players = (int)(run?.GetInt(6) ?? 1);
             row.Coop = header.Get(Key.HeaderMultiplayer) is CborValue m && m.IsTrue;
@@ -123,6 +129,8 @@ namespace CairnPlayback.Core
             if (header.GetInt(8) is long started && started > 0) row.When = DateTimeOffset.FromUnixTimeSeconds(started).UtcDateTime;
             if (BranchInfo.Of(header) is BranchInfo branch)
             {
+                // A time no calendar has would throw wherever it is shown.
+                _ = DateTimeOffset.FromUnixTimeSeconds(branch.Unix);
                 row.BranchedAt = branch.Unix;
                 row.BranchOf = branch.SourceName;
                 if (index != null && index.Rooms.Any(r => r.Record < branch.Copied)) row.BranchFloor = (int)index.Rooms.Where(r => r.Record < branch.Copied).Max(r => r.Floor);

@@ -47,9 +47,14 @@ internal static class CheckpointLoad
         var sw = Stopwatch.StartNew();
         // As the game's Continue does: the main menu's music stops before a saved run loads.
         MegaCrit.Sts2.Core.Nodes.Audio.NAudioManager.Instance?.StopMusic();
+        if (SaveCheck.Problem(cp.SaveJson) is { } bad) throw new InvalidDataException(bad);
+        foreach (var (_, (turn, _, energy, stars)) in cp.Leftovers)
+            if (turn is < 0 or > 100_000 || Math.Abs((long)energy) > 1_000_000 || Math.Abs((long)stars) > 1_000_000) throw new InvalidDataException("the last fight's state beside the save is out of bounds");
         var read = SaveManager.FromJson<SerializableRun>(cp.SaveJson);
         if (!read.Success || read.SaveData is not { } save)
             throw new InvalidDataException($"this game cannot read the checkpoint's save ({read.Status} {read.ErrorMessage})");
+        if (SaveModels.Require(save) is { Count: > 0 } dropped)
+            log($"the save sets {dropped.Count} propert{(dropped.Count == 1 ? "y" : "ies")} that are not saved ones; left out: {string.Join(", ", dropped.Distinct().Take(10))}");
         bool coop = save.Players.Count > 1;
         if (coop && (localNetId is not { } local || !save.Players.Any(p => p.NetId == local)))
             throw new NotSupportedException($"the save has {save.Players.Count} players and the tape does not name one of them as its seat (header key 142)");
@@ -76,7 +81,7 @@ internal static class CheckpointLoad
         try
         {
             using (WaitWatch.Begin($"the game's LoadRun of checkpoint #{cp.Record} (point {cp.Point})"))
-                await NGame.Instance.LoadRun(state, save.PreFinishedRoom);
+                await WithinAsync(NGame.Instance.LoadRun(state, save.PreFinishedRoom), LoadTimeoutSeconds, "the game's load of the run");
         }
         finally { EventFightLoad.Loading = false; EventFightLoad.LoadingFightEnd = false; }
         // A save with its fight finished (a fight-end checkpoint): entering that room set the player's combat state up
@@ -84,6 +89,19 @@ internal static class CheckpointLoad
         if (save.PreFinishedRoom is { IsPreFinished: true }) RestoreCombatLeftovers(state, cp);
         t.LoadRunMs = sw.Elapsed.TotalMilliseconds;
         return state;
+    }
+
+    /// <summary>A load the game never finishes is given up: the replay then goes back to the main menu. Real loads take a few seconds.</summary>
+    private const double LoadTimeoutSeconds = 120;
+
+    private static async Task WithinAsync(Task task, double seconds, string what)
+    {
+        if (await Task.WhenAny(task, Task.Delay(TimeSpan.FromSeconds(seconds))) != task)
+        {
+            _ = task.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+            throw new TimeoutException($"{what} did not finish within {seconds:0} s");
+        }
+        await task;
     }
 
     /// <summary>

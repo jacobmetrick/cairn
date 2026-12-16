@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What the fuzzer runs (tools/tape-fuzz/README.md): the one reader and Playback's game-free core, as source, in an assembly of
+       their own, so that only it is instrumented. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>annotations</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>TapeFuzz.Target</AssemblyName>
+    <Optimize>true</Optimize>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+  <Import Project="..\..\..\src\Cairn.Tape\Cairn.Tape.Sources.props" />
+  <ItemGroup>
+    <Compile Include="..\..\..\playback\src\CairnPlayback\Core\*.cs" LinkBase="Core" />
+    <Compile Include="..\..\..\src\Cairn.Tape.Check\Craft.cs" LinkBase="Check" />
+  </ItemGroup>
+</Project>

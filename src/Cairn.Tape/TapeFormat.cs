@@ -25,8 +25,6 @@ namespace Cairn.Tape
         /// <summary>A writer compresses a header whose CBOR is longer than this (the net ID table alone is ~38 KB).</summary>
         public const int HeaderCompressAbove = 1024;
         public const int HeaderQuality = 11;
-        /// <summary>A reader refuses to inflate a header beyond this.</summary>
-        public const int MaxHeaderBytes = 64 << 20;
 
         /// <summary>The header chunk's payload for a header map: compressed when long (spec 2.2).</summary>
         public static byte[] HeaderPayload(CborValue header, out byte cflags)
@@ -43,9 +41,9 @@ namespace Cairn.Tape
         /// <summary>The header map from a header chunk.</summary>
         public static CborValue ReadHeader(Chunk c)
         {
-            if ((c.Flags & ChunkFlagHeaderBrotli) == 0) return CborDecoder.DecodeOne(c.Payload);
+            if ((c.Flags & ChunkFlagHeaderBrotli) == 0) return Decode(c.Payload);
             using var dec = new System.IO.Compression.BrotliDecoder();
-            var buf = new byte[Math.Max(4096, c.Payload.Length * 4)];
+            var buf = new byte[Math.Clamp(c.Payload.Length * 4L, 4096, TapeLimits.HeaderBytes + 1)];
             int len = 0;
             ReadOnlySpan<byte> src = c.Payload;
             while (true)
@@ -58,13 +56,23 @@ namespace Cairn.Tape
                 // pending: a full buffer means "make room and call again", whatever the status.
                 if (st == System.Buffers.OperationStatus.DestinationTooSmall || (st == System.Buffers.OperationStatus.NeedMoreData && len == buf.Length))
                 {
-                    if (buf.Length >= MaxHeaderBytes) throw new TapeFormatException("header larger than " + MaxHeaderBytes + " bytes");
-                    Array.Resize(ref buf, Math.Min(buf.Length * 2, MaxHeaderBytes));
+                    TapeLimitException.Check(len, TapeLimits.HeaderBytes, "the header's bytes");
+                    Array.Resize(ref buf, Math.Min(buf.Length * 2, TapeLimits.HeaderBytes + 1));
                     continue;
                 }
                 throw new TapeFormatException("header chunk does not decode as one whole Brotli stream");
             }
-            return CborDecoder.DecodeOne(buf.AsSpan(0, len));
+            return Decode(buf.AsSpan(0, len));
+        }
+
+        private static CborValue Decode(ReadOnlySpan<byte> header)
+        {
+            TapeLimitException.Check(header.Length, TapeLimits.HeaderBytes, "the header's bytes");
+            CborValue v;
+            try { v = CborDecoder.DecodeOne(header); }
+            catch (CborLimitException e) { throw new TapeLimitException("the header: " + e.Message); }
+            catch (CborException e) { throw new TapeFormatException("header: " + e.Message); }
+            return v.IsMap ? v : throw new TapeFormatException("header is not a map");
         }
         public const string TailSuffix = ".tail";
         /// <summary>The live encoder (spec 3.3): quality 5, window 22.</summary>
@@ -117,7 +125,7 @@ namespace Cairn.Tape
         public const ulong Continue = 0, Rollback = 1, Gap = 2, InPlace = 3;
     }
 
-    public sealed class TapeFormatException : Exception
+    public class TapeFormatException : Exception
     {
         public TapeFormatException(string message) : base(message) { }
     }
@@ -166,7 +174,7 @@ namespace Cairn.Tape
     {
         /// <summary>Reads chunks from <paramref name="start"/> to <paramref name="end"/>, stopping at the first one that is
         /// cut short or fails its CRC. <paramref name="stopAt"/> is that chunk's offset (or <paramref name="end"/>).</summary>
-        public static List<Chunk> Scan(ReadOnlySpan<byte> file, long start, long end, out ScanStop stop, out long stopAt)
+        public static List<Chunk> Scan(ReadOnlySpan<byte> file, long start, long end, out ScanStop stop, out long stopAt, int most = TapeLimits.Chunks)
         {
             var list = new List<Chunk>();
             long p = start;
@@ -178,6 +186,7 @@ namespace Cairn.Tape
                 int ip = (int)p;
                 uint crc = BinaryPrimitives.ReadUInt32LittleEndian(file.Slice(ip + 12 + (int)len));
                 if (Crc32C.Compute(file.Slice(ip + 4, 8 + (int)len)) != crc) { stop = ScanStop.BadCrc; stopAt = p; return list; }
+                if (list.Count >= most) throw new TapeLimitException($"chunks (at most {most})");
                 list.Add(new Chunk
                 {
                     Offset = p,

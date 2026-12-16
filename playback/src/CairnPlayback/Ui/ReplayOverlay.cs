@@ -80,7 +80,7 @@ internal static class ReplayOverlay
         if (lines.Count > Max) text.Add($"… {lines.Count - Max} more (in the replay log)");
         if (lines.Count > Max) foreach (var l in lines.Skip(Max)) ModEntry.Log($"attention: {l.Text}");
         if (c.Script.ViewsAnotherPlayer && text.Count > 0) text.Insert(0, $"Recorded by player {recording + 1}'s game (what they were offered, and what each player looked at):");
-        _attentionText.Text = text.Count == 0 ? "Nothing recorded before this decision." : string.Join("\n", text);
+        _attentionText.Text = text.Count == 0 ? "Nothing recorded before this decision." : string.Join("\n", text.Take(40).Select(t => TapeText.Plain(t)));
     }
 
     /// <summary>A model's title in the game's language (a card's with its upgrade), or null to fall back on its ID.</summary>
@@ -959,22 +959,22 @@ internal static class ReplayOverlay
 
         string busy = s.Busy ?? (armed ? s.Notice ?? ArmedLine : null) ?? (c?.Stuck is { } why ? $"Stuck: {Shorten(why, 200)}. Skip goes past it." : null) ?? s.Notice
             ?? (c is { EndSettled: true, RunOver: false } ? EndLine : "");
-        _busy!.Text = busy;
+        _busy!.Text = TapeText.Plain(busy, 400);
         _busy.Visible = busy.Length > 0;
 
         var divs = c?.Divergences;
         _divergence!.Visible = divs is { Count: > 0 };
         if (divs is { Count: > 0 })
-            _divergence.Text = $"Divergence: {Shorten(divs[0].Message, 170)}" + (divs.Count > 1 ? $" ({divs.Count} in all, see the log)" : "");
+            _divergence.Text = $"Divergence: {Shorten(TapeText.Plain(divs[0].Message, 400), 170)}" + (divs.Count > 1 ? $" ({divs.Count} in all, see the log)" : "");
 
         if (DetailsShown)
         {
             _title!.Text = $"{s.Tape.Seed}   floor {floor}" + (c != null ? $"   decision {c.CurrentDecision} / {c.Script.DecisionCount}" : "");
             var step = c?.Current;
             _record!.Text = c == null ? "" : step == null ? $"End of tape ({c.Script.Steps.Count} records)"
-                : $"Record #{step.Record.Index}: {Shorten(step.Record.Describe(), 90)}"
+                : $"Record #{step.Record.Index}: {Shorten(TapeText.Plain(step.Record.Describe(), 400), 90)}"
                   + (c.Script.IsCoop && ReplayScript.OwnerOf(step.Record) is { } owner ? $" [{c.PlayerLabel(owner)}]" : "");
-            _status!.Text = c == null ? (s.Busy ?? "") : (c.Waiting is { } w && c.PausedAt == null ? $"{c.Status}. {w}" : c.PausedAt != null ? (playing ? "Playing" : c.AtOptions ? "Paused at the options: Step opens what was chosen" : "Paused at the next decision") : c.Status);
+            _status!.Text = c == null ? (s.Busy ?? "") : (c.Waiting is { } w && c.PausedAt == null ? TapeText.Plain($"{c.Status}. {w}", 400) : c.PausedAt != null ? (playing ? "Playing" : c.AtOptions ? "Paused at the options: Step opens what was chosen" : "Paused at the next decision") : c.Status);
         }
         RefreshSeats(s);
         RefreshAttention(c);

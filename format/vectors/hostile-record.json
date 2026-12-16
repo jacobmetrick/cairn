@@ -1,0 +1,21 @@
+{
+  "description": "One record of 4 MiB and a few bytes, more than a save may have: refused (spec 6.4).",
+  "build": [
+    {
+      "op": "craft",
+      "header": "{1: \"VECTORSEED01\", 2: \"v0.114.0\", 3: [], 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 10: false, 140: 1, 141: [1, 2, 13]}",
+      "body": [
+        {
+          "hex": "a20005045a00400000"
+        },
+        {
+          "zeros": 4194304
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "rejected",
+    "reason": "over the limit: record 0's bytes (at most 4194304)"
+  }
+}

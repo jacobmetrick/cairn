@@ -480,7 +480,7 @@ recorder nothing, so its re-records have no key 146.
 
 ### 6.2 Damage and what the format expects after a crash
 
-A reader never fails on damage after the header: it reads what it can and reports problems. `Cairn.Tape` uses these
+A reader never fails on damage after the header, only on a limit (6.4): it reads what it can and reports problems. `Cairn.Tape` uses these
 codes; "note" problems are what the format expects after a crash and lose nothing a recorder had made durable, "damage"
 means records may be missing or wrong.
 
@@ -490,7 +490,7 @@ means records may be missing or wrong.
 | `corrupt-chunk` | damage | A chunk that is not the last fails its CRC: nothing after it is read. |
 | `trailer-invalid` | damage | The file ends like a trailer but its index chunk is not where it points, or a chunk before it is bad: read as in progress. |
 | `index-without-trailer` | note | An index chunk with no trailer after it (a close cut short): ignored. |
-| `index-invalid`, `index-mismatch` | damage | The stored index does not parse, or differs from the one the records give. |
+| `index-invalid`, `index-mismatch` | damage | The stored index does not parse, or differs from the one the records give: the one they give is used. |
 | `segment-start-missing`, `record-number`, `after-final-block`, `brotli-invalid`, `record-cut` | damage | The body does not decode as section 2.3 says: reading stops there. |
 | `second-header` | damage | A header chunk after the first: ignored. |
 | `unknown-chunk` | note | A chunk kind the reader does not know: skipped. |
@@ -512,6 +512,29 @@ at the number after the body's last record.
 - A known key holding an unexpected type SHOULD be treated as absent and reported.
 - Unlike SPGN (core 9.3), numbers here are not interpreted by producer: there is one registry, and every producer of
   `.cairn` uses it.
+
+### 6.4 Limits
+
+A tape can come from anyone, and a few bytes can claim gigabytes. A reader MUST refuse a tape beyond these limits, whole,
+before it uses the memory or the time; unlike damage (6.2), nothing of it is read. A writer MUST NOT write one: it stops
+recording to the tape before the limit, and what it wrote stays valid.
+
+| What | At most | Largest seen |
+|---|---|---|
+| The tape file, and its tail sidecar, each | 8 MiB | 162 KB; tail 455 KB |
+| The header's CBOR | 2 MiB | 84 KB |
+| All records' CBOR, the tail's included | 128 MiB | 10.5 MB |
+| One record's CBOR, so one save | 4 MiB | a save 262 KB, a RunEnd 142 KB |
+| Records | 500,000 | 3,779 |
+| Chunks in the tape file | 10,000 | 53 |
+| Body segments | 1,000 | 6 |
+| CBOR items in one record, or in the header | 100,000 | 808; header 612 |
+| CBOR items in all records, and in the index | 1,000,000 | 63,935 |
+| Levels of arrays, maps and tags inside one another | 96 | 8 |
+
+An item is every CBOR data item, map keys included. The largest seen are over the 564 tapes there were on 2026-12-16 (runs of up to 48
+floors, up to four players, Workshop mods); each limit is at least ten times that. A tape's index MUST NOT be trusted
+where it differs from the records: a reader uses the one it builds.
 
 ## 7. Files
 

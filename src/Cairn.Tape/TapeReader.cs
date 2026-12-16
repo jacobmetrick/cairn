@@ -32,7 +32,8 @@ namespace Cairn.Tape
         public TapeStatus Status;
         public List<Chunk> Chunks = new List<Chunk>();
         public List<TapeRecord> Records = new List<TapeRecord>();
-        /// <summary>The stored index on a closed file, the built one otherwise.</summary>
+        /// <summary>The stored index on a closed file, the built one otherwise and when the stored one is wrong: what it
+        /// names is in the file.</summary>
         public TapeIndex Index;
         /// <summary>The index built from the records read (equal to the stored one on an intact closed file).</summary>
         public TapeIndex BuiltIndex;
@@ -49,6 +50,9 @@ namespace Cairn.Tape
 
         internal List<SegmentEntry> BuiltIndexSegments;
 
+        /// <summary>The records' CBOR bytes and items so far (<see cref="TapeLimits"/>).</summary>
+        internal long BodyBytes, Items;
+
         /// <summary>The records a replay plays from record <paramref name="from"/> on: superseded ones left out.</summary>
         public IEnumerable<TapeRecord> LiveFrom(long from) => Records.Where(r => r.Number >= from && !r.Superseded);
 
@@ -58,11 +62,12 @@ namespace Cairn.Tape
 
     /// <summary>The one reader of `.cairn` files (format/spec.md). Never throws on damage after the header: it reads
     /// what it can and lists problems. Throws <see cref="TapeFormatException"/> only for a file that is not a tape it can
-    /// read at all (wrong magic, unsupported major version, no header).</summary>
+    /// read at all (wrong magic, unsupported major version, no header) or one beyond <see cref="TapeLimits"/>.</summary>
     public static class TapeReader
     {
         public static Tape Read(byte[] file, byte[] tail = null)
         {
+            CheckSizes(file, tail);
             var t = ReadLeadAndChunks(file);
             DecodeBody(t);
             if (tail != null) ReadTail(t, tail);
@@ -74,6 +79,7 @@ namespace Cairn.Tape
         /// is in progress (decode it with <see cref="Read"/> then).</summary>
         public static (CborValue header, TapeIndex index) ReadSummary(byte[] file)
         {
+            CheckSizes(file, null);
             CheckLead(file, out _, out _, out _);
             var first = ChunkScanner.Scan(file, TapeFormat.LeadSize, Math.Min(file.Length, TapeFormat.LeadSize + TapeFormat.ChunkOverhead + (long)HeaderLength(file)), out _, out _);
             if (first.Count == 0 || first[0].Kind != (byte)ChunkKind.Header) throw new TapeFormatException("no header chunk");
@@ -82,7 +88,13 @@ namespace Cairn.Tape
             if (idx < TapeFormat.LeadSize) return (header, null);
             var ic = ChunkScanner.Scan(file, idx, file.Length - TapeFormat.TrailerSize, out var stop, out _);
             if (stop != ScanStop.End || ic.Count != 1 || ic[0].Kind != (byte)ChunkKind.Index) return (header, null);
-            return (header, TapeIndex.FromCbor(CborDecoder.DecodeOne(ic[0].Payload)));
+            return (header, TapeIndex.Parse(ic[0].Payload));
+        }
+
+        private static void CheckSizes(byte[] file, byte[] tail)
+        {
+            TapeLimitException.Check(file?.LongLength ?? 0, TapeLimits.FileBytes, "the file's bytes");
+            TapeLimitException.Check(tail?.LongLength ?? 0, TapeLimits.FileBytes, "the tail's bytes");
         }
 
         private static uint HeaderLength(byte[] file) =>
@@ -132,9 +144,7 @@ namespace Cairn.Tape
             }
 
             if (t.Chunks.Count == 0 || t.Chunks[0].Kind != (byte)ChunkKind.Header) throw new TapeFormatException("no header chunk");
-            try { t.Header = TapeFormat.ReadHeader(t.Chunks[0]); }
-            catch (CborException e) { throw new TapeFormatException("header: " + e.Message); }
-            if (!t.Header.IsMap) throw new TapeFormatException("header is not a map");
+            t.Header = TapeFormat.ReadHeader(t.Chunks[0]);
             return t;
         }
 
@@ -145,6 +155,8 @@ namespace Cairn.Tape
             int seg = -1;
             byte[] buf = Array.Empty<byte>();
             int len = 0;
+            // Where buf starts in the segment: each chunk's records are copied out of it, and the next chunk starts it again.
+            long before = 0;
             long next = 0;
             try
             {
@@ -166,18 +178,20 @@ namespace Cairn.Tape
                         haveDecoder = true;
                         streamDone = false;
                         seg++;
-                        len = 0;
+                        TapeLimitException.Check(seg + 1, TapeLimits.Segments, "segments");
+                        before = 0;
                         t.Segments(seg, c.Offset, next);
                     }
                     else if (seg < 0) { t.Note("segment-start-missing", $"the first body chunk ({c.Offset}) does not start a segment", true); return; }
                     if (c.FirstRecord != next) { t.Note("record-number", $"chunk at {c.Offset} says it starts at record {c.FirstRecord}, the records before it end at {next}", true); return; }
                     if (streamDone) { t.Note("after-final-block", $"chunk at {c.Offset} follows the end of its segment's stream", true); return; }
 
-                    int start = len;
+                    len = 0;
                     var src = c.Payload.AsSpan();
                     while (true)
                     {
-                        if (buf.Length - len < 1 << 16) Array.Resize(ref buf, Math.Max(buf.Length * 2, 1 << 17));
+                        if (t.BodyBytes + len > TapeLimits.BodyBytes) throw new TapeLimitException($"the body's bytes (at most {TapeLimits.BodyBytes})");
+                        if (buf.Length - len < 1 << 16) Array.Resize(ref buf, (int)Math.Max(Math.Min(buf.Length * 2L, TapeLimits.BodyBytes + (1L << 17)), 1 << 17));
                         var st = dec.Decompress(src, buf.AsSpan(len), out int used, out int wrote);
                         src = src.Slice(used);
                         len += wrote;
@@ -195,14 +209,19 @@ namespace Cairn.Tape
                         if (used == 0 && wrote == 0) { t.Note("brotli-invalid", $"chunk at {c.Offset} stalls the decoder", true); return; }
                     }
 
-                    int p = start;
+                    TapeLimitException.Check(t.BodyBytes + len, TapeLimits.BodyBytes, "the body's bytes");
+                    int p = 0;
                     while (p < len)
                     {
                         int s = p;
-                        try { CborDecoder.Skip(buf.AsSpan(0, len), ref p); }
+                        int items = TapeLimits.RecordItems;
+                        try { CborDecoder.Skip(buf.AsSpan(0, len), ref p, ref items); }
+                        catch (CborLimitException e) { throw new TapeLimitException($"record {next}: {e.Message}"); }
                         catch (CborException e) { t.Note("record-cut", $"chunk at {c.Offset} ends inside a record or holds bad CBOR ({e.Message})", true); return; }
-                        AddRecord(t, next++, seg, s, buf.AsSpan(s, p - s).ToArray());
+                        CheckRecord(t, next, p - s, TapeLimits.RecordItems - items);
+                        AddRecord(t, next++, seg, before + s, buf.AsSpan(s, p - s).ToArray());
                     }
+                    before += len;
                 }
             }
             finally
@@ -215,6 +234,15 @@ namespace Cairn.Tape
         {
             t.BuiltIndexSegments ??= new List<SegmentEntry>();
             t.BuiltIndexSegments.Add(new SegmentEntry { FileOffset = fileOffset, FirstRecord = firstRecord });
+        }
+
+        /// <summary>Counts one more record against the limits, before it is copied and built.</summary>
+        private static void CheckRecord(Tape t, long number, int bytes, int items)
+        {
+            TapeLimitException.Check(number + 1, TapeLimits.Records, "records");
+            TapeLimitException.Check(bytes, TapeLimits.RecordBytes, $"record {number}'s bytes");
+            TapeLimitException.Check(t.BodyBytes += bytes, TapeLimits.BodyBytes, "the body's bytes");
+            TapeLimitException.Check(t.Items += items, TapeLimits.TapeItems, "CBOR items");
         }
 
         private static void AddRecord(Tape t, long number, int seg, long offset, byte[] bytes)
@@ -236,7 +264,7 @@ namespace Cairn.Tape
                 if (tail.Length > TapeFormat.LeadSize) t.Note("tail-ignored", "a closed tape holds every record; its tail sidecar is ignored", false);
                 return;
             }
-            var chunks = ChunkScanner.Scan(tail, TapeFormat.LeadSize, tail.Length, out var stop, out long stopAt);
+            var chunks = ChunkScanner.Scan(tail, TapeFormat.LeadSize, tail.Length, out var stop, out long stopAt, TapeLimits.Records);
             if (stop != ScanStop.End)
             {
                 long rest = tail.Length - stopAt;
@@ -252,8 +280,15 @@ namespace Cairn.Tape
                 if (c.Kind != (byte)ChunkKind.Tail) { t.Note("unknown-chunk", $"tail chunk kind {c.Kind}; skipped", false); continue; }
                 if (c.FirstRecord < next) { t.StaleTailRecords++; continue; }
                 if (c.FirstRecord > next) { t.Note("tail-gap", $"the tail jumps from record {next} to {c.FirstRecord}; read up to the gap", true); break; }
-                try { CborDecoder.DecodeOne(c.Payload); }
+                int items = TapeLimits.RecordItems, p = 0;
+                try
+                {
+                    CborDecoder.Skip(c.Payload, ref p, ref items);
+                    if (p != c.Payload.Length) throw new CborException("bytes after the item");
+                }
+                catch (CborLimitException e) { throw new TapeLimitException($"record {next}: {e.Message}"); }
                 catch (CborException e) { t.Note("tail-record", $"tail record {next} is not one CBOR item ({e.Message})", true); break; }
+                CheckRecord(t, next, p, TapeLimits.RecordItems - items);
                 AddRecord(t, next++, -1, offset, c.Payload);
                 offset += c.Payload.Length;
                 t.TailRecords++;
@@ -267,9 +302,8 @@ namespace Cairn.Tape
             TapeIndex stored = null;
             if (t.Status == TapeStatus.Closed)
             {
-                try { stored = TapeIndex.FromCbor(CborDecoder.DecodeOne(t.Chunks[^1].Payload)); }
-                catch (Exception e) when (e is CborException || e is TapeFormatException || e is NullReferenceException || e is ArgumentException)
-                { t.Note("index-invalid", "the index chunk does not parse: " + e.Message, true); }
+                try { stored = TapeIndex.Parse(t.Chunks[^1].Payload); }
+                catch (TapeFormatException e) when (e is not TapeLimitException) { t.Note("index-invalid", e.Message, true); }
             }
             using var b = new IndexBuilder(t.Header);
             foreach (var s in t.BuiltIndexSegments ?? new List<SegmentEntry>()) b.BeginSegment(s.FileOffset, s.FirstRecord);
@@ -281,7 +315,10 @@ namespace Cairn.Tape
             {
                 foreach (var o in stored.Other) t.BuiltIndex.Other.Add(o);
                 if (!stored.ToCbor().SameAs(t.BuiltIndex.ToCbor()))
-                    t.Note("index-mismatch", "the stored index differs from the records", true);
+                {
+                    t.Note("index-mismatch", "the stored index differs from the records; the one built from them is used", true);
+                    stored = null;
+                }
             }
             t.Index = stored ?? t.BuiltIndex;
         }

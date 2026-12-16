@@ -102,6 +102,15 @@ namespace Cairn.Tape
             return m;
         }
 
+        /// <summary>The index in an index chunk's payload; <see cref="TapeFormatException"/> for anything else.</summary>
+        public static TapeIndex Parse(ReadOnlySpan<byte> payload)
+        {
+            try { return FromCbor(CborDecoder.DecodeOne(payload, TapeLimits.TapeItems)); }
+            catch (CborLimitException e) { throw new TapeLimitException("the index: " + e.Message); }
+            // What a value of another type than the index's own gives: no list, a short one, a number out of range.
+            catch (Exception e) when (e is CborException || e is NullReferenceException || e is ArgumentException) { throw new TapeFormatException("the index does not parse: " + e.Message); }
+        }
+
         public static TapeIndex FromCbor(CborValue m)
         {
             if (!m.IsMap) throw new TapeFormatException("index is not a map");
@@ -143,6 +152,9 @@ namespace Cairn.Tape
     {
         private readonly IncrementalHash _sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         private readonly List<bool> _superseded = new List<bool>();
+        /// <summary>The records not superseded, in order: a resume takes them off the end, so however many resumes a tape
+        /// claims, they cost no more than its records.</summary>
+        private readonly Stack<long> _live = new Stack<long>();
         private readonly CborValue _header;
         private long _lastLiveCheckpoint = -1;
         private long _sessions, _rollbacks, _gaps, _faults, _supersededCount;
@@ -165,7 +177,7 @@ namespace Cairn.Tape
             _sha.AppendData(r.Bytes);
             if (r.Segment >= 0 && r.Segment < Index.Segments.Count)
                 Index.Segments[r.Segment].DecodedLength = r.Offset + r.Bytes.Length;
-            if (r.Kind < 0) return;
+            if (r.Kind < 0) { _live.Push(r.Number); return; }
             var v = r.Value;
             switch (r.Kind)
             {
@@ -197,10 +209,9 @@ namespace Cairn.Tape
                         if (resume == ResumeKind.Rollback) _rollbacks++;
                         long from = v.GetInt(Key.SessionFrom) ?? _lastLiveCheckpoint;
                         if (from < 0 || from >= r.Number) break;
-                        for (long i = from + 1; i < r.Number; i++)
-                            if (!_superseded[(int)i]) { _superseded[(int)i] = true; _supersededCount++; }
-                        Index.Checkpoints.RemoveAll(c => c.Record > from && c.Record < r.Number);
-                        Index.Rooms.RemoveAll(c => c.Record > from && c.Record < r.Number);
+                        while (_live.Count > 0 && _live.Peek() > from) { _superseded[(int)_live.Pop()] = true; _supersededCount++; }
+                        while (Index.Checkpoints.Count > 0 && Index.Checkpoints[^1].Record > from) Index.Checkpoints.RemoveAt(Index.Checkpoints.Count - 1);
+                        while (Index.Rooms.Count > 0 && Index.Rooms[^1].Record > from) Index.Rooms.RemoveAt(Index.Rooms.Count - 1);
                         _lastLiveCheckpoint = from;
                         break;
                     }
@@ -211,6 +222,7 @@ namespace Cairn.Tape
                     if (v.Get(Key.ConsoleDebugOnly) is CborValue d && d.IsTrue) _consoleDebug = true;
                     break;
             }
+            _live.Push(r.Number);
         }
 
         /// <summary>The finished index. <paramref name="claims"/> come from the writer (the run's result); a reader of a

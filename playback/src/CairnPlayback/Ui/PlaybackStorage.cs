@@ -59,11 +59,44 @@ internal static class PlaybackStorage
     /// <summary>
     /// Copies a tape (and its <c>.tail</c> sidecar) into the imported tapes, reading the original only; returns the
     /// copy's location. A file of the same name already there is replaced (a tape in progress keeps its name as it grows).
+    /// The whole tape is looked at first (<see cref="TapeVet"/>, docs/SAFE-TO-OPEN.md): one that can't be read, or holds a save the
+    /// game must not load, is refused with nothing written.
     /// </summary>
     public static string Import(string source)
     {
         if (!source.EndsWith(TapeShelf.Extension, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"not a {TapeShelf.Extension} tape");
-        return TapeFiles.CopyInto(source, Files, TapesFolder);
+        string copy = TapeFiles.CopyInto(source, Files, TapesFolder, (tape, tail) => TapeVet.Require(tape, tail, source));
+        if (Aside.Forget(copy)) WriteAside();
+        return copy;
+    }
+
+    private static SetAside? _aside;
+
+    /// <summary>The tapes Run History does not try again (<see cref="SetAside"/>).</summary>
+    public static SetAside Aside
+    {
+        get
+        {
+            if (_aside != null) return _aside;
+            string? json = null;
+            try { json = Files.Read(SetAside.FileName) is { Length: < 1 << 20 } b ? System.Text.Encoding.UTF8.GetString(b) : null; }
+            catch (IOException) { }
+            return _aside = new SetAside($"{ModEntry.BuildLabel} on {GameBuild.RunningVersion}", json);
+        }
+    }
+
+    /// <summary>Sets a tape aside and says so in the log, once.</summary>
+    public static void PutAside(string location, long size, string why)
+    {
+        if (!Aside.Add(location, size, why)) return;
+        ModEntry.LogError($"{Path.GetFileName(location)} is set aside, not tried again until it or Playback changes: {TapeText.Plain(why)}");
+        WriteAside();
+    }
+
+    private static void WriteAside()
+    {
+        try { Files.WriteText(SetAside.FileName, Aside.ToJson()); }
+        catch (IOException ex) { ModEntry.LogError($"{SetAside.FileName} not written: {ex.Message}"); }
     }
 }

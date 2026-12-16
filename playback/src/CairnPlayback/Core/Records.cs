@@ -259,7 +259,7 @@ public sealed class SessionRecord : TapeRecord
     /// <summary>Key 43: the checkpoint the game loaded; absent on a gap.</summary>
     public int? LoadedCheckpoint => Raw.Int(43);
 
-    public override string Describe() => $"Session resumed at {DateTimeOffset.FromUnixTimeSeconds(ResumedAtUnix):u} (resume kind {ResumeKind})";
+    public override string Describe() => $"Session resumed {(ResumedAtUnix is >= 0 and <= 253402300799 ? $"at {DateTimeOffset.FromUnixTimeSeconds(ResumedAtUnix):u}" : "at no time")} (resume kind {ResumeKind})";
 }
 
 /// <summary>An out-of-combat decision the action stream misses, such as <c>event_option</c>.</summary>

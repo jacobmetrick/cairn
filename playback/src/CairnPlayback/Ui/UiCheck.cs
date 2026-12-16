@@ -132,6 +132,36 @@ internal static partial class UiCheck
                 Cairn.Mods.OutsideFiles.Current.Pick(arg);
                 if (RunHistoryTapes.Screen == null) return "Import is on the Run History screen: open it first";
                 return RunHistoryTapes.Import(arg);
+            case "importrefused": // importrefused:PATH: the tape is refused, the line over Import says so, and nothing is copied (0.43.0)
+            {
+                Cairn.Mods.OutsideFiles.Current.Pick(arg);
+                if (RunHistoryTapes.Screen == null) return "Import is on the Run History screen: open it first";
+                string copy = PlaybackStorage.TapesFolder + "/" + System.IO.Path.GetFileName(arg);
+                var took = System.Diagnostics.Stopwatch.StartNew();
+                string? why = RunHistoryTapes.Import(arg);
+                if (why == null) return "the tape was imported";
+                Write($"  refused in {took.Elapsed.TotalSeconds:0.00} s: {why}");
+                if (PlaybackStorage.Files.Exists(copy)) return "refused, but its copy is there";
+                return RunHistoryTapes.Status?.Contains(why, StringComparison.Ordinal) == true ? null : $"the page does not say why: {RunHistoryTapes.Status}";
+            }
+            case "loadfails": // the charm clicked on a tape whose save the game can't load: back in Run History, which says why (0.43.0)
+            {
+                if (Find<Control>(RunHistoryTapes.CharmName) == null) return "no tape charm in Run History";
+                RunHistoryTapes.StartAt(null, ReplaySession.Point.Room, null);
+                await WaitAsync(() => ReplaySession.Current == null && RunHistoryTapes.Screen != null && !RunHistoryTapes.Returning, 150);
+                if (ReplaySession.Current != null) return "the replay goes on";
+                if (RunHistoryTapes.Screen == null) return "Run History is not open";
+                await Frames(10);
+                if (MegaCrit.Sts2.Core.Runs.RunManager.Instance.DebugOnlyGetState() != null) return "a run is still up";
+                Write("  the page says: " + RunHistoryTapes.Status);
+                return RunHistoryTapes.Status?.Contains("could not be replayed", StringComparison.Ordinal) == true ? null : "the page does not say why";
+            }
+            case "nomarkup": // no label on Run History's page that reads markup holds TEXT, a piece of it from the tape (0.43.0)
+            {
+                if (RunHistoryTapes.Screen is not { } page) return "Run History is not open";
+                var held = All(page).Select(n => n is RichTextLabel r ? r.Text : null).FirstOrDefault(t => t?.Contains(arg, StringComparison.OrdinalIgnoreCase) == true);
+                return held == null ? null : $"a label holds it: {held}";
+            }
             case "importarea": // Run History has one import area, all of it on the screen (0.37.2)
                 await Frames(3);
                 return RunHistoryTapes.ImportAreaWrong();
@@ -194,7 +224,7 @@ internal static partial class UiCheck
             case "migratevs": // migratevs:PATH: a .run file (perhaps from an older game) read through SaveMigrations
             {                 // against the game's own loader of the copy of it in this profile's history folder
                 Cairn.Mods.OutsideFiles.Current.Pick(arg);
-                string json = System.Text.Encoding.UTF8.GetString(Cairn.Mods.OutsideFiles.Current.ReadPicked(arg));
+                string json = System.Text.Encoding.UTF8.GetString(Cairn.Mods.OutsideFiles.Current.ReadPicked(arg, 64 << 20));
                 var ours = SaveMigrations.Read<MegaCrit.Sts2.Core.Runs.RunHistory>(json, out string? how);
                 return RunHistoryTapes.CompareWithGame(ours, System.IO.Path.GetFileName(arg), $"{System.IO.Path.GetFileName(arg)} ({how ?? "read as it is"})", Write);
             }

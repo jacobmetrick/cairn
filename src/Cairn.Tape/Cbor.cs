@@ -10,9 +10,15 @@ namespace Cairn.Tape
 {
     public enum CborType { UInt, NInt, Bytes, Text, Array, Map, Tag, Simple, Float }
 
-    public sealed class CborException : Exception
+    public class CborException : Exception
     {
         public CborException(string message) : base(message) { }
+    }
+
+    /// <summary>More items or levels than <see cref="TapeLimits"/> allows.</summary>
+    public sealed class CborLimitException : CborException
+    {
+        public CborLimitException(string message) : base(message) { }
     }
 
     /// <summary>One CBOR data item (RFC 8949). Enough of the model to read any well-formed item and write it back the
@@ -189,22 +195,33 @@ namespace Cairn.Tape
     /// simple values); throws <see cref="CborException"/> on anything malformed or truncated.</summary>
     public static class CborDecoder
     {
-        public const int MaxDepth = 512;
+        public const int MaxDepth = TapeLimits.Depth;
 
-        /// <summary>Reads exactly one item that fills the whole span.</summary>
-        public static CborValue DecodeOne(ReadOnlySpan<byte> data)
+        /// <summary>Reads exactly one item that fills the whole span, of at most <paramref name="items"/> items in all.</summary>
+        public static CborValue DecodeOne(ReadOnlySpan<byte> data, int items = TapeLimits.RecordItems)
         {
             int p = 0;
-            var v = Read(data, ref p);
+            var v = Read(data, ref p, 0, ref items);
             if (p != data.Length) throw new CborException("bytes after the item");
             return v;
         }
 
-        public static CborValue Read(ReadOnlySpan<byte> b, ref int p) => Read(b, ref p, 0);
-
-        private static CborValue Read(ReadOnlySpan<byte> b, ref int p, int depth)
+        public static CborValue Read(ReadOnlySpan<byte> b, ref int p)
         {
-            if (depth > MaxDepth) throw new CborException("nested too deep");
+            int items = TapeLimits.RecordItems;
+            return Read(b, ref p, 0, ref items);
+        }
+
+        /// <summary>Counts one item, before anything is allocated for it.</summary>
+        private static void Count(int depth, ref int items)
+        {
+            if (depth > MaxDepth) throw new CborLimitException("nested too deep");
+            if (--items < 0) throw new CborLimitException("too many CBOR items");
+        }
+
+        private static CborValue Read(ReadOnlySpan<byte> b, ref int p, int depth, ref int items)
+        {
+            Count(depth, ref items);
             int ib = Byte(b, ref p);
             int major = ib >> 5, ai = ib & 31;
             if (major == 7) return ReadSimple(b, ref p, ai);
@@ -218,7 +235,7 @@ namespace Cairn.Tape
                             var ms = new MemoryStream();
                             while (Peek(b, p) != 0xFF)
                             {
-                                var c = Read(b, ref p, depth + 1);
+                                var c = Read(b, ref p, depth + 1, ref items);
                                 if ((int)c.Type != major) throw new CborException("bad chunk in an indefinite string");
                                 var cb = major == 2 ? c.Bytes : Encoding.UTF8.GetBytes(c.Text);
                                 ms.Write(cb, 0, cb.Length);
@@ -231,7 +248,7 @@ namespace Cairn.Tape
                     case 4:
                         {
                             var a = new CborValue { Type = CborType.Array, Items = new List<CborValue>(), Indefinite = true };
-                            while (Peek(b, p) != 0xFF) a.Items.Add(Read(b, ref p, depth + 1));
+                            while (Peek(b, p) != 0xFF) a.Items.Add(Read(b, ref p, depth + 1, ref items));
                             p++;
                             return a;
                         }
@@ -240,8 +257,8 @@ namespace Cairn.Tape
                             var m = new CborValue { Type = CborType.Map, Pairs = new List<KeyValuePair<CborValue, CborValue>>(), Indefinite = true };
                             while (Peek(b, p) != 0xFF)
                             {
-                                var k = Read(b, ref p, depth + 1);
-                                m.Pairs.Add(new KeyValuePair<CborValue, CborValue>(k, Read(b, ref p, depth + 1)));
+                                var k = Read(b, ref p, depth + 1, ref items);
+                                m.Pairs.Add(new KeyValuePair<CborValue, CborValue>(k, Read(b, ref p, depth + 1, ref items)));
                             }
                             p++;
                             return m;
@@ -259,33 +276,34 @@ namespace Cairn.Tape
                 case 4:
                     {
                         if (v > (ulong)(b.Length - p)) throw new CborException("array longer than the data");
-                        var a = new CborValue { Type = CborType.Array, Items = new List<CborValue>((int)v) };
-                        for (ulong i = 0; i < v; i++) a.Items.Add(Read(b, ref p, depth + 1));
+                        var a = new CborValue { Type = CborType.Array, Items = new List<CborValue>((int)Math.Min(v, (ulong)items)) };
+                        for (ulong i = 0; i < v; i++) a.Items.Add(Read(b, ref p, depth + 1, ref items));
                         return a;
                     }
                 case 5:
                     {
                         if (v > (ulong)(b.Length - p) / 2) throw new CborException("map longer than the data");
-                        var m = new CborValue { Type = CborType.Map, Pairs = new List<KeyValuePair<CborValue, CborValue>>((int)v) };
+                        var m = new CborValue { Type = CborType.Map, Pairs = new List<KeyValuePair<CborValue, CborValue>>((int)Math.Min(v, (ulong)items)) };
                         for (ulong i = 0; i < v; i++)
                         {
-                            var k = Read(b, ref p, depth + 1);
-                            m.Pairs.Add(new KeyValuePair<CborValue, CborValue>(k, Read(b, ref p, depth + 1)));
+                            var k = Read(b, ref p, depth + 1, ref items);
+                            m.Pairs.Add(new KeyValuePair<CborValue, CborValue>(k, Read(b, ref p, depth + 1, ref items)));
                         }
                         return m;
                     }
                 case 6:
-                    return new CborValue { Type = CborType.Tag, U = v, Items = new List<CborValue> { Read(b, ref p, depth + 1) } };
+                    return new CborValue { Type = CborType.Tag, U = v, Items = new List<CborValue> { Read(b, ref p, depth + 1, ref items) } };
             }
             throw new CborException("unreachable");
         }
 
-        /// <summary>Moves past one well-formed item without building it.</summary>
-        public static void Skip(ReadOnlySpan<byte> b, ref int p) => Skip(b, ref p, 0);
+        /// <summary>Moves past one well-formed item without building it. <paramref name="items"/>: how many it may hold, less
+        /// those it did on return.</summary>
+        public static void Skip(ReadOnlySpan<byte> b, ref int p, ref int items) => Skip(b, ref p, 0, ref items);
 
-        private static void Skip(ReadOnlySpan<byte> b, ref int p, int depth)
+        private static void Skip(ReadOnlySpan<byte> b, ref int p, int depth, ref int items)
         {
-            if (depth > MaxDepth) throw new CborException("nested too deep");
+            Count(depth, ref items);
             int ib = Byte(b, ref p);
             int major = ib >> 5, ai = ib & 31;
             if (major == 7) { ReadSimple(b, ref p, ai); return; }
@@ -299,8 +317,8 @@ namespace Cairn.Tape
                         int cb = Peek(b, p);
                         if (cb >> 5 != major || (cb & 31) == 31) throw new CborException("bad chunk in an indefinite string");
                     }
-                    Skip(b, ref p, depth + 1);
-                    if (major == 5) Skip(b, ref p, depth + 1);
+                    Skip(b, ref p, depth + 1, ref items);
+                    if (major == 5) Skip(b, ref p, depth + 1, ref items);
                 }
                 p++;
                 return;
@@ -313,13 +331,13 @@ namespace Cairn.Tape
                 case 3: Utf8(Take(b, ref p, v)); return;
                 case 4:
                     if (v > (ulong)(b.Length - p)) throw new CborException("array longer than the data");
-                    for (ulong i = 0; i < v; i++) Skip(b, ref p, depth + 1);
+                    for (ulong i = 0; i < v; i++) Skip(b, ref p, depth + 1, ref items);
                     return;
                 case 5:
                     if (v > (ulong)(b.Length - p) / 2) throw new CborException("map longer than the data");
-                    for (ulong i = 0; i < 2 * v; i++) Skip(b, ref p, depth + 1);
+                    for (ulong i = 0; i < 2 * v; i++) Skip(b, ref p, depth + 1, ref items);
                     return;
-                case 6: Skip(b, ref p, depth + 1); return;
+                case 6: Skip(b, ref p, depth + 1, ref items); return;
             }
         }
 

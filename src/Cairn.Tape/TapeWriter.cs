@@ -30,7 +30,8 @@ namespace Cairn.Tape
         private bool _haveEncoder, _segmentStartPending, _closed;
         private IndexBuilder _ib;
         private int _seg = -1;
-        private long _segDecoded, _chunkFirst, _next, _fileLength;
+        private long _segDecoded, _chunkFirst, _next, _fileLength, _tailLength, _bodyBytes, _items;
+        private int _chunks;
 
         public long NextRecord => _next;
         public long FileLength => _fileLength;
@@ -48,6 +49,7 @@ namespace Cairn.Tape
         public static TapeWriter Create(ITapeStorage s, string name, CborValue header, TapeWriterOptions o = null)
         {
             if (header == null || !header.IsMap) throw new ArgumentException("the header is a CBOR map");
+            TapeLimitException.Check(header.Encode().Length, TapeLimits.HeaderBytes, "the header's bytes");
             var w = new TapeWriter(s, name, o);
             var ms = new MemoryStream();
             ms.Write(TapeFormat.Lead(0));
@@ -75,6 +77,10 @@ namespace Cairn.Tape
 
             if (tape.ValidLength < file.Length) s.WriteAtomic(name, file.AsSpan(0, (int)tape.ValidLength).ToArray());
             w._fileLength = tape.ValidLength;
+            w._bodyBytes = tape.BodyBytes;
+            w._items = tape.Items;
+            w._chunks = tape.Chunks.Count;
+            TapeLimitException.Check(tape.BuiltIndex.Segments.Count + 1, TapeLimits.Segments, "segments");
             w._ib = new IndexBuilder(tape.Header);
             foreach (var seg in tape.BuiltIndex.Segments) w._ib.BeginSegment(seg.FileOffset, seg.FirstRecord);
             w._seg = tape.BuiltIndex.Segments.Count - 1;
@@ -92,6 +98,7 @@ namespace Cairn.Tape
                 ms.Write(TapeFormat.Lead(TapeFormat.LeadFlagTailFile));
                 foreach (var r in tail) ms.Write(Chunk.Encode(ChunkKind.Tail, 0, (uint)r.Number, r.Bytes));
                 s.WriteAtomic(w._tailName, ms.ToArray());
+                w._tailLength = ms.Length;
             }
             foreach (var r in tail) w.Encode(r.Bytes);
             return w;
@@ -100,18 +107,40 @@ namespace Cairn.Tape
         public void Append(CborValue record) => Append(record.Encode());
 
         /// <summary>Appends one record (one CBOR map with an unsigned key 0): to the encoder, and to the tail sidecar,
-        /// durably, before returning.</summary>
+        /// durably, before returning. Throws <see cref="TapeLimitException"/>, with nothing written, for a record that would
+        /// make a tape the reader refuses.</summary>
         public void Append(byte[] record)
         {
             if (_closed) throw new InvalidOperationException("closed");
+            TapeLimitException.Check(record.Length, TapeLimits.RecordBytes, $"record {_next}'s bytes");
             CborValue v;
-            try { v = CborDecoder.DecodeOne(record); }
+            int items = TapeLimits.RecordItems, p = 0;
+            try { v = CborDecoder.DecodeOne(record); CborDecoder.Skip(record, ref p, ref items); items = TapeLimits.RecordItems - items; }
+            catch (CborLimitException e) { throw new TapeLimitException($"record {_next}: {e.Message}"); }
             catch (CborException e) { throw new ArgumentException("a record is one CBOR item: " + e.Message); }
             if (!v.IsMap || v.GetUInt(Key.Kind) == null) throw new ArgumentException("a record is a map with an unsigned key 0");
-            if (_next > uint.MaxValue - 1) throw new InvalidOperationException("too many records");
-            if (_o.Tail) _s.Append(_tailName, Chunk.Encode(ChunkKind.Tail, 0, (uint)_next, record));
+            TapeLimitException.Check(_next + 1, TapeLimits.Records, "records");
+            TapeLimitException.Check(_bodyBytes + record.Length, TapeLimits.BodyBytes, "the body's bytes");
+            TapeLimitException.Check(_items + items, TapeLimits.TapeItems, "CBOR items");
+            // Two chunks and the index must still fit after this one.
+            TapeLimitException.Check(_chunks + 2, TapeLimits.Chunks, "chunks");
+            TapeLimitException.Check(_fileLength + _pending.Length + Reserve, TapeLimits.FileBytes, "the file's bytes");
+            // A very long room: its records go to the body early, as at a room entry.
+            if (_o.Tail && _tailLength + record.Length + TapeFormat.ChunkOverhead > TapeLimits.FileBytes) Cut();
+            if (_o.Tail)
+            {
+                var chunk = Chunk.Encode(ChunkKind.Tail, 0, (uint)_next, record);
+                _s.Append(_tailName, chunk);
+                _tailLength += chunk.Length;
+            }
+            _bodyBytes += record.Length;
+            _items += items;
             Encode(record);
         }
+
+        /// <summary>Room kept in the file for what one more record and the close can add: the record incompressible, the
+        /// encoder's own buffer, the index and the trailer.</summary>
+        private const int Reserve = TapeLimits.RecordBytes + (1 << 20);
 
         private void Encode(byte[] record)
         {
@@ -139,7 +168,9 @@ namespace Cairn.Tape
             _pending.SetLength(0);
             _s.Append(_name, chunk);
             _fileLength += chunk.Length;
+            _chunks++;
             if (_o.Tail) _s.WriteAtomic(_tailName, TapeFormat.Lead(TapeFormat.LeadFlagTailFile));
+            _tailLength = TapeFormat.LeadSize;
             _segmentStartPending = false;
             _chunkFirst = _next;
         }

@@ -25,6 +25,19 @@ internal static class DrivenRunGuards
         ("MegaCrit.Sts2.Core.Platform.StatsManager", "IncrementArchitectDamage"),
         ("MegaCrit.Sts2.Core.Platform.Steam.SteamStatsManager", "IncrementArchitectDamage"),
         ("MegaCrit.Sts2.Core.Saves.SaveManager", "SaveRunHistory"),
+        // 0.43.0, for a stranger's tape (docs/SAFE-TO-OPEN.md section 6): the game reaches these only for a run it saves, or from its
+        // menus and console, and a driven run is neither. Should a tape or a mod find a way, the player's own run, profile
+        // and Steam account are not what it reaches.
+        // SaveRun is left alone: it returns at once for a run that does not save, and the Recorder and ModStateReplay follow it.
+        ("MegaCrit.Sts2.Core.Saves.SaveManager", "IncrementNumReloads"),
+        ("MegaCrit.Sts2.Core.Saves.SaveManager", "DeleteCurrentRun"),
+        ("MegaCrit.Sts2.Core.Saves.SaveManager", "DeleteCurrentMultiplayerRun"),
+        ("MegaCrit.Sts2.Core.Saves.SaveManager", "DeleteProfile"),
+        ("MegaCrit.Sts2.Core.Saves.SaveManager", "UnlockSlot"),
+        ("MegaCrit.Sts2.Core.Platform.AchievementsUtil", "Revoke"),
+        // The player's last fight as the game records it for its own bug reports (replays/latest.mcr): each replayed fight
+        // at the player's speed wrote over it.
+        ("MegaCrit.Sts2.Core.Runs.RunManager", "WriteReplay"),
     };
 
     /// <summary>Patches each listed method this game has, each on its own (one that fails is logged and left).</summary>

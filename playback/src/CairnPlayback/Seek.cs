@@ -103,7 +103,9 @@ internal static class Seek
         try { state = await CheckpointLoad.LoadAsync(cp, t, log, r.Replay == null ? null : r.Replay.AfterSetUp, SeatChoice.Local(tape, expected.Players.Select(p => p.NetId).ToList()), tape.RoomsEnteredAtMapPoint(cp.Record)); }
         catch (Exception ex)
         {
-            r.Detail = $"checkpoint #{cp.Record} did not load: {ex.GetType().Name}: {ex.Message}";
+            // The line is shown: a reason of our own as it is, what the game threw with its name.
+            r.Detail = ex is InvalidDataException or TimeoutException ? $"the save of checkpoint #{cp.Record} was not loaded: {ex.Message}"
+                : $"checkpoint #{cp.Record} did not load: {ex.GetType().Name}: {ex.Message}";
             ModEntry.LogError(ex.ToString());
             r.Result = RunManager.Instance.DebugOnlyGetState() != null ? "stuck" : "refused";
             return r;

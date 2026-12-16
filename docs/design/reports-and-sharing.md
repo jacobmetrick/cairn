@@ -1,6 +1,7 @@
 # Bug reports and shared runs
 
-**Designed with the user 2026-12-16. Nothing here is built, bought or set up; the user says when to start.**
+**Designed with the user 2026-12-16. Built so far: phase 0, "Safe to open" (section 6.1). Nothing else is built, bought or set up; the
+user says when to start each phase.**
 
 How a player sends us a bug report with a tape, and how players later share runs, without anyone being able to harm
 our machines or another player's. Versions read: Recorder 1.22.3, Playback 0.41.0, game v0.115.0 (decompiled).
@@ -184,7 +185,8 @@ This is a format change (`format/`, `src/Cairn.Tape/`, both mods) and is cheapes
 
 ### 6.1 A hostile tape opened in Playback (every player)
 
-The largest risk, and **it exists today through Import**. Found by reading the code; no hostile tape was made or run.
+The largest risk: **it existed through Import until Playback 0.43.0**. Found by reading the code; since then each row was tried with a
+hostile tape and closed (2026-12-16, phase 0: `playback/docs/SAFE-TO-OPEN.md`). Below the table: what came out differently.
 
 | # | Found | Can do | Must have |
 |---|---|---|---|
@@ -197,6 +199,18 @@ The largest risk, and **it exists today through Import**. Found by reading the c
 | 7 | Text on screen: mod names, seeds, event keys, errors | Markup that breaks or fakes the page | 6.4 |
 | 8 | A replay must not touch the profile | `DrivenRunGuards` blocks a list of game methods | Keep the list, and test that a hostile set leaves the profile folder and Steam calls untouched |
 
+**Done, and what came out differently:**
+
+| # | Done | Differently, or left |
+|---|---|---|
+| 1 | Playback 0.42.0, on every path, tried in the game | There was a third way in, an action inside a recorded network message, so the last gate sits on the game's own method. A mod's networked command never runs, at the cost named in SAFE-TO-OPEN section 1 |
+| 2, 4 | Format spec 6.4, the one reader and writer; hostile vectors | File and tail 8 MiB each, not 4 (ten times the largest tail is 4.5 MB); 96 levels, not 32; also limits on items, chunks and segments. Nothing we have is refused |
+| 3 | Import looks at the whole tape before it copies; a bad stored tape is set aside | It stays where it is and is tried again after an update |
+| 5 | Checked before the load, 120 s for the load, back to Run History when it fails | Worse than thought: the save's own numbers drive loops, its map drawings unpack without limit, and it can set any property of a card. A mod's own number in a save can still hang the game (left, SAFE-TO-OPEN section 4) |
+| 6 | Only mods the tape was recorded with at this version; errors caught. The same for recorded mod settings | |
+| 7 | Plain text in our labels; the game's own labels on Run History's page read markup, so a tape's page has none | |
+| 8 | The list is longer; a game test compares the profile before and after | The test found one: each replayed fight wrote over the player's last-fight file, which the game attaches to its own bug reports |
+
 A checksum or hash in the file proves only that it is undamaged: an attacker computes them too. Signing wouldn't help,
 since anyone may record a run.
 
@@ -204,10 +218,10 @@ since anyone may record a run.
 
 Largest of our test tapes: 162 KB, its tail 455 KB, one save 131 KB; a 48-floor run unpacks to about 6.6 MB of saves.
 Proposed, to confirm against every tape with at least ten times the largest seen: tape and tail 4 MiB each, header 2
-MiB, body 128 MiB, records 500,000, one save 4 MiB, depth 32.
+MiB, body 128 MiB, records 500,000, one save 4 MiB, depth 32. **Settled 2026-12-16** over 564 tapes: format spec 6.4.
 
 The limits belong in `src/Cairn.Tape/` (one reader), stated in the format spec, so mods and tools share them.
-`Cairn.Tape.Check selftest` already tries 3,000 damaged copies and every cut. Add: a coverage-guided fuzzer on the
+**Built** (`tools/tape-fuzz`, SAFE-TO-OPEN section 7). As planned: `Cairn.Tape.Check selftest` already tries 3,000 damaged copies and every cut. Add: a coverage-guided fuzzer on the
 reader (a tool, not in the mods), built tapes that break each limit, and hostile vectors kept as tests. Pass means: a
 clean refusal, bounded memory and time, and no exception but the reader's own.
 

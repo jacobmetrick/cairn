@@ -56,6 +56,8 @@ public static class ModBuildCheck
         {
             if (mods[i] is not List<object?> { Count: >= 1 } pair || pair[0] is not string id) continue;
             string version = pair.Count >= 2 && pair[1] is string v ? v : "";
+            // Shown on Run History's page, and matched with the loaded mods, whose own are never like this.
+            if (TapeText.Plain(id, 100) != id || TapeText.Plain(version, 100) != version) (id, version) = (TapeText.Plain(id, 100) + "?", TapeText.Plain(version, 100));
             var build = paired && builds![i] is Dictionary<object, object?> d ? new CborMap(d) : null;
             result.Add(new TapeMod(id, version, build?.Bool(3) ?? true, build?.Bytes(4), build?.Bytes(5)));
         }
@@ -117,13 +119,16 @@ public static class ModBuildCheck
             if (!ReferenceEquals(byIdLive[m.Id], m) || !m.AffectsGameplay || byIdRecorded.ContainsKey(m.Id)) continue;
             added.Add($"{m.Id} {m.Version}");
         }
-        if (missing.Count > 0) reasons.Add($"Recorded with {Join(missing)}, which this game has not loaded.");
-        if (changed.Count > 0) reasons.Add($"Recorded with {Join(changed)}.");
+        if (missing.Count > 0) reasons.Add($"Recorded with {Join(Few(missing))}, which this game has not loaded.");
+        if (changed.Count > 0) reasons.Add($"Recorded with {Join(Few(changed))}.");
         if (added.Count > 0) reasons.Add($"This game has {Join(added)} loaded, which the recording had not.");
         return new ModBuildVerdict(reasons.Count == 0 ? null : string.Join(" ", reasons), notes);
     }
 
-    private static string Show(string version) => "v" + version.Trim().TrimStart('v', 'V');
+    /// <summary>The first dozen: a tape may name any number of mods, and the page shows the line.</summary>
+    private static List<string> Few(List<string> items) => items.Count <= 12 ? items : items.Take(12).Append($"{items.Count - 12} more").ToList();
+
+    private static string Show(string version) => "v" + TapeText.Plain(version, 40).Trim().TrimStart('v', 'V');
 
     private static string Join(List<string> items) => items.Count switch
     {

@@ -12,6 +12,10 @@
   (`System.IO.Compression`'s Brotli, `System.Security.Cryptography`'s SHA-256, `System.Text.Json`), no reflection, no code generation,
   no unsafe code. Every file starts with `#nullable disable` and has explicit `using`s, so it compiles under any mod's
   settings. No game types: the mods adapt to it.
+- **Limits** (`TapeLimits.cs`, format spec 6.4): the reader refuses a tape past one (`TapeLimitException`, a
+  `TapeFormatException`) before it allocates for it, and the writer throws it instead of writing the record, so the Recorder's
+  tapes always read. `Cairn.Tape.Check measure <tapes>` gives the largest seen; keep each at ten times that or more. A
+  new place that reads a count or a length from a tape needs one too.
 - Synchronous and not thread-safe: the recorder calls the writer from one background thread. `FileTapeStorage`
   fsyncs each append, about 1.5 ms per record on this machine (a whole run's records: about 3 s, spread over the run).
 - A format change is one branch with `../format/` (spec, registry, schema, vectors); see `../format/CLAUDE.md`.
@@ -70,6 +74,7 @@ Playback 0.18.0). The supported calls are the game's `ModStorage` (a mod's own d
   every byte of a cut and of a tail append (nothing durable lost, every state resumes), truncation at every length
   (always a prefix, never an exception but a rejection before the header ends), 3,000 randomly damaged copies, resume,
   rollback and gap, repack, rejections.
+- `measure <tapes or folders>`: the largest of everything the reader limits, and the console commands used (names only).
 - `vectors check|gen format\vectors`: `../format/vectors/README.md`.
 - `size <old .spgn> <kept saves dir> <out dir>`: the tape-size measure of `../docs/MIGRATION-MEASURES.md`: an old lean
   tape's records plus the run's kept room-entry saves (`cairn-playback\seek-cache\<key>\*.cairnstart.json`) written
