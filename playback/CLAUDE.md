@@ -642,9 +642,12 @@ player's tape as each player. What it needed, all of it ordinary co-op play that
   (`RecordedSharedEventPick.OnLivePage`).
 - **A resume from a host who is ahead** reaches the joiner before the action ran there: Recorders before 1.21.2 wrote it first
   and as the joiner's own. Playback sends it with its action (`IsEarlyResume`); 1.21.2 writes it after, with its player.
+- **A loaded fight's room entry between two of its first rolls** (a Back or a seek; a Dread run's floor 11) is no divergence: each run
+  counter may lie between the fight's set-up and the entry (`StateSnapshot.WithCountersBetween`); the turn start's checksum follows.
 Proof (v0.114.0, 2026-12-16): the host's tape 858 of 858, the joiner's 846 of 846, every one of 586 checksums equal, and each
-watched as the other player; in single player a Daily Climb (48 floors), a Dread run (45 floors, three resumes) and a tour of the
-17 events no tape had, clean.
+watched as the other player, and with three Backs at every room's way out; 12 older co-op tapes as before; in single player a
+Daily Climb (48 floors) and a tour of the 17 events no tape had, with a Back at every decision (377 and 101), and a Dread run
+(45 floors, three resumes) with 136 Backs, clean.
 
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
