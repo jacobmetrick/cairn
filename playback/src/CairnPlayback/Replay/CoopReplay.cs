@@ -147,3 +147,37 @@ internal static class ReplayAbandon
         return false;
     }
 }
+
+/// <summary>
+/// Players who vote for different rooms: the host's game picks one of the votes with an RNG of its own
+/// (<c>map_point_selection</c>), which no save holds, so it starts again at a load, and after a seek or a Back by load the
+/// pick could be the other room (GF3JAA623YPV floor 6 to 7, from floors 2 to 4: a fight for the event). The tape holds the
+/// recorded host's pick (the map move), so while the game picks, every vote is for that room; the RNG is read as ever.
+/// Left alone when no vote is for the recorded room, and past the tape's end.
+/// </summary>
+[HarmonyPatch(typeof(MapSelectionSynchronizer), "MoveToMapCoord")]
+internal static class RecordedMapPick
+{
+    private static readonly AccessTools.FieldRef<MapSelectionSynchronizer, List<MapVote?>> VotesOf =
+        AccessTools.FieldRefAccess<MapSelectionSynchronizer, List<MapVote?>>("_votes");
+
+    [HarmonyPrefix]
+    public static void Prefix(MapSelectionSynchronizer __instance, out List<MapVote?>? __state)
+    {
+        __state = null;
+        if (ReplayHostService.Current == null || ReplayController.Active is not { } replay || replay.NextRecordedMove() is not { } recorded) return;
+        var votes = VotesOf(__instance);
+        if (votes.All(v => v?.coord == recorded) || votes.FirstOrDefault(v => v?.coord == recorded) is not { } chosen) return;
+        __state = votes.ToList();
+        for (int i = 0; i < votes.Count; i++) votes[i] = chosen;
+        replay.Log.Line($"The players voted for different rooms: the recorded pick is {recorded}.");
+    }
+
+    [HarmonyFinalizer]
+    public static void Finalizer(MapSelectionSynchronizer __instance, List<MapVote?>? __state)
+    {
+        if (__state == null) return;
+        var votes = VotesOf(__instance);
+        for (int i = 0; i < votes.Count && i < __state.Count; i++) votes[i] = __state[i];
+    }
+}

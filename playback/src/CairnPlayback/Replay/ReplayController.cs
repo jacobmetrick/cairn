@@ -8,6 +8,7 @@ using MegaCrit.Sts2.Core.Entities.Multiplayer;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Map;
 using MegaCrit.Sts2.Core.Multiplayer.Messages.Game;
 using MegaCrit.Sts2.Core.Runs;
 
@@ -877,6 +878,18 @@ internal sealed partial class ReplayController
         if (await WaitForObservedActionAsync(step, record.TypeName, 10)) return true;
         Diverge(step, record.TypeName, "the game did not execute it");
         return false;
+    }
+
+    /// <summary>Where the recorded party moved after the votes under way: the next recorded map move's room, or null.</summary>
+    internal MapCoord? NextRecordedMove()
+    {
+        for (int i = Cursor; i < Script.Steps.Count; i++)
+        {
+            var s = Script.Steps[i];
+            if (s.Role is StepRole.Discarded or StepRole.ResumeEcho || s.Record is not ActionRecord { TypeName: nameof(NetMoveToMapCoordAction) } move) continue;
+            return _actions.TryGetValue(move.Index, out var decoded) && decoded is { Ok: true, Action: NetMoveToMapCoordAction to } ? to.destination : null;
+        }
+        return null;
     }
 
     /// <summary>

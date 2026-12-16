@@ -531,6 +531,19 @@ Proof (v0.114.0 and v0.115.0, envs `cn-end-*`): on 0.35.3 the co-op tapes of `rr
 all four UKZK tapes, now none; UKZK, XR89EH8MLT1J and 4G3Q4R4AM4TA whole, watched as each seat, and from floors 8 to 10,
 clean; seven single-player tapes and the three v0.115 tapes whole, clean. `docs/TAKE-OVER.md` section 8, `docs/UI-MANUAL-TESTS.md` M5, M9–M11.
 
+0.36.1: **a split map vote in co-op goes where the recorded party went, after a seek or a Back by load too.** Players who
+vote for different rooms are sent to one of them by an RNG of the host's game alone (`MapSelectionSynchronizer`,
+`map_point_selection`), which starts again at a load and is in no save and no counter of a tape. So from a load before such a vote
+the pick could be the other room: GF3JAA623YPV from floors 2, 3 and 4 entered a fight at floor 7 for the event
+(first seen as the state checksum of that fight's first turn start). `RecordedMapPick` (`Replay/CoopReplay.cs`) has the game
+pick from the recorded move's room alone, its RNG read as ever. No format change; which floors went wrong was chance.
+Known gap, the same cause: a **shared event** whose players vote for different options (`EventSynchronizer`, `event_synchronizer`)
+can go the other way after a load. Only a joiner's tape holds that pick (`SharedEventOptionChosenMessage`), and no tape so far
+has such a vote (GF3JAA623YPV's one shared event has one vote round), so it is neither handled nor tested. A chest's relic contest is
+safe: its RNG is the run's, in the save.
+Proof (env `cn-gf-a`, v0.114.0): the four GF3JAA623YPV tapes of `rra20` from each of their 10 floors clean (12 of 40 not
+before), watched as each seat and with Backs; every other co-op tape there from every floor, and KPFVKNM6DRN8, clean.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
@@ -581,7 +594,8 @@ players, seat)` (`ClassifyCoop`): the seat's own records keep their single-playe
 resumes, hook actions and kind-13 messages are inputs handed to the game as the messages the seat received
 (`RequestEnqueueActionMessage`, `PlayerChoiceMessage`, `RequestResumeActionAfterPlayerChoiceMessage`,
 `RequestEnqueueHookActionMessage`, the decoded message itself, delivered to the handlers the game registered); their
-claims, purchases and rest options are information; the map move and a shared event's outcome are the host's own.
+claims, purchases and rest options are information; the map move and a shared event's outcome are the host's own (a split
+map vote's pick is the recorded one, 0.36.1).
 Teammate choices use the recorded ID (the checkpoint's counters make it the live one up to a resume; the game holds a
 choice that comes before its reservation), else the latest reserved one. Boundary checks compare every player's state,
 labelled "player N" by slot (never a net ID: Steam IDs). Watching a tape as another seat (the old `CoopView`) came in
