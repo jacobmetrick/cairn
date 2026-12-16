@@ -42,7 +42,7 @@ internal static class CheckpointLoad
     /// <param name="localNetId">Co-op: the seat to watch (<see cref="SeatChoice"/>; by default the one that recorded the
     /// tape, header key 142). The run loads as the host of
     /// an empty lobby (<see cref="ReplayHostService"/>), that seat its local player.</param>
-    public static async Task<RunState> LoadAsync(Checkpoint cp, Timings t, Action<string> log, Action? afterSetUp = null, ulong? localNetId = null)
+    public static async Task<RunState> LoadAsync(Checkpoint cp, Timings t, Action<string> log, Action? afterSetUp = null, ulong? localNetId = null, int roomsEntered = 0)
     {
         var sw = Stopwatch.StartNew();
         // As the game's Continue does: the main menu's music stops before a saved run loads.
@@ -60,6 +60,7 @@ internal static class CheckpointLoad
         INetGameService service = coop ? new ReplayHostService(localNetId!.Value) : new NetSingleplayerGameService();
         SavedRun.SetUp(state, save, service, disableCombatStateSync: coop);
         ApplyCounters(state, cp, log);
+        ApplyRoomNumber(state, cp, save, roomsEntered, log);
         NGame.Instance!.ReactionContainer.InitializeNetworking(service);
         afterSetUp?.Invoke();
         t.SetUpMs = sw.Elapsed.TotalMilliseconds;
@@ -118,7 +119,24 @@ internal static class CheckpointLoad
             rm.RewardsSetSynchronizer.FastForwardRewardIds(rewards);
         }
         log($"counters from checkpoint #{cp.Record}: action {Show(cp.NextActionId)}, hook {Show(cp.NextHookId)}, "
-            + (cp.PerPlayer.Count > 0 ? string.Join(", ", cp.PerPlayer.Select(kv => $"player {kv.Key} choice {kv.Value.Choice} reward set {kv.Value.RewardSet}")) : "no per-player counters"));
+            + (cp.PerPlayer.Count > 0 ? string.Join(", ", cp.PerPlayer.Select(kv => $"player {(state.GetPlayer(kv.Key) is { } p ? state.GetPlayerSlotIndex(p) + 1 : 0)} choice {kv.Value.Choice} reward set {kv.Value.RewardSet}")) : "no per-player counters"));
+    }
+
+    private static readonly PropertyInfo? NextRoomId = typeof(RunState).GetProperty(nameof(RunState.NextRoomId));
+
+    /// <summary>
+    /// The game numbers the rooms it enters at one map point from 0, a load starts again at 0, and a co-op message is held
+    /// until its game has been in the room it names. So a load after several rooms at one map point (the console's
+    /// <c>room</c>, <c>event</c> and <c>fight</c>) goes on from the recorded number: else every later message of a teammate in that
+    /// room was held for good (0.39.0). The rooms the load itself enters again (an event under its fight) are counted off.
+    /// </summary>
+    private static void ApplyRoomNumber(RunState state, Checkpoint cp, SerializableRun save, int roomsEntered, Action<string> log)
+    {
+        int entersAgain = save.PreFinishedRoom == null ? 0 : cp.Point != EventFightStartPoint && save.PreFinishedRoom.ParentEventId != null ? 2 : 1;
+        int next = roomsEntered - entersAgain;
+        if (next <= 0 || NextRoomId?.GetSetMethod(nonPublic: true) is not { } set) return;
+        set.Invoke(state, new object[] { next });
+        log($"checkpoint #{cp.Record} is in room number {next} of its map point.");
     }
 
     private static string Show(uint? v) => v?.ToString() ?? "not recorded";

@@ -113,6 +113,17 @@ namespace CairnPlayback.Core
             ?? (RoomsWithCheckpoints.Any() ? null
                 : RoomCheckpoints.FirstOrDefault(c => c.Floor == floor && c.Point == 1) ?? RoomCheckpoints.FirstOrDefault(c => c.Floor == floor));
 
+        /// <summary>
+        /// The rooms entered at the checkpoint's map point before it: since the last save made on entering one (point 1) or at
+        /// a start or resume (point 0). More than one where the console opened rooms or an event its fight. The game
+        /// numbers them, and a co-op message names the room it is for by that number (0.39.0).
+        /// </summary>
+        public int RoomsEnteredAtMapPoint(long checkpoint)
+        {
+            long since = RoomCheckpoints.Where(c => c.Record <= checkpoint).Select(c => (long?)c.Record).Max() ?? -1;
+            return Index.Rooms.Count(r => r.Record > since && r.Record < checkpoint);
+        }
+
         /// <summary>The checkpoint record <paramref name="entry"/> names, decoded.</summary>
         public Checkpoint Load(CheckpointEntry entry)
         {

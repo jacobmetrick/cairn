@@ -115,6 +115,7 @@ internal static partial class UiCheck
         if (MegaCrit.Sts2.Core.Nodes.Screens.Map.NMapScreen.Instance is { IsOpen: true }) return "map";
         if (MegaCrit.Sts2.Core.Nodes.Screens.Overlays.NOverlayStack.Instance?.Peek() is { } top) return top.GetType().Name;
         if (DeckSelectView.HandShown) return "hand selection";
+        if (PlayerTarget.ViewShown) return "player target";
         if (MegaCrit.Sts2.Core.Combat.CombatManager.Instance.IsInProgress) return "combat";
         return MegaCrit.Sts2.Core.Runs.RunManager.Instance.DebugOnlyGetState()?.CurrentRoom?.GetType().Name ?? "none";
     }
@@ -294,7 +295,7 @@ internal static partial class UiCheck
                     if (c.PausedAt is { } pick && (pick.Role == Core.StepRole.Choice && !c.Script.IsTeammates(pick.Record) || c.OptionsOpened))
                     {
                         string on = Screen();
-                        bool shown = on.EndsWith("Screen", StringComparison.Ordinal) || on.EndsWith("Selection", StringComparison.Ordinal) || on == "hand selection" || pick.Role != Core.StepRole.Choice;
+                        bool shown = on.EndsWith("Screen", StringComparison.Ordinal) || on.EndsWith("Selection", StringComparison.Ordinal) || on is "hand selection" or "player target" || pick.Role != Core.StepRole.Choice;
                         picks++;
                         if (!shown) unseen++;
                         Write($"  pick #{pick.Record.Index} floor {ReplaySession.Current.Floor}: {(shown ? on : $"not shown ({on})")}");

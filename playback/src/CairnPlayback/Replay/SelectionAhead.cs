@@ -26,12 +26,15 @@ internal sealed class SelectionAhead : ICardSelector
 {
     public IReadOnlyList<CardModel> Cards { get; private set; } = Array.Empty<CardModel>();
     public Func<ShownSelection>? Show { get; private set; }
+    public string? What { get; private set; }
 
     /// <summary>The selection <paramref name="player"/>'s rest option would ask for; null for an option that asks for none
     /// or one this does not know (a mod's: its step starts it, as before).</summary>
     public static SelectionAhead? RestOption(Player player, string optionId) => optionId switch
     {
         "SMITH" => Ask(player, () => CardSelectCmd.FromDeckForUpgrade(player, Prefs(CardSelectorPrefs.UpgradeSelectionPrompt, 1))),
+        // A co-op Mend asks for a player, with the targeting arrow (0.39.0).
+        "MEND" => new SelectionAhead { Show = () => PlayerTarget.ShowView(optionId), What = "a player to heal, its option not started yet" },
         "COOK" => Ask(player, () => CardSelectCmd.FromDeckForRemoval(player, Prefs(CardSelectorPrefs.RemoveSelectionPrompt, 2))),
         _ => null,
     };
@@ -90,8 +93,8 @@ internal sealed partial class ReplayController
         try
         {
             if (await SelectionAheadAsync(step) is not { Show: { } view } ahead) return null;
-            _shownAhead = (step.Record.Index, ahead.Cards);
-            return (view, $"one of {ahead.Cards.Count} cards, its option not started yet", true);
+            if (ahead.What == null) _shownAhead = (step.Record.Index, ahead.Cards);
+            return (view, ahead.What ?? $"one of {ahead.Cards.Count} cards, its option not started yet", true);
         }
         catch (Exception ex)
         {

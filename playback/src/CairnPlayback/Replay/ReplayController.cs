@@ -1024,6 +1024,12 @@ internal sealed partial class ReplayController
             && a.State is MegaCrit.Sts2.Core.Entities.Actions.GameActionState.GatheringPlayerChoice
                 or MegaCrit.Sts2.Core.Entities.Actions.GameActionState.ReadyToResumeExecuting);
 
+    /// <summary>Any player's action is paused for a choice or not yet run again after it (<see cref="AwaitingResume"/>).</summary>
+    internal static bool AnyAwaitingChoice =>
+        GameQueues.QueuedActions().Append(RunManager.Instance.ActionExecutor.CurrentlyRunningAction).Any(a => a?.State
+            is MegaCrit.Sts2.Core.Entities.Actions.GameActionState.GatheringPlayerChoice
+            or MegaCrit.Sts2.Core.Entities.Actions.GameActionState.ReadyToResumeExecuting);
+
     /// <summary>The first executed action not yet checked with this type and owner, or -1.</summary>
     private int FindObserved(string typeName, ulong owner)
     {
@@ -1117,7 +1123,13 @@ internal sealed partial class ReplayController
         }
         string? error;
         string what;
-        if (_broker.HasPending)
+        if (PlayerTarget.IsAsking)
+        {
+            // A co-op Mend: the game's targeting arrow asks whom to heal (0.39.0).
+            what = "player target";
+            error = await PlayerTarget.AnswerAsync(this, recorded);
+        }
+        else if (_broker.HasPending)
         {
             var request = _broker.Dequeue();
             CheckShownAhead(step, request);
@@ -1155,15 +1167,17 @@ internal sealed partial class ReplayController
         return true;
     }
 
-    private static string Summarize(NetPlayerChoiceResult r) => r.type switch
+    private string Summarize(NetPlayerChoiceResult r) => r.type switch
     {
+        // Never the net ID: on Steam runs that is a Steam ID.
+        PlayerChoiceType.Player => r.playerId is { } id ? PlayerLabel(id) : "no player",
         PlayerChoiceType.Index => $"index [{string.Join(",", r.indexes ?? new List<int>())}]",
         _ => r.ToString(),
     };
 
     /// <summary>The game asks for a choice now: a selector's request, a card reward's pick, a relic or bundle choice, a
     /// card screen shown without the selector.</summary>
-    private bool IsAskingForChoice() => _broker.HasPending || UiDriver.FindPendingCardReward() != null || UiDriver.FindPendingRelicSelection() != null
+    private bool IsAskingForChoice() => _broker.HasPending || PlayerTarget.IsAsking || UiDriver.FindPendingCardReward() != null || UiDriver.FindPendingRelicSelection() != null
         || UiDriver.FindPendingBundleSelection() != null || ScreenAnswer.FindPending() != null;
 
     /// <summary>
