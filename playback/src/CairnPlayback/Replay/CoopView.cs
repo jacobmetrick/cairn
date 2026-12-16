@@ -253,7 +253,7 @@ internal static class CoopView
         typeof(MegaCrit.Sts2.Core.Multiplayer.Game.RewardsSetSynchronizer).GetMethod("GetRewardStateForPlayer", Any);
 
     /// <summary>The rewards set the player is looking at (the top of their stack in the game's synchronizer), or null.</summary>
-    private static RewardsSet? CurrentRewardsSet(Player player)
+    internal static RewardsSet? CurrentRewardsSet(Player player)
     {
         try
         {

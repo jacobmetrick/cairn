@@ -591,7 +591,8 @@ internal sealed partial class RecordingSession
             try { owner = card!.Owner?.NetId ?? GameFacts.LocalOwner(_state); }
             catch { owner = GameFacts.LocalOwner(_state); }
             for (int i = 0; i < pile.Count; i++)
-                if (ReferenceEquals(pile[i], card)) { DeckIndices(owner).Add(i); break; }
+                // A Cook's cards are in the list already, from the choice that picked them.
+                if (ReferenceEquals(pile[i], card)) { if (!DeckIndices(owner).Contains(i)) DeckIndices(owner).Add(i); break; }
         }
     });
 

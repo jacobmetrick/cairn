@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Reflection;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Actions;
 using MegaCrit.Sts2.Core.Entities.Multiplayer;
 using MegaCrit.Sts2.Core.GameActions;
@@ -103,6 +104,23 @@ internal static class CoopQueues
         var running = RunManager.Instance.ActionExecutor.CurrentlyRunningAction;
         if (running is { State: GameActionState.GatheringPlayerChoice } && running.OwnerId == owner) return running;
         return GameQueues.QueuedActions().FirstOrDefault(a => a.OwnerId == owner && a.State == GameActionState.GatheringPlayerChoice);
+    }
+
+    /// <summary>The game waits for another player: a choice of theirs that has not come
+    /// (<c>PlayerChoiceSynchronizer.WaitForRemoteChoice</c>), or rewards offered to them and not all taken or left.</summary>
+    public static bool AnyOtherPlayersChoiceOpen
+    {
+        get
+        {
+            if (RunManager.Instance.DebugOnlyGetState() is { } run
+                && run.Players.Any(p => !LocalContext.IsMe(p) && CoopView.CurrentRewardsSet(p) != null)) return true;
+            const System.Reflection.BindingFlags inst = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+            if (RunManager.Instance.PlayerChoiceSynchronizer is not { } sync
+                || sync.GetType().GetField("_receivedChoices", inst)?.GetValue(sync) is not System.Collections.IEnumerable choices) return false;
+            foreach (object? c in choices)
+                if (c?.GetType().GetField("completionSource", inst)?.GetValue(c) is TaskCompletionSource<NetPlayerChoiceResult> { Task.IsCompleted: false }) return true;
+            return false;
+        }
     }
 
     /// <summary>Co-op: a hook action is made and waits for its player's request.</summary>

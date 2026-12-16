@@ -158,8 +158,12 @@ internal static class FightCopies
         {
             if (RoomScreens.Kind() is not CopyKind k || MegaCrit.Sts2.Core.Nodes.Screens.Overlays.NOverlayStack.Instance?.Peek() != null) return;
             // The previous decision's effects (a rest's animation, a purchase) may still be running.
-            if (!await rc.WaitUntilAsync(() => RoomScreens.Idle(k), waitSeconds))
+            // Not for an event where another player's option asks for cards or offers rewards: only a later record of the tape answers it, so the
+            // event is never idle here, and a Back to this decision loads (0.40.8; before, the replay stood still for the 5 s).
+            bool Open() => k == CopyKind.Event && CoopQueues.AnyOtherPlayersChoiceOpen;
+            if (!await rc.WaitUntilAsync(() => RoomScreens.Idle(k) || Open(), waitSeconds) || !RoomScreens.Idle(k))
             {
+                if (Open()) return;
                 TimedOut(rc, record, waitSeconds, $"the room ({k})");
                 return;
             }

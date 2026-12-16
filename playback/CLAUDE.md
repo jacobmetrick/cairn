@@ -721,6 +721,11 @@ in order, and up and down between the rows. Seen in window pictures: OPENTAPE1 (
 untouched), and nine rows forced in a throwaway build (the page scrolls). `docs/UI-MANUAL-TESTS.md` A30, A31.
 
 
+0.40.8 (Recorder 1.22.3): no 5 s stop at an event where another player's option asks for cards or offers rewards (co-op, watched as someone else):
+the copy for Back waited for an event that only a later record of the tape can settle (`CoopQueues.AnyOtherPlayersChoiceOpen`). Seen at
+Neow on `coop-chest` (the host's transform) and `coop-events` (the host's Lost Coffer), where the joiner picks meanwhile: a Back there took
+5.7 s, now 0.5 s. Nothing else changes: no copy was made there before either.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

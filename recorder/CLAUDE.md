@@ -115,6 +115,8 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
   The game calls these fast-forwards only from its multiplayer test scene, and a replayer's load sets them upwards on
   fresh synchronizers, so nothing else writes one. Before 1.3.0 a dual run's `.cairn` had the counters restart there
   with no marker, and the new Playback diverged after every resume of a route-A tape.
+- **A Cook's deck positions** (RestOption key 3) are each written once from 1.22.3: the choice that picks the cards and their removal
+  from the deck both gave them, so Cook had them twice (`[11,7,11,7]`). Playback does not read the list.
 - **Meaning-level records**, ported from cairn-old-spgn `recorder/src/CairnRecorder/RecordingSession.cs` (v0.113+
   branches): Action, Aux (hook actions, resumes, cancellations, events, rests, treasure, card selects, rewards, shop,
   Crystal Sphere), Choice, Boundary, Checksum (dumps as bytes), RewardClaim, ShopBuy, RestOption, PlayResolved,
