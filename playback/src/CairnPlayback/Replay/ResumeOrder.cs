@@ -1,0 +1,129 @@
+using System.Reflection;
+using CairnPlayback.Core;
+using HarmonyLib;
+using MegaCrit.Sts2.Core.GameActions;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Runs;
+
+namespace CairnPlayback;
+
+/// <summary>
+/// Co-op: the place of what the game queues by itself among the players' actions (0.39.1). An action that resumes after its
+/// player's choice, and the watched player's hook actions, get the next action ID, and the game runs waiting actions lowest
+/// ID first. A player can queue cards while a teammate's action resolves; the tape has each card where it ran, after such a
+/// resume, though it was queued before it and has the lower ID. Given to the game at once, the resume took that ID and ran
+/// first. So while the next ID belongs to an action that comes later on the tape, it is held, and given to the game right
+/// after that action is queued.
+/// </summary>
+internal static class ResumeOrder
+{
+    private const double GiveUpSeconds = 5;
+    private const int LookAhead = 60;
+
+    private sealed record Item(string What, ulong Owner, bool IsResume, MethodInfo Call, object Argument);
+
+    private static readonly List<Item> Held = new();
+    /// <summary>When the replay came to the action the first one waits for; 0 before that.</summary>
+    private static ulong _since;
+    /// <summary>The one call let through: a hook released can ask and resume inside its own call, which is judged anew.</summary>
+    private static bool _pass;
+
+    /// <summary>The player's resumes held now.</summary>
+    internal static int HeldOf(ulong owner) => Held.Count(h => h.IsResume && h.Owner == owner);
+
+    internal static void Reset()
+    {
+        Held.Clear();
+        _since = 0;
+        _pass = false;
+    }
+
+    /// <summary>False when the resume of action <paramref name="id"/> is held.</summary>
+    internal static bool Allow(uint id, MethodBase call) =>
+        Allow(() => new Item($"The resume of action {id}",
+            GameQueues.QueuedActions().Append(RunManager.Instance.ActionExecutor.CurrentlyRunningAction).FirstOrDefault(a => a?.Id == id)?.OwnerId ?? 0,
+            true, (MethodInfo)call, id));
+
+    /// <summary>False when the hook action is held.</summary>
+    internal static bool Allow(GenericHookGameAction hook, MethodBase call) =>
+        Allow(() => new Item($"Hook action {hook.HookId}", hook.OwnerId, false, (MethodInfo)call, hook));
+
+    private static bool Allow(Func<Item> item)
+    {
+        if (_pass)
+        {
+            _pass = false;
+            return true;
+        }
+        if (ReplayHostService.Current == null || ReplayController.Active is not { } c) return true;
+        // What came first goes first.
+        if (LaterOwner(c) is not { } later) return Held.Count == 0 || Hold(c, item(), null);
+        return Hold(c, item(), later);
+    }
+
+    private static bool Hold(ReplayController c, Item item, int? later)
+    {
+        Held.Add(item);
+        c.Log.Line($"{item.What} waits for {(later is { } l ? $"#{l}, which was" : "what was")} queued before it.");
+        return false;
+    }
+
+    /// <summary>An action was queued, or a frame passed: what can go now goes to the game.</summary>
+    internal static void Release(ReplayController c)
+    {
+        while (Held.Count > 0)
+        {
+            var item = Held[0];
+            int? later = LaterOwner(c);
+            // Not while the replay waits for the viewer: only once it performs that action.
+            if (later == null || c.Cursor >= c.Script.Steps.Count || c.Script.Steps[c.Cursor].Record.Index != later || c.PausedAt != null) _since = 0;
+            else if (_since == 0) _since = Godot.Time.GetTicksMsec();
+            bool late = _since != 0 && Godot.Time.GetTicksMsec() - _since > GiveUpSeconds * 1000;
+            if (!late && later != null) return;
+            _since = 0;
+            if (late) c.Log.Line($"{item.What} has waited {GiveUpSeconds} s for an action before it; it goes on now.");
+            Held.RemoveAt(0);
+            _pass = true;
+            try { item.Call.Invoke(RunManager.Instance.ActionQueueSynchronizer, new[] { item.Argument }); }
+            finally { _pass = false; }
+        }
+    }
+
+    /// <summary>The record of a player's action still to come in this fight that holds the game's next action ID, or null.</summary>
+    private static int? LaterOwner(ReplayController c)
+    {
+        uint next = RunManager.Instance.ActionQueueSet.NextActionId;
+        for (int i = c.Cursor; i < c.Script.Steps.Count && i < c.Cursor + LookAhead; i++)
+        {
+            var s = c.Script.Steps[i];
+            if (s.Role is StepRole.Discarded or StepRole.ResumeEcho) continue;
+            if (s.Record is SessionRecord or BoundaryRecord { Type: BoundaryType.CombatEnd or BoundaryType.RoomExit }) return null;
+            if (s.Role == StepRole.Input && s.Record is ActionRecord { GameActionId: { } id } && id == next) return s.Record.Index;
+        }
+        return null;
+    }
+}
+
+[HarmonyPatch(typeof(ActionQueueSynchronizer), "ResumeActionAfterPlayerChoice")]
+internal static class ResumeOrderHold
+{
+    [HarmonyPrefix]
+    public static bool Prefix(uint id, MethodBase __originalMethod) => ResumeOrder.Allow(id, __originalMethod);
+}
+
+[HarmonyPatch(typeof(ActionQueueSynchronizer), "EnqueueHookAction")]
+internal static class HookOrderHold
+{
+    [HarmonyPrefix]
+    public static bool Prefix(GenericHookGameAction gameAction, MethodBase __originalMethod) => ResumeOrder.Allow(gameAction, __originalMethod);
+}
+
+[HarmonyPatch(typeof(ActionQueueSet), nameof(ActionQueueSet.EnqueueWithoutSynchronizing))]
+internal static class ResumeOrderRelease
+{
+    [HarmonyPostfix]
+    public static void Postfix()
+    {
+        if (ReplayController.Active is { } c) ResumeOrder.Release(c);
+    }
+}

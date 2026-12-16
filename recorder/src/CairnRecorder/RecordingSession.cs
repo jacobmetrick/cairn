@@ -859,6 +859,7 @@ internal sealed partial class RecordingSession
         _pendingShops.Clear();
         _skippedRewards.Clear();
         _actionOwners.Clear();
+        _earlyResumes.Clear();
     }
 
     private List<int> DeckIndices(ulong owner)

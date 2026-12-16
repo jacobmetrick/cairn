@@ -195,6 +195,19 @@ internal static class RecordedSharedEventPick
     private static readonly AccessTools.FieldRef<EventSynchronizer, uint> PageOf =
         AccessTools.FieldRefAccess<EventSynchronizer, uint>("_pageIndex");
 
+    /// <summary>
+    /// A teammate's vote, for the page being voted on. The host's game sends its own vote only after counting it, and the last
+    /// vote turns the page, so a host who voted last sends the next page's number (v0.114: <c>ChooseLocalOption</c>). The
+    /// recording joiner had the outcome by then and dropped the vote; the replay is the host and waits for it (0.39.1).
+    /// </summary>
+    internal static MegaCrit.Sts2.Core.Multiplayer.Serialization.INetMessage OnLivePage(MegaCrit.Sts2.Core.Multiplayer.Serialization.INetMessage message)
+    {
+        if (message is not MegaCrit.Sts2.Core.Multiplayer.Messages.Game.Sync.VotedForSharedEventOptionMessage vote) return message;
+        uint page = PageOf(RunManager.Instance.EventSynchronizer);
+        if (vote.pageIndex > page) vote.pageIndex = page;
+        return vote;
+    }
+
     [HarmonyPrefix]
     public static void Prefix(EventSynchronizer __instance)
     {

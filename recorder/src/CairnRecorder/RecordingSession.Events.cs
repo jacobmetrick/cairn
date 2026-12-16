@@ -70,6 +70,7 @@ internal sealed partial class RecordingSession
         {
             Emit(Records.MakeAux(Records.AuxHookAction, action.OwnerId, gameActionId: action.Id,
                 hookId: (action as GenericHookGameAction)?.HookId, actionType: action.ActionType.ToString()));
+            EmitEarlyResume(action);
             return;
         }
         INetAction net = action.ToNetAction();
@@ -78,7 +79,18 @@ internal sealed partial class RecordingSession
         long? enqueued = action.Id is { } aid && _enqueuedAt.Remove(aid, out long at) ? at : null;
         Emit(Records.MakeAction(net.ToId(), action.OwnerId, bytes, net.GetType().Name, action.Id), input, input == null ? enqueued : null);
         CheckRoundTrip(net.GetType(), bytes);
+        EmitEarlyResume(action);
     });
+
+    /// <summary>Resumes that came before their action ran here (by its ID), with the ID the resume takes (1.21.2).</summary>
+    private readonly Dictionary<uint, uint> _earlyResumes = new();
+
+    private void EmitEarlyResume(GameAction action)
+    {
+        if (action.Id is not { } id || !_earlyResumes.Remove(id, out uint resumeId)) return;
+        _actionOwners[resumeId] = action.OwnerId;
+        Emit(Records.MakeAux(Records.AuxActionResumed, action.OwnerId, gameActionId: id));
+    }
 
     /// <summary>The local player's request for this action, if it was theirs: the same object, or the oldest of its type.</summary>
     private TapeClock.Input? TakeRequest(GameAction action)
@@ -167,6 +179,8 @@ internal sealed partial class RecordingSession
     /// An action resumed after a player choice. The resume takes the next action ID (<c>ResumeActionWithoutSynchronizing</c>
     /// raises this event, then increments the counter). A choice reserved inside this action that no player made was
     /// settled by the game itself: its ChoiceReserved record (kind 21) goes first.
+    /// <para>In co-op the host can be ahead: its resume of an action arrives while that action still waits to run here. Then the
+    /// record is written right after the action's (1.21.2; before, it came first and named the local player).</para>
     /// </summary>
     private void OnActionResumed(uint actionId) => Guarded("action resumed", () =>
     {
@@ -176,7 +190,13 @@ internal sealed partial class RecordingSession
             _reserved.Remove(kv.Key);
             Emit(Records.MakeChoiceReserved(kv.Key.Owner, kv.Key.Id, actionId, resumeId));
         }
-        ulong owner = _actionOwners.TryGetValue(actionId, out var o) ? o : GameFacts.LocalOwner(_state);
+        if (!_actionOwners.TryGetValue(actionId, out var owner))
+        {
+            _earlyResumes[actionId] = resumeId;
+            return;
+        }
+        // The action goes on under the new ID, and may ask again.
+        _actionOwners[resumeId] = owner;
         Emit(Records.MakeAux(Records.AuxActionResumed, owner, gameActionId: actionId));
     });
 

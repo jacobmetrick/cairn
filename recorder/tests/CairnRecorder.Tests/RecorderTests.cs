@@ -208,8 +208,8 @@ public class SessionTapeTests
         var plan = TapeCatalog.PlanResume(mem, mem.Files.Keys.ToList(), Key, SaveHash.Of(Encoding.UTF8.GetString(Save(2, 999)).Replace("\"num_reloads\":0", "\"num_reloads\":1")));
         Assert.Equal(ResumeAction.Continue, plan.Action);
         Assert.Equal(cp2, plan.Checkpoint);
-        // A joiner's: the host's save holds the map's drawings in another form.
-        var joiners = TapeCatalog.PlanResume(mem, mem.Files.Keys.ToList(), Key, SaveHash.Of(Encoding.UTF8.GetString(Save(2, 999)).Replace("\"num_reloads\":0", "\"num_reloads\":1,\"map_drawings\":\"H4sI\"")));
+        // A joiner's: the host's save holds the map's drawings in another form, and its clock can be a second off.
+        var joiners = TapeCatalog.PlanResume(mem, mem.Files.Keys.ToList(), Key, SaveHash.Of(Encoding.UTF8.GetString(Save(2, 999)).Replace("\"num_reloads\":0", "\"num_reloads\":1,\"map_drawings\":\"H4sI\",\"run_time\":677")));
         Assert.Equal(ResumeAction.Continue, joiners.Action);
 
         var resumed = TapeSink.Resume(mem, plan.TapeName!, _ => { });

@@ -72,6 +72,7 @@ internal sealed partial class ReplayController
         }
         _preExecuted.Clear();
         _preExecuted.UnionWith(m.PreExecuted);
+        ResumeOrder.Reset();
         _liveResumes.Clear();
         foreach (var (k, v) in m.LiveResumes) _liveResumes[k] = v;
         _teammateChoices.Clear();
