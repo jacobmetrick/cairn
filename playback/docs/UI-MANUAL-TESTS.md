@@ -60,6 +60,7 @@ has three single-player tapes in Playback's storage, newest first: 5GA605Z88E8V 
 |---|---|---|
 | A28 | Run History: arrows to TSTR0QMW9DE5's page (the oldest), click the charm, then leave the replay at once (Esc, Stop) | Back on TSTR0QMW9DE5's page, all the Ironclad's: the Ironclad's quote, 19 relics, 30 cards, HP 44/89, gold 1116. Not the Silent's deck (13 cards), relics (2) or quote |
 | A29 | Then the arrows both ways, a few times | Each page draws whole; no "Out of date run history" anywhere |
+| A30 | Run History: the arrows to a run with a very long act (OPENTAPE1) and back, a few times (0.40.6) | The long row runs off the right; every page keeps its left edge |
 
 A28–A29 passed in a window on 2026-12-14 (the user, Playback 0.30.1, `cn-rhstale`).
 

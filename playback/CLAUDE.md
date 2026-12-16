@@ -708,6 +708,12 @@ action. `--cairn-ui` gains `target`. Proof (v0.114.0, env `cn-mend-cur`, in a wi
 Hidden"), clean now at every Mend as both players, after Backs and with keys; a Back at every decision (142 and 140), clean.
 `docs/UI-MANUAL-TESTS.md` V.
 
+0.40.6, the user's look: **Run History's page no longer moves off the screen's left** after a run with more floors in an act than
+fit in a row (seen with the console's rooms: OPENTAPE1, about 28 in one act; a mod's long act would do it too). The game's own
+layout: the page grows to both sides for such a row and shrinks with the left edge where it was, 376 px further left each visit,
+on every later page. `RunHistoryTapes.KeepPageLeft` has it grow to the right alone; the row's end is still off the screen. `--cairn-ui`'s
+`page` and `entry` fail when the left edge moved. `docs/UI-MANUAL-TESTS.md` A30.
+
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

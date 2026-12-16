@@ -93,12 +93,28 @@ internal static class RunHistoryTapes
         try
         {
             _screen = __instance;
+            KeepPageLeft(__instance);
             CloseChooser();
             Rescan();
             AddImportButton(__instance);
             _opening = true;
         }
         catch (Exception ex) { ModEntry.LogError("Run History: listing the tapes failed: " + ex); _runs = new(); }
+    }
+
+    private const string PageContent = "ScreenContents/Content";
+    private static float? _pageLeft;
+
+    /// <summary>
+    /// The page grows to the right alone (0.40.6). An act with more floors than fit on the screen (the console's rooms, a mod's
+    /// long act) makes the page wider; the game's page grows to both sides, and its <c>ResizeScreen</c> then shrinks it with
+    /// the left edge where it was, so each visit to such a run moved every page further off the screen's left.
+    /// </summary>
+    private static void KeepPageLeft(NRunHistory screen)
+    {
+        if (screen.GetNodeOrNull<Control>(PageContent) is not { } content || content.GrowHorizontal == Control.GrowDirection.End) return;
+        content.GrowHorizontal = Control.GrowDirection.End;
+        _pageLeft = content.Position.X;
     }
 
     private static Exception? OpenedFinalizer(Exception? __exception)
@@ -339,6 +355,8 @@ internal static class RunHistoryTapes
         if (SelectedIconField?.GetValue(screen) is not NRunHistoryPlayerIcon icon) return "no player icon selected";
         if (!IsLiveIcon(icon)) return "the selected player icon is freed or queued for deletion (the page before's)";
         if (!OnShownPage(icon.Player)) return $"the selected player icon is another page's ({icon.Player?.Character})";
+        if (_pageLeft is { } left && screen.GetNodeOrNull<Control>(PageContent) is { } content && Math.Abs(content.Position.X - left) > 1)
+            return $"the page has moved sideways: its left edge is at {content.Position.X}, {left} when opened";
         return null;
     }
 
