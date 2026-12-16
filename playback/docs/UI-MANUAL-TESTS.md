@@ -305,7 +305,7 @@ a co-op run where only **one** seat's tape is there (import one tape of UKZK8EKN
 | L6 | At a decision in a fight, press the other player | A Back's still with its reel (0.31.5: the fast-forward is not seen), then the replay waits at the same decision as the other player: their hand, their top bar; it did not start over (the floor strip and decision count say where you are) |
 | L7 | Then Back, Step, a turn seek, a floor seek | Each goes on as the player now watched; the seat stays chosen through every load |
 | L8 | Switch at a reward screen, a shop, a rest site, an event, the map | Each lands on the same place as the other player (their rewards, their shop, their options), or at that player's next decision there |
-| L9 | Attention open (a tape with attention) while watching the seat that did not record. **Needs a co-op tape with attention, which does not exist yet** (record a co-op run with Cairn Recorder 1.18.0 or later; the route-A co-op tapes predate it: noted 2026-12-14) | A first line "Recorded by player M's game …", and every entry named "Player M:" or "Player N:"; watching the recording seat again, its own entries have no prefix as before |
+| L9 | Attention open (a tape with attention) while watching the seat that did not record. Tape: 9DW7SEPGPVPS (three players, Recorder 1.19.0 or later). **Passed 2026-12-15** (section U, the fifth look) | A first line "Recorded by player M's game …", and every entry named "Player M:" or "Player N:"; watching the recording seat again, its own entries have no prefix as before |
 | L10 | Leave the replay (Esc, Stop) | Run History shows the run again with the player last watched picked (after L6: the one switched to) |
 | L11 | The two-tape run (743C77T9VBXN): pick each icon | Each picks its own tape (no "watched as" line); Watch as in the overlay still switches to the other seat from the same tape |
 | L12 | A single-player tape | No "Watch as" row; the panel looks as before |
@@ -325,7 +325,7 @@ L5, L6, L14 and L15 passed in a window 2026-12-15 (section U).
 
 ## M. Leaving a replay and a taken-over run (0.31.0)
 
-**Passed in a window, 2026-12-14** (the user, env `cn-pmgu`, v0.114, Playback 0.31.0): M1 to M8. M9 to M11 (0.36.0) are by script only, not yet looked at.
+**Passed in a window, 2026-12-14** (the user, env `cn-pmgu`, v0.114, Playback 0.31.0): M1 to M8. M9 to M11 (0.36.0) passed 2026-12-15 (section U, the fifth look).
 
 The overlay has no Stop (■) button any more: a replay is left from the game's pause menu (Esc), its **Stop**. After
 Take over the pause menu offers the game's **Give Up** only. Use 0QMW9DE588F4 from Run History; for M6–M8 tick
@@ -668,7 +668,7 @@ attention). P1–P4, P6 and P11 were dropped: they use a tape from before Record
 user: don't spend time on such tapes). The run time from saves (0.33.0) was dropped for the same reason.
 
 **Found.** U1, U5, U6 and U7 are fixed in 0.34.6, and U2, U3, U4 and U9, which changed how it was designed (the cases
-passed as written), are done in 0.35.0: by script, not yet looked at by the user (D3, D5, D11, S16–S21; O7, P5, P9, P10,
+passed as written), are done in 0.35.0; looked at by the user the same day, see the looks below (D3, D5, D11, S16–S21; O7, P5, P9, P10,
 P24–P34, Q5).
 
 | # | Where | What |
@@ -692,6 +692,8 @@ P24–P34, Q5).
 | U17 | Back from the stop at the Rewards screen of a Blitz purchase (BHZSEBQ0SHYG `…1797079857` floor 20, #686 to #691, 0.35.1) | Lands right but takes 3.5 s: `RewardScreen.cs:77` waits 3 s for the rewards screen an option offered to close (the log has the input guard refusing "leave the rewards" just before), then Back goes by a load. Found in the log of the user's second look. **Fixed in 0.35.5**: wait two seconds or more at that stop, then Back: the shop at once; the same from any Rewards screen of a purchase or an event |
 | U18 | The tooltip line after F8 off and on, keys (0.35.2, 0.35.3) | The line is drawn over the panel's lower edge: the frame keeps the height it had without it. **Fixed in 0.35.4** |
 | U19 | A controller, the tape charm (0.35.5, Xbox Series X) | The user can't move into the top bar to it, so a controller can't hide the panel or show it again. The game's own map, deck and gear buttons are not reached by moving either: each has a controller button (`Hotkeys`), and the top-panel button (X) leads to the potions alone. Free on the game's list: the right stick's press; not known whether Steam Input passes it on. The user chose both ways: the charm in the bar's row, and that press. **Done in 0.35.6** (D3, D7, S22, S23; `FOCUS.md` section 2.2) |
+| U20 | The right stick's press (S23) | Wanted: a glyph that suggests it. The game has one in its controller atlas (`xbox_one/rs.png`, beside `ls.png`). To be decided once it is known whether the press reaches the game through Steam (`FOCUS.md` section 2.2): where it does not, the glyph would suggest something that does nothing |
+| U21 | 9DW7SEPGPVPS floor 8, watched as a player other than the recording one, the Step out of the rest site (0.37.1) | About 15 s in the log, not reported by the user: `FightCopies.cs:161` 5 s (no room copy at #377), then `CoopView.cs:256` 10 s, waiting for player 1's rest option to finish. That player left by the console's `event` command (#374). Seen only there |
 
 **The second look, 2026-12-15** (the same env, Playback 0.35.1). Passed: O7, P5, P10, P24, P26, P29 and P31 (the stops of
 0.35.0: U2, U3, U4, U9), and D11 and S17–S20 (U1, U5, U6, U7). U12 to U15 come from it. Still to do: S14 with a
@@ -705,3 +707,9 @@ are fixed.
 real one was used): S14 passed (S1, S2 and S8 with it), and with it the panel, the floor strip, Details and the slider, and
 the deck and the pause menu giving the focus back. U17 and U18 passed. U19 comes from it. Still to do: the map key, U19
 (done in 0.35.6: S22, S23), and U10 and U11 (done in 0.36.0: M5, M9 to M11).
+
+**The fifth look, 2026-12-15, late evening** (the same env, Playback 0.37.1, Recorder 1.20.0, an Xbox controller): all passed.
+S22 and S23 (U19; not through Steam), M5 and M9 to M11 (U10, U11; no timeout in the log at floor 9), K14, and K5 on a run the
+user played (177V1Z0CN13T). With three players for the first time (9DW7SEPGPVPS, each player's tape): the Run History page,
+Watch as, the chest of floor 6 with its contest, the rest site of floor 8, and L9. U20 and U21 come from it. Still to do: S23
+in a game started through Steam, and the map key (S9) without Spirebird.
