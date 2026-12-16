@@ -122,7 +122,7 @@ internal static class CoopView
             c.Diverge(step, "shop", $"{who} has no available {entryType}");
             return false;
         }
-        c.Log.Line($"#{aux.Index} step {step.Number}: {who} buys Blitz {entryType} (entry {entry!.Id})");
+        c.Log.Line($"#{aux.Index} step {step.Number}: {who} {(aux.AuxType == AuxRecord.ShopCancelled ? "opens" : "buys")} Blitz {entryType} (entry {entry!.Id})");
         host.Deliver(new MerchantEntryPurchasedMessage { id = entry.Id!.Value, Location = Location }, aux.Owner);
         return true;
     }

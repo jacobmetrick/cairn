@@ -268,6 +268,9 @@ public sealed class AuxRecord : TapeRecord
     public const string EventOption = "event_option";
     public const string TreasureRelic = "treasure_relic";
     public const string ShopPurchase = "shop_purchase";
+    /// <summary>Cairn Recorder 1.21.0: a purchase that asked for a card and was closed without one (<see cref="Data2Text"/>: the Blitz
+    /// entry type, or <c>card_removal</c>), written after its empty choice.</summary>
+    public const string ShopCancelled = "shop_cancelled";
     public const string RewardObtained = "reward_obtained";
     public const string RewardSkipped = "reward_skipped";
     public const string CrystalSphereBoard = "crystal_sphere_board";

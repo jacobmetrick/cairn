@@ -587,6 +587,27 @@ already there compared the button's parent (its box) with the screen, so each re
 box on top: two Import buttons over each other, the message through them. Its line now grows up and the button stays.
 `--cairn-ui` gains `importarea`. The same look: the right stick's press does nothing through Steam (`docs/FOCUS.md` 2.2).
 
+0.38.0 (Recorder 1.21.0): **a Blitz merchant's choice closed without a card replays, and every one of his items has a tape.**
+His upgrade, transform, removal and enchantments (Glam too) open a card selection that can be closed. The tape then had an
+empty choice and nothing that said what was opened; Playback took it for the normal shop's card removal, which a Blitz shop
+has not got. Recorder 1.21.0 writes an Aux `shop_cancelled` naming the entry right after the empty choice (registry 3.5).
+`ReplayScript` treats it as it treats a Blitz `shop_purchase`: an input moved in front of its choice, which stays empty, so the
+game's own screen opens and is closed; watched as another player, `CoopView` sends the purchase message for it as for a
+purchase. A tape from an older Recorder with such a choice still stops there: which item it was is not on it. A normal shop's
+closed card removal gets the Aux too, as information: older tapes need the inference (`IsCancelledShopRemoval`,
+`OpenRecordingPlayersRemovalAsync`) anyway.
+A Back over a won potion slot (the merchant's potions) takes the slot out of the top bar again: the game only ever adds them.
+`--cairn-ui` gains `blitztour[:TYPE+TYPE][:SHOPS]` (`Ui/UiCheckShops.cs`: a taken-over Blitz run goes from merchant to
+merchant by the console's `room Shop`, buys each entry type the game has once and closes each closable choice once; the
+game's AutoSlay handlers answer the screens; with `check -TakeOver 0` the Recorder writes the branch) and `potionslots`.
+Proof (v0.114.0, 2026-12-16): a run of that tour off BHZSEBQ0SHYG (14 merchants, all 20 entry types bought, all five closable
+ones closed) is clean, 94/94, with a Back at every decision; in the overlay every pick shows its screen, the closed ones too.
+Co-op: UKZK8EKNGQ67 with a closed transform put in before the recording player's own (floor 4) stopped at that choice without
+the Aux ("the tape has a choice … but the game is not asking for one"; 8 divergences watched as the other player) and goes
+through with it; its re-record by Recorder 1.21.0 is clean from both seats, Backs included. Both tapes are in sts2-envs'
+`cairn-manifest.json`. Not run on v0.115 (no Blitz tape of it), where both mods build.
+
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

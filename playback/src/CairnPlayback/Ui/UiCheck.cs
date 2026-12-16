@@ -469,6 +469,14 @@ internal static partial class UiCheck
                 await Frames(10);
                 return ReplayOverlay.Visible ? "the overlay is still up after the hand-off" : null;
             }
+            case "potionslots": // the top bar draws as many potion slots as the player has (0.38.0)
+            {
+                int drawn = RewardScreen.PotionSlotsDrawn(), have = ReplayController.Me?.MaxPotionCount ?? -1;
+                Write($"  potion slots: {drawn} drawn, {have} the player's");
+                return drawn == have ? null : $"{drawn} potion slots drawn, the player has {have}";
+            }
+            case "blitztour": // blitztour[:TYPE+TYPE][:SHOPS]: a taken-over Blitz run buys those items and closes the others' choices (0.38.0)
+                return await BlitzTourAsync(arg);
             case "pause": // the game's pause menu opened (as Escape or the top bar's pause button): its buttons written
             {
                 // pause:stop or pause:giveup (0.36.0): that button and no other way out must be there, then the menu is closed.

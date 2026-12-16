@@ -174,6 +174,14 @@ ending (it does not save) is closed as abandoned with no RunEnd (`CloseUnsavedBr
 first among the prefixes (1.15.0): Playback's driven-run guard skips `SaveRunHistory` and had kept the RunEnd's entry from
 being built for every re-record since Playback 0.25.1.
 
+## A purchase closed without a card (1.21.0)
+
+A card removal, and a Blitz merchant's upgrade, transform, removal and enchantments, ask for a card before they are bought,
+and the player can close that. `shop_purchase` is written only once a purchase completes, so the tape had the empty choice and
+not what was opened. Now the Aux `shop_cancelled` follows that choice, naming the entry as `shop_purchase` does
+(`WatchShopAttempt`: the attempt's own task, when it ends with nothing bought). Not written for an attempt that asked nothing
+(sold out, too dear). For every player of a co-op run, as `shop_purchase`.
+
 ## A shared event's chosen option (1.20.0)
 
 When players vote on a shared event the host's game picks one of the votes with an RNG no save holds, then tells the

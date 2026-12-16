@@ -527,6 +527,26 @@ internal sealed partial class RecordingSession
         Emit(Records.MakeShopBuy(pending.Kind, pending.Slot, pending.Model, pending.Price, pending.Upgraded, null, owner), pending.Input);
     });
 
+    /// <summary>
+    /// A purchase that asks for a card first (a card removal; a Blitz merchant's upgrade, transform, removal or enchantment)
+    /// closed without one (1.21.0): the tape has the empty choice, but nothing said what had been opened. Written right
+    /// after that choice, as <c>shop_purchase</c> is written after its own.
+    /// </summary>
+    public void WatchShopAttempt(MerchantEntry entry, Task<bool> attempt)
+    {
+        if (entry is not (BlitzMerchantEntry or MerchantCardRemovalEntry)) return;
+        void Done(Task<bool> done) => Guarded("shop attempt closed", () =>
+        {
+            if (done.Status != TaskStatus.RanToCompletion || done.Result) return;
+            ulong owner = EntryOwner(entry);
+            _pendingShops.Remove(owner);
+            WriteAux(Records.AuxShopCancelled, owner, data2: entry is MerchantCardRemovalEntry ? "card_removal" : entry.GetType().Name);
+        });
+        if (attempt.IsCompleted) { Done(attempt); return; }
+        // On the thread that ends it (the game's), before anything else of the player's can be written.
+        attempt.ContinueWith(Done, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
+
     public void RecordDeckRemoval(IReadOnlyList<CardModel> cards) => Guarded("deck removal", () =>
     {
         if (_state.CurrentRoom is not RestSiteRoom) return;

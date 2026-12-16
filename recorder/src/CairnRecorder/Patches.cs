@@ -437,6 +437,17 @@ internal static class ShopPatches
     private static void Attempt(MerchantEntry __instance, MerchantInventory? inventory, bool ignoreCost) =>
         RecordingSession.Current?.RecordShopAttempt(__instance, inventory, ignoreCost);
 
+    /// <summary>Whether the attempt can ask for a card: neither sold out nor too dear (then it fails with no choice).</summary>
+    [HarmonyPrefix, HarmonyPatch(nameof(MerchantEntry.OnTryPurchaseUnsynchronized))]
+    private static void CanAsk(MerchantEntry __instance, bool ignoreCost, out bool __state) =>
+        __state = __instance.IsStocked && (ignoreCost || __instance.EnoughGold);
+
+    [HarmonyPostfix, HarmonyPatch(nameof(MerchantEntry.OnTryPurchaseUnsynchronized))]
+    private static void Attempted(MerchantEntry __instance, bool __state, Task<bool> __result)
+    {
+        if (__state) RecordingSession.Current?.WatchShopAttempt(__instance, __result);
+    }
+
     [HarmonyPostfix, HarmonyPatch(nameof(MerchantEntry.InvokePurchaseCompleted))]
     private static void Completed(MerchantEntry __instance) => RecordingSession.Current?.RecordShopPurchase(__instance);
 }

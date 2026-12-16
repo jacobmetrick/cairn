@@ -296,7 +296,7 @@ usual for a room entry.
 ### 5.7 Inputs and reward claims
 
 Inputs are the meaning-level records: Action, Choice, RewardClaim, ShopBuy, RestOption, the input Auxes (an
-`event_option`, a Blitz `shop_purchase`, an `end_turn`), ConsoleCommand and ModChoice. An Action and a Choice also hold the game's own
+`event_option`, a Blitz `shop_purchase` or `shop_cancelled`, an `end_turn`), ConsoleCommand and ModChoice. An Action and a Choice also hold the game's own
 serialized form of the input, written with the game's `PacketWriter` (Action key 5 the type name and key 4 the bytes,
 Choice key 4), which a replayer on the build named in the header (keys 2, 101, 103, 122) may decode with the game's
 own `Deserialize`. A tape holds no other raw form: the RawInput record (kind 18, key 40) and capability 6, the local

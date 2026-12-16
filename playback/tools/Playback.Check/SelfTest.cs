@@ -545,7 +545,7 @@ static class SelfTest
         // The replay of a branch: the player's first own move right after the copy, or none when the copy's last move was still finishing.
         Check(shop.FirstOwnMove(1) == buyAt && shop.FirstOwnMove(0) == -1 && shop.FirstOwnMove(3) == -1, "take over: a branch's first own move");
         // A branch of a branch: the inner copy's gap shows in the checksum IDs (3, then 7 past one move), the latest by the header.
-        CborValue Sum(ulong id) => CborValue.NewMap().Set(0, (ulong)Kind.Checksum).Set(2, id).Set(3, 1).Set(4, "x");
+        CborValue Sum(ulong id) => CborValue.NewMap().Set(0, (ulong)Kind.Checksum).Set(2, (ulong)id).Set(3, 1).Set(4, "x");
         CborValue Turn() => CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "end_turn").Set(3, 1);
         var nested = ReplayScript.Build(new List<CairnPlayback.Core.TapeRecord>
         {
@@ -589,6 +589,26 @@ static class SelfTest
         Check(script.CopyEnd(4, 9) == 3 && script.PerformedPastCopyEnd(4, 9)?.Record.Index == 7, "take over: after the moved purchase, its record lies past the copy end (Take over waits)");
         Check(script.CopyEnd(9, 9) == 9 && script.PerformedPastCopyEnd(9, 9) == null, "take over: at the tape's end every record is copied");
         Check(script.StartingAfter(3).CopyEnd(0, 9) == 4, "take over: steps before a seek's start are not counted");
+
+        // A transform opened and closed without a card, then opened again and bought (0.38.0, Recorder 1.21.0): each goes
+        // before its own choice, the closed one as an input too.
+        CborValue Closed(string entry) => CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "shop_cancelled").Set(3, 1).Set(6, entry);
+        CborValue Deck(int id, params byte[] payload) => CborValue.NewMap().Set(0, (ulong)Kind.Choice).Set(2, (ulong)id).Set(3, 1).Set(4, CborValue.Bin(payload)).Set(5, 3);
+        var closed = ReplayScript.Build(new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Bnd(1, 4, "MerchantRoom")),
+            Rec(1, Deck(7, 3)),
+            Rec(2, Closed("BlitzMerchantCardTransformEntry")),
+            Rec(3, Deck(8, 3, 1)),
+            Rec(4, Buy("BlitzMerchantCardTransformEntry")),
+            Rec(5, Deck(9, 3)),
+            Rec(6, Closed("card_removal")),
+            Rec(7, Bnd(2, 4)),
+        });
+        var closedOrder = closed.Steps.Select(s => s.Record.Index).ToList();
+        Check(closedOrder.SequenceEqual(new[] { 0, 2, 1, 4, 3, 5, 6, 7 }), $"script: a closed Blitz choice goes before its empty choice, not past it ({string.Join(",", closedOrder)})");
+        Check(closed.Steps.First(s => s.Record.Index == 2).Role == StepRole.Input && closed.Steps.First(s => s.Record.Index == 6).Role == StepRole.Info,
+            "script: a closed Blitz choice is an input, a normal shop's closed removal information");
     }
 
     /// <summary>Which card reward a choice opens when the rewards screen holds several (CardRewardPlan).</summary>

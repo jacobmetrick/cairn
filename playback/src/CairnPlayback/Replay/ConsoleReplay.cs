@@ -32,6 +32,15 @@ internal static class ConsoleReplay
     private static MethodInfo? ProcessNetCommand => DevConsoleType == null ? null
         : AccessTools.Method(DevConsoleType, "ProcessNetCommand", new[] { typeof(Player), typeof(string) });
 
+    /// <summary>For the UI check's test runs: a command typed by the player of a run that is theirs. Why it was refused, else null.</summary>
+    internal static async Task<string?> TypeAsync(string line)
+    {
+        if (GameConsole() is not { } console || ProcessNetCommand is not { } method) return "no dev console";
+        var r = Traverse.Create(method.Invoke(console, new object?[] { ReplayController.Me, line }));
+        if (r.Field("task").GetValue() is Task task) await task;
+        return r.Field("success").GetValue() is false ? $"`{line}` refused: {r.Field("msg").GetValue()}" : null;
+    }
+
     public static async Task<bool> IssueAsync(ReplayController c, ReplayStep step, ConsoleCommandRecord record)
     {
         var state = RunManager.Instance.DebugOnlyGetState();

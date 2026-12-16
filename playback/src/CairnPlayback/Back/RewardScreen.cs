@@ -217,10 +217,23 @@ internal static class RewardScreen
         return fails;
     }
 
+    /// <summary>For the UI check: the potion slots the top bar draws; -1 without a bar.</summary>
+    public static int PotionSlotsDrawn() =>
+        NRun.Instance?.GlobalUi?.TopBar?.PotionContainer is { } bar && PotionHolders?.GetValue(bar) is List<NPotionHolder> holders ? holders.Count : -1;
+
     private static void RefreshPotions(NPotionContainer container, Player me)
     {
         if (PotionHolders?.GetValue(container) is not List<NPotionHolder> holders) return;
         var slots = me.PotionSlots.ToList();
+        // The game only ever adds slots to the bar: one won since the copy (a Blitz merchant's potions, a belt) is taken out
+        // again, or a Back left it drawn empty (0.38.0).
+        while (holders.Count > slots.Count)
+        {
+            var last = holders[^1];
+            holders.RemoveAt(holders.Count - 1);
+            last.GetParent()?.RemoveChild(last);
+            last.QueueFree();
+        }
         for (int i = 0; i < holders.Count; i++)
         {
             var want = i < slots.Count ? slots[i] : null;

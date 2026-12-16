@@ -52,6 +52,7 @@ public sealed class ReplayScript
     {
         AuxRecord.TreasureRelic,
         AuxRecord.ShopPurchase,
+        AuxRecord.ShopCancelled, // a normal shop's card removal: its empty choice opens it (IsCancelledShopRemoval)
         AuxRecord.CardSelect,
         AuxRecord.RewardObtained,
         AuxRecord.RewardSkipped,
@@ -394,12 +395,13 @@ public sealed class ReplayScript
         return false;
     }
 
-    /// <summary>A Blitz merchant purchase (v0.113): an aux shop_purchase naming the entry type, with no ShopBuy record.</summary>
+    /// <summary>A Blitz merchant purchase (v0.113): an aux shop_purchase naming the entry type, with no ShopBuy record. One opened
+    /// and closed without a card too (<c>shop_cancelled</c>, 0.38.0): it is started the same way, before its empty choice.</summary>
     public static bool IsBlitzPurchase(TapeRecord record) => BlitzEntryType(record) != null;
 
-    /// <summary>The Blitz merchant entry type a shop_purchase aux record names, or null.</summary>
+    /// <summary>The Blitz merchant entry type a shop_purchase or shop_cancelled aux record names, or null.</summary>
     public static string? BlitzEntryType(TapeRecord record) =>
-        record is AuxRecord { AuxType: AuxRecord.ShopPurchase } aux
+        record is AuxRecord { AuxType: AuxRecord.ShopPurchase or AuxRecord.ShopCancelled } aux
             ? new[] { aux.DataText, aux.Data2Text }.FirstOrDefault(t => t?.StartsWith("BlitzMerchant", StringComparison.Ordinal) == true)
             : null;
 
