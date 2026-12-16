@@ -27,6 +27,28 @@ static class SelfTest
         + ",\"deck\":[" + string.Join(",", Enumerable.Range(0, deck).Select(i => "{\"id\":\"CARD.X" + i + "\"}")) + "],\"relics\":[{\"id\":\"RELIC.A\"}],"
         + "\"potions\":[{\"id\":\"POTION.P\",\"slot_index\":0}]}],\"schema_version\":1}";
 
+    static void ConsoleCommands()
+    {
+        RunCommands.Live? Game(string n) => n switch
+        {
+            "gold" or "fight" => new(true, true), "draw" => new(false, true), "kill" => new(true, false), "log" or "cloud" => new(true, false), "modded" => new(false, true), _ => null,
+        };
+        Check(RunCommands.WhyNot("gold 50", Game) == null && RunCommands.WhyNot("GOLD 50", Game) == null && RunCommands.WhyNot("fight X 12345", Game) == null, "console: the game's run-changing commands run");
+        foreach (string line in new[] { "log Generic Info", "cloud", "help", "", " gold 50", "\tgold 50", "gold\n50", "draw 1", "kill", "heal 5", "modded", "modded gold", "gold " + new string(' ', 400) })
+            Check(RunCommands.WhyNot(line, Game) != null, "console: refused: " + TapeText.Plain(line));
+        Check(RunCommands.WhyNot(null, Game) != null, "console: no line");
+        // Whatever the list says, the running game has the last word.
+        Check(RunCommands.Names.All(n => RunCommands.WhyNot(n, _ => new(true, false)) != null && RunCommands.WhyNot(n, _ => new(false, true)) != null && RunCommands.WhyNot(n, _ => null) != null), "console: the list alone is not enough");
+    }
+
+    static void PlainText()
+    {
+        Check(TapeText.Plain("Ironclad é 戦士 \U0001F600") == "Ironclad é 戦士 \U0001F600", "text: real text stays");
+        Check(TapeText.Plain("a\u202Eb\u200Bc\nd\u2028e\0f\uD800g\u2066h") == "abc d e fgh", "text: control, direction and broken characters go");
+        Check(TapeText.Plain(new string('x', 50_000_000), 10) == "xxxxxxxxxx…" && TapeText.Plain(null) == "", "text: cut");
+        Check(TapeText.Plain("ab\U0001F600", 3) == "ab…", "text: a pair is never split");
+    }
+
     static CborValue Cp(long point, long floor, string save, CborValue counters = null, ulong encoding = 0)
     {
         var m = CborValue.NewMap().Set(0, (ulong)Kind.Checkpoint).Set(1, (ulong)point).Set(2, (ulong)floor).Set(3, encoding)
@@ -55,6 +77,8 @@ static class SelfTest
             Script();
             CoopScript();
             ResumeScript();
+            ConsoleCommands();
+            PlainText();
             FightEndScript();
             FightTurnsScript();
             FightEndLeftovers(dir);

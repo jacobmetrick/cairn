@@ -746,6 +746,11 @@ Proof (v0.114.0, env `cn-waits`): 87 tapes (the route-A set without other mods, 
 other wait; 10 of them with a Back at every decision as each, clean. The server runs Back and the panel's scripts now too (sts2-envs
 `regression/cairn-panel.json`, `tools/Panel-Check.ps1`).
 
+0.42.0: **the running game decides which console commands of a tape run** (`docs/SAFE-TO-OPEN.md` section 1): a fixed list of the
+game's networked commands and the live command's own `IsNetworked`, never the tape's word, for console records, co-op actions and
+actions inside network messages (`Core/RunCommands`, `Replay/ConsoleGate`). A mod's command never runs. `Playback.Check hostile`
+makes the test tapes.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

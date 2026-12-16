@@ -842,6 +842,14 @@ internal sealed partial class ReplayController
         }
     }
 
+    /// <summary>A co-op console command this game may not run (<see cref="ConsoleGate"/>): said, and never put in the game's queue.</summary>
+    private bool IsBarredCommand(ReplayStep step, INetAction action)
+    {
+        if (action is not MegaCrit.Sts2.Core.DevConsole.NetConsoleCmdGameAction command || ConsoleGate.WhyNot(command.cmd) is not { } why) return false;
+        ConsoleReplay.NotRun(this, step, command.cmd ?? "", why);
+        return true;
+    }
+
     private async Task<bool> InputActionAsync(ReplayStep step, ActionRecord record)
     {
         if (!_actions.TryGetValue(record.Index, out var decoded) || !decoded.Ok)
@@ -852,6 +860,7 @@ internal sealed partial class ReplayController
         var me = Me;
         if (me == null) return false;
         var action = decoded.Action!;
+        if (IsBarredCommand(step, action)) return true;
         SetWaiting($"Waiting until the game accepts {record.TypeName}");
         switch (action)
         {
@@ -1308,6 +1317,7 @@ internal sealed partial class ReplayController
             return false;
         }
         var action = decoded.Action!;
+        if (IsBarredCommand(step, action)) return true;
         if (action is NetPickRelicAction pick)
         {
             await WaitForTreasureAwardsAsync(record.Index);

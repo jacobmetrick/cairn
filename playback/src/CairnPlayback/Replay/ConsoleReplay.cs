@@ -70,6 +70,11 @@ internal static class ConsoleReplay
             await c.NextFrameAsync();
             idleFrames = RunManager.Instance.ActionExecutor.IsRunning ? 0 : idleFrames + 1;
         }
+        if (ConsoleGate.WhyNot(record.Line) is { } why)
+        {
+            NotRun(c, step, record.Line, why, record.Refused == true);
+            return true;
+        }
         c.Log.Line($"#{step.Record.Index} step {step.Number}: console `{record.Line}`");
         Exception? thrown = null;
         object? result = null;
@@ -134,6 +139,17 @@ internal static class ConsoleReplay
         if (task is { IsFaulted: true }) return $"console `{record.Line}` failed: {task.Exception?.GetBaseException().Message}";
         if (!success) return $"console `{record.Line}` was refused: {message}";
         return null;
+    }
+
+    /// <summary>
+    /// A command of the tape that may not run here (<see cref="RunCommands"/>): said and passed over. The tape has it as one
+    /// that changed the run, so it counts as a divergence, unless the game refused it when it was recorded too.
+    /// </summary>
+    internal static void NotRun(ReplayController c, ReplayStep step, string line, string why, bool refusedThen = false)
+    {
+        string what = $"console `{TapeText.Plain(line)}` was not run: {why}";
+        if (refusedThen) c.Log.Line($"Note: #{step.Record.Index} step {step.Number}: {what}; refused when it was recorded too");
+        else c.Diverge(step, "console", what, pause: false);
     }
 
     /// <summary>A log line for a console record the replay does not run, saying why.</summary>
