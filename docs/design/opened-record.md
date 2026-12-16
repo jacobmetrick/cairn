@@ -18,16 +18,20 @@ out the code that guesses.
 | Gold, potion, relic, special-card reward | RewardClaim | before anything it asks | asks nothing that can be closed |
 | Event option | `event_option` Aux | before | before |
 | Chest relic, potion, card played | Action | before | before |
+| The chest itself, opened | nothing for the recording player (a teammate's is their message) | worked out from the relic pick | - |
 
-So the last three rows are right already. A teammate's openings are also on the tape as their messages (kind 13), which
+Gold-like rewards, event options and Actions are right already. A teammate's openings are also on the tape as their messages (kind 13), which
 come first. The recording player's are not.
+
+The chest asks for no choice, but opening it pays its gold, so it changes the run and no record says when it happened.
 
 The game has one place for each kind where every player's opening passes, before anything is asked, the same in v0.114.0 and
 v0.115.0:
 
 - `RestSiteSynchronizer.BeforePlayerOptionChosen` (an event the game raises);
 - `MerchantEntry.OnTryPurchaseUnsynchronized` (patched already);
-- `RewardsSetSynchronizer.SelectRewardForPlayer` (patched already).
+- `RewardsSetSynchronizer.SelectRewardForPlayer` (patched already);
+- `OneOffSynchronizer.DoTreasureRoomRewards` (private; a chest).
 
 ## 2. The record
 
@@ -36,8 +40,8 @@ v0.115.0:
 | Key | Type | Content |
 |---|---|---|
 | 1 | uint | Player net ID. |
-| 2 | uint | What: 0 shop entry, 1 rest-site option, 2 reward. |
-| 3 | text | Which: the shop entry's kind as `shop_purchase` names it (`card_removal`, `relic`, ..., a Blitz entry's type name), the rest option's ID, or the reward's kind. |
+| 2 | uint | What: 0 shop entry, 1 rest-site option, 2 reward, 3 treasure chest. |
+| 3 | text | *opt* (absent for a chest) Which: the shop entry's kind as `shop_purchase` names it (`card_removal`, `relic`, ..., a Blitz entry's type name), the rest option's ID, or the reward's kind. |
 | 4 | text | *opt* Model ID (a shop's card, relic or potion). |
 | 5 | uint | *opt* Shop slot, or the reward's position in its set. |
 | 6 | uint | *opt* Reward set ID (the one kind 22 gave). |
@@ -57,8 +61,19 @@ Rules:
 `shop_cancelled` goes: Opened plus the empty choice says the same, earlier and for every kind. Keeping it would mean two ways
 to say one thing, with only shops having the second. It is a day old, no player has it, and two test tapes hold it.
 
-Cost, measured by inserting the records into copies and repacking: **+0.12%** on the 91 route-A tapes (1,241 records; 60
-to 160 bytes on a full run), +0.17% on the played and synthetic ones.
+Cost, measured by inserting the records into copies and repacking: **+0.12%** on the 91 route-A tapes (1,241 records; up
+to about 160 bytes on a full run), +0.17% on the played and synthetic ones. Those copies had no chest records and, of keys 7 and
+22-28, only the gap (23), so the real cost is a little more. A second measurement, by the session that started this one, on 12 other
+copies with a record for every reward claim gave +0.29%, and +0.44% with chests and the records for leaving (below) added.
+
+**Considered and left out:**
+
+- *A rest site, shop or rewards screen left.* Nothing uses a shop left. A rest site left with options unused is not a guess: the
+  game always skips them as the player leaves, so `SkipRecordingPlayersRestAsync` (about 10 lines) is right by construction. A
+  rewards screen left is only needed today to learn which reward was skipped, which Opened now says.
+- *A marker that a rest option is done.* RestOption (kind 10) is that marker already. `AwaitRestOptionsDoneAsync` waits for the
+  replaying game to get there, which no record can replace.
+- *The game's own messages beside every input*: the raw layer, taken out on 2026-12-12 (`next-format.md` section 6).
 
 ## 3. What each piece of Playback becomes
 
@@ -71,8 +86,8 @@ to 160 bytes on a full run), +0.17% on the played and synthetic ones.
 | `OpenCardRewardBeforeWaitAsync`, `OpenPlannedCardRewardAsync`, `PlannedCardReward`, `CardRewardsLeftOpen`, `CardRewardPlan.cs` | Gone |
 | `StepBack.EarlyChoice`, `StartedEarly`, `StartedEarlyPast` (Back and Take over) | Gone |
 | `SelectionAhead.cs` | Mostly gone: the game really asks, so the wait shows its request. See the risk below |
-| `OptionsStop.cs` | The wait at Opened is the options stop. Only the chest keeps its check |
-| `CoopView.RestOptionBeforeChoiceAsync`, `OpenRecordingPlayersRemovalAsync`, `OpenCardRewardForChoice` | Gone: the Opened is sent as that player's message |
+| `OptionsStop.cs` | Gone: the wait at Opened is the options stop, the chest's too |
+| `CoopView.RestOptionBeforeChoiceAsync`, `OpenRecordingPlayersRemovalAsync`, `OpenCardRewardForChoice`, `OpenRecordingPlayersChest` | Gone: the Opened is sent as that player's message |
 | `CoopView` claims and `AwaitCardTakenAsync` | Shorter |
 | Recorder `WatchShopAttempt`, `TakeCardClaim` before the pick | Gone |
 
@@ -85,8 +100,7 @@ cards too.
 
 **What stays, and why:**
 
-- The chest's options stop and `OpenRecordingPlayersChest`: opening a chest asks for no choice and nothing is wrong there.
-- `AwaitRestOptionsDoneAsync`: it waits for an option to finish, which is still needed.
+- `AwaitRestOptionsDoneAsync` and `SkipRecordingPlayersRestAsync` (section 2).
 - `StepBack.InsideOption` and script order in Back: they describe a choice inside an option, not a guess.
 - One reorder, for watching a teammate: on UKZK8EKNGQ67 a teammate's pick reached the recording machine before the reward it
   answers was open there. Key 7 pairs them exactly, so it is a few lines, not a look-ahead.
