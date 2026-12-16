@@ -559,6 +559,9 @@ internal sealed partial class ReplayController
             case StepRole.Info when step.Record is ConsoleCommandRecord command:
                 Log.Line($"#{step.Record.Index} step {step.Number}: {ConsoleReplay.Skipped(command)}");
                 return true;
+            case StepRole.Info when step.Record is RestOptionRecord rested && ReplayScript.OwnerOf(rested) is { } sleeper:
+                await CoopView.AwaitRestOptionsDoneAsync(this, sleeper);
+                return true;
             case StepRole.Info:
             case StepRole.Discarded:
                 return true;
@@ -1389,7 +1392,7 @@ internal sealed partial class ReplayController
         r.indexes is not { Count: > 0 } && r.deckCards is not { Count: > 0 } && r.combatCards is not { Count: > 0 }
         && r.mutableCards is not { Count: > 0 } && r.canonicalCards is not { Count: > 0 } && r.playerId == null;
 
-    /// <summary>An empty deck choice whose next shop purchase, before the room is left, is not a card removal.</summary>
+    /// <summary>An empty deck choice whose player's next shop purchase, before the room is left, is not a card removal.</summary>
     private bool IsCancelledShopRemoval(ReplayStep choiceStep)
     {
         if (!_choices.TryGetValue(choiceStep.Record.Index, out var decoded) || decoded.Result is not { } recorded) return false;
@@ -1397,7 +1400,7 @@ internal sealed partial class ReplayController
         for (int i = Cursor + 1; i < Script.Steps.Count; i++)
         {
             var record = Script.Steps[i].Record;
-            if (Script.IsTeammates(record)) continue;
+            if (ReplayScript.OwnerOf(record) is { } owner && owner != ((ChoiceRecord)choiceStep.Record).Owner) continue;
             if (record is ShopBuyRecord buy) return buy.EntryKind != ShopEntryKind.CardRemoval;
             if (record is BoundaryRecord { Type: BoundaryType.RoomExit } || record is ChoiceRecord) return true;
         }
@@ -1460,7 +1463,9 @@ internal sealed partial class ReplayController
                     return false;
                 }
                 // Messages arrive between actions in the live game; let a running action finish first.
-                await WaitUntilAsync(() => !RunManager.Instance.ActionExecutor.IsRunning, 10);
+                // Not the skip of a rest site: the action that leaves the room runs until every player's has come.
+                if (decoded.Message is not RestSiteSkippedMessage)
+                    await WaitUntilAsync(() => !RunManager.Instance.ActionExecutor.IsRunning, 10);
                 Log.Line($"#{step.Record.Index} step {step.Number}: {PlayerLabel(message.Sender)} sends {message.TypeName}");
                 if (host.Deliver(decoded.Message!, message.Sender)) return true;
                 Diverge(step, message.TypeName, "nothing in the game handles this message now");
@@ -1598,6 +1603,8 @@ internal sealed partial class ReplayController
         // Watching another seat: the recording player's rest option goes before their choice inside it (Smith's card).
         if (Script.IsRecordingPlayersAsTeammate(record) && !await CoopView.RestOptionBeforeChoiceAsync(this, step, host, record.Owner))
             return false;
+        if (Script.IsRecordingPlayersAsTeammate(record) && UiDriver.IsInShop && IsCancelledShopRemoval(step))
+            await CoopView.OpenRecordingPlayersRemovalAsync(this, step, host, record.Owner);
         // Watching another seat: a card reward the recording player opened and closed on its own screen has no claim
         // that opens it (see CoopView.OpenCardRewardForChoice), so it is opened here. A pick whose claim comes right
         // before it (Recorder 1.9.0 on), or right after it (a claim written after its pick), is opened by that claim; a

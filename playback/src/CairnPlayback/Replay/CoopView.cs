@@ -229,6 +229,19 @@ internal static class CoopView
     /// </summary>
     internal static async Task SkipRecordingPlayersRestAsync(ReplayController c, ReplayHostService host, ulong owner)
     {
+        await AwaitRestOptionsDoneAsync(c, owner);
+        if (RunManager.Instance.RestSiteSynchronizer.GetOptionsForPlayer(owner).Count == 0) return;
+        c.Log.Line($"{c.PlayerLabel(owner)} leaves the rest site with options unused: skipped, as their game did.");
+        host.Deliver(new RestSiteSkippedMessage { Location = Location }, owner);
+    }
+
+    /// <summary>
+    /// Waits until the rest-site options the tape has of this player in this room, up to the current step, are done in the
+    /// game. A tape writes an option once it is done, so what comes after it found its effect (780RCDWGJ94Z, 9DW7SEPGPVPS: the
+    /// room left right after a Smith, the card not upgraded yet).
+    /// </summary>
+    internal static async Task AwaitRestOptionsDoneAsync(ReplayController c, ulong owner)
+    {
         int chosen = 0;
         for (int i = Math.Min(c.Cursor, c.Script.Steps.Count - 1); i >= 0; i--)
         {
@@ -238,10 +251,23 @@ internal static class CoopView
             if (s.Record is AuxRecord { AuxType: AuxRecord.RestOption } aux && aux.Owner == owner) chosen++;
         }
         int Done() => RunManager.Instance.DebugOnlyGetState()?.CurrentMapPointHistoryEntry?.GetEntry(owner).RestSiteChoices.Count ?? 0;
-        if (Done() < chosen) await c.WaitUntilAsync(() => Done() >= chosen, 10);
-        if (RunManager.Instance.RestSiteSynchronizer.GetOptionsForPlayer(owner).Count == 0) return;
-        c.Log.Line($"{c.PlayerLabel(owner)} leaves the rest site with options unused: skipped, as their game did.");
-        host.Deliver(new RestSiteSkippedMessage { Location = Location }, owner);
+        if (Done() >= chosen) return;
+        c.SetWaiting($"Waiting for {c.PlayerLabel(owner)}'s rest site option to finish");
+        await c.WaitUntilAsync(() => Done() >= chosen, 10);
+    }
+
+    /// <summary>
+    /// The recording player opened the shop's card removal and closed it without a card: an empty choice on the tape, and no
+    /// record of the opening. Their game had sent the purchase before it, which takes the choice's ID on every machine;
+    /// without it each later choice of theirs is one off (9DW7SEPGPVPS floor 3, 0.37.1).
+    /// </summary>
+    internal static async Task OpenRecordingPlayersRemovalAsync(ReplayController c, ReplayStep step, ReplayHostService host, ulong owner)
+    {
+        var player = RunManager.Instance.DebugOnlyGetState()?.GetPlayer(owner);
+        if (player == null || InventoryFor(player)?.CardRemovalEntry is not { Id: { } id }) return;
+        c.Log.Line($"#{step.Record.Index} step {step.Number}: {c.PlayerLabel(owner)} opens the shop's card removal (closed without a card in the recording)");
+        host.Deliver(new MerchantEntryPurchasedMessage { id = id, Location = Location }, owner);
+        await Task.CompletedTask;
     }
 
     /// <summary>A rest-site option, by its index among that player's options.</summary>

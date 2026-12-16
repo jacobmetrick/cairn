@@ -565,7 +565,22 @@ The same tape showed a gap in the seat choice: a player who leaves a rest site w
 replay stopped at their `RestSiteSkippedMessage` (their game sends it on leaving, and so does this one: passed over now);
 the recording player's own skip is on no record, and the game would have waited for it for ever: it is sent as the room is
 left (`CoopView.SkipRecordingPlayersRestAsync`).
-Every co-op tape so far has two players; three or four are not tested anywhere in the replay.
+
+0.37.1: **the first three-player run** (9DW7SEPGPVPS, v0.114.0, played by the user in three windows, every player's tape in
+`tapes/three-players` of the main checkout; sts2-envs `coop NAME -Players 3`): fights with choices and early ends of the turn, a
+shop, a chest with a contested relic, a rest site used, smithed at and skipped, two split shared events. Nothing in the
+fights needed a change; three things outside them did, none of them about the number of players:
+- **A shop's card removal the recording player opened and closed without a card** has only an empty choice on the tape. Watched as
+  another player the purchase that asks was never sent, so each later choice of theirs was one ID off (parted at floor 4's
+  exit, then 10 s waits in every fight): `CoopView.OpenRecordingPlayersRemovalAsync`. A Smith closed the same way is the same
+  gap, not handled: no tape has one (`docs/SEAT-CHOICE.md` section 6).
+- **A teammate's skip of a rest site** waited 10 s for the action under way, which was the one that leaves the room and
+  waits for that skip. It is delivered at once.
+- **A rest-site option is waited for at its record** (a tape writes it once it is done; `AwaitRestOptionsDoneAsync`): the room
+  could be left with a Smith's card not upgraded yet.
+Proof (env `cn-three-chk`): each of the three tapes watched as each of the three players clean from the start, and from
+floors 2 to 8, 10 and 12 (81 seeks); Backs as players 1 and 3; the two-player and single-player samples as before. Four
+players, and v0.115 in the game, are not tested.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

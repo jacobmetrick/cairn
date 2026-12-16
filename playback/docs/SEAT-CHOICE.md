@@ -101,6 +101,8 @@ Not done in place, and why not: see the first paragraph. Nothing in the format w
 - **A rest site left with options unused (0.37.0).** V's `RestSiteSkippedMessage` is passed over (the game sends it itself as V
   leaves; the replay stopped there before); R's skip is on no record, so it is sent as the room is left, once R's options
   chosen there are done (the game waits for every player's rest site). 780RCDWGJ94Z floor 4, both players.
+- **R's card removal closed without a card (0.37.1).** An empty choice with no purchase after it: the purchase message that
+  asked for it is sent first, so R's choice IDs stay the recorded ones (9DW7SEPGPVPS floor 3, three players).
 - **A direct end of the turn** (`end_turn` Aux, Recorder 1.14.0, tapes made under AutoSlay or a tool) has no message a
   host could be handed: watched as another seat, R's direct end of turn stops the replay and says so (no such co-op tape
   exists). The watched player's own is made as before.
@@ -130,6 +132,8 @@ player's screens, a controller).
 
 ## 6. Not done
 
+- R's Smith opened and closed without a card, watched as another player: its option is on no `rest_option` Aux (only kind
+  10), so it is not sent and R's later choices would be one ID off, as the card removal was. No tape has one.
 - A seat that recorded nothing and a run where no seat recorded: nothing to watch.
 - Shared replay mode (players watching together, each on a seat) stays a stretch goal of its own (FEATURE-PARITY).
 - Take over stays single player (`TAKE-OVER.md` section 6).
