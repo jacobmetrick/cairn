@@ -434,7 +434,7 @@ internal static class FightCopies
     public static async Task<string?> RestoreAsync(ReplayController rc, int record)
     {
         // A resume held for its place (ResumeOrder) belongs to the state that goes: given to the game after the write-back it
-        // took an action ID of the state put back (0.39.2).
+        // took an action ID of the state put back (0.40.1).
         ResumeOrder.Reset();
         int at = Copies.FindIndex(c => c.Record == record && c.Kind == CopyKind.Fight);
         // The local player, whose hand the screen shows (CombatScreen.Refresh): watched as another seat it is not the first

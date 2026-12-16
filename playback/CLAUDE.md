@@ -679,6 +679,11 @@ the options, BHZSEBQ0SHYG 28 and 35, UKZK8EKNGQ67 17 and 12 as player 1, 10 and 
 0.40.1: no fight copy between a co-op turn's end and the enemies' turn, while the players' ready signals come in: the game queues the
 watched player's own, and a copy written back there lost it (9DW7SEPGPVPS as player 2, three players: 6 false divergences and 10 s waits
 with a Back at every decision, none now). A Back there loads.
+**Two players' choices open at once, the replay stopped between them**: the watched player's card resumed at once, though the
+tape has the teammate's first. A resume is now held while another player's comes before it on the tape (`ResumeOrder`), and goes
+right after that one. A held resume is dropped when a fight copy is written back (it took an action ID of the state put back).
+Proof (v0.114.0, 2026-12-16): the joiner's tape of `coop-rest` with a Back at every decision (140), which 0.40.0 parted at #213, and
+9DW7SEPGPVPS as player 2 (190), clean.
 
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar

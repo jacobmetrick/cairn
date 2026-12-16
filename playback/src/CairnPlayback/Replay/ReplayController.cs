@@ -1346,7 +1346,7 @@ internal sealed partial class ReplayController
     private const int EarlyResumeReach = 40;
 
     /// <summary>The resume at step <paramref name="at"/> is of an action whose record comes after it.</summary>
-    private bool IsEarlyResume(int at)
+    internal bool IsEarlyResume(int at)
     {
         if (Script.Steps[at].Record is not AuxRecord { AuxType: AuxRecord.ActionResumed, GameActionId: { } id }) return false;
         for (int i = at + 1; i < Script.Steps.Count && i <= at + EarlyResumeReach; i++)
@@ -1390,7 +1390,7 @@ internal sealed partial class ReplayController
             if (s.Record is AuxRecord { AuxType: AuxRecord.ActionResumed } r && !IsEarlyResume(i))
                 expected[r.Owner] = expected.GetValueOrDefault(r.Owner) + 1;
         }
-        bool Done() => expected.All(e => _liveResumes.GetValueOrDefault(e.Key) + ResumeOrder.HeldOf(e.Key) >= e.Value);
+        bool Done() => expected.All(e => _liveResumes.GetValueOrDefault(e.Key) + ResumeOrder.HeldOf(this, e.Key) >= e.Value);
         if (Done()) return;
         if (await WaitUntilAsync(Done, 5)) return;
         Log.Line($"#{step.Record.Index}: an earlier recorded action resume has not run in the game; going on.");

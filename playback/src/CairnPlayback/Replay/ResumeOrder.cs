@@ -13,7 +13,8 @@ namespace CairnPlayback;
 /// ID first. A player can queue cards while a teammate's action resolves; the tape has each card where it ran, after such a
 /// resume, though it was queued before it and has the lower ID. Given to the game at once, the resume took that ID and ran
 /// first. So while the next ID belongs to an action that comes later on the tape, it is held, and given to the game right
-/// after that action is queued.
+/// after that action is queued. And with two players choosing at once, a resume is held while the tape has another player's
+/// first (0.40.1): the watched player's own card resumed at once, where the replay waited between the two choices.
 /// </summary>
 internal static class ResumeOrder
 {
@@ -27,13 +28,16 @@ internal static class ResumeOrder
     private static ulong _since;
     /// <summary>The one call let through: a hook released can ask and resume inside its own call, which is judged anew.</summary>
     private static bool _pass;
+    /// <summary>The resume records still ahead of the replay's step whose resume the game has already.</summary>
+    private static readonly HashSet<int> Done = new();
 
-    /// <summary>The player's resumes held now.</summary>
-    internal static int HeldOf(ulong owner) => Held.Count(h => h.IsResume && h.Owner == owner);
+    /// <summary>The player's resumes held for an action still to be queued: that action is not to wait for them.</summary>
+    internal static int HeldOf(ReplayController c, ulong owner) => LaterOwner(c) == null ? 0 : Held.Count(h => h.IsResume && h.Owner == owner);
 
     internal static void Reset()
     {
         Held.Clear();
+        Done.Clear();
         _since = 0;
         _pass = false;
     }
@@ -56,16 +60,45 @@ internal static class ResumeOrder
             return true;
         }
         if (ReplayHostService.Current == null || ReplayController.Active is not { } c) return true;
-        // What came first goes first.
-        if (LaterOwner(c) is not { } later) return Held.Count == 0 || Hold(c, item(), null);
-        return Hold(c, item(), later);
+        var it = item();
+        if (WaitsFor(c, it) is { } first)
+        {
+            Held.Add(it);
+            c.Log.Line($"{it.What} waits for #{first}, which came before it.");
+            return false;
+        }
+        Passed(c, it);
+        return true;
     }
 
-    private static bool Hold(ReplayController c, Item item, int? later)
+    /// <summary>The record <paramref name="item"/> has to wait for, or null when it can go now.</summary>
+    private static int? WaitsFor(ReplayController c, Item item) => LaterOwner(c) ?? (item.IsResume ? EarlierResume(c, item.Owner) : null);
+
+    private static void Passed(ReplayController c, Item item)
     {
-        Held.Add(item);
-        c.Log.Line($"{item.What} waits for {(later is { } l ? $"#{l}, which was" : "what was")} queued before it.");
-        return false;
+        if (!item.IsResume) return;
+        foreach (var (index, owner) in ResumesAhead(c))
+            if (owner == item.Owner) { Done.Add(index); return; }
+    }
+
+    /// <summary>The resumes still to come on the tape, in their order.</summary>
+    private static IEnumerable<(int Index, ulong Owner)> ResumesAhead(ReplayController c)
+    {
+        for (int i = c.Cursor; i < c.Script.Steps.Count && i < c.Cursor + LookAhead; i++)
+        {
+            var s = c.Script.Steps[i];
+            if (s.Role is StepRole.Discarded or StepRole.ResumeEcho) continue;
+            if (s.Record is SessionRecord or BoundaryRecord { Type: BoundaryType.CombatEnd or BoundaryType.RoomExit }) yield break;
+            if (s.Record is AuxRecord { AuxType: AuxRecord.ActionResumed } r && !Done.Contains(r.Index) && !c.IsEarlyResume(i)) yield return (r.Index, r.Owner);
+        }
+    }
+
+    /// <summary>Another player's resume the tape has before this player's next one, or null.</summary>
+    private static int? EarlierResume(ReplayController c, ulong owner)
+    {
+        var ahead = ResumesAhead(c).ToList();
+        int own = ahead.FindIndex(r => r.Owner == owner);
+        return own > 0 ? ahead[0].Index : null;
     }
 
     /// <summary>An action was queued, or a frame passed: what can go now goes to the game.</summary>
@@ -73,8 +106,9 @@ internal static class ResumeOrder
     {
         while (Held.Count > 0)
         {
-            var item = Held[0];
-            int? later = LaterOwner(c);
+            // The first that can go; else the first, for the time limit.
+            var item = Held.FirstOrDefault(h => WaitsFor(c, h) == null) ?? Held[0];
+            int? later = WaitsFor(c, item);
             // Not while the replay waits for the viewer: only once it performs that action.
             if (later == null || c.Cursor >= c.Script.Steps.Count || c.Script.Steps[c.Cursor].Record.Index != later || c.PausedAt != null) _since = 0;
             else if (_since == 0) _since = Godot.Time.GetTicksMsec();
@@ -82,7 +116,8 @@ internal static class ResumeOrder
             if (!late && later != null) return;
             _since = 0;
             if (late) c.Log.Line($"{item.What} has waited {GiveUpSeconds} s for an action before it; it goes on now.");
-            Held.RemoveAt(0);
+            Held.Remove(item);
+            Passed(c, item);
             _pass = true;
             try { item.Call.Invoke(RunManager.Instance.ActionQueueSynchronizer, new[] { item.Argument }); }
             finally { _pass = false; }
@@ -109,6 +144,13 @@ internal static class ResumeOrderHold
 {
     [HarmonyPrefix]
     public static bool Prefix(uint id, MethodBase __originalMethod) => ResumeOrder.Allow(id, __originalMethod);
+
+    // The next one goes right after the one it waited for, before anything else takes its ID.
+    [HarmonyPostfix]
+    public static void Postfix()
+    {
+        if (ReplayController.Active is { } c) ResumeOrder.Release(c);
+    }
 }
 
 [HarmonyPatch(typeof(ActionQueueSynchronizer), "EnqueueHookAction")]
