@@ -139,4 +139,18 @@ v0.115.0.
 
 ## 6. As built
 
-@@BUILT@@
+- **The risk did not come true.** An open Smith, Cook, Mend, shop or Blitz selection is closed as the player's back arrow does and the room's
+  copy written back, exactly, so `SelectionAhead` is gone whole. It costs a real Back, 0.1 to 0.2 s. Take over at an open pick
+  goes back to the options first; called off, the replay stays there.
+- **Size:** +0.37% on the 91 re-recorded tapes, +381 bytes (+0.55%) on a full run.
+- **Lines:** Playback's sources 10,207 to 8,966 in the files touched (code without comments and blank lines 7,370 to 6,482), the
+  Recorder's 2,709 to 2,737. More than proposed: each opening is an ordinary step, so Back's and the overlay's own cases for
+  options, joined choices and landing on an open choice went too.
+- **Kept:** one reorder for a watched teammate's early pick (`MoveOpenedBeforeEarlyChoices`), never in the recording seat's view.
+- **Old tapes:** the manifest's and the v0.115 tapes converted (`Cairn.Tape.Check opened`, 12 tapes), route A re-recorded. The user's
+  game folder held one tape, an imported test tape. Tapes without capability 13 are refused with a message.
+- **Behaviour that differs:** the count has a few more decisions (a chest, a closed opening); a Back from after a rest option that
+  offered rewards stops at each of them, as Step does; a relic bought in a shop shows its cards; a teammate's relic pick before your
+  own chest opens shows your chest closed, as it was.
+- **Found on the way:** the same two-player script shows a resume order that can go wrong after a Back with two cards waiting at once
+  (`../../playback/CLAUDE.md` 0.40.0), not part of this.

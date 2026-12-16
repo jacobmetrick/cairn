@@ -91,11 +91,11 @@ run (a tape is repacked at its env's next launch, so the last of each env may be
 <!-- generated: NEW_SIZE_TABLE -->
 | Tapes | Count | Total | Median | Largest | Median per floor | Median against the old lean `.spgn` |
 |---|---:|---:|---:|---:|---:|---:|
-| All re-recorded | 69 | 2.6 MB | 32.5 KB | 158.1 KB | 3.06 KB | 31% |
-| 48-floor runs | 14 | 0.8 MB | 60.6 KB | 72.7 KB | 1.26 KB | 37% |
-| Solo, no mods | 37 | 1.5 MB | 35.5 KB | 72.7 KB | 1.71 KB | 35% |
-| Co-op (one seat) | 22 | 0.7 MB | 30.6 KB | 36.7 KB | 3.41 KB | 15% |
-| Modded | 10 | 0.4 MB | 34.8 KB | 158.1 KB | 4.66 KB | 5% |
+| All re-recorded | 69 | 2.8 MB | 33.5 KB | 158.4 KB | 3.21 KB | 32% |
+| 48-floor runs | 14 | 0.9 MB | 66.4 KB | 82.0 KB | 1.38 KB | 40% |
+| Solo, no mods | 37 | 1.6 MB | 37.5 KB | 82.0 KB | 1.85 KB | 38% |
+| Co-op (one seat) | 22 | 0.7 MB | 32.2 KB | 37.7 KB | 3.66 KB | 15% |
+| Modded | 10 | 0.5 MB | 35.6 KB | 158.4 KB | 4.79 KB | 6% |
 
 69 of 69 route-A tapes re-recorded.
 <!-- /generated: NEW_SIZE_TABLE -->
@@ -207,6 +207,19 @@ A played full run gains about 4 KB: on the 56–73 KB of a full `.cairn` run tha
 estimate of 4–5% for E12. A headless re-record's gaps are many small numbers with little to compress (0QMW's +6.7%).
 The hand-played runs also say what the cap of recorded tempo meets: a median think of 0.6–1.7 s, the longest 13–78 s
 (`playback/docs/DECISION-TIMING.md`).
+
+### Openings (Recorder 1.22.0, 2026-12-16): **slightly worse**, by choice (+0.4%)
+
+An Opened record (kind 19, `design/opened-record.md`) as a player opens a purchase, a rest option, a card, removal or upgrade reward,
+or a chest. The 91 tapes of `tapes\rra22` written again with and without their 1,500 openings and repacked: +0.37%; the 15 with
+over 1,800 records +381 bytes (+0.55%), 69,479 to 69,860 bytes on average. The size table above grew by more than that since
+`rra20` (Recorder 1.7.0 to 1.10.0): attention, decision timing and the run's end, each measured above, are in these tapes for
+the first time.
+
+`tapes\rra22` is the reference set from here on: all 69 route-A tapes (91 with each co-op seat) re-recorded by Recorder 1.22.0 (envs
+`cn-op-p1`, `-m1` to `-m6`), replayed by Playback 0.40.0 (`cn-op-replay`, `-w1` to `-w6`; the tapes without Workshop mods by the
+build before the merge with 0.39.0). Tapes from before 1.22.0 are refused. A replay has a few more steps than before: a chest's
+opening and one closed without a pick count.
 
 ### Old tapes over the whole inventory
 

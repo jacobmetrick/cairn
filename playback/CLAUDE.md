@@ -631,14 +631,26 @@ record of its own (`docs/SEAT-CHOICE.md` section 6). `docs/UI-MANUAL-TESTS.md` V
 0.40.0 (Recorder 1.22.0): **the tape says what a player opened before the choice it leads to**, and the code that worked it out
 is gone ("Openings" below). Gone: the look-ahead that started an input early, the Blitz purchases' reordering, `CardRewardPlan`,
 `SelectionAhead`, `OptionsStop`, the claims before their picks, `shop_cancelled`, and most of `CoopView`'s workarounds:
-@@LINES@@. New for the viewer: which of several card rewards was opened and skipped is known, not guessed; the pick of a relic
+about 1,240 lines out
+net, 890 of them code. New for the viewer: which of several card rewards was opened and skipped is known, not guessed; the pick of a relic
 bought in a shop shows its cards; a chest opens at its own step; Back from an open Smith or removal to its options makes a
 real Back (0.1 to 0.2 s; a view was put away before); Take over at such a pick goes back to the options first, so the room is
 the player's, and calling it off leaves the replay there. "As played" shows the options for the recorded time, no longer a share
 of the pick's. Two gaps closed: a co-op Smith (Cook, Mend) closed without a pick and watched as another player, and the
 card-removal reward, taken and closed. `--cairn-ui` gains `openings` (`Ui/UiCheckOpenings.cs`: a taken-over run opens, closes and
 takes a removal reward, a card reward, a Smith and a shop's removal); `to:RECORD` stops at an opening.
-@@PROOF@@
+A claim of a reward that asked for a pick now waits until the reward is taken, the watched player's too (a room left right after the
+pick had the card not in the deck yet).
+Proof (2026-12-16, v0.114.0, envs `cn-op-*`): the 91 tapes of route A, re-recorded by Recorder 1.22.0 (`tapes/rra22`), clean from the
+start and from floors 19, 30 and 46; every tape of sts2-envs' `cairn-manifest.json` (converted copies, the resume tape among them)
+from each seat. New tapes: `openings` (v0.114 and v0.115), clean with a Back at every decision; a co-op Smith closed
+(UKZK8EKNGQ67), clean from both seats with about 350 Backs each; two players' real game by the run driver (`coop-rest.txt`: each
+closes and uses Mend, Smith, Cook, the removal reward, the shop's removal), clean from both seats of both tapes, and with a Back
+at every decision in three of the four: on the joiner's own tape a Back before two cards that wait for a choice at once can let
+the local one resume first (checksum #213; not the openings). `--cairn-ui` `to:end:back`: LHDBKP9JATAT 58 picks and 48 stops at
+the options, BHZSEBQ0SHYG 28 and 35, UKZK8EKNGQ67 17 and 12 as player 1, 10 and 9 as player 2; Take over at a Smith's open cards;
+`duringplay` 25 presses. v0.115.0: the three converted tapes and `openings`, Backs included. Not seen in a window:
+`docs/UI-MANUAL-TESTS.md` W.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

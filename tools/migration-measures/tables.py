@@ -35,11 +35,12 @@ dual_old = {r['sha256']: r['old_check'] for r in (data('new-rerecord.tsv') or []
 
 
 def same_steps(new, old):
-    """The recorded seat's .cairn has as many steps as the old replay it recorded (the first seat of each). A co-op run's
+    """The recorded seat's .cairn has at least as many steps as the old replay it recorded (the first seat of each): from
+    Recorder 1.22.0 on a chest's opening and one closed without a pick are steps of their own. A co-op run's
     other seats are not compared: the old Playback watched the old tape as that seat with a script of its own, while the
     seat's .cairn holds what that replay recorded."""
     n, o = total_steps(new), total_steps(old)
-    return bool(n) and bool(o) and n == o
+    return bool(n) and bool(o) and int(n) >= int(o)
 
 
 def w(name, text):

@@ -342,7 +342,7 @@ as they always were the meaning-level records' own; the Recorder's optional roun
 and the reward's position in it when it was selected (keys 10 and 11), and the local player's card reward completed by
 a pick has its claim written **before** that pick's Choice. Playback 0.16.0 drives such a claim as an input (the reward
 at that set and position, then the pick answers its screen), so these picks need no look-ahead; older tapes keep the
-look-ahead and `CardRewardPlan`. (2026-12-16: both are gone, and the claim is after its pick again; every opening is an Opened
+look-ahead and `CardRewardPlan`. (2026-12-16, Playback 0.40.0: both are gone, and the claim is after its pick again; every opening is an Opened
 record, `opened-record.md`.)
 
 ## 7. Measurements
