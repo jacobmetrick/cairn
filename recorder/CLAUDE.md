@@ -122,8 +122,8 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
 - **Reward claims** (1.9.0; format spec 5.7): a RewardClaim carries the reward set's ID and the reward's position in it
   when it was selected (keys 10 and 11), from one prefix on the game's private `SelectRewardForPlayer(state, reward)`,
   which every player's pick goes through (`RewardSelectedPatch`; without it the local picks come from
-  `SelectLocalReward`, without the slot). The local player's card reward completed by a pick has its claim written
-  **before** that pick's Choice (`TakeCardClaim`), so Playback opens that reward and lets the pick answer it.
+  `SelectLocalReward`, without the slot). A card, removal or upgrade reward's claim is written once its pick completes it; what says it was opened is its
+  Opened record (below).
 - **Direct end turns** (1.14.0; format spec 5.7, aux `end_turn`): `DirectEndTurnPatch`, a prefix on the game's
   `PlayerCmd.EndTurn`. The end-turn button goes through `EndPlayerTurnAction` (an Action record), and a card (Void
   Form) or a death calls the command from inside a running action; a call with no action running, for the local player,
@@ -174,13 +174,20 @@ ending (it does not save) is closed as abandoned with no RunEnd (`CloseUnsavedBr
 first among the prefixes (1.15.0): Playback's driven-run guard skips `SaveRunHistory` and had kept the RunEnd's entry from
 being built for every re-record since Playback 0.25.1.
 
-## A purchase closed without a card (1.21.0)
+## What a player opens (1.22.0)
 
-A card removal, and a Blitz merchant's upgrade, transform, removal and enchantments, ask for a card before they are bought,
-and the player can close that. `shop_purchase` is written only once a purchase completes, so the tape had the empty choice and
-not what was opened. Now the Aux `shop_cancelled` follows that choice, naming the entry as `shop_purchase` does
-(`WatchShopAttempt`: the attempt's own task, when it ends with nothing bought). Not written for an attempt that asked nothing
-(sold out, too dear). For every player of a co-op run, as `shop_purchase`.
+An **Opened** record (kind 19, format spec 5.7, capability 13) as a player opens a shop entry, a rest-site option, a card, removal or
+upgrade reward, or a chest, before anything it asks or does, for every player of a co-op run. One place of the game's for each,
+which every player's opening goes through: `MerchantEntry.OnTryPurchaseUnsynchronized` (`ShopPatches`; only a purchase that can go
+ahead, and never the game's own, which passes `ignoreCost`), `RestSiteSynchronizer.BeforePlayerOptionChosen`,
+`RewardsSetSynchronizer.SelectRewardForPlayer` (`RewardSelectedPatch`) and `OneOffSynchronizer.DoTreasureRoomRewards`
+(`ChestOpeningPatch`). The click is this record's input (think time), not the purchase's or option's written later. A choice
+closed without a pick needs nothing more: the opening, an empty choice, and no purchase or claim. It replaced 1.21.0's
+`shop_cancelled` (one day, no player had it) and 1.9.0's local card claims before their picks. Why, and what it took out of
+Playback: `../docs/design/opened-record.md`.
+
+A tape in progress from before 1.22.0 is not continued (`TapeCatalog.PlanResume`): its header promises no openings, so the run goes on
+in a new tape that starts mid-run.
 
 ## A shared event's chosen option (1.20.0)
 

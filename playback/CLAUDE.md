@@ -607,6 +607,17 @@ the Aux ("the tape has a choice … but the game is not asking for one"; 8 diver
 through with it; its re-record by Recorder 1.21.0 is clean from both seats, Backs included. Both tapes are in sts2-envs'
 `cairn-manifest.json`. Not run on v0.115 (no Blitz tape of it), where both mods build.
 
+0.39.0 (Recorder 1.22.0): **the tape says what a player opened before the choice it leads to**, and the code that worked it out
+is gone ("Openings" below). Gone: the look-ahead that started an input early, the Blitz purchases' reordering, `CardRewardPlan`,
+`SelectionAhead`, `OptionsStop`, the claims before their picks, `shop_cancelled`, and most of `CoopView`'s workarounds:
+@@LINES@@. New for the viewer: which of several card rewards was opened and skipped is known, not guessed; the pick of a relic
+bought in a shop shows its cards; a chest opens at its own step; Back from an open Smith or removal to its options makes a
+real Back (0.1 to 0.2 s; a view was put away before); Take over at such a pick goes back to the options first, so the room is
+the player's, and calling it off leaves the replay there. "As played" shows the options for the recorded time, no longer a share
+of the pick's. Two gaps closed: a co-op Smith (Cook, Mend) closed without a pick and watched as another player, and the
+card-removal reward, taken and closed. `--cairn-ui` gains `openings` (`Ui/UiCheckOpenings.cs`: a taken-over run opens, closes and
+takes a removal reward, a card reward, a Smith and a shop's removal); `to:RECORD` stops at an opening.
+@@PROOF@@
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -615,7 +626,7 @@ through with it; its re-record by Recorder 1.21.0 is clean from both seats, Back
   `SeekTargets`, `SaveFacts` (the facts a landed seek is checked against), `CheckLine` (the check file's layout);
   for the replay: `Records` and `CborMap` (the meaning-level records, registry 3, as typed classes over Cairn.Tape's
   values), `ReplayScript` (each live record's role: input, choice, expected, check, info; `StartingAfter(record)` for a
-  seek), `NetIdTable` (header key 110), `DeckCrc`, `CardRewardPlan`. Ported from cairn-old-spgn `playback/src/Spgn`.
+  seek), `NetIdTable` (header key 110), `DeckCrc`. Ported from cairn-old-spgn `playback/src/Spgn`.
 - `src/CairnPlayback/Replay/`: the replay (design 11.1 "ported"), from cairn-old-spgn `playback/src/CairnPlayback`
   (c32aeabb): `ReplayController` (the old step loop, trimmed to the unattended check: no overlay, pause, take over,
   attention; watching as another seat came back in 0.30.0 with `CoopView`), `ConsoleReplay` and `TurnStartConsole` (kinds 15
@@ -792,19 +803,22 @@ another (a Blitz merchant's card-rewards purchases, floor 20 of BHZSEBQ0SHYG): t
 was written back with the second still up, its buttons rebuilt from a set the copy's run had not made yet, and the next
 claim threw ("BOW_SMACK must be added to a RunState") and parted at #689 (`rooms:4`; smallest `693:2`). An old bug: the
 plain replay and the treasure fix of 0.18.8 never touched it. 0.32.1: what comes before a decision is the script's
-order, not the record numbers (a Blitz purchase moves before its effects): `ReplayScript.Precedes`.
+order, not the record numbers: `ReplayScript.Precedes`.
 
-**Card claims (0.16.0, format spec 5.7).** Recorder 1.9.0 writes a RewardClaim's reward set ID and position (keys 10
-and 11) and the local player's card claim right before the pick that completes it. `ReplayScript` makes such a claim
-an input (`MarkCardClaimsBeforeTheirPicks`, `PickClaims`): `UiDriver.ClaimRewardAsync` clicks the reward at that set
-and position on the rewards screen (the screen's `_rewardsSet`; else by type and model, as for every older claim)
-and waits for the card screen, which the pick then answers. So those picks need no look-ahead (`started early
-because choice`); a card reward opened and closed without a pick, and every tape before 1.9.0, still use the look-ahead
-and `CardRewardPlan` (which counts such a claim after its pick); from the overlay such a pick waits with its reward opened first (0.32.0). The claim and its pick are one decision (one number in the count, so a tape has as many as before 1.9.0; for Back, made at the claim, or at the first pick when a reward takes two and the claim comes between them: J342LPTVTCR2 #113-#115). So the Back gate takes no
-copy at such a pick (0.18.1): the claim's gate took it, and the rewards screen under the open card screen is never idle,
-so 0.16.0 waited out the copy's 5 s at every card pick (MIGRATION-MEASURES "Back time"). A room copy's wait that times
-out is logged ("the copy's wait timed out"); a normal replay has none. The raw feed of 0.10.0 (`--cairn-feed=raw`, RawInputs fed through the game's local methods) was taken
-out with the raw layer: design 6, `docs/RAW-FEED.md`.
+**Openings (0.39.0, format spec 5.7, `../docs/design/opened-record.md`).** What a player opens (a shop entry, a rest option, a
+card, removal or upgrade reward, a chest) is an Opened record (kind 19) written before anything it asks or does, and the input
+the replay performs (`UiDriver.OpenAsync`; as the recording player's message when another seat is watched,
+`CoopView.OpenAsync`). What came of it (ShopBuy, `shop_purchase`, RestOption, `rest_option`, a claim) is information or
+expected. Nothing looks ahead and nothing is started early. `ReplayScript.Openers`: each of the watched player's choices and the
+opening that asked for it. A card reward and its first pick are one number in the count; every other opening has its own. The
+replay waits at the opening (the options on screen: `ReplayController.AtOptions`) and at the choice (its screen open), and Back
+stops at both (`StepBack.PreviousDecision` is the decision before in the script). The Back gate takes a copy at the opening and
+none at the choice (the room is never idle there); a Back to the choice starts from the opening's copy and the game opens it
+again (`room-copy-…+game`), and a Back from an open selection closes it as the player's back arrow does
+(`ReplayController.CloseAsked`, only where `CardSelectorPrefs.Cancelable`), then writes the copy back. A ShopBuy with no Opened is
+the game's own (Lord's Parasol). A tape without capability 13 (before Cairn Recorder 1.22.0) is refused
+(`ModBuildCheck.OldTape`); `Cairn.Tape.Check opened` converts copies. A room copy's wait that times out is logged ("the copy's
+wait timed out"); a normal replay has none.
 
 **Event fight starts (0.19.0, format spec 5.4 point 4).** Cairn Recorder 1.10.0 writes a checkpoint as a fight
 inside an event is entered: the run's save with the fight, unfinished, as its pre-finished room. The game's load
@@ -1026,6 +1040,6 @@ overlay's floor strip, `builds <tapes or folders> [--game=vX.Y.Z] [--mod=ID@VERS
 `selftest` (synthetic tapes written through `Cairn.Tape`: index, floors, room vs fight-end checkpoints, a rollback's
 superseded checkpoint, a tape in progress read with its tail, counters, refused encodings, save facts, check lines,
 a co-op seat's script (and watched as another seat), Sessions' echoes, a replay from a fight-end checkpoint, the tapes' rows, Run History's runs and a tape-only run's history, the floor strip,
-a card claim before its pick, the mod build check's comparison),
+openings and the choices they asked for, an older tape refused, the mod build check's comparison),
 then `build.ps1` against every sts2-envs game build from v0.114 on (warnings are errors). `Playback.Check info
 <tape>` lists a tape's room checkpoints as a seek sees them.

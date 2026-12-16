@@ -1,4 +1,7 @@
-# One record for what a player opens (proposal, 2026-12-16; not built)
+# One record for what a player opens
+
+**Built 2026-12-16** (Cairn Recorder 1.22.0, Playback 0.39.0), as proposed below and agreed with the user the same day; section 6
+says what came out differently. The format is in `../../format/spec.md` 5.7 and `../../format/registry.md` 3.12.
 
 Today many inputs are written when they finish. If one asks for a choice, the choice comes first on the tape and the
 record that says what asked for it comes after, or never when the choice is closed without a pick. Playback works the
@@ -45,7 +48,8 @@ v0.115.0:
 | 4 | text | *opt* Model ID (a shop's card, relic or potion). |
 | 5 | uint | *opt* Shop slot, or the reward's position in its set. |
 | 6 | uint | *opt* Reward set ID (the one kind 22 gave). |
-| 7 | uint | The player's next choice ID as it opens: the first choice with this ID or later belongs to it. |
+| 7 | uint | *opt* The player's next choice ID as it opens: the first choice with this ID or later belongs to it. |
+| 8 | uint | *opt* A shop entry's price (added while building: the replay compares it before it buys). |
 | 22-28 | | Decision timing: the click is this record's input, not the later purchase's. |
 
 Rules:
@@ -132,3 +136,7 @@ Unit tests and a format vector (taken, closed, nested, two card rewards, a teamm
 re-recorded, the manifest's played and synthetic tapes, Back at every decision on a sample, `--cairn-ui` `to:end:back` and
 Take over at the options and at an open pick, each seat of the co-op tapes. New small tapes for the two gaps. Both mods built for
 v0.115.0.
+
+## 6. As built
+
+@@BUILT@@

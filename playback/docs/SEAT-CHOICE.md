@@ -12,22 +12,22 @@ the whole run, every player included:
 | What | The recording player's (R) | A teammate's (V) |
 |---|---|---|
 | Combat: actions, choices, resumes, hook actions | Action, Choice, Aux records | the same records, with V as owner |
+| What a player opens: a purchase, a rest option, a card, removal or upgrade reward, a chest (Recorder 1.22.0) | Opened (kind 19), before anything it asks | Opened too, right after V's message |
 | Event options and shared-event votes | `event_option` Aux | V's `OptionIndexChosenMessage` / `VotedForSharedEventOptionMessage` (kind 13) |
 | A shared event's chosen option | the host's `SharedEventOptionChosenMessage` (on a host's own tape from Recorder 1.20.0 on) | the same record |
 | Rest-site options | `rest_option` Aux and RestOption (kind 10) | `rest_option` Aux and RestOption, plus V's `OptionIndexChosenMessage` |
 | Reward claims, purchases, Blitz purchases | RewardClaim, ShopBuy, `shop_purchase` Aux | the same records, plus V's `RewardSelectedMessage` / `MerchantEntryPurchasedMessage` |
-| A treasure chest's opening | nothing (inferred: the relic pick follows) | V's `TreasureChestOpenedMessage` |
 | A Crystal Sphere | each cell clicked (`crystal_sphere_click` Aux) | only V's `CrystalSphereRewardsMessage` (V's clicks never left V's machine) |
 | State | every checkpoint is the whole multiplayer save; boundaries hold every player's state (key 12), RNG counters per player | the same |
 | Attention, offers (format spec 5.12) | R's machine: R's screens and offers, every player's hovers, emotes and pings as R saw them | not recorded on V's machine |
 
 So **one seat's tape holds enough to watch any seat.** Run with V local, the replaying game (the host of an empty
 lobby, `ReplayHostService`) gets everything it needs: V's own decisions are performed on the screens as a local
-player's (V's claims, purchases and rest options from their records, V's event options, votes and chest from V's
+player's (V's openings and claims from their records, V's event options and votes from V's
 messages, V's Crystal Sphere finished with the items V uncovered), and R's out-of-combat decisions are handed to the
-game as the messages R's game sent a host: an event option or vote, a rest option by its index among R's options, a
-reward claim as `RewardSelectedMessage` (by the claim's set and position when Recorder 1.9.0 wrote them), a purchase as
-`MerchantEntryPurchasedMessage` with the entry's live ID, R's chest opened before R's first relic pick, R's Crystal Sphere
+game as the messages R's game sent a host: an event option or vote, a rest option opened by its index among R's options, a
+reward opened or claimed as `RewardSelectedMessage` (by its recorded set and position), a purchase opened as
+`MerchantEntryPurchasedMessage` with the entry's live ID, R's chest, R's Crystal Sphere
 played cell by cell on the host's copy of it. Combat goes through the teammates' paths unchanged. The checks (every
 player's state at each boundary, the state checksums of the whole combat) are the same whichever seat is local.
 
@@ -84,25 +84,16 @@ Not done in place, and why not: see the first paragraph. Nothing in the format w
 
 ## 4. New-world differences from the old port
 
-- **Card claims before their picks (Recorder 1.9.0, format spec 5.7).** R's card claim comes right before R's pick
-  now; the old world had it after. The claim opens the reward (`RewardSelectedMessage`), the pick follows as R's
-  `PlayerChoiceMessage`, and the replay then waits (at most 5 s) for the reward to be taken before R's next input
-  (`CoopView.AwaitCardTakenAsync`): with two card rewards in a row (a Blitz merchant's card-rewards entry, UKZK8EKNGQ67
-  floor 4) the second opened over the first left it unpicked, R's deck differed at the room's exit. A claim after the
-  pick (a teammate's, every claim before 1.9.0) keeps the old way (the pick is handed over first and held by the game).
-- **The watched player's rest-site option.** V's Smith pick comes before V's `rest_option`, with V's own
-  `OptionIndexChosenMessage` between them; the look-ahead that starts the option a choice belongs to now passes over
-  messages (743C77T9VBXN floor 6 watched as player 2 stopped at the pick).
-- **The recording player's rest-site option before their choice in it (0.31.5).** R's `rest_option` is written when
-  the option is done, after R's choice inside it (Smith's card) and after whatever V did meanwhile. Sent at its record, R's
-  Smith started after V's, so V always forged first (UKZK8EKNGQ67 floor 7: R picked at #487, V chose Smith at #488, R's
-  option done at #493). It is now sent before R's first choice inside it (`CoopView.RestOptionBeforeChoiceAsync`), and
-  not again at its record.
+- **What a player opened (0.39.0, Recorder 1.22.0).** Both players' openings stand on the tape before what they ask for
+  (`../CLAUDE.md` "Openings"): R's are sent as R's messages (`CoopView.OpenAsync`), V's are performed on the screens. Closed
+  without a pick is the same opening with an empty choice, so R's choice IDs stay the recorded ones. A reward R opened is waited for
+  at its claim (at most 5 s) before R's next input (`CoopView.AwaitRewardTakenAsync`): with two card rewards in a row (a Blitz
+  merchant's, UKZK8EKNGQ67 floor 4) the second opened over the first left it unpicked. V's pick can reach R's machine before the
+  opening it answers is made there (UKZK8EKNGQ67 floor 8): watched as V the opening goes first, by its next choice ID
+  (`ReplayScript.MoveOpenedBeforeEarlyChoices`). Before 0.39.0 each of these was worked out from the records after the choice.
 - **A rest site left with options unused (0.37.0).** V's `RestSiteSkippedMessage` is passed over (the game sends it itself as V
   leaves; the replay stopped there before); R's skip is on no record, so it is sent as the room is left, once R's options
   chosen there are done (the game waits for every player's rest site). 780RCDWGJ94Z floor 4, both players.
-- **R's card removal closed without a card (0.37.1).** An empty choice with no purchase after it: the purchase message that
-  asked for it is sent first, so R's choice IDs stay the recorded ones (9DW7SEPGPVPS floor 3, three players).
 - **A direct end of the turn** (`end_turn` Aux, Recorder 1.14.0, tapes made under AutoSlay or a tool) has no message a
   host could be handed: watched as another seat, R's direct end of turn stops the replay and says so (no such co-op tape
   exists). The watched player's own is made as before.
@@ -132,8 +123,6 @@ player's screens, a controller).
 
 ## 6. Not done
 
-- R's Smith opened and closed without a card, watched as another player: its option is on no `rest_option` Aux (only kind
-  10), so it is not sent and R's later choices would be one ID off, as the card removal was. No tape has one.
 - A seat that recorded nothing and a run where no seat recorded: nothing to watch.
 - Shared replay mode (players watching together, each on a seat) stays a stretch goal of its own (FEATURE-PARITY).
 - Take over stays single player (`TAKE-OVER.md` section 6).

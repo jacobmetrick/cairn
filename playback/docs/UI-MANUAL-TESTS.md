@@ -719,3 +719,17 @@ in a game started through Steam, and the map key (S9) without Spirebird.
 controller; BaseLib and SpireCodex from the Workshop; 5GA605Z88E8V by Import tape): the right stick's press (S23) does nothing
 there; the top bar's way (S22) works; the map key (S9, Tab) works, so it was Spirebird that took it in `cn-seat-win`. U22
 comes from it.
+
+## V. Openings (Playback 0.39.0, Recorder 1.22.0)
+
+The stops and screens are those of P and U2 to U4, U9; only these can look different. Needs a tape of Recorder 1.22.0 on.
+
+| # | Do | Expect |
+|---|---|---|
+| V1 | Step to a Smith's or a shop removal's cards, then Back | The rest site or shop again, its options usable, under a Back's still (0.1 to 0.2 s): the cards are closed and the room put back, where before only a view was put away |
+| V2 | The same, then Take over with the cards open | The cards close and the room is yours; Resume replay stays at the options, Step opens the cards again |
+| V3 | A relic bought in a shop that asks for cards (Gnarled Hammer, Punch Dagger, Dolly's Mirror, Kifuda) | Its cards are on screen for the wait at the pick (before: over the shop) |
+| V4 | Two card rewards up, one opened and skipped | The one the player skipped opens, not a guess |
+| V5 | A chest in co-op, watched as each player | Your chest opens at its own Step, when the player opened it; a teammate who picked before that picks over your closed chest |
+| V6 | As played, at a Smith or a card reward | The options for as long as the player looked at them, then the cards for as long |
+| V7 | Run History on a tape from before Recorder 1.22.0 | The charm dimmed: "Recorded by an older Cairn Recorder, before 1.22.0, which this Cairn Playback can't replay." |

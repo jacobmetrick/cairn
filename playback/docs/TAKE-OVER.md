@@ -74,33 +74,27 @@ Where the new design differs:
   and a load replays to the target. So a hand-off needs nothing special after either; the copy end is computed from the
   live replay's cursor, never from how it got there.
 - **Not allowed:** while a load, a Back, a seek or a fast-forward is under way (the button is disabled), in co-op,
-  while an input was started early for a later choice (a card reward opened ahead of its pick: `StepBack.StartedEarly`
-  marks it), while a choice the replay answers is open (its card selector holds the game's request), and where a step
-  was performed past the copy end (section 3); there the line says to Step once. While the game is still finishing the
+  and while a choice the replay answers is open (its card selector holds the game's request); there the line says to Step
+  once. A selection the player could have closed (a Smith's, a shop removal's) is closed first, by a Back to where it was
+  opened (0.39.0), so Take over works there and the room is the player's. While the game is still finishing the
   replay's last move (section 3), the move is refused with "try again in a moment" and Take over stays armed.
 
 ## 3. Where the copy ends
 
-The replay script is the tape's live records with roles, mostly in record order, but a purchase is moved before the
-records of its effects (`MovePurchasesBeforeTheirEffects`), and an aux can be written before the input it belongs to
-(`shop_purchase` before `ShopBuy`). So "the last record performed" is not the copy's end. The rule:
+The replay script is the tape's live records with roles, in record order (0.39.0; before, a Blitz purchase moved before its
+effects). The rule:
 
 > **copy end** = the lowest record number among the script's steps at or after the cursor (the steps not yet
 > performed), or the tape's record count when the replay is at the tape's end; then lowered to the first recorded
-> checksum the replay has not matched yet, and past a `shop_purchase` aux that sits right before the ShopBuy the replay
-> waits at.
+> checksum the replay has not matched yet.
 
-Two refinements found in the game (2026-12-13):
+Found in the game:
 
 - **A checksum still to come.** The replay matches checksums as the game makes them and does not wait for them, so at
   the player's speed the replay can wait at the next decision while the last move's action is still finishing (its
   "finished action execution" checksum not made yet). Copied, that checksum came twice (the copy's and the live one the
   Recorder heard after the hand-off; 0QMW9DE588F4 #316/#317). So the copy ends before it, and the live one takes its
   number. If any other performed step lies past that point, the hand-off waits ("try again in a moment").
-- **A purchase's aux.** The Recorder writes a purchase's `shop_purchase` aux and its ShopBuy from one handler, aux
-  first; the aux is information the replay passes on its way to the ShopBuy's wait, so it belongs to the purchase not
-  made yet (the old world's special case, now part of the rule).
-
 - **The source's own end (0.36.0).** A tape that ends in a Give Up ends with its RunEnd Boundary and RunEnd record. Past
   that end the player goes on with the run, so the copy stops before them (`ReplayScript.IsRunEnd`); copied, the branch had
   a run's end in its middle.

@@ -280,7 +280,7 @@ internal static partial class UiCheck
                 {
                     if (ReplaySession.Current?.Controller is not { } c) return "no replay";
                     if (c.Stuck != null) return $"stuck at {c.PausedAt?.Record.Describe()}: {c.Stuck}";
-                    if (c.AtOptions)
+                    if (c.AtOptions && c.PausedAt!.Record.Index < record)
                     {
                         // The stop before a choice opens (0.35.0): what is on screen there, then the Step that opens it.
                         options = Screen();
@@ -292,7 +292,7 @@ internal static partial class UiCheck
                         if (c.PausedAt is { } next && c.Script.Openers.GetValueOrDefault(next.Record.Index, -1) == at0 && Screen() == options)
                             return $"the Step from the options of #{at0} opened nothing ({options})";
                         // What was opened asked for nothing, and the next opening is waited at.
-                        if (c.AtOptions) continue;
+                        if (c.AtOptions && c.PausedAt!.Record.Index < record) continue;
                     }
                     if (c.PausedAt is { Role: Core.StepRole.Choice } pick && !c.Script.IsTeammates(pick.Record))
                     {
