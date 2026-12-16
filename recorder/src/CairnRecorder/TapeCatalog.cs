@@ -155,7 +155,8 @@ internal static class TapeCatalog
 /// write changes left out (<c>save_time</c>, <c>num_reloads</c>), re-serialized compactly. The players' drawings on the map
 /// too (1.21.1): no part of the run's state, and in co-op each machine writes them its own way, so a joiner's resume from the
 /// host's save was taken for a gap. Nor the run's clock (1.21.2): a joiner's is often a second off the host's. Nor the
-/// texts an event's choice is shown with in the run's history (1.22.1): each machine writes them for its own player alone.
+/// texts an event's choice is shown with in the run's history (1.22.1): each machine writes them for its own player alone. Keys are
+/// sorted (1.22.2): a joiner gets the host's save over the net, which lists the relic pools in another order.
 /// </summary>
 internal static class SaveHash
 {
@@ -174,7 +175,7 @@ internal static class SaveHash
                 foreach (var k in Ignored) o.Remove(k);
                 RemoveAll(o["map_point_history"], "variables");
             }
-            canonical = node?.ToJsonString() ?? "";
+            canonical = Sorted(node)?.ToJsonString() ?? "";
         }
         catch (JsonException)
         {
@@ -182,6 +183,13 @@ internal static class SaveHash
         }
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
     }
+
+    private static JsonNode? Sorted(JsonNode? node) => node switch
+    {
+        JsonObject o => new JsonObject(o.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => KeyValuePair.Create(p.Key, Sorted(p.Value)))),
+        JsonArray a => new JsonArray(a.Select(Sorted).ToArray()),
+        _ => node?.DeepClone(),
+    };
 
     private static void RemoveAll(JsonNode? node, string key)
     {

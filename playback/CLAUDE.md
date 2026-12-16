@@ -690,7 +690,7 @@ that record is its own, not the next one (0.40.1 held it then, and the teammate'
 
 0.40.3: no fight copy while a hook action is made but not started, or held for its place: a copy can't hold it (two spots of `coop-acts`
 with a Back at every decision). Known and left: a Back between the players' last clicks of a won co-op run (The Architect's Proceed),
-while the victory already plays, leaves the run without its end; a seek goes on from anywhere.
+while the victory already plays, leaves the run without its end.
 
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar

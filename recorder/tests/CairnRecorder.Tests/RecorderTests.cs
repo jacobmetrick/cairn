@@ -230,6 +230,9 @@ public class SessionTapeTests
         static string Hash(string mine, string theirs) => SaveHash.Of($"{{\"map_point_history\":[[{{\"player_stats\":[{{\"event_choices\":[{{\"key\":\"A\"{mine}}}]}},{{\"event_choices\":[{{\"key\":\"B\"{theirs}}}]}}]}}]]}}");
         Assert.Equal(Hash(",\"variables\":{\"Curse\":1}", ""), Hash("", ",\"variables\":{\"Curse\":1}"));
         Assert.NotEqual(Hash("", ""), SaveHash.Of("{\"map_point_history\":[]}"));
+        // Nor does the order of keys count, the net's being another; the order of a list does.
+        Assert.Equal(SaveHash.Of("{\"a\":{\"x\":[1,2],\"y\":2}}"), SaveHash.Of("{\"a\":{\"y\":2,\"x\":[1,2]}}"));
+        Assert.NotEqual(SaveHash.Of("{\"a\":[1,2]}"), SaveHash.Of("{\"a\":[2,1]}"));
 
         var resumed = TapeSink.Resume(mem, plan.TapeName!, _ => { });
         Assert.Equal(cp2 + 6, resumed.NextRecord);
