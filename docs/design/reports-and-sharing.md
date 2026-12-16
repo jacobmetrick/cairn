@@ -372,9 +372,10 @@ can be worked on separately.
 
 ## 11. Open questions
 
-1. **Proving stand-ins without a Steam co-op run.** That run is put off (`../FEATURE-PARITY.md`). Local co-op with long
-   IDs whose order differs from the seats can test nearly all of it; a real Steam tape would confirm it.
-2. Does Steam give a stranger's name by ID alone? A small test.
+1. **A real Steam co-op run, wanted before phase 1 starts** (the user raised it, 2026-12-16; `../FEATURE-PARITY.md`, "A co-op
+   run over the internet"). It shows where real IDs end up in a tape. Proving the stand-ins afterwards takes local co-op
+   with long IDs whose order differs from the seats, then a second, short Steam run.
+2. Does Steam give a stranger's name by ID alone? The same run can tell, if one player isn't a Steam friend.
 3. How the Workshop check treats an upload in Playback, and `ShowFolder`. Nothing is published: learn it from a private
    upload, or ask Mega Crit.
 4. Solomon: KVM and spare memory for the VM.
