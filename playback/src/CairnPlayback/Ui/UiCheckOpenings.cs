@@ -12,7 +12,7 @@ using MegaCrit.Sts2.Core.Rewards;
 namespace CairnPlayback;
 
 /// <summary>
-/// <c>openings</c> (0.39.0): a taken-over run of a normal game mode opens what asks for a card, closes it and takes it, once
+/// <c>openings</c> (0.40.0): a taken-over run of a normal game mode opens what asks for a card, closes it and takes it, once
 /// each, through the game's own buttons, for a tape with every kind of Opened record (format spec 5.7): a fight's
 /// card-removal rewards (Forbidden Grimoire's power by the console) and card reward, a Smith, a shop's card removal.
 /// </summary>

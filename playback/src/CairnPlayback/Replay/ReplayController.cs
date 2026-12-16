@@ -1019,6 +1019,12 @@ internal sealed partial class ReplayController
             && a.State is MegaCrit.Sts2.Core.Entities.Actions.GameActionState.GatheringPlayerChoice
                 or MegaCrit.Sts2.Core.Entities.Actions.GameActionState.ReadyToResumeExecuting);
 
+    /// <summary>Any player's action is paused for a choice or not yet run again after it (<see cref="AwaitingResume"/>).</summary>
+    internal static bool AnyAwaitingChoice =>
+        GameQueues.QueuedActions().Append(RunManager.Instance.ActionExecutor.CurrentlyRunningAction).Any(a => a?.State
+            is MegaCrit.Sts2.Core.Entities.Actions.GameActionState.GatheringPlayerChoice
+            or MegaCrit.Sts2.Core.Entities.Actions.GameActionState.ReadyToResumeExecuting);
+
     /// <summary>The first executed action not yet checked with this type and owner, or -1.</summary>
     private int FindObserved(string typeName, ulong owner)
     {
@@ -1100,7 +1106,13 @@ internal sealed partial class ReplayController
         }
         string? error;
         string what;
-        if (_broker.HasPending)
+        if (PlayerTarget.IsAsking)
+        {
+            // A co-op Mend: the game's targeting arrow asks whom to heal (0.39.0).
+            what = "player target";
+            error = await PlayerTarget.AnswerAsync(this, recorded);
+        }
+        else if (_broker.HasPending)
         {
             var request = _broker.Dequeue();
             what = request.Description;
@@ -1137,15 +1149,17 @@ internal sealed partial class ReplayController
         return true;
     }
 
-    private static string Summarize(NetPlayerChoiceResult r) => r.type switch
+    private string Summarize(NetPlayerChoiceResult r) => r.type switch
     {
+        // Never the net ID: on Steam runs that is a Steam ID.
+        PlayerChoiceType.Player => r.playerId is { } id ? PlayerLabel(id) : "no player",
         PlayerChoiceType.Index => $"index [{string.Join(",", r.indexes ?? new List<int>())}]",
         _ => r.ToString(),
     };
 
     /// <summary>The game asks for a choice now: a selector's request, a card reward's pick, a relic or bundle choice, a
     /// card screen shown without the selector.</summary>
-    private bool IsAskingForChoice() => _broker.HasPending || UiDriver.FindPendingCardReward() != null || UiDriver.FindPendingRelicSelection() != null
+    private bool IsAskingForChoice() => _broker.HasPending || PlayerTarget.IsAsking || UiDriver.FindPendingCardReward() != null || UiDriver.FindPendingRelicSelection() != null
         || UiDriver.FindPendingBundleSelection() != null || ScreenAnswer.FindPending() != null;
 
     /// <summary>A choice with nothing chosen: how a cancelled selection is recorded.</summary>
@@ -1153,8 +1167,9 @@ internal sealed partial class ReplayController
         r.indexes is not { Count: > 0 } && r.deckCards is not { Count: > 0 } && r.combatCards is not { Count: > 0 }
         && r.mutableCards is not { Count: > 0 } && r.canonicalCards is not { Count: > 0 } && r.playerId == null;
 
-    /// <summary>The selection the replay waits at can be closed without a card, as the player's back arrow does.</summary>
-    internal bool CanCloseAsked => !_stopped && !CombatManager.Instance.IsInProgress && _broker.Peek() is { Close: not null };
+    /// <summary>The selection the replay waits at can be closed without a card, as the player's back arrow (or a Mend's
+    /// cancel) does.</summary>
+    internal bool CanCloseAsked => !_stopped && !CombatManager.Instance.IsInProgress && (_broker.Peek() is { Close: not null } || PlayerTarget.IsAsking);
 
     /// <summary>
     /// Closes that selection: what asked for it (a Smith, a purchase) ends unused, so the room is idle and a copy from before
@@ -1163,7 +1178,8 @@ internal sealed partial class ReplayController
     internal void CloseAsked()
     {
         DeckSelectView.Close();
-        _broker.Dequeue().Close!();
+        if (PlayerTarget.IsAsking) PlayerTarget.CallOff();
+        else _broker.Dequeue().Close!();
     }
 
     // ---------------------------------------------------------------- teammates (co-op)
@@ -1206,6 +1222,9 @@ internal sealed partial class ReplayController
                     id = (uint?)resume.GameActionId;
                 }
                 if (id == null) return false;
+                // Two players choosing at once: each resumed action gets the next action ID, which the state checksum reads,
+                // so the resumes run in the recorded order (0.39.0; before, the watched player's own could come second).
+                await WaitForEarlierResumesAsync(step);
                 Log.Line($"#{step.Record.Index} step {step.Number}: {PlayerLabel(resume.Owner)} resumes action {id}");
                 host.Deliver(new RequestResumeActionAfterPlayerChoiceMessage { actionId = id.Value, location = location }, resume.Owner);
                 return true;

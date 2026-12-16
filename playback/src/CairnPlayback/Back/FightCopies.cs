@@ -347,7 +347,7 @@ internal static class FightCopies
     /// pick screen.</summary>
     private static NRewardsScreen? RewardScreenOf() =>
         RewardScreen.Current() ?? (CombatManager.Instance.IsInProgress ? null
-            : UiDriver.FindAll<NRewardsScreen>(MegaCrit.Sts2.Core.Nodes.NRun.Instance).FirstOrDefault(s => GodotObject.IsInstanceValid(s) && s.IsInsideTree()));
+            : UiDriver.FindAll<NRewardsScreen>(MegaCrit.Sts2.Core.Nodes.NRun.Instance).LastOrDefault(s => GodotObject.IsInstanceValid(s) && s.IsInsideTree()));
 
     /// <summary>The record of the fight's earliest copy, or null.</summary>
     public static int? Earliest => Copies.FirstOrDefault(c => c.Kind == CopyKind.Fight)?.Record;
@@ -399,10 +399,14 @@ internal static class FightCopies
         return starts;
     }
 
-    /// <summary>Before a fight action is issued, with the game idle.</summary>
+    /// <summary>
+    /// Before a fight action is issued, with the game idle. None while a player's action waits for their choice (co-op: the
+    /// other player acts meanwhile; 0.39.0): the answer completes a task a copy can't hold, so after a write-back the choice
+    /// was asked of nobody, or a teammate's completed its task twice. A Back there takes the copy before that action, else loads.
+    /// </summary>
     public static void Capture(ReplayController rc, int record)
     {
-        if (!On(rc) || !CombatManager.Instance.IsInProgress || Has(record)) return;
+        if (!On(rc) || !CombatManager.Instance.IsInProgress || Has(record) || ReplayController.AnyAwaitingChoice) return;
         try
         {
             CopyMeasure.Before();

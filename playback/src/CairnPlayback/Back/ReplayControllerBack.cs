@@ -191,7 +191,7 @@ internal sealed partial class ReplayController
         if (_roomOpener is { } o && o.Floor == floor && Script.Precedes(o.Record, step.Record.Index)
             && step.Record is not ActionRecord { TypeName: "NetVoteForMapCoordAction" }
             && RoomScreens.OptionUnderWay(kind)
-            && await WaitUntilAsync(() => !RoomScreens.OptionUnderWay(kind) || _broker.HasPending || MegaCrit.Sts2.Core.Nodes.Screens.Overlays.NOverlayStack.Instance?.Peek() != null, 3)
+            && await WaitUntilAsync(() => !RoomScreens.OptionUnderWay(kind) || IsAskingForChoice() || MegaCrit.Sts2.Core.Nodes.Screens.Overlays.NOverlayStack.Instance?.Peek() != null, 3)
             && RoomScreens.OptionUnderWay(kind))
             return o.Record;
         _roomOpener = (step.Record.Index, floor);

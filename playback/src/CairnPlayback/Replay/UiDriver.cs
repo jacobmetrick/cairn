@@ -265,7 +265,11 @@ internal static class UiDriver
 
     // ---------------------------------------------------------------- rewards
 
-    private static NRewardsScreen? RewardsScreen => FindAll<NRewardsScreen>(RunNode).FirstOrDefault(s => s.IsVisibleInTree());
+    /// <summary>The rewards screen on top. A room the console opened from a fight's rewards leaves that fight's screen in the
+    /// stack, under the next one (0.39.0; before, the first found was taken: the old, empty one).</summary>
+    private static NRewardsScreen? RewardsScreen =>
+        MegaCrit.Sts2.Core.Nodes.Screens.Overlays.NOverlayStack.Instance?.Peek() as NRewardsScreen
+        ?? FindAll<NRewardsScreen>(RunNode).LastOrDefault(s => s.IsVisibleInTree());
 
     public static bool IsRewardsScreenUp => RewardsScreen != null;
 

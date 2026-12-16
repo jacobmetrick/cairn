@@ -115,6 +115,7 @@ internal static partial class UiCheck
         if (MegaCrit.Sts2.Core.Nodes.Screens.Map.NMapScreen.Instance is { IsOpen: true }) return "map";
         if (MegaCrit.Sts2.Core.Nodes.Screens.Overlays.NOverlayStack.Instance?.Peek() is { } top) return top.GetType().Name;
         if (DeckSelectView.HandShown) return "hand selection";
+        if (PlayerTarget.IsAsking) return "player target";
         if (MegaCrit.Sts2.Core.Combat.CombatManager.Instance.IsInProgress) return "combat";
         return MegaCrit.Sts2.Core.Runs.RunManager.Instance.DebugOnlyGetState()?.CurrentRoom?.GetType().Name ?? "none";
     }
@@ -297,7 +298,7 @@ internal static partial class UiCheck
                     if (c.PausedAt is { Role: Core.StepRole.Choice } pick && !c.Script.IsTeammates(pick.Record))
                     {
                         string on = Screen();
-                        bool shown = on.EndsWith("Screen", StringComparison.Ordinal) || on.EndsWith("Selection", StringComparison.Ordinal) || on == "hand selection";
+                        bool shown = on.EndsWith("Screen", StringComparison.Ordinal) || on.EndsWith("Selection", StringComparison.Ordinal) || on is "hand selection" or "player target";
                         picks++;
                         if (!shown) unseen++;
                         Write($"  pick #{pick.Record.Index} floor {ReplaySession.Current.Floor}: {(shown ? on : $"not shown ({on})")}");
@@ -480,7 +481,7 @@ internal static partial class UiCheck
             }
             case "blitztour": // blitztour[:TYPE+TYPE][:SHOPS]: a taken-over Blitz run buys those items and closes the others' choices (0.38.0)
                 return await BlitzTourAsync(arg);
-            case "openings": // a taken-over run opens, closes and takes a removal reward, a card reward, a Smith and a shop's removal (0.39.0)
+            case "openings": // a taken-over run opens, closes and takes a removal reward, a card reward, a Smith and a shop's removal (0.40.0)
                 return await OpeningsAsync();
             case "pause": // the game's pause menu opened (as Escape or the top bar's pause button): its buttons written
             {

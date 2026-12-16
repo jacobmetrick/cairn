@@ -84,13 +84,13 @@ Not done in place, and why not: see the first paragraph. Nothing in the format w
 
 ## 4. New-world differences from the old port
 
-- **What a player opened (0.39.0, Recorder 1.22.0).** Both players' openings stand on the tape before what they ask for
+- **What a player opened (0.40.0, Recorder 1.22.0).** Both players' openings stand on the tape before what they ask for
   (`../CLAUDE.md` "Openings"): R's are sent as R's messages (`CoopView.OpenAsync`), V's are performed on the screens. Closed
   without a pick is the same opening with an empty choice, so R's choice IDs stay the recorded ones. A reward R opened is waited for
   at its claim (at most 5 s) before R's next input (`CoopView.AwaitRewardTakenAsync`): with two card rewards in a row (a Blitz
   merchant's, UKZK8EKNGQ67 floor 4) the second opened over the first left it unpicked. V's pick can reach R's machine before the
   opening it answers is made there (UKZK8EKNGQ67 floor 8): watched as V the opening goes first, by its next choice ID
-  (`ReplayScript.MoveOpenedBeforeEarlyChoices`). Before 0.39.0 each of these was worked out from the records after the choice.
+  (`ReplayScript.MoveOpenedBeforeEarlyChoices`). Before 0.40.0 each of these was worked out from the records after the choice.
 - **A rest site left with options unused (0.37.0).** V's `RestSiteSkippedMessage` is passed over (the game sends it itself as V
   leaves; the replay stopped there before); R's skip is on no record, so it is sent as the room is left, once R's options
   chosen there are done (the game waits for every player's rest site). 780RCDWGJ94Z floor 4, both players.

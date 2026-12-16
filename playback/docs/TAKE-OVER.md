@@ -76,12 +76,12 @@ Where the new design differs:
 - **Not allowed:** while a load, a Back, a seek or a fast-forward is under way (the button is disabled), in co-op,
   and while a choice the replay answers is open (its card selector holds the game's request); there the line says to Step
   once. A selection the player could have closed (a Smith's, a shop removal's) is closed first, by a Back to where it was
-  opened (0.39.0), so Take over works there and the room is the player's. While the game is still finishing the
+  opened (0.40.0), so Take over works there and the room is the player's. While the game is still finishing the
   replay's last move (section 3), the move is refused with "try again in a moment" and Take over stays armed.
 
 ## 3. Where the copy ends
 
-The replay script is the tape's live records with roles, in record order (0.39.0; before, a Blitz purchase moved before its
+The replay script is the tape's live records with roles, in record order (0.40.0; before, a Blitz purchase moved before its
 effects). The rule:
 
 > **copy end** = the lowest record number among the script's steps at or after the cursor (the steps not yet

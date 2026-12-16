@@ -720,16 +720,29 @@ controller; BaseLib and SpireCodex from the Workshop; 5GA605Z88E8V by Import tap
 there; the top bar's way (S22) works; the map key (S9, Tab) works, so it was Spirebird that took it in `cn-seat-win`. U22
 comes from it.
 
-## V. Openings (Playback 0.39.0, Recorder 1.22.0)
+## V. A co-op Mend (0.39.0)
+
+Tape: `MENDTAPE01`, the scripted run (sts2-envs `regression/tapes/cairn/synthetic/coop/`), either player's.
+
+| # | Do | Expect |
+|---|---|---|
+| V1 | Step to floor 3's rest site, and on | It waits at the options; the next Step puts the grey arrow from Mend towards the fire; the next turns it green onto the teammate, the reticle around them, "Heal Player 2 for 30% of their Max HP", for a moment; then they are healed |
+| V2 | Back from the arrow, Back again | To the options, then to the decision before |
+| V3 | Floor 5: the Mend that was called off | The arrow comes up and goes away; the options can be chosen again, and the next Mend heals |
+| V4 | Move the mouse over the other player and click while the arrow rests on the target | Nothing changes: the recorded player is healed |
+
+V1 to V3 seen in window pictures and by `--cairn-ui` on 2026-12-16; V4 only in the code.
+
+## W. Openings (Playback 0.40.0, Recorder 1.22.0)
 
 The stops and screens are those of P and U2 to U4, U9; only these can look different. Needs a tape of Recorder 1.22.0 on.
 
 | # | Do | Expect |
 |---|---|---|
-| V1 | Step to a Smith's or a shop removal's cards, then Back | The rest site or shop again, its options usable, under a Back's still (0.1 to 0.2 s): the cards are closed and the room put back, where before only a view was put away |
-| V2 | The same, then Take over with the cards open | The cards close and the room is yours; Resume replay stays at the options, Step opens the cards again |
-| V3 | A relic bought in a shop that asks for cards (Gnarled Hammer, Punch Dagger, Dolly's Mirror, Kifuda) | Its cards are on screen for the wait at the pick (before: over the shop) |
-| V4 | Two card rewards up, one opened and skipped | The one the player skipped opens, not a guess |
-| V5 | A chest in co-op, watched as each player | Your chest opens at its own Step, when the player opened it; a teammate who picked before that picks over your closed chest |
-| V6 | As played, at a Smith or a card reward | The options for as long as the player looked at them, then the cards for as long |
-| V7 | Run History on a tape from before Recorder 1.22.0 | The charm dimmed: "Recorded by an older Cairn Recorder, before 1.22.0, which this Cairn Playback can't replay." |
+| W1 | Step to a Smith's or a shop removal's cards, then Back | The rest site or shop again, its options usable, under a Back's still (0.1 to 0.2 s): the cards are closed and the room put back, where before only a view was put away |
+| W2 | The same, then Take over with the cards open | The cards close and the room is yours; Resume replay stays at the options, Step opens the cards again |
+| W3 | A relic bought in a shop that asks for cards (Gnarled Hammer, Punch Dagger, Dolly's Mirror, Kifuda) | Its cards are on screen for the wait at the pick (before: over the shop) |
+| W4 | Two card rewards up, one opened and skipped | The one the player skipped opens, not a guess |
+| W5 | A chest in co-op, watched as each player | Your chest opens at its own Step, when the player opened it; a teammate who picked before that picks over your closed chest |
+| W6 | As played, at a Smith or a card reward | The options for as long as the player looked at them, then the cards for as long |
+| W7 | Run History on a tape from before Recorder 1.22.0 | The charm dimmed: "Recorded by an older Cairn Recorder, before 1.22.0, which this Cairn Playback can't replay." |

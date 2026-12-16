@@ -152,11 +152,13 @@ internal static class TapeCatalog
 
 /// <summary>
 /// The hash a resume compares saves by (design 3.4): SHA-256 of the save's JSON with the fields a load or a later
-/// write changes left out (<c>save_time</c>, <c>num_reloads</c>), re-serialized compactly.
+/// write changes left out (<c>save_time</c>, <c>num_reloads</c>), re-serialized compactly. The players' drawings on the map
+/// too (1.21.1): no part of the run's state, and in co-op each machine writes them its own way, so a joiner's resume from the
+/// host's save was taken for a gap.
 /// </summary>
 internal static class SaveHash
 {
-    private static readonly string[] Ignored = { "save_time", "num_reloads" };
+    private static readonly string[] Ignored = { "save_time", "num_reloads", "map_drawings" };
 
     public static string Of(byte[] json) => Of(Encoding.UTF8.GetString(json));
 
