@@ -120,7 +120,7 @@ placeholder; with the mod back it draws as with the `.run` (`RUN-HISTORY.md` sec
 | D4 | Press W, then W again; the map key, then again, with the panel shown | The game's potion bar and map take the keys; the panel takes the focus back as each closes (0.34.2; section S) |
 | D5 | Arrow keys after F8 | Left and right move along the buttons, past greyed ones; up and down go from row to row as they are drawn (0.34.6): the buttons, Watch as (co-op), Floors, the strip; then Attention (a tape that has it); with Details open, playing or not, the speed slider and As played (a timed tape) come last (0.35.2). The focused control's tooltip is the panel's bottom line, above the details, and no row moves as the frame does (0.35.2; under the buttons before). Enter presses |
 | D6 | Use the keyboard, then the mouse | The gold frame goes away and tooltips show again on hover |
-| D7 | A controller | The game's top-bar navigation reaches the charm; once the panel has the focus, the stick moves through it and the strip |
+| D7 | A controller | The panel has the focus; the stick moves through it and the strip. The charm can't be reached yet (U19) |
 | D8 | Look at the panel during play | Top right, just under the top bar (0.12.0 to 0.18.2 put it off the bottom of the screen) |
 | D9 | Press Escape with the panel shown | The panel stays, under the pause menu's dimming and out of reach (no hover, no click); Resume brings it back over the game; the deck view and settings cover it the same way; the map doesn't |
 | D10 | Seek to another floor from the strip | The whole loading screen shows, with no panel over it; the panel comes back with the run |
@@ -685,6 +685,7 @@ P24–P34, Q5).
 | U16 | The tooltip line and shortened texts | Long texts (Watch as, As played) were cut off at the panel's edge, and shortened ones ended in a garbled "…". **Fixed in 0.35.3**: the line wraps, and over the open details it keeps three lines' height so that they don't move |
 | U17 | Back from the stop at the Rewards screen of a Blitz purchase (BHZSEBQ0SHYG `…1797079857` floor 20, #686 to #691, 0.35.1) | Lands right but takes 3.5 s: `RewardScreen.cs:77` waits 3 s for the rewards screen an option offered to close (the log has the input guard refusing "leave the rewards" just before), then Back goes by a load. Found in the log of the user's second look. **Fixed in 0.35.5**: wait two seconds or more at that stop, then Back: the shop at once; the same from any Rewards screen of a purchase or an event |
 | U18 | The tooltip line after F8 off and on, keys (0.35.2, 0.35.3) | The line is drawn over the panel's lower edge: the frame keeps the height it had without it. **Fixed in 0.35.4** |
+| U19 | A controller, the tape charm (0.35.5, Xbox Series X) | The user can't move into the top bar to it, so a controller can't hide the panel or show it again. The game's own map, deck and gear buttons are not reached by moving either: each has a controller button (`Hotkeys`), and the top-panel button (X) leads to the potions alone. Free on the game's list: the right stick's press; not known whether Steam Input passes it on. Open: the user's choice of the way in |
 
 **The second look, 2026-12-15** (the same env, Playback 0.35.1). Passed: O7, P5, P10, P24, P26, P29 and P31 (the stops of
 0.35.0: U2, U3, U4, U9), and D11 and S17–S20 (U1, U5, U6, U7). U12 to U15 come from it. Still to do: S14 with a
@@ -693,3 +694,8 @@ controller, the map key, U14 and U15 (done in 0.35.2), and U10 to U12 once they 
 **The third look, 2026-12-15** (the same env, Playback 0.35.3): U12, U14, U15 and U16 passed ("otherwise all was good"); U18
 comes from it. Still to do: S14 with a controller (the user, that evening), the map key, U18, and U10, U11 and U17 once they
 are fixed.
+
+**The fourth look, 2026-12-15, evening** (the same env, Playback 0.35.5, with an Xbox Series X controller, the first time a
+real one was used): S14 passed (S1, S2 and S8 with it), and with it the panel, the floor strip, Details and the slider, and
+the deck and the pause menu giving the focus back. U17 and U18 passed. U19 comes from it. Still to do: the map key, and U10,
+U11 and U19 once they are done.
