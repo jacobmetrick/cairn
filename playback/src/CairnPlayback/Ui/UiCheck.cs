@@ -330,6 +330,32 @@ internal static partial class UiCheck
                     .Select(c => $"{c!.Model?.Id.ToString() ?? "?"} at scale {c.Scale}, at {c.Position}").ToList() ?? new List<string>();
                 return small.Count > 0 ? "hand card node(s) not at rest (scale 1 at the holder's origin): " + string.Join(", ", small) : null;
             }
+            case "target": // a co-op Mend's arrow at the wait (0.40.5): the cursor shown, the viewer's mouse neither aims nor ends it
+            {
+                if (PlayerTarget.Describe(out var aim, out bool cursor, out bool lit) is not { } facts) return "no player is asked for";
+                Write("  " + facts);
+                if (!cursor && !MegaCrit.Sts2.Core.Nodes.CommonUi.NControllerManager.Instance!.IsUsingDirectionalNavigation) return "the cursor is hidden";
+                if (lit) return "a player is lit before the answer";
+                // Over each player a motion and a click, then the right button, as the viewer's mouse makes them.
+                foreach (var who in MegaCrit.Sts2.Core.Nodes.Rooms.NRestSiteRoom.Instance!.Characters)
+                {
+                    var at = who.Hitbox.GetGlobalTransform() * (who.Hitbox.Size * 0.5f);
+                    Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+                    await Frames(2);
+                    foreach (var button in new[] { MouseButton.Left, MouseButton.Right })
+                        foreach (bool down in new[] { true, false })
+                        {
+                            Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = button, Pressed = down, Position = at, GlobalPosition = at });
+                            await Frames(2);
+                        }
+                    if (PlayerTarget.Describe(out var now, out cursor, out lit) is not { } after) return "the viewer's click ended the targeting";
+                    Write($"  clicked at {at}: {after}");
+                    if (now.DistanceTo(aim) > 1f) return "the arrow follows the viewer's mouse";
+                    if (!cursor) return "the cursor is hidden after a click";
+                    if (lit) return "the viewer's mouse lights a player";
+                }
+                return null;
+            }
             case "hands": // a co-op chest's relic screen (docs/TREASURE-HANDS.md): the cursor shown, no hand following the mouse
             {
                 if (!await WaitAsync(() => TreasureHands.Describe(out _, out _) != null, 30)) return "no relic screen's hands";

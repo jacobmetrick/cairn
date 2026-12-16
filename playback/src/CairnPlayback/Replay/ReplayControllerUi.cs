@@ -196,7 +196,6 @@ internal sealed partial class ReplayController
             await WaitUntilAsync(() => IsAskingForChoice() || Session?.LeavesNextWait == true, 10);
             Waiting = null;
         }
-        PlayerTarget.AimAtNobody();
         if (_stopped || Session?.LeavesNextWait == true || _broker.Peek() is not { Show: { } show } asked) return;
         if (DeckSelectView.Show(show, asked.Description))
             Log.Line($"#{step.Record.Index} step {step.Number}: the card selection ({asked.Description}) is on screen for the wait at its pick.");

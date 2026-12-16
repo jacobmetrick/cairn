@@ -699,6 +699,15 @@ co-op one player has the turn alone, cards and potions aimed at the other by eac
 four tapes needed no change. With a Back at every decision the extra turns are clean (single player whole; co-op up to a
 console-given relic's card choice, which a Back between two console commands can't ask again).
 
+0.40.5, the user's look at a co-op Mend: **the mouse cursor stays while the targeting arrow is up.** The game's arrow follows the
+mouse and hides the cursor; the replay took it off the mouse only at the wait for the target, and a teammate's decision in
+between (MENDTAPE01 #105) is a stop too. Now it lets go as the replay opens the option (`PlayerTargetStarted`). With keys or a
+controller the panel lost the focus to the other player there (`GameFocus.Targeting` is the viewer's own targeting only), and the
+viewer's hover no longer lights a player. Mend is the only arrow a replay puts up: a card's or potion's target is in its recorded
+action. `--cairn-ui` gains `target`. Proof (v0.114.0, env `cn-mend-cur`, in a window): `to:105,target` failed on 0.40.4 ("mouse mode
+Hidden"), clean now at every Mend as both players, after Backs and with keys; a Back at every decision (142 and 140), clean.
+`docs/UI-MANUAL-TESTS.md` V.
+
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

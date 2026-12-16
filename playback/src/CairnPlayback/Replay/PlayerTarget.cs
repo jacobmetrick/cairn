@@ -1,6 +1,7 @@
 using System.Reflection;
 using Godot;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Multiplayer;
 using MegaCrit.Sts2.Core.Entities.Models;
 using MegaCrit.Sts2.Core.Entities.RestSite;
@@ -18,7 +19,8 @@ namespace CairnPlayback;
 /// The answer goes the way the player's hover and click do: the target's character is hovered (its reticle, the option's
 /// text naming them), then the targeting finishes. From the overlay it is held for a moment, the arrow on the target, so
 /// the viewer sees who was chosen. The option was opened at the step before (<see cref="Core.OpenedRecord"/>), so at the wait
-/// the game's own arrow is up, held aimed at nobody.
+/// the game's own arrow is up, held aimed at nobody from its start (0.40.5): a teammate's decision can come before the answer.
+/// Cards and potions need none of this: their target is in the recorded action, and the replay puts up no arrow.
 /// </para>
 /// </summary>
 internal static class PlayerTarget
@@ -57,13 +59,21 @@ internal static class PlayerTarget
         }
         if (c.Session != null) await c.SleepAsync(HoldSeconds);
         if (!IsAsking) return "the targeting ended by itself";
-        // Hovered again last: the viewer's mouse may have passed over another player.
-        if (target != null) Hover(target);
         Finish.Invoke(targets, new object[] { target == null });
         return null;
     }
 
-    private static void Hover(NRestSiteCharacter target) => target.Hitbox.EmitSignal(Control.SignalName.MouseEntered);
+    private static bool _hovering;
+
+    /// <summary>A hover that is the viewer's, over the replay's targeting: it would light the arrow and name that player.</summary>
+    internal static bool IsViewersHover => !_hovering && IsReplays;
+
+    private static void Hover(NRestSiteCharacter target)
+    {
+        _hovering = true;
+        try { target.Hitbox.EmitSignal(Control.SignalName.MouseEntered); }
+        finally { _hovering = false; }
+    }
 
     private static void AimAt(NTargetManager targets, NRestSiteCharacter target)
     {
@@ -79,8 +89,8 @@ internal static class PlayerTarget
         Hover(target);
     }
 
-    /// <summary>For a wait: the arrow up and aimed at nobody, towards the fire between the players; it would follow the viewer's
-    /// mouse.</summary>
+    /// <summary>The arrow up and aimed at nobody, towards the fire between the players. The game has it follow the viewer's mouse,
+    /// with the cursor hidden, which the viewer needs for the overlay; this shows the cursor again.</summary>
     public static void AimAtNobody()
     {
         if (!IsAsking || Arrow?.GetValue(NTargetManager.Instance) is not NTargetingArrow { Visible: true } arrow) return;
@@ -90,8 +100,35 @@ internal static class PlayerTarget
         arrow.UpdateDrawingTo(arrow.GetViewportRect().Size * new Vector2(0.5f, 0.6f));
     }
 
+    private static readonly FieldInfo? FollowMouse = typeof(NTargetingArrow).GetField("_followMouse", Private);
+    private static readonly PropertyInfo? HoveredNode = typeof(NTargetManager).GetProperty("HoveredNode", Private);
+    private static readonly FieldInfo? AimedAt = typeof(NTargetingArrow).GetField("_toPosition", Private);
+
+    /// <summary>For <c>--cairn-ui</c>'s <c>target</c>: the arrow and the mouse cursor in one line, where the arrow aims, whether on a player;
+    /// null when no player is asked for.</summary>
+    internal static string? Describe(out Vector2 aim, out bool cursor, out bool onPlayer)
+    {
+        aim = default;
+        onPlayer = HoveredNode?.GetValue(NTargetManager.Instance) != null;
+        cursor = Input.MouseMode == Input.MouseModeEnum.Visible;
+        if (!IsAsking || Arrow?.GetValue(NTargetManager.Instance) is not NTargetingArrow arrow) return null;
+        aim = AimedAt?.GetValue(arrow) is Vector2 to ? to : default;
+        return $"arrow shown {arrow.Visible}, follows the mouse {FollowMouse?.GetValue(arrow)}, aims at {aim}{(onPlayer ? ", a player lit" : "")}, mouse mode {Input.MouseMode}";
+    }
+
     /// <summary>Calls the targeting off, as the player's cancel does: the option ends unused (a Back from the wait).</summary>
     public static void CallOff() => Finish?.Invoke(NTargetManager.Instance, new object[] { true });
+}
+
+/// <summary>The replay opened the option (0.40.5): the arrow lets go of the viewer's mouse at once, whatever the next stop is.</summary>
+[HarmonyPatch(typeof(NTargetManager), nameof(NTargetManager.StartTargeting), typeof(TargetType), typeof(Vector2), typeof(TargetMode), typeof(Func<bool>), typeof(Func<Node, bool>))]
+internal static class PlayerTargetStarted
+{
+    [HarmonyPostfix]
+    public static void Postfix()
+    {
+        if (ReplayInputGuard.Guarding != null) PlayerTarget.AimAtNobody();
+    }
 }
 
 [HarmonyPatch(typeof(NTargetManager), nameof(NTargetManager._Input))]
@@ -99,6 +136,20 @@ internal static class PlayerTargetViewersInput
 {
     [HarmonyPrefix]
     public static bool Prefix() => !PlayerTarget.IsReplays;
+}
+
+[HarmonyPatch(typeof(NTargetManager), nameof(NTargetManager.OnNodeHovered))]
+internal static class PlayerTargetViewersHover
+{
+    [HarmonyPrefix]
+    public static bool Prefix() => !PlayerTarget.IsViewersHover;
+}
+
+[HarmonyPatch(typeof(NTargetManager), nameof(NTargetManager.OnNodeUnhovered))]
+internal static class PlayerTargetViewersUnhover
+{
+    [HarmonyPrefix]
+    public static bool Prefix() => !PlayerTarget.IsViewersHover;
 }
 
 [HarmonyPatch(typeof(NTargetManager), nameof(NTargetManager.CancelTargeting))]

@@ -730,8 +730,13 @@ Tape: `MENDTAPE01`, the scripted run (sts2-envs `regression/tapes/cairn/syntheti
 | V2 | Back from the arrow, Back again | To the options, then to the decision before |
 | V3 | Floor 5: the Mend that was called off | The arrow comes up and goes away; the options can be chosen again, and the next Mend heals |
 | V4 | Move the mouse over the other player and click while the arrow rests on the target | Nothing changes: the recorded player is healed |
+| V5 | With the mouse, Step from the options to the teammate's own decision (#105), then to the target (#107) | The cursor shows at both with the arrow up, and works on the panel; moving it over a player lights nobody |
+| V6 | The same with the arrow keys or a controller | The focus stays on the panel |
 
-V1 to V3 seen in window pictures and by `--cairn-ui` on 2026-12-16; V4 only in the code.
+**The user's look, 2026-12-16** (env `cn-play-coop`, Playback 0.40.4): the Mend itself looked good. While the arrow was up there was
+no cursor (V5), fixed in 0.40.5. V4 to V6 checked by `--cairn-ui`'s `target` and `overlayfocus` in a window; 0.40.5 not yet seen by
+the user. Floors 3 to 9 of this run are the console's rooms: the game writes no save there, so Run History's page shows nine
+floors, the overlay's strip two, and a click on one of the others says "not on this tape".
 
 ## W. Openings (Playback 0.40.0, Recorder 1.22.0)
 

@@ -78,9 +78,10 @@ internal static class GameFocus
         return NGame.Instance is { } g && (Up(g.FeedbackScreen) || Up(g.InspectCardScreen) || Up(g.InspectRelicScreen)) || NDevConsole.IsConsoleVisible;
     }
 
-    /// <summary>The viewer picks a target (a potion's, after Use): the game moves the focus among the targets.</summary>
+    /// <summary>The viewer picks a target (a potion's, after Use): the game moves the focus among the targets. Not the
+    /// replay's own targeting (a co-op Mend; 0.40.5): nothing there is the viewer's to pick.</summary>
     private static bool Targeting() =>
-        NRun.Instance?.GlobalUi?.TargetManager is { } t && GodotObject.IsInstanceValid(t) && t.IsInSelection;
+        NRun.Instance?.GlobalUi?.TargetManager is { } t && GodotObject.IsInstanceValid(t) && t.IsInSelection && !PlayerTarget.IsReplays;
 
     private static Loan PlaceOf(Control control)
     {
