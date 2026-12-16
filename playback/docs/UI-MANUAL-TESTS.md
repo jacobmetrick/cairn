@@ -719,3 +719,16 @@ in a game started through Steam, and the map key (S9) without Spirebird.
 controller; BaseLib and SpireCodex from the Workshop; 5GA605Z88E8V by Import tape): the right stick's press (S23) does nothing
 there; the top bar's way (S22) works; the map key (S9, Tab) works, so it was Spirebird that took it in `cn-seat-win`. U22
 comes from it.
+
+## V. A co-op Mend (0.39.0)
+
+Tape: `MENDTAPE01`, the scripted run (sts2-envs `regression/tapes/cairn/synthetic/coop/`), either player's.
+
+| # | Do | Expect |
+|---|---|---|
+| V1 | Step to floor 3's rest site, and on | It waits at the options; the next Step puts the grey arrow from Mend towards the fire; the next turns it green onto the teammate, the reticle around them, "Heal Player 2 for 30% of their Max HP", for a moment; then they are healed |
+| V2 | Back from the arrow, Back again | To the options, then to the decision before |
+| V3 | Floor 5: the Mend that was called off | The arrow comes up and goes away; the options can be chosen again, and the next Mend heals |
+| V4 | Move the mouse over the other player and click while the arrow rests on the target | Nothing changes: the recorded player is healed |
+
+V1 to V3 seen in window pictures and by `--cairn-ui` on 2026-12-16; V4 only in the code.

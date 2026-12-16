@@ -132,7 +132,7 @@ player's screens, a controller).
 
 ## 6. Not done
 
-- R's Smith opened and closed without a card, watched as another player: its option is on no `rest_option` Aux (only kind
+- R's Smith (or Cook, or Mend, seen 2026-12-16) opened and closed without a pick, watched as another player: its option is on no `rest_option` Aux (only kind
   10), so it is not sent and R's later choices would be one ID off, as the card removal was. No tape has one.
 - A seat that recorded nothing and a run where no seat recorded: nothing to watch.
 - Shared replay mode (players watching together, each on a seat) stays a stretch goal of its own (FEATURE-PARITY).

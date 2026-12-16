@@ -1461,6 +1461,9 @@ internal sealed partial class ReplayController
                     id = (uint?)resume.GameActionId;
                 }
                 if (id == null) return false;
+                // Two players choosing at once: each resumed action gets the next action ID, which the state checksum reads,
+                // so the resumes run in the recorded order (0.39.0; before, the watched player's own could come second).
+                await WaitForEarlierResumesAsync(step);
                 Log.Line($"#{step.Record.Index} step {step.Number}: {PlayerLabel(resume.Owner)} resumes action {id}");
                 host.Deliver(new RequestResumeActionAfterPlayerChoiceMessage { actionId = id.Value, location = location }, resume.Owner);
                 return true;

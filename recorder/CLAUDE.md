@@ -104,7 +104,8 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
 - **Resume** (a save loaded: `RunState.FromSerializable` prefix): the loaded save's hash (JSON without `save_time`,
   `num_reloads`) against the in-progress tapes of the same run key, each checkpoint's save put through the game's own
   load round trip first (`SaveManager.FromJson` then `ToJson`: the game's load is lossy, so a save never equals the
-  checkpoint it came from as written; found in a played save and quit, 2026-12-11): continue, rollback or gap in that tape (a new
+  checkpoint it came from as written; found in a played save and quit, 2026-12-11), and without the map's drawings (1.21.1:
+  each machine of a co-op run writes them its own way, so a joiner's resume was a gap): continue, rollback or gap in that tape (a new
   segment, Session record, point-0 Checkpoint of the loaded save), else a new tape that starts mid-run (header 143).
   Closed or damaged tapes are never resumed.
 - **Session in place** (1.3.0; format spec 5.6, Session key 42 = 3): while recording a replay (`record_unsaved_runs`),

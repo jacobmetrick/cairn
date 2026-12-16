@@ -607,6 +607,27 @@ the Aux ("the tape has a choice … but the game is not asking for one"; 8 diver
 through with it; its re-record by Recorder 1.21.0 is clean from both seats, Backs included. Both tapes are in sts2-envs'
 `cairn-manifest.json`. Not run on v0.115 (no Blitz tape of it), where both mods build.
 
+0.39.0 (Recorder 1.21.1): **a co-op Mend replays, and four things a scripted co-op run found.** The tapes are made by real
+games that a test mod plays (sts2-envs `tools/run-driver`, `sts2env.ps1 drive`), so each player has a recorded tape.
+- **Mend** (a rest site's option that heals a teammate) asks with the game's targeting arrow (`NTargetManager`), no card
+  selector and no screen; the tape has a choice of type Player. The replay stopped there ("the game is not asking for one").
+  `Replay/PlayerTarget.cs` answers it as a hover and a click do, or calls it off; from the overlay the arrow rests on the
+  target 0.8 s, with the game's reticle and "Heal Player 2 for â€¦". It waits as a Smith does (0.34.0, 0.35.0): at the options,
+  then with the arrow up, aimed at nobody, the option not started. The viewer's click, cancel key or change of input device
+  does not end the replay's targeting. Logs name the target by player number, never the net ID; so do a load's counters.
+- **Back in a co-op fight where one player acts while another's card waits for its choice**: no fight copy is taken there
+  (`AnyAwaitingChoice`). The answer completes a task a copy can't hold, so after a write-back the choice was asked of nobody or
+  a teammate's was completed twice.
+- **Two players choosing at once**: a teammate's resume waits for the resumes before it. Each resumed action gets the next
+  action ID, which the state checksum reads, and they came in the other order.
+- **A load after several rooms at one map point** (the console's `room`, `event`, `fight`) goes on from the recorded room number
+  (`CheckpointLoad.ApplyRoomNumber`): a co-op message names its room by it, and a teammate's later messages were held for ever.
+- **Rewards after the console left a rewards screen**: the screen on top is taken, not the old one under it.
+Proof (v0.114.0, 2026-12-16, env `cn-gap-chk`): a two-player run with a Mend by each player and one called off by each, from each
+player's own tape, whole and with a Back at every decision (69 and 67), clean; `--cairn-ui` `to:134:back` through the three
+Mends; window pictures of the arrow. Watched as the other player it parts where a Mend was called off: that option is on no
+record of its own (`docs/SEAT-CHOICE.md` section 6). `docs/UI-MANUAL-TESTS.md` V.
+
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

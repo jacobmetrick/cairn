@@ -342,7 +342,7 @@ internal static class FightCopies
     /// pick screen.</summary>
     private static NRewardsScreen? RewardScreenOf() =>
         RewardScreen.Current() ?? (CombatManager.Instance.IsInProgress ? null
-            : UiDriver.FindAll<NRewardsScreen>(MegaCrit.Sts2.Core.Nodes.NRun.Instance).FirstOrDefault(s => GodotObject.IsInstanceValid(s) && s.IsInsideTree()));
+            : UiDriver.FindAll<NRewardsScreen>(MegaCrit.Sts2.Core.Nodes.NRun.Instance).LastOrDefault(s => GodotObject.IsInstanceValid(s) && s.IsInsideTree()));
 
     /// <summary>The record of the fight's earliest copy, or null.</summary>
     public static int? Earliest => Copies.FirstOrDefault(c => c.Kind == CopyKind.Fight)?.Record;
