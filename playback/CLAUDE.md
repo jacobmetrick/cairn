@@ -676,6 +676,11 @@ the options, BHZSEBQ0SHYG 28 and 35, UKZK8EKNGQ67 17 and 12 as player 1, 10 and 
 `duringplay` 25 presses. v0.115.0: the three converted tapes and `openings`, Backs included. Not seen in a window:
 `docs/UI-MANUAL-TESTS.md` W.
 
+0.40.1: no fight copy between a co-op turn's end and the enemies' turn, while the players' ready signals come in: the game queues the
+watched player's own, and a copy written back there lost it (9DW7SEPGPVPS as player 2, three players: 6 false divergences and 10 s waits
+with a Back at every decision, none now). A Back there loads.
+
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
