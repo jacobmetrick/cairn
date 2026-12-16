@@ -10,6 +10,7 @@ using MegaCrit.Sts2.Core.GameActions;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Map;
 using MegaCrit.Sts2.Core.Multiplayer.Messages.Game;
+using MegaCrit.Sts2.Core.Multiplayer.Messages.Game.Sync;
 using MegaCrit.Sts2.Core.Runs;
 
 namespace CairnPlayback;
@@ -888,6 +889,22 @@ internal sealed partial class ReplayController
             var s = Script.Steps[i];
             if (s.Role is StepRole.Discarded or StepRole.ResumeEcho || s.Record is not ActionRecord { TypeName: nameof(NetMoveToMapCoordAction) } move) continue;
             return _actions.TryGetValue(move.Index, out var decoded) && decoded is { Ok: true, Action: NetMoveToMapCoordAction to } ? to.destination : null;
+        }
+        return null;
+    }
+
+    /// <summary>The option the recorded party's shared event took on <paramref name="page"/> after the votes under way, or null
+    /// when the tape does not hold it (a host's tape from before Cairn Recorder 1.20.0).</summary>
+    internal uint? NextRecordedSharedOption(uint page)
+    {
+        for (int i = Cursor; i < Script.Steps.Count; i++)
+        {
+            var s = Script.Steps[i];
+            if (s.Role is StepRole.Discarded or StepRole.ResumeEcho) continue;
+            if (s.Record is BoundaryRecord { Type: BoundaryType.RoomExit or BoundaryType.RoomEnter }) return null;
+            if (s.Record is NetMessageRecord message && _messages.TryGetValue(message.Index, out var decoded) && decoded.Ok
+                && decoded.Message is SharedEventOptionChosenMessage chosen && chosen.pageIndex == page)
+                return chosen.optionIndex;
         }
         return null;
     }

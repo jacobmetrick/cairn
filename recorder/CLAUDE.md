@@ -174,6 +174,14 @@ ending (it does not save) is closed as abandoned with no RunEnd (`CloseUnsavedBr
 first among the prefixes (1.15.0): Playback's driven-run guard skips `SaveRunHistory` and had kept the RunEnd's entry from
 being built for every re-record since Playback 0.25.1.
 
+## A shared event's chosen option (1.20.0)
+
+When players vote on a shared event the host's game picks one of the votes with an RNG no save holds, then tells the
+others. A joiner records that message as it arrives; the host receives none, so `SharedEventPickPatch` (a prefix on
+`EventSynchronizer.ChooseOptionForSharedEvent`, hosts only) writes the host's own pick as the same record: kind 13,
+`SharedEventOptionChosenMessage`, the host as sender, before its effects. It is the one kind 13 record that is the recording
+player's own. Playback 0.37.0 reads it, so a replay started after an earlier vote takes the recorded option.
+
 ## Attention and offers (1.18.0, format spec 5.12)
 
 `record_attention` (on by default, the user's choice of 2026-12-13; a check box "Record what you look at" on the Mods screen panel; `min_hover_ms`, 250 by

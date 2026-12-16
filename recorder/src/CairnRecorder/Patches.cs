@@ -12,6 +12,7 @@ using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Multiplayer;
 using MegaCrit.Sts2.Core.Multiplayer.Game;
+using MegaCrit.Sts2.Core.Multiplayer.Messages.Game.Sync;
 using MegaCrit.Sts2.Core.Multiplayer.Serialization;
 using MegaCrit.Sts2.Core.Rewards;
 using MegaCrit.Sts2.Core.Rooms;
@@ -231,6 +232,36 @@ internal static class RunCleanUpPatch
 internal static class EventOptionPatch
 {
     private static void Prefix(EventSynchronizer __instance, int index) => RecordingSession.Current?.RecordEventOption(__instance, index);
+}
+
+/// <summary>
+/// The option a shared event takes when every player has voted: the host picks one of the votes with an RNG no save holds
+/// and tells the others. A joiner records that message as it arrives (<see cref="NetMessagePatch"/>); the host sends it and
+/// receives none, so its own pick is recorded here, as the same message (1.20.0, format spec 5.7), before its effects.
+/// </summary>
+[HarmonyPatch(typeof(EventSynchronizer), "ChooseOptionForSharedEvent")]
+internal static class SharedEventPickPatch
+{
+    private static readonly AccessTools.FieldRef<EventSynchronizer, INetGameService> NetServiceOf =
+        AccessTools.FieldRefAccess<EventSynchronizer, INetGameService>("_netService");
+    private static readonly AccessTools.FieldRef<EventSynchronizer, uint> PageOf =
+        AccessTools.FieldRefAccess<EventSynchronizer, uint>("_pageIndex");
+
+    private static void Prefix(EventSynchronizer __instance, uint __0)
+    {
+        if (RecordingSession.Current is not { } session) return;
+        try
+        {
+            if (NetServiceOf(__instance) is not { Type: NetGameType.Host } host) return;
+            session.RecordNetMessage(new SharedEventOptionChosenMessage
+            {
+                optionIndex = __0,
+                pageIndex = PageOf(__instance),
+                location = RunManager.Instance.RunLocationTargetedBuffer.CurrentLocation,
+            }, host.NetId, deferred: false);
+        }
+        catch (Exception ex) { ModEntry.LogError($"Could not record the shared event's chosen option: {ex.Message}"); }
+    }
 }
 
 [HarmonyPatch(typeof(CardSelectCmd), nameof(CardSelectCmd.FromChooseACardScreen))]

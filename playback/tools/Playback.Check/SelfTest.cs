@@ -682,6 +682,9 @@ static class SelfTest
         Check(Role(9) == StepRole.Input && Role(10) == StepRole.Info, "co-op script: a teammate's message drives, its reward claim is its effect");
         Check(Role(11) == StepRole.Expected && Role(12) == StepRole.Expected && Role(13) == StepRole.Info,
             "co-op script: the host decides a shared event and moves on the map; a teammate's purchase is information");
+        // A host's own pick (Cairn Recorder 1.20.0), the recording player as its sender: the game's to make, as a joiner's.
+        var hosts = ReplayScript.Build(records.Append(Rec(14, Msg("SharedEventOptionChosenMessage", me))).ToList(), new[] { me, mate }, me);
+        Check(hosts.Steps.First(s => s.Record.Index == 14).Role == StepRole.Expected, "co-op script: a host's own shared event pick is the game's");
         Check(!ReplayScript.Build(records).IsCoop && ReplayScript.Build(records).Steps.First(s => s.Record.Index == 9).Role == StepRole.Info,
             "without players, a message is information (single-player script)");
         Throws<ArgumentException>(() => ReplayScript.Build(records, new[] { mate, me }, 7), "a recording seat that is not one of the players is refused");

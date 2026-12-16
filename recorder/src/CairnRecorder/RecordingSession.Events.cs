@@ -552,7 +552,8 @@ internal sealed partial class RecordingSession
     internal static bool IsRecordedMessage(Type type) =>
         !SkippedMessageTypes.Contains(type.Name) && type.Namespace?.EndsWith(".Flavor", StringComparison.Ordinal) != true;
 
-    /// <summary>A teammate's message as the game hands it to its handlers (E1; every record here is a teammate's).</summary>
+    /// <summary>A teammate's message as the game hands it to its handlers (E1; every record here is a teammate's, but the
+    /// host's own pick in a shared event, <see cref="SharedEventPickPatch"/>).</summary>
     public void RecordNetMessage(INetMessage message, ulong senderId, bool deferred) => Guarded("net message", () =>
     {
         var type = message.GetType();

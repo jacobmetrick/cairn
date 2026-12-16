@@ -181,3 +181,34 @@ internal static class RecordedMapPick
         for (int i = 0; i < votes.Count && i < __state.Count; i++) votes[i] = __state[i];
     }
 }
+
+/// <summary>
+/// A shared event whose players vote for different options: as <see cref="RecordedMapPick"/>, the host's game picks one of
+/// the votes with an RNG no save holds (<c>event_synchronizer</c>). The recorded pick is the host's message on the tape
+/// (a joiner's tape always, a host's from Cairn Recorder 1.20.0 on); an older host's tape leaves the game its own pick.
+/// </summary>
+[HarmonyPatch(typeof(EventSynchronizer), "ChooseSharedEventOption")]
+internal static class RecordedSharedEventPick
+{
+    private static readonly AccessTools.FieldRef<EventSynchronizer, List<uint?>> VotesOf =
+        AccessTools.FieldRefAccess<EventSynchronizer, List<uint?>>("_playerVotes");
+    private static readonly AccessTools.FieldRef<EventSynchronizer, uint> PageOf =
+        AccessTools.FieldRefAccess<EventSynchronizer, uint>("_pageIndex");
+
+    [HarmonyPrefix]
+    public static void Prefix(EventSynchronizer __instance)
+    {
+        if (ReplayHostService.Current == null || ReplayController.Active is not { } replay) return;
+        var votes = VotesOf(__instance);
+        if (votes.Distinct().Count() < 2) return;
+        if (replay.NextRecordedSharedOption(PageOf(__instance)) is not { } recorded)
+        {
+            replay.Log.Line("The players voted for different options of a shared event, and the tape does not hold the option it took: the game picks.");
+            return;
+        }
+        if (!votes.Contains(recorded)) return;
+        // The game clears the votes once the option is taken, so they are not put back.
+        for (int i = 0; i < votes.Count; i++) votes[i] = recorded;
+        replay.Log.Line($"The players voted for different options of a shared event: the recorded one is {recorded}.");
+    }
+}

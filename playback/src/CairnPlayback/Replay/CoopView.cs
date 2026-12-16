@@ -222,6 +222,28 @@ internal static class CoopView
         return true;
     }
 
+    /// <summary>
+    /// The room is left while another player is watched: the recording player's own skip of their unused rest-site options
+    /// is on no record (their game sent it), and the game waits for every player's rest site before it goes on. Sent once
+    /// the options they did choose in this room are done (0.37.0; 780RCDWGJ94Z floor 4, where both players skipped).
+    /// </summary>
+    internal static async Task SkipRecordingPlayersRestAsync(ReplayController c, ReplayHostService host, ulong owner)
+    {
+        int chosen = 0;
+        for (int i = Math.Min(c.Cursor, c.Script.Steps.Count - 1); i >= 0; i--)
+        {
+            var s = c.Script.Steps[i];
+            if (s.Role is StepRole.Discarded or StepRole.ResumeEcho) continue;
+            if (s.Record is BoundaryRecord { Type: BoundaryType.RoomEnter }) break;
+            if (s.Record is AuxRecord { AuxType: AuxRecord.RestOption } aux && aux.Owner == owner) chosen++;
+        }
+        int Done() => RunManager.Instance.DebugOnlyGetState()?.CurrentMapPointHistoryEntry?.GetEntry(owner).RestSiteChoices.Count ?? 0;
+        if (Done() < chosen) await c.WaitUntilAsync(() => Done() >= chosen, 10);
+        if (RunManager.Instance.RestSiteSynchronizer.GetOptionsForPlayer(owner).Count == 0) return;
+        c.Log.Line($"{c.PlayerLabel(owner)} leaves the rest site with options unused: skipped, as their game did.");
+        host.Deliver(new RestSiteSkippedMessage { Location = Location }, owner);
+    }
+
     /// <summary>A rest-site option, by its index among that player's options.</summary>
     private static async Task<bool> RestOptionAsync(ReplayController c, ReplayStep step, ReplayHostService host, AuxRecord aux)
     {
@@ -454,6 +476,9 @@ internal static class CoopView
             case OptionIndexChosenMessage { type: OptionIndexType.RestSite }:
                 // The tape's rest_option record for this player drives the rest site.
                 return true;
+            case RestSiteSkippedMessage:
+                // Leaving a rest site with options unused: their game sends this by itself as they leave, and so does this one.
+                return true;
             case OptionIndexChosenMessage chosen:
                 return await UiDriver.ChooseEventOptionAsync(c, step, null, (int)chosen.optionIndex, null);
             case VotedForSharedEventOptionMessage vote:
@@ -480,5 +505,17 @@ internal static class CrystalSphereCapture
     public static void Postfix(CrystalSphereMinigame __instance)
     {
         if (ReplayController.Active != null) CoopView.SphereBuilt(__instance);
+    }
+}
+
+/// <summary>The local player leaves a rest site: the recording player's skip goes with it when another player is watched.</summary>
+[HarmonyLib.HarmonyPatch(typeof(MegaCrit.Sts2.Core.Multiplayer.Game.RestSiteSynchronizer), "BeforeLocalRestSiteExited")]
+internal static class RecordingPlayersRestSkip
+{
+    private static void Postfix()
+    {
+        if (ReplayHostService.Current is not { } host || ReplayController.Active is not { Script.ViewsAnotherPlayer: true } replay
+            || replay.Script.RecordingPlayerId is not { } owner) return;
+        MegaCrit.Sts2.Core.Helpers.TaskHelper.RunSafely(CoopView.SkipRecordingPlayersRestAsync(replay, host, owner));
     }
 }

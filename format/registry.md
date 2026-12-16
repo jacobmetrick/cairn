@@ -283,6 +283,11 @@ As their sources, without key 1 (anchor):
 | 16 | 2 owner, 5 screen type name, 6 completion field, 8 result, 9 run RNG, 10 outcome, 11 player RNG | E13 E |
 | 17 | 2 success, 3 message, 4 encounter seed, 5 exception type | E14 B |
 
+A kind 13 record is a message the recording machine received, with one exception: the option a shared event takes after the
+players' votes (`SharedEventOptionChosenMessage`). The host decides it and receives nothing, so from Cairn Recorder 1.20.0 on
+a host's tape holds its own decision as that record, with itself as the sender. The game picks among split votes with
+an RNG that no save holds; a reader that starts past an earlier vote takes the option from this record.
+
 ### 3.9 Checkpoint (20)
 
 | Key | Type | Content | Cap | Source |

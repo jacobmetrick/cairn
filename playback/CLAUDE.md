@@ -548,12 +548,24 @@ vote for different rooms are sent to one of them by an RNG of the host's game al
 the pick could be the other room: GF3JAA623YPV from floors 2, 3 and 4 entered a fight at floor 7 for the event
 (first seen as the state checksum of that fight's first turn start). `RecordedMapPick` (`Replay/CoopReplay.cs`) has the game
 pick from the recorded move's room alone, its RNG read as ever. No format change; which floors went wrong was chance.
-Known gap, the same cause: a **shared event** whose players vote for different options (`EventSynchronizer`, `event_synchronizer`)
-can go the other way after a load. Only a joiner's tape holds that pick (`SharedEventOptionChosenMessage`), and no tape so far
-has such a vote (GF3JAA623YPV's one shared event has one vote round), so it is neither handled nor tested. A chest's relic contest is
-safe: its RNG is the run's, in the save.
+A shared event's split vote had the same flaw: 0.37.0. A chest's relic contest is safe: its RNG is the run's, in the save.
 Proof (env `cn-gf-a`, v0.114.0): the four GF3JAA623YPV tapes of `rra20` from each of their 10 floors clean (12 of 40 not
 before), watched as each seat and with Backs; every other co-op tape there from every floor, and KPFVKNM6DRN8, clean.
+
+0.37.0: **a shared event whose players vote for different options takes the recorded one after a load too**, the event half of
+0.36.2 (`EventSynchronizer`, RNG `event_synchronizer`). `RecordedSharedEventPick` (`Replay/CoopReplay.cs`) has the game pick from
+the recorded option alone: the host's `SharedEventOptionChosenMessage`, on a joiner's tape always and on a host's from Cairn
+Recorder 1.20.0 on, which writes the host's own pick as that same record (an older Playback passes over it). On an older
+host's tape with a split vote the game still picks, and the log says so.
+Proof (v0.114.0, envs `cn-sv-old` and `cn-sv-new`): 780RCDWGJ94Z, played by the user for this in two windows (host and joiner,
+`tapes/shared-votes` in the main checkout; three shared events by the console's `event`, each a split vote; picks 1, 1, 0):
+from floors 4 and 6 both tapes parted on 0.36.2 (HP 91 for 73 at floor 7) and are clean now, as each player too. Floors 3, 5
+and 7 are the console's rooms, which have no checkpoint of their own: a seek there lands a floor early, before and after.
+The same tape showed a gap in the seat choice: a player who leaves a rest site with options unused. Watched as that player the
+replay stopped at their `RestSiteSkippedMessage` (their game sends it on leaving, and so does this one: passed over now);
+the recording player's own skip is on no record, and the game would have waited for it for ever: it is sent as the room is
+left (`CoopView.SkipRecordingPlayersRestAsync`).
+Every co-op tape so far has two players; three or four are not tested anywhere in the replay.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

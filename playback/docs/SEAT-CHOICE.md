@@ -13,6 +13,7 @@ the whole run, every player included:
 |---|---|---|
 | Combat: actions, choices, resumes, hook actions | Action, Choice, Aux records | the same records, with V as owner |
 | Event options and shared-event votes | `event_option` Aux | V's `OptionIndexChosenMessage` / `VotedForSharedEventOptionMessage` (kind 13) |
+| A shared event's chosen option | the host's `SharedEventOptionChosenMessage` (on a host's own tape from Recorder 1.20.0 on) | the same record |
 | Rest-site options | `rest_option` Aux and RestOption (kind 10) | `rest_option` Aux and RestOption, plus V's `OptionIndexChosenMessage` |
 | Reward claims, purchases, Blitz purchases | RewardClaim, ShopBuy, `shop_purchase` Aux | the same records, plus V's `RewardSelectedMessage` / `MerchantEntryPurchasedMessage` |
 | A treasure chest's opening | nothing (inferred: the relic pick follows) | V's `TreasureChestOpenedMessage` |
@@ -97,6 +98,9 @@ Not done in place, and why not: see the first paragraph. Nothing in the format w
   Smith started after V's, so V always forged first (UKZK8EKNGQ67 floor 7: R picked at #487, V chose Smith at #488, R's
   option done at #493). It is now sent before R's first choice inside it (`CoopView.RestOptionBeforeChoiceAsync`), and
   not again at its record.
+- **A rest site left with options unused (0.37.0).** V's `RestSiteSkippedMessage` is passed over (the game sends it itself as V
+  leaves; the replay stopped there before); R's skip is on no record, so it is sent as the room is left, once R's options
+  chosen there are done (the game waits for every player's rest site). 780RCDWGJ94Z floor 4, both players.
 - **A direct end of the turn** (`end_turn` Aux, Recorder 1.14.0, tapes made under AutoSlay or a tool) has no message a
   host could be handed: watched as another seat, R's direct end of turn stops the replay and says so (no such co-op tape
   exists). The watched player's own is made as before.
