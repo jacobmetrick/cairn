@@ -55,6 +55,13 @@ internal static class ReplayInputGuard
         if (ReplayController.Active is { AtEnd: true, Session: { Ended: false, TakenOver: false } end } done)
         {
             if (done.IsPerformingStep) return false;
+            // A Back, a seek or a turn seek asked for at the end is under way: its own moves pass, the player's are refused.
+            if (end.Busy != null)
+            {
+                if (replayUsesThisPath && done.IsOwnMove) return false;
+                end.Refused(what);
+                return true;
+            }
             if (!done.EndSettled)
             {
                 if (replayUsesThisPath && done.EndJustReached) return false;

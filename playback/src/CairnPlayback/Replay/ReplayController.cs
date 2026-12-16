@@ -684,6 +684,13 @@ internal sealed partial class ReplayController
         bool abandonedEnd = type == BoundaryType.RunEnd && RecordedResult == 2;
         Func<ulong, string>? label = Script.IsCoop ? PlayerLabel : null;
         var diffs = StateCheck.Compare(boundary, snapshot, label, abandonedEnd);
+        // Given up right after a move: the player had seen its effects (an event option's gold), the replay may not have yet.
+        if (diffs.Count > 0 && abandonedEnd)
+            await WaitUntilAsync(() =>
+            {
+                if (StateSnapshot.Capture(RunManager.Instance.DebugOnlyGetState(), Me) is { } now) diffs = StateCheck.Compare(boundary, now, label, abandonedEnd);
+                return diffs.Count == 0;
+            }, 5);
         if (diffs.Count > 0 && type == BoundaryType.RoomEnter && ReferenceEquals(snapshot, _enteredBeforeFirstTurn))
         {
             SetWaiting($"Waiting for the combat's first turn after {Describe(boundary)}");

@@ -505,6 +505,15 @@ static class SelfTest
         Check(given.CopyEnd(given.Steps.Count, 3) == 1 && given.PerformedPastCopyEnd(given.Steps.Count, 3) == null, $"take over: a run's end is not copied ({given.CopyEnd(given.Steps.Count, 3)})");
         // The replay of a branch: the player's first own move right after the copy, or none when the copy's last move was still finishing.
         Check(shop.FirstOwnMove(1) == buyAt && shop.FirstOwnMove(0) == -1 && shop.FirstOwnMove(3) == -1, "take over: a branch's first own move");
+        // A branch of a branch: the inner copy's gap shows in the checksum IDs (3, then 7 past one move), the latest by the header.
+        CborValue Sum(ulong id) => CborValue.NewMap().Set(0, (ulong)Kind.Checksum).Set(2, id).Set(3, 1).Set(4, "x");
+        CborValue Turn() => CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "end_turn").Set(3, 1);
+        var nested = ReplayScript.Build(new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Bnd(1, 2, "CombatRoom")), Rec(1, Sum(2)), Rec(2, Turn()), Rec(3, Sum(3)), Rec(4, Turn()), Rec(5, Sum(7)), Rec(6, Turn()), Rec(7, Sum(11)),
+        });
+        var gaps = nested.BranchGaps(6).Select(k => nested.Steps[k].Record.Index).ToList();
+        Check(gaps.SequenceEqual(new[] { 4, 6 }), $"take over: a branch of a branch has both gaps ({string.Join(",", gaps)})");
         var table = NetIdTable.Parse("v0.114.0\n");
         Check(table != null, "net-ID table parses");
     }

@@ -42,21 +42,26 @@ internal sealed partial class ReplayController
 
     // ---------------------------------------------------------------- the replay of a branch
 
-    /// <summary>The step of a branched tape's first own move (<see cref="ReplayScript.FirstOwnMove"/>), or -1.</summary>
-    private int OwnMoveStep => _ownMoveStep ??= Cairn.Tape.BranchInfo.Of(Tape.Tape.Header) is { } branch ? Script.FirstOwnMove(branch.Copied) : -1;
-    private int? _ownMoveStep;
-    private bool _gapClosed;
+    /// <summary>The steps of a branched tape's first own moves (<see cref="ReplayScript.BranchGaps"/>), in order; none on another tape.</summary>
+    private IReadOnlyList<int> BranchGaps => _branchGaps ??= Cairn.Tape.BranchInfo.Of(Tape.Tape.Header) is { } branch ? Script.BranchGaps(branch.Copied) : Array.Empty<int>();
+    private IReadOnlyList<int>? _branchGaps;
+    /// <summary>The gap closed last (its step).</summary>
+    private int _gapClosed = -1;
 
     /// <summary>True for a record after a branch's copy while the player's first own move is still to come: what the game
     /// makes before it is not that record's.</summary>
-    internal bool PastBranchGap(int record) =>
-        OwnMoveStep is >= 0 and int own && (Cursor < own || Cursor == own && !_gapClosed) && record >= Script.Steps[own].Record.Index;
+    internal bool PastBranchGap(int record)
+    {
+        foreach (int own in BranchGaps)
+            if (Cursor < own || Cursor == own && _gapClosed != own) return record >= Script.Steps[own].Record.Index;
+        return false;
+    }
 
     /// <summary>Before a branch's first own move: the game finishes what it does by itself, as it had when the player moved,
     /// and what it raised meanwhile counts as seen, so the records after the move line up with what the game does after it.</summary>
     private async Task CloseBranchGapAsync(ReplayStep step)
     {
-        if (OwnMoveStep < 0 || Cursor != OwnMoveStep) return;
+        if (!BranchGaps.Contains(Cursor)) return;
         SetWaiting("Waiting for the game to finish the copied tape's last move");
         await WaitUntilAsync(() => !GameBusy(), 30);
         int unrecorded = 0;
@@ -67,7 +72,7 @@ internal sealed partial class ReplayController
         }
         unrecorded += Math.Max(0, _observedActions.Count - _observedActionCursor);
         _observedActionCursor = _observedActions.Count;
-        _gapClosed = true;
+        _gapClosed = Cursor;
         if (unrecorded > 0) Log.Line($"#{step.Record.Index}: the branch's first own move; {unrecorded} event(s) the game made after the copied records are on no tape (passed over).");
     }
 

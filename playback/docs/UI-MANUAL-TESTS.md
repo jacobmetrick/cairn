@@ -324,7 +324,7 @@ L5, L6, L14 and L15 passed in a window 2026-12-15 (section U).
 
 ## M. Leaving a replay and a taken-over run (0.31.0)
 
-**Passed in a window, 2026-12-14** (the user, env `cn-pmgu`, v0.114, Playback 0.31.0): every case below.
+**Passed in a window, 2026-12-14** (the user, env `cn-pmgu`, v0.114, Playback 0.31.0): M1 to M8. M9 to M11 (0.36.0) are by script only, not yet looked at.
 
 The overlay has no Stop (■) button any more: a replay is left from the game's pause menu (Esc), its **Stop**. After
 Take over the pause menu offers the game's **Give Up** only. Use 0QMW9DE588F4 from Run History; for M6–M8 tick
@@ -336,11 +336,14 @@ Take over the pause menu offers the game's **Give Up** only. Use 0QMW9DE588F4 fr
 | M2 | F8, then the right arrow along the row | The focus goes Play → … → Take over → Details and stops at Details; down still goes to Floors |
 | M3 | Esc while the replay waits at a decision | Resume, Settings, Compendium, **Stop** (in the menu's blue); no Give Up, no Save and Quit; up and down go round the four |
 | M4 | Stop | "Leaving the replay…", then back on the run's page in Run History |
-| M5 | The tape's end mid-run: in Run History pick a `_takeN` branch of 0QMW9DE588F4 (it ends in floor 9's fight, where Take over was), click floor 9, Play until the overlay's buttons dim (the tape's end), then Esc and Stop | The same four buttons with Stop (not the game's Give Up and Save and Quit); Stop leaves as in M4. (A stuck step can't be made on purpose in a window; the headless check's `stuck` covers it) |
+| M5 | The tape's end mid-run: in Run History pick a `_takeN` branch of 0QMW9DE588F4 (it ends in floor 9's fight, where Take over was), click floor 9, Play until the overlay's buttons dim (the tape's end), then Esc and Stop | The same four buttons with Stop (not the game's Give Up and Save and Quit); Stop leaves as in M4. The overlay says "The tape ends here. Your next move ends the replay and the run is yours (not saved)" (0.36.0). (A stuck step can't be made on purpose in a window; the headless check's `stuck` covers it) |
 | M5b | The tape's end at the run's end: 0QMW9DE588F4 itself, floor 48, Play to its end (the victory screen). Try Esc | Headless, the pause menu opened there (by the top bar's pause button) shows Stop and Stop goes back to Run History. In a window: does Esc open it over the victory screen? If not, the game's own Continue → Main Menu leaves the replay (to the main menu, not Run History): note which |
 | M6 | Take over in a fight (floor 9), play a card, then Esc | Resume, Settings, Compendium, **Give Up** only: no Save and Quit, no Quit, no Stop; up and down go round the four |
 | M7 | Give Up, confirm | The game's own game over screen (abandoned); Continue, then Main Menu: back at the main menu, as after any given-up run |
 | M8 | Compendium → Run History | A new entry for the branch (`_takeN`), an abandoned run ended at the floor you gave up on; the original run's entry unchanged; the branch replays from its charm to where you gave up |
+| M9 | The tape's end taken over (0.36.0): as M5, but at the end play a card (or End Turn) without Take over, then Esc | The move is made and the overlay goes, as after Take over; the pause menu has Give Up only, no Stop. A move in the first moment, while the enemies' turn still runs, is refused with "try again in a moment". With "Record a taken-over run" on, Run History lists a new `_takeN`; Replay it: it plays through your moves |
+| M10 | The same in co-op: UKZK8EKNGQ67 as either player, floor 9, Play to the end (floor 10's fight), Esc, Resume, play a card, Esc | Stop before the card, Give Up only after it. The other player does nothing more, so the turn does not end; Give Up leads to the game over screen and the main menu |
+| M11 | UKZK8EKNGQ67 as player 2, then as player 1: start at floor 9, Step to the next floor (0.36.0) | The last Step (both votes are in) moves on at once, as any other room change (1.2 s headless; about 9 s before) |
 
 ## N. The game-over screen of a run Playback drove (0.31.1)
 
@@ -676,8 +679,8 @@ P24–P34, Q5).
 | U7 | F8 off and on, keys | The highlight should come back to where it was, or as near as possible. **Fixed in 0.34.6** (D3, S20) |
 | U8 | UKZK8EKNGQ67 as player 2, floor 3 turn 6 from floor 4 | Right on screen but slow: 6.2 s (a load of 1.2 s, then the fight replayed to turn 6) |
 | U9 | Back at a card pick in an event | Decided: it stops at the pick, as in a shop (today the pick and the option go back together). **Done in 0.35.0** (P31, P32) |
-| U10 | UKZK8EKNGQ67 as player 2, floor 9, the Step to the next floor | About 8 s: the wait for the game's own `NetMoveToMapCoordAction` (#829) timed out after 8.0 s, then the recorded one was sent. Cause not known. The same 8 s watched as player 1, so not the watched seat (0.35.1, the same day) |
-| U11 | The tape's end | Once the user does something of their own, it should count as a take-over: Give Up alone in the pause menu, no Stop |
+| U10 | UKZK8EKNGQ67 as player 2, floor 9, the Step to the next floor | About 8 s: the wait for the game's own `NetMoveToMapCoordAction` (#829) timed out after 8.0 s, then the recorded one was sent. Cause not known. The same 8 s watched as player 1, so not the watched seat (0.35.1, the same day). **Fixed in 0.36.0** (M11). The game counts the maps it makes from a load on (1), the recording had made two by act 2, and the party moves only when every vote has the game's own count: the watched player's vote was changed to it, the other player's was not. So a map move after a load in act 2 waited, as either player; started at floor 8 it did not (the game then makes act 2's map itself) |
+| U11 | The tape's end | Once the user does something of their own, it should count as a take-over: Give Up alone in the pause menu, no Stop. **Done in 0.36.0** (M5, M9, M10) |
 | U12 | The loading screen of a replay | Sometimes a flash near its end. The user, with every other window minimised: the desktop shows through, so it is the game's window, see-through for a moment. It stays with `draw_under_cover` on; it seems gone in a test build whose `SeekSpeed` (`CoverUps.cs`) leaves the window's vsync alone (it turns it off for a load and back on at its end). **Fixed in 0.35.3**: the mode is left alone; loads take as long as before (`REPLAY-SPEED.md` section 8) |
 | U13 | Watch as, keys, at the tape's end (UKZK8EKNGQ67) | Down skips the portraits: both are off there (`CanWatch`). At a decision Down reaches them. No change wanted (the user: it does not matter there) |
 | U14 | The line under the buttons with the focused control's tooltip | Its height changes and moves the rows below. Wanted at the bottom of the panel, above the details when they are shown. **Done in 0.35.2** (D5) |
@@ -691,5 +694,5 @@ P24–P34, Q5).
 controller, the map key, U14 and U15 (done in 0.35.2), and U10 to U12 once they are fixed.
 
 **The third look, 2026-12-15** (the same env, Playback 0.35.3): U12, U14, U15 and U16 passed ("otherwise all was good"); U18
-comes from it. Still to do: S14 with a controller (the user, that evening), the map key, U18, and U10, U11 and U17 once they
-are fixed.
+comes from it. Still to do: S14 with a controller (the user, that evening), the map key, U18, U17 (fixed in
+0.35.5), and U10 and U11 (done in 0.36.0: M5, M9 to M11).

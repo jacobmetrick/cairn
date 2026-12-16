@@ -48,6 +48,14 @@ Where the new design differs:
   instead of refusing, then lets the move through. The guard's entry points are the old ones; the last guard (an
   action of the local player queued outside a step) hands off too. While armed, a move inside a replay step stays the
   replay's (no grace period: the replay is paused).
+- **At the tape's end no button is needed (0.36.0, the user's ask).** Nothing of the replay is left there, so the first
+  own move takes the run over by itself, through the same guard and `HandOff`: from then on it is a taken-over run
+  (the overlay gone, Give Up alone in the pause menu, recorded if that setting is on). Until then the replay holds the
+  run: Stop stays, and Back, a seek and Take over work. The overlay says "The tape ends here. Your next move ends the
+  replay and the run is yours (not saved)", unless the run itself is over (won, lost). Looking around (the map, the deck,
+  the pause menu) is no move. The game may still be busy with the tape's last move (a tape given up in the enemies' turn):
+  a move before it has finished and the player can act is refused with "try again in a moment"
+  (`ReplayController.EndSettled`). In co-op too (section 6).
 - **HandOff** (`ReplaySession.HandOff`, the game thread, synchronous):
   1. the copy end: the lowest record number among the replay steps from the current one on (section 3);
   2. the replay stops (unhooks, gives back the local card selector, ends the fast switches), Back's copies are dropped;
@@ -92,6 +100,17 @@ Two refinements found in the game (2026-12-13):
 - **A purchase's aux.** The Recorder writes a purchase's `shop_purchase` aux and its ShopBuy from one handler, aux
   first; the aux is information the replay passes on its way to the ShopBuy's wait, so it belongs to the purchase not
   made yet (the old world's special case, now part of the rule).
+
+- **The source's own end (0.36.0).** A tape that ends in a Give Up ends with its RunEnd Boundary and RunEnd record. Past
+  that end the player goes on with the run, so the copy stops before them (`ReplayScript.IsRunEnd`); copied, the branch had
+  a run's end in its middle.
+- **A gap past the source's end (0.36.0).** What the game did by itself between the tape's last record and the player's
+  first move (an enemies' turn, the next hand dealt) is on no tape: the Recorder listens from the hand-off on. The replay
+  of a branch closes that gap (`ReplayController.CloseBranchGapAsync`): before the first own move it waits until the game
+  has finished, and what it raised meanwhile counts as seen; no checksum made before is compared with a record after it.
+  A branch of a branch names only its latest copy in the header, so an inner gap is found by the recorded checksum IDs,
+  which skip some across one move (`ReplayScript.BranchGaps`). Not covered: a room the game entered in the gap (a source
+  that ends on a map vote) has no checkpoint on the branch, so a seek goes to the room after it.
 
 Records before it are copied, superseded ones too (they stay superseded: the Session that supersedes them is before the
 copy end, since the replay never stops inside a superseded stretch). Every step before the cursor has been performed and
@@ -150,6 +169,10 @@ player while the others stay recorded breaks at the first difference (a teammate
 Taking over as the host with live teammates would need them to join a lobby mid-run, which the game supports only from
 its own saves. So Take over is hidden in co-op, and the input guard's line says so.
 
+At a co-op tape's end (0.36.0) no recorded choice is left to fit, so the first own move takes the run over there too. The
+other players never act again: the run stands still at the first thing that waits for them (the end of a turn, a map
+vote), and Give Up is the way out. It is never recorded as a branch: Playback does not announce that hand-off.
+
 ## 7. Run History
 
 A branched tape is a run of its own: never attached to the source's `.run`, never joined with other tapes, listed
@@ -188,3 +211,13 @@ Resume, Settings, Compendium, GiveUp), `giveup` → the confirmation, "Abandonin
 "Run ended (abandoned); closing …_take1.cairn", the game over screen, Main Menu, the session ended at the main menu.
 Run History then lists `_take1` as its own run (9 floors). The branch reads clean (closed, claims result 2 floor 9, a
 RunEnd) and replays clean from its start (96 of 96 decisions, 0 checksums differ).
+
+**Run 2026-12-15** (Playback 0.36.0, Recorder 1.19.0; envs `cn-end-ui`, `cn-end-114`, `cn-end-115`), the tape's end. `--cairn-ui`,
+clean: each `to:end`, `pause:stop` (Stop alone), `handoff:MOVE` with no Take over pressed, `pause:giveup` (Give Up alone),
+`giveup`: 0QMW9DE588F4's `_take1` (given up in the enemies' turn: a card, End Turn; also Take over pressed, called off and
+pressed again there), 188_CHARACTER_REGENT_1 `…244` (a rest site: the map), N01X283TK851 `…287` (after rewards: the map; Backs
+from the end first), 366_CHARACTER_FOOL_1 (an event: its option), UKZK8EKNGQ67 as each player (a card, End Turn); Stop without
+a move; a run won (0QMW9DE588F4) and one lost (CBT4L75XT6UB) keep their game over screen and the way back to Run History.
+The branches recorded there, a branch of a branch among them, replay clean from the start, with Backs too. v0.115.0: 188 and
+N01X the same, 5GA605Z88E8V's death. A script that gives up while the game is still changing rooms records an end the
+replay runs past (N01X: one shuffle more); not handled.

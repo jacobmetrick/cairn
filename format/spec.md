@@ -379,7 +379,10 @@ superseded. Key 121 is a map (registry 1.2): 1 the source's file name, 2 the sou
 records' bytes in order, as index key 5), 3 the number of records copied (records from this number on are the live
 play), 4 the source's record count when it was branched, 5 the reason, 6 when (Unix seconds), 7 the recorder that wrote
 the branch `[name, version]`. No Session record marks the hand-off: nothing was reloaded. A recorder never resumes a
-branched tape from a save: its checkpoints are the source's. A reader replays and seeks a branched tape as any tape.
+branched tape from a save: its checkpoints are the source's. A source that ends with its run given up is copied up to its
+RunEnd Boundary, not further (Playback 0.36.0). When the player went on past the source's last record, what the game did by
+itself in between (the enemies' turn, a hand dealt) is on no record: a reader lets the game finish before the first live
+record and compares nothing from before it with the records after it (checksum IDs skip there). A reader replays and seeks a branched tape as any tape.
 Its copied records keep their decision timing (5.13), so its run time goes on from the source's.
 
 ### 5.12 Attention and offers (keys 33, 34)

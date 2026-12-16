@@ -266,6 +266,35 @@ public sealed class ReplayScript
         return -1;
     }
 
+    /// <summary>
+    /// A branched tape's gaps: the positions of <see cref="FirstOwnMove"/> and, on a branch of a branch (the header names its
+    /// latest copy only), of every input before it with such a gap: the recorded checksums' IDs, one after another while a
+    /// recorder listens, skip some from the one before that input to the one after it, with no Session between.
+    /// </summary>
+    public IReadOnlyList<int> BranchGaps(long copied)
+    {
+        var gaps = new List<int>();
+        uint? last = null;
+        int input = -1;
+        bool several = false;
+        for (int k = 0; k < Steps.Count; k++)
+        {
+            var s = Steps[k];
+            if (s.Record is SessionRecord) last = null;
+            if (s.Role is StepRole.Discarded or StepRole.ResumeEcho) continue;
+            if (s.Role == StepRole.Input) { several = input >= 0; if (!several) input = k; }
+            if (s.Record is not ChecksumRecord c) continue;
+            if (last is { } before && c.ChecksumId > before + 1 && input >= 0 && !several && s.Record.Index < copied) gaps.Add(input);
+            last = c.ChecksumId;
+            input = -1;
+            several = false;
+        }
+        int own = FirstOwnMove(copied);
+        if (own >= 0 && !gaps.Contains(own)) gaps.Add(own);
+        gaps.Sort();
+        return gaps;
+    }
+
     /// <summary>The Boundary that ends a run (the RunEnd record after it is information).</summary>
     public static bool IsRunEnd(ReplayStep step) => step.Role != StepRole.Discarded && step.Record is BoundaryRecord { Type: BoundaryType.RunEnd };
 

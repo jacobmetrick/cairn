@@ -508,6 +508,22 @@ BHZSEBQ0SHYG, UKZK8EKNGQ67 (each seat's) and J342LPTVTCR2, an event's rewards (0
 a co-op seat that did not record: no timeout. `--cairn-check-back=every:1` on those three tapes (838 Backs), and
 `every:1,rooms:4` on two v0.115.0 tapes (55), clean. A `--cairn-ui` script that tests a guard or a Back needs `wait:2` first.
 
+0.36.0, the user's walkthrough (U10, U11). **A co-op map move after a load in act 2 no longer waits 8 s.** The game counts
+the maps it generates from the run's start or load (`MapSelectionSynchronizer.MapGenerationCount`) and moves the party only
+when every vote has exactly its count. The watched player's recorded vote was given the live count, a teammate's was sent
+as recorded (2 in act 2, the game at 1 after a load), so the move never came by itself: `ReplayController.OnLiveMap` now does
+both, and keeps a vote for a map replaced before the move behind the live one. The watched seat and the floor had no part
+in it; only UKZK8EKNGQ67 has a map move in act 2 among the co-op tapes of `rra20`, so it was only seen there.
+**At the tape's end the player's first own move takes the run over** without the button, co-op too (`docs/TAKE-OVER.md`
+sections 2, 3 and 6): `ReplayController.EndSettled` (the game done with the last step), the guard, `HandOff`. The copy stops
+before the source's own RunEnd, and a branch's replay passes over what the game did unrecorded between the source's end and
+the first own move (`BranchGaps`, `CloseBranchGapAsync`); an abandoned run's end waits up to 5 s for the state of the move
+before it. `--cairn-ui`: `handoff:` works at the tape's end without `takeover`, its new moves `map` and `event`, and
+`pause:stop`, `pause:giveup` (that way out alone, then the menu closed).
+Proof (v0.114.0 and v0.115.0, envs `cn-end-*`): on 0.35.3 the co-op tapes of `rra20` sought to every floor logged the timeout on
+all four UKZK tapes, now none; UKZK, XR89EH8MLT1J and 4G3Q4R4AM4TA whole, watched as each seat, and from floors 8 to 10,
+clean; six single-player tapes and the three v0.115 tapes whole, clean. `docs/TAKE-OVER.md` section 8, `docs/UI-MANUAL-TESTS.md` M5, M9–M11.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
