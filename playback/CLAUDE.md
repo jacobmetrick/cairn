@@ -257,7 +257,7 @@ a grab for a control inside the treasure room is left out (`Ui/TreasureFocus.cs`
 the hands stayed on the screen, frozen where the last award left them: the game sends away only hands it holds shown,
 and in a replay none is; the relic screen's close (`NTreasureRoomRelicCollection.AnimOut`) now sends every hand away.
 `--cairn-ui` gains `kbmode` (the game's keyboard-only mode), `overlayfocus` and `handsgone`. Manual cases O3–O5.
-0.33.0: **the run timer on a tape without timing reads its checkpoints' saves** (`Core/SaveClock.cs`,
+0.33.0: **the run timer on a tape without timing reads its checkpoints' saves** (`Core/SaveClock.cs`, since 0.36.1 `Cairn.Tape`'s `RecordedTime`,
 `Replay/RunTimer.cs`; `docs/DECISION-TIMING.md` sections 1 "Route A" and 2): each live checkpoint's `run_time` at its
 record, run on evenly by record to the next, so seeks, Backs, turn seeks and Take over land on their record's time. The
 route-A re-records of a timed `.spgn` already hold the original player's time in their saves (the old Playback drove
@@ -531,7 +531,18 @@ Proof (v0.114.0 and v0.115.0, envs `cn-end-*`): on 0.35.3 the co-op tapes of `rr
 all four UKZK tapes, now none; UKZK, XR89EH8MLT1J and 4G3Q4R4AM4TA whole, watched as each seat, and from floors 8 to 10,
 clean; seven single-player tapes and the three v0.115 tapes whole, clean. `docs/TAKE-OVER.md` section 8, `docs/UI-MANUAL-TESTS.md` M5, M9–M11.
 
-0.36.1: **a split map vote in co-op goes where the recorded party went, after a seek or a Back by load too.** Players who
+0.36.1: **a re-record of a timed tape shows the original run's time, never the replay's** (`docs/DECISION-TIMING.md` section
+1 "Two clocks"). Its saves hold the original's `run_time` and its timing keys the replay's pace, so the replay's timer and
+Run History differed and "As played" offered the replay's pace as the player's. Now the run timer follows the saves on every
+tape (`src/Cairn.Tape/RecordedTime.cs`), the keys between them where both agree, and "As played" is dimmed, its tooltip
+saying why, on a recording of a replay: header key 146, or saves and keys that disagree (the old Playback's re-records have
+no key 146). Fixed at reading, so no format change and no change in the Recorder or the old world. `Playback.Check clock
+--each` writes both clocks at each save; `Cairn.Tape.Check timing-stretch` copies made before this read as re-records.
+Proof (v0.114.0, envs `cn-rrt-*`): N01X283TK851 re-recorded by the old Playback and by 0.35.5 with Recorder 1.19.0,
+`--cairn-ui` with steps, Play, a Back, a floor seek and the tape's end: the timer ends at 0:11:01 and 0:08:51 as their Run
+History pages say (0:00:16 and 0:00:08 on 0.35.5). `docs/UI-MANUAL-TESTS.md` K14.
+
+0.36.2: **a split map vote in co-op goes where the recorded party went, after a seek or a Back by load too.** Players who
 vote for different rooms are sent to one of them by an RNG of the host's game alone (`MapSelectionSynchronizer`,
 `map_point_selection`), which starts again at a load and is in no save and no counter of a tape. So from a load before such a vote
 the pick could be the other room: GF3JAA623YPV from floors 2, 3 and 4 entered a fight at floor 7 for the event
@@ -595,7 +606,7 @@ resumes, hook actions and kind-13 messages are inputs handed to the game as the 
 (`RequestEnqueueActionMessage`, `PlayerChoiceMessage`, `RequestResumeActionAfterPlayerChoiceMessage`,
 `RequestEnqueueHookActionMessage`, the decoded message itself, delivered to the handlers the game registered); their
 claims, purchases and rest options are information; the map move and a shared event's outcome are the host's own (a split
-map vote's pick is the recorded one, 0.36.1).
+map vote's pick is the recorded one, 0.36.2).
 Teammate choices use the recorded ID (the checkpoint's counters make it the live one up to a resume; the game holds a
 choice that comes before its reservation), else the latest reserved one. Boundary checks compare every player's state,
 labelled "player N" by slot (never a net ID: Steam IDs). Watching a tape as another seat (the old `CoopView`) came in

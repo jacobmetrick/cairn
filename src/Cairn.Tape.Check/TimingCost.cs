@@ -61,7 +61,8 @@ static class TimingCost
 /// <c>timing-stretch &lt;in&gt; &lt;out&gt; &lt;factor&gt;</c>: a test tape for Playback's timer and recorded tempo. A headless
 /// re-record's timing is the replay's (tens of ms a decision); this writes a copy with keys 22, 23 and 27 times
 /// <c>factor</c>, and on every 40th think time a 30 s pause (key 25) and on every 55th 20 s with the window unfocused
-/// (key 26) added to the gap. Only for tests: the copy is no recording.
+/// (key 26) added to the gap. The saves' <c>run_time</c> and the RunEnd's follow
+/// the new gaps and header key 146 is left out, so the copy reads as a played tape. Only for tests: it is no recording.
 /// </summary>
 static class TimingStretch
 {
@@ -73,7 +74,11 @@ static class TimingStretch
         var name = Path.GetFileName(output);
         var storage = new FileTapeStorage(dir);
         int thinks = 0, pauses = 0, away = 0;
-        using (var w = TapeWriter.Create(storage, name, t.Header))
+        // The saves' times as the game's timer would have them: the new gaps less the pauses, superseded records out.
+        long runMs = 0;
+        var header = CborValue.NewMap();
+        foreach (var (k, v) in t.Header.Pairs) if (!(k.IsUInt && k.U == ReplayedRun.HeaderKey)) header.Set(k.U, v);
+        using (var w = TapeWriter.Create(storage, name, header))
         {
             foreach (var r in t.Records)
             {
@@ -91,6 +96,9 @@ static class TimingStretch
                         else if (thinks % 55 == 0) { v.Set(23, v.GetUInt(23)!.Value + 20_000).Set(26, 20_000); away++; }
                     }
                 }
+                if (!r.Superseded) runMs += (long)(v.GetUInt(23) ?? 0) - (long)(v.GetUInt(25) ?? 0);
+                if (r.Kind == Kind.Checkpoint) SetRunTime(v, 4, runMs / 1000);
+                else if (r.Kind == Kind.RunEnd) SetRunTime(v, 11, runMs / 1000);
                 if (r.Kind == 20 && v.GetUInt(1) == 1 && r.Number > 0) w.Cut();
                 w.Append(v);
             }
@@ -99,5 +107,22 @@ static class TimingStretch
         TapeRepack.Repack(storage, name);
         Console.WriteLine($"{name}: gaps x{factor}, {pauses} pauses of 30 s and {away} unfocused stretches of 20 s added over {thinks} think times");
         return 0;
+    }
+
+    /// <summary>The top-level <c>run_time</c> of the JSON under <paramref name="key"/> set to <paramref name="seconds"/>, the rest byte for byte.</summary>
+    private static void SetRunTime(CborValue record, ulong key, long seconds)
+    {
+        if (record.Get(key) is not { Type: CborType.Bytes, Bytes: { } json } || RecordedTime.RunTimeOf(record) == null) return;
+        var reader = new System.Text.Json.Utf8JsonReader(json);
+        reader.Read();
+        while (reader.Read() && reader.TokenType == System.Text.Json.JsonTokenType.PropertyName)
+        {
+            bool found = reader.ValueTextEquals("run_time");
+            reader.Read();
+            if (!found) { reader.Skip(); continue; }
+            int from = (int)reader.TokenStartIndex, to = (int)reader.BytesConsumed;
+            record.Set(key, CborValue.Bin([.. json.AsSpan(0, from), .. System.Text.Encoding.UTF8.GetBytes(seconds.ToString()), .. json.AsSpan(to)]));
+            return;
+        }
     }
 }

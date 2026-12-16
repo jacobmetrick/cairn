@@ -279,6 +279,7 @@ may cover it in a small window (hide the panel with F8 to read it).
 | K11 | Untimed tape (5GA605Z88E8V) | "As played" is dimmed, its tooltip says the tape has no decision timing; the timer runs as before this version (the game's own clock) |
 | K12 | A tape you played and saved and quit mid-run, then continued (two segments) | The timer at a decision after the resume matches what the game showed when you played it, give or take a second |
 | K13 | Run History after re-recording a timed tape (`sts2env.ps1 rerecord`) | The re-record sits with the original run's `.run` (same start time, header key 146), not as a run of its own |
+| K14 | A re-record of a timed tape (K13's), replayed from Run History to its end (0.36.1) | The timer shows the original run's time all along and ends at the page's time; "As played" is dimmed, its tooltip saying the tape was recorded from a replay |
 
 K1–K13 passed in a window on 2026-12-14 (the user, Playback 0.30.1 and Recorder 1.19.0, `cn-timing-look`). K12 on a
 Fool run the user played with a Save and Quit (4:32, two segments); K13 on its re-record, which Run History lists with

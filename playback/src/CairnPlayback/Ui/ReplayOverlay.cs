@@ -942,7 +942,9 @@ internal static class ReplayOverlay
             bool timed = s.HasTiming;
             _tempo.Disabled = !timed || s.Ended || s.TakenOver;
             _tempo.SetPressedNoSignal(s.RecordedTempo);
-            _tempo.TooltipText = timed ? TempoTip : "Recorded tempo: this tape has no decision timing (recorded before Cairn Recorder 1.19.0)";
+            _tempo.TooltipText = timed ? TempoTip
+                : s.OfReplay ? "Recorded tempo: this tape was recorded from a replay, so its timing is the replay's, not the player's"
+                : "Recorded tempo: this tape has no decision timing (recorded before Cairn Recorder 1.19.0)";
         }
         if (_tempoNote != null)
         {
