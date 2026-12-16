@@ -129,6 +129,8 @@ static class OpenedConvert
                     if (type == BoundaryType.CombatStart) fight = true;
                     if (type is BoundaryType.CombatEnd or BoundaryType.RoomExit) fight = false;
                     if (type == BoundaryType.RoomEnter) { room = v.GetText(7) ?? ""; chests.Clear(); }
+                    // Not at the entry: a resume on a rewards screen begins its set before the echoed room entry.
+                    if (type == BoundaryType.RoomExit) sets.Clear();
                     continue;
                 }
                 if (Owner(v) is not { } who) continue;
@@ -150,6 +152,12 @@ static class OpenedConvert
                 }
                 // A shop's card removal closed before 1.21.0: an empty deck choice nothing above took.
                 if (IsEmptyDeck(v) && room == "MerchantRoom" && !ClaimedLater(i, who)) Open(i, 0, who, 0, ShopKinds[4], position: 0);
+                // A fight's removal reward closed: the same on its rewards screen.
+                if (IsEmptyDeck(v) && room == "CombatRoom" && !fight && sets.TryGetValue(who, out var shown))
+                {
+                    var same = NextRemoval(i, who);
+                    Open(i, 1, who, 2, "card_removal", position: same?.GetUInt(11), set: same?.GetUInt(10) ?? shown.Id);
+                }
                 // Card rewards: an index choice with a rewards set up, outside a fight.
                 if (IsChoice(v, Index) && !fight && sets.TryGetValue(who, out var set))
                 {
@@ -190,6 +198,14 @@ static class OpenedConvert
         int? PreviousOf(int i, ulong who)
         {
             for (int k = i - 1; k >= 0 && !IsBoundary(_r[k]); k--) if (Owner(_r[k]) == who && !Aux(_r[k], "card_select")) return k;
+            return null;
+        }
+
+        /// <summary>The removal reward the player takes later on the same screen: the closed one, as far as the tape can say.</summary>
+        CborValue NextRemoval(int i, ulong who)
+        {
+            for (int k = i + 1; k < _r.Count && !IsBoundary(_r[k]); k++)
+                if (K(_r[k]) == Kind.RewardClaim && Owner(_r[k]) == who && _r[k].GetUInt(3) == 5 && !True(_r[k], 6)) return _r[k];
             return null;
         }
 

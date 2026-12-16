@@ -652,8 +652,8 @@ Daily Climb (48 floors) and a tour of the 17 events no tape had, with a Back at 
 0.40.0 (Recorder 1.22.0): **the tape says what a player opened before the choice it leads to**, and the code that worked it out
 is gone ("Openings" below). Gone: the look-ahead that started an input early, the Blitz purchases' reordering, `CardRewardPlan`,
 `SelectionAhead`, `OptionsStop`, the claims before their picks, `shop_cancelled`, and most of `CoopView`'s workarounds:
-about 1,240 lines out
-net, 890 of them code. New for the viewer: which of several card rewards was opened and skipped is known, not guessed; the pick of a relic
+about 1,240 lines out net, 890 of them code.
+New for the viewer: which of several card rewards was opened and skipped is known, not guessed; the pick of a relic
 bought in a shop shows its cards; a chest opens at its own step; Back from an open Smith or removal to its options makes a
 real Back (0.1 to 0.2 s; a view was put away before); Take over at such a pick goes back to the options first, so the room is
 the player's, and calling it off leaves the replay there. "As played" shows the options for the recorded time, no longer a share
@@ -664,11 +664,14 @@ A claim of a reward that asked for a pick now waits until the reward is taken, t
 pick had the card not in the deck yet).
 Proof (2026-12-16, v0.114.0, envs `cn-op-*`): the 91 tapes of route A, re-recorded by Recorder 1.22.0 (`tapes/rra22`), clean from the
 start and from floors 19, 30 and 46; every tape of sts2-envs' `cairn-manifest.json` (converted copies, the resume tape among them)
-from each seat. New tapes: `openings` (v0.114 and v0.115), clean with a Back at every decision; a co-op Smith closed
+from each seat; the scripted long runs of 0.39.1, converted (three acts in co-op from both seats of both tapes, the Dread run, the
+Daily, the events and rest-site tours), clean on the merge; a Back at every decision on LHDBKP9JATAT, 2Q8ER2S6B9XM, 29NTCMDF6R1Q
+and J342LPTVTCR2, clean. New tapes: `openings` (v0.114 and v0.115), clean with a Back at every decision; a co-op Smith closed
 (UKZK8EKNGQ67), clean from both seats with about 350 Backs each; two players' real game by the run driver (`coop-rest.txt`: each
 closes and uses Mend, Smith, Cook, the removal reward, the shop's removal), clean from both seats of both tapes, and with a Back
-at every decision in three of the four: on the joiner's own tape a Back before two cards that wait for a choice at once can let
-the local one resume first (checksum #213; not the openings). `--cairn-ui` `to:end:back`: LHDBKP9JATAT 58 picks and 48 stops at
+at every decision in three of the four: on the joiner's own tape a stop between two players'
+choices open at once lets the local card resume before the teammate's, which the tape has first (checksum #213; `ResumeOrder`'s
+matter, not the openings'). `--cairn-ui` `to:end:back`: LHDBKP9JATAT 58 picks and 48 stops at
 the options, BHZSEBQ0SHYG 28 and 35, UKZK8EKNGQ67 17 and 12 as player 1, 10 and 9 as player 2; Take over at a Smith's open cards;
 `duringplay` 25 presses. v0.115.0: the three converted tapes and `openings`, Backs included. Not seen in a window:
 `docs/UI-MANUAL-TESTS.md` W.

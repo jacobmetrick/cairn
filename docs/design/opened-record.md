@@ -147,7 +147,7 @@ v0.115.0.
   Recorder's 2,709 to 2,737. More than proposed: each opening is an ordinary step, so Back's and the overlay's own cases for
   options, joined choices and landing on an open choice went too.
 - **Kept:** one reorder for a watched teammate's early pick (`MoveOpenedBeforeEarlyChoices`), never in the recording seat's view.
-- **Old tapes:** the manifest's and the v0.115 tapes converted (`Cairn.Tape.Check opened`, 12 tapes), route A re-recorded. The user's
+- **Old tapes:** the manifest's and the v0.115 tapes converted (`Cairn.Tape.Check opened`), route A re-recorded. The user's
   game folder held one tape, an imported test tape. Tapes without capability 13 are refused with a message.
 - **Behaviour that differs:** the count has a few more decisions (a chest, a closed opening); a Back from after a rest option that
   offered rewards stops at each of them, as Step does; a relic bought in a shop shows its cards; a teammate's relic pick before your
