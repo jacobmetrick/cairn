@@ -86,7 +86,11 @@ internal static class UiDriver
             bool Done() => RoomSettled() && (FindAll<NProceedButton>(RunNode).Any(Usable)
                 || FindAll<NEventOptionButton>(RunNode).Any(b => Usable(b) && b.Option.IsProceed && !b.Option.IsLocked)
                 || NMerchantRoom.Instance is { Inventory.IsOpen: true } shop && GodotObject.IsInstanceValid(shop) && shop.IsInsideTree());
-            if (!await c.WaitUntilAsync(Done, c.Seeking ? 3 : 15))
+            // A merchant's card reward passed over: the player moved on with its rewards screen still up, and the game closed it
+            // with the room. Nothing is left to finish then (0.41.0; J342LPTVTCR2 floor 4 stood still for 15 s).
+            bool LeftOpen() => NOverlayStack.Instance?.Peek() is NRewardsScreen open && FindAll<NProceedButton>(open).Any(Usable)
+                && !RunManager.Instance.ActionExecutor.IsRunning && c.LeavesRewardsBehindNext();
+            if (!await c.WaitUntilAsync(() => Done() || LeftOpen(), c.Seeking ? 3 : 15))
                 c.Log.Line($"Leaving the room: not done after the wait (settled {RoomSettled()}; usable proceed buttons {FindAll<NProceedButton>(RunNode).Count(Usable)}; "
                     + $"proceed buttons [{string.Join(", ", FindAll<NProceedButton>(RunNode).Select(b => $"{b.GetPath()} enabled {b.IsEnabled} visible {b.IsVisibleInTree()}"))}]; "
                     + $"screen {MegaCrit.Sts2.Core.Nodes.Screens.ScreenContext.ActiveScreenContext.Instance.GetCurrentScreen()?.GetType().Name ?? "none"}); voting anyway.");

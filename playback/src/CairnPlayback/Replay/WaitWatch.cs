@@ -26,6 +26,12 @@ internal static class WaitWatch
     /// <summary>A wait that holds only after this long is logged.</summary>
     public const double SlowSeconds = 3;
 
+    /// <summary>The waits that timed out since <see cref="Forget"/>, in order (0.41.0): the replay stood still for nothing. A
+    /// check says so in its result (<c>N-waits</c>), since a replay that pauses and then goes on is clean in all else.</summary>
+    public static readonly List<string> TimedOut = new();
+
+    public static void Forget() => TimedOut.Clear();
+
     private sealed class Entry
     {
         public string What = "";

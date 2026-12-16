@@ -735,6 +735,17 @@ the frame's end; called off, it never enabled the options again, and the next st
 for deletion). Proof (v0.114.0, env `cn-mend-cur`): both tapes and MENDTAPE01 as each player, whole and with a Back at every decision,
 clean with no wait timed out (35 to 38 s before, 3 to 5 s now); 24 co-op and other tapes as players 1 and 2, clean.
 
+0.41.0: **a replay that stood still is not clean.** A wait that times out (`WaitUntilAsync`, 3 s and up) means the replay waited for
+something that never came, and then went on: right in every state, and a pause for the viewer. Until now only the log said so (both
+pauses of 0.40.9 were in "clean" replays). `WaitWatch.TimedOut` collects them, a check's result is `N-waits` in place of `clean`, its
+detail naming the first, and a `--cairn-ui` action fails on one. `mayTimeOut: true` marks a wait whose running out is an answer (a
+resume's echo that may not come). The waits of a replay that has ended don't count.
+It found one more: **a Blitz merchant left with a card reward's rewards still up** (J342LPTVTCR2 floor 4) waited 15 s for the purchase to
+end; the tape's next claim, skipped, says the rewards were left behind (`LeavesRewardsBehindNext`).
+Proof (v0.114.0, env `cn-waits`): 87 tapes (the route-A set without other mods, and sts2-envs' manifest) watched as players 1 and 2, no
+other wait; 10 of them with a Back at every decision as each, clean. The server runs Back and the panel's scripts now too (sts2-envs
+`regression/cairn-panel.json`, `tools/Panel-Check.ps1`).
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

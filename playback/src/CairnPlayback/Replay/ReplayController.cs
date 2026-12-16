@@ -647,7 +647,7 @@ internal sealed partial class ReplayController
     private async Task TakeEchoAsync(BoundaryRecord echo, BoundaryType type)
     {
         int wanted = _consumedBoundaries.GetValueOrDefault(type) + 1;
-        bool seen = await WaitUntilAsync(() => _observedBoundaries.GetValueOrDefault(type) >= wanted, EchoWaitSeconds);
+        bool seen = await WaitUntilAsync(() => _observedBoundaries.GetValueOrDefault(type) >= wanted, EchoWaitSeconds, mayTimeOut: true);
         if (!seen) { Log.Line($"#{echo.Index}: {Describe(echo)} echoed by the resume; the replay raised none (passed over)."); return; }
         _consumedBoundaries[type] = wanted;
         Log.Line($"#{echo.Index}: {Describe(echo)} echoed by the resume: taken as the one the replay raised (not compared).");
@@ -1539,7 +1539,20 @@ internal sealed partial class ReplayController
     /// <summary>Polls a condition every frame until it holds or the timeout passes. While it waits, <see cref="WaitWatch"/>
     /// knows where (the caller's file and line, and what the replay says it waits for); a wait that holds only after
     /// <see cref="WaitWatch.SlowSeconds"/> or times out is logged (0.21.1).</summary>
-    internal async Task<bool> WaitUntilAsync(Func<bool> condition, double timeoutSeconds,
+    /// <summary>The watched player's next claim on the tape is a reward left behind: its rewards were still up at this step.</summary>
+    internal bool LeavesRewardsBehindNext()
+    {
+        for (int i = Cursor + 1; i < Script.Steps.Count; i++)
+            switch (Script.Steps[i].Record)
+            {
+                case RewardClaimRecord claim when !Script.IsTeammates(claim): return claim.Skipped;
+                case BoundaryRecord { Type: BoundaryType.RoomEnter }: return false;
+            }
+        return false;
+    }
+
+    /// <param name="mayTimeOut">Running out is an answer here, not a fault (a thing that may not come at all).</param>
+    internal async Task<bool> WaitUntilAsync(Func<bool> condition, double timeoutSeconds, bool mayTimeOut = false,
         [System.Runtime.CompilerServices.CallerFilePath] string file = "", [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
     {
         ulong start = Time.GetTicksMsec();
@@ -1562,7 +1575,11 @@ internal sealed partial class ReplayController
         }
         if (frames > 0 && !_stopped
             && WaitWatch.Report(what, held, (Time.GetTicksMsec() - start) / 1000.0, frames, timeoutSeconds) is { } report)
+        {
             Log.Line(report + (held ? "" : " Game: " + WaitWatch.GameState()));
+            // A wait that outlives its replay (a co-op room left at the tape's end) holds nobody up.
+            if (!held && !mayTimeOut && Active == this) WaitWatch.TimedOut.Add($"#{Current?.Record.Index.ToString() ?? "end"}: {report}");
+        }
         return held;
     }
 

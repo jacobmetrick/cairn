@@ -62,12 +62,15 @@ internal static partial class UiCheck
             string verb = colon < 0 ? raw : raw[..colon], arg = colon < 0 ? "" : raw[(colon + 1)..];
             string? error = null;
             var took = System.Diagnostics.Stopwatch.StartNew();
+            WaitWatch.Forget();
             try { error = await DoAsync(menu, verb, arg); }
             catch (Exception ex) { error = $"{ex.GetType().Name}: {ex.Message}"; ModEntry.LogError(ex.ToString()); }
             await Frames(2);
             // A shown panel must be on the screen (0.18.3: it sat under the whole-screen top bar node, off the screen).
             if (error == null && State() is var st && st.Contains("off the screen")) error = "the overlay's panel is off the screen";
             if (_focusWatched && FocusProblem() is { } leak) error = error == null ? leak : error + "; " + leak;
+            // The viewer would have sat through it (0.41.0).
+            if (error == null && WaitWatch.TimedOut.Count > 0) error = $"{WaitWatch.TimedOut.Count} wait(s) timed out, the first at {WaitWatch.TimedOut[0]}";
             if (error != null) { _failures++; Write($"FAIL {raw}: {error}"); }
             // 0.21.1: each action's time, so a slow seek or Back shows where it was slow.
             Write($"{raw} ({took.Elapsed.TotalSeconds:0.0} s) -> {State()}");

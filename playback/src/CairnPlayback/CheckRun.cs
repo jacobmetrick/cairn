@@ -210,6 +210,7 @@ internal static class CheckRun
         {
             if (carry != null) replay.Divergences.InsertRange(0, carry.Divergences);
             if (carry == null) StepBack.NewTape();
+            if (carry == null) WaitWatch.Forget();
             if (r.Result == "clean") await replay.RunAsync();
             else replay.Stop($"the seek was {r.Result}: {r.Detail}");
             // Back by load (design 11.4): the replay stopped to load a checkpoint; the new replay goes on to its target.
@@ -330,6 +331,9 @@ internal static class CheckRun
         // A Back that never got to its target (the old Playback's result of the same name).
         if (result == "clean" && StepBack.Incomplete != null) result = "back-incomplete";
         if (seekNow.Result != "clean" && result == "clean") result = seekNow.Result;
+        // It got there, but stood still on the way for something that never came (0.41.0).
+        var waits = WaitWatch.TimedOut;
+        if (result == "clean" && waits.Count > 0) result = $"{waits.Count}-waits";
         if (result == "clean") _clean++;
         var checks = c.Checksums;
         int compared = (carry?.Compared ?? 0) + (checks?.Compared ?? 0) + parts.Sum(p => p.Checksums?.Compared ?? 0);
@@ -344,6 +348,7 @@ internal static class CheckRun
             + (StepBack.Enabled ? "; " + StepBack.Summary() + (StepBack.Incomplete is { } inc ? $" ({inc})" : "") : "");
         string detail = c.Divergences.Count > 0 ? c.Divergences[0].ToString() + "; " + summary
             : c.Finished ? summary : (seekNow.Result != "clean" ? seekNow.Detail : c.Status) + "; " + summary;
+        if (waits.Count > 0) detail = $"{waits.Count} wait(s) timed out, the first at {waits[0]} " + detail;
         double seconds = (carry?.Seconds ?? 0) + seekNow.Seconds + c.ElapsedSeconds + _backPartsSeconds;
         _backPartsSeconds = 0;
         Write(CheckLine.Format(result, $"{c.CurrentDecision}/{c.Script.DecisionCount}", seconds, label, detail, "-"));
