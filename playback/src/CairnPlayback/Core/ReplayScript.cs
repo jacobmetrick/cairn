@@ -481,6 +481,8 @@ public sealed class ReplayScript
         bool recorderAsTeammate = local != recording && owner == recording;
         return record switch
         {
+            // Left out by the Recorder (format spec 5.14): nothing to hand over.
+            NetMessageRecord { LeftOut: not null } => StepRole.Info,
             NetMessageRecord { TypeName: var name } when HostDecidedMessages.Contains(name) => StepRole.Expected,
             // A mod's message (kind 13 key 7) from the watched player: that player's mod sends it itself in the replay.
             NetMessageRecord { Mod: not null } when mine => StepRole.Info,

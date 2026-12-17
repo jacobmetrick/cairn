@@ -551,6 +551,7 @@ public sealed class NetMessageRecord : TapeRecord
         Deferred = raw.Bool(6) ?? false;
         Mod = raw.String(7);
         BeforeRun = raw.Bool(8) ?? false;
+        LeftOut = raw.String(9);
     }
 
     /// <summary>The net ID of the player the message came from.</summary>
@@ -569,10 +570,12 @@ public sealed class NetMessageRecord : TapeRecord
     public string? Mod { get; }
     /// <summary>Cairn E1 key 8: the game handed the message to its handlers before the run started.</summary>
     public bool BeforeRun { get; }
+    /// <summary>Key 9 (format spec 5.14): a mod's message the Recorder left out, the players' IDs in it not replaceable; why. No payload.</summary>
+    public string? LeftOut { get; }
 
     public override string Describe() => $"NetMessage {TypeName} ({Payload.Length} bytes)"
         + (Mod != null ? $" from mod {(Mod.Length > 0 ? Mod : "(unknown)")}" : "")
-        + (Deferred ? " deferred" : "") + (BeforeRun ? " before the run" : "");
+        + (Deferred ? " deferred" : "") + (BeforeRun ? " before the run" : "") + (LeftOut != null ? " left out by the Recorder: " + TapeText.Plain(LeftOut) : "");
 }
 
 
