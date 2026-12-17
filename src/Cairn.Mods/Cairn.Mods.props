@@ -7,6 +7,11 @@
           (src/CLAUDE.md "Cairn.Mods"), not scattered through a mod.
        3. ModFiles (the mod's own storage: plain files before v0.115, the game's ModStorage from v0.115 on). -->
   <PropertyGroup>
+    <Authors>Nidre</Authors>
+    <Company>Nidre</Company>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..'))=/cairn</PathMap>
     <Sts2GameTarget Condition="'$(Sts2GameTarget)' == ''">0.114</Sts2GameTarget>
     <DefineConstants>$(DefineConstants);STS2_$(Sts2GameTarget.Replace('.', '_'))</DefineConstants>
     <DefineConstants Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(Sts2GameTarget)', '0.114'))">$(DefineConstants);STS2_0_114_OR_GREATER</DefineConstants>

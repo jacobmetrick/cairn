@@ -1,7 +1,7 @@
 {
   "id": "CairnPlayback",
   "name": "Cairn Playback",
-  "author": "Jacob Metrick",
+  "author": "Nidre",
   "description": "Replays a run inside the game from a .cairn tape: pick a run with a tape in the compendium's Run History, then step, play, go back a decision or jump to any floor. The replay is not saved and does not count in your profile.",
   "version": "0.46.0",
   "has_pck": false,
