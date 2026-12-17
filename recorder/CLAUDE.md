@@ -67,7 +67,7 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
 
 ## What a session writes
 
-- **New run:** header (registry 1; caps 1 2 3 4 5 7 11, plus 8 with dumps, 10 with `record_attention` and 12 in co-op), Boundary run start,
+- **New run:** header (registry 1; caps 1 2 3 4 5 7 11 13 14, plus 8 with dumps, 10 with `record_attention` and 12 in co-op), Boundary run start,
   point-0 Checkpoint (`RunManager.ToSave(null)` at `RunStarted`; skipped if the game cannot save there yet).
 - **Every save the game makes** (`SaveManager.SaveRun` prefix, called whether or not the run saves, so replays get
   them too): point 1 at a map move (a body-chunk cut first), 2 at a fight's end, 3 when an event room ends. The save
@@ -195,6 +195,34 @@ Playback: `../docs/design/opened-record.md`.
 
 A tape in progress from before 1.22.0 is not continued (`TapeCatalog.PlanResume`): its header promises no openings, so the run goes on
 in a new tape that starts mid-run.
+
+## Player stand-ins (1.23.0, format spec 5.14, capability 14)
+
+A tape holds no player's account ID (`../docs/design/reports-and-sharing.md` 5.2). `StandIns.cs` (game side) and
+`src/Cairn.Tape/PlayerIds.cs` (`PlayerNumbers`, `PlayerIdMap`, `IdScan`, game-free):
+- **The numbers:** each session works them out from the run's players (`PlayerNumbers.Assign`): an ID below 2^32 stays
+  (single player's 1, a local test game's 1, 1000, 2000), IDs from 2^32 up get the numbers after the largest small one in
+  their own numeric order (a Steam run: 1, 2, 3…), so every machine and every rejoin gets the same ones. The local
+  player's platform ID (it names the account folder in paths) is an alias of the local player's number.
+- **Where:** every record and the header go through `PlayerIdMap.Apply` as `TapeSink.Append`/`Create` queue them: integer
+  leaves and map keys, text (decimal IDs, a Steam account's number, the home, AppData and user data folders), byte strings
+  (JSON as text, its gzip and base64 strings, the map drawings among them, unpacked, swapped and packed again; anything
+  else by same-length swaps at every bit offset, as the game's `PacketWriter` writes a net ID). A save is replaced where it
+  is made (`RecordingSession.Json`), so mod state's digests and a resume's hash are over the stand-ins.
+- **Checksums** (kind 7): `StandIns.Checksum` serializes the state as the game does, swaps the IDs and hashes it with the
+  game's XxHash32 (`System.IO.Hashing`, shipped with the game). With nothing to swap it must equal the game's value (counted,
+  logged at the session's end if not). About 0.2 ms a checksum on this machine (2026-12-16, the Steam tapes' re-records:
+  190 to 220 µs, a 16 ms frame has room for 70). The game's own value is never written.
+- **A mod's message** in a run with account IDs must read back into its type and write the same bytes, before and after
+  the swap, with no known ID left (`ModPayload`); else it is written with key 9 (why) and no payload. Generic: no mod named.
+- **The last check** (`IdScan`, on the writer thread before each append): a record with any known ID, or any Steam ID, in
+  any form is not written; a Fault (which form, never the ID) stands in its place and the sink stops, the tape in progress.
+  A header with one throws before any file is made. Tested in `StandInTests`.
+- **Resume:** the loaded save goes through the same map before `SaveHash`; a tape in progress without capability 14 is not
+  continued (`PlanResume`). A branch (Take over) of a tape with stand-ins goes on with them; of an older tape, with its real
+  IDs and no promise.
+- **The log** (`ModEntry.Log`) goes through the same text replacement: no ID or home folder in the game's log from here.
+- `Cairn.Tape.Check ids <tapes> [--run FILE.run] [--apply]` searches every decoded byte of a tape for IDs (`src/CLAUDE.md`).
 
 ## A resume before its action (1.21.2)
 

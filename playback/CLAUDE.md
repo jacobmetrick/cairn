@@ -788,6 +788,17 @@ teammate's was held 10 s for that very move (now delivered at once, `GameBuild.I
 the teammate, the replay stopped at it (their game sends it itself: passed over); and the recording player's own is on no record, so
 it goes out as the watched player leaves (`RecordingPlayersShopExit`). v0.114 has no such message and is unchanged.
 
+0.44.0 (Recorder 1.23.0): **tapes with player stand-ins** (format spec 5.14, capability 14: no Steam ID in a tape; net IDs 1, 2,
+3… in the real IDs' order). A replay runs with the stand-ins as net IDs; nothing else in the replay depends on what they are.
+Names: in a co-op replay of one's own run the run's `.run` (start time and seed, as Run History matches) gives each stand-in's
+real ID, checked seat by seat, and the game's `PlatformUtil` its name (`Replay/PlayerNames.cs`; a stranger's name is asked of
+Steam with `SteamFriends.RequestUserInformation`, untested), else "Player N" as before; names are made plain and never
+written or logged. Run History: a `.run` page names its players by real IDs and a stand-in tape by stand-ins, so the seat
+of a picked icon, the seat watched and the way back from a replay convert between them (`HistoryRun.TapeIdOf`, `PageIdOf`);
+a page drawn from a stand-in tape names players "Player N"; co-op runs are joined only when their acts match too (stand-ins
+tell two groups of one seed apart less than IDs did). A mod's message the Recorder left out (kind 13 key 9, no payload) is
+information. Older tapes with real IDs play as before.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

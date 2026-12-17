@@ -2,7 +2,7 @@
 
 - `Cairn.Mods/`: the mods' shared storage and game-build symbols (below).
 - `Cairn.Tape/`: the reader (`TapeReader`), writer (`TapeWriter`, `TapeRepack`), index (`TapeIndex`, `IndexBuilder`),
-  CBOR (`Cbor.cs`: value model, decoder, encoder, diagnostic notation), decision timing (`TapeTiming.cs`: each record's
+  CBOR (`Cbor.cs`: value model, decoder, encoder, diagnostic notation), player stand-ins (`PlayerIds.cs`: `PlayerNumbers`, `PlayerIdMap`, `IdScan`; format spec 5.14), decision timing (`TapeTiming.cs`: each record's
   time, `RunClock` the time the recording took, `ReplayedRun` header key 146; `RecordedTime.cs`: the run's time, from the saves'
   `run_time` and those keys, and whether the keys are the player's pace; format spec 5.13), CRC-32C and the container (`TapeFormat.cs`,
   with the `ITapeStorage` the mods implement on the game's mod storage). The format is `../format/spec.md`.
@@ -86,6 +86,10 @@ Playback 0.18.0). The supported calls are the game's `ModStorage` (a mod's own d
 - `timing-stretch <in> <out> <factor>`: a test tape for Playback's timer and recorded tempo: a re-record's gaps times
   `factor`, with 30 s pauses and 20 s of time away added now and then, its saves' `run_time` to match and header key 146 left out (so it
   reads as a played tape). Test data only.
+- `ids <tapes or folders> [--run FILE.run]... [--apply]`: no player account ID anywhere in a tape (format spec 5.14): the
+  header and every decoded record searched for the IDs of the given `.run` files, those the tape names itself, and any Steam
+  ID, as a number, as text, at every bit offset and inside gzip. Prints counts and the forms found, never an ID; exit code 1
+  when one is found. `--apply` puts the records through `PlayerIdMap` first (a dry run of what the Recorder writes).
 - `check <tape>...`: a recorded tape (and its `.tail` sidecar) reads clean: no reader problem at all, the header has
   the keys a recorder writes, every checkpoint's save is JSON, every room entry's key 41 names a checkpoint. Prints
   status, sizes and record counts per kind (never header text: seeds and net IDs are the user's data); exit code 1 if
