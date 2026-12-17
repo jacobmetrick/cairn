@@ -746,6 +746,11 @@ Proof (v0.114.0, env `cn-waits`): 87 tapes (the route-A set without other mods, 
 other wait; 10 of them with a Back at every decision as each, clean. The server runs Back and the panel's scripts now too (sts2-envs
 `regression/cairn-panel.json`, `tools/Panel-Check.ps1`).
 
+0.41.1: a console command outside a fight waits until the event's option before it is done (3 s at most): the card an event gives was on
+its way into the deck when the next `event` counted the floor up, and was noted a floor late (a tour of every event, sts2-envs
+`tools/Drive-All.ps1`). The tours (2026-12-16, v0.114.0): every card of the game played (but for the unplayable), every relic, potion,
+enchantment, encounter and event, each item once, replay as recorded, with nothing else to change.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

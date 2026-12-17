@@ -70,6 +70,11 @@ internal static class ConsoleReplay
             await c.NextFrameAsync();
             idleFrames = RunManager.Instance.ActionExecutor.IsRunning ? 0 : idleFrames + 1;
         }
+        // An event's option may still be at work (the card it gives on its way into the deck), which is no game action: the next
+        // `event` counts the floor up before it leaves the room, and that card would be noted a floor late (0.41.1). Not while the
+        // option waits for something: the command may be what the player typed over it.
+        if (RoomScreens.Kind() == CopyKind.Event && !c.AsksForChoice)
+            await c.WaitUntilAsync(() => !RoomScreens.OptionUnderWay(CopyKind.Event) || MegaCrit.Sts2.Core.Nodes.Screens.Overlays.NOverlayStack.Instance?.Peek() != null || c.AsksForChoice, 3, mayTimeOut: true);
         c.Log.Line($"#{step.Record.Index} step {step.Number}: console `{record.Line}`");
         Exception? thrown = null;
         object? result = null;
