@@ -20,6 +20,7 @@ static class IdsCheck
         for (int i = 0; i < list.Count; i++)
         {
             if (list[i] == "--run" && i + 1 < list.Count) { foreach (ulong id in RunIds(list[++i])) known.Add(id); continue; }
+            if (list[i] == "--id" && i + 1 < list.Count) { known.Add(ulong.Parse(list[++i], CultureInfo.InvariantCulture)); continue; }
             if (Directory.Exists(list[i])) tapes.AddRange(Directory.GetFiles(list[i], "*.cairn", SearchOption.AllDirectories).OrderBy(f => f));
             else tapes.Add(list[i]);
         }

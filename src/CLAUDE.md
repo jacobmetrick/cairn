@@ -86,7 +86,7 @@ Playback 0.18.0). The supported calls are the game's `ModStorage` (a mod's own d
 - `timing-stretch <in> <out> <factor>`: a test tape for Playback's timer and recorded tempo: a re-record's gaps times
   `factor`, with 30 s pauses and 20 s of time away added now and then, its saves' `run_time` to match and header key 146 left out (so it
   reads as a played tape). Test data only.
-- `ids <tapes or folders> [--run FILE.run]... [--apply]`: no player account ID anywhere in a tape (format spec 5.14): the
+- `ids <tapes or folders> [--run FILE.run]... [--id N]... [--apply]`: no player account ID anywhere in a tape (format spec 5.14): the
   header and every decoded record searched for the IDs of the given `.run` files, those the tape names itself, and any Steam
   ID, as a number, as text, at every bit offset and inside gzip. Prints counts and the forms found, never an ID; exit code 1
   when one is found. `--apply` puts the records through `PlayerIdMap` first (a dry run of what the Recorder writes).

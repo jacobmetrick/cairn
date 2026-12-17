@@ -12,7 +12,7 @@ using Cairn.Tape;
 //   attention <tape>...      what record keys 33 and 34 cost each tape (written again with and without them, q11)
 //   measure <tapes or folders>   the largest of each size the reader limits, over many tapes
 //   opened <out dir> <tape>...   copies of tapes from before Recorder 1.22.0 with their Opened records written in
-//   ids <tapes or folders> [--run FILE.run]...   no player account ID anywhere in the decoded bytes (format spec 5.14); counts only
+//   ids <tapes or folders> [--run FILE.run]... [--id N]...   no player account ID anywhere in the decoded bytes (format spec 5.14); counts only
 var sw = Stopwatch.StartNew();
 int rc;
 try
