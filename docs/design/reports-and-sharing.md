@@ -1,6 +1,6 @@
 # Bug reports and shared runs
 
-**Designed with the user 2026-12-16. Built so far: phase 0, "Safe to open" (section 6.1). Nothing else is built, bought or set up; the
+**Designed with the user 2026-12-16. Built so far: phase 0, "Safe to open" (section 6.1), and phase 1, "No Steam IDs" (section 5.2, format spec 5.14). Nothing else is built, bought or set up; the
 user says when to start each phase.**
 
 How a player sends us a bug report with a tape, and how players later share runs, without anyone being able to harm
@@ -170,6 +170,26 @@ names. The first `.cairn` tapes of a Steam co-op run (2026-12-16, two players, 1
   co-op test tapes get re-recorded over time.
 
 This is a format change (`format/`, `src/Cairn.Tape/`, both mods) and is cheapest before the first release.
+
+**Built 2026-12-16** (Recorder 1.23.0, Playback 0.44.0; format spec 5.14, capability 14). How it came out:
+- **One rule, no per-type unpacking.** The game writes every net ID with `PacketWriter.WriteULong` (64 bits, low bit
+  first, at any bit position), so a same-length swap at all eight bit offsets replaces it in actions, choices, messages,
+  full dumps and the checksum state alike; saves are JSON, replaced as text, and their packed strings (the map drawings:
+  gzip and base64, the player's ID inside at an odd bit offset) unpacked, swapped and packed again. One generic pass
+  (`Cairn.Tape.PlayerIdMap`) runs on every record and the header as the Recorder queues it.
+- **The numbers:** IDs below 2^32 (single player, local test games' 1, 1000, 2000) stay as they are, so every older test
+  tape and local game is unchanged; IDs from 2^32 up get the next numbers in their own order. The ENet host is always 1, so
+  a local test of the ordering needs joiners with long IDs out of seat order (sts2-envs `-JoinerIds`).
+- **Checksums** are the game's XxHash32 over the swapped state bytes, 0.1 to 0.2 ms each (the game's own costs the same).
+  With nothing to swap they equal the game's own, which the Recorder checks on every one.
+- **The last check** is on the writer thread; the log goes through the same replacement too.
+- **What it showed:** the two real Steam tapes of 2026-12-16 re-recorded by the new Recorder hold no ID in any decoded byte
+  (`Cairn.Tape.Check ids`, every bit offset, inside gzip) and replay clean as each player, every recomputed checksum equal;
+  a three-player game with long joiner IDs out of seat order, saved and quit, continued on every seat. Results in
+  `../FEATURE-PARITY.md`, "No Steam IDs in tapes".
+- **Not seen without a real Steam run:** the names from the `.run` in a replay (Steam's names for real IDs), a stranger's
+  name through `RequestUserInformation`, a real rejoin's resume over Steam with stand-ins, and a single player's own
+  account ID in a path on Steam (local games have no Steam ID).
 
 ### 5.3 Keeping and deleting
 
@@ -378,7 +398,7 @@ Size: S one change, M a few, L many across folders.
 | Phase | What | Size | Launch? |
 |---|---|---|---|
 | 0 | **Safe to open:** 6.1 rows 1–8, limits, fuzzer | M | **Yes, in any case** |
-| 1 | **No Steam IDs:** format, Recorder, Playback, checksums, paths out of error texts; names from the `.run` | L | Yes |
+| 1 | **No Steam IDs:** format, Recorder, Playback, checksums, paths out of error texts; names from the `.run`. **Built 2026-12-16** (Recorder 1.23.0, Playback 0.44.0) | L | Yes |
 | 2 | **Server:** receive, store, caps, web form, private link, admin list, deletion, privacy page | L | Yes |
 | 3 | **In the game:** Report a problem, Show tape file | M | Yes (web page alone if the Workshop check refuses it) |
 | 4 | **Sealed VM** and the replay results | M | Before the first reported tape is replayed |
@@ -390,9 +410,9 @@ can be worked on separately.
 
 ## 11. Open questions
 
-1. **Proving the stand-ins.** The real Steam co-op run was played 2026-12-16 (`../FEATURE-PARITY.md`, "A co-op run over the
-   internet") and shows where IDs sit. Once they are built: local co-op with long IDs whose order differs from the seats,
-   then a second, short Steam run.
+1. **Proving the stand-ins.** Built and proved locally 2026-12-16 (5.2: the real Steam tapes re-recorded, and local co-op
+   with long IDs out of seat order). Left for the second, short Steam run: a tape free of IDs from each player (`Cairn.Tape.Check
+   ids TAPE --run THE.run`), a rejoin that continues its tape, and the real names in a replay of the run from Run History.
 2. Does Steam give a stranger's name by ID alone? Still open: the run had two players. A
    later one with someone who isn't a Steam friend can tell.
 3. How the Workshop check treats an upload in Playback, and `ShowFolder`. Nothing is published: learn it from a private
