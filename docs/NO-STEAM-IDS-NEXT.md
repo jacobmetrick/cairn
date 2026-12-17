@@ -19,17 +19,27 @@ save-and-quit `Continue` on all 3 seats, won to completion so `1797508280.run` w
 | Seek and Back on stand-in co-op tapes | `--cairn-check-seek=all --cairn-check-replay` and `--cairn-check-back=rooms:3` on all 3 seats of `STANDIN3P1` | **Passed:** 9/9 seek+replay clean, 3/3 Back sweeps clean (18 Backs, 0 differing checksums) |
 | Mod net message with long joiner ID | `cn-standin-mod` (Downfall with `PrismaticOption=VanillaOnly`, sending `PrismaticConfigMessage` carrying `OwnerNetId`) + replay of a copy with key 9 left-out mod messages | **Passed:** `PrismaticConfigMessage` swapped `OwnerNetId` to stand-in `2` cleanly (0 ID hits in `ids` and `scan-ids`, 2/2 clean replay); Playback passes over kind 13 key 9 left-out mod messages cleanly |
 
-## 2. The second Steam run (after step 1)
+## 2. The second Steam run (done 2026-12-17, Recorder 1.24.0, Playback 0.45.0, v0.115.0)
 
-A short run of a few floors, two players, with one rejoin. It checks what only Steam can show:
+Played over Steam (`FG83NH7JTA66`, start time `1797542779`, PC host + Mac joiner, 4 rooms including a shop, one Mac
+disconnect/rejoin, abandoned at the end; tapes, `.run` files, `data/names.json`, and `godot.log`s in the git-ignored
+`tapes/steam-coop-2026-12-17/`).
 
-- Each player's tape is free of IDs: `Cairn.Tape.Check ids TAPE --run THE.run` (and `scan-ids --from THE.run TAPE`).
-- The rejoin continues its tape (the log says `Continue`, not a new tape).
-- Each player's log has its `Stand-ins:` line, with no checksum that differed and no unknown ID.
-- A replay of the run from Run History, as each seat, shows the players' real Steam names.
-- A single player's own Steam ID nowhere in the tape or in the Recorder's log lines (paths with the account folder).
-- If one player is not a Steam friend of the other: whether `SteamFriends.RequestUserInformation` brings a stranger's
-  name (untested; else "Player N", which is fine).
+- **Free of IDs:** `Cairn.Tape.Check check` clean on both (`175` records PC, `177` records Mac, closed and repacked);
+  `Cairn.Tape.Check ids` (`1 of 1 tape(s) free of IDs` on both) and `scan-ids --from ...` (`2 tape(s), all clean`, 0 ID hits).
+- **Rejoin continues its tape:** both PC and Mac `godot.log`s say `Continue (the loaded save is the tape's last checkpoint)`.
+- **`Stand-ins:` lines clean:** `2 ID(s) replaced; 50 checksum(s) over the stand-ins, 128 µs each on average` (PC) and
+  `37 checksum(s) ... 158 µs` (Mac), with 0 differing checksums and 0 unknown IDs.
+- **No Steam IDs in Cairn logs or `names.json`:** 0 SteamID64 hits in any `[Cairn Recorder]` / `[Cairn Playback]` line
+  across all `godot*.log` files from startup onward on both PC and Mac, and 0 SteamID64 hits in either `data/names.json`
+  (`version: 1`, `FG83NH7JTA66|1797542779` with keys `1, 2`).
+- **Real Steam names in Run History and replays:** before `.run` existed, an in-progress replay on PC showed real Steam
+  names (`Player names: from the Recorder's local name cache (2 players)`); after finishing, Run History and replays of
+  both seats on PC showed real Steam names (`from the run's .run (2 players, platform Steam)`). **Follow-up:** while
+  still in progress (before `.run`), the Run History page itself showed `"1"` and `"2"` instead of the cached names,
+  though the in-game replay showed real names.
+- **Non-friend (`SteamFriends.RequestUserInformation`):** still untested (both accounts were Steam friends; else
+  `"Player N"`, which is fine).
 
 ## 3. Later (phases 2 and 3)
 
