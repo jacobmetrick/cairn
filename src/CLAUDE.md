@@ -45,6 +45,10 @@
 - **`OutsideFiles.cs`** (game-free; the recorder's unit tests compile it): `IOutsideFiles`, every read either mod makes
   of a file outside its own storage, behind one interface so they go together (`OutsideFiles.Current =
   new NoOutsideFiles()`) when Mega Crit enforce rule 5. See "Outside reads" below.
+- **`PlayerNameCache.cs`** (game-free; compiled into both mods and `CairnRecorder.Tests`): local-only co-op player
+  display-name cache (`data/names.json` in Recorder storage, outside `tapes/`, keyed by `seed|startTime` and stand-in
+  number, never storing Steam IDs or raw account IDs; sanitized plain text, capped at 500 runs). Written by Recorder
+  1.24.0, read by Playback 0.45.0 via `ModFiles.SiblingStorage`.
 
 ## Outside reads (rule 5)
 

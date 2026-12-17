@@ -100,4 +100,60 @@ public class StandInTests
         sink.Drain(TimeSpan.FromSeconds(10));
         Assert.Equal(ResumeAction.NewTape, TapeCatalog.PlanResume(mem, mem.Files.Keys.ToList(), Key, SaveHash.Of(Save(2, 10))).Action);
     }
+
+    [Fact]
+    public void Local_name_cache_stores_standins_sanitizes_and_never_keeps_account_ids()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "cairn-namecache-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var files = new Cairn.Mods.PlainModFiles(dir, "test");
+            Assert.Null(Cairn.Mods.PlayerNameCache.CleanName(Joiner.ToString(), Joiner));
+            Assert.Null(Cairn.Mods.PlayerNameCache.CleanName("76561198000000100"));
+            Assert.Null(Cairn.Mods.PlayerNameCache.CleanName("User 76561198000000100"));
+            Assert.Equal("Alice", Cairn.Mods.PlayerNameCache.CleanName("  Alice\r\n\u202E  "));
+            Assert.Equal(32, Cairn.Mods.PlayerNameCache.CleanName(new string('A', 60))!.Length);
+
+            // Save initial names (merging ignores raw account IDs and keeps stand-ins only).
+            bool wrote = Cairn.Mods.PlayerNameCache.Save(files, "SEED1", 1797500000, new Dictionary<ulong, string>
+            {
+                [1] = "Alice",
+                [2] = Joiner.ToString(), // rejected: raw Steam ID
+                [3] = "Bob\n",
+                [Joiner] = "ShouldBeSkipped", // rejected: account ID key
+            }, nowUnix: 100);
+            Assert.True(wrote);
+            var got = Cairn.Mods.PlayerNameCache.Lookup(files, "SEED1", 1797500000);
+            Assert.NotNull(got);
+            Assert.Equal(2, got!.Count);
+            Assert.Equal("Alice", got[1]);
+            Assert.Equal("Bob", got[3]);
+            Assert.False(got.ContainsKey(2));
+
+            // Raw file never holds the Steam ID.
+            string raw = Encoding.UTF8.GetString(files.Read(Cairn.Mods.PlayerNameCache.FileName));
+            Assert.DoesNotContain(Joiner.ToString(), raw);
+
+            // Later save merges seat 2 once resolved without losing seats 1 and 3.
+            Assert.True(Cairn.Mods.PlayerNameCache.Save(files, "SEED1", 1797500000, new Dictionary<ulong, string>
+            {
+                [2] = "Carol",
+            }, nowUnix: 200));
+            got = Cairn.Mods.PlayerNameCache.Lookup(files, "SEED1", 1797500000)!;
+            Assert.Equal(3, got.Count);
+            Assert.Equal("Alice", got[1]);
+            Assert.Equal("Carol", got[2]);
+            Assert.Equal("Bob", got[3]);
+
+            // Saving identical names is a no-op.
+            Assert.False(Cairn.Mods.PlayerNameCache.Save(files, "SEED1", 1797500000, new Dictionary<ulong, string>
+            {
+                [1] = "Alice", [2] = "Carol", [3] = "Bob",
+            }, nowUnix: 300));
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
 }

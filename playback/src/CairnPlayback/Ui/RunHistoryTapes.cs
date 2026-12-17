@@ -294,12 +294,14 @@ internal static class RunHistoryTapes
     private static ulong? PageId(TapeRow? seat) => seat == null ? null : (_run?.PageIdOf(seat.LocalNetId, PagePlayers, seat) ?? seat.LocalNetId);
 
     /// <summary>
-    /// A player's name on a page drawn from a tape with stand-ins: the game would ask the platform for the name of "2" and show
-    /// the number, so "Player N" by slot. Null elsewhere (the game's own name; a `.run` page names real IDs).
+    /// A player's name on a page drawn from a tape with stand-ins: uses the Recorder's local-only name cache when this
+    /// computer recorded the run (for example an in-progress co-op run before <c>.run</c> exists), else "Player N" by slot
+    /// (the game would otherwise ask the platform for the name of "2" and show the number). Null elsewhere.
     /// </summary>
     public static string? TapePageName(ulong id)
     {
         if (Screen == null || _shown == null || _run is not { HasRunFile: false } run || !run.Seats.Any(s => s.IdFree)) return null;
+        if (PlayerNames.CachedForRun(run.Seed, run.StartTime, id) is { } cached) return cached;
         int n = PlayerNumber(id);
         return n > 0 ? $"Player {n}" : null;
     }
@@ -338,6 +340,7 @@ internal static class RunHistoryTapes
     /// <summary>The tapes from Playback's sources (headers and indexes only), matched with the game's history.</summary>
     private static void Rescan()
     {
+        PlayerNames.RefreshCache();
         _rows = TapeShelf.List(PlaybackStorage.Sources(), PlaybackStorage.Aside.Why, PlaybackStorage.PutAside);
         var names = SaveManager.Instance.GetAllRunHistoryNames();
         _runs = RunHistoryShelf.Runs(names, _rows, SeedOfRunFile);

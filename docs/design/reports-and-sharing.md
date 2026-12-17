@@ -109,6 +109,9 @@ review minds `ShowFolder` (rule 2 is about starting programs) shows only after a
 3. **Open a shared run** sits beside Import. It takes a code, downloads the tape into Playback's storage, checks it
    (6.1) and shows its Run History page, marked "Shared with you". Nothing plays by itself.
 4. A shared run's page has **Report this run** and **Delete**.
+5. **Backlog idea (the user, 2026-12-17):** when we build uploads (shares) or exports, consider repopulating player
+   display names into the uploaded/exported tape file (from the local `.run` or `names.json` cache, still without Steam
+   IDs—likely opt-in so teammates' names aren't published without consent) so viewers see names instead of "Player N".
 
 ### 4.5 When a tape doesn't match the player's game
 
@@ -167,8 +170,12 @@ names. The first `.cairn` tapes of a Steam co-op run (2026-12-16, two players, 1
   in it, it is left out with a note. Mod state is searched for the same IDs. No mod is named (root `CLAUDE.md`).
 - **Names:** when the run's `.run` is on this computer (start time and seed match, as Run History does already),
   Playback takes the IDs from it and asks Steam. Friends' names are there at once; for strangers Steam has
-  `RequestUserInformation`, which its documentation suggests works, to be tested. Otherwise "Player 2". Names are
-  strangers' text (6.4) and are never written to a tape or log.
+  `RequestUserInformation`, which its documentation suggests works, to be tested. For local runs without a `.run` yet
+  (in-progress co-op runs, branched tapes, deleted `.run`s, or offline play), Recorder 1.24.0 writes a local-only
+  `data/names.json` cache (`src/Cairn.Mods/PlayerNameCache.cs`, outside `tapes/`, keyed by `seed|startTime` and
+  stand-in number, never storing Steam IDs or raw account IDs), which Playback 0.45.0 reads via `ModFiles.SiblingStorage`
+  for both Run History's tape-only page and replays. Otherwise "Player 2". Names are strangers' text (6.4) and are never
+  written to a tape or log.
 - **Knock-on:** Run History joins co-op seats of one run by seed, characters and IDs. Stand-ins weaken that a little:
   two groups playing the same seed and characters could be joined. Add the act list or start time if it matters.
 - **Older tapes** with real IDs still play. Report and Share refuse them ("recorded by an older version"), and the

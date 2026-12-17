@@ -111,4 +111,32 @@ internal static class StandIns
         _count == 0 ? "no checksum computed" :
         $"{_count} checksum(s) over the stand-ins, {Clock.Elapsed.TotalMilliseconds * 1000 / _count:0} µs each on average" +
         (_mismatches > 0 ? $"; {_mismatches} with nothing to replace differed from the game's own (a fault)" : "");
+
+    /// <summary>
+    /// Saves co-op players' display names into the Recorder's local-only <c>names.json</c> (outside <c>tapes/</c>),
+    /// keyed by stand-in number (never Steam ID). Lets Playback show real names locally before the run finishes (no
+    /// <c>.run</c> yet), for branched tapes, or when the <c>.run</c> is gone. Skipped during replays.
+    /// </summary>
+    public static void SaveNames(RunState state, PlayerIdMap map)
+    {
+        try
+        {
+            if (state.Players.Count < 2 || PlaybackLink.DrivesRun) return;
+            var key = GameFacts.Key(state);
+            if (string.IsNullOrEmpty(key.Seed) || key.StartTime <= 0) return;
+            var platform = RunManager.Instance.NetService?.Platform ?? PlatformUtil.PrimaryPlatform;
+            var names = new Dictionary<ulong, string>();
+            foreach (var p in state.Players)
+            {
+                ulong standIn = map.Of(p.NetId);
+                if (standIn == 0 || PlayerNumbers.IsAccountId(standIn)) continue;
+                string raw = PlatformUtil.GetPlayerNameRaw(platform, p.NetId);
+                string? clean = Cairn.Mods.PlayerNameCache.CleanName(raw, p.NetId);
+                if (clean != null) names[standIn] = clean;
+            }
+            if (names.Count > 0)
+                Cairn.Mods.PlayerNameCache.Save(RecorderStorage.Files, key.Seed, key.StartTime, names);
+        }
+        catch { /* best effort; never interrupt a run */ }
+    }
 }

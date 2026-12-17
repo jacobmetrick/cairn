@@ -222,6 +222,7 @@ A tape holds no player's account ID (`../docs/design/reports-and-sharing.md` 5.2
   continued (`PlanResume`). A branch (Take over) of a tape with stand-ins goes on with them; of an older tape, with its real
   IDs and no promise.
 - **The log** (`ModEntry.Log`) goes through the same text replacement: no ID or home folder in the game's log from here (1.23.1: `StandIns.Scrub` lazily picks up the local account ID if Steam initializes after `ModEntry.Initialize()`).
+- **Local name cache (1.24.0):** for co-op runs (never replays), `StandIns.SaveNames` writes sanitized display names keyed by stand-in number into `data/names.json` (`src/Cairn.Mods/PlayerNameCache.cs`, outside `tapes/`, never storing Steam IDs) at session start, close and detach so Playback can show real names before a run finishes (no `.run` yet) or if `.run` is missing.
 - `Cairn.Tape.Check ids <tapes> [--run FILE.run] [--apply]` searches every decoded byte of a tape for IDs (`src/CLAUDE.md`).
 
 ## A resume before its action (1.21.2)

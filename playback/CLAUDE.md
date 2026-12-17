@@ -806,6 +806,11 @@ to check display names on Run History and in a replay (game labels and overlay s
 (v0.115.0, 3 players, out-of-order long joiner IDs, `mp_names.json`, with/without `.run`, mismatched `.run`, mid-replay Watch as,
 seek-all 9/9, Back `rooms:3` 3/3) and `cn-standin-mod` (v0.114.0, Downfall `PrismaticConfigMessage`).
 
+0.45.0 (Recorder 1.24.0): **local player name cache** (`src/Cairn.Mods/PlayerNameCache.cs`). `PlayerNames` falls back to
+the Recorder's local-only `data/names.json` (read via `ModFiles.SiblingStorage`) when `.run` is absent (in-progress co-op
+runs, branched tapes, deleted `.run`s) or offline/unfetched, and `RunHistoryTapes.TapePageName` checks it on tape-only
+Run History pages. Strangers' tapes (neither `.run` nor local cache) and mismatched `.run`s still show "Player N".
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

@@ -148,6 +148,7 @@ internal sealed partial class RecordingSession
             _starting = StandIns.For(state, GameFacts.LocalOwner(state));
             Current = resumed ? StartResumed(state, loaded) : StartNew(state);
             Current?.WriteHeldBeforeRun();
+            if (Current != null) StandIns.SaveNames(state, Current._ids);
         }
         catch (Exception ex)
         {
@@ -504,6 +505,7 @@ internal sealed partial class RecordingSession
             Guarded("run end", () => Emit(Records.MakeRunEnd(result, _runHistory)));
         else
             ModEntry.Log("No run history entry to record (the RunEnd is left out).");
+        StandIns.SaveNames(_state, _ids);
         _ended = true;
         Unsubscribe();
         if (Current == this) Current = null;
@@ -518,6 +520,7 @@ internal sealed partial class RecordingSession
     public void Detach(string why)
     {
         if (_ended) return;
+        StandIns.SaveNames(_state, _ids);
         Guarded("mod choice", FlushModChoices);
         Guarded("fight-end checkpoint", FlushFightEnd);
         if (CloseUnsavedBranch(why)) return;
