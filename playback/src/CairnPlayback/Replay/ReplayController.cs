@@ -1284,8 +1284,8 @@ internal sealed partial class ReplayController
                     return false;
                 }
                 // Messages arrive between actions in the live game; let a running action finish first.
-                // Not the skip of a rest site: the action that leaves the room runs until every player's has come.
-                if (decoded.Message is not RestSiteSkippedMessage)
+                // Not the skip of a rest site or the leaving of a shop: the action that leaves the room runs until every player's has come.
+                if (!GameBuild.IsLeavingRoom(decoded.Message))
                     await WaitUntilAsync(() => !RunManager.Instance.ActionExecutor.IsRunning, 10);
                 Log.Line($"#{step.Record.Index} step {step.Number}: {PlayerLabel(message.Sender)} sends {message.TypeName}");
                 if (host.Deliver(RecordedSharedEventPick.OnLivePage(decoded.Message!), message.Sender)) return true;

@@ -91,6 +91,8 @@ Not done in place, and why not: see the first paragraph. Nothing in the format w
   merchant's, UKZK8EKNGQ67 floor 4) the second opened over the first left it unpicked. V's pick can reach R's machine before the
   opening it answers is made there (UKZK8EKNGQ67 floor 8): watched as V the opening goes first, by its next choice ID
   (`ReplayScript.MoveOpenedBeforeEarlyChoices`). Before 0.40.0 each of these was worked out from the records after the choice.
+- **A shop left, v0.115 on (0.43.3).** The same for `ExitingMerchantRoomMessage`: V's is passed over, and the recording player's is sent
+  as V leaves, since the game waits for every player's. 1H9XWQB2V0BH floor 3, both players.
 - **A rest site left with options unused (0.37.0).** V's `RestSiteSkippedMessage` is passed over (the game sends it itself as V
   leaves; the replay stopped there before); R's skip is on no record, so it is sent as the room is left, once R's options
   chosen there are done (the game waits for every player's rest site). 780RCDWGJ94Z floor 4, both players.

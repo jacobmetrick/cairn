@@ -66,6 +66,16 @@ internal static partial class GameBuild
         return pick;
     }
 
+    /// <summary>
+    /// A message a player's game sends as it leaves a room, which the action leaving the room waits for: the skip of a rest
+    /// site, and since v0.115 the leaving of a shop. It must reach the game while that action runs.
+    /// </summary>
+    public static bool IsLeavingRoom(MegaCrit.Sts2.Core.Multiplayer.Serialization.INetMessage? message) =>
+#if STS2_0_115_OR_GREATER
+        message is MegaCrit.Sts2.Core.Multiplayer.Messages.Game.Sync.ExitingMerchantRoomMessage ||
+#endif
+        message is MegaCrit.Sts2.Core.Multiplayer.Messages.Game.Sync.RestSiteSkippedMessage;
+
     /// <summary>Who a Crystal Sphere belongs to.</summary>
     public static Player? SphereOwner(MegaCrit.Sts2.Core.Events.Custom.CrystalSphereEvent.CrystalSphereMinigame sphere) => sphere.Owner;
 }

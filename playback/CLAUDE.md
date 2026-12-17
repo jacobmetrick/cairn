@@ -782,6 +782,12 @@ decision, clean, the second with three Backs at each too (435); the old write-ba
 as fast as before; 9LJM56441HVB has 8 waits of 5 s in its shops (floors 37 and 46), with the old write-back too. Window pictures of
 a Back over one kill and over two at once (v0.114.0).
 
+0.43.3, from the first real Steam co-op run (1H9XWQB2V0BH, v0.115.0, a PC that joined a Mac host): **leaving a shop in co-op on v0.115**.
+That version adds one message, `ExitingMerchantRoomMessage`, and the move out of a shop waits until every player has sent theirs. A
+teammate's was held 10 s for that very move (now delivered at once, `GameBuild.IsLeavingRoom`, as a rest site's skip is); watched as
+the teammate, the replay stopped at it (their game sends it itself: passed over); and the recording player's own is on no record, so
+it goes out as the watched player leaves (`RecordingPlayersShopExit`). v0.114 has no such message and is unchanged.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

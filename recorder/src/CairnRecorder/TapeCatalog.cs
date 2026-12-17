@@ -156,11 +156,12 @@ internal static class TapeCatalog
 /// too (1.21.1): no part of the run's state, and in co-op each machine writes them its own way, so a joiner's resume from the
 /// host's save was taken for a gap. Nor the run's clock (1.21.2): a joiner's is often a second off the host's. Nor the
 /// texts an event's choice is shown with in the run's history (1.22.1): each machine writes them for its own player alone. Keys are
-/// sorted (1.22.2): a joiner gets the host's save over the net, which lists the relic pools in another order.
+/// sorted (1.22.2): a joiner gets the host's save over the net, which lists the relic pools in another order. Nor the platform
+/// (1.22.5): over the net it arrives as <c>none</c>, where a Steam joiner's own save says <c>steam</c>.
 /// </summary>
 internal static class SaveHash
 {
-    private static readonly string[] Ignored = { "save_time", "num_reloads", "map_drawings", "run_time" };
+    private static readonly string[] Ignored = { "save_time", "num_reloads", "map_drawings", "run_time", "platform_type" };
 
     public static string Of(byte[] json) => Of(Encoding.UTF8.GetString(json));
 

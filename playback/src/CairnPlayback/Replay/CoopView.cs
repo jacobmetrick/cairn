@@ -378,8 +378,8 @@ internal static class CoopView
         }
         switch (message)
         {
-            case RestSiteSkippedMessage:
-                // Leaving a rest site with options unused: their game sends this by itself as they leave, and so does this one.
+            case var _ when GameBuild.IsLeavingRoom(message):
+                // Leaving a rest site with options unused, or a shop: their game sends this by itself as they leave, and so does this one.
                 return true;
             case OptionIndexChosenMessage chosen:
                 return await UiDriver.ChooseEventOptionAsync(c, step, null, (int)chosen.optionIndex, null);
@@ -417,3 +417,22 @@ internal static class RecordingPlayersRestSkip
         MegaCrit.Sts2.Core.Helpers.TaskHelper.RunSafely(CoopView.SkipRecordingPlayersRestAsync(replay, host, owner));
     }
 }
+
+#if STS2_0_115_OR_GREATER
+/// <summary>
+/// The local player leaves a shop (v0.115): the game waits until every player has said they are leaving. The recording
+/// player's own word is on no record (their game sent it), so when another player is watched it goes with the local one's.
+/// What they bought comes before the move on the tape, so it is sent already.
+/// </summary>
+[HarmonyLib.HarmonyPatch(typeof(MegaCrit.Sts2.Core.Multiplayer.Game.MerchantSynchronizer), "BeforeLocalMerchantExited")]
+internal static class RecordingPlayersShopExit
+{
+    private static void Postfix()
+    {
+        if (ReplayHostService.Current is not { } host || ReplayController.Active is not { Script.ViewsAnotherPlayer: true } replay
+            || replay.Script.RecordingPlayerId is not { } owner) return;
+        replay.Log.Line($"{replay.PlayerLabel(owner)} leaves the shop, as their game said.");
+        host.Deliver(new ExitingMerchantRoomMessage { Location = RunManager.Instance.RunLocationTargetedBuffer.CurrentLocation }, owner);
+    }
+}
+#endif
