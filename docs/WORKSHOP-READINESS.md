@@ -73,8 +73,8 @@ Both templates default to `"visibility": "private"`.
 
 ## 4. Remaining items before first private upload
 
-- [ ] **Workshop thumbnails (`image.png`, < 1 MB each):** Create one icon/banner image for `CairnRecorder` and one for
-  `CairnPlayback`.
+- [x] **Workshop thumbnails (`image.png`, < 1 MB each):** Created matched 1024×1024 PNG thumbnails at
+  `recorder/workshop/image.png` (~209 KB) and `playback/workshop/image.png` (~219 KB).
 - [ ] **Verify `ModUploader.exe` workspace layout:** Run `ModUploader.exe` once locally to inspect its generated
   `NewModWorkspace` (`workshop.json` keys and `content/` nesting).
 - [ ] **Run private upload + `status` check:** Confirm `ModStorage.ShowFolder()` and `AssetLoadKeepAlive.cs`'s
