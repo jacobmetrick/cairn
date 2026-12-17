@@ -37,10 +37,14 @@ internal static partial class UiCheck
 
         if (b.Disabled) return held.Same(rest) ? null : $"{name} is greyed out but looks pressed while held";
         if (held.Same(rest)) return $"{name} looks the same held as at rest ({held})";
-        if (held.Tint.R + held.Tint.G + held.Tint.B > 1.8f) return $"{name} is not drawn clearly darker while held (at most 60% brightness) ({held})";
-        if (MathF.Min(held.Scale.X, held.Scale.Y) > 0.95f || held.Scale.X >= 1f) return $"{name} does not shrink while held ({held})";
+        // Held is the skin's pushed-in look, a latched key's (Play while playing; the user's choice of 2026-12-17).
+        var pushed = OverlaySkins.PushedLookOf(b);
+        if (!held.Scale.IsEqualApprox(pushed.Scale) || !held.Tint.IsEqualApprox(pushed.Tint))
+            return $"{name} held is not the skin's pushed-in look (scale {pushed.Scale.X:0.###}x{pushed.Scale.Y:0.###}, tint {pushed.Tint.R:0.##}) ({held})";
+        if (held.Scale.X >= 1f && held.Scale.Y >= 1f) return $"{name} does not sink while held ({held})";
+        if (!held.Sunk && held.Tint.R + held.Tint.G + held.Tint.B > 2.4f) return $"{name} held neither draws its pressed style nor is darker ({held})";
         if (held.FocusBox) return $"{name} draws its focus box over the held look ({held})";
-        if (after.Tint != Colors.White || after.Scale.X < rest.Scale.X - 0.001f) return $"{name} keeps the held look after the release ({after})";
+        if (!after.Tint.IsEqualApprox(rest.Tint) || !after.Scale.IsEqualApprox(rest.Scale)) return $"{name} keeps the held look after the release ({after})";
         return null;
     }
 

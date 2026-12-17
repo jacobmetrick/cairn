@@ -378,15 +378,19 @@ internal static class OverlaySkins
         button.HasMeta(SkinIdMetaKey) ? (OverlaySkin)(int)button.GetMeta(SkinIdMetaKey) : OverlaySkin.Vhs;
 
     /// <summary>
-    /// The look of a button held down by the mouse, for every skin (a new skin adds its row here): drawn darker
-    /// (<see cref="CanvasItem.SelfModulate"/>, so the floor strip's dimming by <c>Modulate</c> and a key's LED are left alone)
-    /// and a little smaller, as the game's own buttons shrink under the mouse. The VHS keys also sink (their pressed keycap).
+    /// A skin's pushed-in look, for every skin (a new skin adds its row here): the look of a latched key (Play while playing,
+    /// Details open, Take over armed) and, the user's choice of 2026-12-17, of any button while the mouse holds it down. Its
+    /// scale and tint (<see cref="CanvasItem.SelfModulate"/>, so the floor strip's dimming by <c>Modulate</c> and a key's LED
+    /// are left alone); a VHS key also sinks (its pressed keycap, <see cref="ApplyKeyVisualState"/>) and lights its icon as
+    /// a latched key's.
     /// </summary>
-    private static (Vector2 Scale, Color Tint) HeldLook(OverlaySkin skin) => skin switch
+    private static (Vector2 Scale, Color Tint) PushedLook(OverlaySkin skin) => skin switch
     {
-        OverlaySkin.Vhs => (new Vector2(0.96f, 0.90f), new Color(0.48f, 0.51f, 0.55f)),
-        _ => (new Vector2(0.92f, 0.92f), new Color(0.48f, 0.48f, 0.48f)),
+        OverlaySkin.Vhs => (PressedScale, Colors.White),
+        _ => (new Vector2(0.92f, 0.92f), new Color(0.55f, 0.55f, 0.55f)),
     };
+
+    private static readonly Color VhsLatchedIcon = new(0.86f, 1f, 0.91f);
 
     /// <summary>Whether the mouse holds <paramref name="button"/> down now (the held look is on).</summary>
     public static bool IsHeld(Button button) => Flag(button, HeldMetaKey);
@@ -408,12 +412,24 @@ internal static class OverlaySkins
         button.AddThemeStyleboxOverride("hover_pressed", KeyTexPressed);
     }
 
-    /// <summary>The scale a skinned button rests at when not held: a latched VHS key stays pushed in.</summary>
-    private static Vector2 RestScale(Button button) =>
-        SkinOf(button) == OverlaySkin.Vhs && Flag(button, LatchedMetaKey) ? PressedScale : Vector2.One;
+    /// <summary>The pushed-in scale and tint of the skin that styled <paramref name="button"/> (for the UI check).</summary>
+    public static (Vector2 Scale, Color Tint) PushedLookOf(Button button) => PushedLook(SkinOf(button));
+
+    /// <summary>A skinned button's scale and tint now: pushed in while latched or held, else at rest.</summary>
+    private static (Vector2 Scale, Color Tint) CurrentLook(Button button) =>
+        Flag(button, LatchedMetaKey) || IsHeld(button) ? PushedLook(SkinOf(button)) : (Vector2.One, Colors.White);
+
+    /// <summary>A VHS transport key's icon: lit as a latched key's while latched or held.</summary>
+    private static void ApplyVhsIcon(Button button, bool pushed)
+    {
+        button.AddThemeColorOverride("icon_normal_color", pushed ? VhsLatchedIcon : new Color(0.91f, 0.94f, 0.97f));
+        button.AddThemeColorOverride("icon_hover_color", pushed ? VhsLatchedIcon : Colors.White);
+        button.AddThemeColorOverride("icon_pressed_color", VhsLatchedIcon);
+        button.AddThemeColorOverride("icon_hover_pressed_color", VhsLatchedIcon);
+    }
 
     /// <summary>
-    /// The held look (<see cref="HeldLook"/>) while the left mouse button is down on a usable button, whatever the skin:
+    /// The pushed-in look (<see cref="PushedLook"/>) while the left mouse button is down on a usable button, whatever the skin:
     /// set on the press, taken off on the release (read from the mouse button's state each frame, as the game's input can
     /// take the release event), when the button greys out, or when the mouse leaves it with the button up.
     /// </summary>
@@ -427,13 +443,19 @@ internal static class OverlaySkins
         {
             if (Flag(button, HeldMetaKey) == down) return;
             button.SetMeta(HeldMetaKey, down);
+            ModEntry.Log($"Overlay: {button.Name} {(down ? "held down" : "let go")}");
             var skin = SkinOf(button);
-            var look = HeldLook(skin);
-            if (skin == OverlaySkin.Vhs && Flag(button, TransportMetaKey)) ApplyKeyVisualState(button, Flag(button, LatchedMetaKey), down);
-            button.SelfModulate = down ? look.Tint : Colors.White;
+            bool latched = Flag(button, LatchedMetaKey);
+            if (skin == OverlaySkin.Vhs && Flag(button, TransportMetaKey))
+            {
+                ApplyKeyVisualState(button, latched, down);
+                ApplyVhsIcon(button, latched || down);
+            }
+            var look = CurrentLook(button);
+            button.SelfModulate = look.Tint;
             ApplyFocus(button, skin);
             button.PivotOffset = button.Size * 0.5f;
-            var targetScale = down ? look.Scale : RestScale(button);
+            var targetScale = look.Scale;
             var t = button.CreateTween().SetIgnoreTimeScale(true);
             t.TweenProperty(button, "scale", targetScale, down ? 0.035 : 0.12)
                 .SetTrans(down ? Tween.TransitionType.Cubic : Tween.TransitionType.Back)
@@ -513,10 +535,16 @@ internal static class OverlaySkins
             button.CustomMinimumSize = new Vector2(48, 40);
             button.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
             button.SizeFlagsStretchRatio = 1f;
-            if (!held) button.Scale = Vector2.One;
             button.Modulate = Colors.White;
             ClearButtonOverrides(button);
             ApplyFocus(button, skin);
+            if (!held)
+            {
+                var look = CurrentLook(button);
+                button.PivotOffset = button.Size * 0.5f;
+                button.Scale = look.Scale;
+                button.SelfModulate = look.Tint;
+            }
             if (led != null) led.Visible = false;
             return;
         }
@@ -527,16 +555,15 @@ internal static class OverlaySkins
         ApplyKeyVisualState(button, latched, held);
         button.AddThemeStyleboxOverride("disabled", KeyTexDisabled);
         ApplyFocus(button, skin);
-        button.AddThemeColorOverride("icon_normal_color", latched ? new Color(0.86f, 1f, 0.91f) : new Color(0.91f, 0.94f, 0.97f));
-        button.AddThemeColorOverride("icon_hover_color", Colors.White);
-        button.AddThemeColorOverride("icon_pressed_color", Colors.White);
-        button.AddThemeColorOverride("icon_hover_pressed_color", Colors.White);
+        ApplyVhsIcon(button, latched || held);
         button.AddThemeColorOverride("icon_disabled_color", new Color(0.34f, 0.38f, 0.43f, 0.65f));
         button.Modulate = Colors.White;
         if (!held)
         {
+            var look = CurrentLook(button);
             button.PivotOffset = button.Size * 0.5f;
-            button.Scale = latched ? PressedScale : Vector2.One;
+            button.Scale = look.Scale;
+            button.SelfModulate = look.Tint;
         }
 
         if (led == null)

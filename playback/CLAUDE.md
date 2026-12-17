@@ -832,6 +832,13 @@ pressed keycap a shade darker than the hover look, a 1-3% shrink). It is now abo
 skins, and `hold:` fails a held look brighter than 60% or shrunk less than 5%. A real mouse held on Back (logged in a window)
 sets the same look as the script's press.
 
+0.46.4, the user's ask after 0.46.3 ("I either can't see it or it isn't working"): **a held button looks like a latched one**,
+Play while playing. One pushed-in look per skin (`OverlaySkins.PushedLook`) for both: VHS, the sunk keycap, its scale and the
+latched key's lit icon (0.46.3's darkening is gone); Slay the Spire 2, dimmed and smaller, which its latched keys (Play while
+playing, Details open, Take over armed) now show too (they had no look of their own). `hold:` fails a held look other than the
+skin's pushed-in one. Each press and release of a skinned button is logged ("Overlay: CairnStep held down", "let go"), so a
+window test can tell a look not seen from a press not read.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

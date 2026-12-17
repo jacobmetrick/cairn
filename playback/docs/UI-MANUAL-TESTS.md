@@ -765,7 +765,7 @@ In each skin (Details, Skin), with the mouse:
 
 | # | Do | Expect |
 |---|---|---|
-| X1 | Hold the mouse down on Step, Back, Play, the turn buttons, Take over, Details | The key is drawn at about half brightness and smaller while held, with no focus box over it (VHS: the key sinks too); let go over it, it fires and comes back up |
+| X1 | Hold the mouse down on Step, Back, Play, the turn buttons, Take over, Details | While held the key looks pushed in, as Play does while playing (VHS: sunk, its icon lit green; Slay the Spire 2: dimmed and smaller), with no focus box over it; let go over it, it fires and comes back up |
 | X2 | Hold it down, slide off the key, let go | The key comes back up and does not fire |
 | X3 | Hold it down on a greyed-out key (previous turn at a fight's first turn) | Nothing changes |
 | X4 | Floors, Attention, a floor of the strip, As played, Skin, Watch as | The same held look |
