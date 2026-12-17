@@ -35,9 +35,11 @@ disconnect/rejoin, abandoned at the end; tapes, `.run` files, `data/names.json`,
   (`version: 1`, `FG83NH7JTA66|1797542779` with keys `1, 2`).
 - **Real Steam names in Run History and replays:** before `.run` existed, an in-progress replay on PC showed real Steam
   names (`Player names: from the Recorder's local name cache (2 players)`); after finishing, Run History and replays of
-  both seats on PC showed real Steam names (`from the run's .run (2 players, platform Steam)`). **Follow-up:** while
-  still in progress (before `.run`), the Run History page itself showed `"1"` and `"2"` instead of the cached names,
-  though the in-game replay showed real names.
+  both seats on PC showed real Steam names (`from the run's .run (2 players, platform Steam)`). While still in progress
+  on `Playback 0.45.0`, the Run History page itself showed `"1"` and `"2"` on index 0 because `NSubmenuStack.Push` calls
+  `OnSubmenuOpened` (`DisplayRun`) before setting `Visible = true`; fixed in **Playback 0.46.1** (along with setting
+  `PlatformType.None` on stand-in tape-only `RunHistory` pages so offline/non-Steam opens don't throw on
+  `GetLocalPlayerId(Steam)`), proved in `cn-rh-open-names` (`--cairn-ui=open,names:HostAlice/JoinerBob,replay,names:HostAlice/JoinerBob,quit,page`, checking baked icon hover tips too: clean).
 - **Non-friend (`SteamFriends.RequestUserInformation`):** still untested (both accounts were Steam friends; else
   `"Player N"`, which is fine).
 

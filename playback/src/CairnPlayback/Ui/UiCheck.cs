@@ -675,6 +675,11 @@ internal static partial class UiCheck
                     var got = RunHistoryTapes.ShownPlayerNames();
                     if (!got.SequenceEqual(expected))
                         return $"Run History names: expected [{string.Join(", ", expected)}], got [{string.Join(", ", got)}]";
+                    var tips = RunHistoryTapes.ShownIconTipTexts();
+                    if (tips.Count == expected.Count)
+                        for (int i = 0; i < expected.Count; i++)
+                            if (tips[i] is { Length: > 0 } tip && !tip.Contains(expected[i], StringComparison.Ordinal))
+                                return $"Run History icon {i + 1} hover tip \"{tip}\" does not contain \"{expected[i]}\"";
                     ModEntry.Log($"UiCheck: names: Run History page matched {expected.Count} seat(s)");
                     return null;
                 }

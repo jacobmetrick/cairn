@@ -26,6 +26,7 @@ internal static class RunHistoryTapes
     private static List<HistoryRun> _runs = new();
     private static List<TapeRow> _rows = new();
     private static bool _opening;
+    private static bool _displaying;
     private static NRunHistory? _screen;
     private static RunHistory? _shown;
     private static HistoryRun? _run;
@@ -83,7 +84,7 @@ internal static class RunHistoryTapes
         Patch("SaveManager.LoadRunHistory", AccessTools.Method(typeof(SaveManager), nameof(SaveManager.LoadRunHistory)), prefix: nameof(LoadPrefix));
         Patch("NRunHistory.OnSubmenuOpened", AccessTools.Method(typeof(NRunHistory), nameof(NRunHistory.OnSubmenuOpened)), prefix: nameof(OpenedPrefix), finalizer: nameof(OpenedFinalizer));
         Patch("NRunHistory.CanBeShown", AccessTools.Method(typeof(NRunHistory), nameof(NRunHistory.CanBeShown)), postfix: nameof(CanBeShownPostfix));
-        Patch("NRunHistory.DisplayRun", AccessTools.Method(typeof(NRunHistory), "DisplayRun"), prefix: nameof(DisplayPrefix), postfix: nameof(DisplayPostfix));
+        Patch("NRunHistory.DisplayRun", AccessTools.Method(typeof(NRunHistory), "DisplayRun"), prefix: nameof(DisplayPrefix), postfix: nameof(DisplayPostfix), finalizer: nameof(DisplayFinalizer));
         Patch("NRunHistory.SelectPlayer", AccessTools.Method(typeof(NRunHistory), "SelectPlayer"), postfix: nameof(SelectPlayerPostfix));
         Patch("NRunHistory.OnSubmenuHidden", AccessTools.Method(typeof(NRunHistory), "OnSubmenuHidden"), postfix: nameof(HiddenPostfix));
         Patch("NActHistoryEntry._Ready", AccessTools.Method(typeof(NActHistoryEntry), nameof(NActHistoryEntry._Ready)), postfix: nameof(ActReadyPostfix));
@@ -229,6 +230,7 @@ internal static class RunHistoryTapes
         catch (Exception ex) { ModEntry.LogError("Run History: the selected icon: " + ex.Message); }
         try
         {
+            _displaying = true;
             CloseChooser();
             _shown = history;
             // A page drawn from a tape is found by the name it was loaded under: a branched tape (Take over) shares its
@@ -249,6 +251,12 @@ internal static class RunHistoryTapes
             TapeQuote(__instance);
         }
         catch (Exception ex) { ModEntry.LogError("Run History: the charm: " + ex); }
+    }
+
+    private static Exception? DisplayFinalizer(Exception? __exception)
+    {
+        _displaying = false;
+        return __exception;
     }
 
     /// <summary>The quote of a tape-only run that did not end (or whose end the tape lacks): the game's own quote for such
@@ -301,7 +309,9 @@ internal static class RunHistoryTapes
     /// </summary>
     public static string? TapePageName(ulong id)
     {
-        if (Screen == null || _shown == null || _run is not { HasRunFile: false } run || !run.Seats.Any(s => s.IdFree)) return null;
+        // NSubmenuStack.Push calls OnSubmenuOpened (which synchronously runs DisplayRun on index 0) before setting
+        // screen.Visible = true, so Screen (IsVisibleInTree) is still null during that first DisplayRun (0.46.1).
+        if ((Screen == null && !_displaying) || _shown == null || _run is not { HasRunFile: false } run || !run.Seats.Any(s => s.IdFree)) return null;
         if (PlayerNames.CachedForRun(run.Seed, run.StartTime, id) is { } cached) return cached;
         int n = PlayerNumber(id);
         return n > 0 ? $"Player {n}" : null;
@@ -311,6 +321,25 @@ internal static class RunHistoryTapes
     internal static IReadOnlyList<string> ShownPlayerNames() =>
         _shown?.Players == null ? Array.Empty<string>()
         : _shown.Players.Select(p => MegaCrit.Sts2.Core.Platform.PlatformUtil.GetPlayerNameRaw(_shown.PlatformType, p.Id)).ToList();
+
+    /// <summary>The baked hover-tip texts on each live player icon of the shown page (for the headless UI check: catches
+    /// names baked during <c>OnSubmenuOpened</c> before the screen becomes visible).</summary>
+    internal static IReadOnlyList<string?> ShownIconTipTexts()
+    {
+        if (Screen is not { } screen || _shown?.Players is not { } players) return Array.Empty<string?>();
+        var field = AccessTools.Field(typeof(NRunHistoryPlayerIcon), "_hoverTips");
+        var result = new List<string?>(players.Count);
+        foreach (var p in players)
+        {
+            string? text = null;
+            if (IconOf(screen, p.Id) is { } icon && field?.GetValue(icon) is System.Collections.IEnumerable tips)
+                foreach (var t in tips)
+                    if (t is MegaCrit.Sts2.Core.HoverTips.HoverTip ht && !string.IsNullOrEmpty(ht.Description))
+                        text = text == null ? ht.Description : text + "\n" + ht.Description;
+            result.Add(text);
+        }
+        return result;
+    }
 
     /// <summary>The player's number on the shown page (1 for the first, the host's slot), or 0.</summary>
     private static int PlayerNumber(ulong? playerId)
@@ -1125,11 +1154,15 @@ internal static class TapeRunHistory
         var facts = TapeHistory.Of(tape, rooms, useRunEnd);
         // 0.24.0: the game's own entry (RunEnd key 11, Cairn Recorder 1.13.0) is the page, read as the game reads a .run:
         // through its RunHistory migrations, whatever version wrote it.
+        bool standIns = Cairn.Tape.PlayerNumbers.Promised(tape.Tape.Header);
         if (facts.HistoryJson != null)
         {
             if (SaveCheck.HistoryProblem(facts.HistoryJson) is { } badEntry) throw new InvalidDataException(badEntry);
             var entry = SaveMigrations.Read<RunHistory>(facts.HistoryJson, out string? howEntry);
             if (howEntry != null) ModEntry.Log($"Run History: {TapeText.Plain(tape.Seed)}'s entry {howEntry}.");
+            // Stand-in IDs (1, 2, 3...) are not platform account IDs: asking Steam for them throws when Steam is
+            // offline and never matches the local Steam ID.
+            if (standIns) AccessTools.Property(typeof(RunHistory), nameof(RunHistory.PlatformType))?.SetValue(entry, MegaCrit.Sts2.Core.Platform.PlatformType.None);
             return (WithoutMarkup(entry), facts);
         }
         if (SaveCheck.Problem(facts.SaveJson) is { } bad) throw new InvalidDataException(bad);
@@ -1158,7 +1191,7 @@ internal static class TapeRunHistory
         var history = new RunHistory
         {
             BuildId = string.IsNullOrEmpty(tape.GameVersion) ? "?" : tape.GameVersion,
-            PlatformType = facts.Platform is int platform ? (MegaCrit.Sts2.Core.Platform.PlatformType)platform : run.PlatformType,
+            PlatformType = standIns ? MegaCrit.Sts2.Core.Platform.PlatformType.None : (facts.Platform is int platform ? (MegaCrit.Sts2.Core.Platform.PlatformType)platform : run.PlatformType),
             Players = players,
             GameMode = run.GameMode,
             IsCustomGame = run.IsCustomGame,
