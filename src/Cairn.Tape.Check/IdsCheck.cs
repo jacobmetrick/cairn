@@ -15,6 +15,8 @@ static class IdsCheck
         var tapes = new List<string>();
         var known = new HashSet<ulong>();
         var list = args.ToList();
+        // --apply: the records put through PlayerIdMap first (a dry run of what the Recorder writes; checksums are not computed again).
+        bool apply = list.Remove("--apply");
         for (int i = 0; i < list.Count; i++)
         {
             if (list[i] == "--run" && i + 1 < list.Count) { foreach (ulong id in RunIds(list[++i])) known.Add(id); continue; }
@@ -36,8 +38,10 @@ static class IdsCheck
             {
                 if (scan.Find(bytes) is string form) hits[$"{where}: {form}"] = hits.GetValueOrDefault($"{where}: {form}") + 1;
             }
-            Look("header", t.Header.Encode());
-            foreach (var r in t.Records) Look($"kind {r.Kind}", r.Bytes);
+            var map = apply ? PlayerIdMap.For(ids) : PlayerIdMap.None;
+            Look("header", map.Apply(CborDecoder.DecodeOne(t.Header.Encode())).Encode());
+            foreach (var r in t.Records) Look($"kind {r.Kind}", apply && r.Kind >= 0 ? map.Apply(CborDecoder.DecodeOne(r.Bytes)).Encode() : r.Bytes);
+            if (apply) Console.WriteLine($"  applied: {map.Map.Count} ID(s) replaced by stand-ins {string.Join(", ", map.Map.Values.OrderBy(v => v))}, {map.UnknownReplaced} unknown");
             bool promised = PlayerNumbers.Promised(t.Header);
             Console.WriteLine($"{Path.GetFileName(path)}: {t.Records.Count} records, {ids.Count(PlayerNumbers.IsAccountId)} account ID(s) looked for, " +
                               $"capability 14 {(promised ? "promised" : "not promised")}, {(hits.Count == 0 ? "no ID found" : hits.Values.Sum() + " place(s) with an ID")}");

@@ -1,7 +1,7 @@
 using System.Text;
 using Cairn.Tape;
 
-static class SelfTest
+static partial class SelfTest
 {
     static int _fails, _checks;
 
@@ -26,6 +26,7 @@ static class SelfTest
         Rejects();
         Limits();
         WriterLimits();
+        PlayerIds();
         Console.WriteLine(_fails == 0 ? $"selftest: {_checks} checks OK" : $"selftest: {_fails} of {_checks} checks FAILED");
         return _fails == 0 ? 0 : 1;
     }

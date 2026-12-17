@@ -104,7 +104,7 @@ namespace Cairn.Tape
             }
             foreach (var (from, to) in (folders ?? Enumerable.Empty<(string, string)>())
                      .Where(f => !string.IsNullOrWhiteSpace(f.From) && f.From.TrimEnd('/', '\\').Length >= 4)
-                     .SelectMany(f => new[] { (f.From.TrimEnd('/', '\\'), f.To), (f.From.TrimEnd('/', '\\').Replace('\\', '/'), f.To), (f.From.TrimEnd('/', '\\').Replace('/', '\\'), f.To) })
+                     .SelectMany(f => new[] { (f.From.TrimEnd('/', '\\'), f.To), (f.From.TrimEnd('/', '\\').Replace("\\", "\\\\"), f.To.Replace("\\", "\\\\")), (f.From.TrimEnd('/', '\\').Replace('\\', '/'), f.To), (f.From.TrimEnd('/', '\\').Replace('/', '\\'), f.To) })
                      .Distinct().OrderByDescending(f => f.Item1.Length))
                 m._folders.Add((from, to));
             return m;
