@@ -369,6 +369,7 @@ internal static partial class UiCheck
             case "screen": // screen:NAME: what is on screen, as each line's "screen" says it (+ for a space; 0.34.0)
                 return Screen() == arg.Replace('+', ' ') ? null : $"the screen is {Screen()}, not {arg.Replace('+', ' ')}";
             case "back": return await PressAndSettle("CairnBack");
+            case "hold": return await HoldAsync(arg); // hold:NAME[:picture]: the mouse held down on a button (UiCheckHold.cs)
             case "duringplay": return await DuringPlayAsync(arg); // Back, turns and floors pressed while the replay plays (UiCheckDuringPlay.cs)
             case "cards": // each hand card node's state, in the game's log (a card drawn blank after a turn seek)
             {

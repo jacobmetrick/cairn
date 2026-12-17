@@ -758,3 +758,17 @@ Tapes for them (sts2-envs env `cn-play-coop`, steps in its `PLAY-NEXT.md`): OPEN
 questions, neither a bug of ours: OPENTAPE1's floors 2 to 30 show HP 0/0 on Run History, because the game writes a floor's HP and gold
 as the player moves on along the map and the console's `room` and `fight` skip that (the RunEnd's own entry holds the zeros); and
 DREADRUN01 is refused because Recorder 1.21.0 wrote no Opened records.
+
+## X. Buttons held down by the mouse (0.46.2)
+
+In each skin (Details, Skin), with the mouse:
+
+| # | Do | Expect |
+|---|---|---|
+| X1 | Hold the mouse down on Step, Back, Play, the turn buttons, Take over, Details | The key is drawn darker and a little smaller while held, with no focus box over it (VHS: the key sinks too); let go over it, it fires and comes back up |
+| X2 | Hold it down, slide off the key, let go | The key comes back up and does not fire |
+| X3 | Hold it down on a greyed-out key (previous turn at a fight's first turn) | Nothing changes |
+| X4 | Floors, Attention, a floor of the strip, As played, Skin, Watch as | The same held look |
+| X5 | With the keys or a controller: focus a key, press confirm | The focus box as before; no held look (only the mouse holds a key) |
+
+`--cairn-ui`'s `hold:NAME[:picture]` checks X1 to X3 through the game's input (headless too).

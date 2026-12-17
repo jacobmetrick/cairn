@@ -108,6 +108,13 @@ What is known about Steam (v0.114.0 and v0.115.0, from the game's code and its `
 The charm's key label shows in keyboard-only mode alone: with a controller the game's buttons show a glyph of theirs, but one
 for the right stick would be wrong wherever Steam does not pass it on.
 
+### 2.3 A button held down by the mouse (0.46.2)
+
+While the mouse holds a skinned button down, its focus box is not drawn (`OverlaySkins.ApplyFocus`): the held look (darker,
+smaller, a VHS key sunk) is the button's whole look then. A mouse press gives the button the focus too, and the focus box over
+it read as the press, the same look as a key focused at rest. The box is back when the mouse lets go. Keys and a controller
+never hold a button, so their focus look is as before.
+
 ## 3. Proof
 
 `--cairn-ui` gains `focuswatch[:off]` (from there on an action fails when the focus goes to a control outside the overlay

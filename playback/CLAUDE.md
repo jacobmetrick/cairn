@@ -819,6 +819,14 @@ the file; on v0.114 it copies the folder path to the clipboard without logging a
 `Environment.WorkingSet` (Workshop rule R2). `build.ps1` stamps `<Version>` from `.csproj` into the packaged manifest, and
 `t0.ps1` checks manifest version parity and scans mod source for Workshop-disallowed APIs. `--cairn-ui` gains `showfile`.
 
+0.46.2, the user's windowed look at the skins: **a button held down by the mouse looks held, in every skin.** On VHS the press put
+the focus box (green, filled) on the key, the same look as a key focused at rest, over its sunk keycap; the Slay the Spire 2
+skin had no held look. Now every skinned button (the main row, Floors, Attention, the strip, As played, Skin, Watch as) is
+drawn darker and a little smaller while the mouse holds it, with no focus box (`OverlaySkins.HeldLook`, one row per skin,
+`ApplyFocus`; VHS keys still sink); keys and a controller keep the focus box, a greyed-out button never changes.
+`--cairn-ui` gains `hold:NAME[:picture]` (the mouse held on a button through the game's input: its drawn style, tint, scale
+and focus box). `docs/UI-MANUAL-TESTS.md` X.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

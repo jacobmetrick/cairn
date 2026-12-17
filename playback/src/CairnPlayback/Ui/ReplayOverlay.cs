@@ -369,6 +369,7 @@ internal static class ReplayOverlay
             icon.OffsetRight = icon.OffsetBottom = -2;
             b.AddChild(icon);
             UiKit.Wire(b, () => { DropChooser(); _session?.WatchAs(player); });
+            OverlaySkins.ApplyHeldLook(b, _skin);
             SeatButtons.Add(b);
             _seatRow.AddChild(b);
         }
@@ -1014,13 +1015,13 @@ internal static class ReplayOverlay
         _keyBank?.AddThemeConstantOverride("separation", skin == OverlaySkin.Vhs ? 0 : 6);
         _transportRow?.AddThemeConstantOverride("separation", skin == OverlaySkin.Vhs ? 8 : 6);
 
-        var focus = OverlaySkins.FocusStyle(skin);
         var dim = OverlaySkins.DimTextColor(skin);
         var text = OverlaySkins.BodyTextColor(skin);
         var accent = OverlaySkins.AccentColor(skin);
         var status = OverlaySkins.StatusTextColor(skin);
-        if (_floors != null) { _floors.AddThemeColorOverride("font_color", dim); _floors.AddThemeStyleboxOverride("focus", focus); }
-        if (_attention != null) { _attention.AddThemeColorOverride("font_color", dim); _attention.AddThemeStyleboxOverride("focus", focus); }
+        if (_floors != null) { _floors.AddThemeColorOverride("font_color", dim); OverlaySkins.ApplyHeldLook(_floors, skin); }
+        if (_attention != null) { _attention.AddThemeColorOverride("font_color", dim); OverlaySkins.ApplyHeldLook(_attention, skin); }
+        foreach (var seat in SeatButtons) if (GodotObject.IsInstanceValid(seat)) OverlaySkins.ApplyHeldLook(seat, skin);
         _attentionText?.AddThemeColorOverride("font_color", text);
         _hint?.AddThemeColorOverride("font_color", dim);
         _busy?.AddThemeColorOverride("font_color", status);
