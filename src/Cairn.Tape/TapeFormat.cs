@@ -228,7 +228,7 @@ namespace Cairn.Tape
         }
     }
 
-    /// <summary>Where tapes live. The mods implement it on the game's mod storage (append, and atomic replace only);
+    /// <summary>Where tapes live. The mods implement it on the game's mod storage (append, atomic replace, and delete only);
     /// tools use <see cref="FileTapeStorage"/>.</summary>
     public interface ITapeStorage
     {
@@ -238,6 +238,8 @@ namespace Cairn.Tape
         void Append(string name, byte[] data);
         /// <summary>Replaces the whole file at once (a reader sees the old or the new file, never a mix).</summary>
         void WriteAtomic(string name, byte[] data);
+        /// <summary>Deletes the file; nothing to delete is fine.</summary>
+        void Delete(string name);
     }
 
     public sealed class FileTapeStorage : ITapeStorage
@@ -276,6 +278,14 @@ namespace Cairn.Tape
             }
             File.Move(tmp, p, true);
         }
+
+        public void Delete(string name)
+        {
+            var p = PathOf(name);
+            if (!Directory.Exists(Path.GetDirectoryName(p))) return;
+            File.Delete(p);
+            File.Delete(p + ".tmp");
+        }
     }
 
     public sealed class MemoryTapeStorage : ITapeStorage
@@ -295,5 +305,7 @@ namespace Cairn.Tape
         }
 
         public void WriteAtomic(string name, byte[] data) => Files[name] = (byte[])data.Clone();
+
+        public void Delete(string name) => Files.Remove(name);
     }
 }

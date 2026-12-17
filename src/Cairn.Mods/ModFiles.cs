@@ -222,6 +222,7 @@ namespace Cairn.Mods
         public byte[] Read(string name) => _files.Read(NameOf(name));
         public void Append(string name, byte[] data) => _files.Append(NameOf(name), data);
         public void WriteAtomic(string name, byte[] data) => _files.Write(NameOf(name), data);
+        public void Delete(string name) => _files.Delete(NameOf(name));
 
         /// <summary>The file names directly in the folder that end in <paramref name="extension"/>.</summary>
         public List<string> Names(string extension) =>

@@ -32,6 +32,7 @@ public class QuitTests
             lock (_gate) Mem.Append(name, data);
         }
         public void WriteAtomic(string name, byte[] data) { Stuck.Wait(); lock (_gate) Mem.WriteAtomic(name, data); }
+        public void Delete(string name) { Stuck.Wait(); lock (_gate) Mem.Delete(name); }
     }
 
     static void Fill(TapeSink sink, int records)
@@ -64,11 +65,13 @@ public class QuitTests
         Assert.Equal(TapeStatus.Closed, closed.Status);
         Assert.True(closed.Index.Repacked);
         Assert.Equal(60, closed.Records.Count);
+        Assert.Null(slow.Read(ended + TapeFormat.TailSuffix));
 
         var inProgress = ReadBack(slow, open);
         Assert.Equal(TapeStatus.InProgress, inProgress.Status);
         Assert.False(inProgress.Damaged);
         Assert.Equal(60, inProgress.Records.Count);
+        Assert.NotNull(slow.Read(open + TapeFormat.TailSuffix));
     }
 
     [Fact]
@@ -117,6 +120,7 @@ public class QuitTests
         Assert.Empty(after.Problems);
         Assert.Equal(TapeStatus.Closed, after.Status);
         Assert.Equal(9, after.Records.Count);
+        Assert.Null(mem.Read("crash.cairn" + TapeFormat.TailSuffix));
     }
 }
 
@@ -158,5 +162,6 @@ public class QuitBoundTests
         public byte[] Read(string name) { lock (_gate) return Mem.Read(name); }
         public void Append(string name, byte[] data) { Thread.Sleep(DelayMs); lock (_gate) Mem.Append(name, data); }
         public void WriteAtomic(string name, byte[] data) { lock (_gate) Mem.WriteAtomic(name, data); }
+        public void Delete(string name) { lock (_gate) Mem.Delete(name); }
     }
 }

@@ -111,10 +111,10 @@ value of ASCII `123456789` is `0xE3069283`. Same as SPGN core 2.1.
 
 ### 3.1 Storage
 
-A tape is written with two operations only, those of the game's mod storage (`ModStorage`, v0.115): **append** bytes
-durably to the end of a file, and **replace** a whole file at once (write a temporary file, move it over). No writes
-at an offset and no truncation. On v0.114.0, which has no `ModStorage`, the mods do the same through plain files in the
-same account-scoped folder (design 3.3).
+A tape is written with three operations only, those of the game's mod storage (`ModStorage`, v0.115): **append** bytes
+durably to the end of a file, **replace** a whole file at once (write a temporary file, move it over), and **delete**
+a file (the tail sidecar when the tape closes). No writes at an offset and no truncation. On v0.114.0, which has no
+`ModStorage`, the mods do the same through plain files in the same account-scoped folder (design 3.3).
 
 ### 3.2 Records, cuts and the tail sidecar
 
@@ -149,9 +149,10 @@ So the window resets only at a resume, a handful of times per run at most.
 ### 3.4 Close and repack
 
 - **Close** (the run ended): the writer ends the stream with Brotli's final block as the last body chunk, then appends
-  the index chunk and the trailer in one append, then empties the tail sidecar. A crash in that append leaves an
+  the index chunk and the trailer in one append, then deletes the tail sidecar. A crash in that append leaves an
   in-progress tape whose last chunk may be a whole index chunk without a trailer; readers ignore it (6.2), and the
-  next writer may close the tape again.
+  next writer may close the tape again. A crash before the delete leaves the sidecar beside a closed tape; readers
+  ignore it (`tail-ignored`, 6.2).
 - **Repack** (a writer SHOULD, best effort): the whole body re-encoded as **one segment at quality 11** with the same
   chunk boundaries (cuts at the same record numbers), a new index with key 6 true, written to a temporary file and moved
   over the tape. If the game quits first, the next launch repacks closed tapes whose index lacks key 6. A failed repack

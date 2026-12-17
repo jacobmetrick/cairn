@@ -169,7 +169,27 @@ static partial class SelfTest
             var r = t.Records[(int)c.Record];
             Ok(r.Segment == c.Segment && r.Offset == c.Offset && r.Kind == Kind.Checkpoint, $"checkpoint {c.Record} located");
         }
-        Ok(s.Read("a.cairn.tail")!.Length == TapeFormat.LeadSize, "tail emptied on close");
+        Ok(s.Read("a.cairn.tail") == null, "tail deleted on close");
+
+        // FileTapeStorage also deletes .tail on close, and Repack cleans up any leftover .tail.
+        string diskDir = Path.Combine(Path.GetTempPath(), "cairn-selftest-tail-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(diskDir);
+            var fs = new FileTapeStorage(diskDir);
+            using (var w = TapeWriter.Create(fs, "disk.cairn", Header()))
+            {
+                Write(w, run);
+                Ok(File.Exists(Path.Combine(diskDir, "disk.cairn.tail")), "disk tail exists while in progress");
+                w.Close(null);
+            }
+            Ok(!File.Exists(Path.Combine(diskDir, "disk.cairn.tail")), "disk tail deleted on close");
+            fs.WriteAtomic("disk.cairn.tail", TapeFormat.Lead(TapeFormat.LeadFlagTailFile));
+            TapeRepack.Repack(fs, "disk.cairn");
+            Ok(!File.Exists(Path.Combine(diskDir, "disk.cairn.tail")), "repack deletes leftover disk tail");
+            fs.Delete("missing.cairn.tail");
+        }
+        finally { try { Directory.Delete(diskDir, true); } catch (IOException) { } }
     }
 
 
@@ -237,7 +257,7 @@ static partial class SelfTest
                 w.Close(null);
             }
             var t2 = TapeReader.Read(st.Read("c.cairn")!);
-            if (!SameRecords(t2, run, run.Count) || t2.Damaged || t2.Status != TapeStatus.Closed) bad++;
+            if (!SameRecords(t2, run, run.Count) || t2.Damaged || t2.Status != TapeStatus.Closed || st.Read("c.cairn.tail") != null) bad++;
         }
         Ok(bad == 0, $"crash during a cut: every record back and resumable at all {chunk.Length + 1} cut points ({bad} bad)");
     }
@@ -472,6 +492,7 @@ static partial class SelfTest
         Ok(t.Index.Integrity.GetUInt(3) == (ulong)superseded && t.Index.Integrity.GetUInt(1) == 2, "integrity counts");
 
         var before = s.Read("h.cairn")!;
+        Ok(s.Read("h.cairn.tail") == null, "resumed tape tail deleted on close");
         TapeRepack.Repack(s, "h.cairn");
         var after = s.Read("h.cairn")!;
         var r2 = TapeReader.Read(after);

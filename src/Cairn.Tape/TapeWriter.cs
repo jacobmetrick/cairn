@@ -176,7 +176,7 @@ namespace Cairn.Tape
         }
 
         /// <summary>Ends the recording (the run ended): the last body chunk with the stream's final block, the index
-        /// chunk and the trailer in one append, then an empty tail. Returns the index written.</summary>
+        /// chunk and the trailer in one append, then deletes the tail sidecar. Returns the index written.</summary>
         public TapeIndex Close(CborValue claims) => Close(claims, false, null);
 
         internal TapeIndex Close(CborValue claims, bool repacked, List<KeyValuePair<CborValue, CborValue>> otherIndexKeys)
@@ -191,7 +191,7 @@ namespace Cairn.Tape
             var bytes = ms.ToArray();
             _s.Append(_name, bytes);
             _fileLength += bytes.Length;
-            if (_o.Tail) _s.WriteAtomic(_tailName, TapeFormat.Lead(TapeFormat.LeadFlagTailFile));
+            if (_o.Tail) _s.Delete(_tailName);
             _closed = true;
             DisposeEncoder();
             return index;
@@ -262,7 +262,10 @@ namespace Cairn.Tape
             return mem.Files["repack"];
         }
 
-        public static void Repack(ITapeStorage s, string name, int quality = TapeFormat.RepackQuality, int window = TapeFormat.Window) =>
+        public static void Repack(ITapeStorage s, string name, int quality = TapeFormat.RepackQuality, int window = TapeFormat.Window)
+        {
             s.WriteAtomic(name, Repack(s.Read(name), quality, window));
+            s.Delete(name + TapeFormat.TailSuffix);
+        }
     }
 }

@@ -77,6 +77,8 @@ public sealed class ModFilesTests : IDisposable
         Assert.Empty(tape.Problems);
         Assert.Equal(TapeStatus.Closed, tape.Status);
         Assert.True(tape.Index.Repacked);
+        Assert.Equal(new[] { "tapes/" + name }, files.List("tapes"));
+        Assert.False(files.Exists("tapes/" + name + TapeFormat.TailSuffix));
     }
 
     [Fact]

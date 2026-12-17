@@ -253,6 +253,7 @@ public class SessionTapeTests
         // Floor 2's room after its checkpoint was played again: those records are superseded.
         Assert.Equal(5, tape.Records.Count(r => r.Superseded));
         Assert.Equal(new long[] { 1, 1, 0, 1 }, tape.Index.Checkpoints.Select(c => c.Point).ToArray());
+        Assert.Null(mem.Read(name + TapeFormat.TailSuffix));
     }
 
     [Fact]
@@ -399,6 +400,7 @@ public class SessionTapeTests
         WriteRoom(sink, 1, 1);
         sink.Close(null, repack: false);
         sink.Drain(TimeSpan.FromSeconds(10));
+        Assert.Null(mem.Read(name + TapeFormat.TailSuffix));
         Assert.Equal(ResumeAction.NewTape, TapeCatalog.PlanResume(mem, mem.Files.Keys.ToList(), Key, SaveHash.Of(Save(1, 5))).Action);
         Assert.Equal(TapeCatalog.Extension, Path.GetExtension(TapeCatalog.NewName(Key, mem.Files.Keys)));
         Assert.NotEqual(name, TapeCatalog.NewName(Key, mem.Files.Keys));
