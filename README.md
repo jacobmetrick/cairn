@@ -18,6 +18,7 @@ and to re-record old test scenarios into `.cairn`.
 | [`src/Cairn.Tape.Check/`](src/Cairn.Tape.Check/) | Self-tests, vector verifier, tape validator, limit measurements, and ID-leak scanners (`ids`, `scan-ids`) |
 | [`recorder/`](recorder/) | **Cairn Recorder** — records runs (solo, co-op, modded, resumes, Take over branches) locally with zero network code |
 | [`playback/`](playback/) | **Cairn Playback** — Run History integration, overlay controls, room/turn seeks, Back, Take over, Watch as, and safety checks for opening untrusted tapes |
+| [`server/`](server/) | Bug report server (Cloudflare Workers + D1 + R2 + Turnstile + Access): web form, in-game API, private status/delete links, admin triage UI, isolated downloads, and retention cron |
 | [`tools/`](tools/) | `cairn-tool` (`info`, `dump`, `verify`), `tape-fuzz` (coverage-guided reader fuzzer), migration measures, and `check-touched.ps1` |
 | [`docs/`](docs/) | Format design ([`next-format.md`](docs/design/next-format.md)), bug reports & sharing design ([`reports-and-sharing.md`](docs/design/reports-and-sharing.md)), [`FEATURE-PARITY.md`](docs/FEATURE-PARITY.md), [`MIGRATION-MEASURES.md`](docs/MIGRATION-MEASURES.md), and [`WORKSHOP-READINESS.md`](docs/WORKSHOP-READINESS.md) |
 

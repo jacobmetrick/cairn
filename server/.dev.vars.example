@@ -1,0 +1,6 @@
+# Copy to `.dev.vars` (git-ignored) for local `cf dev` testing.
+# Never commit real production secrets; set production secrets in Cloudflare.
+IP_HASH_SECRET=local-dev-ip-hash-secret-replace-me
+DOWNLOAD_SIGNING_SECRET=local-dev-download-signing-secret-replace-me
+TURNSTILE_SECRET=
+WORKER_API_KEY=local-dev-solomon-worker-key-replace-me
