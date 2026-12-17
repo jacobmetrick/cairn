@@ -37,8 +37,8 @@ internal static partial class UiCheck
 
         if (b.Disabled) return held.Same(rest) ? null : $"{name} is greyed out but looks pressed while held";
         if (held.Same(rest)) return $"{name} looks the same held as at rest ({held})";
-        if (held.Tint.R + held.Tint.G + held.Tint.B >= 2.9f) return $"{name} is not drawn darker while held ({held})";
-        if (held.Scale.X >= 1f || held.Scale.Y >= 1f) return $"{name} does not shrink while held ({held})";
+        if (held.Tint.R + held.Tint.G + held.Tint.B > 1.8f) return $"{name} is not drawn clearly darker while held (at most 60% brightness) ({held})";
+        if (MathF.Min(held.Scale.X, held.Scale.Y) > 0.95f || held.Scale.X >= 1f) return $"{name} does not shrink while held ({held})";
         if (held.FocusBox) return $"{name} draws its focus box over the held look ({held})";
         if (after.Tint != Colors.White || after.Scale.X < rest.Scale.X - 0.001f) return $"{name} keeps the held look after the release ({after})";
         return null;

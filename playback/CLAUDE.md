@@ -827,6 +827,11 @@ drawn darker and a little smaller while the mouse holds it, with no focus box (`
 `--cairn-ui` gains `hold:NAME[:picture]` (the mouse held on a button through the game's input: its drawn style, tint, scale
 and focus box). `docs/UI-MANUAL-TESTS.md` X.
 
+0.46.3, the user's look at 0.46.2 in a window: the held look was there but too faint to see on a small window (the
+pressed keycap a shade darker than the hover look, a 1-3% shrink). It is now about half brightness and 4-10% smaller in both
+skins, and `hold:` fails a held look brighter than 60% or shrunk less than 5%. A real mouse held on Back (logged in a window)
+sets the same look as the script's press.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

@@ -384,8 +384,8 @@ internal static class OverlaySkins
     /// </summary>
     private static (Vector2 Scale, Color Tint) HeldLook(OverlaySkin skin) => skin switch
     {
-        OverlaySkin.Vhs => (PressedScale, new Color(0.74f, 0.77f, 0.80f)),
-        _ => (new Vector2(0.95f, 0.95f), new Color(0.70f, 0.70f, 0.70f)),
+        OverlaySkin.Vhs => (new Vector2(0.96f, 0.90f), new Color(0.48f, 0.51f, 0.55f)),
+        _ => (new Vector2(0.92f, 0.92f), new Color(0.48f, 0.48f, 0.48f)),
     };
 
     /// <summary>Whether the mouse holds <paramref name="button"/> down now (the held look is on).</summary>
