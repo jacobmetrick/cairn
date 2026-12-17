@@ -94,6 +94,10 @@ Playback 0.18.0). The supported calls are the game's `ModStorage` (a mod's own d
   the keys a recorder writes, every checkpoint's save is JSON, every room entry's key 41 names a checkpoint. Prints
   status, sizes and record counts per kind (never header text: seeds and net IDs are the user's data); exit code 1 if
   any tape is not clean. `recorder\` uses it on the tapes its test runs make.
+- `scan-ids [--from <tape-or-run>]... <tape>...`: scans unpacked tapes (header, index, live and superseded records,
+  text strings, UTF-8 saves, base64-gzip payloads inside saves, and bit-shifted 64-bit LE/BE binary payloads) for any
+  SteamID64 or any target ID harvested via `--from`. Never prints raw IDs; exits 0 when every tape has zero hits, 1
+  otherwise (the leak gate for Phase 1 of `docs/design/reports-and-sharing.md`).
 
 ## T0
 

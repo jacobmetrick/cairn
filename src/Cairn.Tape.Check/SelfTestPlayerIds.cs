@@ -19,7 +19,7 @@ static partial class SelfTest
         Ok(PlayerNumbers.Assign(new[] { B, A })[A] == PlayerNumbers.Assign(new[] { A, B })[A], "the same numbers on every machine");
 
         var map = PlayerIdMap.For(new[] { A, B }, folders: new[] { (@"C:\Users\someone", "~") });
-        var scan = new IdScan(new[] { A, B });
+        var scan = new Cairn.Tape.IdScan(new[] { A, B });
 
         // A packed message: an ID at bit offset 5 (as a 5-bit field before it), then one byte-aligned.
         var packed = new byte[24];
@@ -55,14 +55,14 @@ static partial class SelfTest
         rec.Set(12, keys).Set(13, 76561198100000000UL);
         map.Apply(rec);
         Ok(rec.GetUInt(3) == 2 && rec.Get(12).Pairs[0].Key.U == 1 && rec.GetText(5) == "potion used by 1 on 2" && rec.GetUInt(13) == 0, "a record's owners, keys and text");
-        Ok(scan.Find(rec.Encode()) == null && new IdScan(Array.Empty<ulong>()).Find(rec.Encode()) == null, "no ID, known or Steam-shaped, after Apply");
+        Ok(scan.Find(rec.Encode()) == null && new Cairn.Tape.IdScan(Array.Empty<ulong>()).Find(rec.Encode()) == null, "no ID, known or Steam-shaped, after Apply");
         Ok(map.UnknownReplaced == 1, "an unknown Steam ID replaced by 0 and counted");
 
         // Forms the last check must catch that Apply never writes.
         Ok(scan.Find(Encoding.ASCII.GetBytes("id " + A.ToString("x16"))) != null, "hexadecimal");
         Ok(scan.Find(Encoding.Unicode.GetBytes("id " + A)) != null, "UTF-16 text");
         Ok(scan.Find(Encoding.ASCII.GetBytes("acct " + (A & 0xFFFFFFFF))) != null, "a Steam account number");
-        Ok(new IdScan(Array.Empty<ulong>()).Find(Encoding.ASCII.GetBytes("x 76561198123456789 y")) != null, "any Steam ID as text");
+        Ok(new Cairn.Tape.IdScan(Array.Empty<ulong>()).Find(Encoding.ASCII.GetBytes("x 76561198123456789 y")) != null, "any Steam ID as text");
         Ok(scan.Find(Encoding.ASCII.GetBytes("gold 1000, floor 17, seed 30000000000000016")) == null, "ordinary numbers are no hit");
 
         // A map with nothing to replace changes nothing.

@@ -13,6 +13,7 @@ using Cairn.Tape;
 //   measure <tapes or folders>   the largest of each size the reader limits, over many tapes
 //   opened <out dir> <tape>...   copies of tapes from before Recorder 1.22.0 with their Opened records written in
 //   ids <tapes or folders> [--run FILE.run]... [--id N]...   no player account ID anywhere in the decoded bytes (format spec 5.14); counts only
+//   scan-ids [--from <tape-or-run>]... <tape>...   scan unpacked tapes for SteamID64s or known IDs (text, CBOR, saves, bit-packed payloads)
 var sw = Stopwatch.StartNew();
 int rc;
 try
@@ -30,6 +31,7 @@ try
         >= 2 when args[0] == "measure" => Measure.Run(args.Skip(1)),
         >= 3 when args[0] == "opened" => OpenedConvert.Run(args[1], args.Skip(2)),
         >= 2 when args[0] == "ids" => IdsCheck.Run(args.Skip(1)),
+        >= 2 when args[0] == "scan-ids" => IdScan.Run(args.Skip(1)),
         _ => Usage(),
     };
 }
@@ -43,6 +45,6 @@ return rc;
 
 static int Usage()
 {
-    Console.WriteLine("usage: selftest | vectors check <dir> | vectors gen <dir> | size <spgn> <saves dir> <out dir> | check <tape>... | timing <tape>... | attention <tape>...");
+    Console.WriteLine("usage: selftest | vectors check <dir> | vectors gen <dir> | size <spgn> <saves dir> <out dir> | check <tape>... | timing <tape>... | attention <tape>... | scan-ids [--from <tape-or-run>]... <tape>...");
     return 2;
 }

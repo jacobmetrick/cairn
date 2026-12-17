@@ -151,10 +151,15 @@ names. The first `.cairn` tapes of a Steam co-op run (2026-12-16, two players, 1
   Its random numbers use the seat, not the ID.
 - **Replaced as the Recorder writes:** header, record owners, saves and RunEnd (numbers and map keys), and the packed
   actions, choices and messages, which must be packed again because IDs sit at odd bit positions.
-- **Where they were in a real Steam tape** (2026-12-16, about 700 places per tape): record owners, senders and buyers; map keys of the header's
-  unlocks, Boundaries, Sessions and Checkpoint counters; every save and the RunEnd entry; the header's own seat; two
-  packed actions at odd bit positions; and, not foreseen, **the text label of some checksums** (a potion used, a turn's
-  end undone). In that run the seats' order is not the IDs' order, so it tests the numbering rule above.
+- **Where they were in a real Steam tape** (2026-12-16, `Cairn.Tape.Check scan-ids` on `1H9XWQB2V0BH`, 836 hits on PC / 834 on Mac): record owners, senders and buyers; map keys of the header's
+  unlocks, Boundaries, Sessions and Checkpoint counters and combat leftovers; every save's JSON and the RunEnd entry;
+  the header's own seat; two packed actions at odd bit positions; and two places not foreseen before scanning: **the text
+  label of some checksums** (a potion used, a turn's end undone — key 4) and **`map_drawings` inside Checkpoint saves**
+  (33–34 hits per tape: `SerializablePlayerMapDrawings.playerId` packed by `PacketWriter`, then gzipped and base64-encoded).
+  In that run the seats' order is not the IDs' order, so it tests the numbering rule above.
+- **Leak gate:** `Cairn.Tape.Check scan-ids [--from <tape-or-run>]... <tape>...` unpacks a tape and scans its header,
+  index, live and superseded records, CBOR text, UTF-8 saves, base64-gzip payloads inside saves, and bit-shifted 64-bit
+  LE/BE binary payloads for any SteamID64 or known target ID, exiting 0 only on zero hits. Phase 1 must pass it clean.
 - **Checksums need computing again.** The game's checksum covers the ID. The Recorder therefore hashes the same state
   with stand-ins; a replay runs with stand-ins and gets the same value. The original must not be written: with
   everything else known, an ID can be worked back from it.

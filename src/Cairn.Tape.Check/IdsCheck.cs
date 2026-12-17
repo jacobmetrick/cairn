@@ -33,7 +33,7 @@ static class IdsCheck
             var t = TapeReader.Read(file, File.Exists(tail) ? File.ReadAllBytes(tail) : null);
             var ids = new HashSet<ulong>(known);
             foreach (ulong id in Named(t)) ids.Add(id);
-            var scan = new IdScan(ids);
+            var scan = new Cairn.Tape.IdScan(ids);
             var hits = new Dictionary<string, int>();
             void Look(string where, byte[] bytes)
             {
