@@ -51,6 +51,16 @@ For each case, note: **pass**, **fail** (what you saw), and the feel (instant, a
 | 25 | A fight whose enemies have fixed places, or that summons (The Kin, Phrog Parasite, Living Fog, Ovicopter, Fabricator) | Back over a summoned enemy's kill; Back over a kill that made new enemies appear; Back over the End Turn they were summoned in | The killed one is back at its place; enemies that were not there yet are gone, none left standing without HP bar |
 | 26 | An enemy that dies but stays in the fight (Fogmog's illusion, a Decimillipede segment) | Back over the kill; after it came back to life, Back to when it was down | It stands again with its HP bar and intent and can be targeted; the other way it lies there |
 
+Cases 23–26 passed in a window on 2026-12-17 (the user, Playback 0.46.1 from main 6af9c8c, env `cn-backkill-manual`,
+v0.114.0, sts2-envs' scripted tape KILLSTAPE1 from `synthetic-tapes/drive/solo-kills.txt`): the slimes (floor 3), The Kin
+(4), Phrog Parasite (5), Fogmog (7) and Decimillipede (11). The log's Backs were all clean (fight copies with equal
+checksums, turn-forward replays), with no divergence, also when stepped from floor 3 to 11. The bug was first seen in the
+real game on 2026-12-16 with Playback 0.43.0.
+
+On KILLSTAPE1, a floor's turn or Fight seek is refused ("landed on a different run state: the run is on floor N-1"):
+its fights were entered by console command, so the tape has no room-entry checkpoint for them. Start from the
+previous floor's End, or from the charm, and Step in.
+
 ## Feel
 
 Back inside a room should feel instant (a copy written back: 50 to 80 ms). Back into another room, or on a tape whose
