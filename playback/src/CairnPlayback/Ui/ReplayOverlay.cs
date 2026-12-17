@@ -108,9 +108,13 @@ internal static class ReplayOverlay
     private static NinePatchRect? _shadow;
     private static Label? _hint, _busy, _divergence, _title, _record, _status, _speedLabel, _tempoNote;
     private static HSlider? _speed;
-    private static Button? _tempo;
-    private static VBoxContainer? _detailsBox;
-    private static HBoxContainer? _speedRow;
+    private static Button? _tempo, _skinButton;
+    private static VBoxContainer? _detailsBox, _deckGroove, _lowerBox, _detailsGroove, _bodyBox;
+    private static HBoxContainer? _speedRow, _transportRow, _keyBank;
+    private static PanelContainer? _keyWell, _detailsWell, _lowerDeck;
+    private static MarginContainer? _transportPad, _bodyPad;
+    private static OverlaySkins.VhsBezel? _bezel;
+    private static OverlaySkin _skin = OverlaySkin.Vhs;
     private static FloorStrip? _strip;
     private static FocusKeeper? _keeper;
     private static ulong _lastRefresh;
@@ -152,8 +156,12 @@ internal static class ReplayOverlay
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 6);
 
-        var transport = new HBoxContainer();
-        transport.AddThemeConstantOverride("separation", 6);
+        _bezel = new OverlaySkins.VhsBezel();
+        _bezel.Root.Visible = false;
+        box.AddChild(_bezel.Root);
+
+        _transportRow = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _transportRow.AddThemeConstantOverride("separation", 6);
         _prevTurn = UiKit.GlyphButton(Glyph.PrevTurn, "Previous turn", "go to the start of this turn of the fight, or of the turn before", () => _session?.PreviousTurn());
         _back = UiKit.GlyphButton(Glyph.Back, "Back", "go back to the previous decision", () => { DropChooser(); _session?.Back(); });
         _play = UiKit.GlyphButton(Glyph.Play, "Play", "play the tape's decisions at the chosen speed", () => { DropChooser(); _session?.TogglePlay(); });
@@ -163,17 +171,45 @@ internal static class ReplayOverlay
         // Take over (docs/TAKE-OVER.md): pressed again (Resume replay) before the player moves, it is called off.
         _takeOver = UiKit.GlyphButton(Glyph.TakeOver, "Take over", TakeOverTip, () => { DropChooser(); if (_session is { TakeOverPending: true } s) s.ResumeReplay(); else _session?.TakeOver(); });
         _details = UiKit.GlyphButton(Glyph.Details, "Details", "show or hide the replay's status and speed", ToggleDetails);
-        foreach (var b in new[] { _prevTurn, _back, _play, _step, _nextTurn, _skip, _takeOver, _details }) transport.AddChild(b);
-        box.AddChild(transport);
-        BuildSeatRow(session, box);
+
+        _keyBank = new HBoxContainer { Name = "CairnKeyBank", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _keyBank.AddThemeConstantOverride("separation", 0);
+        foreach (var b in new[] { _prevTurn, _back, _play, _step, _nextTurn, _skip, _takeOver }) _keyBank.AddChild(b);
+        _keyWell = new PanelContainer { Name = "CairnKeyWell", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _keyWell.AddChild(_keyBank);
+        _detailsWell = new PanelContainer { Name = "CairnDetailsWell", SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd };
+        _detailsWell.AddChild(_details);
+        _transportRow.AddChild(_keyWell);
+        _transportRow.AddChild(_detailsWell);
+        _transportPad = new MarginContainer { Name = "CairnTransportPad", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _transportPad.AddChild(_transportRow);
+        box.AddChild(_transportPad);
+
+        _deckGroove = OverlaySkins.MakeGroove("CairnVhsDeckGroove");
+        _deckGroove.Visible = false;
+        box.AddChild(_deckGroove);
+
+        _bodyPad = new MarginContainer { Name = "CairnBodyPad", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _bodyBox = new VBoxContainer { Name = "CairnBodyBox" };
+        _bodyBox.AddThemeConstantOverride("separation", 6);
+        _bodyPad.AddChild(_bodyBox);
+        box.AddChild(_bodyPad);
+
+        BuildSeatRow(session, _bodyBox);
 
         _divergence = UiKit.Label(14, UiKit.Warn, width: Width - 20);
-        box.AddChild(_divergence);
+        _bodyBox.AddChild(_divergence);
+
+        _lowerDeck = new PanelContainer { Name = "CairnLowerDeck", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _lowerBox = new VBoxContainer { Name = "CairnLowerBox" };
+        _lowerBox.AddThemeConstantOverride("separation", 6);
+        _lowerDeck.AddChild(_lowerBox);
+        _bodyBox.AddChild(_lowerDeck);
 
         // A floor with a chooser is underlined while its points are offered (0.18.11, the user's look); Back, Play and Step
         // close the chooser and the underline goes back to the replay's floor (DropChooser). A fight floor's chooser offers
         // its turns too (0.19.2): a tick picked seeks to the turn and leaves the chooser up, that turn marked.
-        _strip = new FloorStrip(session.Rooms, (room, point) => _session?.SeekTo(room.Floor, point), Width - 20, room => _strip?.Mark(room.Floor),
+        _strip = new FloorStrip(session.Rooms, (room, point) => _session?.SeekTo(room.Floor, point), Width - 36, room => _strip?.Mark(room.Floor),
             turnsOf: room => _session?.FightOf(room), onTurn: (fight, turn) => _session?.SeekTurn(fight, turn));
         // The strip as a section that collapses: its header, a triangle down while it shows and up while it is collapsed
         // (0.20.1, the user's look; a 'Floors' button in the row before).
@@ -186,11 +222,11 @@ internal static class ReplayOverlay
         _floors.AddThemeFontSizeOverride("font_size", 13);
         _floors.AddThemeColorOverride("font_color", UiKit.Dim);
         UiKit.Wire(_floors, ToggleStrip);
-        box.AddChild(_floors);
-        box.AddChild(_strip.Root);
+        _lowerBox.AddChild(_floors);
+        _lowerBox.AddChild(_strip.Root);
         // The line for a load, a Back, a stuck step or a refused move: under the strip (0.18.9, the user's look).
-        _busy = UiKit.Label(14, new Color(0.75f, 0.9f, 1f), width: Width - 20);
-        box.AddChild(_busy);
+        _busy = UiKit.Label(14, new Color(0.75f, 0.9f, 1f), width: Width - 36);
+        _lowerBox.AddChild(_busy);
 
         // Attention (0.28.0, format spec 5.12): what the recording player looked at and was offered before the decision
         // the replay waits at. A section that opens and closes like Floors, closed by default; not there at all on a tape
@@ -206,24 +242,27 @@ internal static class ReplayOverlay
         _attention.AddThemeFontSizeOverride("font_size", 13);
         _attention.AddThemeColorOverride("font_color", UiKit.Dim);
         UiKit.Wire(_attention, ToggleAttention);
-        box.AddChild(_attention);
-        _attentionText = UiKit.Label(13, UiKit.Text, width: Width - 20);
+        _lowerBox.AddChild(_attention);
+        _attentionText = UiKit.Label(13, UiKit.Text, width: Width - 36);
         _attentionText.Name = "CairnAttentionLines";
         _attentionText.Visible = _hasAttention && ShowAttention;
-        box.AddChild(_attentionText);
+        _lowerBox.AddChild(_attentionText);
         _attentionAt = null;
 
         // The focused control's line: the panel's last row, over the details (0.35.2, the user's look: under the buttons it
         // moved the rows below it as it came and went).
         // In full, on as many lines as it takes (0.35.3: it was cut off at the panel's edge); see UpdateHint for the details.
-        _hint = UiKit.Label(13, UiKit.Dim, width: Width - 20);
-        box.AddChild(_hint);
+        _hint = UiKit.Label(13, UiKit.Dim, width: Width - 36);
+        _lowerBox.AddChild(_hint);
 
         _detailsBox = new VBoxContainer { Visible = false, Name = "CairnOverlayDetails" };
-        _detailsBox.AddThemeConstantOverride("separation", 4);
-        _title = UiKit.Label(16, UiKit.Gold, width: Width - 20);
-        _record = UiKit.Label(13, UiKit.Text, width: Width - 20);
-        _status = UiKit.Label(13, new Color(0.75f, 0.9f, 1f), width: Width - 20);
+        _detailsBox.AddThemeConstantOverride("separation", 5);
+        _detailsGroove = OverlaySkins.MakeGroove("CairnVhsDetailsGroove");
+        _detailsGroove.Visible = false;
+        _detailsBox.AddChild(_detailsGroove);
+        _title = UiKit.Label(16, UiKit.Gold, width: Width - 36);
+        _record = UiKit.Label(13, UiKit.Text, width: Width - 36);
+        _status = UiKit.Label(13, new Color(0.75f, 0.9f, 1f), width: Width - 36);
         // The speed row is the details' first, and only there (0.35.2, the user's look; from 0.18.9 Play brought it up over
         // the strip): nothing moves as Play starts and stops, and the texts under it, which grow and shrink, don't move it.
         _speedRow = new HBoxContainer { Name = "CairnSpeedRow" };
@@ -255,14 +294,29 @@ internal static class ReplayOverlay
         _speedRow.AddChild(_speed);
         _speedRow.AddChild(_tempo);
         _detailsBox.AddChild(_speedRow);
-        _tempoNote = UiKit.Label(13, UiKit.Dim, width: Width - 20);
+        _tempoNote = UiKit.Label(13, UiKit.Dim, width: Width - 36);
         _tempoNote.Name = "CairnTempoNote";
         _tempoNote.Visible = false;
         _detailsBox.AddChild(_tempoNote);
         _detailsBox.AddChild(_title);
         _detailsBox.AddChild(_record);
         _detailsBox.AddChild(_status);
-        box.AddChild(_detailsBox);
+        var skinRow = new HBoxContainer { Name = "CairnSkinRow" };
+        skinRow.AddThemeConstantOverride("separation", 6);
+        _skinButton = new Button
+        {
+            Text = $"Skin: {PlaybackConfig.Current.Skin.DisplayName()}",
+            Name = "CairnSkin",
+            FocusMode = Control.FocusModeEnum.All,
+            TooltipText = "Switch the overlay panel between Slay the Spire 2 and VHS skins",
+        };
+        _skinButton.AccessibilityName = "Overlay skin";
+        _skinButton.AddThemeFontSizeOverride("font_size", 13);
+        _skinButton.AddThemeStyleboxOverride("focus", UiKit.FocusStyle());
+        UiKit.Wire(_skinButton, () => PlaybackConfig.SetSkin(_skin.Next()));
+        skinRow.AddChild(_skinButton);
+        _detailsBox.AddChild(skinRow);
+        _lowerBox.AddChild(_detailsBox);
 
         _panel.AddChild(box);
         if (_shadow != null) _layer.AddChild(_shadow);
@@ -273,9 +327,10 @@ internal static class ReplayOverlay
 
         _keeper = new FocusKeeper(_panel, Nearest);
         session.Changed += Refresh;
+        PlaybackConfig.SkinChanged += OnSkinChanged;
         tree.ProcessFrame += OnFrame;
         _frameConnected = true;
-        Refresh();
+        ApplySkin(PlaybackConfig.Current.Skin);
         if (FocusKeeper.WantsFocus()) _keeper.Grab();
     }
 
@@ -418,6 +473,7 @@ internal static class ReplayOverlay
         CharmNavigation.Relink(); // the bar's links no longer lead to it
         _frameConnected = false;
         if (_session != null) _session.Changed -= Refresh;
+        PlaybackConfig.SkinChanged -= OnSkinChanged;
         // A panel under the game's screens is not in the layer.
         if (_panel != null && GodotObject.IsInstanceValid(_panel) && _panel.GetParent() != _layer) _panel.QueueFree();
         if (_shadow != null && GodotObject.IsInstanceValid(_shadow) && _shadow.GetParent() != _layer) _shadow.QueueFree();
@@ -425,6 +481,19 @@ internal static class ReplayOverlay
         _layer = null;
         _panel = null;
         _shadow = null;
+        _bezel = null;
+        _transportRow = null;
+        _keyBank = null;
+        _keyWell = null;
+        _detailsWell = null;
+        _deckGroove = null;
+        _transportPad = null;
+        _bodyPad = null;
+        _bodyBox = null;
+        _lowerDeck = null;
+        _lowerBox = null;
+        _detailsGroove = null;
+        _skinButton = null;
         _strip = null;
         _attention = null;
         _attentionText = null;
@@ -660,16 +729,21 @@ internal static class ReplayOverlay
     private static List<Control[]> FocusRows()
     {
         var rows = new List<Control[]>();
-        if (_strip?.Root.GetParent() is not { } box) return rows;
-        foreach (var child in box.GetChildren())
+        if (_panel == null || !GodotObject.IsInstanceValid(_panel)) return rows;
+        void Scan(Node container)
         {
-            if (child == _play!.GetParent()) rows.Add(Transport());
-            else if (child == _seatRow) rows.Add(SeatButtons.ToArray<Control>());
-            else if (child == _floors) rows.Add([_floors!]);
-            else if (child == _strip.Root) rows.Add(_strip.Buttons.ToArray<Control>());
-            else if (child == _detailsBox) { rows.Add([_speed!]); rows.Add([_tempo!]); }
-            else if (child == _attention) rows.Add([_attention!]);
+            foreach (var child in container.GetChildren())
+            {
+                if (child == _transportRow) rows.Add(Transport());
+                else if (child == _seatRow) rows.Add(SeatButtons.ToArray<Control>());
+                else if (child == _floors) rows.Add([_floors!]);
+                else if (child == _strip?.Root) rows.Add(_strip.Buttons.ToArray<Control>());
+                else if (child == _detailsBox) { rows.Add([_speed!]); rows.Add([_tempo!]); rows.Add([_skinButton!]); }
+                else if (child == _attention) rows.Add([_attention!]);
+                else if (child is MarginContainer or PanelContainer or VBoxContainer && child != _bezel?.Root) Scan(child);
+            }
         }
+        Scan(_panel);
         return rows;
     }
 
@@ -736,7 +810,7 @@ internal static class ReplayOverlay
         if (_strip == null || _play == null || !GodotObject.IsInstanceValid(_play)) return null;
         Func<Control?, bool> ok = HoldsFocus ? Shown : Usable;
         if (last != null && ok(last)) return last;
-        if ((last == _speed || last == _tempo) && !Shown(_speed) && ok(_details)) return _details;
+        if ((last == _speed || last == _tempo || last == _skinButton) && !Shown(_speed) && ok(_details)) return _details;
         var rows = FocusRows();
         int row = last == null ? -1
             : UiKit.Contains(_strip.Root, last) ? rows.FindIndex(r => r.Contains(_strip.Buttons.FirstOrDefault()))
@@ -878,7 +952,8 @@ internal static class ReplayOverlay
         if (_session != null && (_panel == null || !GodotObject.IsInstanceValid(_panel))) { Show(_session); return; }
         FollowLoadingScreen();
         FollowGameScreens();
-        UiKit.FollowShadow(_shadow, _panel!);
+        if (_skin == OverlaySkin.SlayTheSpire2) UiKit.FollowShadow(_shadow, _panel!);
+        else if (_shadow != null && GodotObject.IsInstanceValid(_shadow)) _shadow.Visible = false;
         PauseMenuStop.Follow(() => _session?.Quit());
         KeepCharm();
         FollowKeyHint();
@@ -911,6 +986,53 @@ internal static class ReplayOverlay
             if (Input.IsJoyButtonPressed(device, JoyButton.RightStick))
                 return DisplayServer.GetName() == "headless" || MegaCrit.Sts2.Core.Nodes.NGame.IsGameFocusedWindow();
         return false;
+    }
+
+    private static void OnSkinChanged(OverlaySkin skin)
+    {
+        if (Visible) ApplySkin(skin);
+    }
+
+    public static void ApplySkin(OverlaySkin skin)
+    {
+        _skin = skin;
+        if (_panel == null || !GodotObject.IsInstanceValid(_panel)) return;
+        _panel.AddThemeStyleboxOverride("panel", OverlaySkins.PanelStyle(skin));
+        if (_shadow != null && GodotObject.IsInstanceValid(_shadow))
+            _shadow.Visible = skin == OverlaySkin.SlayTheSpire2 && _panel.Visible;
+        if (_bezel != null) _bezel.Root.Visible = skin == OverlaySkin.Vhs;
+        if (_deckGroove != null) _deckGroove.Visible = skin == OverlaySkin.Vhs;
+        if (_detailsGroove != null) _detailsGroove.Visible = skin == OverlaySkin.Vhs;
+        int sidePad = skin == OverlaySkin.Vhs ? 12 : 0;
+        if (_transportPad != null) { _transportPad.AddThemeConstantOverride("margin_left", sidePad); _transportPad.AddThemeConstantOverride("margin_right", sidePad); }
+        if (_bodyPad != null) { _bodyPad.AddThemeConstantOverride("margin_left", sidePad); _bodyPad.AddThemeConstantOverride("margin_right", sidePad); }
+        var wellStyle = OverlaySkins.KeyWellStyle(skin);
+        _keyWell?.AddThemeStyleboxOverride("panel", wellStyle);
+        _detailsWell?.AddThemeStyleboxOverride("panel", wellStyle);
+        if (_keyWell != null) _keyWell.SizeFlagsHorizontal = skin == OverlaySkin.Vhs ? Control.SizeFlags.ExpandFill : Control.SizeFlags.ShrinkBegin;
+        _lowerDeck?.AddThemeStyleboxOverride("panel", OverlaySkins.LowerDeckStyle(skin));
+        _keyBank?.AddThemeConstantOverride("separation", skin == OverlaySkin.Vhs ? 0 : 6);
+        _transportRow?.AddThemeConstantOverride("separation", skin == OverlaySkin.Vhs ? 8 : 6);
+
+        var focus = OverlaySkins.FocusStyle(skin);
+        var dim = OverlaySkins.DimTextColor(skin);
+        var text = OverlaySkins.BodyTextColor(skin);
+        var accent = OverlaySkins.AccentColor(skin);
+        var status = OverlaySkins.StatusTextColor(skin);
+        if (_floors != null) { _floors.AddThemeColorOverride("font_color", dim); _floors.AddThemeStyleboxOverride("focus", focus); }
+        if (_attention != null) { _attention.AddThemeColorOverride("font_color", dim); _attention.AddThemeStyleboxOverride("focus", focus); }
+        _attentionText?.AddThemeColorOverride("font_color", text);
+        _hint?.AddThemeColorOverride("font_color", dim);
+        _busy?.AddThemeColorOverride("font_color", status);
+        _title?.AddThemeColorOverride("font_color", accent);
+        _record?.AddThemeColorOverride("font_color", text);
+        _status?.AddThemeColorOverride("font_color", status);
+        _speedLabel?.AddThemeColorOverride("font_color", text);
+        _tempoNote?.AddThemeColorOverride("font_color", dim);
+        if (_speed != null) OverlaySkins.ApplySlider(_speed, skin);
+        _strip?.ApplySkin(skin);
+        Refresh();
+        FitFrame();
     }
 
     public static void Refresh()
@@ -961,6 +1083,23 @@ internal static class ReplayOverlay
         _play.AccessibilityName = playing ? "Pause" : "Play";
         _play.TooltipText = playing ? "Pause: stop at the next decision" : "Play: play the tape's decisions at the chosen speed";
 
+        OverlaySkins.ApplyTransportButton(_prevTurn, _skin, expand: true);
+        OverlaySkins.ApplyTransportButton(_back, _skin, expand: true);
+        OverlaySkins.ApplyTransportButton(_play, _skin, OverlaySkins.VhsGreen, ledLit: playing, latched: playing, expand: true, stretchRatio: 1.25f);
+        OverlaySkins.ApplyTransportButton(_step, _skin, expand: true);
+        OverlaySkins.ApplyTransportButton(_nextTurn, _skin, expand: true);
+        OverlaySkins.ApplyTransportButton(_skip, _skin, OverlaySkins.VhsRed, ledLit: stuck, expand: true);
+        OverlaySkins.ApplyTransportButton(_takeOver, _skin, OverlaySkins.VhsAmber, ledLit: armed, latched: armed, expand: true);
+        OverlaySkins.ApplyTransportButton(_details!, _skin, new Color(0.86f, 0.94f, 0.89f), ledLit: DetailsShown, latched: DetailsShown, expand: false);
+        if (_tempo != null) OverlaySkins.ApplyCompactButton(_tempo, _skin, s.RecordedTempo);
+        if (_skinButton != null)
+        {
+            _skinButton.Text = $"Skin: {_skin.DisplayName()}";
+            OverlaySkins.ApplyCompactButton(_skinButton, _skin, _skin == OverlaySkin.Vhs);
+        }
+        if (_skin == OverlaySkin.Vhs)
+            _bezel?.Update(playing, stuck, armed, c?.CurrentDecision ?? 0, c?.Script.DecisionCount ?? 0);
+
         string busy = s.Busy ?? (armed ? s.Notice ?? ArmedLine : null) ?? (c?.Stuck is { } why ? $"Stuck: {Shorten(why, 200)}. Skip goes past it." : null) ?? s.Notice
             ?? (c is { EndSettled: true, RunOver: false } ? EndLine : "");
         _busy!.Text = TapeText.Plain(busy, 400);
@@ -1000,7 +1139,7 @@ internal static class ReplayOverlay
         _hint.Visible = text.Length > 0;
         float kept = _detailsBox?.Visible == true
             ? HintLines * _hint.GetLineHeight() + (HintLines - 1) * _hint.GetThemeConstant("line_spacing") : 0;
-        if (_hint.CustomMinimumSize.Y != kept) _hint.CustomMinimumSize = new Vector2(Width - 20, kept);
+        if (_hint.CustomMinimumSize.Y != kept) _hint.CustomMinimumSize = new Vector2(Width - 36, kept);
     }
 
     /// <summary>
@@ -1025,7 +1164,7 @@ internal static class ReplayOverlay
     {
         var rows = new List<(string, float, float)>();
         void Add(string name, Control? c) { if (Shown(c)) rows.Add((name, c!.GlobalPosition.Y - _panel!.GlobalPosition.Y, c.Size.Y)); }
-        Add("buttons", _play?.GetParent() as Control);
+        Add("buttons", _transportRow);
         Add("seats", _seatRow);
         Add("floors", _floors);
         Add("strip", _strip?.Root);

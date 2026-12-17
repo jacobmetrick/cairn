@@ -5,6 +5,46 @@ using Godot;
 
 namespace CairnPlayback;
 
+/// <summary>Visual skins for the replay overlay panel.</summary>
+internal enum OverlaySkin
+{
+    /// <summary>The default skin, styled after Slay the Spire 2's hover tooltips.</summary>
+    SlayTheSpire2,
+    /// <summary>80s/90s VHS deck faceplate with a neon-green mini-VFD counter and tactile keys.</summary>
+    Vhs,
+}
+
+internal static class OverlaySkinInfo
+{
+    public static string DisplayName(this OverlaySkin skin) => skin switch
+    {
+        OverlaySkin.Vhs => "VHS",
+        _ => "Slay the Spire 2",
+    };
+
+    public static string ToConfigValue(this OverlaySkin skin) => skin switch
+    {
+        OverlaySkin.Vhs => "vhs",
+        _ => "sts2",
+    };
+
+    public static OverlaySkin Next(this OverlaySkin skin) => skin switch
+    {
+        OverlaySkin.Vhs => OverlaySkin.SlayTheSpire2,
+        _ => OverlaySkin.Vhs,
+    };
+
+    public static OverlaySkin Parse(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return OverlaySkin.Vhs;
+        return value.Trim().ToLowerInvariant() switch
+        {
+            "sts2" or "slay the spire 2" or "slay_the_spire_2" or "tooltip" => OverlaySkin.SlayTheSpire2,
+            _ => OverlaySkin.Vhs,
+        };
+    }
+}
+
 /// <summary>
 /// Playback's settings for a person replaying from the game (0.13.3): <c>config.json</c> in Playback's own storage
 /// (<see cref="PlaybackStorage.Files"/>, rule R5; the game's <c>ModStorage</c> on v0.115), written with the defaults the first time so it can be found and
@@ -16,6 +56,9 @@ internal sealed class PlaybackConfig
     /// <summary>The key that hides and shows the overlay, as Godot names it (<c>F8</c>, <c>Insert</c>, <c>P</c>). F8 by
     /// default: the game binds F2 to its feedback screen and F1, F3 to F7, F9 and F10 to debug keys, F11 to its console.</summary>
     [JsonPropertyName("overlay_key")] public string OverlayKey { get; set; } = "F8";
+
+    /// <summary>The overlay panel's visual skin: <c>"vhs"</c> ("VHS", default) or <c>"sts2"</c> ("Slay the Spire 2").</summary>
+    [JsonPropertyName("overlay_skin")] public string OverlaySkinName { get; set; } = "vhs";
 
     /// <summary>A test setting, off by default and not written: the top bar's charm logs where it sits and a picture of the
     /// window goes to <c>checks\charm-*.png</c> as it is put in and at each press of the overlay's key, six at most a
@@ -31,10 +74,42 @@ internal sealed class PlaybackConfig
 
     public static PlaybackConfig Current => _current ??= Load();
 
+    /// <summary>Raised whenever <see cref="SetSkin"/> changes the active overlay skin.</summary>
+    public static event Action<OverlaySkin>? SkinChanged;
+
+    /// <summary>The overlay's active skin, parsed from <see cref="OverlaySkinName"/>.</summary>
+    [JsonIgnore] public OverlaySkin Skin => OverlaySkinInfo.Parse(OverlaySkinName);
+
     /// <summary>The overlay's key; F8 when the setting names no key.</summary>
     [JsonIgnore] public Key OverlayKeyCode => Enum.TryParse<Key>(OverlayKey, ignoreCase: true, out var k) && k != Key.None ? k : Key.F8;
 
     public const string FileName = "config.json";
+
+    public static void SetSkin(OverlaySkin skin)
+    {
+        var current = Current;
+        string want = skin.ToConfigValue();
+        bool changed = !string.Equals(current.OverlaySkinName, want, StringComparison.OrdinalIgnoreCase);
+        current.OverlaySkinName = want;
+        Save();
+        if (changed)
+        {
+            ModEntry.Log($"overlay skin: {skin.DisplayName()}");
+            SkinChanged?.Invoke(skin);
+        }
+    }
+
+    public static void Save()
+    {
+        try
+        {
+            PlaybackStorage.Files.WriteText(FileName, JsonSerializer.Serialize(Current, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            ModEntry.LogError("config.json: could not save: " + ex.Message);
+        }
+    }
 
     private static PlaybackConfig Load()
     {

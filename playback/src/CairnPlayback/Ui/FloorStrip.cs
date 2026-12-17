@@ -27,8 +27,11 @@ internal sealed class FloorStrip
 
     private readonly IReadOnlyList<RoomGlyph> _rooms;
     private readonly List<Button> _buttons = new();
+    private readonly List<TextureRect?> _icons = new();
     private readonly List<ColorRect> _marks = new();
+    private readonly List<Label> _numbers = new();
     private int _marked = -1;
+    private OverlaySkin _skin = OverlaySkin.SlayTheSpire2;
     private readonly HBoxContainer _choices;
     private readonly ScrollContainer _chooser;
     private readonly Action<RoomGlyph, ReplaySession.Point> _onPick;
@@ -97,14 +100,27 @@ internal sealed class FloorStrip
             {
                 Flat = true,
                 CustomMinimumSize = new Vector2(40, 40),
-                ExpandIcon = true,
-                IconAlignment = HorizontalAlignment.Center,
                 TooltipText = TapeText.Plain(room.Describe()),
                 Name = $"CairnFloor{room.Floor}",
             };
             button.AccessibilityName = room.Describe();
             button.AddThemeStyleboxOverride("focus", UiKit.FocusStyle());
-            if (Icon(room) is { } icon) button.Icon = icon;
+            TextureRect? iconRect = null;
+            if (Icon(room) is { } icon)
+            {
+                iconRect = new TextureRect
+                {
+                    Name = "Icon",
+                    Texture = icon,
+                    MouseFilter = Control.MouseFilterEnum.Ignore,
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                };
+                iconRect.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+                iconRect.OffsetLeft = iconRect.OffsetTop = 3;
+                iconRect.OffsetRight = iconRect.OffsetBottom = -3;
+                button.AddChild(iconRect);
+            }
             else button.Text = room.Floor.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (!room.Seekable) button.Modulate = new Color(1, 1, 1, 0.35f);
             var r = room;
@@ -118,7 +134,9 @@ internal sealed class FloorStrip
             cell.AddChild(number);
             row.AddChild(cell);
             _buttons.Add(button);
+            _icons.Add(iconRect);
             _marks.Add(mark);
+            _numbers.Add(number);
         }
     }
 
@@ -141,7 +159,7 @@ internal sealed class FloorStrip
         _ticks.Clear();
         _tickFight = fight;
         _tickMarked = -1;
-        var label = UiKit.Label(13, UiKit.Dim, wrap: false);
+        var label = UiKit.Label(13, OverlaySkins.DimTextColor(_skin), wrap: false);
         label.Text = $"Floor {room.Floor}:";
         _choices.AddChild(label);
         // The browser keeps the chooser up after a pick, the picked point marked, so the other can be picked (0.18.7, the
@@ -160,6 +178,7 @@ internal sealed class FloorStrip
                 tick.CustomMinimumSize = new Vector2(34, 40);
                 tick.Name = $"CairnPointTurn{k}";
                 tick.AccessibilityName = $"Turn {k}";
+                OverlaySkins.ApplyCompactButton(tick, _skin);
                 _choices.AddChild(tick);
                 buttons.Add(tick);
                 _ticks.Add(tick);
@@ -177,6 +196,7 @@ internal sealed class FloorStrip
                 _ => "go to the start of the room",
             }, () => { if (stay) { MarkPoint(buttons, p); _tickMarked = -1; MarkTurn(null); } else CloseChooser(); _onPick(room, p); });
             b.Name = $"CairnPoint{p}";
+            OverlaySkins.ApplyCompactButton(b, _skin);
             _choices.AddChild(b);
             buttons.Add(b);
         }
@@ -237,21 +257,42 @@ internal sealed class FloorStrip
     public string TicksFacts() => !_chooser.Visible ? "no turn ticks" : (_ticks.Count == 0 ? "no turn ticks" : $"{_ticks.Count} turn ticks, turn {_tickMarked + 1} marked")
         + $"; chooser [{string.Join(" ", _choices.GetChildren().OfType<Button>().Select(b => b.Text))}]";
 
-    private static void Gold(Button b, bool on)
+    private void Gold(Button b, bool on)
     {
+        if (_skin == OverlaySkin.Vhs)
+        {
+            OverlaySkins.ApplyCompactButton(b, _skin, on);
+            return;
+        }
         if (on) { b.AddThemeColorOverride("font_color", UiKit.Gold); b.AddThemeColorOverride("font_focus_color", UiKit.Gold); b.AddThemeColorOverride("font_hover_color", UiKit.Gold); }
         else { b.RemoveThemeColorOverride("font_color"); b.RemoveThemeColorOverride("font_focus_color"); b.RemoveThemeColorOverride("font_hover_color"); }
     }
 
 
-    /// <summary>The picked point's button in gold, the others as they were.</summary>
-    private static void MarkPoint(List<Button> buttons, ReplaySession.Point? picked)
+    /// <summary>The picked point's button in the skin's accent colour, the others as they were.</summary>
+    private void MarkPoint(List<Button> buttons, ReplaySession.Point? picked)
     {
         foreach (var b in buttons)
         {
             if (!GodotObject.IsInstanceValid(b)) continue;
-            if (b.Name == $"CairnPoint{picked}") { b.AddThemeColorOverride("font_color", UiKit.Gold); b.AddThemeColorOverride("font_focus_color", UiKit.Gold); b.AddThemeColorOverride("font_hover_color", UiKit.Gold); }
-            else { b.RemoveThemeColorOverride("font_color"); b.RemoveThemeColorOverride("font_focus_color"); b.RemoveThemeColorOverride("font_hover_color"); }
+            Gold(b, b.Name == $"CairnPoint{picked}");
+        }
+    }
+
+    /// <summary>Applies <paramref name="skin"/> to every floor cell and any open chooser controls.</summary>
+    public void ApplySkin(OverlaySkin skin)
+    {
+        _skin = skin;
+        for (int i = 0; i < _buttons.Count; i++)
+            OverlaySkins.ApplyFloorCell(_buttons[i], _icons[i], _marks[i], _numbers[i], _skin, i == _marked, _rooms[i].Seekable);
+        foreach (var child in _choices.GetChildren())
+        {
+            if (child is Label lbl) lbl.AddThemeColorOverride("font_color", OverlaySkins.DimTextColor(_skin));
+            else if (child is Button b)
+            {
+                int tickIdx = _ticks.IndexOf(b);
+                Gold(b, tickIdx >= 0 && tickIdx == _tickMarked);
+            }
         }
     }
 
@@ -291,10 +332,14 @@ internal sealed class FloorStrip
     {
         int i = RoomStrip.IndexOf(_rooms, floor);
         if (i == _marked) return;
-        if (_marked >= 0 && _marked < _marks.Count) _marks[_marked].Visible = false;
+        int prev = _marked;
+        if (prev >= 0 && prev < _marks.Count) _marks[prev].Visible = false;
         _marked = i;
+        if (prev >= 0 && prev < _buttons.Count)
+            OverlaySkins.ApplyFloorCell(_buttons[prev], _icons[prev], _marks[prev], _numbers[prev], _skin, active: false, _rooms[prev].Seekable);
         if (i < 0) return;
-        _marks[i].Visible = true;
+        _marks[i].Visible = _skin != OverlaySkin.Vhs;
+        OverlaySkins.ApplyFloorCell(_buttons[i], _icons[i], _marks[i], _numbers[i], _skin, active: true, _rooms[i].Seekable);
         var focus = Root.GetViewport()?.GuiGetFocusOwner();
         if (focus == null || !UiKit.Contains(Root, focus))
             Callable.From(() => { if (GodotObject.IsInstanceValid(Scroll) && GodotObject.IsInstanceValid(_buttons[i])) Scroll.EnsureControlVisible(_buttons[i]); }).CallDeferred();
