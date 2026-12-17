@@ -138,7 +138,7 @@ internal static class CoopQueues
 
 /// <summary>
 /// Player names in a co-op replay. The replay's host is on no platform, so the game would show each player's net ID
-/// as their name; on a run recorded on Steam that is the player's Steam ID. A co-op replay shows "Player N" by slot.
+/// as their name. A co-op replay shows "Player N" by slot, or on one's own run the real name (PlayerNames, format spec 5.14).
 /// </summary>
 [HarmonyPatch(typeof(PlatformUtil), nameof(PlatformUtil.GetPlayerNameRaw))]
 internal static class ReplayPlayerNames
@@ -146,10 +146,15 @@ internal static class ReplayPlayerNames
     [HarmonyPrefix]
     public static bool Prefix(ulong playerId, ref string __result)
     {
+        // PlayerNames asking the platform for a real ID: the game's own lookup.
+        if (PlayerNames.Asking) return true;
+        // Run History's page of a tape with stand-ins (no .run): "Player N", not the stand-in's number.
+        if (ReplayHostService.Current == null && RunHistoryTapes.TapePageName(playerId) is { } page) { __result = page; return false; }
         if (ReplayHostService.Current == null || RunManager.Instance.DebugOnlyGetState() is not { } state) return true;
         int slot = state.Players.ToList().FindIndex(p => p.NetId == playerId);
         if (slot < 0) return true;
-        __result = $"Player {slot + 1}";
+        // One's own run: the real name from its .run (PlayerNames), else the slot.
+        __result = PlayerNames.Of(playerId) ?? $"Player {slot + 1}";
         return false;
     }
 }

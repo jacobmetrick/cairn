@@ -24,7 +24,25 @@ namespace CairnPlayback.Core
 
         /// <summary>The seat's tape for the player <paramref name="netId"/> (header key 142), else a tape with no seat
         /// (single player), else the first.</summary>
-        public TapeRow SeatFor(ulong? netId) =>
+        public TapeRow SeatFor(ulong? netId) => SeatOf(netId);
+
+        /// <summary>
+        /// A player of a run's page as its tapes name them. The page of a run with a <c>.run</c> names its players by their real
+        /// IDs, and a tape with stand-ins (format spec 5.14) by 1, 2, 3…: the stand-in is worked out from the page's players as
+        /// the Recorder works it out from the run's (<see cref="Cairn.Tape.PlayerNumbers.Assign"/>). Else the ID as it is.
+        /// </summary>
+        public ulong TapeIdOf(ulong pageId, IEnumerable<ulong> pagePlayers) =>
+            HasRunFile && Seats.Any(s => s.IdFree) && Cairn.Tape.PlayerNumbers.Assign(pagePlayers).TryGetValue(pageId, out ulong standIn) ? standIn : pageId;
+
+        /// <summary>The page's ID of a player a tape names (<see cref="TapeIdOf"/> the other way).</summary>
+        public ulong? PageIdOf(ulong? tapeId, IEnumerable<ulong> pagePlayers)
+        {
+            if (tapeId is not ulong id || !HasRunFile || !Seats.Any(s => s.IdFree)) return tapeId;
+            foreach (var kv in Cairn.Tape.PlayerNumbers.Assign(pagePlayers)) if (kv.Value == id) return kv.Key;
+            return tapeId;
+        }
+
+        private TapeRow SeatOf(ulong? netId) =>
             Seats.FirstOrDefault(s => netId != null && s.LocalNetId == netId)
             ?? Seats.FirstOrDefault(s => s.LocalNetId == null) ?? Seats.FirstOrDefault();
     }
@@ -113,6 +131,9 @@ namespace CairnPlayback.Core
             var x = a.Seats[0];
             var y = b.Seats[0];
             if (a.Seed != b.Seed || x.Players != y.Players || x.Characters != y.Characters || x.Ascension != y.Ascension) return false;
+            // Stand-ins (1, 2, 3…, format spec 5.14) tell two groups apart less than account IDs did: the acts must match too,
+            // when both tapes say.
+            if (x.Acts != null && y.Acts != null && x.Acts != y.Acts) return false;
             var setA = a.Seats.Select(s => s.PlayerSet).FirstOrDefault(p => p != null);
             var setB = b.Seats.Select(s => s.PlayerSet).FirstOrDefault(p => p != null);
             return setA == null || setB == null || setA == setB;

@@ -135,6 +135,7 @@ internal sealed partial class ReplayController
     {
         if (Active != null) throw new InvalidOperationException("A replay is already running.");
         MatchedMods.Use(Tape.Tape.Header);
+        if (Script.IsCoop) PlayerNames.ForTape(Tape, Script.PlayerIds);
         var netIds = Tape.Tape.Header.GetText(110) is { Length: > 0 } table ? NetIdTable.Parse(table)
             : throw new InvalidDataException("the tape has no net-ID table (header key 110), so its payloads cannot be decoded");
         var (actions, choices) = TapeDecoder.DecodeAll(Script.Steps.Where(s => s.Role != StepRole.Discarded).Select(s => s.Record), netIds);
