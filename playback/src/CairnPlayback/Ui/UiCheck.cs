@@ -63,6 +63,7 @@ internal static partial class UiCheck
             string? error = null;
             var took = System.Diagnostics.Stopwatch.StartNew();
             WaitWatch.Forget();
+            StepBack.WrongEnemies.Clear();
             try { error = await DoAsync(menu, verb, arg); }
             catch (Exception ex) { error = $"{ex.GetType().Name}: {ex.Message}"; ModEntry.LogError(ex.ToString()); }
             await Frames(2);
@@ -71,6 +72,7 @@ internal static partial class UiCheck
             if (_focusWatched && FocusProblem() is { } leak) error = error == null ? leak : error + "; " + leak;
             // The viewer would have sat through it (0.41.0).
             if (error == null && WaitWatch.TimedOut.Count > 0) error = $"{WaitWatch.TimedOut.Count} wait(s) timed out, the first at {WaitWatch.TimedOut[0]}";
+            if (error == null && StepBack.WrongEnemies.Count > 0) error = "after a Back the enemies on the screen were wrong: " + StepBack.WrongEnemies[0];
             if (error != null) { _failures++; Write($"FAIL {raw}: {error}"); }
             // 0.21.1: each action's time, so a slow seek or Back shows where it was slow.
             Write($"{raw} ({took.Elapsed.TotalSeconds:0.0} s) -> {State()}");

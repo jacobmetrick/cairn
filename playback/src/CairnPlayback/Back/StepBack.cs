@@ -538,6 +538,7 @@ internal static class StepBack
         Target = null;
         TaskHelperRun(ScreenCover.HideAsync());
         rc.Log.Line($"Back: at record #{target} after {ms:0} ms ({_path}; {_detail}).");
+        await CheckEnemiesAsync(rc, target);
         if (_case == "overlay-turn")
         {
             string turnLine = $"Turn seek: at {_what} (record #{target}, from #{_from}) after {ms:0} ms by {_path} ({_detail}); {FightCopies.Facts()} kept.";
@@ -550,6 +551,26 @@ internal static class StepBack
         var done = new Done(Path.GetFileNameWithoutExtension(rc.TapePath), _case, _from, target, _path, ms, _detail);
         Backs.Add(done);
         Write(done);
+    }
+
+    /// <summary>What was wrong with the enemies on the screen after the Backs so far (<see cref="EnemyNodes.Differences"/>); the UI check
+    /// clears it before each action and fails on it.</summary>
+    public static readonly List<string> WrongEnemies = new();
+
+    /// <summary>
+    /// After a fight copy was written back: the enemies on the screen are compared with what the copy noted of them (0.43.2).
+    /// The state checks see only the model. A difference is logged, and in the unattended check it is a divergence.
+    /// </summary>
+    private static async Task CheckEnemiesAsync(ReplayController rc, int target)
+    {
+        if (!_path.EndsWith("fight-copy", StringComparison.Ordinal) || FightCopies.EnemiesAt(target) is not { } noted) return;
+        for (int i = 0; i < 3; i++) await rc.NextFrameAsync();
+        var wrong = EnemyNodes.Differences(noted);
+        if (wrong.Count == 0) return;
+        string what = string.Join("; ", wrong);
+        rc.Log.Line($"Back: the enemies on the screen differ from record #{target}'s: {what}.");
+        WrongEnemies.Add($"#{target}: {what}");
+        if (!Interactive) rc.Divergences.Add(new Divergence(target, 0, "Back screen", what));
     }
 
     /// <summary>

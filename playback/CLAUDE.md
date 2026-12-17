@@ -766,6 +766,22 @@ its way into the deck when the next `event` counted the floor up, and was noted 
 `tools/Drive-All.ps1`). The tours (2026-12-16, v0.114.0): every card of the game played (but for the unplayable), every relic, potion,
 enchantment, encounter and event, each item once, replay as recorded, with nothing else to change.
 
+0.43.2, the user's look in the real game: **after a Back over a kill the enemy stands where it stood, with its intent** (it was in the
+middle of the screen, without one). The game places a fight's enemies once, as the room is made; `NCombatRoom.AddCreature`, which a
+write-back calls, places only a creature with a slot and shows no intent. A fight copy now notes each enemy node's place, order, size, hue and
+intent (`Back/EnemyNodes`), and a write-back puts them back, on enemies that stayed too (some change their size in a fight). Also: an
+enemy the Back undid is taken off the screen (a summon's node stayed drawn), dying nodes and fades go at once, an enemy that
+died or came back to life without leaving the fight (an illusion, a segment) gets a new node, and the game's state tracker
+follows an enemy that is back. A monster that picks its skin by chance (a rat, a tough egg) may come back in another one.
+**The checks compare the enemies on the screen** with the note after every Back by a fight copy: a difference is a `Back screen`
+divergence, and fails a `--cairn-ui` action.
+Proof (2026-12-16, envs `cn-bkill-*`): the user's tape (v0.115.0) and a scripted run of 13 such fights (sts2-envs
+`synthetic-tapes/drive/solo-kills.txt`, v0.114.0: kills in a row and at once, slots, summons, illusions, segments) with a Back at every
+decision, clean, the second with three Backs at each too (435); the old write-back fails 47 times there. Nine route-A tapes
+(v0.114.0, two-player ones among them) with a Back at every decision, over 3,400 Backs: no enemy wrong, every checksum equal, a fight copy's Back
+as fast as before; 9LJM56441HVB has 8 waits of 5 s in its shops (floors 37 and 46), with the old write-back too. Window pictures of
+a Back over one kill and over two at once (v0.114.0).
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

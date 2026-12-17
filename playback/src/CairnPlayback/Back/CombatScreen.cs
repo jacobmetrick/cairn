@@ -1,5 +1,6 @@
 using System.Reflection;
 using MegaCrit.Sts2.addons.mega_text;
+using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
@@ -32,6 +33,11 @@ internal static class CombatScreen
         public List<CardModel> HandBefore = new();
         public readonly List<Creature> Spawned = new();
         public readonly List<Creature> Removed = new();
+        /// <summary>Enemies that died or came back to life since the copy without leaving the fight (an illusion, a segment): their
+        /// node shows the other.</summary>
+        public readonly List<Creature> Turned = new();
+        /// <summary>The enemies' nodes as the copy noted them.</summary>
+        public Dictionary<Creature, EnemyNodes.Look>? Enemies;
     }
 
     private static void SetPileCount(NCombatCardPile button, Player player)
@@ -58,12 +64,29 @@ internal static class CombatScreen
         var room = NCombatRoom.Instance;
         var hand = NPlayerHand.Instance;
         if (room == null || hand == null) { fails.Add("no combat room node"); return fails; }
+        // The tracker that tells the screen of a creature's changes is told of one that goes and one that comes, as the game does
+        // (CombatManager.RemoveCreature, AddCreature): its subscriptions are events, which a copy does not hold.
+        var tracker = CombatManager.Instance.StateTracker;
         foreach (var cr in change.Removed)
-            try { if (room.GetCreatureNodeIncludingDying(cr) is { } node) room.RemoveCreatureNode(node); }
+            try
+            {
+                tracker.Unsubscribe(cr);
+                if (room.GetCreatureNodeIncludingDying(cr) is { } node) EnemyNodes.Drop(room, node);
+            }
             catch (Exception ex) { fails.Add("remove-node:" + ex.GetType().Name); }
+        foreach (var cr in change.Turned)
+            try { if (room.GetCreatureNode(cr) is { } node) EnemyNodes.Drop(room, node); }
+            catch (Exception ex) { fails.Add("turned-node:" + ex.GetType().Name); }
+        try { EnemyNodes.DropDying(room); } catch (Exception ex) { fails.Add("dying-nodes:" + ex.GetType().Name); }
         foreach (var cr in change.Spawned)
-            try { room.AddCreature(cr); }
+            try { tracker.Unsubscribe(cr); tracker.Subscribe(cr); }
+            catch (Exception ex) { fails.Add("spawn-tracker:" + ex.GetType().Name); }
+        foreach (var cr in change.Spawned.Concat(change.Turned))
+            try { EnemyNodes.Put(room, cr, change.Enemies?.GetValueOrDefault(cr)); }
             catch (Exception ex) { fails.Add("spawn-node:" + ex.GetType().Name); }
+        if (change.Enemies != null)
+            try { EnemyNodes.Arrange(room, change.Enemies); }
+            catch (Exception ex) { fails.Add("enemies:" + ex.GetType().Name); }
         var now = pcs.Hand.Cards.ToList();
         foreach (var card in change.HandBefore.Where(c => !now.Contains(c)))
         {

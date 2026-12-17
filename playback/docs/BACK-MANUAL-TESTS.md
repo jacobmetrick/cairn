@@ -4,6 +4,8 @@ A windowed check of Back from the overlay. It tests what the headless checks can
 screen should show the decision you went back to, there should be no flicker or hitch, and Step should go forward again
 the same way. The headless `--cairn-check-back` sweep and the `--cairn-ui` scripts check that the run stays clean; this
 list checks what you see.
+Since 0.43.2 the headless checks also compare each enemy's place, size, hue and intent after a Back in a fight with what they were
+(`Back/EnemyNodes`): a difference is a `Back screen` divergence, and fails a `--cairn-ui` action.
 
 Run it in a `-World cairn` env with Playback from main (`sts2env.ps1 solo ENV`), tapes imported through the browser.
 For each case, note: **pass**, **fail** (what you saw), and the feel (instant, a hitch, a visible load).
@@ -44,6 +46,10 @@ For each case, note: **pass**, **fail** (what you saw), and the feel (instant, a
 | 20 | After a seek to a fight's rewards | Back | Into the fight's last card |
 | 21 | A co-op tape (0HMKWXD21573) | Back over a teammate's choice | Loads (about a second). Their choice is back |
 | 22 | A tape with mod state (VW1VLVVB5EQU, BaseLib) | Back in a fight, in a room | Loads where mod state is live, a copy elsewhere |
+| 23 | A fight with three or more enemies, after a card that killed one while the others live | Back over the card; Step; Back again | The enemy is back at its own place, not in the middle of the screen, with its HP, its size and colour, and its intent; no second, fading one beside it. The others have not moved. Step kills it again |
+| 24 | The same, after one card that killed several, or several kills in a row | Back over the one card; Back over each kill | Each is back where it stood, with its intent |
+| 25 | A fight whose enemies have fixed places, or that summons (The Kin, Phrog Parasite, Living Fog, Ovicopter, Fabricator) | Back over a summoned enemy's kill; Back over a kill that made new enemies appear; Back over the End Turn they were summoned in | The killed one is back at its place; enemies that were not there yet are gone, none left standing without HP bar |
+| 26 | An enemy that dies but stays in the fight (Fogmog's illusion, a Decimillipede segment) | Back over the kill; after it came back to life, Back to when it was down | It stands again with its HP bar and intent and can be targeted; the other way it lies there |
 
 ## Feel
 

@@ -14,8 +14,8 @@ namespace CairnPlayback;
 /// back to a decision of the current fight that has a copy writes that copy back, rebuilds the combat screen and moves
 /// the replay's cursor there: no main menu, no room load. Copies are kept for the current fight only (§8.2: keeping
 /// every copy of a run costs over a gigabyte), inside a memory budget (<see cref="BudgetBytes"/>).
-/// <para>A copy holds the model, not the screen: after a write-back every creature's node is made again from the
-/// model, the hand's card nodes are matched to the hand, the pile counts and end-turn button are set
+/// <para>A copy holds the model, not the screen, but for the enemies' places and looks (<see cref="EnemyNodes"/>): after a
+/// write-back the creatures that came or went get their nodes made or taken away, the hand's card nodes are matched to the hand, the pile counts and end-turn button are set
 /// (<see cref="CombatScreen.Refresh"/>), and the combat state's change event is raised for the counters that
 /// listen to it.</para>
 /// </summary>
@@ -424,6 +424,7 @@ internal static class FightCopies
             copy.Record = record;
             copy.Mark = rc.TakeMark();
             copy.Turn = TurnStage();
+            copy.Screen = EnemyNodes.Note();
             copy.TurnStart = TurnStarts(rc).Contains(record);
             Copies.Add(copy);
             Trim();
@@ -431,6 +432,10 @@ internal static class FightCopies
         }
         catch (Exception ex) { ModEntry.LogError($"In-room undo: could not copy the run at record #{record}: {ex.Message}"); }
     }
+
+    /// <summary>The enemies' nodes as the fight copy of <paramref name="record"/> noted them (<see cref="EnemyNodes"/>), or null.</summary>
+    public static Dictionary<Creature, EnemyNodes.Look>? EnemiesAt(int record) =>
+        Copies.LastOrDefault(c => c.Record == record && c.Kind == CopyKind.Fight)?.Screen as Dictionary<Creature, EnemyNodes.Look>;
 
     /// <summary>
     /// Writes back the copy taken before <paramref name="record"/> and rebuilds the combat screen. Returns a line for the
@@ -452,6 +457,7 @@ internal static class FightCopies
         var creaturesBefore = (player.Creature.CombatState as CombatState)?.Creatures.ToList() ?? new List<Creature>();
         var powersBefore = new Dictionary<Creature, List<MegaCrit.Sts2.Core.Models.PowerModel>>(ReferenceEqualityComparer.Instance);
         foreach (var c in creaturesBefore) powersBefore[c] = c.Powers.ToList();
+        var aliveBefore = creaturesBefore.Where(c => c.IsAlive).ToHashSet(ReferenceEqualityComparer.Instance);
         // Effects still running from the decisions after the copy (an arrow's flight back, a tween) can write the
         // model after it is written back (0VSKKWZQY9D2 floor 12: an arrow slot); write it back again until it holds.
         int errors = 0, writes = 0;
@@ -469,17 +475,21 @@ internal static class FightCopies
         // hand; a creature that stays keeps its node, whose power icons are matched to its powers, and whose intent,
         // health bar and power amounts are refreshed.
         var creaturesAfter = (player.Creature.CombatState as CombatState)?.Creatures.ToList() ?? new List<Creature>();
-        var result = new CombatScreen.Change { HandBefore = handBefore };
+        var result = new CombatScreen.Change { HandBefore = handBefore, Enemies = copy.Screen as Dictionary<Creature, EnemyNodes.Look> };
         result.Removed.AddRange(creaturesBefore.Where(c => !creaturesAfter.Contains(c)));
         result.Spawned.AddRange(creaturesAfter.Where(c => !creaturesBefore.Contains(c)));
+        result.Turned.AddRange(creaturesAfter.Where(c => c.Side == CombatSide.Enemy && powersBefore.ContainsKey(c) && c.IsAlive != aliveBefore.Contains(c)));
         long t1 = Stopwatch.GetTimestamp();
         var fails = CombatScreen.Refresh(result);
         // The orb nodes follow the restored orbs (§8.22: an orb without a node ends the action that evokes it).
         try { CombatLoadOrbNodes.Sync(player, fails); }
         catch (Exception ex) { fails.Add("orb-nodes:" + ex.GetType().Name); }
-        foreach (var cr in creaturesAfter.Where(c => powersBefore.ContainsKey(c)))
+        foreach (var cr in creaturesAfter)
         {
-            try { RefreshCreature(cr, powersBefore[cr]); }
+            // A node made again has its powers' icons already; an enemy's intent it shows only when told (0.43.2).
+            bool made = result.Spawned.Contains(cr) || result.Turned.Contains(cr);
+            if (made && cr.Side != CombatSide.Enemy) continue;
+            try { RefreshCreature(cr, made ? cr.Powers.ToList() : powersBefore[cr]); }
             catch (Exception ex) { fails.Add("creature:" + (ex.InnerException ?? ex).GetType().Name); }
         }
         try { Notify?.Invoke(CombatManager.Instance.StateTracker, new object[] { "in-room undo" }); }
