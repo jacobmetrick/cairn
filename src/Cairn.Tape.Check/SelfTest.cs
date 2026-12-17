@@ -26,6 +26,7 @@ static class SelfTest
         Rejects();
         Limits();
         WriterLimits();
+        IdScanChecks();
         Console.WriteLine(_fails == 0 ? $"selftest: {_checks} checks OK" : $"selftest: {_fails} of {_checks} checks FAILED");
         return _fails == 0 ? 0 : 1;
     }
@@ -561,5 +562,82 @@ static class SelfTest
             try { w.Append(CborDiag.Parse("[1, 2]")); } catch (ArgumentException) { arg = true; }
         }
         Ok(arg, "the writer refuses a record that is not a map with key 0");
+    }
+
+    static void IdScanChecks()
+    {
+        // Synthetic SteamID64s (not real accounts) and a custom non-Steam 64-bit ID.
+        const ulong steam1 = IdScan.SteamFirst + 12345678UL;
+        const ulong steam2 = IdScan.SteamFirst + 87654321UL;
+        const ulong custom = 0x00001234_56789ABCUL;
+
+        // 1. Clean stand-in tape has 0 hits.
+        var s = new MemoryTapeStorage();
+        using (var w = TapeWriter.Create(s, "clean.cairn", Header()))
+        {
+            w.Append(CborDiag.Parse("{0: 1, 3: 1, 5: h'0102030405060708090a'}"));
+            w.Append(CborDiag.Parse("{0: 7, 2: \"Player 1 used potion\"}"));
+            w.Append(CborValue.NewMap().Set(0, 20UL).Set(1, 0UL).Set(4, CborValue.Bin(Encoding.UTF8.GetBytes("{\"players\":[{\"net_id\":1},{\"net_id\":2}]}"))));
+            w.Close(CborDiag.Parse("{1: 1}"));
+        }
+        var clean = TapeReader.Read(s.Read("clean.cairn")!);
+        Ok(IdScan.Scan(clean, new[] { steam1, steam2, custom }).Hits.Count == 0, "idscan: stand-in tape is clean");
+
+        // 2. Pack steam1 at every bit offset 0..7 in LSB-first little-endian (PacketWriter order) and MSB-first big-endian.
+        static byte[] PackLsbLe(ulong value, int bitOffset)
+        {
+            var buf = new byte[12];
+            var src = new byte[8];
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(src, value);
+            for (int bit = 0; bit < 64; bit++)
+                if (((src[bit / 8] >> (bit % 8)) & 1) != 0)
+                    buf[(bitOffset + bit) / 8] |= (byte)(1 << ((bitOffset + bit) % 8));
+            return buf;
+        }
+        static byte[] PackMsbBe(ulong value, int bitOffset)
+        {
+            var buf = new byte[12];
+            var src = new byte[8];
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(src, value);
+            for (int bit = 0; bit < 64; bit++)
+                if (((src[bit / 8] >> (7 - (bit % 8))) & 1) != 0)
+                    buf[(bitOffset + bit) / 8] |= (byte)(1 << (7 - ((bitOffset + bit) % 8)));
+            return buf;
+        }
+        static byte[] Gzip(byte[] raw)
+        {
+            using var ms = new MemoryStream();
+            using (var gz = new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true))
+                gz.Write(raw, 0, raw.Length);
+            return ms.ToArray();
+        }
+
+        // 3. Tape with leaks in header uint/key, checksum text, JSON save, gzipped map_drawings, and bit-shifted packets.
+        var h = Header();
+        h.Set(142, steam1);
+        h.Set(120, CborValue.NewMap().Set(steam2, CborValue.NewMap()));
+        using (var w = TapeWriter.Create(s, "leaky.cairn", h))
+        {
+            w.Append(CborValue.NewMap().Set(0, 7UL).Set(2, $"Player {steam1} undid end turn"));
+            string gzB64 = Convert.ToBase64String(Gzip(PackLsbLe(steam2, 3)));
+            string saveJson = $"{{\"players\":[{{\"net_id\":{steam1}}}],\"map_drawings\":\"{gzB64}\"}}";
+            w.Append(CborValue.NewMap().Set(0, 20UL).Set(1, 0UL).Set(4, CborValue.Bin(Encoding.UTF8.GetBytes(saveJson))));
+            for (int bit = 0; bit < 8; bit++)
+            {
+                w.Append(CborValue.NewMap().Set(0, 1UL).Set(3, 1UL).Set(5, CborValue.Bin(PackLsbLe(steam1, bit))));
+                w.Append(CborValue.NewMap().Set(0, 13UL).Set(2, 2UL).Set(4, CborValue.Bin(PackMsbBe(custom, bit))));
+            }
+            w.Close(CborDiag.Parse("{1: 1}"));
+        }
+        var leaky = TapeReader.Read(s.Read("leaky.cairn")!);
+        var res = IdScan.Scan(leaky, new[] { custom });
+        Ok(res.DistinctIds == 3, $"idscan: found all 3 distinct IDs (got {res.DistinctIds})");
+        Ok(res.Hits.Any(x => x.Where == "header.142" && x.How == "uint"), "idscan: header uint");
+        Ok(res.Hits.Any(x => x.Where == "header.120.<id>" && x.How == "key"), "idscan: header map key");
+        Ok(res.Hits.Any(x => x.Where == "Checksum.2" && x.How == "text"), "idscan: checksum label text");
+        Ok(res.Hits.Any(x => x.Where == "Checkpoint.4" && x.How == "utf8"), "idscan: save JSON UTF-8");
+        Ok(res.Hits.Any(x => x.Where == "Checkpoint.4(gzip)" && x.How == "gzip-bits-le"), "idscan: gzipped save payload");
+        Ok(res.Hits.Count(x => x.Where == "Action.5" && x.How == "bits-le") == 8, "idscan: LE bit-shifted offsets 0..7");
+        Ok(res.Hits.Count(x => x.Where == "NetMessage.4" && x.How == "bits-be") == 8, "idscan: BE bit-shifted offsets 0..7");
     }
 }
