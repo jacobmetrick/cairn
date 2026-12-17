@@ -57,8 +57,19 @@ internal sealed class TapeSink : IDisposable
     /// <summary>The close was asked for and is durable (the index chunk and trailer are written).</summary>
     public bool Closed => _closed;
 
-    private TapeSink(ITapeStorage storage, string name, long firstRecord, Func<TapeWriter> open, Action<string> log)
+    // Player stand-ins (format spec 5.14): every record goes through the map as it is queued, and the last check runs on
+    // the writer thread before it is written.
+    private readonly PlayerIdMap _ids;
+    private readonly IdScan? _scan;
+
+    /// <summary>The last check found an ID: what was found (never the ID). The tape stops there, in progress.</summary>
+    public string? IdFound { get; private set; }
+
+    private TapeSink(ITapeStorage storage, string name, long firstRecord, Func<TapeWriter> open, Action<string> log,
+        PlayerIdMap? ids = null, IdScan? scan = null)
     {
+        _ids = ids ?? PlayerIdMap.None;
+        _scan = scan;
         _storage = storage;
         Name = name;
         NextRecord = firstRecord;
@@ -70,31 +81,38 @@ internal sealed class TapeSink : IDisposable
     }
 
     /// <summary>A new tape: the lead and header are written on the writer thread, first.</summary>
-    public static TapeSink Create(ITapeStorage storage, string name, CborValue header, Action<string> log) =>
-        new(storage, name, 0, () => TapeWriter.Create(storage, name, header), log);
+    public static TapeSink Create(ITapeStorage storage, string name, CborValue header, Action<string> log,
+        PlayerIdMap? ids = null, IdScan? scan = null)
+    {
+        (ids ?? PlayerIdMap.None).Apply(header);
+        if (scan?.Find(header.Encode()) is string form)
+            throw new InvalidOperationException($"the header still holds a player's ID ({form}); no tape is written");
+        return new(storage, name, 0, () => TapeWriter.Create(storage, name, header), log, ids, scan);
+    }
 
     /// <summary>
     /// A branched tape (format spec 5.11, Take over): the lead and <paramref name="header"/>, then
     /// <paramref name="copied"/> (the source's records, byte for byte) and a cut, written first on the writer thread. The
     /// session's own records then follow from record number <c>copied.Count</c>.
     /// </summary>
-    public static TapeSink CreateBranch(ITapeStorage storage, string name, CborValue header, IReadOnlyList<byte[]> copied, Action<string> log) =>
+    public static TapeSink CreateBranch(ITapeStorage storage, string name, CborValue header, IReadOnlyList<byte[]> copied, Action<string> log,
+        PlayerIdMap? ids = null, IdScan? scan = null) =>
         new(storage, name, copied.Count, () =>
         {
             var w = TapeWriter.Create(storage, name, header);
             foreach (var record in copied) w.Append(record);
             w.Cut();
             return w;
-        }, log);
+        }, log, ids, scan);
 
     /// <summary>
     /// Continues an in-progress tape (spec 3.3). Opens it at once, on the calling thread, since the caller needs the
     /// record number the session's records start at; a resume happens once per session, at a run's start.
     /// </summary>
-    public static TapeSink Resume(ITapeStorage storage, string name, Action<string> log)
+    public static TapeSink Resume(ITapeStorage storage, string name, Action<string> log, PlayerIdMap? ids = null, IdScan? scan = null)
     {
         var w = TapeWriter.Resume(storage, name);
-        var sink = new TapeSink(storage, name, w.NextRecord, () => w, log);
+        var sink = new TapeSink(storage, name, w.NextRecord, () => w, log, ids, scan);
         return sink;
     }
 
@@ -102,6 +120,7 @@ internal sealed class TapeSink : IDisposable
     public long Append(CborValue record)
     {
         long n = NextRecord++;
+        _ids.Apply(record);
         _queue.Add(new AppendOp(record.Encode()));
         return n;
     }
@@ -196,6 +215,15 @@ internal sealed class TapeSink : IDisposable
 #if CAIRN_SLOW_WRITER
                         Thread.Sleep(SlowWriterMs);
 #endif
+                        if (_scan?.Find(a.Record) is string form)
+                        {
+                            // The last check (format spec 5.14): the record is not written. A Fault stands in its place and
+                            // nothing more is written (the tape stays in progress, as at a full disk).
+                            IdFound = $"a record (kind {KindOf(a.Record)}) still held a player's ID ({form})";
+                            _writer.Append(Records.MakeFault(IdFound + "; it and the rest of this session are not recorded").Encode());
+                            Written++;
+                            throw new InvalidDataException(IdFound);
+                        }
                         _writer.Append(a.Record);
                         Written++;
                         break;
@@ -228,6 +256,12 @@ internal sealed class TapeSink : IDisposable
         }
         _writer?.Dispose();
         _writer = null;
+    }
+
+    private static string KindOf(byte[] record)
+    {
+        try { return CborDecoder.DecodeOne(record).GetUInt(0)?.ToString() ?? "?"; }
+        catch (CborException) { return "?"; }
     }
 
     public void Dispose()

@@ -353,17 +353,30 @@ internal sealed partial class RecordingSession
             WriteAux(Records.AuxTreasureRelic, r.player?.NetId ?? GameFacts.LocalOwner(_state), r.relic?.Id.ToString() ?? "", r.type.ToString());
     });
 
+    private int _checksumsLeftOut;
+
+    /// <summary>
+    /// A state checksum (kind 7). The game's value covers the players' net IDs, so it is computed again over the same state
+    /// with stand-ins (format spec 5.14), which is what a replay with stand-ins computes; the game's own value is never
+    /// written (an ID can be worked back from it). One that can't be (an ID left in a text of the state) is left out.
+    /// </summary>
     private void OnChecksumGenerated(NetChecksumData data, string context, NetFullCombatState fullState) => Guarded("checksum", () =>
     {
+        uint value = data.checksum;
         byte[]? dump = null;
-        if (fullState != null && RecorderConfig.Current.DumpCombatStates)
+        if (fullState != null)
         {
-            var writer = new PacketWriter();
-            writer.Write(fullState);
-            writer.ZeroByteRemainder();
-            dump = writer.Buffer.AsSpan(0, writer.BytePosition).ToArray();
+            if (StandIns.Checksum(fullState, data.checksum, _ids, _scan ?? new IdScan(_ids.Map.Keys)) is not { } computed)
+            {
+                if (_checksumsLeftOut++ == 0)
+                    ModEntry.Log("A checksum's state still holds a player's ID after the stand-ins (a text of another length); such checksums are left out.");
+                return;
+            }
+            value = computed.Value;
+            if (RecorderConfig.Current.DumpCombatStates) dump = computed.Bytes;
         }
-        Emit(Records.MakeChecksum(data.id, data.checksum, context ?? "", dump));
+        else if (_ids.Active) return;
+        Emit(Records.MakeChecksum(data.id, value, context ?? "", dump));
     });
 
     // ------------------------------------------------------------------ Harmony hooks (Patches.cs)
@@ -634,8 +647,49 @@ internal sealed partial class RecordingSession
     public void RecordModNetMessage(INetMessage message, ulong senderId) => Guarded("mod net message", () =>
     {
         var type = message.GetType();
-        Emit(Records.MakeNetMessage(senderId, type.Name, Serialize(message), message.ToId(), deferred: false, mod: ModNetMessages.OwnerOf(type)));
+        var (payload, leftOut) = ModPayload(type, Serialize(message));
+        Emit(Records.MakeNetMessage(senderId, type.Name, payload, message.ToId(), deferred: false, mod: ModNetMessages.OwnerOf(type), leftOut: leftOut));
     });
+
+    private readonly HashSet<string> _leftOutTypes = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// A mod's message with the players' stand-ins (format spec 5.14). The game's own messages are known to hold IDs only as
+    /// 64-bit fields; a mod's may pack them any way. So, in a run with account IDs, a mod's message must read back into its
+    /// type and write the same bytes, before and after the swap, and no known ID may be left in it; else it is left out, with
+    /// key 9 saying why (never the ID). No mod is named: the rule is the same for every mod.
+    /// </summary>
+    internal (byte[] Payload, string? LeftOut) ModPayload(Type type, byte[] payload)
+    {
+        if (!_ids.Active) return (payload, null);
+        string? why = null;
+        var swapped = payload;
+        if (!PacksAgain(type, payload)) why = "it can't be unpacked and packed again, so the players' IDs in it can't be replaced";
+        else
+        {
+            swapped = _ids.Packed(payload);
+            if (!ReferenceEquals(swapped, payload) && !PacksAgain(type, swapped)) why = "with the players' stand-ins it no longer reads";
+            else if ((_scan ?? new IdScan(_ids.Map.Keys)).Find(swapped) is string form) why = $"a player's ID is still in it ({form})";
+        }
+        if (why == null) return (swapped, null);
+        if (_leftOutTypes.Add(type.FullName ?? type.Name)) ModEntry.Log($"A mod's message {type.Name} is left out of the tape: {why}.");
+        return (payload, why);
+    }
+
+    private static bool PacksAgain(Type type, byte[] bytes)
+    {
+        try
+        {
+            if (Activator.CreateInstance(type) is not IPacketSerializable copy) return false;
+            var reader = new PacketReader();
+            reader.Reset(bytes);
+            copy.Deserialize(reader);
+            var writer = new PacketWriter { WarnOnGrow = false };
+            copy.Serialize(writer);
+            return writer.Buffer.AsSpan(0, writer.BytePosition).SequenceEqual(bytes);
+        }
+        catch { return false; }
+    }
 
     /// <summary>A card the game plays by itself from a blocking choice (auto-play): the play-card action, then PlayResolved.</summary>
     public void RecordAutoPlay(PlayerChoiceContext context, CardModel card, Creature? target, AutoPlayType type) => Guarded("auto-play", () =>
@@ -789,6 +843,11 @@ internal sealed partial class RecordingSession
 
     private void LogRoundTrips()
     {
+        if (_ids.Active || _ids.UnknownReplaced > 0)
+            ModEntry.Log($"Stand-ins: {_ids.Map.Count} ID(s) replaced; {StandIns.Report()}" +
+                         (_checksumsLeftOut > 0 ? $"; {_checksumsLeftOut} checksum(s) left out" : "") +
+                         (_ids.UnknownReplaced > 0 ? $"; {_ids.UnknownReplaced} unknown Steam ID(s) replaced by 0" : "") +
+                         (_sink.IdFound is { } found ? $"; the last check stopped the tape: {found}" : "") + ".");
         if (_roundTrip != null)
             ModEntry.Log($"Round trip (check_round_trip): {_roundTrip.Checked} checked, {_roundTrip.Failed} failed.");
     }

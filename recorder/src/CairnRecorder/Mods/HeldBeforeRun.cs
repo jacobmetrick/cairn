@@ -30,7 +30,7 @@ internal static class LaunchPatch
 
 internal sealed partial class RecordingSession
 {
-    private sealed record HeldMessage(ulong Sender, string TypeName, byte[] Payload, int TypeId, string Mod);
+    private sealed record HeldMessage(ulong Sender, string TypeName, byte[] Payload, int TypeId, string Mod, Type Type);
     private static readonly List<HeldMessage> HeldBeforeRun = new();
 
     /// <summary>A mod's message the bus released inside <c>RunManager.Launch</c>: serialized now, written by the next session.</summary>
@@ -40,7 +40,7 @@ internal sealed partial class RecordingSession
         var writer = new PacketWriter();
         message.Serialize(writer);
         var payload = writer.Buffer.AsSpan(0, writer.BytePosition).ToArray();
-        lock (HeldBeforeRun) HeldBeforeRun.Add(new HeldMessage(senderId, type.Name, payload, message.ToId(), ModNetMessages.OwnerOf(type)));
+        lock (HeldBeforeRun) HeldBeforeRun.Add(new HeldMessage(senderId, type.Name, payload, message.ToId(), ModNetMessages.OwnerOf(type), type));
     }
 
     public static void ClearHeldBeforeRun()
@@ -54,7 +54,7 @@ internal sealed partial class RecordingSession
         List<HeldMessage> held;
         lock (HeldBeforeRun) { held = HeldBeforeRun.ToList(); HeldBeforeRun.Clear(); }
         foreach (var m in held)
-            Guarded("mod net message", () => Emit(Records.MakeNetMessage(m.Sender, m.TypeName, m.Payload, m.TypeId, deferred: false,
-                mod: m.Mod, beforeRun: true)));
+            Guarded("mod net message", () => { var (payload, leftOut) = ModPayload(m.Type, m.Payload); Emit(Records.MakeNetMessage(m.Sender, m.TypeName, payload, m.TypeId, deferred: false,
+                mod: m.Mod, beforeRun: true, leftOut: leftOut)); });
     }
 }

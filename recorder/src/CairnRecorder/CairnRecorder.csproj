@@ -8,7 +8,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>CairnRecorder</AssemblyName>
     <RootNamespace>CairnRecorder</RootNamespace>
-    <Version>1.22.5</Version>
+    <Version>1.23.0</Version>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
@@ -28,6 +28,8 @@
     <Reference Include="sts2"><HintPath>$(GameDataPath)/sts2.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="GodotSharp"><HintPath>$(GameDataPath)/GodotSharp.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="0Harmony"><HintPath>$(GameDataPath)/0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <!-- XxHash32, the game's state checksum (shipped with the game; StandIns.Checksum). -->
+    <Reference Include="System.IO.Hashing"><HintPath>$(GameDataPath)/System.IO.Hashing.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="CairnRecorder.Tests" />

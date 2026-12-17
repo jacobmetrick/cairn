@@ -36,8 +36,8 @@ internal sealed partial class RecordingSession
 
     private static readonly FieldInfo? CardRewardCards = typeof(CardReward).GetField("_cards", BindingFlags.Instance | BindingFlags.NonPublic);
 
-    /// <summary>The capability flags every tape of this recorder promises (registry 6); 4, 6, 8 and 12 are per session.</summary>
-    private static readonly int[] BaseCapabilities = { 1, 2, 3, 5, 7, 9, 11, TapeCatalog.OpenedCapability };
+    /// <summary>The capability flags every tape of this recorder promises (registry 6; 14 from 1.23.0: stand-ins); 4, 8, 10 and 12 are per session.</summary>
+    private static readonly int[] BaseCapabilities = { 1, 2, 3, 5, 7, 9, 11, TapeCatalog.OpenedCapability, (int)PlayerNumbers.Capability };
 
     private readonly RunState _state;
     private readonly TapeSink _sink;
@@ -86,6 +86,11 @@ internal sealed partial class RecordingSession
     private readonly List<(GameAction Action, Type Type, TapeClock.Input Input)> _requests = new();
 
     private sealed record PendingShopBuy(MerchantEntry Entry, int Kind, int Slot, string? Model, int Price, bool? Upgraded);
+
+    // Player stand-ins (format spec 5.14): this session's map and last check, and the next session's while it starts.
+    private PlayerIdMap _ids = PlayerIdMap.None;
+    private IdScan? _scan;
+    private static (PlayerIdMap Map, IdScan? Scan) _starting = (PlayerIdMap.None, null);
 
     private RecordingSession(RunState state, TapeSink sink, bool incomplete)
     {
@@ -140,6 +145,7 @@ internal sealed partial class RecordingSession
                 return;
             }
             bool resumed = state.VisitedMapCoords.Count > 0 || state.TotalFloor > 0;
+            _starting = StandIns.For(state, GameFacts.LocalOwner(state));
             Current = resumed ? StartResumed(state, loaded) : StartNew(state);
             Current?.WriteHeldBeforeRun();
         }
@@ -211,11 +217,16 @@ internal sealed partial class RecordingSession
             try { declared = modState.ReadDeclared(); }
             catch (Exception ex) { ModEntry.LogError($"Could not read the mods' declared config (left out): {ex.Message}"); }
         }
-        var sink = TapeSink.CreateBranch(RecorderStorage.Tapes, name, start.Header, start.Records, ModEntry.LogError);
+        // A branch of a tape with stand-ins goes on with them (the replay's players are the stand-ins). A branch of an older tape
+        // with real IDs keeps them: its copied records hold them, so it promises nothing (header key 141 is the source's).
+        _starting = PlayerNumbers.Promised(start.Header) ? StandIns.For(state, GameFacts.LocalOwner(state)) : (PlayerIdMap.None, (IdScan?)null);
+        var sink = TapeSink.CreateBranch(RecorderStorage.Tapes, name, start.Header, start.Records, ModEntry.LogError, _starting.Map, _starting.Scan);
         var session = new RecordingSession(state, sink, incomplete: false)
         {
             _branch = true,
             _declared = declared,
+            _ids = _starting.Map,
+            _scan = _starting.Scan,
             _e10 = state.Modifiers.Select(GameFacts.ModifierProps).ToList(),
             // The copied records hold the run's mod state from its start: no run-start ModState again.
             _modStateStarted = true,
@@ -245,7 +256,7 @@ internal sealed partial class RecordingSession
             if (r.GetUInt(0) != (ulong)Kind.Checkpoint || r.GetUInt(1) == Records.PointEventFightStart || (r.GetUInt(3) ?? 0) != 0) continue;
             if (r.Get(4) is { Type: CborType.Bytes } save) json = Encoding.UTF8.GetString(save.Bytes);
         }
-        var snapshot = _modState.FromJson(json ?? SaveManager.ToJson(RunManager.Instance.ToSave(null)));
+        var snapshot = _modState.FromJson(json ?? Encoding.UTF8.GetString(Json(RunManager.Instance.ToSave(null))));
         _modStateDigest = snapshot.Digest;
         _modStateChanges.Reset(snapshot.Entries, snapshot.Omitted);
     });
@@ -284,7 +295,8 @@ internal sealed partial class RecordingSession
     private static RecordingSession StartResumed(RunState state, string? loaded)
     {
         var key = GameFacts.Key(state);
-        byte[]? loadedJson = loaded != null ? Encoding.UTF8.GetBytes(loaded) : null;
+        // The loaded save holds the real IDs; the checkpoints it is compared with hold stand-ins: the same replacement first.
+        byte[]? loadedJson = loaded != null ? _starting.Map.Bytes(Encoding.UTF8.GetBytes(loaded)) : null;
         var plan = loadedJson != null
             ? TapeCatalog.PlanResume(RecorderStorage.Tapes, RecorderStorage.TapeNames(), key, SaveHash.Of(loadedJson), AsLoaded)
             : new ResumePlan(ResumeAction.NewTape, null, null, "the loaded save could not be read");
@@ -311,7 +323,7 @@ internal sealed partial class RecordingSession
                 session.WriteBoundary(BoundaryType.RunStart, includeRng: true);
             }
         }
-        session.WriteCheckpoint(Records.PointStart, () => loadedJson ?? Json(RunManager.Instance.ToSave(null)), optional: false);
+        session.WriteCheckpoint(Records.PointStart, () => loadedJson ?? session.Json(RunManager.Instance.ToSave(null)), optional: false);
         return session;
     }
 
@@ -335,15 +347,17 @@ internal sealed partial class RecordingSession
             if (GameFacts.IsMultiplayer(state)) caps.Add(12);
             caps.Sort();
             var header = GameFacts.Header(state, startsMidRun, caps, inventory, declared?.Config);
-            sink = TapeSink.Create(RecorderStorage.Tapes, name, header, ModEntry.LogError);
+            sink = TapeSink.Create(RecorderStorage.Tapes, name, header, ModEntry.LogError, _starting.Map, _starting.Scan);
         }
         else
         {
-            sink = TapeSink.Resume(RecorderStorage.Tapes, name, ModEntry.LogError);
+            sink = TapeSink.Resume(RecorderStorage.Tapes, name, ModEntry.LogError, _starting.Map, _starting.Scan);
         }
         var session = new RecordingSession(state, sink, incomplete: startsMidRun != null || resume?.Action == ResumeAction.Gap)
         {
             _declared = declared,
+            _ids = _starting.Map,
+            _scan = _starting.Scan,
             _e10 = state.Modifiers.Select(GameFacts.ModifierProps).ToList(),
         };
         session._clock.StartSegment();
@@ -668,7 +682,9 @@ internal sealed partial class RecordingSession
         _clock.MarkReady();
     });
 
-    private static byte[] Json(SerializableRun save) => Encoding.UTF8.GetBytes(SaveManager.ToJson(save));
+    /// <summary>A save as the tape holds it: the game's JSON with the players' stand-ins (format spec 5.14), so that the mod-state
+    /// digests and a resume's hash are over what a replay sees.</summary>
+    private byte[] Json(SerializableRun save) => _ids.Bytes(Encoding.UTF8.GetBytes(SaveManager.ToJson(save)));
 
     /// <summary>
     /// The game is about to save (<c>SaveManager.SaveRun</c>, called whether or not this run saves): a checkpoint of

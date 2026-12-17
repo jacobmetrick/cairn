@@ -185,6 +185,17 @@ namespace Cairn.Tape
         /// else by same-length swaps. The same array when nothing changed.</summary>
         public byte[] Bytes(byte[] b) => Bytes(b, 0);
 
+        /// <summary>Packed (binary) data known not to be text, such as the game's packet bytes: same-length swaps only. The
+        /// same array when nothing changed.</summary>
+        public byte[] Packed(byte[] b)
+        {
+            if (b == null || b.Length == 0 || !Active) return b;
+            byte[] copy = null;
+            foreach (var (from, to) in _binary) BitSwap(ref copy, b, from, to);
+            foreach (var (from, to) in _paddedText) BitSwap(ref copy, b, from, to);
+            return copy ?? b;
+        }
+
         private byte[] Bytes(byte[] b, int depth)
         {
             if (b == null || b.Length == 0 || (!Active && _folders.Count == 0)) return b;

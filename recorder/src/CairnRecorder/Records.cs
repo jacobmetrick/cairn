@@ -156,10 +156,14 @@ internal static class Records
 
     public static CborValue MakePlayResolved(int cardIndex, string model) => Start(PlayResolved).Set(2, cardIndex).Set(3, model ?? "");
 
+    /// <param name="leftOut">Key 9 (format spec 5.14): why a mod's message is left out; then it has no payload (key 4).</param>
     public static CborValue MakeNetMessage(ulong sender, string typeName, byte[] payload, int typeId, bool deferred, string? mod = null,
-        bool beforeRun = false)
+        bool beforeRun = false, string? leftOut = null)
     {
-        var m = Start(NetMessage).Set(2, sender).Set(3, typeName).Set(4, payload).Set(5, typeId);
+        var m = Start(NetMessage).Set(2, sender).Set(3, typeName);
+        if (leftOut == null) m.Set(4, payload);
+        m.Set(5, typeId);
+        m.SetIf(9, leftOut);
         if (deferred) m.Set(6, true);
         m.SetIf(7, mod);
         if (beforeRun) m.Set(8, true);

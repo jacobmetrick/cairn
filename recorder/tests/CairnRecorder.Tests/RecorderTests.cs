@@ -194,7 +194,7 @@ public class SessionTapeTests
 
     static CborValue Header(RunKey k) => CborValue.NewMap().Set(1, k.Seed)
         .Set(5, CborValue.NewMap().Set(1, CborValue.Arr(CborValue.Str(k.Character))).Set(3, (ulong)k.GameMode).Set(9, (ulong)k.StartTime))
-        .Set(141, Records.Ints(new long[] { TapeCatalog.OpenedCapability }));
+        .Set(141, Records.Ints(new long[] { TapeCatalog.OpenedCapability, (long)PlayerNumbers.Capability }));
 
     static byte[] Save(int floor, int saveTime) => Encoding.UTF8.GetBytes($"{{\"schema_version\":8,\"save_time\":{saveTime},\"num_reloads\":0,\"floor\":{floor}}}");
 

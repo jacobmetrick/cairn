@@ -100,6 +100,9 @@ internal static class TapeCatalog
             // A tape from before the Opened record (1.22.0) cannot go on with it: its header promises nothing of the kind.
             if (!HasCapability(tape.Header, OpenedCapability))
                 return new ResumePlan(ResumeAction.NewTape, null, null, $"{name} is from an older Cairn Recorder; a new tape starts mid-run");
+            // Nor one from before the stand-ins (1.23.0, format spec 5.14): its records hold the players' real IDs.
+            if (!PlayerNumbers.Promised(tape.Header))
+                return new ResumePlan(ResumeAction.NewTape, null, null, $"{name} is from a Cairn Recorder before the players' stand-ins; a new tape starts mid-run");
             if (tape.Damaged) return new ResumePlan(ResumeAction.NewTape, null, null, $"{name} is damaged; a new tape starts mid-run");
             // Only the game's own saves can be loaded back: an event fight's start (point 4) is a save the game never
             // makes, so a save and quit inside that fight continues from the event's room entry (spec 5.6).

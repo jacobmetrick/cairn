@@ -42,7 +42,7 @@ public static class ModEntry
         }
     }
 
-    internal static void Log(string message) => GD.Print($"{LogPrefix} {message}");
+    internal static void Log(string message) => GD.Print($"{LogPrefix} {StandIns.Scrub(message)}");
 
-    internal static void LogError(string message) => GD.PrintErr($"{LogPrefix} {message}");
+    internal static void LogError(string message) => GD.PrintErr($"{LogPrefix} {StandIns.Scrub(message)}");
 }
