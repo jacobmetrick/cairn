@@ -811,6 +811,14 @@ the Recorder's local-only `data/names.json` (read via `ModFiles.SiblingStorage`)
 runs, branched tapes, deleted `.run`s) or offline/unfetched, and `RunHistoryTapes.TapePageName` checks it on tape-only
 Run History pages. Strangers' tapes (neither `.run` nor local cache) and mismatched `.run`s still show "Player N".
 
+0.46.0: **"Show tape file" on Run History & Workshop readiness** (`docs/design/reports-and-sharing.md` §4.3, `docs/WORKSHOP-READINESS.md`).
+A "Show tape file" button (`CairnShowTapeFile`) sits beside "Import tape…" on taped Run History pages (`Ui/RunHistoryTapes.cs`,
+`Ui/PlaybackStorage.LocationOf`): on v0.115+ it calls the game's `ModStorage.ShowFolder()` (`ModFiles.TryShowFolder`) and names
+the file; on v0.114 it copies the folder path to the clipboard without logging any OS path; for in-progress runs it notes that
+`<file>.tail` belongs with it. `Back/CopyMeasure.cs` replaces `Process.GetCurrentProcess().WorkingSet64` with
+`Environment.WorkingSet` (Workshop rule R2). `build.ps1` stamps `<Version>` from `.csproj` into the packaged manifest, and
+`t0.ps1` checks manifest version parity and scans mod source for Workshop-disallowed APIs. `--cairn-ui` gains `showfile`.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

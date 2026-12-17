@@ -26,6 +26,19 @@ internal static class PlaybackStorage
     public static string TapesDirForPlayer =>
         Path.Combine(ModFiles.ModDataDir, ModFileNames.FolderNameFor(ModId), "data", TapesFolder);
 
+    /// <summary>
+    /// Which Cairn mod holds <paramref name="seat"/>, its OS folder path (for clipboard copy on v0.114 — never log it),
+    /// and its folder inside that mod's storage (<c>data/tapes</c> or <c>scratch/tapes</c>).
+    /// </summary>
+    public static (string ModId, string FolderPath, string SubPath) LocationOf(TapeRow seat)
+    {
+        if (string.Equals(seat.Source, "imported", StringComparison.Ordinal))
+            return (ModId, TapesDirForPlayer, "data/" + TapesFolder);
+        if (string.Equals(seat.Source, "Playback's copies", StringComparison.Ordinal))
+            return (ModId, Path.Combine(ModFiles.ModDataDir, ModFileNames.FolderNameFor(ModId), "scratch", TapesFolder), "scratch/" + TapesFolder);
+        return (RecorderModId, Path.Combine(ModFiles.ModDataDir, ModFileNames.FolderNameFor(RecorderModId), "data", TapesFolder), "data/" + TapesFolder);
+    }
+
     /// <summary>The Cairn Recorder, whose tapes the browser lists: Cairn's own other mod, which opens its storage in its
     /// initializer (<see cref="ModFiles.SiblingStorage"/>).</summary>
     public const string RecorderModId = "CairnRecorder";

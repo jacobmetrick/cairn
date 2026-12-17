@@ -95,10 +95,7 @@ its `.tail`. Text alone is fine. The Recorder's Workshop page links here too, fo
 
 ### 4.3 Show tape file
 
-On a run's page: opens the folder and shows the file's name. The game's `ModStorage.ShowFolder()` (v0.115) opens a
-mod's storage folder by itself; we start no program. On v0.114, which lacks it, the path is shown with Copy path. Only
-a closed tape is whole in one file, so for a run in progress it says the `.tail` belongs with it. Whether the
-review minds `ShowFolder` (rule 2 is about starting programs) shows only after an upload (section 3).
+**Built in Playback 0.46.0** (`src/Cairn.Mods/ModFiles.Game.cs` `ModFiles.TryShowFolder`, `playback/src/CairnPlayback/Ui/RunHistoryTapes.cs` `ShowTapeFile`). On a taped run's page, a "Show tape file" button sits beside "Import tape…": on v0.115+ it opens the tape's mod storage folder via the game's `ModStorage.ShowFolder()` (starting no program ourselves) and shows the tape's filename; on v0.114 it copies the folder path to the clipboard and names the file. Only a closed tape is whole in one file, so for a run in progress the status line adds `(in progress: include <file>.tail too)`. Whether the Workshop review minds `ShowFolder` (rule 2 is about starting programs) shows only after an upload (`docs/WORKSHOP-READINESS.md`).
 
 ### 4.4 Sharing, later
 

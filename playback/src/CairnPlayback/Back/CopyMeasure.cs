@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using Godot;
 using MegaCrit.Sts2.Core.Combat;
@@ -33,7 +32,7 @@ internal static class CopyMeasure
     {
         if (!On) return;
         long after = GC.GetTotalMemory(forceFullCollection: true);
-        long ws = Process.GetCurrentProcess().WorkingSet64;
+        long ws = System.Environment.WorkingSet;
         var state = RunManager.Instance.DebugOnlyGetState();
         var player = state?.Players.FirstOrDefault();
         var combat = player?.Creature.CombatState as CombatState;

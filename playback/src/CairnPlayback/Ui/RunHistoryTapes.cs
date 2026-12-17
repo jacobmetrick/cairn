@@ -21,7 +21,7 @@ namespace CairnPlayback;
 /// </summary>
 internal static class RunHistoryTapes
 {
-    public const string CharmName = "CairnHistoryCharm", ChooserName = "CairnGlyphChooser", ImportName = "CairnImport", ImportBoxName = "CairnImportBox";
+    public const string CharmName = "CairnHistoryCharm", ChooserName = "CairnGlyphChooser", ImportName = "CairnImport", ShowFileName = "CairnShowTapeFile", ImportBoxName = "CairnImportBox";
 
     private static List<HistoryRun> _runs = new();
     private static List<TapeRow> _rows = new();
@@ -37,6 +37,7 @@ internal static class RunHistoryTapes
     private static int? _watch;
     private static Control? _charm;
     private static Button? _importButton;
+    private static Button? _showFileButton;
     private static Label? _status;
     private static FileDialog? _dialog;
     private static PanelContainer? _chooser;
@@ -559,8 +560,8 @@ internal static class RunHistoryTapes
         ? ModBuildGate.For(seat.Path + "|" + seat.Size, () => Cairn.Tape.TapeReader.ReadSummary(TapeFiles.Read(seat.Path)).Item1).Reason
         : null;
 
-    /// <summary>The text the status line shows for a refused tape, to clear it again on a page that plays.</summary>
-    private static string? _refusalStatus;
+    /// <summary>The text the status line shows for a per-page message (refusal or Show tape file), cleared on page change.</summary>
+    private static string? _pageStatus;
 
     /// <summary>
     /// The charm's tooltip and look for the shown seat, and the status line: a refused tape's charm is dimmed with the
@@ -576,14 +577,16 @@ internal static class RunHistoryTapes
             _charm.MouseDefaultCursorShape = refused == null ? Control.CursorShape.PointingHand : Control.CursorShape.Forbidden;
             _charm.AccessibilityName = refused == null ? "Replay" : "Replay (not available: " + refused + ")";
         }
+        if (_showFileButton != null && GodotObject.IsInstanceValid(_showFileButton))
+            _showFileButton.Visible = _seat != null;
         if (_status == null || !GodotObject.IsInstanceValid(_status)) return;
         if (refused != null && _seat != null)
         {
             string text = "This tape can't be replayed in this game. " + refused;
             if (_status.Text != text) ModEntry.Log($"Run History: {_seat.FileName} refused by the mod build check: {refused}");
-            _status.Text = _refusalStatus = text;
+            _status.Text = _pageStatus = text;
         }
-        else if (_refusalStatus != null && _status.Text == _refusalStatus) _status.Text = _refusalStatus = null;
+        else if (_pageStatus != null && _status.Text == _pageStatus) _status.Text = _pageStatus = null;
     }
 
     private static void ShowCharm(NRunHistory screen)
@@ -745,23 +748,61 @@ internal static class RunHistoryTapes
     {
         // Once a screen: the list is filled again on each opening and after an import (0.37.2: the button's parent is its box,
         // not the screen, so another box came on top of the last each time; the user's look).
-        if (_importButton != null && GodotObject.IsInstanceValid(_importButton) && _importButton.GetParent()?.GetParent() == screen) return;
+        if (screen.GetNodeOrNull<VBoxContainer>(ImportBoxName) is { } existing && !existing.IsQueuedForDeletion()) return;
         var box = new VBoxContainer
         {
             AnchorLeft = 0, AnchorTop = 1, AnchorRight = 0, AnchorBottom = 1,
-            OffsetLeft = 24, OffsetTop = -96, OffsetRight = 424, OffsetBottom = -24,
-            // The line over the button may take two lines: it grows up, and the button stays where it is.
+            OffsetLeft = 24, OffsetTop = -96, OffsetRight = 520, OffsetBottom = -24,
+            // The line over the buttons may take two lines: it grows up, and the buttons stay where they are.
             GrowVertical = Control.GrowDirection.Begin, Alignment = BoxContainer.AlignmentMode.End,
             Name = ImportBoxName, MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _status = UiKit.Label(13, UiKit.Text, wrap: true, width: 400);
+        _status = UiKit.Label(13, UiKit.Text, wrap: true, width: 496);
         _status.Name = "CairnImportStatus";
         box.AddChild(_status);
+        var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("separation", 8);
         _importButton = UiKit.TextButton("Import tape…", "Copy a .cairn tape into Playback's own storage, to see it here", OpenImportDialog, Glyph.Import);
         _importButton.Name = ImportName;
         _importButton.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
-        box.AddChild(_importButton);
+        row.AddChild(_importButton);
+        string showTip = Cairn.Mods.ModFiles.CanShowFolder
+            ? "Open the folder holding this run's .cairn tape file"
+            : "Copy the folder path holding this run's .cairn tape file";
+        _showFileButton = UiKit.TextButton("Show tape file", showTip, () => ShowTapeFile());
+        _showFileButton.Name = ShowFileName;
+        _showFileButton.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+        _showFileButton.Visible = _seat != null;
+        row.AddChild(_showFileButton);
+        box.AddChild(row);
         screen.AddChild(box);
+    }
+
+    /// <summary>
+    /// Opens the storage folder holding the shown seat's tape (v0.115 <c>ModStorage.ShowFolder</c>) or copies its path
+    /// (v0.114), and names the file (plus <c>.tail</c> when in progress) on the status line (reports-and-sharing.md 4.3).
+    /// </summary>
+    public static string? ShowTapeFile(bool openInOs = true)
+    {
+        if (_seat is not { } seat) return null;
+        var (modId, folderPath, subPath) = PlaybackStorage.LocationOf(seat);
+        string file = TapeText.Plain(seat.FileName, 120);
+        string tailNote = seat.InProgress ? $" (in progress: include {file}{Cairn.Tape.TapeFormat.TailSuffix} too)" : "";
+        bool headless = DisplayServer.GetName() == "headless";
+        bool opened = openInOs && !headless && Cairn.Mods.ModFiles.TryShowFolder(modId);
+        string msg;
+        if (opened || (Cairn.Mods.ModFiles.CanShowFolder && (!openInOs || headless)))
+        {
+            msg = $"Tape file ({subPath}): {file}{tailNote}";
+        }
+        else
+        {
+            if (!headless) DisplayServer.ClipboardSet(folderPath);
+            msg = $"Folder path copied ({subPath}): {file}{tailNote}";
+        }
+        if (_status != null && GodotObject.IsInstanceValid(_status)) _status.Text = _pageStatus = msg;
+        ModEntry.Log($"Run History: Show tape file ({subPath}/{file}, inProgress={seat.InProgress}, opened={opened}).");
+        return msg;
     }
 
     /// <summary>For the UI check: what is wrong with the import area, else null: more than one, or not all on the screen.</summary>

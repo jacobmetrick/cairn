@@ -4,6 +4,13 @@
 # skipped with a warning.
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
+$csprojVer = (([xml](Get-Content (Join-Path $here 'src\CairnPlayback\CairnPlayback.csproj') -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1).Trim()
+$manifestVer = (Get-Content (Join-Path $here 'content\CairnPlayback\CairnPlayback.json') -Raw -Encoding utf8 | ConvertFrom-Json).version
+if ($csprojVer -ne $manifestVer) { Write-Host "playback t0: version mismatch (csproj $csprojVer != manifest $manifestVer)"; exit 1 }
+$modCs = Get-ChildItem (Join-Path $here 'src\CairnPlayback') -Recurse -Filter *.cs |
+    Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }
+$badRule = $modCs | Select-String -Pattern 'DllImport|LibraryImport|NativeLibrary|\bProcess\.|ShellOpen|Assembly\.Load|\bDynamicMethod\b|\bAssemblyBuilder\b|\bTypeBuilder\b|\bDynamicMethodDefinition\b|\bHttpClient\b|\bWebClient\b|\bTcpClient\b|\bUdpClient\b|\bSocket\b|\bunsafe\s'
+if ($badRule) { Write-Host "playback t0: Workshop rule check failed:"; $badRule | ForEach-Object { Write-Host "  $($_.Filename):$($_.LineNumber): $($_.Line.Trim())" }; exit 1 }
 $check = Join-Path $here 'tools\Playback.Check\Playback.Check.csproj'
 dotnet build $check -c Release --nologo -v q
 if ($LASTEXITCODE -ne 0) { Write-Host 'playback t0: Playback.Check build failed'; exit 1 }

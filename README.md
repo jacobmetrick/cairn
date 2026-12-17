@@ -1,21 +1,32 @@
 # Cairn
 
-Recording and replaying Slay the Spire 2 runs: two game mods and the `.cairn` tape format they share.
+Recording and replaying Slay the Spire 2 runs: two C# game mods (**Cairn Recorder** and **Cairn Playback**) and the `.cairn` tape format they share.
 
-**Status (2026-12-10): design, nothing built yet.** The format and the plan are in
-[`docs/design/next-format.md`](docs/design/next-format.md): one compressed, append-only file per run with the game's
-own saves as seek points, counters recorded rather than inferred, and C# only so the mods can go on the Steam
-Workshop.
+Each run is recorded into one compressed, append-only `.cairn` file with the game's own saves as seek points, recorded action/choice counters, decision timing, attention/offers, and stand-in player IDs (no Steam IDs in tapes). Both mods are C# only so they can ship on the Steam Workshop.
 
-This replaces the first Cairn Recorder and Playback, which used the SPGN format. They are frozen in
-[jacobmetrick/cairn-old-spgn](https://github.com/jacobmetrick/cairn-old-spgn) and are used only to replay old tapes
+This replaces the first Cairn Recorder and Playback (the SPGN format), which are frozen in
+[jacobmetrick/cairn-old-spgn](https://github.com/jacobmetrick/cairn-old-spgn) and used only to replay old tapes
 and to re-record old test scenarios into `.cairn`.
+
+## Layout
 
 | Folder | What |
 |---|---|
-| [`docs/`](docs/) | Design, the hand-over from the old world, and the migration measures (size, seek time, replay coverage and Back time against the old world) |
-| [`tools/measure-compression/`](tools/measure-compression/) | The measurements behind the design |
-| `format/`, `src/Cairn.Tape/`, `recorder/`, `playback/` | To come (design section 11) |
+| [`format/`](format/) | The `.cairn` v0.1 spec, registry, CDDL schema, and test vectors |
+| [`src/Cairn.Tape/`](src/Cairn.Tape/) | The single `.cairn` reader, writer, limits, and stand-in ID mapper (compiled as source into each mod and tool) |
+| [`src/Cairn.Mods/`](src/Cairn.Mods/) | Storage (`ModStorage` on v0.115+, plain files on v0.114), outside-read gates, and local player name cache shared by both mods |
+| [`src/Cairn.Tape.Check/`](src/Cairn.Tape.Check/) | Self-tests, vector verifier, tape validator, limit measurements, and ID-leak scanners (`ids`, `scan-ids`) |
+| [`recorder/`](recorder/) | **Cairn Recorder** — records runs (solo, co-op, modded, resumes, Take over branches) locally with zero network code |
+| [`playback/`](playback/) | **Cairn Playback** — Run History integration, overlay controls, room/turn seeks, Back, Take over, Watch as, and safety checks for opening untrusted tapes |
+| [`tools/`](tools/) | `cairn-tool` (`info`, `dump`, `verify`), `tape-fuzz` (coverage-guided reader fuzzer), migration measures, and `check-touched.ps1` |
+| [`docs/`](docs/) | Format design ([`next-format.md`](docs/design/next-format.md)), bug reports & sharing design ([`reports-and-sharing.md`](docs/design/reports-and-sharing.md)), [`FEATURE-PARITY.md`](docs/FEATURE-PARITY.md), [`MIGRATION-MEASURES.md`](docs/MIGRATION-MEASURES.md), and [`WORKSHOP-READINESS.md`](docs/WORKSHOP-READINESS.md) |
 
-License: MIT ([LICENSE](LICENSE)). Slay the Spire 2 is a trademark of Mega Crit. No game code, assets or decompiled
-source are in this repository; the mods are built against the user's own copy of the game.
+## Checks
+
+Each top-level folder has a fast check (`t0.ps1`). Run all checks for folders changed against `origin/main` with:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\check-touched.ps1
+```
+
+License: MIT ([LICENSE](LICENSE)). Slay the Spire 2 is a trademark of Mega Crit. Cairn is an unofficial fan project and is not affiliated with or endorsed by Mega Crit. No game code, assets, or decompiled source are in this repository; the mods are built against the user's own copy of the game.

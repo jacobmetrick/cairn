@@ -167,6 +167,22 @@ internal static partial class UiCheck
             case "importarea": // Run History has one import area, all of it on the screen (0.37.2)
                 await Frames(3);
                 return RunHistoryTapes.ImportAreaWrong();
+            case "showfile": // Run History's "Show tape file" button (0.46.0): visible on a taped run, names file (+ .tail when in progress)
+            {
+                if (RunHistoryTapes.Screen == null) return "showfile: Run History is not open";
+                var btn = Find<Button>(RunHistoryTapes.ShowFileName);
+                if (RunHistoryTapes.Seat == null)
+                    return btn != null && btn.Visible ? "showfile: button shown on a run with no tape" : null;
+                if (btn == null || !btn.Visible) return "showfile: button missing or hidden on a taped run";
+                string? msg = RunHistoryTapes.ShowTapeFile(openInOs: false);
+                if (string.IsNullOrEmpty(msg) || !msg.Contains(RunHistoryTapes.Seat.FileName, StringComparison.Ordinal))
+                    return $"showfile: status \"{msg}\" does not name {RunHistoryTapes.Seat.FileName}";
+                bool hasTail = msg.Contains(".tail", StringComparison.Ordinal);
+                if (hasTail != RunHistoryTapes.Seat.InProgress)
+                    return $"showfile: inProgress={RunHistoryTapes.Seat.InProgress} but status was \"{msg}\"";
+                await Frames(2);
+                return RunHistoryTapes.ImportAreaWrong();
+            }
             case "open":
             {
                 // The compendium from the main menu, then its Run History button, as the player goes.

@@ -22,9 +22,27 @@ namespace Cairn.Mods
         /// <summary>Which backend this build uses, for the log.</summary>
 #if STS2_0_115_OR_GREATER
         public const string Backend = "the game's ModStorage";
+        public const bool CanShowFolder = true;
 #else
         public const string Backend = "plain files (this game build has no ModStorage)";
+        public const bool CanShowFolder = false;
 #endif
+
+        /// <summary>
+        /// Opens a Cairn mod's storage folder in the OS file manager through the game's <c>ModStorage.ShowFolder</c>
+        /// (v0.115 and later; starts no program of our own). Returns false on older builds or if the mod is not loaded.
+        /// Only call for Cairn's own mods (<c>CairnPlayback</c>, <c>CairnRecorder</c>).
+        /// </summary>
+        public static bool TryShowFolder(string modId)
+        {
+#if STS2_0_115_OR_GREATER
+            if (!IsLoaded(modId)) return false;
+            try { ModStorage.For(modId).ShowFolder(); return true; }
+            catch (ArgumentException) { return false; }
+#else
+            return false;
+#endif
+        }
 
         /// <summary>The account's <c>mod_data</c> folder (OS path; never log it: it holds the account ID). Asked of Godot
         /// once: a write still running when the game exits cannot ask any more.</summary>

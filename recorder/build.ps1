@@ -41,7 +41,9 @@ if ($SlowWriter) {
 dotnet build $project -c Release --nologo -v q @extra
 if ($LASTEXITCODE -ne 0) { throw 'Cairn Recorder build failed.' }
 $content = Join-Path $PSScriptRoot 'content\CairnRecorder'
+$version = (([xml](Get-Content $project -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1).Trim()
 $manifest = Get-Content (Join-Path $content 'CairnRecorder.json') -Raw -Encoding utf8 | ConvertFrom-Json
+$manifest.version = $version
 $manifest.min_game_version = "$GameVersion.0"
 $json = ($manifest | ConvertTo-Json -Depth 5) + "`n"
 function Write-Package([string]$dest) {

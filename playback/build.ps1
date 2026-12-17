@@ -36,7 +36,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Cairn Playback build failed.' }
 $package = Join-Path $OutDir 'CairnPlayback'
 New-Item -ItemType Directory -Force $package | Out-Null
 Copy-Item (Join-Path $bin 'CairnPlayback.dll') $package -Force
+$version = (([xml](Get-Content $project -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1).Trim()
 $manifest = Get-Content (Join-Path $PSScriptRoot 'content\CairnPlayback\CairnPlayback.json') -Raw -Encoding utf8 | ConvertFrom-Json
+$manifest.version = $version
 $manifest.min_game_version = "$GameVersion.0"
 [IO.File]::WriteAllText((Join-Path $package 'CairnPlayback.json'), ($manifest | ConvertTo-Json -Depth 5) + "`n", (New-Object Text.UTF8Encoding $false))
 Copy-Item (Join-Path $PSScriptRoot '..\LICENSE') (Join-Path $package 'LICENSE.txt') -Force

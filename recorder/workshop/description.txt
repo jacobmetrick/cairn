@@ -1,0 +1,18 @@
+Cairn Recorder records your Slay the Spire 2 runs (solo and co-op) to compact local .cairn tape files so you can rewatch them inside the game with Cairn Playback.
+
+Features
+- Automatically records solo and co-op runs in the background (around 60 KB for a full 3-act run).
+- Safe against crashes and Save & Quit: each run stays in a single tape file that resumes cleanly across sessions.
+- Works with vanilla and modded runs.
+- Optional settings in the game's Mods screen (record attention/offers, record taken-over replays).
+
+Privacy & Storage
+- No network access, no telemetry, no analytics, and no automatic uploads.
+- Tapes are stored locally in the game's mod storage folder.
+- Steam IDs and player names are never written into .cairn tape files (players are stored as anonymous stand-in numbers so tapes can be shared without leaking Steam IDs). Local co-op display names are kept in a separate local-only cache file outside the tapes folder.
+
+Companion Mod
+- Install Cairn Playback to watch, step through, rewind, seek to any floor/turn, switch co-op perspectives, or take over from any moment of a recorded run.
+
+Disclaimer
+- Cairn Recorder is an unofficial, free, open-source community mod (MIT license) and is not affiliated with, endorsed by, or sponsored by Mega Crit.

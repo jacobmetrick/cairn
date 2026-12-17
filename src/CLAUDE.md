@@ -36,7 +36,9 @@
   every write throws).
 - **`ModFiles.Game.cs`** (Godot and the game): `ModFiles.For(modId)` and `ScratchFor`, the game's `ModStorage`
   (`GameModFiles`) with `STS2_0_115_OR_GREATER`, else `PlainModFiles` on the same folder
-  (`mod_data/<folder>/data`, `.../scratch`); `SiblingStorage(modId)`, another **Cairn** mod's storage, read only,
+  (`mod_data/<folder>/data`, `.../scratch`); `CanShowFolder` / `TryShowFolder(modId)` calls the game's
+  `ModStorage.For(modId).ShowFolder()` on v0.115+ (returns `false` on v0.114 so Playback falls back to copying the
+  folder path); `SiblingStorage(modId)`, another **Cairn** mod's storage, read only,
   only while that mod is loaded (Playback lists the Recorder's tapes). On v0.115 that is `ModStorage.For`, which hands
   back the object the Recorder made in its own initializer, so nothing is created or changed. Never use it for any other
   mod: the first `ModStorage.For` of a mod in a launch empties its `scratch/` and removes its temp files, and the game
@@ -105,6 +107,7 @@ Playback 0.18.0). The supported calls are the game's `ModStorage` (a mod's own d
 
 ## T0
 
-`powershell -ExecutionPolicy Bypass -File src\t0.ps1` (about 20 s): builds `Cairn.Tape` (library, warnings as
+`powershell -ExecutionPolicy Bypass -File src\t0.ps1` (about 20 s): scans `Cairn.Tape` and `Cairn.Mods` for Workshop-disallowed
+APIs, builds `Cairn.Tape` (library, warnings as
 errors) and `Cairn.Tape.Check` (as source), runs `selftest`, then `vectors check format\vectors`. A change to `src\`
 runs every folder's T0 (`tools\check-touched.ps1`), since the reader is compiled into each.
