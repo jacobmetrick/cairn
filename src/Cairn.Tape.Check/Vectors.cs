@@ -33,6 +33,7 @@ static class Vectors
                 case "append": w!.Append(CborDiag.Parse((string)st["record"]!)); break;
                 case "cut": w!.Cut(); break;
                 case "close": w!.Close(st["claims"] is JsonNode c ? CborDiag.Parse((string)c!) : null); w.Dispose(); w = null; break;
+                case "craft": s.WriteAtomic(TapeName, Craft.FromJson(st)); break;
                 case "crash": w?.Dispose(); w = null; break;
                 case "resume": w = TapeWriter.Resume(s, TapeName); break;
                 case "repack": TapeRepack.Repack(s, TapeName); break;

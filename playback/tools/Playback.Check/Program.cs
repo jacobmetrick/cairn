@@ -8,6 +8,7 @@ using CairnPlayback.Core;
 //   save <tape> N   the save of checkpoint record N, as JSON (for a diff)
 //   script <tape> [N]  the replay script (every step and its role), or from the checkpoint at record N
 //   clock <tapes>   where the run timer's recorded time comes from (timing keys, checkpoint saves, none) and the end's
+//   hostile <tape> <dir>  copies of a tape with what a stranger could put in one (docs/SAFE-TO-OPEN.md)
 //   leftovers <tape>   each fight-end checkpoint's key 6 beside the room's next checkpoint's (players by slot)
 var sw = Stopwatch.StartNew();
 int rc;
@@ -25,6 +26,8 @@ try
         >= 2 when args[0] == "shelf" => Shelf(args[1]),
         >= 2 when args[0] == "fights" => Fights(args.Skip(1).ToArray()),
         >= 2 when args[0] == "builds" => Builds(args.Skip(1).ToArray()),
+        >= 3 when args[0] == "hostile" => Hostile.Run(args[1], args[2]),
+        >= 2 when args[0] == "saves" => Saves(args.Skip(1).ToArray()),
         >= 2 when args[0] == "clock" => Clock(args.Skip(1).ToArray()),
         >= 2 when args[0] == "history" => History(args[1], args.Length >= 3 ? args[2] : null),
         _ => Usage(),
@@ -55,6 +58,32 @@ static int Clock(string[] args)
                     Console.WriteLine($"  #{r.Number}\tkeys {time.Keys.MsAt(r.Number) / 1000.0:0.0} s\tsave {sec} s\tthe run {time.MsAt(r.Number) / 1000.0:0.0} s");
         Console.WriteLine($"{Path.GetFileName(path)}\t{source}{(time.OfReplay ? " (of a replay)" : "")}\t{(time.Known ? (time.MsAt(last) / 1000).ToString() : "-")}\t{time.Count} saves\tkeys end {time.Keys.MsAt(last) / 1000}");
     }
+    return 0;
+}
+
+// Every tape vetted as Import does (Core/TapeVet), and the largest of what SaveCheck bounds over all their saves.
+static int Saves(string[] args)
+{
+    var m = new SaveCheck.Measured();
+    int n = 0, bad = 0;
+    long rooms = 0, checkpoints = 0; double slowest = 0; string slow = "";
+    foreach (string path in args.SelectMany(a => Directory.Exists(a) ? Directory.EnumerateFiles(a, "*.cairn", SearchOption.AllDirectories) : new[] { a }))
+    {
+        n++;
+        string tail = path + TapeFormat.TailSuffix;
+        var time = Stopwatch.StartNew();
+        try
+        {
+            var t = TapeVet.Require(File.ReadAllBytes(path), File.Exists(tail) ? File.ReadAllBytes(tail) : null, path);
+            if (time.Elapsed.TotalSeconds > slowest) { slowest = time.Elapsed.TotalSeconds; slow = Path.GetFileName(path); }
+            TapeVet.SavesProblem(t, m);
+            rooms = Math.Max(rooms, t.Index.Rooms.Count); checkpoints = Math.Max(checkpoints, t.Index.Checkpoints.Count);
+        }
+        catch (Exception e) { bad++; Console.WriteLine($"  {Path.GetFileName(path)}: {(e is InvalidDataException ? "" : e.GetType().Name + ": ")}{e.Message}"); }
+    }
+    Console.WriteLine($"{n} tapes, {bad} refused; the slowest took {slowest:0.00} s ({slow}); most rooms {rooms}, checkpoints {checkpoints}");
+    Console.WriteLine($"saves: values {m.Values}, depth {m.Depth}, longest list {m.LongestList}, longest string {m.LongestString}, players {m.Players}, acts {m.Acts}, map drawings {m.DrawingBytes} bytes; "
+        + string.Join(", ", m.Counts.Select(c => $"{c.Key} {c.Value}")));
     return 0;
 }
 

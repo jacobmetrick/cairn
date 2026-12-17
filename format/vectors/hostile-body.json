@@ -1,0 +1,19 @@
+{
+  "description": "A body chunk of under 1 KB that unpacks to 1 GB: refused before it fills the memory (spec 6.4).",
+  "build": [
+    {
+      "op": "craft",
+      "header": "{1: \"VECTORSEED01\", 2: \"v0.114.0\", 3: [], 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 10: false, 140: 1, 141: [1, 2, 13]}",
+      "body": [
+        {
+          "zeros": 1048576,
+          "times": 1000
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "rejected",
+    "reason": "over the limit: the body's bytes (at most 134217728)"
+  }
+}

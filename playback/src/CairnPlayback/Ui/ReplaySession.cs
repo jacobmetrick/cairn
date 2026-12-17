@@ -111,7 +111,7 @@ internal sealed class ReplaySession
     public event Action? Changed;
 
     private int _steps;
-    private bool _back, _skip, _quit;
+    private bool _back, _skip, _quit, _ran;
     private int? _seekFloor;
     private (int Floor, Point Point)? _seekPoint;
     private (int Target, string What)? _turn;
@@ -729,9 +729,17 @@ internal sealed class ReplaySession
                 Busy = null;
                 _back = false;
                 _ = TaskHelper.RunSafely(ScreenCover.HideAsync());
-                Notice = $"The replay could not start here: {r.Detail}";
+                Notice = $"The replay could not start here: {TapeText.Plain(r.Detail)}";
                 LoadingScreen.Hide();
                 Controller = null;
+                // Nothing to go on from: no replay ran yet, or the failed load left no run to stand in. Back to the main menu, and
+                // Run History says why (0.43.0; before, the panel stayed up over a screen with no way out).
+                if (!_ran || RunManager.Instance.DebugOnlyGetState() == null || r.Result == "stuck")
+                {
+                    ModEntry.Log("replay: " + Notice + " Back to the main menu.");
+                    RunHistoryTapes.Failed = $"{Name} could not be replayed: {TapeText.Plain(r.Detail)}";
+                    break;
+                }
                 Raise();
                 ModEntry.Log("replay: " + Notice);
                 // Wait for a floor to seek to or Quit.
@@ -742,6 +750,7 @@ internal sealed class ReplaySession
             }
             Controller = replay;
             Raise();
+            _ran = true;
             await replay.RunAsync();
             if (_quit) break;
             if (TakenOver)

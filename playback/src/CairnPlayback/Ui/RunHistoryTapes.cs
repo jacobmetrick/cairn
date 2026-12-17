@@ -317,7 +317,7 @@ internal static class RunHistoryTapes
     /// <summary>The tapes from Playback's sources (headers and indexes only), matched with the game's history.</summary>
     private static void Rescan()
     {
-        _rows = TapeShelf.List(PlaybackStorage.Sources());
+        _rows = TapeShelf.List(PlaybackStorage.Sources(), PlaybackStorage.Aside.Why, PlaybackStorage.PutAside);
         var names = SaveManager.Instance.GetAllRunHistoryNames();
         _runs = RunHistoryShelf.Runs(names, _rows, SeedOfRunFile);
         ModEntry.Log($"Run History: {_rows.Count} tape(s), {_runs.Count} run(s), {_runs.Count(r => r.HasRunFile)} with a .run file.");
@@ -341,7 +341,8 @@ internal static class RunHistoryTapes
         var seat = run.SeatFor(null)!;
         string key = BuiltKey(run);
         if (Built.TryGetValue(key, out var cached)) return cached;
-        return Built[key] = TapeRunHistory.Build(TapeFiles.Open(seat.Path), RoomsOf(seat));
+        try { return Built[key] = TapeRunHistory.Build(TapeFiles.Open(seat.Path), RoomsOf(seat)); }
+        catch (Exception ex) when (ex is not (IOException or OutOfMemoryException)) { PlaybackStorage.PutAside(seat.Path, seat.Size, "its run can't be drawn: " + ex.Message); throw; }
     }
 
     private static string BuiltKey(HistoryRun run) => run.SeatFor(null) is { } seat ? $"{run.Name}|{seat.Path}|{seat.Size}" : run.Name;
@@ -352,7 +353,7 @@ internal static class RunHistoryTapes
         if (RoomsCache.TryGetValue(key, out var cached)) return cached;
         IReadOnlyList<RoomGlyph> rooms;
         try { rooms = RoomStrip.Of(TapeFiles.Open(row.Path)); }
-        catch (Exception ex) { ModEntry.LogError($"Run History: floors of {row.FileName}: {ex.Message}"); rooms = Array.Empty<RoomGlyph>(); }
+        catch (Exception ex) { PlaybackStorage.PutAside(row.Path, row.Size, "its floors can't be read: " + ex.Message); rooms = Array.Empty<RoomGlyph>(); }
         return RoomsCache[key] = rooms;
     }
 
@@ -362,7 +363,7 @@ internal static class RunHistoryTapes
         if (FightsCache.TryGetValue(key, out var cached)) return cached;
         IReadOnlyList<FightSpan> fights;
         try { fights = FightTurns.Of(ReplaySession.ScriptOf(TapeFiles.Open(row.Path))); }
-        catch (Exception ex) { ModEntry.LogError($"Run History: turns of {row.FileName}: {ex.Message}"); fights = Array.Empty<FightSpan>(); }
+        catch (Exception ex) { PlaybackStorage.PutAside(row.Path, row.Size, "its turns can't be read: " + ex.Message); fights = Array.Empty<FightSpan>(); }
         return FightsCache[key] = fights;
     }
 
@@ -520,7 +521,7 @@ internal static class RunHistoryTapes
     private static string CharmTip() =>
         _seat == null ? "" : $"Recorded by Cairn ({_seat.FileName}{(_run!.Seats.Count > 1 ? $", one of {_run.Seats.Count} seats" : "")}). "
             + (_watch is int w ? $"Player {w} has no tape of their own: this is player {PlayerNumber(_seat.LocalNetId)}'s tape, watched as player {w}. " : "")
-            + (_seat.BranchedAt is long taken ? $"Taken over from a replay of {_seat.BranchOf} on {DateTimeOffset.FromUnixTimeSeconds(taken).LocalDateTime:yyyy-MM-dd HH:mm}{(_seat.BranchFloor > 0 ? $" at floor {_seat.BranchFloor}" : "")}, then played on. " : "")
+            + (_seat.BranchedAt is long taken ? $"Taken over from a replay of {TapeText.Plain(_seat.BranchOf, 80)} on {DateTimeOffset.FromUnixTimeSeconds(taken).LocalDateTime:yyyy-MM-dd HH:mm}{(_seat.BranchFloor > 0 ? $" at floor {_seat.BranchFloor}" : "")}, then played on. " : "")
             + (Refusal() is { } refused
                 ? $"It can't be replayed in this game: {refused}"
                 : "Click to replay from the start, or click a floor below to start there.");
@@ -786,10 +787,13 @@ internal static class RunHistoryTapes
             if (_status != null) _status.Text = $"Imported {file}.";
             return null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception ex)
         {
-            if (_status != null) _status.Text = $"Could not import {Path.GetFileName(path)}: {ex.Message}";
-            return ex.Message;
+            if (ex is not (IOException or UnauthorizedAccessException or InvalidDataException)) ModEntry.LogError("Run History: import: " + ex);
+            string why = TapeText.Plain(ex.Message);
+            ModEntry.Log($"Run History: {TapeText.Plain(Path.GetFileName(path), 80)} not imported: {why}");
+            if (_status != null) _status.Text = $"Could not import {TapeText.Plain(Path.GetFileName(path), 80)}: {why}";
+            return why;
         }
     }
 
@@ -909,7 +913,7 @@ internal static class RunHistoryTapes
         catch (Exception ex)
         {
             ModEntry.LogError(ex.ToString());
-            if (_status != null && GodotObject.IsInstanceValid(_status)) _status.Text = $"Cannot replay this tape: {ex.Message}";
+            if (_status != null && GodotObject.IsInstanceValid(_status)) _status.Text = $"Cannot replay this tape: {TapeText.Plain(ex.Message)}";
         }
     }
 
@@ -926,6 +930,25 @@ internal static class RunHistoryTapes
     public static void Watched(int? player)
     {
         if (_returnTo != null) _returnWatch = player;
+    }
+
+    /// <summary>The line over Import, for the UI check.</summary>
+    internal static string? Status => _status != null && GodotObject.IsInstanceValid(_status) ? _status.Text : null;
+
+    private static string? _failed;
+
+    /// <summary>A replay could not be loaded: the line over Import says why, now or when Run History is open again.</summary>
+    internal static string? Failed
+    {
+        get => _failed;
+        set { _failed = value; ShowFailed(); }
+    }
+
+    private static void ShowFailed()
+    {
+        if (_failed == null || Screen == null || _status == null || !GodotObject.IsInstanceValid(_status)) return;
+        _status.Text = _failed;
+        _failed = null;
     }
 
     /// <summary>True while <see cref="ReturnAfterReplay"/> opens Run History again.</summary>
@@ -975,6 +998,7 @@ internal static class RunHistoryTapes
             _watch = pick is ulong p && p != seat.LocalNetId ? WatchFor(p) : null;
             ShowSeatState();
             ModEntry.Log($"Run History: back on the replayed run {run.Name}");
+            ShowFailed();
         }
         catch (Exception ex) { ModEntry.LogError("Run History: the way back to the replayed run: " + ex.Message); }
         finally { Returning = false; }
@@ -1038,12 +1062,14 @@ internal static class TapeRunHistory
         // through its RunHistory migrations, whatever version wrote it.
         if (facts.HistoryJson != null)
         {
+            if (SaveCheck.HistoryProblem(facts.HistoryJson) is { } badEntry) throw new InvalidDataException(badEntry);
             var entry = SaveMigrations.Read<RunHistory>(facts.HistoryJson, out string? howEntry);
-            if (howEntry != null) ModEntry.Log($"Run History: {tape.Tape.Header.GetText(1)}'s entry {howEntry}.");
-            return (entry, facts);
+            if (howEntry != null) ModEntry.Log($"Run History: {TapeText.Plain(tape.Seed)}'s entry {howEntry}.");
+            return (WithoutMarkup(entry), facts);
         }
+        if (SaveCheck.Problem(facts.SaveJson) is { } bad) throw new InvalidDataException(bad);
         var run = SaveMigrations.Read<SerializableRun>(facts.SaveJson, out string? how);
-        if (how != null) ModEntry.Log($"Run History: {tape.Tape.Header.GetText(1)}'s save {how}.");
+        if (how != null) ModEntry.Log($"Run History: {TapeText.Plain(tape.Seed)}'s save {how}.");
         bool victory = facts.End == TapeHistory.End.Victory, abandoned = facts.End == TapeHistory.End.Abandoned;
         ModelId killedByEncounter = ModelId.none, killedByEvent = ModelId.none;
         // As the game: the last room killed the run when it was not won, an abandoned run too.
@@ -1091,7 +1117,15 @@ internal static class TapeRunHistory
         // The game stamps its schema version on the entry as it writes the .run; the page never shows it.
         try { history.SchemaVersion = SaveManager.Instance.GetLatestSchemaVersion<RunHistory>(); }
         catch (Exception ex) { ModEntry.LogError("Run History: schema version: " + ex.Message); }
-        return (history, facts);
+        return (WithoutMarkup(history), facts);
+    }
+
+    /// <summary>The entry with no text of the tape's that the page's labels would read as markup (<see cref="TapeText.WithoutMarkup"/>).</summary>
+    private static RunHistory WithoutMarkup(RunHistory history)
+    {
+        if (TapeText.WithoutMarkup(SaveManager.ToJson(history)) is not { } plain) return history;
+        var read = SaveManager.FromJson<RunHistory>(plain);
+        return read is { Success: true, SaveData: { } clean } ? clean : throw new InvalidDataException("its texts could not be made plain");
     }
 
     private static List<SerializableBadge> Badges(SerializableRun run, ulong netId, bool won)

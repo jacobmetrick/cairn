@@ -66,9 +66,11 @@ namespace CairnPlayback.Core
                 if (floors.Contains(g.Floor)) g.Checkpoint = tape.FindRoom(g.Floor)?.Record;
             // A room checkpoint's save is made before the move into its room (registry 3.9 key 2), so the latest one's
             // history lacks the last floor: that floor (and any other the history lacks) from the tape's own records.
-            foreach (int f in floors.Where(f => glyphs.All(g => g.Floor != f)))
+            var known = glyphs.Select(g => g.Floor).ToHashSet();
+            var boundaries = tape.Tape.Records.Where(r => !r.Superseded && r.Kind == Cairn.Tape.Kind.Boundary).ToLookup(r => r.Value.GetInt(5));
+            foreach (int f in floors.Where(f => !known.Contains(f)))
             {
-                var g = FromRecords(tape, f);
+                var g = FromRecords(tape, f, boundaries[f]);
                 g.Act = g.Act >= 0 ? g.Act : glyphs.LastOrDefault(x => x.Floor < f)?.Act ?? 0;
                 g.Checkpoint = tape.FindRoom(f)?.Record;
                 glyphs.Add(g);
@@ -106,7 +108,7 @@ namespace CairnPlayback.Core
         /// combat-start Boundary after it (encounter, key 8): a boss or an elite by the encounter's ID, as the game names
         /// them (<c>…_BOSS</c>, <c>…_ELITE</c>).
         /// </summary>
-        public static RoomGlyph FromRecords(PlaybackTape tape, int floor)
+        public static RoomGlyph FromRecords(PlaybackTape tape, int floor, IEnumerable<Cairn.Tape.TapeRecord> boundaries)
         {
             var g = new RoomGlyph { Floor = floor, Act = -1 };
             var entry = tape.Index.Rooms.FirstOrDefault(r => r.Floor == floor);
@@ -114,13 +116,13 @@ namespace CairnPlayback.Core
             string room = entry.Room ?? "";
             string encounter = null, evt = null;
             // The floor's boundaries (key 5): a loaded fight's combat start comes before its room entry.
-            foreach (var r in tape.Tape.Records.Where(r => !r.Superseded && r.Kind == Cairn.Tape.Kind.Boundary && r.Value.GetInt(5) == floor))
+            foreach (var r in boundaries)
             {
                 ulong type = r.Value.GetUInt(2) ?? 99;
                 if (type == 1)
                 {
                     evt ??= r.Value.GetText(10);
-                    if (r.Value.GetInt(6) is long act) g.Act = (int)act;
+                    if (r.Value.GetInt(6) is >= 0 and < SaveCheck.MaxActs and long act) g.Act = (int)act;
                 }
                 if (type == 4) encounter ??= r.Value.GetText(8);
             }

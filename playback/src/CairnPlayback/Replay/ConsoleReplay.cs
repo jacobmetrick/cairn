@@ -70,8 +70,13 @@ internal static class ConsoleReplay
             await c.NextFrameAsync();
             idleFrames = RunManager.Instance.ActionExecutor.IsRunning ? 0 : idleFrames + 1;
         }
+        if (ConsoleGate.WhyNot(record.Line) is { } why)
+        {
+            NotRun(c, step, record.Line, why, record.Refused == true);
+            return true;
+        }
         // An event's option may still be at work (the card it gives on its way into the deck), which is no game action: the next
-        // `event` counts the floor up before it leaves the room, and that card would be noted a floor late (0.41.1). Not while the
+        // `event` counts the floor up before it leaves the room, and that card would be noted a floor late (0.43.1). Not while the
         // option waits for something: the command may be what the player typed over it.
         if (RoomScreens.Kind() == CopyKind.Event && !c.AsksForChoice)
             await c.WaitUntilAsync(() => !RoomScreens.OptionUnderWay(CopyKind.Event) || MegaCrit.Sts2.Core.Nodes.Screens.Overlays.NOverlayStack.Instance?.Peek() != null || c.AsksForChoice, 3, mayTimeOut: true);
@@ -139,6 +144,17 @@ internal static class ConsoleReplay
         if (task is { IsFaulted: true }) return $"console `{record.Line}` failed: {task.Exception?.GetBaseException().Message}";
         if (!success) return $"console `{record.Line}` was refused: {message}";
         return null;
+    }
+
+    /// <summary>
+    /// A command of the tape that may not run here (<see cref="RunCommands"/>): said and passed over. The tape has it as one
+    /// that changed the run, so it counts as a divergence, unless the game refused it when it was recorded too.
+    /// </summary>
+    internal static void NotRun(ReplayController c, ReplayStep step, string line, string why, bool refusedThen = false)
+    {
+        string what = $"console `{TapeText.Plain(line)}` was not run: {why}";
+        if (refusedThen) c.Log.Line($"Note: #{step.Record.Index} step {step.Number}: {what}; refused when it was recorded too");
+        else c.Diverge(step, "console", what, pause: false);
     }
 
     /// <summary>A log line for a console record the replay does not run, saying why.</summary>

@@ -1,0 +1,21 @@
+{
+  "description": "One record with an array of 100,001 items: refused before it is built (spec 6.4).",
+  "build": [
+    {
+      "op": "craft",
+      "header": "{1: \"VECTORSEED01\", 2: \"v0.114.0\", 3: [], 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 10: false, 140: 1, 141: [1, 2, 13]}",
+      "body": [
+        {
+          "hex": "a20005049a000186a1"
+        },
+        {
+          "zeros": 100001
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "rejected",
+    "reason": "over the limit: record 0: too many CBOR items"
+  }
+}

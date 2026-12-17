@@ -134,6 +134,7 @@ internal sealed partial class ReplayController
     public void Prepare()
     {
         if (Active != null) throw new InvalidOperationException("A replay is already running.");
+        MatchedMods.Use(Tape.Tape.Header);
         var netIds = Tape.Tape.Header.GetText(110) is { Length: > 0 } table ? NetIdTable.Parse(table)
             : throw new InvalidDataException("the tape has no net-ID table (header key 110), so its payloads cannot be decoded");
         var (actions, choices) = TapeDecoder.DecodeAll(Script.Steps.Where(s => s.Role != StepRole.Discarded).Select(s => s.Record), netIds);
@@ -842,6 +843,14 @@ internal sealed partial class ReplayController
         }
     }
 
+    /// <summary>A co-op console command this game may not run (<see cref="ConsoleGate"/>): said, and never put in the game's queue.</summary>
+    private bool IsBarredCommand(ReplayStep step, INetAction action)
+    {
+        if (action is not MegaCrit.Sts2.Core.DevConsole.NetConsoleCmdGameAction command || ConsoleGate.WhyNot(command.cmd) is not { } why) return false;
+        ConsoleReplay.NotRun(this, step, command.cmd ?? "", why);
+        return true;
+    }
+
     private async Task<bool> InputActionAsync(ReplayStep step, ActionRecord record)
     {
         if (!_actions.TryGetValue(record.Index, out var decoded) || !decoded.Ok)
@@ -852,6 +861,7 @@ internal sealed partial class ReplayController
         var me = Me;
         if (me == null) return false;
         var action = decoded.Action!;
+        if (IsBarredCommand(step, action)) return true;
         SetWaiting($"Waiting until the game accepts {record.TypeName}");
         switch (action)
         {
@@ -1309,6 +1319,7 @@ internal sealed partial class ReplayController
             return false;
         }
         var action = decoded.Action!;
+        if (IsBarredCommand(step, action)) return true;
         if (action is NetPickRelicAction pick)
         {
             await WaitForTreasureAwardsAsync(record.Index);
@@ -1492,8 +1503,17 @@ internal sealed partial class ReplayController
         await WaitUntilAsync(() => !RunManager.Instance.ActionExecutor.IsRunning, 10);
         Log.Line($"#{step.Record.Index} step {step.Number}: {PlayerLabel(message.Sender)} sends {where}"
             + (message.BeforeRun ? ", which the recording game handled before the run started" : ""));
-        if (!host.Deliver(decoded.Message!, message.Sender))
-            Diverge(step, where, "nothing handles this mod message now; the mod's own state may differ from the recording", pause: false);
+        // The mod's own handlers, on a message a stranger may have written: what they throw is the mod's trouble, not the replay's.
+        try
+        {
+            if (!host.Deliver(decoded.Message!, message.Sender))
+                Diverge(step, where, "nothing handles this mod message now; the mod's own state may differ from the recording", pause: false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            ModEntry.LogError($"{where}: the mod's handler threw: {ex}");
+            Diverge(step, where, $"the mod's handler threw {ex.GetType().Name}; the mod's own state may differ from the recording", pause: false);
+        }
         return true;
     }
 
@@ -1519,7 +1539,8 @@ internal sealed partial class ReplayController
         var d = new Divergence(step.Record.Index, step.Number, where, what);
         Divergences.Add(d);
         Log.Line((Divergences.Count == 1 ? "FIRST DIVERGENCE " : "Divergence ") + d);
-        Log.Flush();
+        // Each flush writes the whole log: a tape that diverges at every step must not make that quadratic.
+        if (Divergences.Count <= 100 || Divergences.Count % 1000 == 0) Log.Flush();
         if (pause) Waiting = $"Stuck: {what}";
     }
 
@@ -1615,6 +1636,8 @@ internal sealed class ReplayLog
 
     public void Line(string text)
     {
+        // A tape's text in a line: no line breaks of its own, which could pass for lines of the log.
+        text = TapeText.Plain(text, 4000);
         _lines.Add($"{DateTime.Now:HH:mm:ss.fff} {text}");
         ModEntry.Log(text);
     }

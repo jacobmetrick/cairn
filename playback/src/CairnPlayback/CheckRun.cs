@@ -114,6 +114,7 @@ internal static class CheckRun
             SeatChoice.Player = int.TryParse(seat, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n >= 1 ? n : null;
             string spec = given ?? SeekTargets.Start;
             var files = Files(paths).ToList();
+            ReplayProgress.Guard.Begin();
             _queue = new Queue<(string, string)>(Targets(files, spec));
             _total = _queue.Count;
             Started.Start();

@@ -212,6 +212,10 @@ namespace CairnPlayback.Core
             return facts;
         }
 
+        /// <summary>A RunEnd record's two JSON texts, for <see cref="TapeVet"/>.</summary>
+        internal static string FinalSave(Cairn.Tape.CborValue runEnd) => RunEndSave(runEnd);
+        internal static string HistoryEntry(Cairn.Tape.CborValue runEnd) => Bytes(runEnd, 11);
+
         private static string Bytes(Cairn.Tape.CborValue v, ulong key) =>
             v != null && v.IsMap && v.Get(key) is { Type: Cairn.Tape.CborType.Bytes } b ? System.Text.Encoding.UTF8.GetString(b.Bytes) : null;
 

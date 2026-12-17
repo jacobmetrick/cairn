@@ -11,11 +11,15 @@ namespace CairnPlayback;
 /// way: each won fight adds to <c>encounter_stats</c> and <c>enemy_stats</c> and writes the progress file, and what is shown
 /// is marked seen. So the player's progress is kept as the game serializes it when the replay starts, the progress file
 /// is not written while the replay lasts, and the kept progress goes back in memory when it ends (back at the main
-/// menu). The unattended check has no session and keeps the game's own behaviour (its envs are throwaway).
+/// menu). The unattended check has no session; it keeps the progress from its first tape until it quits (0.43.0), so a check
+/// leaves the profile as it was too.
 /// </summary>
 internal static class ReplayProgress
 {
     internal static readonly ProgressGuard Guard = new(Capture, Restore, ModEntry.Log);
+
+    /// <summary>The player's progress is not the replay's to write: a replay from Run History, a check, or a run Playback drives.</summary>
+    internal static bool Holding => ReplaySession.Current != null || Guard.Guarding || PlaybackStatus.Guarded;
 
     private static string Capture() => JsonSerializationUtility.ToJson(SaveManager.Instance.Progress.ToSerializable());
 
@@ -70,7 +74,7 @@ internal sealed class ProgressGuard
 internal static class ReplayProgressSave
 {
     [HarmonyPrefix]
-    public static bool Prefix() => ReplaySession.Current == null;
+    public static bool Prefix() => !ReplayProgress.Holding;
 }
 
 /// <summary>No achievements and no "seen" marks while a replay from the tape browser lasts (old <c>ProfileGuards</c>).</summary>
@@ -79,17 +83,17 @@ internal static class ProfileGuards
 {
     [HarmonyPatch(typeof(MegaCrit.Sts2.Core.Platform.AchievementsUtil), nameof(MegaCrit.Sts2.Core.Platform.AchievementsUtil.Unlock))]
     [HarmonyPrefix]
-    public static bool BlockAchievements() => ReplaySession.Current == null;
+    public static bool BlockAchievements() => !ReplayProgress.Holding;
 
     [HarmonyPatch(typeof(SaveManager), nameof(SaveManager.MarkCardAsSeen))]
     [HarmonyPrefix]
-    public static bool BlockCardSeen() => ReplaySession.Current == null;
+    public static bool BlockCardSeen() => !ReplayProgress.Holding;
 
     [HarmonyPatch(typeof(SaveManager), nameof(SaveManager.MarkRelicAsSeen))]
     [HarmonyPrefix]
-    public static bool BlockRelicSeen() => ReplaySession.Current == null;
+    public static bool BlockRelicSeen() => !ReplayProgress.Holding;
 
     [HarmonyPatch(typeof(SaveManager), nameof(SaveManager.MarkPotionAsSeen))]
     [HarmonyPrefix]
-    public static bool BlockPotionSeen() => ReplaySession.Current == null;
+    public static bool BlockPotionSeen() => !ReplayProgress.Holding;
 }

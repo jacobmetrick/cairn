@@ -36,6 +36,8 @@ closed file, built otherwise) and whether the built index matches it.
 | trailer-cut | A close cut short: read as in progress, the lone index chunk ignored |
 | big-header | A header over 1 KB (a net ID table): its chunk Brotli-compressed |
 | rejected-magic, rejected-major | Files a reader must refuse |
+| hostile-header, -body, -record, -records, -items, -all-items, -depth | Files of 120 bytes to 2 KB past one limit of spec 6.4 each: refused, quickly and in little memory |
+| hostile-index | A closed tape whose index names records it does not hold: damage, the built index used |
 
 The saves inside are stand-ins (`{"floor":1}`), not game saves: the vectors test the container and records, not the
 game. No vector holds user data.
@@ -46,7 +48,7 @@ writes with the committed ones (Brotli's bytes may differ with another runtime's
 read the same); closed vectors without problems must also repack to the same records.
 
 **Changing them**: edit or add a `NAME.json` with its `build` steps (ops: `create` header, `append` record, `cut`,
-`close` claims, `crash`, `resume`, `repack`, `save-tail`, `restore-tail`, `truncate` file bytes, `xor` file offset
+`close` claims, `craft` (a file the writer never makes: `src/Cairn.Tape.Check/Craft.cs`), `crash`, `resume`, `repack`, `save-tail`, `restore-tail`, `truncate` file bytes, `xor` file offset
 value, or `xor` with `chunk` = the chunk's index and `offset` in its payload), then
 
 ```powershell

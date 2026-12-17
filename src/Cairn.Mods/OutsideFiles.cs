@@ -43,8 +43,9 @@ namespace Cairn.Mods
         bool PickedExists(string path);
 
         /// <summary>A picked file's bytes (read shared: a recorder may still be writing it). Throws
-        /// <see cref="UnauthorizedAccessException"/> for a file the player did not pick.</summary>
-        byte[] ReadPicked(string path);
+        /// <see cref="UnauthorizedAccessException"/> for a file the player did not pick, and <see cref="InvalidDataException"/>, with
+        /// nothing read, for one larger than <paramref name="maxBytes"/>.</summary>
+        byte[] ReadPicked(string path, long maxBytes);
     }
 
     /// <summary>Where the mods get their <see cref="IOutsideFiles"/>.</summary>
@@ -74,9 +75,10 @@ namespace Cairn.Mods
             catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is PathTooLongException) { return null; }
         }
 
-        private static byte[] ReadShared(string path)
+        private static byte[] ReadShared(string path, long maxBytes)
         {
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (fs.Length > maxBytes) throw new InvalidDataException($"the file is {(fs.Length + (1 << 20) - 1) >> 20} MB, more than a tape can be ({maxBytes >> 20} MB)");
             var b = new byte[fs.Length];
             fs.ReadExactly(b);
             return b;
@@ -144,11 +146,11 @@ namespace Cairn.Mods
 
         public bool PickedExists(string path) => Full(path) is string full && IsPicked(full) && File.Exists(full);
 
-        public byte[] ReadPicked(string path)
+        public byte[] ReadPicked(string path, long maxBytes)
         {
             string full = Full(path);
             if (full == null || !IsPicked(full)) throw new UnauthorizedAccessException("not a file the player picked; Playback reads no other file outside its storage");
-            return ReadShared(full);
+            return ReadShared(full, maxBytes);
         }
     }
 
@@ -161,6 +163,6 @@ namespace Cairn.Mods
         public void Pick(string path) { }
         public IReadOnlyList<string> PickFolder(string folder, string extension) => Array.Empty<string>();
         public bool PickedExists(string path) => false;
-        public byte[] ReadPicked(string path) => throw new UnauthorizedAccessException("reads outside the mod's storage are off");
+        public byte[] ReadPicked(string path, long maxBytes) => throw new UnauthorizedAccessException("reads outside the mod's storage are off");
     }
 }

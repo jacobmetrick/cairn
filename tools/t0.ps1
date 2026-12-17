@@ -15,5 +15,7 @@ if ($LASTEXITCODE) { $failed = $true }
 if ($LASTEXITCODE) { $failed = $true }
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'cairn-tool\t0.ps1')
 if ($LASTEXITCODE) { $failed = $true }
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'tape-fuzz\t0.ps1')
+if ($LASTEXITCODE) { $failed = $true }
 if ($failed) { exit 1 }
 Write-Host 'tools T0: OK'

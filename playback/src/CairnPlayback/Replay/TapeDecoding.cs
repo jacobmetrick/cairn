@@ -218,6 +218,7 @@ internal static class TapeDecoder
                     ? $"No loaded mod declares message type {record.TypeName} (recorded from mod {mod}; is it loaded?)."
                     : $"This game build has no message type {record.TypeName}.",
             };
+        if (MatchedMods.WhyNot(type) is { } why) return new DecodedMessage { Record = record, Error = why };
         try
         {
             var message = (INetMessage)Activator.CreateInstance(type)!;
@@ -244,6 +245,7 @@ internal static class TapeDecoder
     {
         if (!ActionTypesByName.TryGetValue(record.TypeName, out var type))
             return new DecodedAction { Record = record, Error = $"This game build has no action type {record.TypeName}." };
+        if (MatchedMods.WhyNot(type) is { } why) return new DecodedAction { Record = record, Error = why };
         try
         {
             var action = (INetAction)Activator.CreateInstance(type)!;

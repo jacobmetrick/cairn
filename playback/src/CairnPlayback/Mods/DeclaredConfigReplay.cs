@@ -54,6 +54,7 @@ internal static class DeclaredConfigReplay
             try
             {
                 if (!loaded.TryGetValue(value.Mod, out var mod)) lines.Add($"{at}: the mod is not loaded; not applied");
+                else if (!MatchedMods.Has(value.Mod)) lines.Add($"{at}: the tape was not recorded with this version of the mod; not applied");
                 else if (value.IsFile) lines.Add($"{at}: {CompareFile(value, mod)}");
                 else lines.Add($"{at}: {ApplyBaseLib(value)}");
             }

@@ -99,7 +99,7 @@ internal sealed class FloorStrip
                 CustomMinimumSize = new Vector2(40, 40),
                 ExpandIcon = true,
                 IconAlignment = HorizontalAlignment.Center,
-                TooltipText = room.Describe(),
+                TooltipText = TapeText.Plain(room.Describe()),
                 Name = $"CairnFloor{room.Floor}",
             };
             button.AccessibilityName = room.Describe();
