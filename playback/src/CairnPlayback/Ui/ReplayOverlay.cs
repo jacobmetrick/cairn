@@ -971,7 +971,9 @@ internal static class ReplayOverlay
         if (stick && !_stickDown) TogglePanel(fromKey: true, "right stick");
         _stickDown = stick;
         // The mouse is the input again: the panel lets go of the focus, so hover and tooltips work as they do elsewhere.
-        if (!FocusKeeper.WantsFocus() && HasFocus()) _panel!.GetViewport()?.GuiReleaseFocus();
+        // Not from a button the mouse holds down: losing the focus would end its press and its held look (0.46.5).
+        if (!FocusKeeper.WantsFocus() && HasFocus() && !(_keeper!.Owner is Button held && OverlaySkins.IsHeld(held)))
+            _panel!.GetViewport()?.GuiReleaseFocus();
         GameFocus.Frame(_keeper!, _panel!.Visible);
         LeaveUnusable();
         _hadFocus = HasFocus();

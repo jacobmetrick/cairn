@@ -839,6 +839,15 @@ playing, Details open, Take over armed) now show too (they had no look of their 
 skin's pushed-in one. Each press and release of a skinned button is logged ("Overlay: CairnStep held down", "let go"), so a
 window test can tell a look not seen from a press not read.
 
+0.46.5, **why the user never saw it** (a touchpad pressed and held, the window's log of 0.46.4: "held down", then "let go after
+0 ms (button up)"): with the mouse as the input the overlay gives the focus back to the game the frame after a click
+(`ReplayOverlay`'s frame, and the key's own deferred release), and a Godot button that loses the focus while pressed ends its
+press (`button_up`), so the held look came off at once and the press itself was cancelled (the button fired only through
+`UiKit.WatchRelease`'s fallback). The focus is now let go only once no key is held; a `button_up` with the mouse button still down
+is no release. My scripts and real-mouse tries never saw it: the UI check holds the focus (`FocusKeeper.ForceFocus`), and those
+windows had the keys' focus. `hold:` now runs as a mouse player (mouse mode, the focus not forced): on 0.46.4 it fails
+("held is not the skin's pushed-in look … Hover"). The log lines say how long a key was held and why it was let go. `hold:NAME:fire` lets go over the key: Step must move exactly one decision (it does).
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
