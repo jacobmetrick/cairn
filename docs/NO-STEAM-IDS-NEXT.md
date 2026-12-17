@@ -5,21 +5,19 @@ capability 14). What it was proved on is in `FEATURE-PARITY.md`, "No Steam IDs i
 untested, and the order to test it in: local tests first, because they take minutes and a Steam run needs two people and
 two machines.
 
-## 1. Locally, now (recommended first)
+## 1. Locally, now (done 2026-12-17, Recorder 1.23.1, Playback 0.44.1)
 
-The scripted co-op runs of 2026-12-16 were left in progress, so the game wrote no `.run` for them, and three parts of
-Playback were never run in the game. A scripted co-op run **played to its end** (sts2-envs `drive`, three players,
-`-JoinerIds` long and out of seat order) gives the `.run` they need:
+All local checks passed in `cn-standin-3p` (v0.115.0, 3 players, `-JoinerIds 76561198000000200,76561198000000100`,
+save-and-quit `Continue` on all 3 seats, won to completion so `1797508280.run` was written; 0 ID hits in both
+`Cairn.Tape.Check ids` and `scan-ids`) and `cn-standin-mod` (v0.114.0, 2 players with Downfall and long joiner ID):
 
-| Check | How | What passes |
+| Check | How | Result |
 |---|---|---|
-| Run History's seats on a `.run` page | `--cairn-ui`: `open`, pick the run, `seat:1`, `seat:2`, `seat:3`, `replay`, `quit` | Each icon opens that seat's own tape; "watched as" only where a seat has no tape; the way back from a replay lands on the right icon (`HistoryRun.TapeIdOf`, `PageIdOf`) |
-| The page of a tape with no `.run` | the same with the `.run` moved aside | The players read "Player N", not "1", "2", "3" (`RunHistoryTapes.TapePageName`) |
-| Real names in a replay | An `mp_names.json` in the env's game folder naming the long test IDs (the game's no-Steam platform reads it); replay the run from Run History | The overlay and the game's labels show those names through the stand-ins (`Replay/PlayerNames.cs`), and "Player N" when the `.run` is missing or does not match seat by seat |
-
-Also locally: **a mod's message left out.** A few minutes of a modded co-op game with long joiner IDs, with a Workshop mod
-that sends its own net messages, to see the generic rule work in the game: a message that can't be packed again, or still
-holds an ID, is written with kind 13 key 9 and no payload, and the replay passes over it.
+| Run History's seats on a `.run` page | `--cairn-ui`: `open`, `pick:STANDIN3P1`, `seat:1`, `seat:2`, `seat:3`, `replay`, `watch:1`, `watch:2`, `quit`, `page` (with all 3 seats, and with seat 3's tape removed) | **Passed:** each icon picks its own tape despite out-of-order IDs; missing seat 3 shows "watched as player 3" and returns to seat 3; mid-replay `Watch as` keeps names and lands back on the watched icon |
+| The page of a tape with no `.run` | `.run` moved aside; `--cairn-ui`: `open`, `pick:STANDIN3P1`, `names:Player+1/Player+2/Player+3`, `replay`, `names:Player+1/Player+2/Player+3`, `quit`, `page` | **Passed:** players read "Player 1", "Player 2", "Player 3" on Run History and in the replay |
+| Real names in a replay | `mp_names.json` naming the three IDs (`Alice`, `Bob`, `Carol`); `--cairn-ui` `names:Alice/Bob/Carol` on Run History and during replay (game labels and overlay seat tooltips); then mismatched `.run` (swapped joiner IDs) | **Passed:** real names shown in game labels and overlay tooltips (`Playback 0.44.1`); mismatched `.run` logs mismatch and falls back to "Player 1", "Player 2", "Player 3" |
+| Seek and Back on stand-in co-op tapes | `--cairn-check-seek=all --cairn-check-replay` and `--cairn-check-back=rooms:3` on all 3 seats of `STANDIN3P1` | **Passed:** 9/9 seek+replay clean, 3/3 Back sweeps clean (18 Backs, 0 differing checksums) |
+| Mod net message with long joiner ID | `cn-standin-mod` (Downfall with `PrismaticOption=VanillaOnly`, sending `PrismaticConfigMessage` carrying `OwnerNetId`) + replay of a copy with key 9 left-out mod messages | **Passed:** `PrismaticConfigMessage` swapped `OwnerNetId` to stand-in `2` cleanly (0 ID hits in `ids` and `scan-ids`, 2/2 clean replay); Playback passes over kind 13 key 9 left-out mod messages cleanly |
 
 ## 2. The second Steam run (after step 1)
 

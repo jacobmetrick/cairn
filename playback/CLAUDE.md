@@ -799,6 +799,13 @@ a page drawn from a stand-in tape names players "Player N"; co-op runs are joine
 tell two groups of one seed apart less than IDs did). A mod's message the Recorder left out (kind 13 key 9, no payload) is
 information. Older tapes with real IDs play as before.
 
+0.44.1: `PlayerNames` no longer caches a missing `.run` (a run finished in the same launch shows real names on its next replay);
+`ReplayOverlay` shows `PlayerNames.DisplayName` on the Watch as buttons/tooltips and Attention header; `HistoryRun.SeatForPage`
+and `IsSeatFor` match stand-in and pre-1.23.0 seats per seat so mixed co-op runs resolve both; `--cairn-ui` gains `names:A/B/C`
+to check display names on Run History and in a replay (game labels and overlay seat tooltips). Proved in `cn-standin-3p`
+(v0.115.0, 3 players, out-of-order long joiner IDs, `mp_names.json`, with/without `.run`, mismatched `.run`, mid-replay Watch as,
+seek-all 9/9, Back `rooms:3` 3/3) and `cn-standin-mod` (v0.114.0, Downfall `PrismaticConfigMessage`).
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

@@ -27,17 +27,38 @@ namespace CairnPlayback.Core
         public TapeRow SeatFor(ulong? netId) => SeatOf(netId);
 
         /// <summary>
+        /// The seat's tape for <paramref name="pageId"/> on a Run History page (matching stand-in seats by stand-in and
+        /// pre-1.23.0 seats by real ID, so mixed runs work per seat), else a tape with no seat, else the first.
+        /// </summary>
+        public TapeRow SeatForPage(ulong pageId, IEnumerable<ulong> pagePlayers)
+        {
+            if (!HasRunFile || !Seats.Any(s => s.IdFree)) return SeatOf(pageId);
+            var numbers = Cairn.Tape.PlayerNumbers.Assign(pagePlayers);
+            bool hasStandIn = numbers.TryGetValue(pageId, out ulong standIn);
+            return Seats.FirstOrDefault(s => s.LocalNetId is ulong own && (s.IdFree ? hasStandIn && own == standIn : own == pageId))
+                ?? Seats.FirstOrDefault(s => s.LocalNetId == null) ?? Seats.FirstOrDefault();
+        }
+
+        /// <summary>True when <paramref name="seat"/> is the tape recorded by <paramref name="pageId"/> on the page.</summary>
+        public bool IsSeatFor(TapeRow seat, ulong pageId, IEnumerable<ulong> pagePlayers)
+        {
+            if (seat == null || seat.LocalNetId is not ulong own) return false;
+            return own == TapeIdOf(pageId, pagePlayers, seat);
+        }
+
+        /// <summary>
         /// A player of a run's page as its tapes name them. The page of a run with a <c>.run</c> names its players by their real
         /// IDs, and a tape with stand-ins (format spec 5.14) by 1, 2, 3…: the stand-in is worked out from the page's players as
         /// the Recorder works it out from the run's (<see cref="Cairn.Tape.PlayerNumbers.Assign"/>). Else the ID as it is.
         /// </summary>
-        public ulong TapeIdOf(ulong pageId, IEnumerable<ulong> pagePlayers) =>
-            HasRunFile && Seats.Any(s => s.IdFree) && Cairn.Tape.PlayerNumbers.Assign(pagePlayers).TryGetValue(pageId, out ulong standIn) ? standIn : pageId;
+        public ulong TapeIdOf(ulong pageId, IEnumerable<ulong> pagePlayers, TapeRow seat = null) =>
+            HasRunFile && (seat != null ? seat.IdFree : Seats.Any(s => s.IdFree))
+            && Cairn.Tape.PlayerNumbers.Assign(pagePlayers).TryGetValue(pageId, out ulong standIn) ? standIn : pageId;
 
         /// <summary>The page's ID of a player a tape names (<see cref="TapeIdOf"/> the other way).</summary>
-        public ulong? PageIdOf(ulong? tapeId, IEnumerable<ulong> pagePlayers)
+        public ulong? PageIdOf(ulong? tapeId, IEnumerable<ulong> pagePlayers, TapeRow seat = null)
         {
-            if (tapeId is not ulong id || !HasRunFile || !Seats.Any(s => s.IdFree)) return tapeId;
+            if (tapeId is not ulong id || !HasRunFile || !(seat != null ? seat.IdFree : Seats.Any(s => s.IdFree))) return tapeId;
             foreach (var kv in Cairn.Tape.PlayerNumbers.Assign(pagePlayers)) if (kv.Value == id) return kv.Key;
             return tapeId;
         }

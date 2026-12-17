@@ -15,28 +15,51 @@ namespace CairnRecorder;
 /// </summary>
 internal static class StandIns
 {
+    private static bool _hasLocalId, _inSession;
     /// <summary>The map of the session recording now, else the local player's own ID and folders (for the log).</summary>
-    private static PlayerIdMap _current = Make(new ulong[] { 1 }, 1);
+    private static PlayerIdMap _current = Make(new ulong[] { 1 }, 1, out _hasLocalId);
 
     /// <summary>Text for the game's log: no player's ID or folder (format spec 5.14: never log an ID).</summary>
     public static string Scrub(string message)
     {
-        try { return _current.Text(message); }
+        try
+        {
+            // If Steam initialized after ModEntry.Initialize(), pick up the local account ID as soon as it is available.
+            if (!_hasLocalId && !_inSession)
+            {
+                try
+                {
+                    ulong id = PlatformUtil.GetLocalPlayerId(PlatformUtil.PrimaryPlatform);
+                    if (PlayerNumbers.IsAccountId(id))
+                        _current = Make(new ulong[] { 1 }, 1, out _hasLocalId);
+                }
+                catch { /* platform not ready yet */ }
+            }
+            return _current.Text(message);
+        }
         catch { return message; }
     }
 
     /// <summary>The map and last check for a session of <paramref name="state"/>, the local player being <paramref name="local"/>.</summary>
     public static (PlayerIdMap Map, IdScan Scan) For(RunState state, ulong local)
     {
-        var map = Make(state.Players.Select(p => p.NetId), local);
+        var map = Make(state.Players.Select(p => p.NetId), local, out bool gotLocal);
+        if (gotLocal) _hasLocalId = true;
+        _inSession = true;
         _current = map;
         return (map, new IdScan(map.Map.Keys));
     }
 
-    private static PlayerIdMap Make(IEnumerable<ulong> players, ulong local)
+    private static PlayerIdMap Make(IEnumerable<ulong> players, ulong local, out bool hasLocalAccountId)
     {
+        hasLocalAccountId = false;
         var aliases = new List<(ulong, ulong)>();
-        try { aliases.Add((PlatformUtil.GetLocalPlayerId(PlatformUtil.PrimaryPlatform), local)); }
+        try
+        {
+            ulong id = PlatformUtil.GetLocalPlayerId(PlatformUtil.PrimaryPlatform);
+            aliases.Add((id, local));
+            hasLocalAccountId = PlayerNumbers.IsAccountId(id);
+        }
         catch { /* no platform: only the players' own IDs */ }
         return PlayerIdMap.For(players, aliases, Folders());
     }

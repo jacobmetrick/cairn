@@ -1043,6 +1043,20 @@ static class SelfTest
             $"history: a seat with several tapes picks its fullest ({e.SeatFor(1).FileName}, {e.SeatFor(2).FileName})");
         Check(coop.Count(r => r.Seed == "F") == 2, "history: single-player runs of one seed are never joined");
 
+        // Stand-in seats (format spec 5.14) and mixed old+new seats on one .run page: IDs out of seat order.
+        ulong p1 = 1, p2 = 76561198000000200UL, p3 = 76561198000000100UL; // stand-ins: p1->1, p3->2, p2->3
+        var pageIds = new[] { p1, p2, p3 };
+        var sNew1 = Coop("G", 500, 1, "g1.cairn", 100, players: "1,2,3"); sNew1.IdFree = true;
+        var sNew2 = Coop("G", 500, 3, "g2.cairn", 100, players: "1,2,3"); sNew2.IdFree = true;
+        var sOld3 = Coop("G", 500, p3, "g3-old.cairn", 100, players: $"{p1},{p2},{p3}"); sOld3.IdFree = false;
+        var mixed = new HistoryRun { Name = "500.run", HasRunFile = true, Seed = "G", StartTime = 500, Seats = new List<TapeRow> { sNew1, sNew2, sOld3 } };
+        Check(mixed.SeatForPage(p1, pageIds) == sNew1 && mixed.SeatForPage(p2, pageIds) == sNew2 && mixed.SeatForPage(p3, pageIds) == sOld3,
+            "history: SeatForPage matches stand-in seats and pre-1.23.0 seats on the same .run");
+        Check(mixed.IsSeatFor(sNew2, p2, pageIds) && mixed.IsSeatFor(sOld3, p3, pageIds) && !mixed.IsSeatFor(sNew1, p2, pageIds),
+            "history: IsSeatFor distinguishes stand-in and real-ID seats");
+        Check(mixed.PageIdOf(sNew2.LocalNetId, pageIds, sNew2) == p2 && mixed.PageIdOf(sOld3.LocalNetId, pageIds, sOld3) == p3,
+            "history: PageIdOf maps stand-in seat back to page ID and leaves old seat ID alone");
+
         // Take over (docs/TAKE-OVER.md section 7): a branch is its own entry, by when it was taken over, never the .run's.
         var taken = Row("B", 200, null, "b1_take1.cairn");
         taken.BranchedAt = 250;

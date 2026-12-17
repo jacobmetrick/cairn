@@ -79,7 +79,7 @@ internal static class ReplayOverlay
         var text = lines.Take(Max).Select(l => l.Text).ToList();
         if (lines.Count > Max) text.Add($"… {lines.Count - Max} more (in the replay log)");
         if (lines.Count > Max) foreach (var l in lines.Skip(Max)) ModEntry.Log($"attention: {l.Text}");
-        if (c.Script.ViewsAnotherPlayer && text.Count > 0) text.Insert(0, $"Recorded by player {recording + 1}'s game (what they were offered, and what each player looked at):");
+        if (c.Script.ViewsAnotherPlayer && text.Count > 0) text.Insert(0, $"Recorded by {PlayerNames.DisplayName(recording + 1)}'s game (what they were offered, and what each player looked at):");
         _attentionText.Text = text.Count == 0 ? "Nothing recorded before this decision." : string.Join("\n", text.Take(40).Select(t => TapeText.Plain(t)));
     }
 
@@ -379,19 +379,23 @@ internal static class ReplayOverlay
         int watched = s.WatchedPlayer, recording = s.RecordingPlayer;
         // Another seat watched now: the attention lines are named again.
         if (watched != _seatShown) { _seatShown = watched; _attentionAt = null; }
+        string recName = PlayerNames.DisplayName(recording);
         for (int i = 0; i < SeatButtons.Count; i++)
         {
             var b = SeatButtons[i];
             int player = i + 1;
             bool current = player == watched;
+            string name = PlayerNames.DisplayName(player);
             b.Disabled = current || !s.CanWatch;
             b.AddThemeColorOverride("font_color", current ? UiKit.Gold : UiKit.Text);
             b.AddThemeColorOverride("font_disabled_color", current ? UiKit.Gold : UiKit.Dim);
             ShowPortrait(b, player, current);
-            string whose = player == recording ? "their own tape" : $"from player {recording}'s tape";
+            if (b.GetNodeOrNull<TextureRect>("Portrait")?.Texture == null) b.Text = name;
+            b.AccessibilityName = $"Watch as {name}";
+            string whose = player == recording ? "their own tape" : $"from {recName}'s tape";
             b.TooltipText = current
-                ? $"Player {player}: watched now ({whose})"
-                : $"Watch as player {player}: go on from this decision as that player ({whose}); the run is loaded again here, it does not start over"
+                ? $"{name}: watched now ({whose})"
+                : $"Watch as {name}: go on from this decision as {name} ({whose}); the run is loaded again here, it does not start over"
                   + (!s.CanWatch && !s.Ended ? ". Not now: the replay must wait at a decision" : "");
         }
     }

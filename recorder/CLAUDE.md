@@ -221,7 +221,7 @@ A tape holds no player's account ID (`../docs/design/reports-and-sharing.md` 5.2
 - **Resume:** the loaded save goes through the same map before `SaveHash`; a tape in progress without capability 14 is not
   continued (`PlanResume`). A branch (Take over) of a tape with stand-ins goes on with them; of an older tape, with its real
   IDs and no promise.
-- **The log** (`ModEntry.Log`) goes through the same text replacement: no ID or home folder in the game's log from here.
+- **The log** (`ModEntry.Log`) goes through the same text replacement: no ID or home folder in the game's log from here (1.23.1: `StandIns.Scrub` lazily picks up the local account ID if Steam initializes after `ModEntry.Initialize()`).
 - `Cairn.Tape.Check ids <tapes> [--run FILE.run] [--apply]` searches every decoded byte of a tape for IDs (`src/CLAUDE.md`).
 
 ## A resume before its action (1.21.2)

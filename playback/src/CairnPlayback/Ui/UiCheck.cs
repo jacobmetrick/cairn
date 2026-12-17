@@ -635,6 +635,35 @@ internal static partial class UiCheck
                 return RunHistoryTapes.Screen != null && RunHistoryTapes.PageProblem() is { } back ? "back in Run History: " + back : null;
             case "page": // Run History's page whole: its selected player icon live and of the shown run, not out of date
                 return RunHistoryTapes.PageProblem();
+            case "names": // names:A/B/C: player display names (+ for a space), in a replay (game labels and overlay seat tooltips) or on Run History's page (0.44.1)
+            {
+                var expected = arg.Split('/').Select(s => s.Replace('+', ' ')).ToList();
+                if (ReplayController.Active != null && MegaCrit.Sts2.Core.Runs.RunManager.Instance.DebugOnlyGetState() is { } st)
+                {
+                    var got = st.Players.Select(p => MegaCrit.Sts2.Core.Platform.PlatformUtil.GetPlayerNameRaw(MegaCrit.Sts2.Core.Platform.PlatformType.None, p.NetId)).ToList();
+                    if (!got.SequenceEqual(expected))
+                        return $"replay game names: expected [{string.Join(", ", expected)}], got [{string.Join(", ", got)}]";
+                    for (int i = 0; i < expected.Count; i++)
+                    {
+                        var btn = Find<Button>($"CairnSeat{i + 1}");
+                        if (btn == null) return $"overlay seat {i + 1} button not found";
+                        string tip = btn.TooltipText ?? "";
+                        if (!tip.Contains(expected[i], StringComparison.Ordinal))
+                            return $"overlay seat {i + 1} tooltip \"{tip}\" does not contain \"{expected[i]}\"";
+                    }
+                    ModEntry.Log($"UiCheck: names: replay game and overlay matched {expected.Count} seat(s)");
+                    return null;
+                }
+                if (RunHistoryTapes.Screen != null)
+                {
+                    var got = RunHistoryTapes.ShownPlayerNames();
+                    if (!got.SequenceEqual(expected))
+                        return $"Run History names: expected [{string.Join(", ", expected)}], got [{string.Join(", ", got)}]";
+                    ModEntry.Log($"UiCheck: names: Run History page matched {expected.Count} seat(s)");
+                    return null;
+                }
+                return "names: neither in a replay nor on Run History";
+            }
             case "entry": // entry:next|prev: the older or newer page, as the screen's arrows; then the page must be whole
             {
                 if (RunHistoryTapes.StepEntry(arg == "prev" ? -1 : 1) is { } moved) return moved;

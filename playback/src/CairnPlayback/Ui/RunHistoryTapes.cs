@@ -268,7 +268,7 @@ internal static class RunHistoryTapes
         {
             if (_run == null) return;
             TapeQuote(__instance);
-            _seat = _run.SeatFor(TapeId(playerIcon.Player.Id));
+            _seat = _run.SeatForPage(playerIcon.Player.Id, PagePlayers);
             _watch = WatchFor(playerIcon.Player.Id);
             CloseChooser();
             ShowSeatState();
@@ -283,18 +283,15 @@ internal static class RunHistoryTapes
     /// </summary>
     private static int? WatchFor(ulong playerId)
     {
-        if (_seat is not { Coop: true, LocalNetId: ulong own } || own == TapeId(playerId)) return null;
+        if (_seat is not { Coop: true, LocalNetId: not null } || (_run?.IsSeatFor(_seat, playerId, PagePlayers) ?? false)) return null;
         int slot = PlayerNumber(playerId);
         return slot > 0 ? slot : null;
     }
 
     private static IEnumerable<ulong> PagePlayers => _shown?.Players?.Select(p => p.Id) ?? Enumerable.Empty<ulong>();
 
-    /// <summary>A page's player as the shown run's tapes name them (stand-ins, format spec 5.14; <see cref="HistoryRun.TapeIdOf"/>).</summary>
-    private static ulong TapeId(ulong pageId) => _run?.TapeIdOf(pageId, PagePlayers) ?? pageId;
-
     /// <summary>A tape's player as the shown page names them.</summary>
-    private static ulong? PageId(ulong? tapeId) => _run?.PageIdOf(tapeId, PagePlayers) ?? tapeId;
+    private static ulong? PageId(TapeRow? seat) => seat == null ? null : (_run?.PageIdOf(seat.LocalNetId, PagePlayers, seat) ?? seat.LocalNetId);
 
     /// <summary>
     /// A player's name on a page drawn from a tape with stand-ins: the game would ask the platform for the name of "2" and show
@@ -306,6 +303,11 @@ internal static class RunHistoryTapes
         int n = PlayerNumber(id);
         return n > 0 ? $"Player {n}" : null;
     }
+
+    /// <summary>The display names shown for the current Run History page's players (for the headless UI check).</summary>
+    internal static IReadOnlyList<string> ShownPlayerNames() =>
+        _shown?.Players == null ? Array.Empty<string>()
+        : _shown.Players.Select(p => MegaCrit.Sts2.Core.Platform.PlatformUtil.GetPlayerNameRaw(_shown.PlatformType, p.Id)).ToList();
 
     /// <summary>The player's number on the shown page (1 for the first, the host's slot), or 0.</summary>
     private static int PlayerNumber(ulong? playerId)
@@ -539,7 +541,7 @@ internal static class RunHistoryTapes
 
     private static string CharmTip() =>
         _seat == null ? "" : $"Recorded by Cairn ({_seat.FileName}{(_run!.Seats.Count > 1 ? $", one of {_run.Seats.Count} seats" : "")}). "
-            + (_watch is int w ? $"Player {w} has no tape of their own: this is player {PlayerNumber(PageId(_seat.LocalNetId))}'s tape, watched as player {w}. " : "")
+            + (_watch is int w ? $"Player {w} has no tape of their own: this is player {PlayerNumber(PageId(_seat))}'s tape, watched as player {w}. " : "")
             + (_seat.BranchedAt is long taken ? $"Taken over from a replay of {TapeText.Plain(_seat.BranchOf, 80)} on {DateTimeOffset.FromUnixTimeSeconds(taken).LocalDateTime:yyyy-MM-dd HH:mm}{(_seat.BranchFloor > 0 ? $" at floor {_seat.BranchFloor}" : "")}, then played on. " : "")
             + (Refusal() is { } refused
                 ? $"It can't be replayed in this game: {refused}"
@@ -1010,11 +1012,11 @@ internal static class RunHistoryTapes
             // replay), else the tape's own seat.
             int? watched = _returnWatch;
             _returnWatch = null;
-            ulong? pick = watched is int w && _shown?.Players is { } shownPlayers && w >= 1 && w <= shownPlayers.Count ? shownPlayers[w - 1].Id : PageId(seat.LocalNetId);
+            ulong? pick = watched is int w && _shown?.Players is { } shownPlayers && w >= 1 && w <= shownPlayers.Count ? shownPlayers[w - 1].Id : PageId(seat);
             if (pick is ulong id && IconOf(screen, id) is { } icon)
                 AccessTools.Method(typeof(NRunHistory), "SelectPlayer")?.Invoke(screen, new object[] { icon });
             _seat = seat;
-            _watch = pick is ulong p && TapeId(p) != seat.LocalNetId ? WatchFor(p) : null;
+            _watch = pick is ulong p && !run.IsSeatFor(seat, p, PagePlayers) ? WatchFor(p) : null;
             ShowSeatState();
             ModEntry.Log($"Run History: back on the replayed run {run.Name}");
             ShowFailed();
@@ -1031,7 +1033,7 @@ internal static class RunHistoryTapes
         int count = (RunNamesField?.GetValue(screen) as List<string>)?.Count ?? 0;
         var focus = screen.GetViewport()?.GuiGetFocusOwner();
         string tape = _run == null ? "no tape" : $"tape {_seat?.FileName} ({(_run.HasRunFile ? "with its .run" : "tape only")}, {_run.Seats.Count} seat(s)"
-            + (_seat?.Coop == true ? $", player {PlayerNumber(PageId(_seat.LocalNetId))}'s{(_watch is int w ? $" watched as player {w}" : "")}" : "") + ")";
+            + (_seat?.Coop == true ? $", player {PlayerNumber(PageId(_seat))}'s{(_watch is int w ? $" watched as player {w}" : "")}" : "") + ")";
         string chooser = ChooserOpen
             ? $"chooser floor {_chooserFloor}: {string.Join(" ", UiCheckNames(_chooser!))}"
             : "no chooser";

@@ -25,12 +25,12 @@ internal static class PlayerNames
     /// <summary>True while a real ID's name is asked of the platform (the name patch lets the game answer).</summary>
     public static bool Asking => _inside;
 
-    /// <summary>Finds the `.run` of <paramref name="tape"/>'s run (once per tape) and the real ID of each stand-in.</summary>
+    /// <summary>Finds the `.run` of <paramref name="tape"/>'s run (once resolved per tape) and the real ID of each stand-in.</summary>
     public static void ForTape(PlaybackTape tape, IReadOnlyList<ulong> players)
     {
         string key = $"{tape.Tape.Header.GetText(1)}|{tape.Tape.Header.Get(5)?.GetInt(9)}|{string.Join(",", players)}";
-        if (_forTape == key) return;
-        _forTape = key;
+        if (_forTape == key && _real != null) return;
+        _forTape = null;
         _real = null;
         try
         {
@@ -52,9 +52,19 @@ internal static class PlayerNames
             }
             _real = ids.ToDictionary(id => numbers[id], id => id);
             _platform = history.PlatformType;
+            _forTape = key;
             ModEntry.Log($"Player names: from the run's .run ({ids.Count} players, platform {_platform}).");
         }
         catch (Exception ex) { ModEntry.LogError("Player names: " + ex.Message); _real = null; }
+    }
+
+    /// <summary>The display name for 1-based player <paramref name="slot"/> in the active replay (real name from `.run`, else "Player N").</summary>
+    public static string DisplayName(int slot)
+    {
+        var players = MegaCrit.Sts2.Core.Runs.RunManager.Instance.DebugOnlyGetState()?.Players;
+        if (players != null && slot >= 1 && slot <= players.Count && Of(players[slot - 1].NetId) is { } name)
+            return name;
+        return $"Player {slot}";
     }
 
     /// <summary>The player's real name for a stand-in of the tape being replayed, else null (the caller shows "Player N").</summary>
