@@ -31,6 +31,7 @@ closed file, built otherwise) and whether the built index matches it.
 | branched | A branched tape (spec 5.11): header key 121, the source's records first with their numbers, the live play after the copy end, no Session at the hand-off |
 | unknown-data | Unknown kinds, keys and every CBOR item a reader must accept, kept as written |
 | coop-console | Multiplayer header keys, a teammate's NetMessage, console records and the index's console summary |
+| coop-standins | Player stand-ins (capability 14, spec 5.14): the recording host is 2 because its real ID is the larger, owners, keys, a save and a checksum label in stand-ins, a mod's message left out (kind 13 key 9) |
 | opened | Openings (kind 19, capability 13): bought, closed, nested, a teammate's pick before its opening, a chest |
 | corrupt-middle-chunk | A bad CRC before the end: read up to it, damage |
 | trailer-cut | A close cut short: read as in progress, the lone index chunk ignored |

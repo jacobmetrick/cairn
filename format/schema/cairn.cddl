@@ -143,7 +143,7 @@ reward-claim = { 0 => 8, 2 => uint, 3 => uint, ? 4 => tstr, ? 5 => bool, ? 6 => 
 shop-buy = { 0 => 9, 2 => uint, 3 => int, ? 4 => tstr, 5 => uint, ? 6 => bool, ? 7 => [* uint], ? 8 => net-id, common, unknown }
 rest-option = { 0 => 10, 2 => tstr, ? 3 => [* uint], 4 => bool, ? 5 => net-id, common, unknown }
 play-resolved = { 0 => 12, 2 => int, 3 => tstr, common, unknown }
-net-message = { 0 => 13, 2 => net-id, 3 => tstr, 4 => bstr, 5 => uint, ? 6 => true, ? 7 => tstr, ? 8 => true, common, unknown }
+net-message = { 0 => 13, 2 => net-id, 3 => tstr, ? 4 => bstr, 5 => uint, ? 6 => true, ? 7 => tstr, ? 8 => true, ? 9 => tstr, common, unknown }   ; 4 absent when 9 (left out, spec 5.14)
 mod-state = { 0 => 14, 2 => 1..3, ? 3 => [* any], ? 4 => { * tstr => { * tstr => any } }, ? 6 => [* tstr], ? 7 => [* any], ? 8 => [* tstr], common, unknown }
 console-command = { 0 => 15, 2 => tstr, ? 3 => [* tstr], ? 4 => net-id, ? 5 => uint, 6 => bool, 7 => bool, common, unknown }
 mod-choice = { 0 => 16, 2 => net-id, 5 => tstr, ? 6 => tstr, ? 8 => { * int => any }, ? 9 => rng-counters, ? 10 => uint, ? 11 => player-rng, common, unknown }

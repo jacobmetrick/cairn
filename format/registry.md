@@ -10,8 +10,9 @@ registry is fleshed out; the CDDL schema gives every type.
 
 **Cap** is the capability flag (section 6) that promises the key; blank means any tape may hold it.
 
-Conventions: *opt* = absent when there is no value. `net ID` = a player's 64-bit net ID (1 in single player; in co-op it
-can be a platform account ID, so tools must not print it). Text model IDs are `CATEGORY.ENTRY`.
+Conventions: *opt* = absent when there is no value. `net ID` = a player's 64-bit net ID (1 in single player). With capability
+14 (spec 5.14) a co-op net ID is a stand-in, 1, 2, 3… in the order of the real IDs; in an older tape it can be a platform
+account ID, so tools must not print it. Text model IDs are `CATEGORY.ENTRY`.
 
 ## 1. Header keys
 
@@ -239,7 +240,7 @@ without a card, was written by Cairn Recorder 1.21.0 alone, for a day; kind 19 s
 |---|---|---|---|---|---|
 | 6 | 2 | text | The recorder's error message. | | core 6.7 |
 | 7 | 2 | uint | Checksum ID. | 7 | core 6.8 |
-| 7 | 3 | uint | Checksum value. | 7 | core 6.8 |
+| 7 | 3 | uint | Checksum value (with capability 14: over the stand-ins, spec 5.14). | 7 | core 6.8 |
 | 7 | 4 | text | Context. | 7 | core 6.8 |
 | 7 | 5 | bytes | *opt* `NetFullCombatState`, as bytes (spec 5.8). | 8 | core 6.8 |
 | 7 | 6 | | Not written (SPGN's text copy). | | core 6.8 |
@@ -278,7 +279,7 @@ As their sources, without key 1 (anchor):
 
 | Kind | Keys | Source |
 |---|---|---|
-| 13 | 2 sender net ID, 3 message class name, 4 bytes, 5 type ID, 6 deferred, 7 owning mod ID, 8 released before the run | E1 |
+| 13 | 2 sender net ID, 3 message class name, 4 bytes, 5 type ID, 6 deferred, 7 owning mod ID, 8 released before the run, 9 left out (spec 5.14: a mod's message whose players' IDs could not be replaced; why, text; then no key 4) | E1, new (9) |
 | 14 | 2 occasion, 3 save entries, 4 declared config, 5 reserved, 6 left out, 7 removed members, 8 scanned mods | E13 B, C (cap 11) |
 | 15 | 2 command, 3 arguments, 4 issuing net ID, 5 game action ID, 6 networked, 7 debug only | E14 |
 | 16 | 2 owner, 5 screen type name, 6 completion field, 8 result, 9 run RNG, 10 outcome, 11 player RNG | E13 E |
@@ -397,6 +398,7 @@ integrity are not used), 132 console summary (E14). Spec section 4 has the layou
 | 11 | Mod state (kind 14, Boundary 30, Checkpoint 7). |
 | 12 | Co-op seat logs (NetMessage 13 for teammates, every player's state). |
 | 13 | Openings (kind 19 for every purchase, rest option, card, removal and upgrade reward and chest a player opens). |
+| 14 | Player stand-ins (spec 5.14): no platform account ID anywhere; net IDs from 2^32 up are 1, 2, 3… in the real IDs' order, and checksums are computed over them. Cairn Recorder 1.23.0 on. |
 
 ## 7. Freed numbers
 

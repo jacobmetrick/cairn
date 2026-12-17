@@ -467,6 +467,43 @@ pace is not offered as the run's. A tape is a recording of a replay when it has 
 keys disagree on more stretches than they agree on: the old Cairn Playback drives the game's timer too but tells the
 recorder nothing, so its re-records have no key 146.
 
+
+### 5.14 Player stand-ins (capability 14)
+
+A tape holds no player's platform account ID (a Steam ID): the players never agreed to be in someone's report or share,
+and an ID leads to a person's profile. So a tape can be passed on as it is, with no cleaning step.
+
+- **The numbers.** A net ID below 2^32 is no account (1 in single player; a local test game's 1, 1000, 2000) and stays as
+  it is. Net IDs from 2^32 up get the numbers after the largest small one (in a Steam run 1, 2, 3…), **in the numeric
+  order of the real IDs**, not the seats': the game orders some effects by net ID (`DeterministicModelComparer`), so
+  another order could change a fight. The game's random numbers use the seat. Every player's machine, and every resume
+  or rejoin, gets the same numbers from the same set of players. Other IDs of a player (the local player's account ID,
+  which names the game's account folder in paths) get that player's number.
+- **Replaced as the recorder writes**, everywhere: header (keys 120, 142), every record's owners, senders, map keys and
+  texts, the saves of checkpoints and the RunEnd (numbers, map keys, and the map drawings, which the game packs as gzip
+  and base64: unpacked, replaced, packed again), and the packed bytes of actions, choices, messages and full dumps. The
+  game writes a net ID as a 64-bit field at any bit position, so these are replaced in place, the same length, at every
+  bit offset. The checksum label (key 4) names players too. Text also loses the player's home and the game's user data
+  folders (`~`, `user:/`), as mod state does (E13 section 6): an error text (Fault key 2) can hold a path.
+- **Checksums** (kind 7) are the game's own over the same state with stand-ins, which is what a replay with stand-ins
+  computes. The game's original value is never written: with everything else known, an ID could be worked back from it.
+  One whose state keeps an ID that a same-length swap can't replace is left out.
+- **A mod's message** (kind 13 with key 7) may pack an ID any way. In a run with account IDs it must read back into its
+  type and write the same bytes, before and after the swap, and no known ID may be left in it; else it is written with key
+  9 (why, text) and no payload (key 4). No mod is named: the rule is generic.
+- **The last check:** before a record or the header is written, its bytes are searched for every known ID: as a 64-bit
+  field at every bit offset, big-endian, as decimal text (ASCII and UTF-16, at every bit offset) and hexadecimal, a Steam
+  ID's account number as text, any individual Steam ID as text or a CBOR number, and inside gzip streams. On a hit the
+  record is not written: a Fault (kind 6, saying which form, never the ID) stands in its place and the recorder writes
+  nothing more to the tape, which stays in progress. A header with a hit is never written.
+- **Resume.** A loaded save holds the real IDs; the recorder puts it through the same replacement before comparing it
+  with the checkpoints (5.6). A tape in progress without capability 14 is not continued: a new tape starts mid-run.
+- **Readers** replay with the stand-ins as net IDs. A reader on the machine of one of the players may match the run's
+  history file (`<start_time>.run`, header 146 key 1 or run params key 9, and the seed) and work out each stand-in from
+  its real IDs, to show real names. Names are never written to a tape.
+- **Older tapes** (without capability 14) hold the real IDs and still play; a reader that passes tapes on (reports,
+  shares) refuses them.
+
 ## 6. Reading
 
 ### 6.1 Closed or in progress
