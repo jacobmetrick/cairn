@@ -142,7 +142,7 @@ From `../../format/registry.md`, the code, and copies of five tapes (one 3-playe
 
 The player's real run ULVJWWA3VLAL (Steam, three players) shows the scale: its old-format tape holds the three Steam
 IDs about 3,400 times; Spire Codex's journal of it holds seat numbers only; the game's own `.run` holds the IDs and no
-names. We have no `.cairn` tape of a Steam co-op run (567 checked).
+names. The first `.cairn` tapes of a Steam co-op run (2026-12-16, two players, 10 floors) hold them too: 5.2.
 
 ### 5.2 Stand-ins for Steam IDs
 
@@ -151,6 +151,10 @@ names. We have no `.cairn` tape of a Steam co-op run (567 checked).
   Its random numbers use the seat, not the ID.
 - **Replaced as the Recorder writes:** header, record owners, saves and RunEnd (numbers and map keys), and the packed
   actions, choices and messages, which must be packed again because IDs sit at odd bit positions.
+- **Where they were in a real Steam tape** (2026-12-16, about 700 places per tape): record owners, senders and buyers; map keys of the header's
+  unlocks, Boundaries, Sessions and Checkpoint counters; every save and the RunEnd entry; the header's own seat; two
+  packed actions at odd bit positions; and, not foreseen, **the text label of some checksums** (a potion used, a turn's
+  end undone). In that run the seats' order is not the IDs' order, so it tests the numbering rule above.
 - **Checksums need computing again.** The game's checksum covers the ID. The Recorder therefore hashes the same state
   with stand-ins; a replay runs with stand-ins and gets the same value. The original must not be written: with
   everything else known, an ID can be worked back from it.
@@ -386,10 +390,11 @@ can be worked on separately.
 
 ## 11. Open questions
 
-1. **A real Steam co-op run, wanted before phase 1 starts** (the user raised it, 2026-12-16; `../FEATURE-PARITY.md`, "A co-op
-   run over the internet"). It shows where real IDs end up in a tape. Proving the stand-ins afterwards takes local co-op
-   with long IDs whose order differs from the seats, then a second, short Steam run.
-2. Does Steam give a stranger's name by ID alone? The same run can tell, if one player isn't a Steam friend.
+1. **Proving the stand-ins.** The real Steam co-op run was played 2026-12-16 (`../FEATURE-PARITY.md`, "A co-op run over the
+   internet") and shows where IDs sit. Once they are built: local co-op with long IDs whose order differs from the seats,
+   then a second, short Steam run.
+2. Does Steam give a stranger's name by ID alone? Still open: the run had two players. A
+   later one with someone who isn't a Steam friend can tell.
 3. How the Workshop check treats an upload in Playback, and `ShowFolder`. Nothing is published: learn it from a private
    upload, or ask Mega Crit.
 4. Solomon: KVM and spare memory for the VM.
