@@ -87,13 +87,15 @@ internal static class RewardScreen
 
     /// <summary>
     /// A screen open over the reward screen (a card reward's pick screen) is answered with a skip and closed, so the
-    /// game's own task for it ends before a write-back. False when one stays open.
+    /// game's own task for it ends before a write-back. False when one stays open: at once for a choice that has no skip (a
+    /// relic's card bundles).
     /// </summary>
     public static async Task<bool> CloseOverAsync(ReplayController rc, NRewardsScreen screen)
     {
         if (NOverlayStack.Instance?.Peek() == screen) return true;
         if (UiDriver.FindPendingCardReward() is { } card)
             UiDriver.ResolveCardReward(card, new MegaCrit.Sts2.Core.Entities.Multiplayer.NetPlayerChoiceResult { type = MegaCrit.Sts2.Core.Entities.Models.PlayerChoiceType.Index, indexes = new List<int>() });
+        else if (rc.AsksForChoice) return false;
         return await rc.WaitUntilAsync(() => NOverlayStack.Instance?.Peek() == screen && !RunManager.Instance.ActionExecutor.IsRunning, 3);
     }
 

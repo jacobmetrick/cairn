@@ -107,6 +107,7 @@ internal static class StepBack
         Target = null;
         _chainLeft = 0;
         Inside.Clear();
+        Askers.Clear();
         _full = null;
     }
 
@@ -136,12 +137,27 @@ internal static class StepBack
     /// <summary><paramref name="decision"/> was reached inside the option (or purchase) made at <paramref name="option"/>.</summary>
     public static void InsideOption(string tapePath, int decision, int option) => Inside[(tapePath, decision)] = option;
 
-    /// <summary>What <paramref name="target"/> was reached inside, innermost first: the opening that asked for it, then the
-    /// room's option or purchase around it. The copy from before one of them leads back to it.</summary>
+    private static readonly Dictionary<(string Tape, int Choice), int> Askers = new();
+
+    /// <summary>Choice <paramref name="choice"/> has no opening: the watched player's decision before it asked for it (a
+    /// teammate's may lie in between).</summary>
+    public static void AskedByPrevious(ReplayController rc, int choice)
+    {
+        var full = Full(rc);
+        for (int k = full.Position(choice) - 1; k >= 0; k--)
+        {
+            if (!full.Steps[k].IsDecision || full.IsTeammates(full.Steps[k].Record)) continue;
+            Askers[(rc.TapePath, choice)] = full.Steps[k].Record.Index;
+            return;
+        }
+    }
+
+    /// <summary>What <paramref name="target"/> was reached inside, innermost first: the opening (or the claim or console
+    /// command) that asked for it, then the room's option or purchase around it. The copy from before one of them leads back to it.</summary>
     private static IEnumerable<int> Around(ReplayController rc, int target)
     {
         var full = Full(rc);
-        if (full.Openers.TryGetValue(target, out int opener)) yield return opener;
+        if (full.Openers.TryGetValue(target, out int opener) || Askers.TryGetValue((rc.TapePath, target), out opener)) yield return opener;
         if (Inside.TryGetValue((rc.TapePath, target), out int option) && option != opener && full.Precedes(option, target)) yield return option;
     }
 
@@ -583,7 +599,9 @@ internal static class StepBack
         int held = 0;
         await rc.WaitUntilAsync(() =>
         {
-            bool quiet = !RunManager.Instance.ActionExecutor.IsRunning && !GameQueues.QueuedActions().Any(a =>
+            // The move out of a rest site or a shop, waiting for the very message this step delivers, gets no further (0.49.1:
+            // the 5 s ran out at each).
+            bool quiet = rc.AtLeavingMessageTheGameWaitsFor || !RunManager.Instance.ActionExecutor.IsRunning && !GameQueues.QueuedActions().Any(a =>
                 a.State != MegaCrit.Sts2.Core.Entities.Actions.GameActionState.GatheringPlayerChoice);
             held = quiet ? held + 1 : 0;
             return held >= 3;

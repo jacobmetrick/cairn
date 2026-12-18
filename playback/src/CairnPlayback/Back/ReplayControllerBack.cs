@@ -168,6 +168,17 @@ internal sealed partial class ReplayController
             if (step.Record is ChoiceRecord && (Script.Openers.ContainsKey(step.Record.Index)
                 || insideOption != null && _broker.HasPending && RewardScreen.Offered() == null))
                 return await StepBack.AtGateAsync(this, step);
+            // A choice with no opening of its own, asked for by the decision before it: a relic that asks for a card as it is
+            // gained (claimed from rewards, as Neow's Bones offers them, or given by the console). No copy either (0.49.1):
+            // it would not hold the game's open question, so a Back written back there left the choice asked of nobody, and
+            // on a rewards screen the copy waited 5 s for the claimed reward. The question first, so that it is not asked
+            // into a run a Back has written back meanwhile.
+            if (step.Record is ChoiceRecord)
+            {
+                await WaitUntilAsync(IsAskingForChoice, 3, mayTimeOut: true);
+                StepBack.AskedByPrevious(this, step.Record.Index);
+                return await StepBack.AtGateAsync(this, step);
+            }
         }
         // Outside a fight (a won fight's reward screen, a rest site, a shop, an event): a copy of the run first. Inside an
         // option, only a rewards screen it offered can take one (a screen of the option's own holds its progress in nodes).
@@ -176,6 +187,13 @@ internal sealed partial class ReplayController
             await FightCopies.CaptureInRoomAsync(this, step.Record.Index, step.Record is RewardClaimRecord or ChoiceRecord or OpenedRecord { What: OpenedWhat.Reward }, insideOption != null);
         return await StepBack.AtGateAsync(this, step);
     }
+
+    /// <summary>The next step is a teammate's message that they leave the room, and the party's move out of it runs and waits
+    /// for that: nothing more happens until the step is made.</summary>
+    internal bool AtLeavingMessageTheGameWaitsFor =>
+        RoomLeaving.Waits && Cursor < Script.Steps.Count && Script.Steps[Cursor] is { Role: StepRole.Input } step
+        && step.Record is NetMessageRecord && Script.IsTeammates(step.Record)
+        && _messages.TryGetValue(step.Record.Index, out var decoded) && decoded.Ok && GameBuild.IsLeavingRoom(decoded.Message);
 
     private (int Record, int Floor)? _roomOpener;
 

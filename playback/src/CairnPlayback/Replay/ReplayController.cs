@@ -1202,6 +1202,9 @@ internal sealed partial class ReplayController
     /// <summary>The game asks for a choice now: a selector's request, a card reward's pick, a relic or bundle choice, a
     /// card screen shown without the selector.</summary>
     internal bool AsksForChoice => IsAskingForChoice();
+
+    /// <summary>The game has asked the replay's selector for cards and waits for the answer.</summary>
+    internal bool SelectionAsked => _broker.HasPending;
     private bool IsAskingForChoice() => _broker.HasPending || PlayerTarget.IsAsking || UiDriver.FindPendingCardReward() != null || UiDriver.FindPendingRelicSelection() != null
         || UiDriver.FindPendingBundleSelection() != null || ScreenAnswer.FindPending() != null;
 

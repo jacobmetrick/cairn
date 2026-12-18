@@ -121,6 +121,8 @@ internal static class FightCopies
     public static async Task CaptureInRoomAsync(ReplayController rc, int record, bool rewardDecision, bool insideOption = false, double waitSeconds = 5)
     {
         if (!On(rc) || Has(record) || CombatManager.Instance.IsInProgress) return;
+        // A copy can't hold a card selection the game waits in (a teammate's decision while the watched player picks).
+        if (rc.SelectionAsked) return;
         object? extraRoot = null;
         CopyKind kind;
         object? screenNote = null;
@@ -140,6 +142,8 @@ internal static class FightCopies
         }
         else if (RunManager.Instance.DebugOnlyGetState()?.CurrentRoom is MegaCrit.Sts2.Core.Rooms.CombatRoom)
         {
+            // Rewards a relic offered, up over the fight's own: those are not idle before these are done, so a Back here loads.
+            if (RewardScreen.Offered() != null) return;
             NRewardsScreen? screen = null;
             // The screen comes up after the fight's victory animation, which the replay doesn't wait for. A decision that
             // isn't a reward's (leaving the room) waits only for a screen that is there: a fight without rewards has none.

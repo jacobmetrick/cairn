@@ -72,3 +72,5 @@ ones fail the same way:
 
 - the third relic tour stops at step 8: the tape has a deck choice, "the game is not asking for one";
 - the co-op rest-site tape (host) is clean but has two 5 s waits that time out (`StepBack.cs:584`).
+
+Both are fixed in Playback 0.49.1 (`playback/CLAUDE.md`).

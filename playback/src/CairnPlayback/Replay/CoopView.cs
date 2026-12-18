@@ -406,12 +406,27 @@ internal static class CrystalSphereCapture
     }
 }
 
+/// <summary>
+/// The local player's game has said that they leave the rest site or shop, and the action that moves the party waits there for
+/// every other player's word. Known by that action: a rest site is off the room stack by then, a shop is not.
+/// </summary>
+internal static class RoomLeaving
+{
+    private static readonly WeakReference<MegaCrit.Sts2.Core.GameActions.GameAction?> Move = new(null);
+
+    public static void Said() => Move.SetTarget(RunManager.Instance.ActionExecutor.CurrentlyRunningAction);
+
+    public static bool Waits => RunManager.Instance.ActionExecutor is { IsRunning: true, CurrentlyRunningAction: { } running }
+        && Move.TryGetTarget(out var move) && ReferenceEquals(move, running);
+}
+
 /// <summary>The local player leaves a rest site: the recording player's skip goes with it when another player is watched.</summary>
 [HarmonyLib.HarmonyPatch(typeof(MegaCrit.Sts2.Core.Multiplayer.Game.RestSiteSynchronizer), "BeforeLocalRestSiteExited")]
 internal static class RecordingPlayersRestSkip
 {
     private static void Postfix()
     {
+        RoomLeaving.Said();
         if (ReplayHostService.Current is not { } host || ReplayController.Active is not { Script.ViewsAnotherPlayer: true } replay
             || replay.Script.RecordingPlayerId is not { } owner) return;
         MegaCrit.Sts2.Core.Helpers.TaskHelper.RunSafely(CoopView.SkipRecordingPlayersRestAsync(replay, host, owner));

@@ -32,6 +32,7 @@ internal static class RecordingPlayersShopExit
 
     private static void Postfix()
     {
+        RoomLeaving.Said();
         if (ReplayHostService.Current is not { } host || ReplayController.Active is not { Script.ViewsAnotherPlayer: true } replay
             || replay.Script.RecordingPlayerId is not { } owner) return;
         replay.Log.Line($"{replay.PlayerLabel(owner)} leaves the shop, as their game said.");

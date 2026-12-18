@@ -851,6 +851,22 @@ windows had the keys' focus. `hold:` now runs as a mouse player (mouse mode, the
 0.46.6: the debugging of 0.46.2 to 0.46.5 taken out again: no log line for each press and release of a skinned button (0.46.4's), and `hold:` no longer checks 0.46.3's least darkening and shrink (its check that the held look is the skin's pushed-in look covers them). No change to what the player sees.
 0.47.0: a tape that promises a must-understand capability flag this Playback does not know (format spec 5.10: header key 141 flags 1-99 that `Cairn.Tape`'s `TapeCapabilities.Known` lacks) is refused before it starts: Run History's page and chooser, Import (nothing copied) and `--cairn-check` (a `refused` line, even with `--cairn-check-any-build`) say "This tape was made by a newer Cairn Recorder. Update Cairn Playback to watch it.", and the log names the flags (`ModBuildCheck.NewerTape`, `UnknownFlags`). An unknown may-ignore flag (100 up) plays as before, the flags in the replay log's notes. So features added to the format after launch are never replayed wrongly by a launch Playback.
 
+0.49.1: **two kinds of Back that stood still for 5 s, or parted.** *A relic that asks for a card as it is gained*, with no opening
+of its own on the tape: a relic claimed from Neow's Bones' rewards (New Leaf, Pomander, Scroll Boxes …), or one from the console. The gate took the
+choice for a decision a room copy can hold. On a rewards screen the copy waited 5 s for the claimed reward; in an event or a
+shop it was taken, and a Back written back there left the choice asked of nobody (10 s, then stuck). Now such a choice has no copy
+and the decision before it counts as what asked for it (`StepBack.AskedByPrevious`): a Back to it starts from that one's copy. A Back
+away from a relic's card bundles over a rewards screen loads at once (3 s before), and so does one from rewards a relic offers over a
+fight's own (console only; 5 s before). *A teammate's word that they leave a rest site or, on v0.115, a shop*: the
+party's move runs until it comes, so a Back there waited out 5 s for the game to settle. Once this game has said that it
+leaves and its move waits (`RoomLeaving`), that is as settled as it gets. Proof: every Back below by
+`--cairn-check-back=every:1`. The third relic tour (468 decisions, stuck at step 8 before) and the host's `coop-rest` (two waits
+before), v0.115.0; a run that takes Neow's Bones and New Leaf (four 5 s waits before; 20 to 90 ms now), in the overlay too
+(`to:end:back`); the real Steam co-op tapes FG83NH7JTA66 and 1H9XWQB2V0BH (its shop exit waited before); 9DW7SEPGPVPS as player 1
+from each of the three tapes (v0.114.0, rest sites skipped): clean, no checksum differing, but for one wait that was there
+before: in 1H9XWQB2V0BH's shared event (floor 6) a Back from one's own rewards to the option, while another player's are still
+up, waits 6 s and then loads.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
