@@ -64,7 +64,8 @@ internal sealed class ResumeReload
                     // the scan goes on past it to see whether the reload's room is a fight (an echoed CombatStart).
                     // Stopping there missed the fight, so the reset waited for the step loop to reach the checkpoint,
                     // which a replay can do after the fight's first turn start (KPFVKNM6DRN8 #545, Playback 0.31.4).
-                    if (s.Record.KindValue == (int)RecordKind.Checkpoint)
+                    // The save's mod state right after it the same (0.49.3).
+                    if (s.Record.KindValue is (int)RecordKind.Checkpoint or (int)RecordKind.ModState)
                     {
                         if (apply < 0) apply = s.Record.Index;
                         continue;
@@ -92,14 +93,14 @@ internal sealed class ResumeReload
         return -1;
     }
 
-    /// <summary>A reload whose only records before the next Session are its checkpoint and checksums: undone at once.</summary>
+    /// <summary>A reload whose only records before the next Session are its checkpoint, its mod state and checksums: undone at once.</summary>
     private static bool FollowedByAnotherSession(IReadOnlyList<ReplayStep> steps, int i)
     {
         for (int j = i + 1; j < steps.Count; j++)
         {
             var s = steps[j];
             if (s.Record is SessionRecord) return true;
-            if (s.Role is StepRole.Discarded || s.Record is ChecksumRecord || s.Record.KindValue == (int)RecordKind.Checkpoint) continue;
+            if (s.Role is StepRole.Discarded || s.Record is ChecksumRecord || s.Record.KindValue is (int)RecordKind.Checkpoint or (int)RecordKind.ModState) continue;
             return false;
         }
         return false;

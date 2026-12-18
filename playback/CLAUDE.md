@@ -885,11 +885,22 @@ Proof (v0.115.0, 2026-12-18): FOURTAPE01's four tapes as each of the four player
 sts2-envs' `solo-quick` and `coop-quick` (cards clicked behind Survivor and behind the fight's last card), recorded in real
 time, clean as each player with a Back at every decision; the old build differs on their first recordings, single player too.
 v0.114.0: 16 tapes of `rra22` (four long solo, all co-op of three runs) clean from the start.
-**Known and left, found by the same fast co-op runs, the same on 0.49.0:** a teammate's choice that reached the recording
-machine before their card ran there (it was behind) stands before the card on the tape, and watched as that teammate the
-replay waits for a choice nobody asks yet; a ModState record between a resume and its room entry ends the echo marking
-(`MarkResumeEchoes`), so a save and quit on a rewards screen with such a mod state stops there; and a Back at every decision
-differs after Dualcast (FOURTAPE01 #41, #296).
+The same fast co-op runs found three older bugs: two are 0.49.3 below, the third is a Back that differs after Dualcast
+(FOURTAPE01 #41, #296).
+
+0.49.3, two replays that stood still, both with the tape right. **A teammate's choice on the tape before the card that asks for
+it**, watched as that teammate: the recording machine was behind (a slower machine or connection), got the choice and only
+then ran the card. The replay waited 10 s for a question the game had not asked. As anybody else it was sent early and
+the game kept it. Now such a choice goes right behind its action in the script of that view
+(`ReplayScript.MoveEarlyChoicesBehindTheirActions`: the player's next `action_resumed` names the action; only in a fight, and only
+when no choice of theirs stands between the two). **A save and quit on a rewards screen whose save holds a mod's state**: the
+Recorder writes that state (kind 14) between the resume's checkpoint and the room entry the load raises, and the search for
+that entry stopped there, so the replay waited 20 s for a room entry of its own. `MarkResumeEchoes` and `ResumeReload` pass
+over it now, whatever mod it is from.
+Proof (2026-12-18): v0.115.0, `coop-acts` and `coop-four` driven at fast pace (the 6 tapes as each of their players: all 20 clean, 5 were
+not before); a Back at every decision as player 3 over the early choice (281) and on the older `coop-four` tape (280): no checksum
+differs, two 5 s waits each at the merchant's exit (older, not looked into). v0.114.0: the 16 tapes of `rra22` as each of two
+players, clean.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

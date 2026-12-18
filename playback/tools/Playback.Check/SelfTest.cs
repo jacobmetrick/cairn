@@ -198,6 +198,7 @@ static class SelfTest
             Script();
             CoopScript();
         CancelledActionIds();
+            EarlyChoices();
             ResumeScript();
             ConsoleCommands();
             PlainText();
@@ -897,6 +898,44 @@ static class SelfTest
             "cancelled IDs count only up to a Session, which restarts them");
     }
 
+    /// <summary>A teammate's choice that reached the recording machine before their card ran there (0.49.3).</summary>
+    static void EarlyChoices()
+    {
+        const ulong me = 1, mate = 1000;
+        CborValue Card(ulong owner, int id) => CborValue.NewMap().Set(0, (ulong)Kind.Action).Set(2, 5).Set(3, owner)
+            .Set(4, CborValue.Bin(new byte[] { 1 })).Set(5, "NetPlayCardAction").Set(6, (ulong)id);
+        CborValue Resumed(ulong owner, int id) => CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "action_resumed").Set(3, owner).Set(8, (ulong)id);
+        var records = new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Cp(1, 0, Save("SEEDX", 99, 10))),
+            Rec(1, Pick(mate, 0)),                // outside a fight
+            Rec(2, Bnd(4, 1, "CombatRoom")),
+            Rec(3, Bnd(1, 1, "CombatRoom")),
+            Rec(4, Pick(mate, 1)),                // early: asked for by #7
+            Rec(5, Pick(mate, 2)),                // early: the same card's second one
+            Rec(6, Card(me, 5)),
+            Rec(7, Card(mate, 6)),
+            Rec(8, Resumed(mate, 6)),             // it goes on as 7
+            Rec(9, Resumed(mate, 7)),
+            Rec(10, Card(mate, 8)),
+            Rec(11, Pick(mate, 3)),               // in its place
+            Rec(12, Resumed(mate, 8)),
+            Rec(13, Pick(mate, 4)),               // early, asked for by #17, not by #14, whose choice the game settled
+            Rec(14, Card(mate, 10)),
+            Rec(15, CborValue.NewMap().Set(0, (ulong)Kind.ChoiceReserved).Set(1, mate).Set(2, 9).Set(3, 10).Set(4, 11)),
+            Rec(16, Resumed(mate, 10)),
+            Rec(17, Card(mate, 12)),
+            Rec(18, Resumed(mate, 12)),
+            Rec(19, Pick(mate, 5)),               // no resume takes it
+            Rec(20, Bnd(5, 1, "CombatRoom")),
+            Rec(21, Pick(mate, 6)),
+        };
+        string Order(ulong view) => string.Join(" ", ReplayScript.Build(records, new[] { me, mate }, me, view).Steps.Select(s => s.Record.Index));
+        Check(Order(mate) == "0 1 2 3 6 7 4 8 5 9 10 11 12 14 15 16 17 13 18 19 20 21",
+            "watched as the teammate: an early choice goes right behind the action that asks for it: " + Order(mate));
+        Check(Order(me) == string.Join(" ", Enumerable.Range(0, 22)), "the recording seat's order is the tape's: the game keeps a teammate's early choice");
+    }
+
     /// <summary>Sessions (format spec 5.6): a reload's room entry is an echo, a Session in place echoes nothing.</summary>
     static void ResumeScript()
     {
@@ -922,6 +961,12 @@ static class SelfTest
         var script = ReplayScript.Build(records);
         StepRole Role(int record) => script.Steps.First(s => s.Record.Index == record).Role;
         Check(Role(5) == StepRole.ResumeEcho && Role(6) == StepRole.ResumeEcho, "resume script: a continue's room entry is echoed, past its checkpoint and counter records");
+        var withMods = new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Session(0)), Rec(1, Cp(0, 0, Save("SEEDX", 99, 10))), Rec(2, CborValue.NewMap().Set(0, (ulong)Kind.ModState).Set(2, 2)),
+            Rec(3, Rsb()), Rec(4, Bnd(1, 1, "CombatRoom", 1)),
+        };
+        Check(ReplayScript.Build(withMods).Steps[4].Role == StepRole.ResumeEcho, "resume script: a room entry behind the save's mod state is echoed");
         Check(Role(8) == StepRole.Checkpoint && Role(9) == StepRole.Checkpoint, "resume script: nothing after a Session in place is an echo");
         Check(Role(12) == StepRole.ResumeEcho, "resume script: a gap's room entry is echoed (the load of its checkpoint raises it)");
         var s2 = (SessionRecord)records[7];

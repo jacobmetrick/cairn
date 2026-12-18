@@ -219,6 +219,7 @@ public sealed class ReplayScript
         MarkPurchasesOfTheGame(records, roles);
         MarkMessagesBeforeTheirOpened(records, roles, local);
         var order = MoveOpenedBeforeEarlyChoices(records, local != recording ? local : null);
+        MoveEarlyChoicesBehindTheirActions(records, order, local != recording ? local : null);
         var openers = FindOpeners(records, order, roles, local);
         var steps = new List<ReplayStep>(records.Count);
         int decision = 0;
@@ -452,6 +453,61 @@ public sealed class ReplayScript
         return order;
     }
 
+    /// <summary>
+    /// In a fight too a teammate's choice can be on the tape before the card that asks for it: the recording machine was
+    /// behind, and got the choice before it ran the card (0.49.3: FOURTAPE01, the choice #440 of the card #442). As a
+    /// teammate's it can be sent early, the game keeps it; watched as that teammate the game has to ask first, so the choice
+    /// goes right behind its action. The action is the one the player's next resume names (or, for its second choice,
+    /// the resume before that one). A resume whose choice stands between the two, or was settled by the game itself
+    /// (ChoiceReserved), has no early one; a choice without a resume stays where it is.
+    /// </summary>
+    private static void MoveEarlyChoicesBehindTheirActions(IReadOnlyList<TapeRecord> records, List<int> order, ulong? teammate)
+    {
+        if (teammate == null) return;
+        var open = new List<int>();               // the player's choices of this fight that no resume took yet
+        var began = new Dictionary<long, int>();  // the player's actions of this fight by ID: their records
+        var settled = new HashSet<long>();
+        int? resumed = null;
+        bool fight = false;
+        for (int p = 0; p < order.Count; p++)
+        {
+            int at = order[p];
+            var record = records[at];
+            if (record is SessionRecord or BoundaryRecord { Type: not BoundaryType.TurnStart })
+            {
+                open.Clear(); began.Clear(); settled.Clear();
+                resumed = null;
+                fight = record is BoundaryRecord { Type: BoundaryType.CombatStart } || fight && record is BoundaryRecord { Type: BoundaryType.RoomEnter };
+            }
+            if (!fight) continue;
+            if (record.KindValue == (int)RecordKind.ChoiceReserved)
+            {
+                if ((ulong)(record.Raw.Long(1) ?? 0) == teammate && record.Raw.Long(3) is { } by) settled.Add(by);
+                continue;
+            }
+            if (OwnerOf(record) != teammate) continue;
+            switch (record)
+            {
+                case ChoiceRecord: open.Add(at); break;
+                case ActionRecord { GameActionId: { } id }: began[id] = at; break;
+                case AuxRecord { AuxType: AuxRecord.HookAction, GameActionId: { } id }: began[id] = at; break;
+                case AuxRecord { AuxType: AuxRecord.ActionResumed, GameActionId: { } id }:
+                    int? asker = began.TryGetValue(id, out int a) ? a : resumed;
+                    resumed = at;
+                    if (settled.Remove(id) || asker is not { } from) break;
+                    int behind = order.IndexOf(from);
+                    int inPlace = open.FindIndex(c => order.IndexOf(c) > behind);
+                    if (inPlace >= 0) { open.RemoveAt(inPlace); break; }
+                    if (open.Count == 0) break;
+                    int early = open[0];
+                    open.RemoveAt(0);
+                    order.Remove(early);              // it stood before its action, so that moves up by one
+                    order.Insert(behind, early);
+                    break;
+            }
+        }
+    }
+
     /// <summary>The opening that asked for each of the watched player's choices (<see cref="Openers"/>): the latest one
     /// before it, with no other choice of theirs in between.</summary>
     private static Dictionary<int, OpenedRecord> FindOpeners(IReadOnlyList<TapeRecord> records, List<int> order, StepRole[] roles, ulong? local)
@@ -477,8 +533,8 @@ public sealed class ReplayScript
     /// After a Session record of a reload (a continue, rollback or gap, format spec 5.6), the boundaries the game emits
     /// while loading back into the room (run start, combat start, room enter, act enter) are echoes of the room entry
     /// the save was made at, not new boundaries (the replay takes them as the ones it raised itself, without comparing).
-    /// The point-0 checkpoint the recorder writes there, checksums and the counter records (kinds 21, 22) in between are
-    /// passed over. A Session in place (key 42 = 3) reloads nothing, so nothing after it is an echo.
+    /// The point-0 checkpoint the recorder writes there, checksums, the counter records (kinds 21, 22) and the save's
+    /// mod state (kind 14, 0.49.3) in between are passed over. A Session in place (key 42 = 3) reloads nothing, so nothing after it is an echo.
     /// </summary>
     internal static void MarkResumeEchoes(IReadOnlyList<TapeRecord> records, StepRole[] roles)
     {
@@ -488,7 +544,7 @@ public sealed class ReplayScript
             for (int i = s + 1; i < records.Count; i++)
             {
                 if (records[i] is ChecksumRecord || records[i].KindValue is (int)RecordKind.Checkpoint
-                    or (int)RecordKind.ChoiceReserved or (int)RecordKind.RewardSetBegun) continue;
+                    or (int)RecordKind.ChoiceReserved or (int)RecordKind.RewardSetBegun or (int)RecordKind.ModState) continue;
                 if (records[i] is BoundaryRecord { Type: BoundaryType.RunStart or BoundaryType.CombatStart or BoundaryType.RoomEnter or BoundaryType.ActEnter })
                     roles[i] = StepRole.ResumeEcho;
                 else break;
