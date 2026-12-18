@@ -71,7 +71,7 @@ internal static class CombatScreen
             try
             {
                 tracker.Unsubscribe(cr);
-                if (room.GetCreatureNodeIncludingDying(cr) is { } node) EnemyNodes.Drop(room, node);
+                if (EnemyNodes.Of(room, cr) is { } node) EnemyNodes.Drop(room, node);
             }
             catch (Exception ex) { fails.Add("remove-node:" + ex.GetType().Name); }
         foreach (var cr in change.Turned)

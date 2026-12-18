@@ -259,9 +259,13 @@ internal static class QuickRoomFadeIn
 /// they would have; only the frame in between is gone. Infinitely looping tweens are left alone (a custom step would
 /// never end). On while <see cref="FastSwitches.On"/>.
 /// </summary>
-[HarmonyPatch(typeof(MegaCrit.Sts2.Core.Nodes.GodotExtensions.TweenHelper), nameof(MegaCrit.Sts2.Core.Nodes.GodotExtensions.TweenHelper.AwaitFinished))]
+[HarmonyPatch]
 internal static class AwaitedTweensAtOnce
 {
+    /// <summary>The one that takes the tween's owner. v0.111 has another, which waits for the tween's signal and would miss it.</summary>
+    private static System.Reflection.MethodBase TargetMethod() => AccessTools.GetDeclaredMethods(typeof(MegaCrit.Sts2.Core.Nodes.GodotExtensions.TweenHelper))
+        .Single(m => m.Name == nameof(MegaCrit.Sts2.Core.Nodes.GodotExtensions.TweenHelper.AwaitFinished) && m.GetParameters() is { Length: >= 2 } p && p[1].ParameterType == typeof(Node));
+
     [HarmonyPrefix]
     public static void Prefix(Tween tween)
     {

@@ -25,7 +25,9 @@ internal static class ConsoleGate
             ? new RunCommands.Live(command.GetType().Assembly == typeof(AbstractConsoleCmd).Assembly, command.IsNetworked)
             : null;
 
-    private static DevConsole? Console() => NDevConsole.InstanceOrNull is { } node
+    private static readonly FieldInfo? ConsoleNode = AccessTools.Field(typeof(NDevConsole), "_instance");
+
+    private static DevConsole? Console() => ConsoleNode?.GetValue(null) is NDevConsole node
         ? Traverse.Create(node).Field("_devConsole").GetValue() as DevConsole : null;
 
     /// <summary>Why a tape's command must not run in this game, or null when it may.</summary>

@@ -48,7 +48,7 @@ internal static class ProceedAfterCombatEnds
         var tree = (SceneTree)Engine.GetMainLoop();
         await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
         ct.ThrowIfCancellationRequested();
-        await RunManager.Instance.ProceedFromTerminalRewardsScreenAsync();
+        await RoomFlow.ProceedFromRewardsAsync();
     }
 }
 

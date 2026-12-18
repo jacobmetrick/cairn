@@ -342,6 +342,10 @@ internal sealed partial class ReplayController
             snapshot.Alternatives.Add((_combatBegan, "the state when the combat began (the replay's first turn ran before the room-entered event)"));
         if (snapshot != null && Script.StartRecord != null && !_loadedRoomEntered && _combatSetUp != null && combatRoom)
             snapshot.Alternatives.Add((_combatSetUp, "the state at combat set-up (a loaded combat room rolls its first intents before the room-entered event)"));
+        // A relic that acts before the combat begins and waits as it does (Tea of Discourtesy shuffles Dazed in): the recording,
+        // at the player's speed, raised the event during that wait (0.50.0, floor 20 of sts2-envs' tour-events-2 on v0.111.1).
+        else if (snapshot != null && _combatBegan != null && _combatSetUp != null && combatRoom)
+            snapshot.Alternatives.Add((_combatSetUp, "the state at combat set-up (the replay's combat began before the room-entered event)"));
         _loadedRoomEntered = true;
         _enteredBeforeFirstTurn = snapshot != null && !_firstTurnStarted && combatRoom
             ? snapshot : null;
@@ -783,7 +787,11 @@ internal sealed partial class ReplayController
     private async Task<bool> ExpectedAsync(ReplayStep step)
     {
         // A teammate's Lord's Parasol purchases happen in their own shop; only the local shop is checked.
-        if (step.Record is ShopBuyRecord teammates && Script.IsTeammates(teammates)) return true;
+        if (step.Record is ShopBuyRecord teammates && Script.IsTeammates(teammates))
+        {
+            CoopView.TeammateBoughtByItself(this, step, teammates);
+            return true;
+        }
         // The claim of a reward that asked for a pick: taken now.
         if (step.Record is RewardClaimRecord { Skipped: false, Owner: { } taker }) await AwaitRewardTakenAsync(taker);
         if (step.Record is ShopBuyRecord buy) return await UiDriver.WaitForAutomaticPurchaseAsync(this, step, buy);
@@ -870,9 +878,10 @@ internal sealed partial class ReplayController
                 await UiDriver.AdvanceToMapAsync(this);
                 action = OnLiveMap(vote);
                 break;
-            case NetPickRelicAction pick:
+            // A console command that leaves the room (`room`), typed after the awards: the relics are obtained at their end.
+            case MegaCrit.Sts2.Core.DevConsole.NetConsoleCmdGameAction:
+            case NetPickRelicAction:
                 await WaitForTreasureAwardsAsync(record.Index);
-                action = GameBuild.WithTreasureRound(pick, TapeDecoder.TreasureRound);
                 break;
             case NetVoteToMoveToNextActAction:
             {
@@ -1324,11 +1333,7 @@ internal sealed partial class ReplayController
         }
         var action = decoded.Action!;
         if (IsBarredCommand(step, action)) return true;
-        if (action is NetPickRelicAction pick)
-        {
-            await WaitForTreasureAwardsAsync(record.Index);
-            action = GameBuild.WithTreasureRound(pick, TapeDecoder.TreasureRound);
-        }
+        if (action is NetPickRelicAction or MegaCrit.Sts2.Core.DevConsole.NetConsoleCmdGameAction) await WaitForTreasureAwardsAsync(record.Index);
         if (action is NetVoteForMapCoordAction vote) action = OnLiveMap(vote);
         string who = PlayerLabel(record.Owner);
         SetWaiting($"Waiting until the game accepts {who}'s {record.TypeName}");

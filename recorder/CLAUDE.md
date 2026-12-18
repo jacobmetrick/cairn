@@ -1,7 +1,7 @@
 # recorder/: Cairn Recorder (the `.cairn` world)
 
 The new Cairn Recorder (design `../docs/design/next-format.md` 11.3 step 2): mod ID `CairnRecorder`, name "Cairn
-Recorder", as the old one (design section 0). One build for game v0.114 and v0.115
+Recorder", as the old one (design section 0). One build for game v0.111, v0.114 and v0.115
 (`../src/CLAUDE.md`, "What differs between game versions"). It writes `.cairn` tapes (`../format/spec.md`) through
 `../src/Cairn.Tape/`, compiled in as source; never copy the reader or writer here.
 
@@ -24,7 +24,7 @@ Recorder", as the old one (design section 0). One build for game v0.114 and v0.1
   mode and start time; before 1.13.1 the whole stem was cut at 50, which dropped the start time of a mod's long character
   ID such as `CHARACTER.HEXAGHOST-HEXAGHOST`, and a resume still finds such a tape by its old stem; the header decides
   which run a tape is, a taken name gets `_2`, `_3`), and `config.json`. Through `src/Cairn.Mods` (`ModFiles.For`, `IModFiles`): the game's `ModStorage`
-  on v0.115 and later, plain files in the same folder, with its names, temp files and whole-file writes, on v0.114
+  on v0.115 and later, plain files in the same folder, with its names, temp files and whole-file writes, on v0.111 and v0.114
   (`RecorderStorage` in `RecorderConfig.cs`; the backend is picked at run time, `GameHas.ModStorage`). The
   account folder's name is the Steam ID: never log or print the full path.
   - **Why:** Mega Crit's rules (megacrit.com/sts2-mod-rules, read 2026-12-12), rule 5 "No Global Filesystem Access":
@@ -276,8 +276,12 @@ newer game, where every patch may apply while the game behaves differently.
 
 `PatchAllOrNone` applies the classes Harmony's `PatchAll` takes (the same 69 methods, 2026-12-18). One that throws takes
 the others off again and recording stays off for the launch. **Never go on without a failed class, as Playback's
-`PatchEach` does:** the tapes would lack what it records and nothing on them would say so. A patch a game version may lack
-says so in `Prepare()`.
+`PatchEach` does:** the tapes would lack what it records and nothing on them would say so. A patch a game version lacks
+is marked with a fact (`GamePatches`, `../src/CLAUDE.md`) or says so in `Prepare()`.
+
+**On v0.111** (1.27.0; `src/CairnRecorder/Game/`, `../src/Cairn.Mods/Game/`): the same records, but no teammates' map pings (the
+game raises no event), no act entry for Act 1 of a run with Neow (it raises none), and a teammate's shop purchase only as their
+messages. The console's `fight` keeps its seed there too (`EncounterSeedByClock`).
 
 ## Not ported yet (later steps of design 11.3)
 

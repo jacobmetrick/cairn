@@ -26,8 +26,8 @@ internal sealed partial class RecordingSession
     private AttentionLog? _attentionLog;
     private OfferLog? _offerLog;
     private bool _sideDataOff;
-    private Action<ulong>? _onHoverChanged, _onPeerStateChanged, _onRestHoverChanged, _onEndTurnPing;
-    private Action<Player, MapCoord>? _onMapPing;
+    private Action<ulong>? _onHoverChanged, _onPeerStateChanged, _onRestHoverChanged;
+    private Action? _endPings;
     private readonly Dictionary<ulong, NetScreenType> _peerScreens = new();
 
     // The recording player's screen is worked out from what is open: an inspect screen, else a capstone (deck, piles,
@@ -90,10 +90,8 @@ internal sealed partial class RecordingSession
         if (rm.InputSynchronizer is { } input) input.StateChanged += _onPeerStateChanged ??= OnPeerStateChanged;
         if (rm.RestSiteSynchronizer is { } rest) rest.PlayerHoverChanged += _onRestHoverChanged ??= OnRestHoverChanged;
         if (rm.FlavorSynchronizer is { } flavor)
-        {
-            flavor.EndTurnPingReceived += _onEndTurnPing ??= OnEndTurnPingReceived;
-            flavor.MapPingReceived += _onMapPing ??= OnMapPing;
-        }
+            _endPings = Pings.Subscribe(flavor, OnEndTurnPingReceived, OnMapPing);
+
     });
 
     private void UnsubscribeSideData()
@@ -104,11 +102,8 @@ internal sealed partial class RecordingSession
             if (_onHoverChanged != null && rm.HoveredModelTracker is { } hover) hover.HoverChanged -= _onHoverChanged;
             if (_onPeerStateChanged != null && rm.InputSynchronizer is { } input) input.StateChanged -= _onPeerStateChanged;
             if (_onRestHoverChanged != null && rm.RestSiteSynchronizer is { } rest) rest.PlayerHoverChanged -= _onRestHoverChanged;
-            if (rm.FlavorSynchronizer is { } flavor)
-            {
-                if (_onEndTurnPing != null) flavor.EndTurnPingReceived -= _onEndTurnPing;
-                if (_onMapPing != null) flavor.MapPingReceived -= _onMapPing;
-            }
+            _endPings?.Invoke();
+            _endPings = null;
         }
         catch (Exception ex) { ModEntry.LogError($"Unsubscribing attention failed (harmless): {ex.Message}"); }
     }
@@ -248,7 +243,7 @@ internal sealed partial class RecordingSession
         RelicReward => 4,
         CardRemovalReward => 5,
         SpecialCardReward => 6,
-        CardUpgradeReward => 7,
+        _ when Cairn.Mods.UpgradeReward.Is(reward) => 7,
         _ => reward.GetType().Name,
     };
 

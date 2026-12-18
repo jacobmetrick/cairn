@@ -39,5 +39,10 @@ internal static class Guarded
 
 internal static class BehindTheFact { public static int Call(bool has) => has ? Guarded.Call() : 0; }
 
+[HarmonyPatch(typeof(Receipt), MethodType.Constructor), GameNeeds(nameof(GameHas.ModStorage))]
+internal static class MarkedPatch { private static void Postfix() { } }
+
+internal static class Renumbered { public static bool Call(Shop s) => s.Mode == ShopMode.Dread; }
+
 [HarmonyPatch(typeof(Shop), nameof(Shop.Leave))]
 internal static class GoodPatch { private static void Postfix(ref int __result) { } }

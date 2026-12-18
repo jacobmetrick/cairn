@@ -132,23 +132,3 @@ internal static class GameFocus
     }
 }
 
-/// <summary>
-/// The player's own game keys (<see cref="GameFocus.PlayerKey"/>): the game's hotkey manager runs a key's action. Not the
-/// confirm: pressing the overlay's focused button with it also reaches the game as the key is let go, where the chest,
-/// the merchant and others are bound to it.
-/// </summary>
-[HarmonyPatch]
-internal static class GameFocusPlayerKeys
-{
-    private static bool _confirm;
-
-    [HarmonyPatch(typeof(NHotkeyManager), nameof(NHotkeyManager._UnhandledInput)), HarmonyPrefix]
-    private static void BeforeInput(InputEvent inputEvent) =>
-        _confirm = inputEvent.IsAction(MegaInput.select) || inputEvent.IsAction("ui_accept");
-
-    [HarmonyPatch(typeof(NHotkeyManager), "Dispatch"), HarmonyPrefix]
-    private static void BeforeDispatch(Action? action)
-    {
-        if (action != null && !_confirm) GameFocus.PlayerKey();
-    }
-}

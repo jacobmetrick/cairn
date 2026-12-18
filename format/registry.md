@@ -53,11 +53,11 @@ account ID, so tools must not print it. Text model IDs are `CATEGORY.ENTRY`.
 |---|---|---|---|
 | 1 | array of text | Character model IDs in player-slot order. | core 4.1 |
 | 2 | uint | Ascension. | core 4.1 |
-| 3 | uint | `GameMode` as numbered by the recording build. | core 4.1 |
+| 3 | uint | `GameMode` as numbered by the recording build (spec 5.15: 3 is custom before v0.113, Dread since). | core 4.1 |
 | 4 | array of text | Modifier model IDs. | core 4.1 |
 | 5 | bool | Daily run. | core 4.1 |
 | 6 | uint | Player count. | core 4.1 |
-| 7 | bool | Custom run (`RunState.IsCustomGame`). | E8 |
+| 7 | bool | Custom run (`RunState.IsCustomGame`; before v0.113, game mode 3: spec 5.15). | E8 |
 | 8 | array of map | Modifier settings, E10's layout. | E10 |
 | 9 | uint | Run start time (`start_time`), Unix seconds. | E16 |
 | 10 | array of text | Act model IDs in order. | E19 |

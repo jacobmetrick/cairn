@@ -54,15 +54,10 @@ public static class ModEntry
     private static void PatchEach(Harmony harmony)
     {
         int failed = 0;
-        foreach (var type in AccessTools.GetTypesFromAssembly(typeof(ModEntry).Assembly))
+        // Only patch classes, as PatchAll takes them: Harmony would otherwise run a plain class's own Prepare or
+        // Cleanup method as a patch's (ReplayController.Prepare).
+        foreach (var type in Cairn.Mods.GamePatches.Of(typeof(ModEntry).Assembly))
         {
-            // Only patch classes, as PatchAll takes them: Harmony would otherwise run a plain class's own Prepare or
-            // Cleanup method as a patch's (ReplayController.Prepare).
-            if (!type.IsDefined(typeof(HarmonyAttribute), false)
-                && !type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic
-                        | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly)
-                    .Any(m => m.IsDefined(typeof(HarmonyAttribute), false)))
-                continue;
             try { harmony.CreateClassProcessor(type).Patch(); }
             catch (Exception ex)
             {

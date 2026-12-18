@@ -12,10 +12,10 @@ Both mods (`recorder/src/CairnRecorder`, `playback/src/CairnPlayback`) and share
 | Rule | Status | Details |
 |---|---|---|
 | **R1 — C# or GDScript only** | Pass | Pure C# (`net9.0`). No native DLLs/binaries, no `[DllImport]` / `[LibraryImport]` / `NativeLibrary`, no packaged scripts. |
-| **R2 — No launching or stopping programs** | Pass | Zero calls to `System.Diagnostics.Process` or `OS.ShellOpen` (`Back/CopyMeasure.cs` now uses `Environment.WorkingSet`). "Show tape file" on v0.115+ calls the game's own `ModStorage.ShowFolder()` (`src/Cairn.Mods/ModFiles.Game.cs`), which internally invokes the OS file manager; on v0.114 it copies the folder path to the clipboard instead. Mega Crit's scanner accepted it (2026-12-18, section 4). |
+| **R2 — No launching or stopping programs** | Pass | Zero calls to `System.Diagnostics.Process` or `OS.ShellOpen` (`Back/CopyMeasure.cs` now uses `Environment.WorkingSet`). "Show tape file" on v0.115+ calls the game's own `ModStorage.ShowFolder()` (`src/Cairn.Mods/ModFiles.Game.cs`), which internally invokes the OS file manager; on older games it copies the folder path to the clipboard instead. Mega Crit's scanner accepted it (2026-12-18, section 4). |
 | **R3 — No runtime code loading / generation** | Pass (1 note) | Zero `Assembly.Load*`, `LoadResourcePack`, `DynamicMethod`, `AssemblyBuilder`, `TypeBuilder`, MonoMod `DynamicMethodDefinition`, or Roslyn calls. All patches are attribute-based Harmony patches. Note: `playback/src/CairnPlayback/AssetLoadKeepAlive.cs` imports `System.Reflection.Emit` solely for Harmony transpiler `OpCodes` (matching/inserting IL instructions in a Harmony transpiler, which R3 permits). |
 | **R4 — No hidden or obfuscated code** | Pass | Plain un-obfuscated C# assemblies built cleanly in Release configuration with MIT `LICENSE.txt`. |
-| **R5 — Dedicated mod storage (`ModStorage`)** | Ready | All mod-owned data (`tapes/`, `config.json`, `names.json`, `checks/`, `logs/`, `scratch/`) uses `ModStorage.For(modId)` on v0.115+ via `src/Cairn.Mods/ModFiles.Game.cs` (plain files in the identical `mod_data/<id>-<hash>/` folder on v0.114). Remaining outside reads are isolated behind `Cairn.Mods.IOutsideFiles` (`src/CLAUDE.md` "Outside reads") and can be switched off in one line if R5 enforcement blocks them. |
+| **R5 — Dedicated mod storage (`ModStorage`)** | Ready | All mod-owned data (`tapes/`, `config.json`, `names.json`, `checks/`, `logs/`, `scratch/`) uses `ModStorage.For(modId)` on v0.115+ via `src/Cairn.Mods/ModFiles.Game.cs` (plain files in the identical `mod_data/<id>-<hash>/` folder on v0.111 and v0.114). Remaining outside reads are isolated behind `Cairn.Mods.IOutsideFiles` (`src/CLAUDE.md` "Outside reads") and can be switched off in one line if R5 enforcement blocks them. |
 | **Network / privacy** | Pass | Zero `HttpClient`, `WebClient`, `TcpClient`, `UdpClient`, or `Socket` usage in v1. Tapes never write Steam IDs (format spec 5.14, capability 14). When in-game bug reporting (`docs/design/reports-and-sharing.md` §3) is added later to Playback, its Workshop description must document what is sent and when; Recorder stays offline. |
 | **Content policy** | Pass | Free, open source (MIT), no monetization/paywalls, no Mega Crit branding, explicit unofficial-mod disclaimer in both descriptions. |
 
@@ -26,7 +26,7 @@ Both mods (`recorder/src/CairnRecorder`, `playback/src/CairnPlayback`) and share
   `playback/build.ps1`, and asserted equal to the committed `content/<Mod>/<Mod>.json` manifests in `recorder/t0.ps1`
   and `playback/t0.ps1`.
 - **`min_game_version`:** Both `recorder/build.ps1` and `playback/build.ps1` stamp the oldest game version the one build is for
-  (`CairnGameLines`; `0.114.0` now). The mods themselves refuse a newer one than they are for.
+  (`CairnGameLines`; `0.111.0` now). The mods themselves refuse a newer one than they are for.
 - **Companion relationship (`dependencies: []`):** STS2's loader (`ModManager.TryLoadMod`) treats manifest `dependencies`
   as hard requirements with no optional mode. Keeping `dependencies: []` in `CairnPlayback.json` lets players import and
   watch shared tapes without installing Recorder. Link the two mods in their Workshop descriptions (and optionally via
@@ -116,8 +116,8 @@ The descriptions (`recorder/workshop/description.txt`, `playback/workshop/descri
   has it (both mods declare `affects_gameplay: false`); adding and removing the mods mid-run leaves the run save alone;
   keyboard and controller reach every overlay button.
 - [ ] **Upload a new build when the game's version moves on.** Each item holds one build, for every game version in
-  `CairnGameLines` (v0.114 and v0.115 now; `docs/design/game-versions.md`). On a newer one both mods switch themselves off
-  until a build that knows it is uploaded, and say so only in the game's log. `public` (v0.111.1) is not covered yet.
+  `CairnGameLines` (v0.111, v0.114 and v0.115 now; `docs/design/game-versions.md`). On a newer one both mods switch themselves off
+  until a build that knows it is uploaded, and say so only in the game's log.
   Steam can keep one version of an item per game branch (`ISteamUGC::SetRequiredGameVersions`): branches are Steam's
   (`public`, `public-beta`), not game versions. Mega Crit's uploader passes `minBranch` / `maxBranch` from
   `workshop.json` through, but its template README says they "seem to have weird behavior" and to prefer setting them on

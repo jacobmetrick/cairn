@@ -667,6 +667,10 @@ static class SelfTest
         Check(from.Steps.Where(s => s.Record.Index <= 2).All(s => s.Role == StepRole.Discarded) && from.DecisionsBefore == 0, "script: steps up to the checkpoint are not replayed");
         Check(from.Steps.First(s => s.Record.Index == 4).Role == StepRole.Discarded && from.Steps.First(s => s.Record.Index == 3).Role == StepRole.Checkpoint,
             "script: a load runs no act entry, so the one before the room's first decision is not expected");
+        Check(from.LoadSkipsActEntry && !script.StartingAfter(11).LoadSkipsActEntry, "script: a load of Neow's room runs the act's entry hooks, a later room's does not");
+        var older = ReplayScript.Build(records.Where(r => r.Index != 4).ToList()); // a game before v0.113 raises no act entry there
+        Check(older.StartingAfter(2).LoadSkipsActEntry && !older.StartingAfter(11).LoadSkipsActEntry && !older.StartingAfter(2, startsMidRun: true).LoadSkipsActEntry,
+            "script: the same without an act entry on the tape, but not for a run the game loaded there");
         var later = script.StartingAfter(11);
         Check(later.DecisionsBefore == 3 && later.DecisionCount == 6 && later.Steps.First(s => s.Record.Index == 12).Role == StepRole.Checkpoint, "script: from floor 2's checkpoint");
         var room = (BoundaryRecord)records[3];

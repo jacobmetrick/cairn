@@ -346,7 +346,7 @@ internal sealed partial class RecordingSession
         indices.Clear();
     });
 
-    private void OnRelicsAwarded(List<RelicPickingResult> results, bool _) => Guarded("treasure relic", () =>
+    private void OnRelicsAwarded(List<RelicPickingResult> results) => Guarded("treasure relic", () =>
     {
         if (results == null) return;
         foreach (var r in results)
@@ -468,7 +468,7 @@ internal sealed partial class RecordingSession
                 _pendingDeckRewards[owner] = removal;
                 OpenReward(removal, owner, "card_removal");
                 break;
-            case CardUpgradeReward upgrade:
+            case var upgrade when Cairn.Mods.UpgradeReward.Is(upgrade):
                 _pendingDeckRewards[owner] = upgrade;
                 OpenReward(upgrade, owner, "card_upgrade");
                 break;
@@ -498,14 +498,14 @@ internal sealed partial class RecordingSession
             PotionReward => RewardPotion,
             SpecialCardReward => RewardSpecialCard,
             CardRemovalReward => RewardRemoveCard,
-            CardUpgradeReward => RewardUpgradeCard,
+            _ when Cairn.Mods.UpgradeReward.Is(reward) => RewardUpgradeCard,
             CardReward => RewardCard,
             _ => null,
         };
         if (type is { } t) Emit(Claim(reward, t, owner, skipped: true), LocalInput(owner));
     });
 
-    private static int DeckRewardType(Reward reward) => reward is CardUpgradeReward ? RewardUpgradeCard : RewardRemoveCard;
+    private static int DeckRewardType(Reward reward) => Cairn.Mods.UpgradeReward.Is(reward) ? RewardUpgradeCard : RewardRemoveCard;
 
     // ShopBuy kinds (registry 3.7).
     private const int ShopCharacterCard = 0, ShopColorlessCard = 1, ShopRelic = 2, ShopPotion = 3, ShopCardRemoval = 4;
@@ -513,7 +513,7 @@ internal sealed partial class RecordingSession
     private static readonly string[] ShopKindNames = { "character_card", "colorless_card", "relic", "potion", "card_removal" };
 
     /// <summary>
-    /// A purchase starts (<c>MerchantEntry.OnTryPurchaseUnsynchronized</c>). <paramref name="opens"/>: it can go ahead (in
+    /// A purchase starts (<see cref="ShopAttemptPatch"/>). <paramref name="opens"/>: it can go ahead (in
     /// stock, gold enough) and a player makes it, not the game (Lord's Parasol buys with <c>ignoreCost</c>).
     /// </summary>
     public void RecordShopAttempt(MerchantEntry entry, MerchantInventory? inventory, bool ignoreCost, bool opens) => Guarded("shop attempt", () =>
@@ -523,8 +523,7 @@ internal sealed partial class RecordingSession
         {
             try
             {
-                var merchant = RunManager.Instance.MerchantSynchronizer;
-                inventory = _state.Players.FirstOrDefault(p => p.NetId == owner) is { } buyer ? merchant.GetInventoryFor(buyer) : merchant.GetLocalInventory();
+                inventory = _state.Players.FirstOrDefault(p => p.NetId == owner) is { } buyer ? Cairn.Mods.Shops.InventoryFor(buyer) : Cairn.Mods.Shops.Local();
             }
             catch { inventory = null; }
         }

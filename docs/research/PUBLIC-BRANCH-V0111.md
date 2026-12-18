@@ -1,6 +1,6 @@
 # Cairn on the public branch (v0.111.1): what it would take (2026-12-17)
 
-An investigation, not a port: nothing here is built or merged. Question: the Workshop items are built for v0.115.0, but
+**Built since** (2026-12-18, Recorder 1.27.0, Playback 0.50.0: `../design/game-versions.md` section 9). This was the investigation before it. Question: the Workshop items are built for v0.115.0, but
 Steam's `public` branch ships v0.111.1, so as built only beta players can load them. How big is v0.111.1 support?
 
 ## 1. Branch versions (confirmed)

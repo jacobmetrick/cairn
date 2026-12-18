@@ -162,20 +162,12 @@ internal static class RoomScreens
                 s.Slots.Add((slot, slot.Visible, slot.MouseFilter, slot.FocusMode, SlotFields(slot),
                     slot.FindChildren("*", nameof(AnimationPlayer), true, false).OfType<AnimationPlayer>().ToDictionary(p => p, p => p.AssignedAnimation.ToString())));
         if (kind == CopyKind.Shop && Rug() is { } rug2)
-            foreach (var slot in UiDriver.FindAll<NBlitzMerchantSlot>(rug2).Where(sl => sl.Entry != null))
+            foreach (var slot in BlitzShop.Slots(rug2))
                 s.Looks.Add((slot, slot.Modulate, slot.FindChildren("*", nameof(CanvasItem), true, false).OfType<CanvasItem>().Select(p => (p, p.Visible)).ToList()));
-        if (kind == CopyKind.Shop && Table() is { } table) s.TableDone = TableGreen?.GetValue(table) is true;
+        if (kind == CopyKind.Shop) s.TableDone = BlitzShop.TableDone();
         return s;
     }
 
-    /// <summary>The Blitz merchant's table in the room (its tokens, one per entry still on offer), or null.</summary>
-    private static NBlitzMerchantButton? Table() =>
-        NMerchantRoom.Instance is { } shop && GodotObject.IsInstanceValid(shop) && shop.IsInsideTree() ? shop.MerchantButton as NBlitzMerchantButton : null;
-
-    private static readonly FieldInfo? TableGreen = typeof(NBlitzMerchantButton).GetField("_hasSwitchedToGreen", Inst);
-    private static readonly MethodInfo? TableTokens = typeof(NBlitzMerchantButton).GetMethod("UpdateTokens", Inst, null, Type.EmptyTypes, null);
-    private static readonly MethodInfo? TableRed = typeof(NBlitzMerchantButton).GetMethod("ShowRed", Inst);
-    private static readonly MethodInfo? RugChoicesText = typeof(NMerchantInventory).GetMethod("UpdateBlitzSelectionText", Inst);
     private static readonly MethodInfo? RugNavigation = typeof(NMerchantInventory).GetMethod("UpdateNavigation", Inst);
 
     /// <summary>
@@ -194,22 +186,11 @@ internal static class RoomScreens
                 foreach (var (part, visible) in parts)
                     if (GodotObject.IsInstanceValid(part)) part.Visible = visible;
             });
-        if (Table() is { } table)
-            attempt("blitz-table", () =>
-            {
-                TableTokens?.Invoke(table, null);
-                if (screen.TableDone == false && TableGreen?.GetValue(table) is true)
-                {
-                    foreach (var name in new[] { "_redTween", "_greenTween" })
-                        (typeof(NBlitzMerchantButton).GetField(name, Inst)?.GetValue(table) as Tween)?.Kill();
-                    TableGreen.SetValue(table, false);
-                    TableRed?.Invoke(table, null);
-                }
-            });
+        attempt("blitz-table", () => BlitzShop.RebuildTable(notDone: screen.TableDone == false));
         if (Rug() is { } rug)
             attempt("blitz-rug", () =>
             {
-                RugChoicesText?.Invoke(rug, null);
+                BlitzShop.RebuildChoicesText(rug);
                 RugNavigation?.Invoke(rug, null);
             });
     }

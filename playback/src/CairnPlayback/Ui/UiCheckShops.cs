@@ -20,13 +20,13 @@ internal static partial class UiCheck
     /// <summary>The entry types whose card selection can be closed without a card.</summary>
     private static readonly string[] BlitzCancelable = { "CardUpgrade", "CardTransform", "CardRemoval", "CardEnchant", "Glam" };
 
-    private static string TypeOf(BlitzMerchantEntry e) => e.MerchantEntryType.ToString();
+    private static string TypeOf(MerchantEntry e) => BlitzShop.TypeOf(e);
 
     private static async Task<string?> BlitzTourAsync(string arg)
     {
         if (ReplaySession.Current is not { TakenOver: true }) return "no taken-over run";
         var parts = arg.Split(':');
-        var wanted = parts[0].Length > 0 ? parts[0].Split('+').ToHashSet() : Enum.GetNames<BlitzMerchantEntryType>().ToHashSet();
+        var wanted = parts[0].Length > 0 ? parts[0].Split('+').ToHashSet() : BlitzShop.AllTypes().ToHashSet();
         int shops = parts.Length > 1 ? int.Parse(parts[1]) : 40;
         var toCancel = BlitzCancelable.ToHashSet();
         for (int n = 1; n <= shops && (wanted.Count > 0 || toCancel.Count > 0); n++)
@@ -35,10 +35,10 @@ internal static partial class UiCheck
             if (await ConsoleReplay.TypeAsync("room Shop") is { } refused) return $"shop {n}: {refused}";
             MerchantInventory? stock = null;
             if (!await WaitAsync(() => NMerchantRoom.Instance is { } room && room != before && GodotObject.IsInstanceValid(room) && room.IsInsideTree()
-                    && (stock = room.Inventory?.Inventory) is { IsBlitzShop: true }, 20)) return $"shop {n}: no Blitz merchant";
+                    && (stock = room.Inventory?.Inventory) is { } s && BlitzShop.Is(s), 20)) return $"shop {n}: no Blitz merchant";
             await Frames(20);
-            Write($"  shop {n}: {string.Join(", ", stock!.BlitzEntries.Select(TypeOf))}");
-            foreach (var e in stock.BlitzEntries.Where(e => toCancel.Contains(TypeOf(e))).ToList())
+            Write($"  shop {n}: {string.Join(", ", BlitzShop.Entries(stock!).Select(TypeOf))}");
+            foreach (var e in BlitzShop.Entries(stock!).Where(e => toCancel.Contains(TypeOf(e))).ToList())
             {
                 if (await PurchaseAsync(e, cancel: true) is { } wrong) return $"shop {n}: closing {TypeOf(e)}: {wrong}";
                 if (!e.IsStocked) return $"shop {n}: {TypeOf(e)} was bought, not closed";
@@ -46,13 +46,13 @@ internal static partial class UiCheck
                 Write($"    closed {TypeOf(e)} without a card");
             }
             // More choices first: they pay for the rest.
-            foreach (var e in stock.BlitzEntries.Where(e => wanted.Contains(TypeOf(e))).OrderByDescending(e => e.MerchantEntryType == BlitzMerchantEntryType.TwoMoreChoices).ToList())
+            foreach (var e in BlitzShop.Entries(stock!).Where(e => wanted.Contains(TypeOf(e))).OrderByDescending(e => TypeOf(e) == "TwoMoreChoices").ToList())
             {
                 if (!e.IsStocked) continue;
                 if (await PurchaseAsync(e, cancel: false) is { } wrong) return $"shop {n}: buying {TypeOf(e)}: {wrong}";
                 if (e.IsStocked) return $"shop {n}: {TypeOf(e)} was not bought";
                 wanted.Remove(TypeOf(e));
-                Write($"    bought {TypeOf(e)}, {stock.BlitzChoicesRemaining} choice(s) left");
+                Write($"    bought {TypeOf(e)}, {BlitzShop.ChoicesLeft(stock!)} choice(s) left");
             }
         }
         return wanted.Count + toCancel.Count == 0 ? null : $"after {shops} shops not bought: {string.Join(", ", wanted)}; not closed: {string.Join(", ", toCancel)}";

@@ -13,9 +13,10 @@ internal sealed class Patches
     private static readonly List<string> Errors = new();
     private readonly Assembly _mod;
     private readonly Type[] _types;
+    private readonly Facts _facts;
     private readonly Report _report;
 
-    public Patches(Assembly mod, Type[] types, Report report) { _mod = mod; _types = types; _report = report; }
+    public Patches(Assembly mod, Type[] types, Facts facts, Report report) { _mod = mod; _types = types; _facts = facts; _report = report; }
 
     public (int Applied, List<string> Skipped) Apply()
     {
@@ -29,6 +30,7 @@ internal sealed class Patches
             {
                 if (!type.IsDefined(typeof(HarmonyAttribute), false)
                     && !type.GetMethods(Program.All).Any(m => m.IsDefined(typeof(HarmonyAttribute), false))) continue;
+                if (_facts.Excuse(type)) continue; // as the mods leave it out (Cairn.Mods.GamePatches)
                 if (harmony.CreateClassProcessor(type).Patch() is { Count: > 0 }) applied++;
                 else skipped.Add(type.Name);
             }

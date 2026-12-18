@@ -67,9 +67,14 @@ One DLL runs on all of them, so a difference is a question asked at run time (`d
 - **Calls that only some games have** stand in a class of their own marked `[GameNeeds(nameof(GameHas.X))]`, with
   `NoInlining` methods, entered only behind the fact. They are ordinary typed calls: the mods compile against the newest game.
   What only an older game has is looked up by name in a `[GameLacks(...)]` class (`RunHistoryEntry.cs` has one of each).
+- **A patch class** marked so is applied only on those games (`GamePatches.Of`, which both mods patch from); no `Prepare`.
+- **First look for one call that works on every version**: a private method or field by its name, or a condition on what is
+  there. Only a real difference gets a fact.
 - **Why a class of its own:** .NET compiles a whole method at once, so naming something missing breaks the method even in a
   branch never taken. And no `async`, `yield`, tuple or `foreach` over a type that may be missing: the compiler's hidden type
   for it keeps the whole mod from loading.
+- **An enum value is a plain number in the DLL.** A renumbered one is read wrong without any error; the check reports it. The
+  game mode is the one so far: ask `CustomRun`, never compare with `GameMode.Dread`.
 - **Shared** differences go here in `Game/`, a mod's own in its `Game/` folder (`playback/src/CairnPlayback/Game/ShopExit.cs`).
 - `tools/binding-check` holds all of this, on every game version, in each mod's T0.
 - **A new game version:** get its copy into `sts2-envs\builds`, add it to `CairnGameLines`, build, and give each fault a fact.

@@ -310,7 +310,7 @@ public sealed class ReplayScript
     /// <summary>The Boundary that ends a run (the RunEnd record after it is information).</summary>
     public static bool IsRunEnd(ReplayStep step) => step.Role != StepRole.Discarded && step.Record is BoundaryRecord { Type: BoundaryType.RunEnd };
 
-    public ReplayScript StartingAfter(int record)
+    public ReplayScript StartingAfter(int record, bool startsMidRun = false)
     {
         var steps = Steps.Select(s => s.Record.Index <= record && s.Role != StepRole.Discarded ? s with { Role = StepRole.Discarded } : s).ToList();
         bool actEntry = false;
@@ -336,6 +336,7 @@ public sealed class ReplayScript
             if (fightEnd && s.Record is BoundaryRecord { Type: BoundaryType.RoomExit, Room: "EventRoom" })
                 steps[i] = s with { Role = StepRole.Discarded };
         }
+        actEntry |= !startsMidRun && StartsInNeowsRoom(record);
         return new ReplayScript(Records, steps, PlayerIds, RecordingPlayerId, LocalPlayerId)
         {
             Openers = Openers,
@@ -345,6 +346,19 @@ public sealed class ReplayScript
             LoadSkipsActEntry = actEntry,
             StartsAtFightEnd = fightEnd,
         };
+    }
+
+    /// <summary>
+    /// The checkpoint is the entry of the run's first room with no map before it (Neow's, which the game enters inside
+    /// <c>EnterAct</c>): nothing was decided before it. The tape of a game before v0.113 has no act entry there to tell by,
+    /// as that game raises <c>ActEntered</c> only for acts that begin on the map (0.50.0: no Cursed Run curse in a replay).
+    /// A run the game loaded there (a tape that starts mid-run, a reload) never ran the hooks, so neither does its replay.
+    /// </summary>
+    private bool StartsInNeowsRoom(int record)
+    {
+        if (Steps.Any(s => s.Record.Index <= record && s.IsDecision)) return false;
+        var next = Steps.FirstOrDefault(s => s.Record.Index > record && (s.IsDecision || s.Record is SessionRecord or BoundaryRecord { Type: BoundaryType.RoomEnter }));
+        return next?.Record is BoundaryRecord { ActIndex: 0, TotalFloor: 1 };
     }
 
     /// <summary>The replay starts from a fight-end checkpoint (point 2): its load puts the run on the fight's reward screen.</summary>

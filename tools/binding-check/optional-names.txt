@@ -1,3 +1,5 @@
 # Game members and types the mods look up by a string knowing that a supported game may lack them, so the binding check does
 # not report them: `Type::member` (the type without its namespace) or a whole type name, then `#` and why, with the code
 # that copes. What only some game versions have belongs in a class marked with a fact (Cairn.Mods GameHas) instead.
+GameMode::numbers  # 3 is Custom on v0.111 and Dread since: nothing compares with Dread but Cairn.Mods.CustomRun, which asks GameHas.CustomRunFlag first
+RewardType::numbers  # only Card, Potion and Relic are named (Playback BuyersMessages), which have the same numbers on every game

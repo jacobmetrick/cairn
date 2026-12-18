@@ -166,8 +166,8 @@ internal static class ConsoleReplay
 
 /// <summary>
 /// Cairn E14 part B, key 4: while a replayed console command runs, <c>EncounterModel.DebugRandomizeRng</c> sets the recorded
-/// seed (through <c>DebugSetRng</c>) and returns it, in place of a seed from the operating system's random source. Game
-/// v0.113.0 on; v0.111.0's <c>DebugRandomizeRng</c> returns nothing and has no <c>DebugSetRng</c>, so it is left alone.
+/// seed (through <c>DebugSetRng</c>) and returns it, in place of a seed from the operating system's random source. Games
+/// before v0.113 have neither: <see cref="EncounterSeedAfter"/>.
 /// </summary>
 [HarmonyPatch]
 internal static class EncounterSeedReplay
@@ -185,7 +185,7 @@ internal static class EncounterSeedReplay
           && r == typeof(ulong) ? m : null;
 
     /// <summary>True when this game build can be given a recorded encounter seed.</summary>
-    internal static bool Available => Target() != null;
+    internal static bool Available => Target() != null || !Cairn.Mods.GameHas.EncounterSeedReturned;
 
     private static bool Prepare() => Target() != null;
 

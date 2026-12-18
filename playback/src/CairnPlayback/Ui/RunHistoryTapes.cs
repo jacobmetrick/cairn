@@ -1194,7 +1194,6 @@ internal static class TapeRunHistory
             PlatformType = standIns ? MegaCrit.Sts2.Core.Platform.PlatformType.None : (facts.Platform is int platform ? (MegaCrit.Sts2.Core.Platform.PlatformType)platform : run.PlatformType),
             Players = players,
             GameMode = run.GameMode,
-            IsCustomGame = run.IsCustomGame,
             Win = victory,
             KilledByEncounter = killedByEncounter,
             KilledByEvent = killedByEvent,
@@ -1207,9 +1206,10 @@ internal static class TapeRunHistory
             Acts = run.Acts.Select(a => a.Id!).ToList(),
             Modifiers = run.Modifiers,
         };
+        Cairn.Mods.CustomRun.Set(history, Cairn.Mods.CustomRun.Is(run));
         // The RunEnd's (the game's own); else the game's rule without the streak, which only the recording's progress knew:
         // -1 outside Dread or in a custom run, 0 in Dread.
-        Cairn.Mods.RunHistoryEntry.SetDreadStreak(history, facts.DreadStreak ?? (run.IsCustomGame || run.GameMode != GameMode.Dread ? -1 : 0));
+        Cairn.Mods.RunHistoryEntry.SetDreadStreak(history, facts.DreadStreak ?? (Cairn.Mods.CustomRun.IsDread(run) ? 0 : -1));
         // The game stamps its schema version on the entry as it writes the .run; the page never shows it.
         try { history.SchemaVersion = SaveManager.Instance.GetLatestSchemaVersion<RunHistory>(); }
         catch (Exception ex) { ModEntry.LogError("Run History: schema version: " + ex.Message); }

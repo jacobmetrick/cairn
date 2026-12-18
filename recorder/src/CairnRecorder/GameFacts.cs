@@ -95,11 +95,11 @@ internal static class GameFacts
         var p = CborValue.NewMap();
         p.Set(1, Records.Texts(state.Players.Select(pl => pl.Character.Id.ToString())));
         p.Set(2, state.AscensionLevel);
-        p.Set(3, (int)state.GameMode);
+        p.Set(3, (int)state.GameMode); // as the running game numbers them: 3 is Custom before v0.113, Dread since (format spec 5.15)
         p.Set(4, Records.Texts(state.Modifiers.Select(m => m.Id.ToString())));
         p.Set(5, RunManager.Instance.DailyTime.HasValue || state.GameMode == GameMode.Daily);
         p.Set(6, state.Players.Count);
-        p.Set(7, state.IsCustomGame);
+        p.Set(7, Cairn.Mods.CustomRun.Is(state));
         var props = state.Modifiers.Select(ModifierProps).ToList();
         if (props.Any(x => x != null)) p.Set(8, CborValue.Arr(props.Select(x => x == null ? CborValue.NewMap() : Cbor.From(x.ToCbor())).ToArray()));
         if (RunStartTime() is { } start) p.Set(9, start);

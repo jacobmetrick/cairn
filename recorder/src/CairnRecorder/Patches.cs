@@ -5,7 +5,6 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Merchant;
 using MegaCrit.Sts2.Core.Entities.Players;
-using MegaCrit.Sts2.Core.Entities.Save;
 using MegaCrit.Sts2.Core.Events.Custom.CrystalSphereEvent;
 using MegaCrit.Sts2.Core.GameActions;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -118,13 +117,13 @@ internal static class RunEndedPatch
 {
     // The dread streak the game passes to CreateRunHistoryEntry (v0.115 and later) comes from the progress save before
     // OnEnded updates it, so it is read here, before the method runs, for a run whose entry the session has the game
-    // build (RunHistoryCapture). A second call (HasRunEnded) the game ignores.
-    private static void Prefix(RunManager __instance, out int __state)
+    // build (RunHistoryCapture). A second call (RunEnd.HasEnded) the game ignores.
+    private static void Prefix(out int __state)
     {
         __state = 0;
         try
         {
-            if (RecordingSession.Current is not { } session || __instance.HasRunEnded) return;
+            if (RecordingSession.Current is not { } session || Cairn.Mods.RunEnd.HasEnded) return;
             __state = session.DreadStreakForHistory();
         }
         catch (Exception ex)
@@ -133,21 +132,22 @@ internal static class RunEndedPatch
         }
     }
 
-    private static void Postfix(bool isVictory, PostRunProgressUpdateResult __result, int __state)
+    private static void Postfix(bool isVictory, object __result, int __state)
     {
         var session = RecordingSession.Current;
         if (session == null) return;
         try
         {
             int score = 0;
-            if (__result.run is { } run)
+            var finalSave = Cairn.Mods.RunEnd.FinalSave(__result);
+            if (finalSave is { } run)
             {
                 try { score = ScoreUtility.CalculateScore(run, isVictory); }
                 catch { score = 0; }
             }
-            // __result.run is the SerializableRun OnEnded made and handed to CreateRunHistoryEntry (spec 5.9): for a run
+            // finalSave is the SerializableRun OnEnded made and handed to CreateRunHistoryEntry (spec 5.9): for a run
             // the game does not keep, the session has the game build the entry from it.
-            session.End(isVictory, score, __result.run, __state);
+            session.End(isVictory, score, finalSave, __state);
         }
         catch (Exception ex)
         {
@@ -450,11 +450,6 @@ internal static class ChestOpeningPatch
 [HarmonyPatch(typeof(MerchantEntry))]
 internal static class ShopPatches
 {
-    [HarmonyPrefix, HarmonyPatch(nameof(MerchantEntry.OnTryPurchaseUnsynchronized))]
-    private static void Attempt(MerchantEntry __instance, MerchantInventory? inventory, bool ignoreCost) =>
-        RecordingSession.Current?.RecordShopAttempt(__instance, inventory, ignoreCost,
-            opens: !ignoreCost && __instance.IsStocked && __instance.EnoughGold);
-
     [HarmonyPostfix, HarmonyPatch(nameof(MerchantEntry.InvokePurchaseCompleted))]
     private static void Completed(MerchantEntry __instance) => RecordingSession.Current?.RecordShopPurchase(__instance);
 }

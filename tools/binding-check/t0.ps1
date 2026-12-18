@@ -14,9 +14,9 @@ try {
     }
     dotnet build (Join-Path $PSScriptRoot 'selftest\mod\Mod.csproj') -c Release --nologo -v q "-p:FakeGame=$out\newer" "-p:GameData=$data" "-p:OutputPath=$out\mod\" "-p:IntermediateOutputPath=$out\obj-mod\" | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'the seeded mod does not build' }
-    $newer = @(Invoke-BindingCheck $tool "$out\newer" '0.115' "$out\mod\SeededMod.dll")
+    $newer = @(Invoke-BindingCheck $tool "$out\newer" '0.115' "$out\mod\SeededMod.dll" "$out\newer")
     $newerExit = $LASTEXITCODE
-    $older = @(Invoke-BindingCheck $tool "$out\older" '0.114' "$out\mod\SeededMod.dll")
+    $older = @(Invoke-BindingCheck $tool "$out\older" '0.114' "$out\mod\SeededMod.dll" "$out\newer")
     $olderExit = $LASTEXITCODE
 } finally { Remove-Item -Recurse -Force $out -ErrorAction SilentlyContinue }
 
@@ -31,6 +31,7 @@ $expected = @(
     'name: SeededMod\.TypeName::.*no type MegaCrit\.Fake\.Receipt'
     'patch: SeededMod\.ParameterRenamed: .*entry'
     'patch: SeededMod\.PatchOfMissing: '
+    'enum: MegaCrit\.Fake\.ShopMode: .*3 is Custom, not Dread'
 )
 $faults = @($older | Where-Object { $_ -like 'FAULT *' })
 $bad = @()

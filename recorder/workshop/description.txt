@@ -15,7 +15,7 @@ Cairn Recorder records your Slay the Spire 2 runs (solo and co-op) to compact lo
 
 [h2]Requirements & Compatibility[/h2]
 [list]
-[*]No other mods needed. Works with Slay the Spire 2 v0.114 and v0.115, which currently needs Steam's public-beta branch.
+[*]No other mods needed. Works with Slay the Spire 2 v0.111, v0.114 and v0.115: the game's default version on Steam and the public-beta branch.
 [*][b]Co-op:[/b] Cairn is marked as not affecting gameplay, so teammates don't need it installed. One player recording is enough.
 [*][b]Safe to add or remove at any time,[/b] even mid-run: it never writes your run save, profile or achievements.
 [*]Plays the same with mouse, keyboard or controller: it has no controls of its own during a run.

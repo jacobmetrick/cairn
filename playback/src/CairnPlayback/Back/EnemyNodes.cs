@@ -75,6 +75,12 @@ internal static class EnemyNodes
         if (now.Position != look.Position) node.Position = look.Position;
     }
 
+    /// <summary>A creature's node, also while it plays its death.</summary>
+    public static NCreature? Of(NCombatRoom room, Creature cr) => room.GetCreatureNode(cr) ?? room.RemovingCreatureNodes.FirstOrDefault(n => n.Entity == cr);
+
+    /// <summary>By name: not every game lets others call it.</summary>
+    private static readonly System.Reflection.MethodInfo? UpdateNavigation = HarmonyLib.AccessTools.Method(typeof(NCombatRoom), "UpdateCreatureNavigation");
+
     /// <summary>Every enemy as the copy noted it: one that stayed in the fight too (some change their size as it goes on), drawn over
     /// each other in the noted order, and the keys' and a controller's way between them (the game links them by where they stand).</summary>
     public static void Arrange(NCombatRoom room, Dictionary<Creature, Look> noted)
@@ -85,7 +91,7 @@ internal static class EnemyNodes
             Wear(node, look);
             if (node.GetIndex() != look.Order && node.GetParent() is { } parent) parent.MoveChild(node, Math.Min(look.Order, parent.GetChildCount() - 1));
         }
-        room.UpdateCreatureNavigation();
+        UpdateNavigation?.Invoke(room, null);
     }
 
     /// <summary>

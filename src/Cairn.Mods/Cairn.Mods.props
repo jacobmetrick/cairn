@@ -12,7 +12,7 @@
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
     <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..'))=/cairn</PathMap>
-    <CairnGameLines>0.114 0.115</CairnGameLines>
+    <CairnGameLines>0.111 0.114 0.115</CairnGameLines>
   </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="CairnGameLines" Value="$(CairnGameLines)" />

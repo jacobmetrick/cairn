@@ -263,44 +263,17 @@ internal static class TapeDecoder
         }
         catch (Exception ex)
         {
-            if (type == typeof(NetPickRelicAction) && DecodeLegacyPickRelic(record) is { } legacy) return legacy;
             return new DecodedAction { Record = record, Error = $"{ex.GetType().Name}: {ex.Message}" };
         }
     }
 
     /// <summary>
-    /// v0.114 added <c>roundIndex</c> (8 bits) after the optional relic index, for Blitz treasure rooms, which now
-    /// have two pick rounds. Tapes from earlier builds have only the index. The round is set to
-    /// <see cref="UnrecordedTreasureRound"/> here; the replayer replaces it with the live round when it enqueues the
-    /// pick (<see cref="TreasureRound"/>). A recorded round is kept as recorded.
-    /// </summary>
-    private static DecodedAction? DecodeLegacyPickRelic(ActionRecord record)
-    {
-        try
-        {
-            var reader = new PacketReader();
-            reader.Reset(record.Payload);
-            int? index = reader.ReadBool() ? reader.ReadInt(8) : null;
-            int leftover = record.Payload.Length * 8 - reader.BitPosition;
-            if (leftover < 0 || leftover >= 8) return null;
-            return new DecodedAction { Record = record, Action = new NetPickRelicAction { relicIndex = index, roundIndex = UnrecordedTreasureRound }, LeftoverBits = leftover };
-        }
-        catch { return null; }
-    }
-
-    /// <summary>The round of a treasure pick decoded from a tape that records none (before v0.114).</summary>
-    public const int UnrecordedTreasureRound = -1;
-
-    private static readonly FieldInfo? CurrentRoundField =
-        typeof(MegaCrit.Sts2.Core.Multiplayer.Game.TreasureRoomRelicSynchronizer).GetField("_currentRound", BindingFlags.Instance | BindingFlags.NonPublic);
-
-    /// <summary>
-    /// The treasure room's current pick round (0, or 1 for a Blitz chest's second pick). The game discards a pick
-    /// cast for an earlier round and buffers one for a later round, so the replayer always picks for the live round.
+    /// The treasure room's current pick round (0, or 1 for a Blitz chest's second pick). A pick is sent for its
+    /// recorded round: the game buffers one for a later round and discards one for an earlier round.
     /// </summary>
     public static int TreasureRound()
     {
-        try { return CurrentRoundField?.GetValue(MegaCrit.Sts2.Core.Runs.RunManager.Instance.TreasureRoomRelicSynchronizer) as int? ?? 0; }
+        try { return Cairn.Mods.GameHas.TreasureRounds ? TreasureRounds.Current(MegaCrit.Sts2.Core.Runs.RunManager.Instance.TreasureRoomRelicSynchronizer) : 0; }
         catch { return 0; }
     }
 

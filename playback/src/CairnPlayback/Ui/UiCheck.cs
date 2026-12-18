@@ -235,7 +235,9 @@ internal static partial class UiCheck
                 // is switched off there; it quits the game when the run is over, so this is the script's last action.
                 FocusKeeper.ForceFocus = false;
                 var slayer = new MegaCrit.Sts2.Core.AutoSlay.AutoSlayer();
-                slayer.Start(string.IsNullOrEmpty(arg) ? "CAIRNRH1" : arg, null);
+                // By name, with what each game has besides the seed left at its default.
+                var start = HarmonyLib.AccessTools.Method(typeof(MegaCrit.Sts2.Core.AutoSlay.AutoSlayer), "Start");
+                start.Invoke(slayer, start.GetParameters().Select((p, i) => i == 0 ? string.IsNullOrEmpty(arg) ? "CAIRNRH1" : arg : p.HasDefaultValue ? p.DefaultValue : null).ToArray());
                 await WaitAsync(() => !MegaCrit.Sts2.Core.AutoSlay.AutoSlayer.IsActive, 40 * 60);
                 return MegaCrit.Sts2.Core.AutoSlay.AutoSlayer.IsActive ? "AutoSlay still playing after 40 min" : null;
             }
@@ -610,7 +612,7 @@ internal static partial class UiCheck
                 ModEntry.Log($"ui rug: the hand at {(shop.Inventory.MerchantHand.GetParent() as Node2D)?.GlobalPosition}; the table's tokens " + string.Join(", ", Enumerable.Range(1, 6)
                     .Select(i => shop.MerchantButton.GetNodeOrNull<Sprite2D>($"%Token{i}")).Where(t => t != null)
                     .Select(t => $"{t!.Name} visible {t.Visible} modulate {t.Modulate} self {t.SelfModulate}")));
-                if (arg == "close") { if (shop.Inventory.IsOpen) shop.Inventory.Close(); }
+                if (arg == "close") { if (shop.Inventory.IsOpen) HarmonyLib.AccessTools.Method(typeof(MegaCrit.Sts2.Core.Nodes.Screens.Shops.NMerchantInventory), "Close")?.Invoke(shop.Inventory, null); }
                 else shop.OpenInventory();
                 await Frames(30);
                 var slots = UiDriver.FindAll<MegaCrit.Sts2.Core.Nodes.Screens.Shops.NMerchantSlot>(shop.Inventory).Where(s => s.Entry != null).ToList();
@@ -620,7 +622,7 @@ internal static partial class UiCheck
                     return "the merchant's table shows no slot";
                 // A Blitz item still on offer is drawn as one: its icon shown, not greyed (0.33.3: a Back inside the
                 // merchant drew the table as after the last purchase).
-                var wrong = UiDriver.FindAll<MegaCrit.Sts2.Core.Nodes.Screens.Shops.NBlitzMerchantSlot>(shop.Inventory)
+                var wrong = BlitzShop.Slots(shop.Inventory)
                     .Where(s => s.Entry is { IsStocked: true } && (s.GetNodeOrNull<CanvasItem>("%Icon") is { Visible: false } || s.Modulate != Colors.White))
                     .Select(s => s.Entry!.GetType().Name).ToList();
                 return wrong.Count > 0 ? $"on offer but drawn as used or left: {string.Join(", ", wrong)}" : null;

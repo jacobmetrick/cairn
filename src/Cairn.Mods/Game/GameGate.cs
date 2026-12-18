@@ -40,8 +40,13 @@ namespace Cairn.Mods
                 : new GameGate(false, $"{why} Not started: no game code is patched. Install the release for this game version.");
         }
 
-        /// <summary>The lines as a person reads them: <c>v0.114 and v0.115</c>.</summary>
-        public static string Names(GameLine[] lines) => lines.Length == 0 ? "unknown" : string.Join(" and ", lines.Select(l => l.ToString()));
+        /// <summary>The lines as a person reads them: <c>v0.111, v0.114 and v0.115</c>.</summary>
+        public static string Names(GameLine[] lines) => lines.Length switch
+        {
+            0 => "unknown",
+            1 => lines[0].ToString(),
+            _ => string.Join(", ", lines.SkipLast(1).Select(l => l.ToString())) + " and " + lines[^1],
+        };
 
         /// <summary>A build's lines from its text (<c>0.114 0.115</c>), oldest first.</summary>
         public static GameLine[] Lines(string text) => (text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)

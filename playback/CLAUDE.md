@@ -913,6 +913,21 @@ has the lower action ID, the choosing card's resume the next; the tape has the c
 the resume the card's ID (single player, `lastExecutedActionId`), or in co-op holds it 5 s for a card that waits for it
 (`ResumeOrder`). Any player who clicks on quickly meets it; the tapes hold what a fix needs.
 
+0.50.0: **game v0.111 (Steam's `public` branch) in the same build.** What that game lacks or does its own way is in
+`src/CairnPlayback/Game/` and `../src/Cairn.Mods/Game/` (`../src/CLAUDE.md`, "What differs between game versions"; why and how:
+`../docs/design/game-versions.md` section 9). What playing it showed, beyond the calls:
+- **Act 1 of a run with Neow has no act entry on a v0.111 tape** (the game raises `ActEntered` only for acts that begin on the
+  map), so the load's skipped hooks (`ReplayScript.LoadSkipsActEntry`) are told by Neow's room being the run's first: a
+  Cursed Run had no curse in its replay.
+- **A shop purchase is the buyer's own there.** Others' games hear only what it cost and gave. Watched from another seat, the
+  recording player's purchases are sent as those messages, and the watched player's own, which are on the tape as messages,
+  are bought (`BuyersMessages`); Lord's Parasol's too, which the game makes itself.
+- Found there, true on every version: an option's rewards at a rest site (a Heal with Dream Catcher) all skipped made the
+  replay wait 10 s for their screen; a room entry is also compared with the state at combat set-up when the replay's fight
+  began first (Tea of Discourtesy).
+- **Gone:** the pick round for tapes before v0.114 (`UnrecordedTreasureRound`) and the shop buys by price or entry number, all
+  for old formats no `.cairn` tape has.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
@@ -930,8 +945,8 @@ the resume the card's ID (single player, `lastExecutedActionId`), or in co-op ho
   skipped), `ChecksumCheck`, `StateCheck`, `UiDriver`, `ScreenAnswer`,
   `ReplayChoices`, `TapeDecoding` (actions, choices and teammates' messages), `CoopReplay` (co-op, below),
   `ActEntry`, `CombatEndOrder`, `FastSwitches` (the old check's speed switches:
-  non-interactive mode, no hit stop, no combat replay files or preload), `GameCalls` (the old `GameBuild` calls, v0.114
-  paths). At the first differing checksum it writes the live `NetFullCombatState` and, when the tape has a full dump
+  non-interactive mode, no hit stop, no combat replay files or preload), `GameCalls` (the old `GameBuild`
+  calls; what differs between game versions is in `Game/`). At the first differing checksum it writes the live `NetFullCombatState` and, when the tape has a full dump
   there (a Recorder with `dump_combat_states`), the recorded one, as JSON in `checks/state-RECORD-*.json` (the
   packet form lists the relic grab bag in enum order, the live JSON in the dictionary's: not a difference).
 - `src/CairnPlayback/*.cs`: the game side. `CheckpointLoad` loads a checkpoint as the game's Continue does, with
@@ -944,7 +959,7 @@ the resume the card's ID (single player, `lastExecutedActionId`), or in co-op ho
 - `Cairn.Tape` is compiled in as source (`src\Cairn.Tape\Cairn.Tape.Sources.props`), never copied.
 - Storage (0.14.0; design 3.3, rule R5, Mega Crit's rule 5: `../recorder/CLAUDE.md` "Storage"): the folder the game's
   `ModStorage` gives this mod, `mod_data/cairnplayback-8a6aec4b9f503a61/` in the account folder, through
-  `src/Cairn.Mods` (the game's `ModStorage` on v0.115 and later, plain files in the same folder on v0.114):
+  `src/Cairn.Mods` (the game's `ModStorage` on v0.115 and later, plain files in the same folder on v0.111 and v0.114):
   `data/tapes/` (imported tapes), `data/config.json` (`PlaybackConfig`), `data/checks/` (results: `check-`, `seek-`, `replay-`, `back-`, `ui-TIME`, state
   dumps), `data/logs/` (each replay's log), and `scratch/tapes/` (the working copy of each tape a replay reads; the
   game empties `scratch/` at each start). `Ui/PlaybackStorage.cs` (the folders, the browser's sources, imports and the
@@ -1012,10 +1027,8 @@ room for it). VW1VLVVB5EQU (3 picks) and BMK3VTXB1KD8 replay clean.
 different set of gameplay mods is refused before it starts (`Core/ModBuildCheck.cs`, game-free; `Mods/ModBuildGate.cs`
 in the game). The rules, as the user chose them:
 - **Game version** (header key 2): the running game's major.minor, as the mod builds themselves refuse (`GameGate`, `../src/CLAUDE.md`);
-  a patch difference (v0.114.0 on v0.114.1) is a note in the replay log. Older versions are refused like newer ones:
-  no `.cairn` tape from before v0.114 exists (the new Recorder builds for v0.114 on), and a v0.114 tape imported into
-  v0.115 doesn't start. (`TapeDecoder.UnrecordedTreasureRound`, the old world's pre-v0.114 treasure pick, stays but is
-  unused now.)
+  a patch difference (v0.114.0 on v0.114.1) is a note in the replay log. Older versions are refused like newer ones: a
+  v0.111 or v0.114 tape doesn't start on v0.115, and a game goes back to its own version's tapes through Steam's branches.
 - **Mods** (header key 3, key 130's builds): a mod that affects gameplay must be loaded on both sides at the same
   version; one missing, one added or one at another version refuses, by name and version. A mod whose manifest says
   `affects_gameplay: false` on the side that has it (key 130 key 3 on the tape; the manifest now) is left out:

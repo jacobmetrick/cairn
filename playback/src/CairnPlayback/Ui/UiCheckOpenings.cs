@@ -65,7 +65,7 @@ internal static partial class UiCheck
         if (await ConsoleReplay.TypeAsync("gold 500") is { } noGold) return noGold;
         if (await ConsoleReplay.TypeAsync("room Shop") is { } noShop) return noShop;
         MerchantInventory? stock = null;
-        if (!await WaitAsync(() => (stock = NMerchantRoom.Instance?.Inventory?.Inventory) is { IsBlitzShop: false, CardRemovalEntry: not null }, 20)) return "no shop";
+        if (!await WaitAsync(() => (stock = NMerchantRoom.Instance?.Inventory?.Inventory) is { CardRemovalEntry: not null } && !BlitzShop.Is(stock), 20)) return "no shop";
         await Frames(60);
         if (await PurchaseAsync(stock!.CardRemovalEntry!, cancel: true) is { } h) return "closing the shop's removal: " + h;
         if (!stock.CardRemovalEntry!.IsStocked) return "the shop's removal was bought, not closed";

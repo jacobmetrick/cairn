@@ -60,7 +60,7 @@ public static class ModEntry
     /// <summary>
     /// Every patch class, or none: one that throws takes off those already applied and recording stays off for this
     /// launch. Going on without it would write tapes that lack what it records, with nothing on them to say so. A patch a
-    /// game version may lack says so itself (<c>Prepare</c>) and does not count as failed.
+    /// game version lacks is marked so (<c>GameNeeds</c>) or says so itself (<c>Prepare</c>), and does not count as failed.
     /// </summary>
     private static bool PatchAllOrNone()
     {
@@ -68,13 +68,8 @@ public static class ModEntry
         Type? at = null;
         try
         {
-            foreach (var type in typeof(ModEntry).Assembly.GetTypes())
+            foreach (var type in Cairn.Mods.GamePatches.Of(typeof(ModEntry).Assembly))
             {
-                // The classes Harmony's own PatchAll takes (class- or method-level Harmony attributes).
-                if (!type.IsDefined(typeof(HarmonyAttribute), false)
-                    && !type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                        .Any(m => m.IsDefined(typeof(HarmonyAttribute), false)))
-                    continue;
                 at = type;
                 harmony.CreateClassProcessor(type).Patch();
             }

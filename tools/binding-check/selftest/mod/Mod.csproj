@@ -8,7 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../../../src/Cairn.Mods/Game/GameHas.cs;../../../../src/Cairn.Mods/Game/GameLine.cs" />
-    <AssemblyMetadata Include="CairnGameLines" Value="0.114 0.115" />
+    <AssemblyMetadata Include="CairnGameLines" Value="0.111 0.114 0.115" />
     <Reference Include="sts2"><HintPath>$(FakeGame)/sts2.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="0Harmony"><HintPath>$(GameData)/0Harmony.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>

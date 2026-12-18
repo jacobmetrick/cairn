@@ -1,9 +1,7 @@
 using HarmonyLib;
-using MegaCrit.Sts2.Core.Entities.Save;
 using MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen;
 using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves;
-using MegaCrit.Sts2.Core.Helpers;
 
 namespace CairnPlayback;
 
@@ -27,8 +25,9 @@ internal static class GameOverHistory
     private static readonly AccessTools.FieldRef<NGameOverScreen, RunState> RunStateOf =
         AccessTools.FieldRefAccess<NGameOverScreen, RunState>("_runState");
 
-    private static readonly AccessTools.FieldRef<NGameOverScreen, PostRunProgressUpdateResult> ResultOf =
-        AccessTools.FieldRefAccess<NGameOverScreen, PostRunProgressUpdateResult>("_result");
+    /// <summary>What <c>OnEnded</c> returned, as the screen keeps it (<see cref="Cairn.Mods.RunEnd"/>).</summary>
+    private static readonly System.Reflection.FieldInfo? ResultOf = typeof(NGameOverScreen).GetField(Cairn.Mods.GameHas.RunEndResult ? "_result" : "_serializableRun",
+        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
 
     private static void Prefix(NGameOverScreen __instance)
     {
@@ -38,7 +37,7 @@ internal static class GameOverHistory
         {
             if (!PlaybackStatus.Guarded || runs.ShouldSave) return;
             before = runs.History;
-            if (ResultOf(__instance).run is not { } finalSave) { ModEntry.Log("Game over: no final save, the screen's entry is the game's own."); return; }
+            if (Cairn.Mods.RunEnd.FinalSave(ResultOf?.GetValue(__instance)) is not { } finalSave) { ModEntry.Log("Game over: no final save, the screen's entry is the game's own."); return; }
             var state = RunStateOf(__instance);
             // As the screen itself reads it.
             bool victory = state?.CurrentRoom?.IsVictoryRoom ?? false;
@@ -49,7 +48,7 @@ internal static class GameOverHistory
             {
                 // OnEnded reads it from the progress before its update; a driven run's progress is not updated.
                 int dreadStreak = 0;
-                try { if (state != null && Cairn.Mods.GameHas.DreadStreakInHistory) dreadStreak = AscensionHelper.GetDreadStreak(state); }
+                try { if (state != null) dreadStreak = Cairn.Mods.RunHistoryEntry.StreakNow(state); }
                 catch (Exception ex) { ModEntry.Log("Game over: dread streak not read: " + ex.Message); }
                 Cairn.Mods.RunHistoryEntry.Create(finalSave, victory, abandoned, dreadStreak, runs.NetService.Platform);
             }

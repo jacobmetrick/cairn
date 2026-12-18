@@ -276,7 +276,7 @@ internal static class CheckRun
     private static async Task SettleBeforeLeavingAsync()
     {
         var rm = MegaCrit.Sts2.Core.Runs.RunManager.Instance;
-        bool Busy() => rm.IsChangingRooms || rm.ActionExecutor.IsRunning || GameQueues.QueuedActions().Any();
+        bool Busy() => GameBuild.IsChangingRooms || rm.ActionExecutor.IsRunning || GameQueues.QueuedActions().Any();
         if (!Busy()) return;
         var tree = (SceneTree)Engine.GetMainLoop();
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -288,7 +288,7 @@ internal static class CheckRun
         }
         ModEntry.Log(quiet >= 3
             ? $"check: waited {sw.Elapsed.TotalSeconds:0.00} s for the game to finish the tape's last steps before the main menu"
-            : $"check: the game was still busy after {SettleSeconds} s (room change {rm.IsChangingRooms}, action running {rm.ActionExecutor.IsRunning}); to the main menu anyway");
+            : $"check: the game was still busy after {SettleSeconds} s (room change {GameBuild.IsChangingRooms}, action running {rm.ActionExecutor.IsRunning}); to the main menu anyway");
     }
 
     private const double SettleSeconds = 10;
@@ -301,7 +301,7 @@ internal static class CheckRun
         // by default the tape's own.
         var players = tape.Multiplayer ? SaveFacts.FromSaveJson(cp.SaveJson).Players.Select(p => p.NetId).ToList() : null;
         var script = SeatChoice.Script(tape, records, players);
-        return new ReplayController(copy, tape, script.StartingAfter((int)cp.Record))
+        return new ReplayController(copy, tape, script.StartingAfter((int)cp.Record, startsMidRun: tape.Tape.Header.GetUInt(143) != null))
         {
             LeftoversFromCheckpoint = cp.Leftovers.Count > 0,
             Session = session,

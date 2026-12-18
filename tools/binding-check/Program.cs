@@ -8,7 +8,7 @@ namespace BindingCheck;
 /// <summary>
 /// Whether a built mod DLL fits one game version, without starting the game (docs/design/game-versions.md 4.5; CLAUDE.md
 /// here): the game's own sts2.dll is loaded in this process and .NET and Harmony are asked. One process per game and mod.
-/// Usage: BindingCheck DATA_FOLDER GAME_LINE OPTIONAL_NAMES MOD_DLL. Exit code 0 fits, 1 faults, 2 could not check.
+/// Usage: BindingCheck DATA_FOLDER GAME_LINE OPTIONAL_NAMES COMPILED_AGAINST MOD_DLL (COMPILED_AGAINST: the sts2.dll the mod was built with). Exit code 0 fits, 1 faults, 2 could not check.
 /// </summary>
 internal static class Program
 {
@@ -16,7 +16,7 @@ internal static class Program
 
     private static int Main(string[] args)
     {
-        if (args.Length != 4) { Console.Error.WriteLine("usage: BindingCheck DATA_FOLDER GAME_LINE OPTIONAL_NAMES MOD_DLL"); return 2; }
+        if (args.Length != 5) { Console.Error.WriteLine("usage: BindingCheck DATA_FOLDER GAME_LINE OPTIONAL_NAMES COMPILED_AGAINST MOD_DLL"); return 2; }
         string data = Path.GetFullPath(args[0]);
         if (!File.Exists(Path.Combine(data, "sts2.dll"))) { Console.Error.WriteLine($"no sts2.dll in {data}"); return 2; }
         AssemblyLoadContext.Default.Resolving += (context, name) =>
@@ -24,11 +24,11 @@ internal static class Program
             string path = Path.Combine(data, name.Name + ".dll");
             return File.Exists(path) ? context.LoadFromAssemblyPath(path) : null;
         };
-        return Run(data, args[1], args[2], Path.GetFullPath(args[3]));
+        return Run(data, args[1], args[2], Path.GetFullPath(args[3]), Path.GetFullPath(args[4]));
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)] // names Harmony: only once the resolver is set
-    private static int Run(string data, string line, string optional, string dll)
+    private static int Run(string data, string line, string optional, string compiledAgainst, string dll)
     {
         var report = new Report();
         var game = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(data, "sts2.dll"));
@@ -47,8 +47,9 @@ internal static class Program
         int compiled = Compile(types, facts, report);
         var references = new References(dll, mod, game, types, facts, optional, report);
         references.Check();
+        Enums.Check(dll, Path.Combine(data, "sts2.dll"), compiledAgainst, optional, report);
         // Last: Harmony's detours must not stand in for the methods compiled above.
-        var (applied, skipped) = new Patches(mod, types, report).Apply();
+        var (applied, skipped) = new Patches(mod, types, facts, report).Apply();
 
         foreach (string f in report.Faults) Console.WriteLine("FAULT " + f);
         Console.WriteLine($"{Path.GetFileNameWithoutExtension(dll)} on game {line}: {(report.Faults.Count == 0 ? "fits" : report.Faults.Count + " FAULT(S)")}; "

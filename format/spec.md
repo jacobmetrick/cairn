@@ -526,6 +526,26 @@ and an ID leads to a person's profile. So a tape can be passed on as it is, with
 - **Older tapes** (without capability 14) hold the real IDs and still play; a reader that passes tapes on (reports,
   shares) refuses them.
 
+### 5.15 What depends on the recording game's version
+
+Header key 2 says which game recorded the tape. These are written as that game has them, and a reader that shows them, or
+compares tapes of different games, goes by that version:
+
+- **The game mode** (run params key 3) is the game's own number:
+
+  | Game | 1 | 2 | 3 | 4 |
+  |---|---|---|---|---|
+  | before v0.113 | standard | daily | **custom** | |
+  | v0.113 and later | standard | daily | Dread | Blitz |
+
+  Run params key 7 (custom run) is right on every game: a writer on a game before v0.113 sets it when the mode is 3. So a
+  reader that finds mode 3 on a tape from such a game takes it for a standard run that is custom, as the game's own save
+  migration does; key 7 alone is not enough, since an unmapped 3 reads as Dread.
+- **Payloads** of actions, choices, messages and checkpoints are the game's own bytes, and only a game of the same version is
+  sure to read them (a relic pick, for one, says which round it is for only since v0.114).
+- **What a game never says is left out**, never made up. Before v0.113 there are no teammates' map pings (key 33), and in co-op
+  another player's shop purchase has no message or opening of its own, only the messages for what it cost and gave.
+
 ## 6. Reading
 
 ### 6.1 Closed or in progress

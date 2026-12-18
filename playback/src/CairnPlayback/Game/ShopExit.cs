@@ -28,8 +28,6 @@ internal static class ShopExit
 [GameNeeds(nameof(GameHas.ShopExitMessage))]
 internal static class RecordingPlayersShopExit
 {
-    private static bool Prepare() => GameHas.ShopExitMessage;
-
     private static void Postfix()
     {
         RoomLeaving.Said();

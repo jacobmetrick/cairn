@@ -393,7 +393,7 @@ internal sealed partial class RecordingSession
         _restSite.BeforePlayerOptionChosen += OnRestSiteOptionOpened;
         _restSite.AfterPlayerOptionChosen += OnRestSiteOptionChosen;
         _treasure = rm.TreasureRoomRelicSynchronizer;
-        if (_treasure != null) _treasure.RelicsAwarded += OnRelicsAwarded;
+        if (_treasure != null) _endRelicAwards = RelicAwards.Subscribe(_treasure, OnRelicsAwarded);
         rm.RoomEntered += OnRoomEntered;
         rm.RoomExited += OnRoomExited;
         rm.ActEntered += OnActEntered;
@@ -414,6 +414,7 @@ internal sealed partial class RecordingSession
     }
 
     private Action<bool>? _onFocusChanged;
+    private Action? _endRelicAwards;
 
     private void Unsubscribe()
     {
@@ -437,7 +438,8 @@ internal sealed partial class RecordingSession
                 _restSite.BeforePlayerOptionChosen -= OnRestSiteOptionOpened;
                 _restSite.AfterPlayerOptionChosen -= OnRestSiteOptionChosen;
             }
-            if (_treasure != null) _treasure.RelicsAwarded -= OnRelicsAwarded;
+            _endRelicAwards?.Invoke();
+            _endRelicAwards = null;
             if (_checksums != null) _checksums.ChecksumGenerated -= OnChecksumGenerated;
             UnsubscribeSideData();
             rm.RoomEntered -= OnRoomEntered;
@@ -461,7 +463,7 @@ internal sealed partial class RecordingSession
     /// build (<see cref="RunHistoryCapture"/>). 0 on builds whose history has none.
     /// </summary>
     public int DreadStreakForHistory() =>
-        Cairn.Mods.GameHas.DreadStreakInHistory ? MegaCrit.Sts2.Core.Helpers.AscensionHelper.GetDreadStreak(_state) : 0;
+        Cairn.Mods.RunHistoryEntry.StreakNow(_state);
 
     private byte[]? _runHistory;
 
@@ -895,7 +897,7 @@ internal sealed partial class RecordingSession
 
     private ulong EntryOwner(MerchantEntry entry)
     {
-        try { if (entry.Player is { } p) return p.NetId; }
+        try { if (Cairn.Mods.Shops.Buyer(entry) is { } p) return p.NetId; }
         catch { /* fall back to the local player */ }
         return GameFacts.LocalOwner(_state);
     }

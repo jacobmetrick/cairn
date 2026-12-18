@@ -30,7 +30,7 @@ namespace CairnPlayback;
 
 /// <summary>
 /// Performs out-of-combat decisions by clicking the game's own buttons (<c>ForceClick</c>, as the game's AutoSlay
-/// bot does) or, for the shop, through the merchant synchronizer. Every method waits for its screen first and
+/// bot does) or, for the shop, through the game's own purchase call. Every method waits for its screen first and
 /// returns false with a divergence when the recorded option is not offered.
 /// </summary>
 internal static class UiDriver
@@ -337,7 +337,7 @@ internal static class UiDriver
         RewardType.Relic => reward is RelicReward r && (model == null || r.Relic?.Id.ToString() == model),
         RewardType.Card => reward is CardReward,
         RewardType.RemoveCard => reward?.GetType().Name.Contains("Remov") == true,
-        RewardType.CardUpgrade => reward is CardUpgradeReward,
+        RewardType.CardUpgrade => reward != null && Cairn.Mods.UpgradeReward.Is(reward),
         RewardType.SpecialCard => reward?.GetType().Name.Contains("Special") == true,
         _ => false,
     };
@@ -604,7 +604,7 @@ internal static class UiDriver
         return true;
     }
 
-    private static MerchantEntry? RecordedSlot(MerchantInventory inv, ShopBuyRecord buy)
+    internal static MerchantEntry? RecordedSlot(MerchantInventory inv, ShopBuyRecord buy)
     {
         var list = EntriesOf(inv, buy.EntryKind);
         int slot = buy.EntryKind == ShopEntryKind.CardRemoval ? 0 : buy.Slot;
@@ -647,89 +647,10 @@ internal static class UiDriver
         return true;
     }
 
-    /// <summary>
-    /// Buys the one stocked shop entry with this price (and model, when the journal names one). Spire Codex v8
-    /// records only the price paid, so a price shared by several stocked entries (every Blitz entry costs 0) pauses
-    /// the replay for a hand purchase.
-    /// </summary>
-    public static async Task<bool> BuyByPriceAsync(ReplayController c, ReplayStep step, int? price, string? model)
-    {
-        c.SetWaiting($"Waiting for the shop (purchase for {price} gold)");
-        MerchantInventory? inventory = null;
-        if (!await c.WaitUntilAsync(() => (inventory = TryInventory()) != null, 15))
-        {
-            c.Diverge(step, "shop", "the game is not in a shop");
-            return false;
-        }
-        if (!await c.WaitUntilAsync(() => !RunManager.Instance.ActionExecutor.IsRunning, 10)) { c.Diverge(step, "shop", "the game stayed busy"); return false; }
-        var stocked = inventory!.AllEntries.Where(e => e.IsStocked).ToList();
-        var matches = stocked.Where(e => price != null && e.Cost == price && (model == null || ModelOf(e) == model)).ToList();
-        if (matches.Count != 1)
-        {
-            string offered = string.Join(", ", stocked.Select(e => $"{ModelOf(e) ?? e.GetType().Name} {e.Cost}"));
-            c.Diverge(step, "shop", matches.Count == 0
-                ? $"nothing stocked costs {price} (stocked: {offered}); buy it by hand and press Skip"
-                : $"{matches.Count} stocked entries cost {price}, and the journal does not say which was bought; buy it by hand and press Skip");
-            return false;
-        }
-        var entry = matches[0];
-        if (!await WaitForPurchaseSlotAsync(c, step)) return false;
-        c.Log.Line($"#{step.Record.Index} step {step.Number}: buy {ModelOf(entry) ?? entry.GetType().Name} for {entry.Cost} (matched by price)");
-        _ = TaskHelper.RunSafely(GameBuild.PurchaseLocal(entry));
-        return true;
-    }
+    /// <summary>A rewards screen the player can leave by its own button now, no card of it being chosen.</summary>
+    internal static bool CanLeave(NRewardsScreen rewards) => FindPendingCardReward() == null && FindAll<NProceedButton>(rewards).Any(Usable);
 
-    /// <summary>
-    /// Buys the shop entry a Spire Codex v9 buy row names. The game numbers entries in <c>AllEntries</c> order
-    /// (<see cref="MerchantInventory.Setup"/>), so <paramref name="entryId"/> is tried first, then the slot within
-    /// the entry's kind, then the first stocked entry of the same class and model. Each candidate must have the
-    /// recorded class and model and be in stock.
-    /// </summary>
-    public static async Task<bool> BuyEntryAsync(ReplayController c, ReplayStep step, string? kind, uint? entryId,
-        string? entryClass, int? slot, string? model, int? price)
-    {
-        string what = $"{kind} {model ?? entryClass}".Trim() + (slot is { } s ? $" slot {s}" : "");
-        c.SetWaiting($"Waiting for the shop ({what})");
-        MerchantInventory? inventory = null;
-        if (!await c.WaitUntilAsync(() => (inventory = TryInventory()) != null, 15))
-        {
-            c.Diverge(step, "shop", "the game is not in a shop");
-            return false;
-        }
-        if (!await c.WaitUntilAsync(() => !RunManager.Instance.ActionExecutor.IsRunning, 10)) { c.Diverge(step, "shop", "the game stayed busy"); return false; }
-        var inv = inventory!;
-        bool Fits(MerchantEntry e) => e.IsStocked
-            && (entryClass == null || e.GetType().Name == entryClass)
-            && (model == null || ModelOf(e) == model);
-        IReadOnlyList<MerchantEntry> ofKind = kind switch
-        {
-            "card" => inv.CardEntries.ToList(),
-            "relic" => inv.RelicEntries,
-            "potion" => inv.PotionEntries,
-            "blitz" => GameBuild.BlitzEntries(inv),
-            "removal_service" => inv.CardRemovalEntry is { } r ? new MerchantEntry[] { r } : Array.Empty<MerchantEntry>(),
-            _ => inv.AllEntries.ToList(),
-        };
-        string how = "by entry id";
-        var entry = entryId is { } id ? inv.AllEntries.FirstOrDefault(e => GameBuild.EntryId(e) == id && Fits(e)) : null;
-        if (entry == null && slot is { } sl && sl >= 0 && sl < ofKind.Count && Fits(ofKind[sl])) { entry = ofKind[sl]; how = "by slot"; }
-        if (entry == null && (model != null || entryClass != null)) { entry = ofKind.FirstOrDefault(Fits); how = "by model"; }
-        if (entry == null)
-        {
-            string offered = string.Join(", ", inv.AllEntries.Where(e => e.IsStocked).Select(e => $"{GameBuild.EntryId(e)}:{ModelOf(e) ?? e.GetType().Name} {e.Cost}"));
-            c.Diverge(step, "shop", $"{what} (entry {entryId}) is not for sale (stocked: {offered}); buy it by hand and press Skip");
-            return false;
-        }
-        if (how != "by entry id")
-            c.Diverge(step, "shop", $"entry {entryId} is not {what}; buying entry {GameBuild.EntryId(entry)} {how}", pause: false);
-        if (price is { } p && entry.Cost != p)
-            c.Diverge(step, "shop", $"{ModelOf(entry) ?? entry.GetType().Name} costs {entry.Cost}, recorded {p}", pause: false);
-        if (!await WaitForPurchaseSlotAsync(c, step)) return false;
-        c.Log.Line($"#{step.Record.Index} step {step.Number}: buy entry {GameBuild.EntryId(entry)} {ModelOf(entry) ?? entry.GetType().Name} for {entry.Cost} ({how})");
-        _ = TaskHelper.RunSafely(GameBuild.PurchaseLocal(entry));
-        return true;
-    }
-
+    internal static void Leave(NRewardsScreen rewards) => FindAll<NProceedButton>(rewards).FirstOrDefault(Usable)?.ForceClick();
 
     /// <summary>
     /// Waits until the shop has finished the previous purchase. The game refuses a purchase while another is in flight
@@ -745,11 +666,10 @@ internal static class UiDriver
         // The previous purchase's rewards screen is still open: every claim and choice of that purchase comes before
         // this one in the script, so what is left on it was skipped, and the player left it with its own button (the
         // purchase ends when the screen closes). 1A8YABBLN28H #444: a skipped card reward, then the next purchase.
-        if (NOverlayStack.Instance?.Peek() is NRewardsScreen rewards && FindPendingCardReward() == null
-            && FindAll<NProceedButton>(rewards).FirstOrDefault(Usable) is { } proceed)
+        if (NOverlayStack.Instance?.Peek() is NRewardsScreen rewards && CanLeave(rewards))
         {
             c.Log.Line($"#{step.Record.Index} step {step.Number}: left the previous purchase's rewards screen (the rest was skipped)");
-            proceed.ForceClick();
+            Leave(rewards);
         }
         if (await c.WaitUntilAsync(() => !Busy(), 27)) return true;
         c.Diverge(step, "shop", "the previous purchase never finished");

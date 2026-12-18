@@ -46,12 +46,6 @@ internal static class TreasureHands
         if (Watching) SendAway(__instance);
     }
 
-    [HarmonyPatch(typeof(NHandImageCollection), "AfterNewRelicPickingRoundStarted"), HarmonyPostfix]
-    private static void NewRoundPostfix(NHandImageCollection __instance)
-    {
-        if (Watching) SendAway(__instance);
-    }
-
     /// <summary>
     /// The relic screen closes (the last round's relics obtained, 0.32.2): every hand goes off the screen, frozen or not.
     /// The game sends away only the hands it holds shown (<c>UpdateHandVisibility</c> as the local screen changes), and
@@ -72,7 +66,7 @@ internal static class TreasureHands
         HandsField?.GetValue(c) is NHandImageCollection h && GodotObject.IsInstanceValid(h) ? h : null;
 
     /// <summary>Every hand that is free to point (not frozen for the awards, not grabbing) goes off the screen's edge.</summary>
-    private static void SendAway(NHandImageCollection hands)
+    internal static void SendAway(NHandImageCollection hands)
     {
         foreach (var hand in hands.GetChildren().OfType<NHandImage>())
             if (GodotObject.IsInstanceValid(hand) && hand.IsInsideTree() && StateOf(hand) == 0) hand.AnimateAway();

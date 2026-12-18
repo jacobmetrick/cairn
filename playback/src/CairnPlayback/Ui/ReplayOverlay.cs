@@ -561,7 +561,7 @@ internal static class ReplayOverlay
 
     /// <summary>
     /// The bottom of the game's top bar (the panel sits under it), else 80 px. The bar's row, its right-hand buttons
-    /// (<c>RightContainer</c>): the <c>NTopBar</c> node itself spans the whole screen, and under its bottom the panel was
+    /// (the game's <c>RightAlignedStuff</c>): the <c>NTopBar</c> node itself spans the whole screen, and under its bottom the panel was
     /// off the screen (0.12.0 to 0.18.2), or at its foot when the game slid the bar up for the pause menu. Where the bar
     /// rests, not where its slide has it (0.18.4: the game slides it up and down by the bar's own position as a screen of
     /// its opens and closes, and the panel went up and down with it).
@@ -571,7 +571,7 @@ internal static class ReplayOverlay
         try
         {
             if (MegaCrit.Sts2.Core.Nodes.NRun.Instance?.GlobalUi?.TopBar is { } bar && GodotObject.IsInstanceValid(bar) && bar.IsVisibleInTree()
-                && bar.RightContainer is { } row && GodotObject.IsInstanceValid(row))
+                && bar.GetNodeOrNull<Control>("RightAlignedStuff") is { } row && GodotObject.IsInstanceValid(row))
                 return Math.Clamp(row.GetGlobalRect().End.Y - bar.Position.Y, 4f, 200f);
         }
         catch (Exception) { }

@@ -22,7 +22,7 @@ Bug reports, ideas and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBU
 |---|---|
 | [`format/`](format/) | The `.cairn` v0.1 spec, registry, CDDL schema, and test vectors |
 | [`src/Cairn.Tape/`](src/Cairn.Tape/) | The single `.cairn` reader, writer, limits, and stand-in ID mapper (compiled as source into each mod and tool) |
-| [`src/Cairn.Mods/`](src/Cairn.Mods/) | Storage (`ModStorage` on v0.115+, plain files on v0.114), outside-read gates, and local player name cache shared by both mods |
+| [`src/Cairn.Mods/`](src/Cairn.Mods/) | Storage (`ModStorage` on v0.115+, plain files before), outside-read gates, and local player name cache shared by both mods |
 | [`src/Cairn.Tape.Check/`](src/Cairn.Tape.Check/) | Self-tests, vector verifier, tape validator, limit measurements, and ID-leak scanners (`ids`, `scan-ids`) |
 | [`recorder/`](recorder/) | **Cairn Recorder** — records runs (solo, co-op, modded, resumes, Take over branches) locally with zero network code |
 | [`playback/`](playback/) | **Cairn Playback** — Run History integration, overlay controls, room/turn seeks, Back, Take over, Watch as, and safety checks for opening untrusted tapes |

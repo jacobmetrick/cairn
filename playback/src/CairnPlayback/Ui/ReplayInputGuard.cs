@@ -113,10 +113,6 @@ internal static class ReplayInputGuard
     [HarmonyPrefix]
     public static bool BeforeEndTurn() => !Refuse("end the turn");
 
-    [HarmonyPatch(typeof(MapSelectionSynchronizer), nameof(MapSelectionSynchronizer.OnLocalPlayerVotedFor))]
-    [HarmonyPrefix]
-    public static bool BeforeMapVote() => !Refuse("choose a room on the map", replayUsesThisPath: true);
-
     /// <summary>The replay queues its recorded picks itself and comes this way only for a skip (the proceed button), so a
     /// relic picked here is always the player's, right after a step too (else its vote showed, though never queued).</summary>
     [HarmonyPatch(typeof(TreasureRoomRelicSynchronizer), nameof(TreasureRoomRelicSynchronizer.PickRelicLocally))]
@@ -145,14 +141,6 @@ internal static class ReplayInputGuard
         return false;
     }
 
-    [HarmonyPatch(typeof(MerchantSynchronizer), nameof(MerchantSynchronizer.PurchaseLocalEntry))]
-    [HarmonyPrefix]
-    public static bool BeforePurchase(MerchantEntry entry, ref Task<bool> __result)
-    {
-        if (!Refuse("buy something", replayUsesThisPath: true)) return true;
-        __result = Task.FromResult(false);
-        return false;
-    }
 }
 
 // The guards on the game's private methods, each a class of its own: ModEntry patches class by class, so one the game

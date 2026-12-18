@@ -19,6 +19,9 @@ namespace Cairn.Mods
             else WithoutDreadStreak.Create(finalSave, victory, abandoned, platform);
         }
 
+        /// <summary>The Dread streak the progress save has now, which the entry of a run that ends takes; 0 where entries have none.</summary>
+        public static int StreakNow(IRunState run) => GameHas.DreadStreakInHistory ? WithDreadStreak.Streak(run) : 0;
+
         /// <summary>Sets an entry's Dread streak where entries have one.</summary>
         public static void SetDreadStreak(RunHistory entry, int dreadStreak)
         {
@@ -31,6 +34,9 @@ namespace Cairn.Mods
             [MethodImpl(MethodImplOptions.NoInlining)]
             public static void Create(SerializableRun finalSave, bool victory, bool abandoned, int dreadStreak, PlatformType platform) =>
                 RunHistoryUtilities.CreateRunHistoryEntry(finalSave, victory, abandoned, dreadStreak, platform);
+
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            public static int Streak(IRunState run) => MegaCrit.Sts2.Core.Helpers.AscensionHelper.GetDreadStreak(run);
 
             [MethodImpl(MethodImplOptions.NoInlining)]
             public static void Set(RunHistory entry, int dreadStreak) => entry.DreadStreak = dreadStreak;

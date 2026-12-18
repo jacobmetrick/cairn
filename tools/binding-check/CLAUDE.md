@@ -16,14 +16,18 @@ Per game and mod, in a process of its own (it runs some of the game's and the mo
 5. **patch:** Harmony applies every patch class to the game's real methods, then every static `Install(Harmony)`: target
    names, overloads, parameter names, result types, transpilers. An error those log counts. Skipped classes are listed.
 6. **fact:** a `GameHas` fact that is the same on every version the mod is for is left over; take it out.
+7. **enum:** a number of a game enum the mod names that has another name on this game. Enum values are compiled into the mod as
+   plain numbers, so nothing fails: `GameMode` 3 was Custom on v0.111 and is Dread since.
 
 **A fault means:** put the call in a class marked `[GameNeeds(nameof(GameHas.X))]` (or `[GameLacks]`), entered only behind
-the fact (`../../src/CLAUDE.md`, "What differs between game versions"). Faults in such a class are passed over on the games it
+the fact (`../../src/CLAUDE.md`, "What differs between game versions"). The mods apply a Harmony patch class marked so only on its
+games (`GamePatches`), so it may name a missing type in its attribute. Faults in such a class are passed over on the games it
 is not for. A name the code copes without on purpose, on any game, goes in `optional-names.txt` with why.
 
 **Not seen:** a member with the same shape that behaves differently, and a lookup on a type only known at run time
-(`obj.GetType().GetMethod("x")`). Game tests cover those.
+(`obj.GetType().GetMethod("x")`), and a scene node looked up by its path
+(`GetNode("%Icon")`). Game tests cover those.
 
-`t0.ps1` proves the check: a mod with ten seeded faults (`selftest/mod`) against a stand-in game in two versions
+`t0.ps1` proves the check: a mod with eleven seeded faults (`selftest/mod`) against a stand-in game in two versions
 (`selftest/game`). All must be reported on the older, nothing else, and nothing on the newer. Add a seeded fault with any new
 kind of check. The self-test's idea and part 4's string patterns follow Spire Mentor's RefCheck (MIT); no code of it is here.

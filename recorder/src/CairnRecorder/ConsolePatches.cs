@@ -85,8 +85,7 @@ internal static class ConsoleCommandPatch
 
 /// <summary>
 /// E14 part B, key 4: the seed a console command gives an encounter's RNG. <c>EncounterModel.DebugRandomizeRng</c> rolls one
-/// from the operating system's random source and returns it (game v0.113.0 on; v0.111.0 returns nothing and the seed
-/// is not recorded); <c>DebugSetRng(ulong)</c> sets a given one. Only seeds set while a command runs are kept.
+/// from the operating system's random source and returns it (game v0.113.0 on; before, <see cref="EncounterSeedByClock"/>); <c>DebugSetRng(ulong)</c> sets a given one. Only seeds set while a command runs are kept.
 /// </summary>
 [HarmonyPatch]
 internal static class EncounterSeedPatch

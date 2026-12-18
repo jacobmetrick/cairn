@@ -1,3 +1,5 @@
+using System.Reflection;
+using Cairn.Mods;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Nodes;
@@ -13,21 +15,49 @@ namespace CairnPlayback;
 /// list, last, every redoing of the links by the game keeps it in.
 /// </summary>
 [HarmonyPatch(typeof(NTopBar), nameof(NTopBar.GetAllNavigableElements))]
-internal static class CharmNavigation
+[GameNeeds(nameof(GameHas.TopBarList))]
+internal static class CharmInTopBarList
 {
     [HarmonyPostfix]
     private static void Postfix(NTopBar __instance, List<Control> __result)
     {
-        if (ReplayOverlay.Charm is { } charm && charm.IsVisibleInTree() && __instance.IsAncestorOf(charm)) __result.Add(charm);
+        if (CharmNavigation.CharmIn(__instance) is { } charm) __result.Add(charm);
     }
+}
+
+/// <summary>The same where the game links the row control by control, open at both ends: the charm goes on its right end.</summary>
+[HarmonyPatch(typeof(NTopBar), "UpdateNavigation")]
+[GameLacks(nameof(GameHas.TopBarList))]
+internal static class CharmAtTopBarEnd
+{
+    [HarmonyPostfix]
+    private static void Postfix(NTopBar __instance)
+    {
+        if (CharmNavigation.CharmIn(__instance) is not { } charm) return;
+        var last = __instance.GetNodeOrNull<Control>("%Modifiers") is { Visible: true } modifiers ? modifiers.GetChildren().OfType<Control>().LastOrDefault() : null;
+        last ??= __instance.BossIcon.IsVisible() ? __instance.BossIcon : __instance.FloorIcon;
+        last.FocusNeighborRight = charm.GetPath();
+        charm.FocusNeighborLeft = last.GetPath();
+        charm.FocusNeighborRight = charm.FocusNeighborTop = charm.GetPath();
+        charm.FocusNeighborBottom = NRun.Instance?.GlobalUi.RelicInventory.RelicNodes.FirstOrDefault()?.GetPath() ?? charm.GetPath();
+    }
+}
+
+internal static class CharmNavigation
+{
+    /// <summary>By name: not every game lets others call it.</summary>
+    private static readonly MethodInfo? UpdateNavigation = AccessTools.Method(typeof(NTopBar), "UpdateNavigation");
+
+    internal static Control? CharmIn(NTopBar bar) =>
+        ReplayOverlay.Charm is { } charm && charm.IsVisibleInTree() && bar.IsAncestorOf(charm) ? charm : null;
 
     /// <summary>The links made again now: the charm was put in or taken out.</summary>
     public static void Relink()
     {
         try
         {
-            if (NRun.Instance?.GlobalUi?.TopBar is { } bar && GodotObject.IsInstanceValid(bar) && bar.IsInsideTree() && !bar.IsQueuedForDeletion()) bar.UpdateNavigation();
+            if (NRun.Instance?.GlobalUi?.TopBar is { } bar && GodotObject.IsInstanceValid(bar) && bar.IsInsideTree() && !bar.IsQueuedForDeletion()) UpdateNavigation?.Invoke(bar, null);
         }
-        catch (Exception ex) { ModEntry.LogError("overlay: the top bar's links: " + ex.Message); }
+        catch (Exception ex) { ModEntry.LogError("overlay: the top bar's links: " + (ex.InnerException ?? ex).Message); }
     }
 }

@@ -51,7 +51,7 @@ internal sealed partial class ReplayController
     {
         var rm = RunManager.Instance;
         var cm = CombatManager.Instance;
-        return rm.IsChangingRooms || rm.ActionExecutor.IsRunning || GameQueues.QueuedActions().Any()
+        return GameBuild.IsChangingRooms || rm.ActionExecutor.IsRunning || GameQueues.QueuedActions().Any()
             || cm.IsInProgress && (cm.EndingPlayerTurnPhaseOne || cm.EndingPlayerTurnPhaseTwo || cm.PlayerActionsDisabled || cm.DebugOnlyGetState()?.CurrentSide != CombatSide.Player
                 // The game takes actions from the start of the turn on, and deals the hand and runs the turn's hooks after that.
                 || Me?.PlayerCombatState?.Phase != PlayerTurnPhase.Play);

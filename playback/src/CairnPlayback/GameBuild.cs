@@ -12,5 +12,5 @@ internal static partial class GameBuild
     public static string? RunningVersion => GameGate.RunningVersion;
 
     /// <summary>The game is between rooms (map travel, a room loading).</summary>
-    public static bool IsChangingRooms => MegaCrit.Sts2.Core.Runs.RunManager.Instance.IsChangingRooms;
+    public static bool IsChangingRooms => RoomFlow.IsChangingRooms;
 }

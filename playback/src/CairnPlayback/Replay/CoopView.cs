@@ -3,6 +3,8 @@ using System.Reflection;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Multiplayer.Messages.Game;
 using MegaCrit.Sts2.Core.Multiplayer.Messages.Game.Sync;
+using MegaCrit.Sts2.Core.Nodes.Screens;
+using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
 using MegaCrit.Sts2.Core.Rewards;
 using MegaCrit.Sts2.Core.Runs;
 using CairnPlayback.Core;
@@ -118,12 +120,6 @@ internal static class CoopView
         }
     }
 
-    private static MegaCrit.Sts2.Core.Entities.Merchant.MerchantInventory? InventoryFor(Player player)
-    {
-        try { return RunManager.Instance.MerchantSynchronizer.GetInventoryFor(player); }
-        catch (InvalidOperationException) { return null; }
-    }
-
     /// <summary>
     /// The watched player's Crystal Sphere: their clicks never left their machine, so the tape has only the items they
     /// uncovered (their <c>CrystalSphereRewardsMessage</c>). Those become the local sphere's result, and the game offers
@@ -223,6 +219,14 @@ internal static class CoopView
         int Done() => RunManager.Instance.DebugOnlyGetState()?.CurrentMapPointHistoryEntry?.GetEntry(owner).RestSiteChoices.Count ?? 0;
         if (Done() >= chosen) return;
         c.SetWaiting($"Waiting for {c.PlayerLabel(owner)}'s rest site option to finish");
+        // An option can offer rewards (a Heal with Dream Catcher or Tiny Mailbox) and is done once the player has left their screen.
+        // What they took comes before this on the tape, so what is still there they left (0.50.0; every skipped one waited 10 s).
+        NRewardsScreen? Left() => owner == ReplayController.Me?.NetId && NOverlayStack.Instance?.Peek() is NRewardsScreen up
+            && UiDriver.CanLeave(up) ? up : null;
+        await c.WaitUntilAsync(() => Done() >= chosen || Left() != null, 10);
+        if (Done() >= chosen || Left() is not { } rewards) return;
+        c.Log.Line("Leaving the rest site option's rewards: the rest was skipped.");
+        UiDriver.Leave(rewards);
         await c.WaitUntilAsync(() => Done() >= chosen, 10);
     }
 
@@ -335,6 +339,33 @@ internal static class CoopView
         return true;
     }
 
+    /// <summary>The recording player's Lord's Parasol bought this while another player is watched. Their game alone buys where shops
+    /// are not synchronized, and tells the others of each; elsewhere every game does.</summary>
+    internal static void TeammateBoughtByItself(ReplayController c, ReplayStep step, ShopBuyRecord buy)
+    {
+        if (Cairn.Mods.GameHas.ShopSync || ReplayHostService.Current is not { } host || buy.Owner is not { } owner || owner != c.Script.RecordingPlayerId) return;
+        if (RunManager.Instance.DebugOnlyGetState()?.GetPlayer(owner) is not { } player || Cairn.Mods.Shops.InventoryFor(player) is not { } stock
+            || UiDriver.RecordedSlot(stock, buy) is not { } entry || !BuyersMessages.Deliver(host, entry, owner, free: true))
+        {
+            c.Diverge(step, "shop", $"{c.PlayerLabel(owner)}'s {buy.EntryKind} {buy.Model} is not in their shop", pause: false);
+            return;
+        }
+        c.Log.Line($"#{buy.Index} step {step.Number}: {c.PlayerLabel(owner)}'s game bought by itself: {buy.EntryKind} {buy.Model}");
+    }
+
+    /// <summary>The purchase opened at this step was made: the tape has it before the buyer's next opening and the room's end.</summary>
+    private static bool WentThrough(ReplayController c, ReplayStep step, OpenedRecord buy)
+    {
+        foreach (var s in c.Script.Steps.SkipWhile(s => !ReferenceEquals(s, step)).Skip(1))
+            switch (s.Record)
+            {
+                case AuxRecord { AuxType: AuxRecord.ShopPurchase } made when made.Owner == buy.Owner && made.DataText == buy.Model: return true;
+                case OpenedRecord next when next.Owner == buy.Owner: return false;
+                case BoundaryRecord { Type: BoundaryType.RoomExit }: return false;
+            }
+        return false;
+    }
+
     /// <summary>A purchase, as <c>MerchantEntryPurchasedMessage</c> with the entry's ID in that player's own shop.</summary>
     private static async Task<bool> PurchaseAsync(ReplayController c, ReplayStep step, ReplayHostService host, OpenedRecord buy)
     {
@@ -345,19 +376,25 @@ internal static class CoopView
         c.SetWaiting($"Waiting for {who}'s shop");
         bool found = player != null && await c.WaitUntilAsync(() =>
         {
-            var inventory = InventoryFor(player);
+            var inventory = Cairn.Mods.Shops.InventoryFor(player);
             entry = inventory == null ? null : buy.ShopKind != null ? UiDriver.FindEntry(inventory, buy)
-                : inventory.BlitzEntries.FirstOrDefault(e => e.IsStocked && e.GetType().Name == buy.Which);
-            return entry is { Id: not null };
+                : GameBuild.BlitzEntries(inventory).FirstOrDefault(e => e.IsStocked && e.GetType().Name == buy.Which);
+            return entry != null;
         }, 15);
         if (!found)
         {
             c.Diverge(step, "shop", $"{who} has no {buy.Which} {buy.Model} for sale");
             return false;
         }
-        c.Log.Line($"#{buy.Index} step {step.Number}: {who} opens shop entry {buy.Which} {buy.Model} (entry {entry!.Id})");
-        host.Deliver(new MerchantEntryPurchasedMessage { id = entry.Id!.Value, Location = Location }, owner);
-        return true;
+        c.Log.Line($"#{buy.Index} step {step.Number}: {who} opens shop entry {buy.Which} {buy.Model}");
+        if (!Cairn.Mods.GameHas.ShopSync && buy.ShopKind != ShopEntryKind.CardRemoval && !WentThrough(c, step, buy))
+        {
+            c.Log.Line($"#{buy.Index} step {step.Number}: it did not go through (no room for it), and their game told nobody.");
+            return true;
+        }
+        if (ShopPurchases.Deliver(host, entry!, owner)) return true;
+        c.Diverge(step, "shop", $"this game has no message for {who}'s purchase of {buy.Which} {buy.Model}");
+        return false;
     }
 
     /// <summary>Forgets what was sent in an earlier replay.</summary>
@@ -387,6 +424,8 @@ internal static class CoopView
                 return await UiDriver.ChooseEventOptionAsync(c, step, null, (int)vote.optionIndex, null);
             case CrystalSphereRewardsMessage sphere:
                 return await FinishLocalSphereAsync(c, step, sphere);
+            case var _ when !Cairn.Mods.GameHas.ShopSync && BuyersMessages.Is(message) && UiDriver.Inventory() != null:
+                return await BuyersMessages.PerformAsync(c, step, message);
             default:
                 c.Diverge(step, record.TypeName, "the replayer cannot perform this decision of the watched player yet; do it by hand and press Skip");
                 return false;

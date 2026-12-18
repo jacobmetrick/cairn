@@ -1,7 +1,7 @@
 # Several game versions: one mod build, one tape format, frozen old builds
 
-**Agreed and partly built (2026-12-18), after four reviews by another agent.** Built: steps 1 and 2 of section 7, the version
-gate and one build of each mod for v0.114 and v0.115 (Recorder 1.26.0, Playback 0.49.0). Not built: v0.111, freezing a line.
+**Agreed and partly built (2026-12-18), after four reviews by another agent.** Built: all three steps of section 7:
+the version gate, one build of each mod, and v0.111 in it (Recorder 1.27.0, Playback 0.50.0). Not built: freezing a line.
 How to work with it is in `../../src/CLAUDE.md`, "What differs between game versions", and `../../tools/binding-check/CLAUDE.md`.
 It follows
 the v0.111.1 investigation (`../research/PUBLIC-BRANCH-V0111.md`) and a look at how Spire Mentor (the old world's
@@ -304,8 +304,7 @@ build is untested. Frozen-only builds are kept as the way a line leaves the wind
    1. a version gate shared by both mods, on today's builds (before the first upload). **Done 2026-12-18**;
    2. the layer, the binding check and one DLL for v0.114 and v0.115, against the tapes that exist. **Built 2026-12-18**; the decision is below;
    3. then v0.111, if `public` is still on it: its calls, its corpus, its run-flow waits.
-
-   Until step 3 is done the mods reach `public-beta` players only.
+      **Built 2026-12-18**, after Mega Crit approved the private upload of step 2's builds: section 9.
 
 **After step 2, go to per-version builds behind the same layer if any of these holds:**
 - the single DLL fails to load or patch in the real v0.114 or v0.115 game, in a way the binding check can't be made to
@@ -356,7 +355,27 @@ The third review (2026-12-18) found nothing that changes section 7 and calls it 
 | Disabling the Workshop copy is the best option; it must be switched on again later | Taken | 4.8 |
 | Finish the private upload check by the end of step 2 | Taken | 7 |
 
-## 9. References
+## 9. What v0.111 took (2026-12-18)
+
+- **Code:** 16 Recorder and 58 Playback faults of the binding check became 12 facts and 16 small files in the `Game/` folders.
+  About a third needed no fact: one call works on every version (a private method by its name, a field, a node's path).
+- **Run-flow waits,** the part called risky: `IsChangingRooms` is worked out by watching the three methods newer games set
+  their flag in (`RoomFlow.cs`), and a running purchase by its task (`ShopPurchases.cs`). `Proceed` and the card selector have a
+  v0.111 call each.
+- **Patch classes** marked with a fact are left out before Harmony sees them (`GamePatches`): `Prepare()` comes too late for one
+  whose attribute names a missing type.
+- **A new kind of fault the check lacked: renumbered enums.** Values are compiled in as numbers; `GameMode` 3 is Custom on
+  v0.111 and Dread since. The check compares every game enum the mods name (part 7).
+- **Not on v0.111:** a teammate's map pings (the game raises no event).
+- **Lord's Parasol in co-op** takes a shop for nothing, but its owner's v0.111 game tells the others the full price; the next room
+  entry puts their gold right. Replays do the same. Watched as that owner from a teammate's tape, one line still reports the
+  gold the teammate's game had wrong (no checksum differs).
+- **Tested 2026-12-18:** 25 single-player and 8 co-op scripts of sts2-envs (every card and potion, nearly every event, fight and relic)
+  recorded on v0.111.1 and replayed from every seat; a Back at every decision on 12; six overlay scripts; all v0.115 tapes again.
+  Back fails only where a console `fight` starts an act before any map move, which no run played on the map has.
+  Not played there: a run by hand, Steam co-op, the overlay in a window.
+
+## 10. References
 
 - `../research/PUBLIC-BRANCH-V0111.md`: what breaks on v0.111.1, by group and size.
 - cairn-old-spgn `engine/spire-mentor-mod/`: `SimGameApi.cs` (drifted members by name, with a table of what changed per
