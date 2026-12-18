@@ -29,7 +29,9 @@ but the mods do nothing for public players.
 shows only declaration errors (3 Recorder, 8 Playback): Roslyn skips method bodies while declarations fail. With
 throwaway stubs to get past those (not kept), the bodies show the rest: **about 16 errors in the Recorder (~8 API
 points) and about 40 in Playback (~20 API points)**. Then reflection and string-named Harmony targets the compiler
-can't see: 9 names that v0.114 has and v0.111 lacks.
+can't see: 9 names that v0.114 has and v0.111 lacks. (Corrected 2026-12-18: that count came from a text search, so it is a
+minimum. Spire Mentor's RefCheck, run on the v0.115 builds, lists 30 unresolved references for the Recorder and 57 for
+Playback on v0.111.1, and misses some: `../design/game-versions.md` 4.5.)
 
 Grouped, with a rough size (S = hours, M = a day or so, L = several days):
 
@@ -38,16 +40,16 @@ Grouped, with a rough size (S = hours, M = a day or so, L = several days):
 | Run end | Recorder `Patches.RunEndedPatch`; Playback `GameOverHistory` (`_result`) | `RunManager.OnEnded` returns `SerializableRun`, not `PostRunProgressUpdateResult` (namespace `Entities.Save` absent); no `HasRunEnded` | S |
 | Shops | Recorder `ShopPatches`, `RecordingSession` (`MerchantEntry.Player`), `Events`; Playback `GameCalls`, `CoopView`, `ReplayInputGuard`, UI check; run driver | No `MerchantSynchronizer`, no `MerchantEntry.Id`, no `MerchantEntryPurchasedMessage`. Purchases go through `MerchantEntry.OnTryPurchaseWrapper` (card removal has a 3-argument one), local only; each player's inventory is in `MerchantRoom.Inventories`. The old world's `GameBuild.cs` has all of this. A teammate's purchase can't be replayed in co-op (not sent between players on v0.111). | M |
 | Blitz | Playback (64 references in 15 files: `GameCalls`, `RoomScreens`, `UiCheckShops`, rewards, treasure); run driver `Tours.cs` | No Blitz mode (`GameMode` is None, Standard, Daily, Custom) | M (many sites, all mechanical: compile out) |
-| Game mode and custom runs | Recorder `GameFacts` (header key 3, 7); Playback `RunHistoryTapes` | No `IsCustomGame`; **mode 3 means Custom on v0.111 and Dread from v0.113.** Header key 3 is the raw enum, so the format (registry, spec) must say how a v0.111 tape's mode reads. The old world mapped it in `RunSetup` | S code, S–M format decision |
+| Game mode and custom runs | Recorder `GameFacts` (run params, header key 5: keys 3 and 7); Playback `RunHistoryTapes` | No `IsCustomGame`; **mode 3 means Custom on v0.111 and Dread from v0.113.** Run params key 3 is the raw enum, so the format (registry, spec) must say how a v0.111 tape's mode reads. The old world mapped it in `RunSetup` | S code, S–M format decision |
 | Map votes | Playback `ReplayInputGuard`, map moves | No `MapSelectionSynchronizer.OnLocalPlayerVotedFor`; the map screen queues `VoteForMapCoordAction` itself (`NMapScreen.OnMapPointSelectedLocally`) | S–M |
 | Treasure | Recorder `RecordingSession` (`OnRelicsAwarded` delegate signature); Playback `GameCalls`, `TapeDecoding` (`roundIndex`, `_currentRound`), `TreasureHands` (`AfterNewRelicPickingRoundStarted`) | No treasure pick rounds. Playback still has the old world's `TapeDecoder.UnrecordedTreasureRound` (pre-v0.114 pick), unused | M |
 | Run-flow internals the replay waits on | Playback `CheckRun`, `GameBuild`, `ReplayControllerUi`, `CombatEndOrder`, `GameCalls` | No `RunManager.IsChangingRooms`, `Proceed`, `ProceedFromTerminalRewardsScreenAsync`, `CardSelectorStack`. Each needs a v0.111 equivalent found in the decompile, and these are the waits that decide whether a replay is clean | M–L (the risky group) |
-| Back / combat UI | Playback `Back/CombatScreen`, `EnemyNodes` | No `NCombatRoom.GetCreatureNodeIncludingDying`, `UpdateCreatureNavigation` | S–M |
-| Top bar charm | Playback `CharmNavigation`, `ReplayOverlay` | No `NTopBar.GetAllNavigableElements`, `UpdateNavigation`, `RightContainer`: the charm's placement and controller navigation need another way in | S–M |
+| Back / combat UI | Playback `Back/CombatScreen`, `EnemyNodes` | No `NCombatRoom.GetCreatureNodeIncludingDying`, `UpdateCreatureNavigation` is private | S–M |
+| Top bar charm | Playback `CharmNavigation`, `ReplayOverlay` | No `NTopBar.GetAllNavigableElements`, `RightContainer`; `UpdateNavigation` is private: the charm's placement and controller navigation need another way in | S–M |
 | Rewards | Recorder `Events`, `SideData`; Playback `UiDriver` | No `CardUpgradeReward` | S |
 | Attention | Recorder `SideData` | No `FlavorSynchronizer.MapPingReceived` / `EndTurnPingReceived` (pings not recorded on v0.111) | S |
 | Console | Recorder `ConsolePatches`, Playback `ConsoleReplay`, `ConsoleGate` | No encounter `DebugSetRng`, no `NDevConsole.InstanceOrNull` | S |
-| Small | Playback `GameFocus` (`NHotkeyManager.Dispatch`), `GameCalls` (`CrystalSphereMinigame.Owner`), UI check (`NMerchantInventory.Close`) | missing members | S |
+| Small | Playback `GameFocus` (`NHotkeyManager.Dispatch`), `GameCalls` (`CrystalSphereMinigame.Owner`), UI check (`NMerchantInventory.Close`, private on v0.111) | missing members | S |
 | Storage | `src/Cairn.Mods` | Nothing: no `ModStorage` before v0.115, and the plain-files backend v0.114 uses already works (`UserDataPathProvider` exists on v0.111). `ModStorage.ShowFolder` stays off, as on v0.114 | none |
 | Run driver (sts2-envs, tests only) | `Driver.cs`, `Tours.cs` | 9 errors: `MerchantSynchronizer`, Blitz | S |
 
