@@ -68,8 +68,10 @@ Both templates default to `"visibility": "private"`.
    Keep the generated `mod_id.txt` and `uploaded_content.txt` outside git (in your local release workspace) so future
    updates push to the same Workshop item IDs.
 4. **Go public** only after `status` reports `approved` on both mods, private Workshop subscription testing passes in
-   real Steam, and pre-launch items (second real Steam co-op run, current-version regression sweep, bug reporting if
-   shipping in v1) are complete.
+   real Steam, and pre-launch items (second real Steam co-op run, current-version regression sweep) are complete. Bug reports at
+   launch go through the Workshop page and GitHub or Discord, not a server (the user, 2026-12-17): the description says
+   where to report and what a tape holds (every player's actions, teammates' included; mods and versions; map drawings;
+   no Steam IDs).
 
 ## 4. Remaining items before first private upload
 

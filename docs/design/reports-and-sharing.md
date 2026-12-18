@@ -3,6 +3,12 @@
 **Designed with the user 2026-12-16. Built so far: phase 0, "Safe to open" (section 6.1), phase 1, "No Steam IDs" (section 5.2, format spec 5.14), and phase 2, "Server" (`server/`, built and tested locally 2026-12-17; domain registration and live Cloudflare provisioning pending). Nothing else is built, bought or set up; the
 user says when to start each phase.**
 
+**After launch (the user, 2026-12-17):** the server and reporting from the game (phases 2, 3 and 5) don't hold up
+launch. At launch, players report on the Workshop page and on GitHub or Discord, attaching the tape that "Show tape
+file" finds; the Workshop page says what a tape holds (section 4.1, step 4). The server stays in `server/`, built and
+tested, not deployed, until the number of reports calls for it. A stranger's tape still replays only in the sealed VM
+(phase 4), however it reached us.
+
 How a player sends us a bug report with a tape, and how players later share runs, without anyone being able to harm
 our machines or another player's. Versions read: Recorder 1.22.3, Playback 0.41.0, game v0.115.0 (decompiled).
 
@@ -408,14 +414,15 @@ Size: S one change, M a few, L many across folders.
 |---|---|---|---|
 | 0 | **Safe to open:** 6.1 rows 1–8, limits, fuzzer | M | **Yes, in any case** |
 | 1 | **No Steam IDs:** format, Recorder, Playback, checksums, paths out of error texts; names from the `.run`. **Built 2026-12-16** (Recorder 1.23.0, Playback 0.44.0) | L | Yes |
-| 2 | **Server:** receive, store, caps, web form, private link, admin list, deletion, privacy page. **Built locally 2026-12-17** (`server/`, TypeScript Worker + D1 + R2, 1 MiB file caps, schema ready for phases 3–5; live deploy pending domain registration) | L | Yes |
-| 3 | **In the game:** Report a problem, Show tape file | M | Yes (web page alone if the Workshop check refuses it) |
+| 2 | **Server:** receive, store, caps, web form, private link, admin list, deletion, privacy page. **Built locally 2026-12-17** (`server/`, TypeScript Worker + D1 + R2, 1 MiB file caps, schema ready for phases 3–5; live deploy pending domain registration) | L | **After launch** (the user, 2026-12-17) |
+| 3 | **In the game:** Report a problem, Show tape file. Show tape file **built** (Playback 0.46.0) | M | Show tape file: yes. Report a problem: **after launch**, with the server |
 | 4 | **Sealed VM** and the replay results | M | Before the first reported tape is replayed |
-| 5 | **AI sorting** | S | Wanted; launch doesn't wait for it |
+| 5 | **AI sorting** | S | After launch, with the server |
 | 6 | **Share codes**, after the gate in 6.8 | L | No |
 
-**The smallest thing worth launching:** phases 0 to 2, with the button opening the web page. 0 and 1 come first and
-can be worked on separately.
+**What launches (the user, 2026-12-17):** phases 0 and 1 and Show tape file, with reports on the Workshop page and on
+GitHub or Discord. Phases 2, 3 and 5 come after launch, when the number of reports calls for them; 6 after them.
+(Earlier plan: phases 0 to 2, with the button opening the web page.)
 
 ## 11. Open questions
 
