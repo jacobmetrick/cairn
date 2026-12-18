@@ -1,0 +1,47 @@
+{
+  "description": "A header promising capability 15, a must-understand flag this reader does not know (spec 5.10: 1-99): the tape reads, and a replayer refuses it (a newer recorder made it).",
+  "build": [
+    {
+      "op": "create",
+      "header": "{1: \"VECTORSEED01\", 2: \"v0.114.0\", 3: [], 5: {1: [\"CHARACTER.IRONCLAD\"], 2: 0, 3: 1, 4: [], 5: false, 6: 1}, 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 101: \"a7b9a9c0\", 103: \"net:v0.114.0\", 140: 1, 141: [1, 2, 3, 4, 5, 7, 9, 11, 13, 14, 15]}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 20, 1: 0, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a307d', 5: {1: 0, 2: 0, 3: {1: [0, 0]}}, 8: 13}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 1, 5: 1, 6: 0, 7: \"CombatRoom\", 41: 0}"
+    },
+    {
+      "op": "close",
+      "claims": "{1: 2, 2: 1, 3: 0, 4: 0}"
+    }
+  ],
+  "expect": {
+    "status": "closed",
+    "version": "0.1",
+    "header": "{1: \"VECTORSEED01\", 2: \"v0.114.0\", 3: [], 5: {1: [\"CHARACTER.IRONCLAD\"], 2: 0, 3: 1, 4: [], 5: false, 6: 1}, 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 101: \"a7b9a9c0\", 103: \"net:v0.114.0\", 140: 1, 141: [1, 2, 3, 4, 5, 7, 9, 11, 13, 14, 15]}",
+    "unknown_capabilities": {
+      "must": [
+        15
+      ],
+      "may": []
+    },
+    "chunks": [
+      "8 header r0 len 134",
+      "158 body+ r0 len 64",
+      "238 index r2 len 100"
+    ],
+    "valid_length": 374,
+    "records": [
+      "0 s0@0 {0: 20, 1: 0, 2: 0, 3: 0, 4: h'7b22666c6f6f72223a307d', 5: {1: 0, 2: 0, 3: {1: [0, 0]}}, 8: 13}",
+      "1 s0@36 {0: 3, 2: 1, 5: 1, 6: 0, 7: \"CombatRoom\", 41: 0}"
+    ],
+    "tail_records": 0,
+    "stale_tail_records": 0,
+    "problems": [],
+    "index": "{1: 2, 2: [[158, 0, 60]], 3: [[0, 0, 0, 0, 0]], 4: [[1, 0, 36, 1, \"CombatRoom\", 0]], 5: h'ccdd9b7904059e35f3c8950736ff2825f86ef5a75a2799f8b46fc502018bc05e', 7: {1: 2, 2: 1, 3: 0, 4: 0}, 9: {1: 1, 2: 0, 3: 0, 4: false, 5: 0, 6: false, 10: 0}}",
+    "index_built_matches": true
+  }
+}

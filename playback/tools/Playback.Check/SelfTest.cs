@@ -89,6 +89,18 @@ static class SelfTest
         Check(Tape(w => { w.Append(Cp(1, 1, save)); w.Append(Room(1, 0)); }).Why == null, "vet: a sound tape");
         Check(Tape(w => { w.Append(Cp(1, 1, save)); w.Append(Room(1, 0)); w.Append(Cp(1, 2, save.Replace("level\":1", "level\":99999"))); }).Why?.Contains("record 2") == true, "vet: a bad save further on");
         Check(Tape(w => { w.Append(Cp(1, 1, save)); w.Append(Room(1, 0).Set(6, 2_000_000_000)); }).Why == null, "vet: a room in act 2,000,000,000 costs nothing");
+        {
+            var s = new MemoryTapeStorage();
+            using (var w = TapeWriter.Create(s, "n.cairn", CborDiag.Parse("{1: \"AB12\", 2: \"v0.114.0\", 3: [], 141: [1, 2, 13, 15]}"))) { w.Append(Cp(1, 1, save)); w.Append(Room(1, 0)); w.Close(CborValue.NewMap().Set(1, 1)); }
+            string why = null, flags = null;
+            try { TapeVet.Require(s.Read("n.cairn"), null, "n.cairn"); } catch (InvalidDataException e) { why = e.Message; flags = e.Data[TapeVet.FlagsKey] as string; } catch (Exception e) { why = "THREW " + e.GetType().Name; }
+            Check(why == ModBuildCheck.NewerTapeReason && flags?.Contains("must-understand 15") == true, $"vet: a newer Recorder's tape is refused at the import ({why})");
+            s = new MemoryTapeStorage();
+            using (var w = TapeWriter.Create(s, "m.cairn", CborDiag.Parse("{1: \"AB12\", 2: \"v0.114.0\", 3: [], 141: [1, 2, 13, 150]}"))) { w.Append(Cp(1, 1, save)); w.Append(Room(1, 0)); w.Close(CborValue.NewMap().Set(1, 1)); }
+            why = null;
+            try { TapeVet.Require(s.Read("m.cairn"), null, "m.cairn"); } catch (Exception e) { why = e.Message; }
+            Check(why == null, $"vet: an unknown may-ignore flag is imported ({why})");
+        }
         Check(Tape(w => { w.Append(Cp(1, 1, save)); for (int i = 1; i <= PlaybackTape.MaxRooms + 1; i++) w.Append(Room(i, 0)); }).Why?.Contains("rooms") == true, "vet: too many rooms");
         var clock = System.Diagnostics.Stopwatch.StartNew();
         string many = Tape(w => { for (int i = 1; i <= PlaybackTape.MaxRooms; i++) { w.Append(Cp(1, i, save)); w.Append(Room(i, 2 * (i - 1))); } }).Why;
@@ -761,6 +773,15 @@ static class SelfTest
             "a tape from before the Opened record is refused");
         Check(ModBuildCheck.Check(Header(1), "0.114.0", Array.Empty<LiveMod>()).Refused && !ModBuildCheck.Check(Header(13), "0.114.0", Array.Empty<LiveMod>()).Refused,
             "Run History says so for its page");
+        // Capability flags (format spec 5.10): an unknown must-understand flag (1-99) refuses, plainly; an unknown may-ignore one (100 up) plays.
+        Check(ModBuildCheck.Check(Header(1, 13, 15), "0.114.0", Array.Empty<LiveMod>()).Reason == ModBuildCheck.NewerTapeReason
+            && ModBuildCheck.NewerTapeReason == "This tape was made by a newer Cairn Recorder. Update Cairn Playback to watch it.",
+            "a tape with an unknown must-understand flag is refused: update Playback");
+        Check(ModBuildCheck.Check(Header(1, 15), "0.114.0", Array.Empty<LiveMod>()).Reason == ModBuildCheck.NewerTapeReason, "a newer tape says so, not that it is old");
+        Check(!ModBuildCheck.Check(Header(1, 13, 150), "0.114.0", Array.Empty<LiveMod>()).Refused && ModBuildCheck.NewerTape(Header(13, 150)) == null,
+            "a tape with an unknown may-ignore flag plays");
+        Check(ModBuildCheck.UnknownFlags(Header(13, 150, 15, 20)) == "capability flags this Playback does not know: must-understand 15, 20; may-ignore 150"
+            && ModBuildCheck.UnknownFlags(Header(1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14)) == null, "the unknown flags for the log");
     }
 
     /// <summary>A co-op seat's script (recording seat 1000, teammate 1): the teammate's inputs, the seat's own roles.</summary>

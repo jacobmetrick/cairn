@@ -849,6 +849,7 @@ windows had the keys' focus. `hold:` now runs as a mouse player (mouse mode, the
 ("held is not the skin's pushed-in look … Hover"). The log lines say how long a key was held and why it was let go. `hold:NAME:fire` lets go over the key: Step must move exactly one decision (it does).
 
 0.46.6: the debugging of 0.46.2 to 0.46.5 taken out again: no log line for each press and release of a skinned button (0.46.4's), and `hold:` no longer checks 0.46.3's least darkening and shrink (its check that the held look is the skin's pushed-in look covers them). No change to what the player sees.
+0.47.0: a tape that promises a must-understand capability flag this Playback does not know (format spec 5.10: header key 141 flags 1-99 that `Cairn.Tape`'s `TapeCapabilities.Known` lacks) is refused before it starts: Run History's page and chooser, Import (nothing copied) and `--cairn-check` (a `refused` line, even with `--cairn-check-any-build`) say "This tape was made by a newer Cairn Recorder. Update Cairn Playback to watch it.", and the log names the flags (`ModBuildCheck.NewerTape`, `UnknownFlags`). An unknown may-ignore flag (100 up) plays as before, the flags in the replay log's notes. So features added to the format after launch are never replayed wrongly by a launch Playback.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
@@ -1271,7 +1272,7 @@ overlay's floor strip, `builds <tapes or folders> [--game=vX.Y.Z] [--mod=ID@VERS
 `selftest` (synthetic tapes written through `Cairn.Tape`: index, floors, room vs fight-end checkpoints, a rollback's
 superseded checkpoint, a tape in progress read with its tail, counters, refused encodings, save facts, check lines,
 a co-op seat's script (and watched as another seat), Sessions' echoes, a replay from a fight-end checkpoint, the tapes' rows, Run History's runs and a tape-only run's history, the floor strip,
-openings and the choices they asked for, an older tape refused, the mod build check's comparison, the console commands that may run,
+openings and the choices they asked for, an older tape refused, a newer one (an unknown must-understand capability flag) refused and an unknown may-ignore one played, the mod build check's comparison, the console commands that may run,
 saves and whole tapes that must be refused, 25,000 records of each kind in little time),
 then `build.ps1` against every sts2-envs game build from v0.114 on (warnings are errors). `Playback.Check info
 <tape>` lists a tape's room checkpoints as a seek sees them.

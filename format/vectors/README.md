@@ -33,6 +33,7 @@ closed file, built otherwise) and whether the built index matches it.
 | coop-console | Multiplayer header keys, a teammate's NetMessage, console records and the index's console summary |
 | coop-standins | Player stand-ins (capability 14, spec 5.14): the recording host is 2 because its real ID is the larger, owners, keys, a save and a checksum label in stand-ins, a mod's message left out (kind 13 key 9) |
 | opened | Openings (kind 19, capability 13): bought, closed, nested, a teammate's pick before its opening, a chest |
+| unknown-capability-must, unknown-capability-may | Capability flags this reader does not know (spec 5.10): 15 (must-understand: a replayer refuses the tape) and 150 (may-ignore: it plays); both read. `expect.unknown_capabilities` lists them by kind, written only when a header has one |
 | corrupt-middle-chunk | A bad CRC before the end: read up to it, damage |
 | trailer-cut | A close cut short: read as in progress, the lone index chunk ignored |
 | big-header | A header over 1 KB (a net ID table): its chunk Brotli-compressed |

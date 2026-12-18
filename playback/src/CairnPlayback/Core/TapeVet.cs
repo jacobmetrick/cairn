@@ -21,10 +21,22 @@ namespace CairnPlayback.Core
             PlaybackTape tape;
             try { tape = PlaybackTape.Open(file, tail, path); }
             catch (TapeFormatException e) { throw new InvalidDataException(TapeText.Plain(e.Message)); }
+            // A newer Recorder's tape (format spec 5.10): refused before anything else is tried on it, with the plain reason.
+            if (ModBuildCheck.NewerTape(tape.Tape.Header) is string newer) throw NewerTape(newer, ModBuildCheck.UnknownFlags(tape.Tape.Header));
             if (SavesProblem(tape) is string bad) throw new InvalidDataException(bad);
             try { TryAll(tape, file); }
             catch (Exception e) when (e is not OutOfMemoryException) { throw new InvalidDataException("the tape does not hold together: " + TapeText.Plain(e.Message), e); }
             return tape;
+        }
+
+        /// <summary>The key of a refusal's <c>Data</c> that holds the unknown capability flags, for the log (format spec 5.10).</summary>
+        public const string FlagsKey = "CairnUnknownFlags";
+
+        private static InvalidDataException NewerTape(string reason, string flags)
+        {
+            var e = new InvalidDataException(reason);
+            e.Data[FlagsKey] = flags;
+            return e;
         }
 
         /// <summary>The first save of the tape that must not be loaded, and why; null when all may.</summary>

@@ -49,7 +49,12 @@ internal static class ModBuildGate
     public static ModBuildVerdict For(string key, Func<Cairn.Tape.CborValue> header)
     {
         if (Verdicts.TryGetValue(key, out var v)) return v;
-        try { v = ModBuildCheck.Check(header(), GameBuild.RunningVersion, Live); }
+        try
+        {
+            var h = header();
+            v = ModBuildCheck.Check(h, GameBuild.RunningVersion, Live);
+            if (ModBuildCheck.UnknownFlags(h) is { } flags) ModEntry.Log($"mod build check: {TapeText.Plain(Path.GetFileName(key.Split('|')[0]), 80)}: {flags}");
+        }
         catch (Exception ex) { v = new ModBuildVerdict($"Its game and mods could not be read: {ex.Message}", Array.Empty<string>()); }
         return Verdicts[key] = v;
     }
@@ -60,12 +65,20 @@ internal static class ModBuildGate
     /// </summary>
     public static List<string> Require(PlaybackTape tape)
     {
+        // A tape from a newer Recorder (format spec 5.10): refused whatever --cairn-check-any-build says, the flags in the log.
+        string? flags = ModBuildCheck.UnknownFlags(tape.Tape.Header);
+        if (ModBuildCheck.NewerTape(tape.Tape.Header) is { } newer)
+        {
+            ModEntry.Log($"mod build check: {TapeText.Plain(Path.GetFileName(tape.Path ?? ""), 80)} refused: {flags}");
+            throw new InvalidOperationException(newer);
+        }
         if (ModBuildCheck.OldTape(tape.Tape.Header) is { } old) throw new InvalidOperationException(old);
         var v = ModBuildCheck.Check(tape.Tape.Header, GameBuild.RunningVersion, LiveHashed);
         if (v.Refused && !AnyBuild) throw new ModBuildRefusedException(v.Reason!);
         var notes = new List<string>();
         if (v.Refused) notes.Add($"Mod build check: refused, replayed anyway ({AnyBuildArgument}): {v.Reason}");
         notes.AddRange(v.Notes.Select(n => "Mod build check: " + n));
+        if (flags != null) notes.Add($"Mod build check: {flags} (may-ignore: played as without them).");
         if (notes.Count == 0) notes.Add("Mod build check: recorded on this game's version, with the same gameplay mods.");
         return notes;
     }

@@ -92,6 +92,11 @@ static class Vectors
         o["status"] = t.Status == TapeStatus.Closed ? "closed" : "in_progress";
         o["version"] = $"{t.Major}.{t.Minor}";
         o["header"] = t.Header.ToDiag();
+        // Capability flags this reader does not know, by kind (spec 5.10); only when there are some.
+        var must = TapeCapabilities.UnknownMustUnderstand(t.Header);
+        var may = TapeCapabilities.UnknownMayIgnore(t.Header);
+        if (must.Count + may.Count > 0)
+            o["unknown_capabilities"] = new JsonObject { ["must"] = new JsonArray(must.Select(x => (JsonNode)JsonValue.Create(x)).ToArray()), ["may"] = new JsonArray(may.Select(x => (JsonNode)JsonValue.Create(x)).ToArray()) };
         var chunks = new JsonArray();
         foreach (var c in t.Chunks)
         {

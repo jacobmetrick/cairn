@@ -64,6 +64,27 @@ public static class ModBuildCheck
         return result;
     }
 
+    /// <summary>What Run History, Import and the check say about a tape made by a newer Cairn Recorder.</summary>
+    public const string NewerTapeReason = "This tape was made by a newer Cairn Recorder. Update Cairn Playback to watch it.";
+
+    /// <summary>
+    /// Why a tape promising a must-understand capability flag this Playback does not know is not replayed, or null
+    /// (format spec 5.10: flags 1–99 are must-understand, from 100 up may-ignore, <see cref="TapeCapabilities"/>). Such a
+    /// tape holds something a later format added that this replay would get wrong. The flags: <see cref="UnknownFlags"/>.
+    /// </summary>
+    public static string? NewerTape(CborValue header) => TapeCapabilities.UnknownMustUnderstand(header).Count > 0 ? NewerTapeReason : null;
+
+    /// <summary>The unknown flags for the log: "must-understand 15, 20; may-ignore 150", or null when there are none.</summary>
+    public static string? UnknownFlags(CborValue header)
+    {
+        var must = TapeCapabilities.UnknownMustUnderstand(header);
+        var may = TapeCapabilities.UnknownMayIgnore(header);
+        var parts = new List<string>();
+        if (must.Count > 0) parts.Add("must-understand " + string.Join(", ", must));
+        if (may.Count > 0) parts.Add("may-ignore " + string.Join(", ", may));
+        return parts.Count == 0 ? null : "capability flags this Playback does not know: " + string.Join("; ", parts);
+    }
+
     /// <summary>
     /// Why a tape from before Cairn Recorder 1.22.0 is not replayed, or null: it lacks the Opened records (capability 13,
     /// format spec 5.7), so it does not say what each of its choices belongs to.
@@ -74,7 +95,7 @@ public static class ModBuildCheck
 
     /// <summary>The check for a tape: its header against the running game's version and loaded mods.</summary>
     public static ModBuildVerdict Check(CborValue header, string? runningVersion, IReadOnlyList<LiveMod> live) =>
-        OldTape(header) is { } old ? new ModBuildVerdict(old, Array.Empty<string>()) : Compare(header.GetText(2), RecordedMods(header), runningVersion, live);
+        (NewerTape(header) ?? OldTape(header)) is { } refused ? new ModBuildVerdict(refused, Array.Empty<string>()) : Compare(header.GetText(2), RecordedMods(header), runningVersion, live);
 
     /// <summary>
     /// The comparison. <paramref name="runningVersion"/> null or unreadable: the version is not compared (a note);

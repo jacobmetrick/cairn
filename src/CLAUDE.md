@@ -4,7 +4,7 @@
 - `Cairn.Tape/`: the reader (`TapeReader`), writer (`TapeWriter`, `TapeRepack`), index (`TapeIndex`, `IndexBuilder`),
   CBOR (`Cbor.cs`: value model, decoder, encoder, diagnostic notation), player stand-ins (`PlayerIds.cs`: `PlayerNumbers`, `PlayerIdMap`, `IdScan`; format spec 5.14), decision timing (`TapeTiming.cs`: each record's
   time, `RunClock` the time the recording took, `ReplayedRun` header key 146; `RecordedTime.cs`: the run's time, from the saves'
-  `run_time` and those keys, and whether the keys are the player's pace; format spec 5.13), CRC-32C and the container (`TapeFormat.cs`,
+  `run_time` and those keys, and whether the keys are the player's pace; format spec 5.13), capability flags (`TapeCapabilities.cs`: the flags this reader knows, and an unknown flag's kind from its number, format spec 5.10), CRC-32C and the container (`TapeFormat.cs`,
   with the `ITapeStorage` the mods implement on the game's mod storage). The format is `../format/spec.md`.
 - **Compiled in as source**, never copied: a mod or tool imports `src\Cairn.Tape\Cairn.Tape.Sources.props` in its
   `.csproj`. `Cairn.Tape.csproj` builds it as a library only to check it builds on its own (warnings are errors).
@@ -79,7 +79,7 @@ Playback 0.18.0). The supported calls are the game's `ModStorage` (a mod's own d
 - `selftest`: CBOR (RFC 8949 appendix A items, malformed input, depth), CRC-32C, write and read a run, a crash at
   every byte of a cut and of a tail append (nothing durable lost, every state resumes), truncation at every length
   (always a prefix, never an exception but a rejection before the header ends), 3,000 randomly damaged copies, resume,
-  rollback and gap, repack, rejections.
+  rollback and gap, repack, rejections, capability flags (unknown ones sorted by kind; the reader still reads such tapes).
 - `measure <tapes or folders>`: the largest of everything the reader limits, and the console commands used (names only).
 - `vectors check|gen format\vectors`: `../format/vectors/README.md`.
 - `size <old .spgn> <kept saves dir> <out dir>`: the tape-size measure of `../docs/MIGRATION-MEASURES.md`: an old lean

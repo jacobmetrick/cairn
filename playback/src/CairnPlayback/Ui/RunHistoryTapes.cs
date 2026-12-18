@@ -885,7 +885,7 @@ internal static class RunHistoryTapes
         {
             if (ex is not (IOException or UnauthorizedAccessException or InvalidDataException)) ModEntry.LogError("Run History: import: " + ex);
             string why = TapeText.Plain(ex.Message);
-            ModEntry.Log($"Run History: {TapeText.Plain(Path.GetFileName(path), 80)} not imported: {why}");
+            ModEntry.Log($"Run History: {TapeText.Plain(Path.GetFileName(path), 80)} not imported: {why}{(ex.Data[TapeVet.FlagsKey] is string flags ? $" ({flags})" : "")}");
             if (_status != null) _status.Text = $"Could not import {TapeText.Plain(Path.GetFileName(path), 80)}: {why}";
             return why;
         }

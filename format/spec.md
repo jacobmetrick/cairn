@@ -384,8 +384,30 @@ decodes the whole tape on open anyway (section 4, Seek).
 ### 5.10 Capability flags
 
 Header key 141 lists capability flags (registry 6), the promises a writer makes about which records and keys a tape
-holds. Until the first Workshop release every reader handles every capability, so writers set the flags and readers
-don't check them. From that release on, anything new gets a flag, and readers test flags, not recorder versions.
+holds. From the first Workshop release on, anything new gets a flag, and readers test flags, not recorder versions.
+
+Each flag is of one of two kinds:
+
+- **Must-understand**: a reader that does not know the flag can't replay the tape correctly (it would read an input
+  wrongly, compute a checksum another way, or miss a record it has to act on). A reader that replays tapes MUST refuse,
+  before it starts, a tape whose key 141 holds a must-understand flag it does not know, and SHOULD say that a newer
+  reader is needed. A tool that only lists or inspects tapes may go on (6.3).
+- **May-ignore**: what the flag promises is information a replay is correct without (timing, what the players looked
+  at, extra checks). A reader that does not know it plays the tape as if the flag were absent.
+
+A reader tells the kind of a flag it does not know **from its number**: flags 1 to 99 are must-understand, flags from
+100 up are may-ignore (0 is no flag; a reader treats it as an unknown must-understand flag). So a new flag gets its kind
+when it is added: a number below 100 when older readers must refuse the tape, from 100 up when they may play it. The
+first release's flags, 1 to 14 (registry 6), are known to every reader from that release on, so their kind is
+information only; the registry marks it anyway. A free number below 100 (registry 7) is unknown, so must-understand, to
+every reader that does not know its new meaning. An entry of key 141 that is not an unsigned integer is no flag and is
+ignored.
+
+Why by number and not by a registry column alone: a reader can only judge a flag it does not know from the tape itself,
+and the number is all the tape says about it. A range costs one comparison and keeps key 141 a plain list. The default
+is the safe side: a flag added without thought about its kind lands below 100, and older readers refuse the tape rather
+than replay it wrongly. Format version 0.1 is unchanged: the rule was set before the first release, and every tape a
+writer has made lists only flags 1 to 14.
 
 ### 5.11 Branched tapes (header key 121)
 
@@ -414,8 +436,7 @@ they add no records, so record numbers and the index stay what they would be wit
 only when something ended in the gap, key 34 only when something was offered. A view still open when the run ends is
 written on the run's last records; one open at a save and quit is lost. A tape started with them promises capability 10
 (the recorder's `record_attention` setting). Records written after a resume or in a branched tape carry them as the
-setting is then, whatever the header says, so a reader looks for the keys on every record (readers do not test flags
-yet, 5.10).
+setting is then, whatever the header says, so a reader looks for the keys on every record.
 
 A reader never treats either key as an input: a replay is correct without them. They describe the recording machine (a
 teammate's screens and hovers arrive with network latency; an offer to a teammate is not recorded). Records copied into

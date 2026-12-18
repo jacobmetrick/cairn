@@ -383,22 +383,31 @@ integrity are not used), 132 console summary (E14). Spec section 4 has the layou
 
 ## 6. Capability flags (header key 141)
 
-| Flag | Promise |
-|---|---|
-| 1 | Action IDs (Action 6, Aux 8 on `hook_action` / `action_resumed`). |
-| 2 | Hook IDs (Aux 9). |
-| 3 | Choice IDs and settled choices (Choice 2, kind 21). |
-| 4 | Reward set IDs (kind 22) and counters (Checkpoint 5). |
-| 5 | Checkpoints (kind 20, Boundary 41, Session 42–43). |
-| 6 | free (raw inputs until 2026-12-12: section 7) |
-| 7 | Checksums (kind 7). |
-| 8 | Full-state dumps (Checksum 5). |
-| 9 | Decision timing (keys 22–28). |
-| 10 | Attention and offers (keys 33, 34). |
-| 11 | Mod state (kind 14, Boundary 30, Checkpoint 7). |
-| 12 | Co-op seat logs (NetMessage 13 for teammates, every player's state). |
-| 13 | Openings (kind 19 for every purchase, rest option, card, removal and upgrade reward and chest a player opens). |
-| 14 | Player stand-ins (spec 5.14): no platform account ID anywhere; net IDs from 2^32 up are 1, 2, 3… in the real IDs' order, and checksums are computed over them. Cairn Recorder 1.23.0 on. |
+**Kind** (spec 5.10): *must* = must-understand (a reader that does not know it refuses to replay the tape), *may* =
+may-ignore (a reader that does not know it plays the tape as without it). For a flag a reader does not know, the number
+says the kind: **1–99 must, 100 and up may**. A new flag takes a number in its kind's range, in the same change as the
+spec. Flags 1–14 are the first release's: every reader from it on knows them, so their kind here is information (what a
+reader without them would get wrong). Number 6 is free (section 7) and, being below 100, may be taken again only for a
+must-understand flag. Readers' known set: `src/Cairn.Tape/TapeCapabilities.cs`.
+
+| Flag | Kind | Promise |
+|---|---|---|
+| 1 | must | Action IDs (Action 6, Aux 8 on `hook_action` / `action_resumed`). |
+| 2 | must | Hook IDs (Aux 9). |
+| 3 | must | Choice IDs and settled choices (Choice 2, kind 21). |
+| 4 | must | Reward set IDs (kind 22) and counters (Checkpoint 5). |
+| 5 | must | Checkpoints (kind 20, Boundary 41, Session 42–43). |
+| 6 | — | free (raw inputs until 2026-12-12: section 7) |
+| 7 | may | Checksums (kind 7). |
+| 8 | may | Full-state dumps (Checksum 5). |
+| 9 | may | Decision timing (keys 22–28). |
+| 10 | may | Attention and offers (keys 33, 34). |
+| 11 | must | Mod state (kind 14, Boundary 30, Checkpoint 7). |
+| 12 | must | Co-op seat logs (NetMessage 13 for teammates, every player's state). |
+| 13 | must | Openings (kind 19 for every purchase, rest option, card, removal and upgrade reward and chest a player opens). |
+| 14 | must | Player stand-ins (spec 5.14): no platform account ID anywhere; net IDs from 2^32 up are 1, 2, 3… in the real IDs' order, and checksums are computed over them. Cairn Recorder 1.23.0 on. |
+
+Unassigned: 15–99 (must) and 100 up (may).
 
 ## 7. Freed numbers
 
