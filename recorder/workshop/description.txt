@@ -3,6 +3,7 @@ Cairn Recorder records your Slay the Spire 2 runs (solo and co-op) to compact lo
 [h2]Features[/h2]
 [list]
 [*]Records solo and co-op runs automatically in the background. Nothing to start or stop.
+[*][b]No slowdown:[/b] the Recorder does a few milliseconds of work when the game saves and writes its files in the background.
 [*][b]Small tapes:[/b] a full 48-floor run is about 63 KB, about the size of the game's own run history file, while holding a full save of every room. That save in every room is what lets Cairn Playback jump to any floor in about a second.
 [*][b]Safe against crashes and Save & Quit:[/b] each run stays in one tape file that is valid at every moment and continues cleanly across sessions.
 [*][b]Starts mid-run:[/b] install it partway through a run and the tape starts from there.
