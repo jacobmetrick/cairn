@@ -439,14 +439,10 @@ internal static class OverlaySkins
         button.SetMeta(TactileMetaKey, true);
 
         bool watching = false;
-        ulong heldAt = 0;
-        void SetHeld(bool down, string why)
+        void SetHeld(bool down)
         {
             if (Flag(button, HeldMetaKey) == down) return;
             button.SetMeta(HeldMetaKey, down);
-            ulong now = Time.GetTicksMsec();
-            if (down) heldAt = now;
-            ModEntry.Log(down ? $"Overlay: {button.Name} held down ({why})" : $"Overlay: {button.Name} let go after {now - heldAt} ms ({why})");
             var skin = SkinOf(button);
             bool latched = Flag(button, LatchedMetaKey);
             if (skin == OverlaySkin.Vhs && Flag(button, TransportMetaKey))
@@ -472,7 +468,7 @@ internal static class OverlaySkins
             {
                 button.GetTree().ProcessFrame -= WatchRelease;
                 watching = false;
-                SetHeld(false, button.Disabled ? "greyed out" : "the mouse button is up");
+                SetHeld(false);
             }
         }
 
@@ -485,7 +481,7 @@ internal static class OverlaySkins
                 // The press gives the button the focus. With the mouse as the input the overlay lets go of it again
                 // (ReplayOverlay's frame), but only once the button is let go: a button that loses the focus while pressed
                 // ends the press (Godot's button_up), which took the held look off at once (0.46.5).
-                SetHeld(true, $"device {mb.Device}, mouse button {(Input.IsMouseButtonPressed(MouseButton.Left) ? "down" : "up")} by the input state");
+                SetHeld(true);
                 if (!watching && button.GetTree() is { } tree)
                 {
                     watching = true;
@@ -494,12 +490,12 @@ internal static class OverlaySkins
             }
             else
             {
-                SetHeld(false, $"release, device {mb.Device}");
+                SetHeld(false);
             }
         };
         // Godot also ends a press when the button loses the focus; the mouse button still down is no release.
-        button.ButtonUp += () => { if (!Input.IsMouseButtonPressed(MouseButton.Left)) SetHeld(false, "button up"); };
-        button.MouseExited += () => { if (!Input.IsMouseButtonPressed(MouseButton.Left)) SetHeld(false, "the mouse left it"); };
+        button.ButtonUp += () => { if (!Input.IsMouseButtonPressed(MouseButton.Left)) SetHeld(false); };
+        button.MouseExited += () => { if (!Input.IsMouseButtonPressed(MouseButton.Left)) SetHeld(false); };
     }
 
     /// <summary>Marks a button as styled by <paramref name="skin"/> and gives it the held look's handling.</summary>

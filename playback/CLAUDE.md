@@ -848,6 +848,8 @@ is no release. My scripts and real-mouse tries never saw it: the UI check holds 
 windows had the keys' focus. `hold:` now runs as a mouse player (mouse mode, the focus not forced): on 0.46.4 it fails
 ("held is not the skin's pushed-in look … Hover"). The log lines say how long a key was held and why it was let go. `hold:NAME:fire` lets go over the key: Step must move exactly one decision (it does).
 
+0.46.6: the debugging of 0.46.2 to 0.46.5 taken out again: no log line for each press and release of a skinned button (0.46.4's), and `hold:` no longer checks 0.46.3's least darkening and shrink (its check that the held look is the skin's pushed-in look covers them). No change to what the player sees.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

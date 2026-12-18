@@ -7,7 +7,7 @@ namespace CairnPlayback;
 /// input (<see cref="Input.ParseInputEvent"/>, as a window's mouse), so the button's look while held is what a player
 /// sees: its draw mode, the style box Godot draws for it, its tint, its scale and whether a focus box is drawn over it.
 /// Then the mouse leaves the button and is let go there, so the button does not fire. A usable button must look held
-/// (drawn darker, smaller, no focus box over it) and as before again after; a greyed-out one must not change at all.
+/// (the skin's pushed-in look, no focus box over it) and as before again after; a greyed-out one must not change at all.
 /// With <c>picture</c> (and <c>-Windowed</c>) a picture of the window is taken while held.
 /// </summary>
 internal static partial class UiCheck
@@ -63,8 +63,6 @@ internal static partial class UiCheck
         var pushed = OverlaySkins.PushedLookOf(b);
         if (!held.Scale.IsEqualApprox(pushed.Scale) || !held.Tint.IsEqualApprox(pushed.Tint))
             return $"{name} held is not the skin's pushed-in look (scale {pushed.Scale.X:0.###}x{pushed.Scale.Y:0.###}, tint {pushed.Tint.R:0.##}) ({held})";
-        if (held.Scale.X >= 1f && held.Scale.Y >= 1f) return $"{name} does not sink while held ({held})";
-        if (!held.Sunk && held.Tint.R + held.Tint.G + held.Tint.B > 2.4f) return $"{name} held neither draws its pressed style nor is darker ({held})";
         if (held.FocusBox) return $"{name} draws its focus box over the held look ({held})";
         if (!fire && (!after.Tint.IsEqualApprox(rest.Tint) || !after.Scale.IsEqualApprox(rest.Scale))) return $"{name} keeps the held look after the release ({after})";
         return null;
