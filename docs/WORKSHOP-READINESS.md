@@ -98,6 +98,9 @@ What the uploader does (its source, and the first upload, 2026-12-18):
 - [ ] **Review result** (`status`): "Not seen yet" for both just after the upload. It should show whether
   `ModStorage.ShowFolder()` (R2) and `AssetLoadKeepAlive.cs`'s transpiler `OpCodes` (R3) pass. It can't say much about
   file storage: the rules page says rule 5 is not enforced for now.
+  **Not known: whether a private item is reviewed at all.** Neither the rules page, the uploader's README and source, nor
+  Steam's approval-queue pages say. They say every submission is inspected, and our hidden items' pages say "awaiting
+  approval by moderators", so probably yes; only a `status` other than "Not seen yet" proves it.
 - [ ] **Link the two mods** in each other's description ("Companion Mod"), by the IDs above.
 
 ## 5. On Steam, after the private upload and before going public
