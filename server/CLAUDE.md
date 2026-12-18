@@ -24,7 +24,7 @@ Requires Node.js 22+ and `npm install` inside `server/`.
 ```powershell
 cd server
 Copy-Item .dev.vars.example .dev.vars   # local-only dev secrets (git-ignored)
-npx cf d1 migrations apply cairn-reports-db --local
+npm run db:migrate:local
 npm run dev
 ```
 

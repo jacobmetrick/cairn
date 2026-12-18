@@ -4,8 +4,12 @@ import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 const hostEnv: Record<string, string | undefined> =
 	(globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
 
+// Deterministic local-only D1 UUID so `cf dev` and `cf d1 migrations apply --local` share one SQLite file.
+const LOCAL_D1_ID = "00000000-0000-4000-8000-000000000001";
+
 export default defineConfig(({ mode }) => {
 	const isLocal = mode === "development" || mode === "test";
+	const d1Id = hostEnv.CF_D1_ID ?? (isLocal ? LOCAL_D1_ID : undefined);
 
 	return {
 		worker: {
@@ -32,7 +36,7 @@ export default defineConfig(({ mode }) => {
 			env: {
 				DB: bindings.d1({
 					name: "cairn-reports-db",
-					...(hostEnv.CF_D1_ID ? { id: hostEnv.CF_D1_ID } : {}),
+					...(d1Id ? { id: d1Id } : {}),
 				}),
 				TAPES: bindings.r2({
 					name: "cairn-report-tapes",
