@@ -1,6 +1,6 @@
 # Several game versions: one mod build, one tape format, frozen old builds
 
-**Proposal for review, 2026-12-18, revised the same day after two reviews by another agent. Nothing here is built.** It follows
+**Proposal for review, 2026-12-18, revised the same day after three reviews by another agent. Nothing here is built.** It follows
 the v0.111.1 investigation (`../research/PUBLIC-BRANCH-V0111.md`) and a look at how Spire Mentor (the old world's
 `engine/`, cairn-old-spgn) runs one mod on four game builds. It replaces, if agreed, the "one build per game version"
 rule in `../WORKSHOP-READINESS.md` and the compile-time symbols of `../../src/Cairn.Mods/Cairn.Mods.props`. Section 8
@@ -58,7 +58,8 @@ Not goals:
    Recorder leaves out the capability bits it can't promise. Playback shows "not on this game version" rather than
    failing.
 8. **The compiler's checks are replaced by a binding check.** T0 loads each built DLL against every game build in the
-   window and has .NET compile every method, then checks access and the names in strings (section 4.5). A name a line
+   window, has .NET compile every method and Harmony apply every patch, then checks access and the names in strings
+   (section 4.5). A name a line
    lacks on purpose is listed, with the code that copes with it.
 9. **Every line in the window is tested before a release.** Each line has a tape corpus and runs the game tests. One
    DLL means one release for all lines, so a release waits until every line passes.
@@ -168,7 +169,8 @@ internal static class LocalShop
 ### 4.5 The binding check
 
 A tool in `tools/refcheck/`, run by each mod's T0 for every game build in the window (`sts2-envs\builds`). With no game
-builds on the machine it says it skipped, not "passed". Two parts:
+builds on the machine it says it skipped, not "passed". It takes the game's `data_sts2_*` folder of any OS. Three parts;
+the first two run some of the game's and the mod's code, so each game build gets a process of its own:
 
 **Part 1: let .NET decide.** Load the built DLL with that build's `sts2.dll`, call `GetTypes()` as the game does, and
 compile every method (`RuntimeHelpers.PrepareMethod`). No rules about types to write or get wrong, and no game is started.
@@ -181,22 +183,34 @@ A trial of about 30 lines on today's v0.115 DLLs took about 2 s a game build (20
 
 So step 2 of section 7 (v0.114 and v0.115) starts from 15 methods, 10 of them `ModStorage`. A method that fails is
 allowed only if it is in the layer, in a class listed with the fact that guards it. Generic methods (49) are skipped and
-need a test instance or a look.
+are left to part 3.
 
-**Part 2: what .NET does not report until the call.** Ported from Spire Mentor's `tests/compile/RefCheck` (MIT; keep its
-notice), which reads the DLL's metadata:
-- members that are private on the other line (`NTopBar.UpdateNavigation`, `NCombatRoom.UpdateCreatureNavigation`,
-  `NMerchantInventory.Close` on v0.111): neither part 1 nor RefCheck as it is reports them;
-- members named in strings: `[HarmonyPatch(typeof(T), "Name")]` and `AccessTools.Method(typeof(T), "name")`, which
-  RefCheck covers, and `typeof(T).GetField("name")`, `FieldRefAccess<T, F>("name")` and lookups through `TypeByName`, which
-  it misses;
-- a `typeof` of a missing type in a patch attribute.
+**Part 2: let Harmony decide.** In the same process, apply every patch class as `PatchEach` does, with Godot's print calls
+muted (they need the running engine). This checks what no compiler sees: target names, parameter names, overloads,
+`__result` types, transpilers and `Prepare()`. A trial took under 1 s a game build:
+
+| Patch classes that fail | on v0.115.0 | on v0.114.0 | on v0.111.1 |
+|---|---|---|---|
+| Recorder (61) | 0 | 0 | 2 |
+| Playback (73) | 0 | 1 | 6 |
+
+One of the six was in no earlier list: `AwaitedTweensAtOnce`, whose target has several overloads on v0.111. A skipped class
+is reported too, so a patch that switches itself off is seen. Patches applied by hand (`DrivenRunGuards`,
+`RunHistoryTapes`) are not covered until they go through a call the check can make.
+
+**Part 3: what neither reports.** A metadata pass over every reference in the DLL, generic code included, ported from
+Spire Mentor's `tests/compile/RefCheck` (MIT; keep its notice), for:
+- **access:** a method, field or type that is private or internal on the other line compiles, and throws when called.
+  `NTopBar.UpdateNavigation`, `NCombatRoom.UpdateCreatureNavigation` and `NMerchantInventory.Close` are private on v0.111.
+  RefCheck as it is does not look at access;
+- **names in strings** outside patch classes: `AccessTools.Method(typeof(T), "name")`, which RefCheck covers, and
+  `typeof(T).GetField("name")`, `FieldRefAccess<T, F>("name")` and lookups through `TypeByName`, which it misses.
 
 `tools/refcheck/optional-names.txt` lists the names a line may lack on purpose: `Type::member`, the lines that lack it,
 and the code that copes. An entry no code looks up any more fails the check, so the list stays true.
 
-**The check is itself tested** with four seeded faults: a member private on the older line, an `async` method awaiting a
-`Task` of a missing type, an unguarded call outside the layer, and a wrong name in a `GetField`. It must report all four.
+**The check is itself tested** with five seeded faults: a member private on the older line, a patch whose parameter was renamed, an `async` method awaiting a
+`Task` of a missing type, an unguarded call outside the layer, and a wrong name in a `GetField`. It must report all five.
 
 Not caught: a member that exists on both lines and behaves differently, or reflection on a runtime type
 (`obj.GetType().GetMethod(...)`). Game tests cover those (section 4.7).
@@ -249,7 +263,7 @@ never raises it beyond what its line's frozen Playback reads, or keeps the origi
 old game puts the frozen release in the game's `mods` folder and **must disable the Workshop copy** on the Mods screen, or
 unsubscribe. Otherwise neither loads: with the same mod in both places the game first keeps the higher *mod* version,
 which is the Workshop's, and only then refuses it for the game version. (Read in the decompiled `ModManager`, the same
-on v0.111.1 and v0.115.0; not tried.) A runner can start the game without Steam, which skips Workshop mods.
+on v0.111.1 and v0.115.0; not tried.) Back on a current game, the player has to switch the Workshop copy on again. A runner can start the game without Steam, which skips Workshop mods.
 
 How a runner gets an old game build is outside this design.
 
@@ -321,8 +335,9 @@ build is untested. Frozen-only builds are kept as the way a line leaves the wind
 **After step 2, go to per-version builds behind the same layer if any of these holds:**
 - the single DLL fails to load or patch in the real v0.114 or v0.115 game, in a way the binding check can't be made to
   report;
-- the binding check misses one of its four seeded faults, or reports faults on the game a DLL was built for;
-- Mega Crit rejects an upload for rule R5 because of `PlainModFiles`, and leaving it out is accepted.
+- the binding check misses one of its five seeded faults, or reports faults on the game a DLL was built for;
+- Mega Crit rejects an upload for rule R5 because of `PlainModFiles`, and leaving it out is accepted. The private upload
+  and its `ModUploader status` must be done by the end of step 2.
 
 If it is close, first try Steam's per-branch versions on a private item, so the choice is between two things that work.
 
@@ -354,6 +369,17 @@ The second review (2026-12-18), checked against the real DLLs and the decompiled
 | State in the JSON index what each frozen Playback reads | Taken, with the rule for tools | 4.8 |
 | Criteria for going back to per-version builds | Taken, without the 700-line limit: the seeded faults decide, not the size | 7 |
 | Layer classes are never Godot nodes; `PlaybackStatus` only grows | Taken | 4.3, 4.6 |
+
+The third review (2026-12-18) found nothing that changes section 7 and calls it ready for the user to decide:
+
+| Review point | Result | Here |
+|---|---|---|
+| Compiling misses every access change and all generic code | Taken: part 3 covers both | 4.5 |
+| It can't see Harmony binding faults | True, so Harmony now applies the patches in the check; tried on the real DLLs | 4.5 |
+| One process per game build; don't assume the Windows folder name | Taken. Not yet tried on Linux | 4.5 |
+| Don't compile the source against older games to find private members | Agreed | 4.5 |
+| Disabling the Workshop copy is the best option; it must be switched on again later | Taken | 4.8 |
+| Finish the private upload check by the end of step 2 | Taken | 7 |
 
 ## 9. References
 
