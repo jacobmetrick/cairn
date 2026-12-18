@@ -27,7 +27,7 @@ time). Many were loops that slept until a background run ended.
 | T0 of all folders, side by side | 72 s | **27 s** |
 | T0 again on the same committed files (the pre-push hook) | 72 s | **1 s** |
 
-The whole scripted pass should now take about 50 minutes (an estimate: the co-op scripts' 45 minutes, one at a time, with
+With co-op at full speed too (below, item 1) the whole scripted pass should take roughly 25 minutes (an estimate, not run in full). Before that it was about 50 minutes (also an estimate: the co-op scripts' 45 minutes, one at a time, with
 the others beside them, then the replays). It was not run in full; three co-op and two solo scripts with their replays, on
 the mods of eb61f4f, took 388 s, all clean.
 
@@ -41,12 +41,10 @@ builds, for a day; `-Force` checks again.
 
 ## Not changed, for the user to decide
 
-1. **Co-op scripts at full speed** (45 minutes to about 14). The difference seen once in four fast runs is explained: not the
-   speed but a Playback bug any player could meet (a card clicked behind one that asks for a choice; fixed in Playback
-   0.49.2, `playback/CLAUDE.md`). Fast co-op runs show orders of actions that a slow connection or a slower machine also
-   makes. The passes after it found more of them, fixed in 0.49.3 and 0.50.2 (a card queued behind Headbutt and its like).
-   Open on 2026-12-18: a 10 s wait after a console command, without a difference (a second vote in a shared event that crosses with its
-   outcome is fixed in 0.50.4, a joiner's run split into two tapes at a save and quit in Recorder 1.27.1). Co-op can go fast by default once a whole pass is clean.
+1. **Co-op scripts at full speed: done** (45 minutes to about 10). The difference seen once in four fast runs was not the speed
+   but a Playback bug any player could meet (a card clicked behind one that asks for a choice). Fast co-op runs show orders of
+   actions that a slow connection or a slower machine also makes, and found several more (`playback/CLAUDE.md`, 0.49.2 to 0.50.5). With those
+   fixed a whole fast pass was clean on 2026-12-18 (10 scripts, 49 replays), and it is the default.
 2. **Scripted runs on the CI machine**, nightly. It is free about 90% of the day. Medium work: the driver has only been
    run on Windows.
 3. **Only the tours a change can reach**: for a new game version, the tours of new and changed content first
@@ -63,8 +61,8 @@ Nothing to buy. The limit was waiting, not the machine. Now:
   laptop's memory is part of the processor package and cannot be upgraded.
 - **Graphics and disk** don't matter: test games draw nothing, and environments are hard links.
 
-A desktop with more and faster cores and 32 GB might halve the 12 minutes, and would not touch the 45 minutes of co-op,
-which run in real time. It only pays if several sessions test at once all day.
+A desktop with more and faster cores and 32 GB might halve the 12 minutes, and the 10 minutes of co-op less,
+which run one script at a time. It only pays if several sessions test at once all day.
 
 ## Found on the way (there before these changes)
 
