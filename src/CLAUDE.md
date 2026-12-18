@@ -24,10 +24,9 @@
 
 `Cairn.Mods/Cairn.Mods.props`, imported by each mod's `.csproj` after `Cairn.Tape.Sources.props`:
 
-- **Game-build symbols** from `Sts2GameTarget` (the major.minor `build.ps1` passes as `-p:Sts2GameTarget=`; default
-  0.114), in the style of .NET's `NET8_0_OR_GREATER`: `STS2_0_114_OR_GREATER`, `STS2_0_115_OR_GREATER`, and the exact
-  `STS2_0_115`. Add a line there for each new game build. Keep each `#if` inside one interface's backends, as
-  `ModFiles.Game.cs` does, never scattered through a mod. Also the `Sts2GameTarget` assembly metadata.
+- **`CairnGameLines`:** the game versions (major.minor, oldest first) that one build of each mod runs on. The only place that
+  lists them; `game-copies.ps1` (for `build.ps1` and the T0 checks) and the mods' `GameGate` read it. Both mods compile
+  against the newest. There are no compile-time symbols per game any more (2026-12-18).
 - **`ModFiles.cs`** (game-free; the recorder's unit tests compile it): `IModFiles`, a mod's own storage with the game's
   `ModStorage` names (at most 72 characters, `/` between folders, no dot-led segment), `PlainModFiles` (plain files
   with `ModStorage`'s whole-file writes and temp names), `FolderTapeStorage` (a folder as the writer's `ITapeStorage`),
@@ -35,7 +34,7 @@
   `LegacyMigration` (copy, read back, compare, then delete the original), `ReadOnlyModFiles` (another mod's storage:
   every write throws).
 - **`ModFiles.Game.cs`** (Godot and the game): `ModFiles.For(modId)` and `ScratchFor`, the game's `ModStorage`
-  (`GameModFiles`) with `STS2_0_115_OR_GREATER`, else `PlainModFiles` on the same folder
+  (`GameModFiles`) where the game has it (`GameHas.ModStorage`), else `PlainModFiles` on the same folder
   (`mod_data/<folder>/data`, `.../scratch`); `CanShowFolder` / `TryShowFolder(modId)` calls the game's
   `ModStorage.For(modId).ShowFolder()` on v0.115+ (returns `false` on v0.114 so Playback falls back to copying the
   folder path); `SiblingStorage(modId)`, another **Cairn** mod's storage, read only,
@@ -54,11 +53,27 @@
 
 - **`Game/GameGate.cs`** (game-free; the recorder's unit tests compile it) and **`GameGate.Game.cs`**: whether a mod runs
   on the game it finds itself in (2026-12-18, step 1 of `../docs/design/game-versions.md`). Each mod asks
-  `GameGate.For(modId)` first thing in its initializer: only the line it was built for (`Sts2GameTarget`; a patch release
-  belongs to its line) runs, and an unknown version is refused. `min_game_version` keeps a mod off older games only.
+  `GameGate.For(modId)` first thing in its initializer: only the lines it is for (`CairnGameLines`; a patch release
+  belongs to its line) run, and an unknown version is refused. `min_game_version` keeps a mod off older games only.
   `allow_untested_game_version` in the mod's `config.json` overrides it for a test: off, on no settings screen, not in the
   file a mod writes, and read only when the mod would be refused. The rest of each initializer is a method of its own
   (`Start`, `NoInlining`), so a game that lacks what it uses is refused instead of failing the initializer.
+
+### What differs between game versions
+
+One DLL runs on all of them, so a difference is a question asked at run time (`docs/design/game-versions.md` 4.3):
+- **`Game/GameHas.cs`** names each difference by what it is (`GameHas.ModStorage`), and its table alone says from which
+  version on. No other code compares versions.
+- **Calls that only some games have** stand in a class of their own marked `[GameNeeds(nameof(GameHas.X))]`, with
+  `NoInlining` methods, entered only behind the fact. They are ordinary typed calls: the mods compile against the newest game.
+  What only an older game has is looked up by name in a `[GameLacks(...)]` class (`RunHistoryEntry.cs` has one of each).
+- **Why a class of its own:** .NET compiles a whole method at once, so naming something missing breaks the method even in a
+  branch never taken. And no `async`, `yield`, tuple or `foreach` over a type that may be missing: the compiler's hidden type
+  for it keeps the whole mod from loading.
+- **Shared** differences go here in `Game/`, a mod's own in its `Game/` folder (`playback/src/CairnPlayback/Game/ShopExit.cs`).
+- `tools/binding-check` holds all of this, on every game version, in each mod's T0.
+- **A new game version:** get its copy into `sts2-envs\builds`, add it to `CairnGameLines`, build, and give each fault a fact.
+  **Dropping one:** take it out of `CairnGameLines`; the check then names the facts that are left over.
 
 ## Outside reads (rule 5)
 

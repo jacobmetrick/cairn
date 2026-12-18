@@ -17,7 +17,7 @@ public static class ModEntry
     public const string LogPrefix = "[Cairn Playback]";
 
     public static string BuildLabel =>
-        $"{typeof(ModEntry).Assembly.GetName().Version?.ToString(3)} for game v{GameBuild.Target}";
+        $"{typeof(ModEntry).Assembly.GetName().Version?.ToString(3)} for game {GameBuild.Target}";
 
     /// <summary>False when this copy does not run on this game (<see cref="Cairn.Mods.GameGate"/>): nothing is patched then.</summary>
     public static bool Enabled { get; private set; }
@@ -42,7 +42,7 @@ public static class ModEntry
         Enabled = true;
         try { PlaybackStorage.Migrate(); }
         catch (Exception ex) { LogError($"Moving the old folder's tapes failed; they stay there. {ex}"); }
-        Log($"{BuildLabel}.x loaded on game {GameBuild.RunningVersion ?? "unknown"}.");
+        Log($"{BuildLabel}, loaded on game {GameBuild.RunningVersion ?? "unknown"}.");
     }
 
     /// <summary>

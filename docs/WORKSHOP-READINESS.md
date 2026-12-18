@@ -25,8 +25,8 @@ Both mods (`recorder/src/CairnRecorder`, `playback/src/CairnPlayback`) and share
   `playback/src/CairnPlayback/CairnPlayback.csproj` is stamped into the packaged manifests by `recorder/build.ps1` and
   `playback/build.ps1`, and asserted equal to the committed `content/<Mod>/<Mod>.json` manifests in `recorder/t0.ps1`
   and `playback/t0.ps1`.
-- **`min_game_version`:** Both `recorder/build.ps1` and `playback/build.ps1` stamp `min_game_version` from the
-  `-GamePath` / `-GameVersion` target (e.g. `0.115.0`).
+- **`min_game_version`:** Both `recorder/build.ps1` and `playback/build.ps1` stamp the oldest game version the one build is for
+  (`CairnGameLines`; `0.114.0` now). The mods themselves refuse a newer one than they are for.
 - **Companion relationship (`dependencies: []`):** STS2's loader (`ModManager.TryLoadMod`) treats manifest `dependencies`
   as hard requirements with no optional mode. Keeping `dependencies: []` in `CairnPlayback.json` lets players import and
   watch shared tapes without installing Recorder. Link the two mods in their Workshop descriptions (and optionally via
@@ -95,9 +95,9 @@ The descriptions (`recorder/workshop/description.txt`, `playback/workshop/descri
 - [ ] **Check the description's claims in the Steam test:** a teammate without Cairn joins a co-op run of a player who
   has it (both mods declare `affects_gameplay: false`); adding and removing the mods mid-run leaves the run save alone;
   keyboard and controller reach every overlay button.
-- [ ] **One build per game version.** Each Workshop item holds one build, made for one game version (`build.ps1
-  -GamePath`, `min_game_version`). Upload the build for the version Steam ships to players (v0.115 now), and a new
-  build when the game updates.
+- [ ] **Upload a new build when the game's version moves on.** Each item holds one build, for every game version in
+  `CairnGameLines` (v0.114 and v0.115 now; `docs/design/game-versions.md`). On a newer one both mods switch themselves off
+  until a build that knows it is uploaded, and say so only in the game's log. `public` (v0.111.1) is not covered yet.
   Steam can keep one version of an item per game branch (`ISteamUGC::SetRequiredGameVersions`): branches are Steam's
   (`public`, `public-beta`), not game versions. Mega Crit's uploader passes `minBranch` / `maxBranch` from
   `workshop.json` through, but its template README says they "seem to have weird behavior" and to prefer setting them on

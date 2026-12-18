@@ -1,5 +1,5 @@
-# T0 of tools\ (see tools\CLAUDE.md): the migration measures' scripts parse, the docs match their data, and cairn-tool's
-# tests pass.
+# T0 of tools\ (see tools\CLAUDE.md): the migration measures' scripts parse, the docs match their data, cairn-tool's
+# tests pass, and the binding check reports its seeded faults.
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $failed = $false
@@ -16,6 +16,8 @@ if ($LASTEXITCODE) { $failed = $true }
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'cairn-tool\t0.ps1')
 if ($LASTEXITCODE) { $failed = $true }
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'tape-fuzz\t0.ps1')
+if ($LASTEXITCODE) { $failed = $true }
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'binding-check\t0.ps1')
 if ($LASTEXITCODE) { $failed = $true }
 if ($failed) { exit 1 }
 Write-Host 'tools T0: OK'

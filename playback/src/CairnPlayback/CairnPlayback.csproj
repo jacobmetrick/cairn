@@ -8,19 +8,18 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>CairnPlayback</AssemblyName>
     <RootNamespace>CairnPlayback</RootNamespace>
-    <Version>0.48.0</Version>
+    <Version>0.49.0</Version>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- build.ps1 keeps each game build's output apart (bin\vMMMM, obj\vMMMM): none of it is source. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
     <CairnRoot>$(MSBuildThisFileDirectory)..\..\..\</CairnRoot>
-    <!-- The game copy (sts2-envs builds\vX.Y.Z), its data folder, and the major.minor it is (build.ps1 passes all). -->
+    <!-- The game copy (sts2-envs builds\vX.Y.Z), and its data folder (build.ps1 passes the first). -->
     <Sts2DataFolder Condition="'$(Sts2DataFolder)' == ''">data_sts2_windows_x86_64</Sts2DataFolder>
     <GameDataPath>$(Sts2Path)/$(Sts2DataFolder)</GameDataPath>
-    <Sts2GameTarget Condition="'$(Sts2GameTarget)' == ''">0.114</Sts2GameTarget>
   </PropertyGroup>
   <Import Project="$(CairnRoot)src\Cairn.Tape\Cairn.Tape.Sources.props" />
-  <!-- The game-build symbols (STS2_0_115_OR_GREATER, ...), the Sts2GameTarget assembly metadata, and ModFiles. -->
+  <!-- The game versions this build is for, the mod's storage (ModFiles) and what differs between games (Game/). -->
   <Import Project="$(CairnRoot)src\Cairn.Mods\Cairn.Mods.props" />
   <ItemGroup>
     <Reference Include="sts2"><HintPath>$(GameDataPath)/sts2.dll</HintPath><Private>false</Private></Reference>

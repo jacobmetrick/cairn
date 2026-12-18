@@ -1097,12 +1097,11 @@ start or resume, point 0; a fight end, point 2, is loaded only by Back and the o
 
 ## Build
 
-`powershell -ExecutionPolicy Bypass -File playback\build.ps1 -GamePath <sts2-envs builds\v0.114.0> [-OutDir DIR]`
-writes `DIR\CairnPlayback\` (dll, manifest with `min_game_version` set to the game copy's, LICENSE). It compiles
-against the copy it is given and never installs anything; sts2-envs `tools\Build-CairnMods.ps1` calls exactly this.
-The dll refuses to patch a game whose major.minor differs from the copy it was built against (0.48.0: the gate both mods
-share, `GameGate` in `../src/CLAUDE.md`, with a test override in `config.json`). Builds for v0.114 and
-v0.115.
+`powershell -ExecutionPolicy Bypass -File playback\build.ps1 [-GamePath <a copy in sts2-envs\builds>] [-OutDir DIR]`
+writes `DIR\CairnPlayback\` (dll, manifest, LICENSE): one build for game v0.114 and v0.115 (0.49.0; `../src/CLAUDE.md`, "What
+differs between game versions"), compiled against the newest copy beside the one given. It never installs anything; sts2-envs `tools\Build-CairnMods.ps1` calls exactly this.
+It does not start on any other game version (0.48.0: the gate both mods share, `GameGate` in `../src/CLAUDE.md`, with a test
+override in `config.json`).
 
 ## Check, replay and seek (headless, in a `-World cairn` env)
 
@@ -1275,5 +1274,5 @@ superseded checkpoint, a tape in progress read with its tail, counters, refused 
 a co-op seat's script (and watched as another seat), Sessions' echoes, a replay from a fight-end checkpoint, the tapes' rows, Run History's runs and a tape-only run's history, the floor strip,
 openings and the choices they asked for, an older tape refused, a newer one (an unknown must-understand capability flag) refused and an unknown may-ignore one played, the mod build check's comparison, the console commands that may run,
 saves and whole tapes that must be refused, 25,000 records of each kind in little time),
-then `build.ps1` against every sts2-envs game build from v0.114 on (warnings are errors). `Playback.Check info
+then `build.ps1` (warnings are errors) and `../tools/binding-check` on every game version the build is for. `Playback.Check info
 <tape>` lists a tape's room checkpoints as a seek sees them.

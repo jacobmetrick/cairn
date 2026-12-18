@@ -1,7 +1,8 @@
 # recorder/: Cairn Recorder (the `.cairn` world)
 
 The new Cairn Recorder (design `../docs/design/next-format.md` 11.3 step 2): mod ID `CairnRecorder`, name "Cairn
-Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one build per game: `build.ps1 -GamePath`). It writes `.cairn` tapes (`../format/spec.md`) through
+Recorder", as the old one (design section 0). One build for game v0.114 and v0.115
+(`../src/CLAUDE.md`, "What differs between game versions"). It writes `.cairn` tapes (`../format/spec.md`) through
 `../src/Cairn.Tape/`, compiled in as source; never copy the reader or writer here.
 
 ## Layout
@@ -24,7 +25,7 @@ Recorder", as the old one (design section 0). Game v0.114.0 and v0.115.0 (one bu
   ID such as `CHARACTER.HEXAGHOST-HEXAGHOST`, and a resume still finds such a tape by its old stem; the header decides
   which run a tape is, a taken name gets `_2`, `_3`), and `config.json`. Through `src/Cairn.Mods` (`ModFiles.For`, `IModFiles`): the game's `ModStorage`
   on v0.115 and later, plain files in the same folder, with its names, temp files and whole-file writes, on v0.114
-  (`RecorderStorage` in `RecorderConfig.cs`; the backend is picked at compile time, `STS2_0_115_OR_GREATER`). The
+  (`RecorderStorage` in `RecorderConfig.cs`; the backend is picked at run time, `GameHas.ModStorage`). The
   account folder's name is the Steam ID: never log or print the full path.
   - **Why:** Mega Crit's rules (megacrit.com/sts2-mod-rules, read 2026-12-12), rule 5 "No Global Filesystem Access":
     `ModStorage` is not enforced yet, but "we encourage everyone to migrate", and they "plan to later require that all
@@ -286,11 +287,10 @@ header; a session that later cannot read counters leaves Checkpoint key 5 out (t
 
 ## Build and T0
 
-- `powershell -ExecutionPolicy Bypass -File recorder\t0.ps1` (about 20 s): builds the mod against
-  `sts2-envs\builds\v0.114.0` (warnings are errors), runs the unit tests (records, the tape sink with crash, the quit's wait and
-  resume, rollback, gap and closed-tape plans, the save hash, the CBOR bridge, `src/Cairn.Mods` storage: names, a run
-  written through plain files with a torn append, the move of old files), then `build.ps1` against every later
-  game build in `sts2-envs\builds` (v0.115.0).
+- `powershell -ExecutionPolicy Bypass -File recorder\t0.ps1` (about 15 s): runs the unit tests (records, the tape sink with
+  crash, the quit's wait and resume, rollback, gap and closed-tape plans, the save hash, the CBOR bridge, `src/Cairn.Mods`
+  storage: names, a run written through plain files with a torn append, the move of old files; the version gate), then builds
+  the mod through `build.ps1` (warnings are errors) and checks it on every game version it is for (`../tools/binding-check`).
 - `recorder\build.ps1 [-GamePath <game copy>] [-OutDir <dir>]` packages it (and writes `<dir>\CairnRecorder`, the
   contract of sts2-envs `tools\Build-CairnMods.ps1`), with the manifest's `min_game_version` set to the game copy's
   (from its folder name, `vX.Y.Z`) and each build's output apart (`bin\vMMMM`, `obj\vMMMM`). It never installs into

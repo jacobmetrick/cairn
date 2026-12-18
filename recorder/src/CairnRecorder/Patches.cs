@@ -201,11 +201,7 @@ internal static class RunHistoryCapture
         try
         {
             var platform = RunManager.Instance.NetService.Platform;
-#if STS2_0_115_OR_GREATER
-            RunHistoryUtilities.CreateRunHistoryEntry(finalSave, victory, abandoned, dreadStreak, platform);
-#else
-            RunHistoryUtilities.CreateRunHistoryEntry(finalSave, victory, abandoned, platform);
-#endif
+            Cairn.Mods.RunHistoryEntry.Create(finalSave, victory, abandoned, dreadStreak, platform);
         }
         finally
         {

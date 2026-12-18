@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 using Godot;
 using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Saves;
@@ -9,8 +10,7 @@ using MegaCrit.Sts2.Core.Saves;
 namespace Cairn.Mods
 {
     /// <summary>
-    /// A mod's storage on the game build it was compiled for (<c>Cairn.Mods.props</c> sets the symbols from
-    /// <c>Sts2GameTarget</c>): the game's <c>ModStorage</c> from v0.115 on, plain files in the same folder before. The
+    /// A mod's storage on the game it runs in (<see cref="GameHas.ModStorage"/>): the game's <c>ModStorage</c> from v0.115 on, plain files in the same folder before. The
     /// only place the two differ; the rest of each mod uses <see cref="IModFiles"/>.
     /// </summary>
     public static class ModFiles
@@ -19,14 +19,9 @@ namespace Cairn.Mods
         private static readonly Dictionary<string, IModFiles> Scratches = new Dictionary<string, IModFiles>(StringComparer.Ordinal);
         private static string _modData;
 
-        /// <summary>Which backend this build uses, for the log.</summary>
-#if STS2_0_115_OR_GREATER
-        public const string Backend = "the game's ModStorage";
-        public const bool CanShowFolder = true;
-#else
-        public const string Backend = "plain files (this game build has no ModStorage)";
-        public const bool CanShowFolder = false;
-#endif
+        /// <summary>Which backend is used, for the log.</summary>
+        public static string Backend => GameHas.ModStorage ? "the game's ModStorage" : "plain files (this game version has no ModStorage)";
+        public static bool CanShowFolder => GameHas.ModStorage;
 
         /// <summary>
         /// Opens a Cairn mod's storage folder in the OS file manager through the game's <c>ModStorage.ShowFolder</c>
@@ -35,13 +30,7 @@ namespace Cairn.Mods
         /// </summary>
         public static bool TryShowFolder(string modId)
         {
-#if STS2_0_115_OR_GREATER
-            if (!IsLoaded(modId)) return false;
-            try { ModStorage.For(modId).ShowFolder(); return true; }
-            catch (ArgumentException) { return false; }
-#else
-            return false;
-#endif
+            return GameHas.ModStorage && IsLoaded(modId) && GameModFiles.ShowFolder(modId);
         }
 
         /// <summary>The account's <c>mod_data</c> folder (OS path; never log it: it holds the account ID). Asked of Godot
@@ -59,11 +48,9 @@ namespace Cairn.Mods
             lock (Data)
             {
                 if (Data.TryGetValue(modId, out var f)) return f;
-#if STS2_0_115_OR_GREATER
-                f = new GameModFiles(ModStorage.For(modId), LabelFor(modId));
-#else
-                f = new PlainModFiles(Path.Combine(ModDataDir, ModFileNames.FolderNameFor(modId), "data"), LabelFor(modId));
-#endif
+                f = GameHas.ModStorage
+                    ? GameModFiles.Open(modId, LabelFor(modId))
+                    : new PlainModFiles(Path.Combine(ModDataDir, ModFileNames.FolderNameFor(modId), "data"), LabelFor(modId));
                 Data[modId] = f;
                 return f;
             }
@@ -76,12 +63,9 @@ namespace Cairn.Mods
         /// </summary>
         public static string ReadOwnTextIfPresent(string modId, string name)
         {
-#if STS2_0_115_OR_GREATER
-            return For(modId).ReadText(name);
-#else
+            if (GameHas.ModStorage) return For(modId).ReadText(name);
             string data = Path.Combine(ModDataDir, ModFileNames.FolderNameFor(modId), "data");
             return Directory.Exists(data) ? new PlainModFiles(data, LabelFor(modId), tidy: false).ReadText(name) : null;
-#endif
         }
 
         /// <summary>The mod's temporary storage (<c>mod_data/&lt;folder&gt;/scratch</c>), emptied at each game start.</summary>
@@ -91,11 +75,9 @@ namespace Cairn.Mods
             {
                 if (Scratches.TryGetValue(modId, out var f)) return f;
                 string label = "mod_data/" + ModFileNames.FolderNameFor(modId) + "/scratch";
-#if STS2_0_115_OR_GREATER
-                f = new GameModFiles(ModStorage.For(modId).Scratch, label);
-#else
-                f = new PlainModFiles(Path.Combine(ModDataDir, ModFileNames.FolderNameFor(modId), "scratch"), label, clear: true);
-#endif
+                f = GameHas.ModStorage
+                    ? GameModFiles.OpenScratch(modId, label)
+                    : new PlainModFiles(Path.Combine(ModDataDir, ModFileNames.FolderNameFor(modId), "scratch"), label, clear: true);
                 Scratches[modId] = f;
                 return f;
             }
@@ -113,13 +95,13 @@ namespace Cairn.Mods
         public static IModFiles SiblingStorage(string modId)
         {
             if (!IsLoaded(modId)) return null;
-#if STS2_0_115_OR_GREATER
-            try { return new ReadOnlyModFiles(new GameModFiles(ModStorage.For(modId), LabelFor(modId))); }
-            catch (ArgumentException) { return null; }
-#else
+            if (GameHas.ModStorage)
+            {
+                try { return new ReadOnlyModFiles(GameModFiles.Open(modId, LabelFor(modId))); }
+                catch (ArgumentException) { return null; }
+            }
             string data = Path.Combine(ModDataDir, ModFileNames.FolderNameFor(modId), "data");
             return Directory.Exists(data) ? new ReadOnlyModFiles(new PlainModFiles(data, LabelFor(modId), tidy: false)) : null;
-#endif
         }
 
         /// <summary>Whether the game loaded a mod of this id (its mod list, <c>ModManager.GetLoadedMods</c>).</summary>
@@ -135,13 +117,28 @@ namespace Cairn.Mods
         }
     }
 
-#if STS2_0_115_OR_GREATER
-    /// <summary><see cref="IModFiles"/> on the game's <c>ModStorage</c> (v0.115 on). A refused or failed call (the game
+    /// <summary><see cref="IModFiles"/> on the game's <c>ModStorage</c>. A refused or failed call (the game
     /// logs why, to its log and the mod's <c>log.txt</c>) throws here.</summary>
+    [GameNeeds(nameof(GameHas.ModStorage))]
     public sealed class GameModFiles : IModFiles
     {
         private readonly ModStorage _s;
-        public GameModFiles(ModStorage storage, string label) { _s = storage; Label = label; }
+        private GameModFiles(ModStorage storage, string label) { _s = storage; Label = label; }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static IModFiles Open(string modId, string label) => new GameModFiles(ModStorage.For(modId), label);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static IModFiles OpenScratch(string modId, string label) => new GameModFiles(ModStorage.For(modId).Scratch, label);
+
+        /// <summary>Opens a mod's folder in the OS file manager; false when the game has no storage for that mod.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static bool ShowFolder(string modId)
+        {
+            try { ModStorage.For(modId).ShowFolder(); return true; }
+            catch (ArgumentException) { return false; }
+        }
+
         public string Label { get; }
 
         private void Ok(bool done, string what, string name)
@@ -157,5 +154,4 @@ namespace Cairn.Mods
         public IReadOnlyList<string> List(string folder) => _s.List(folder);
         public void CreateFolder(string folder) => Ok(_s.CreateFolder(folder), "create the folder", folder);
     }
-#endif
 }

@@ -460,14 +460,8 @@ internal sealed partial class RecordingSession
     /// OnEnded updates the progress save). Only for a run the game does not keep, whose entry the session has the game
     /// build (<see cref="RunHistoryCapture"/>). 0 on builds whose history has none.
     /// </summary>
-    public int DreadStreakForHistory()
-    {
-#if STS2_0_115_OR_GREATER
-        return MegaCrit.Sts2.Core.Helpers.AscensionHelper.GetDreadStreak(_state);
-#else
-        return 0;
-#endif
-    }
+    public int DreadStreakForHistory() =>
+        Cairn.Mods.GameHas.DreadStreakInHistory ? MegaCrit.Sts2.Core.Helpers.AscensionHelper.GetDreadStreak(_state) : 0;
 
     private byte[]? _runHistory;
 

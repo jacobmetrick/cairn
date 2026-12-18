@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A mod with one fault of each kind the check must report on the older game, and none on the newer. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>SeededMod</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../../src/Cairn.Mods/Game/GameHas.cs;../../../../src/Cairn.Mods/Game/GameLine.cs" />
+    <AssemblyMetadata Include="CairnGameLines" Value="0.114 0.115" />
+    <Reference Include="sts2"><HintPath>$(FakeGame)/sts2.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(GameData)/0Harmony.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

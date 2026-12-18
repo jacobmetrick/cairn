@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A stand-in for the game, built twice: as the newer version (NEWER) and the older one. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <AssemblyName>sts2</AssemblyName>
+    <DefineConstants Condition="'$(Newer)' == 'true'">$(DefineConstants);NEWER</DefineConstants>
+  </PropertyGroup>
+</Project>

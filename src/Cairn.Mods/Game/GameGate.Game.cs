@@ -9,9 +9,9 @@ namespace Cairn.Mods
 {
     public sealed partial class GameGate
     {
-        /// <summary>The line this copy of the mods' shared code was built for, for example <c>0.115</c>.</summary>
-        public static string BuiltFor { get; } = typeof(GameGate).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .FirstOrDefault(a => a.Key == "Sts2GameTarget")?.Value;
+        /// <summary>The lines this build of the mod is for, oldest first; it is compiled against the newest.</summary>
+        public static GameLine[] BuiltFor { get; } = Lines(typeof(GameGate).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(a => a.Key == "CairnGameLines")?.Value);
 
         /// <summary>The running game's version (<c>v0.115.0</c>), or null.</summary>
         public static string RunningVersion

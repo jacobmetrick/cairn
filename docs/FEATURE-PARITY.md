@@ -120,7 +120,7 @@ are design 11.3.
 | Attention display (`AttentionShow`, `--cairn-show-attention`) | Partial | Playback 0.28.0: the overlay's Attention section (closed by default, absent on a tape without the keys) lists what the player looked at and was offered before the decision the replay waits at, with the game's names (`Core/AttentionLines.cs`). Not ported: opening the pile and deck views as the game's screens, `--cairn-show-attention`, the check's `attention-*` results |
 | In-game history for the game-over screen (`ReplayHistory`) | No | Not found in the new code (uncertain) |
 | Game-build guard (refuses a game of another major.minor) | Yes | `ModEntry.cs`, `GameBuild.cs` |
-| Game builds v0.111, v0.113, v0.114 | Partial | v0.114 and v0.115. Old builds are "Later" (design 13; 89 route-C scenarios) |
+| Game builds v0.111, v0.113, v0.114 | Partial | v0.114 and v0.115, one build for both (`docs/design/game-versions.md`). Old builds are "Later" (design 13; 89 route-C scenarios) |
 | Spirebird `.spgn` tapes; Spire Codex journals; Cairn-written `.spgn` | Not planned | A Spirebird import is a later goal (design 10). Codex and Cairn `.spgn` are not planned |
 | Warnings when Spirebird Stats or Spire Codex is loaded | Not planned | The mods name no other mod |
 | Storage `user://cairn-playback/` | Replaced | Playback 0.14.0: the game's mod storage folder, `mod_data/cairnplayback-8a6aec4b9f503a61/` (`data/`: imported tapes, `checks/`, `logs/`; `scratch/`: working copies), through `src/Cairn.Mods` (`ModStorage` on v0.115). `user://cairn-playback/` is left alone (the old world uses it) |

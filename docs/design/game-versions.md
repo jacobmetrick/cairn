@@ -1,7 +1,9 @@
 # Several game versions: one mod build, one tape format, frozen old builds
 
-**Proposal for review, 2026-12-18, revised the same day after three reviews by another agent. Built so far: step 1 of section 7,
-the version gate (Recorder 1.25.0, Playback 0.48.0). The rest is not.** It follows
+**Agreed and partly built (2026-12-18), after four reviews by another agent.** Built: steps 1 and 2 of section 7, the version
+gate and one build of each mod for v0.114 and v0.115 (Recorder 1.26.0, Playback 0.49.0). Not built: v0.111, freezing a line.
+How to work with it is in `../../src/CLAUDE.md`, "What differs between game versions", and `../../tools/binding-check/CLAUDE.md`.
+It follows
 the v0.111.1 investigation (`../research/PUBLIC-BRANCH-V0111.md`) and a look at how Spire Mentor (the old world's
 `engine/`, cairn-old-spgn) runs one mod on four game builds. It replaces, if agreed, the "one build per game version"
 rule in `../WORKSHOP-READINESS.md` and the compile-time symbols of `../../src/Cairn.Mods/Cairn.Mods.props`. Section 8
@@ -89,8 +91,8 @@ release.
 
 `min_game_version` only keeps a mod off **older** games. Nothing in the game keeps it off newer ones, so each mod needs
 its own gate. Until 1.25.0 the Recorder had none: on a newer game whose names all still matched, it would have patched and
-recorded, untested. **Built (2026-12-18):** both mods ask one gate, `GameGate` in `src/Cairn.Mods/Game/`, for the one line
-each build is for; step 2 makes that a window.
+recorded, untested. **Built (2026-12-18):** both mods ask one gate, `GameGate` in `src/Cairn.Mods/Game/`, for the
+lines the build is for.
 
 **What a failed patch means differs.** Playback applies its patch classes one at a time and goes on without one that fails
 (`PatchEach`). The Recorder must not: it would write tapes that lack records, with nothing to say so. One class that throws
@@ -107,7 +109,8 @@ purpose says so through `Prepare()`.
 
 - **Where:** `src/Cairn.Mods/Game/` for what both mods share (the game line, storage, release info), and one
   `Game/` folder in each mod for its own calls (`playback/src/CairnPlayback/Game/`,
-  `recorder/src/CairnRecorder/Game/`). Playback's `GameCalls.cs` and `GameBuild.cs` move there.
+  `recorder/src/CairnRecorder/Game/`). Playback's `GameCalls.cs` and `GameBuild.cs` move there
+  when v0.111 makes their calls differ; between v0.114 and v0.115 they do not.
 - **Grouped by game area**, one file each: `RunFlow` (room changes, proceed, card selector stack, run end), `Shop`,
   `Map`, `Treasure`, `Rewards`, `Combat`, `TopBar`, `Console`, `Blitz`, `Storage`. The v0.111 investigation's groups
   are the first content.
@@ -163,62 +166,29 @@ internal static class LocalShop
 
 ### 4.4 Compiling
 
-- Each mod compiles once, against the newest line in the window (the default `-GamePath` moves to it).
-  `build.ps1` stamps `min_game_version` with the oldest line.
-- The `STS2_*` compile symbols go. The few `#if`s today (storage, the run-end dread streak, run history fields, a co-op
-  shop message) become facts and calls in the layer. The storage backend picks `ModStorage` when the game has it (v0.115
-  on) and plain files in the same folder otherwise, as each build does now, so a player who changes branch keeps their
-  tapes.
-- `src/t0.ps1`'s scan for disallowed APIs adds `Expression.Compile`.
+- Each mod compiles once, against the newest line in the window. `build.ps1` finds that game copy beside the one it is given
+  and stamps `min_game_version` with the oldest line.
+- The window is one property, `CairnGameLines` in `src/Cairn.Mods/Cairn.Mods.props`. The `STS2_*` compile symbols are gone.
+- **What it took for v0.114 and v0.115:** three facts (`ModStorage`, `DreadStreakInHistory`, `ShopExitMessage`) in one table,
+  and three classes behind them. The rest of both mods did not change. A player who changes branch keeps their tapes: both
+  storage backends use the same folder.
 
 ### 4.5 The binding check
 
-A tool in `tools/refcheck/`, run by each mod's T0 for every game build in the window (`sts2-envs\builds`). With no game
-builds on the machine it says it skipped, not "passed". It takes the game's `data_sts2_*` folder of any OS. Three parts;
-the first two run some of the game's and the mod's code, so each game build gets a process of its own:
+Built as `tools/binding-check` (its `CLAUDE.md` says what it reports and what it cannot). It loads each built DLL with each
+game's own `sts2.dll`, without starting the game, and:
+1. calls `GetTypes()` as the game does and has .NET compile every method;
+2. reads every method's code, generic ones too, for members that are missing, not public there, or named in a string;
+3. has Harmony apply every patch class, and the patches two classes apply by hand.
 
-**Part 1: let .NET decide.** Load the built DLL with that build's `sts2.dll`, call `GetTypes()` as the game does, and
-compile every method (`RuntimeHelpers.PrepareMethod`). No rules about types to write or get wrong, and no game is started.
-A trial of about 30 lines on today's v0.115 DLLs took about 2 s a game build (2026-12-18):
+Each mod's T0 runs it on every game version the mod is for, about 1 s each. On the single builds it finds nothing on v0.114.0
+and v0.115.0. On v0.111.1, which they are not for, it finds 16 faults in the Recorder and 58 in Playback, among them every
+kind found by hand earlier: the private members, the string names and the overloaded patch target. Its own T0 seeds ten faults
+in a small mod and must report each one, and nothing on the matching game.
 
-| Methods that fail to compile | on v0.115.0 | on v0.114.0 | on v0.111.1 |
-|---|---|---|---|
-| Recorder (1965) | 0 | 6 | 20 |
-| Playback (4547) | 0 | 9 | 52, and `GetTypes()` throws |
-
-So step 2 of section 7 (v0.114 and v0.115) starts from 15 methods, 10 of them `ModStorage`. A method that fails is
-allowed only if it is in the layer, in a class listed with the fact that guards it. Generic methods (49) are skipped and
-are left to part 3.
-
-**Part 2: let Harmony decide.** In the same process, apply every patch class as `PatchEach` does, with Godot's print calls
-muted (they need the running engine). This checks what no compiler sees: target names, parameter names, overloads,
-`__result` types, transpilers and `Prepare()`. A trial took under 1 s a game build:
-
-| Patch classes that fail | on v0.115.0 | on v0.114.0 | on v0.111.1 |
-|---|---|---|---|
-| Recorder (61) | 0 | 0 | 2 |
-| Playback (73) | 0 | 1 | 6 |
-
-One of the six was in no earlier list: `AwaitedTweensAtOnce`, whose target has several overloads on v0.111. A skipped class
-is reported too, so a patch that switches itself off is seen. Patches applied by hand (`DrivenRunGuards`,
-`RunHistoryTapes`) are not covered until they go through a call the check can make.
-
-**Part 3: what neither reports.** A metadata pass over every reference in the DLL, generic code included, ported from
-Spire Mentor's `tests/compile/RefCheck` (MIT; keep its notice), for:
-- **access:** a method, field or type that is private or internal on the other line compiles, and throws when called.
-  `NTopBar.UpdateNavigation`, `NCombatRoom.UpdateCreatureNavigation` and `NMerchantInventory.Close` are private on v0.111.
-  RefCheck as it is does not look at access;
-- **names in strings** outside patch classes: `AccessTools.Method(typeof(T), "name")`, which RefCheck covers, and
-  `typeof(T).GetField("name")`, `FieldRefAccess<T, F>("name")` and lookups through `TypeByName`, which it misses.
-
-`tools/refcheck/optional-names.txt` lists the names a line may lack on purpose: `Type::member`, the lines that lack it,
-and the code that copes. An entry no code looks up any more fails the check, so the list stays true.
-
-**The check is itself tested** with five seeded faults: a member private on the older line, a patch whose parameter was renamed, an `async` method awaiting a
-`Task` of a missing type, an unguarded call outside the layer, and a wrong name in a `GetField`. It must report all five.
-
-Not caught: a member that exists on both lines and behaves differently, or reflection on a runtime type
-(`obj.GetType().GetMethod(...)`). Game tests cover those (section 4.7).
+**What changed from the plan:** a class says itself which fact guards it (`[GameNeeds]`, `[GameLacks]`), so the check reads the
+mod's own table instead of a list of allowed faults; `optional-names.txt` is only for names looked up on purpose on every
+game, and is empty. It also reports a fact that no longer differs within the window, so dropping a line shows what to delete.
 
 ### 4.6 Tapes and the format
 
@@ -332,7 +302,7 @@ build is untested. Frozen-only builds are kept as the way a line leaves the wind
 4. **Frozen releases:** GitHub releases with a JSON index (section 4.8).
 5. **Order of work:**
    1. a version gate shared by both mods, on today's builds (before the first upload). **Done 2026-12-18**;
-   2. the layer, the binding check and one DLL for v0.114 and v0.115, against the tapes that exist. **Then decide** (below);
+   2. the layer, the binding check and one DLL for v0.114 and v0.115, against the tapes that exist. **Built 2026-12-18**; the decision is below;
    3. then v0.111, if `public` is still on it: its calls, its corpus, its run-flow waits.
 
    Until step 3 is done the mods reach `public-beta` players only.

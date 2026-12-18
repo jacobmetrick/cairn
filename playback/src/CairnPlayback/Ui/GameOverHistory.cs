@@ -3,9 +3,7 @@ using MegaCrit.Sts2.Core.Entities.Save;
 using MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen;
 using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves;
-#if STS2_0_115_OR_GREATER
 using MegaCrit.Sts2.Core.Helpers;
-#endif
 
 namespace CairnPlayback;
 
@@ -49,15 +47,11 @@ internal static class GameOverHistory
             Building = true;
             try
             {
-#if STS2_0_115_OR_GREATER
                 // OnEnded reads it from the progress before its update; a driven run's progress is not updated.
                 int dreadStreak = 0;
-                try { if (state != null) dreadStreak = AscensionHelper.GetDreadStreak(state); }
+                try { if (state != null && Cairn.Mods.GameHas.DreadStreakInHistory) dreadStreak = AscensionHelper.GetDreadStreak(state); }
                 catch (Exception ex) { ModEntry.Log("Game over: dread streak not read: " + ex.Message); }
-                RunHistoryUtilities.CreateRunHistoryEntry(finalSave, victory, abandoned, dreadStreak, runs.NetService.Platform);
-#else
-                RunHistoryUtilities.CreateRunHistoryEntry(finalSave, victory, abandoned, runs.NetService.Platform);
-#endif
+                Cairn.Mods.RunHistoryEntry.Create(finalSave, victory, abandoned, dreadStreak, runs.NetService.Platform);
             }
             finally { Building = false; }
             if (runs.History is not { } built)
