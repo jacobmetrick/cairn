@@ -908,10 +908,7 @@ stopped halfway: the state differed from there (FOURTAPE01 #41, #296, watched as
 runs for every player of the run now. Any player's Back could meet it, with a Defect as a teammate. Proof: a Back at every
 decision on two four-player tapes as players 1, 2 and 3 (v0.115.0; about 1,690 Backs) and on N5WQALPVD6BR and UKZK8EKNGQ67
 (v0.114.0; about 2,020): no checksum differs; only the merchant's exit waits 5 s as before (three of those six runs, two waits each).
-**Known and left:** a card queued behind one whose choice does not cancel it (Headbutt, Hologram, Dredge …: `PlayerChoiceOptions.None`)
-has the lower action ID, the choosing card's resume the next; the tape has the card after the resume. The replay gives
-the resume the card's ID (single player, `lastExecutedActionId`), or in co-op holds it 5 s for a card that waits for it
-(`ResumeOrder`). Any player who clicks on quickly meets it; the tapes hold what a fix needs.
+A card queued behind Headbutt and its like, found by the same runs, is 0.50.2.
 
 0.50.0: **game v0.111 (Steam's `public` branch) in the same build.** What that game lacks or does its own way is in
 `src/CairnPlayback/Game/` and `../src/Cairn.Mods/Game/` (`../src/CLAUDE.md`, "What differs between game versions"; why and how:
@@ -931,6 +928,22 @@ the resume the card's ID (single player, `lastExecutedActionId`), or in co-op ho
 0.50.1: a co-op joiner's tape that went on after a save and quit has its own clock's start time in the header and the host's, which
 names the `.run`, in the index's claims (key 5; Recorder 1.27.1, format spec 4 and 5.6): Run History, the players' names and a
 re-record's header key 146 go by the claims' (`ReplayedRun.OriginalStartTime(header, claims)`).
+
+0.50.2: **a card clicked behind one whose choice does not cancel it** (Headbutt, Hologram, Dredge …: `PlayerChoiceOptions.None`; Survivor's
+kind cancels them, 0.49.2). The clicked card has the lower action ID, the choosing card's resume the next; the tape has the card after
+the resume. Single player gave the resume the card's ID; co-op held the resume for a card that waited for it. Now actions get the IDs the tape gives them:
+- A resume passes over the IDs of actions that run after it on the tape: its player's own later ones, and another player's when the tape
+  has the resumed action going on before them (`ReplayScript.ResumeId`, `GoesOnAt`: its finish checksum, or what its player's queue ran next).
+- An action the replay queues for its step gets its recorded ID, as the game hands it over (`RecordedIdAtEnqueue`, `QueuedId`).
+- In co-op a resume still waits for a card that ran before it went on, also one whose ID another resume passed over (`PassedButFirst`).
+Any player who clicks on quickly met it, single player too. Proof (2026-12-18, v0.115.0): Headbutt recorded in single player at normal speed, and `coop-acts`' Dredge
+(0.49.4 differed on both), clean; sts2-envs' `solo-quick` and `coop-quick`, now with Headbutt alone and by both players at once, clean as each player
+with a Back at every decision. v0.114.0: 30 tapes of `rra22`, the co-op ones as both players, clean.
+All co-op scripts at fast pace: no difference in an action's order left; what is left is below, and a joiner's run in two tapes (the Recorder's
+matter: its start time is each machine's own until the first load; fixed in Recorder 1.27.1).
+**Known and left:** a second vote for a shared event's option that crosses with the outcome on its way (the player clicked again as the vote was
+decided): watched as that player the replay looks for an option that is gone (`coop-four` at fast pace, "option is not offered"; the same on 0.49.4).
+And the host's console leaving a room while another player's event rewards are open waits 10 s (`coop-back`), no difference.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

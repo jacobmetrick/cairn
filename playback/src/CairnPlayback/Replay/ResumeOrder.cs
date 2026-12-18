@@ -34,7 +34,7 @@ internal static class ResumeOrder
     private static int _from = -1;
 
     /// <summary>The player's resumes held for an action still to be queued: that action is not to wait for them.</summary>
-    internal static int HeldOf(ReplayController c, ulong owner) => LaterOwner(c) == null ? 0 : Held.Count(h => h.IsResume && h.Owner == owner);
+    internal static int HeldOf(ReplayController c, ulong owner) => Held.Count(h => h.IsResume && h.Owner == owner && LaterOwner(c, h) != null);
 
     internal static bool AnyHeld => Held.Count > 0;
 
@@ -42,6 +42,7 @@ internal static class ResumeOrder
     {
         Held.Clear();
         Done.Clear();
+        RecordedIds.Last = null;
         _from = -1;
         _since = 0;
         _pass = false;
@@ -77,7 +78,8 @@ internal static class ResumeOrder
     }
 
     /// <summary>The record <paramref name="item"/> has to wait for, or null when it can go now.</summary>
-    private static int? WaitsFor(ReplayController c, Item item) => LaterOwner(c) ?? (item.IsResume ? EarlierResume(c, item.Owner) : null);
+    private static int? WaitsFor(ReplayController c, Item item) =>
+        LaterOwner(c, item) ?? (item.IsResume ? EarlierResume(c, item.Owner) : null);
 
     private static void Passed(ReplayController c, Item item)
     {
@@ -142,19 +144,20 @@ internal static class ResumeOrder
         }
     }
 
-    /// <summary>The record of a player's action still to come in this fight that holds the game's next action ID, or null.</summary>
-    private static int? LaterOwner(ReplayController c)
+    /// <summary>The record of a player's action still to come in this fight that holds the game's next action ID, or null. For a
+    /// resume the actions that run after it on the tape do not count, its player's own later cards first: they wait for the
+    /// resume, which passes over their IDs (0.50.2; before, each waited for the other until the time limit).</summary>
+    private static int? LaterOwner(ReplayController c, Item item)
     {
         CancelledIds.Skip();
         uint next = RunManager.Instance.ActionQueueSet.NextActionId;
-        for (int i = c.Cursor; i < c.Script.Steps.Count && i < c.Cursor + LookAhead; i++)
+        if (item is { IsResume: true, Argument: uint id })
         {
-            var s = c.Script.Steps[i];
-            if (s.Role is StepRole.Discarded or StepRole.ResumeEcho) continue;
-            if (s.Record is SessionRecord or BoundaryRecord { Type: BoundaryType.CombatEnd or BoundaryType.RoomExit }) return null;
-            if (s.Role == StepRole.Input && s.Record is ActionRecord { GameActionId: { } id } && id == next) return s.Record.Index;
+            int goesOn = RecordedIds.GoesOnAt(c, id, item.Owner);
+            if (c.Script.PassedButFirst(c.Cursor, goesOn, next, RecordedIds.Queued) is { } first) return first.Index;
+            next = c.Script.ResumeId(next, c.Cursor, item.Owner, goesOn);
         }
-        return null;
+        return c.Script.LaterAction(next, c.Cursor)?.Index;
     }
 }
 
@@ -178,11 +181,56 @@ internal static class CancelledIds
     }
 }
 
+/// <summary>The ID a resume takes (<see cref="ReplayScript.ResumeId"/>), from the live action.</summary>
+internal static class RecordedIds
+{
+    internal static GameAction? Live(uint id) =>
+        GameQueues.QueuedActions().Append(RunManager.Instance.ActionExecutor.CurrentlyRunningAction).FirstOrDefault(a => a?.Id == id);
+
+    /// <summary>The ID the game gave last: its action can be over already, inside the very call that queued it.</summary>
+    internal static uint? Last;
+
+    internal static bool Queued(uint id) => id == Last || Live(id) != null;
+
+    internal static int GoesOnAt(ReplayController c, uint id, ulong owner) =>
+        c.Script.GoesOnAt(c.Cursor, owner, id, Live(id) is { } action ? $"finished action execution {action}" : null);
+}
+
 [HarmonyPatch(typeof(ActionQueueSet), nameof(ActionQueueSet.ResumeActionWithoutSynchronizing))]
-internal static class CancelledIdsAtResume
+internal static class RecordedIdAtResume
 {
     [HarmonyPrefix]
-    public static void Prefix() => CancelledIds.Skip();
+    public static void Prefix(uint id)
+    {
+        CancelledIds.Skip();
+        if (ReplayController.Active is not { } c) return;
+        if (RecordedIds.Live(id) is not { } action) return;
+        var queues = RunManager.Instance.ActionQueueSet;
+        uint next = queues.NextActionId, to = c.Script.ResumeId(next, c.Cursor, action.OwnerId, RecordedIds.GoesOnAt(c, id, action.OwnerId));
+        if (to == next) return;
+        queues.FastForwardNextActionId(to);
+        c.Log.Line($"The resume of action {id} takes ID {to}: {(to - next == 1 ? $"action {next} was" : $"actions {next}..{to - 1} were")} queued before it and ran after it.");
+    }
+}
+
+/// <summary>An action the replay queues for its step gets the recorded ID where the order of queueing differed
+/// (<see cref="ReplayScript.QueuedId"/>). Here, as the game hands the ID over: what the queue then starts already counts on.</summary>
+[HarmonyPatch(typeof(GameAction), nameof(GameAction.OnEnqueued))]
+internal static class RecordedIdAtEnqueue
+{
+    [HarmonyPrefix]
+    public static void Prefix(GameAction __instance, ref uint id)
+    {
+        if (ReplayController.Active is not { } c) return;
+        RecordedIds.Last = id;
+        uint given = id, recorded = c.Script.QueuedId(given, c.Cursor, __instance.OwnerId, "Net" + __instance.GetType().Name);
+        if (recorded == given) return;
+        if (RecordedIds.Live(recorded) != null) return;
+        id = recorded;
+        RecordedIds.Last = id;
+        // The game has counted on from the ID it gave: that one is still free, or all up to the recorded one are taken.
+        RunManager.Instance.ActionQueueSet.FastForwardNextActionId(recorded < given ? given : recorded + 1);
+    }
 }
 
 [HarmonyPatch(typeof(ActionQueueSet), nameof(ActionQueueSet.EnqueueWithoutSynchronizing))]

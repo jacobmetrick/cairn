@@ -199,6 +199,7 @@ static class SelfTest
             CoopScript();
         CancelledActionIds();
             EarlyChoices();
+            QueuedBehindAChoice();
             ResumeScript();
             ConsoleCommands();
             PlainText();
@@ -900,6 +901,49 @@ static class SelfTest
         Check(s.SkipCancelledIds(47, 5) == 47 && s.SkipCancelledIds(48, 5) == 48, "a cancelled action the game queues by itself keeps its ID: the replay's game queues it too");
         Check(s.SkipCancelledIds(40, 10) == 40 && s.SkipCancelledIds(3, 10) == 4 && s.SkipCancelledIds(3, 5) == 3 && s.SkipCancelledIds(3, 99) == 4,
             "cancelled IDs count only up to a Session, which restarts them");
+    }
+
+    /// <summary>A card clicked while the player's card before it still ran, whose choice does not cancel it (0.50.2).</summary>
+    static void QueuedBehindAChoice()
+    {
+        CborValue Card(ulong owner, int id) => CborValue.NewMap().Set(0, (ulong)Kind.Action).Set(2, 5).Set(3, owner)
+            .Set(4, CborValue.Bin(new byte[] { 1 })).Set(5, "NetPlayCardAction").Set(6, (ulong)id);
+        CborValue Resumed(ulong owner, int id) => CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "action_resumed").Set(3, owner).Set(8, (ulong)id);
+        var records = new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Cp(1, 0, Save("SEEDX", 99, 10))), Rec(1, Bnd(4, 1, "CombatRoom")),
+            Rec(2, Card(1, 4)), Rec(3, Pick(1, 0)), Rec(4, Resumed(1, 4)),   // it goes on as 8: 5 and 7 are the player's, 6 a teammate's
+            Rec(5, Card(1000, 6)), Rec(6, Card(1, 5)), Rec(7, Card(1, 7)), Rec(8, Card(1, 9)), Rec(9, Bnd(5, 1, "CombatRoom")), Rec(10, Card(1, 10)),
+        };
+        var s = ReplayScript.Build(records, new[] { 1ul, 1000ul }, 1);
+        const string play = "NetPlayCardAction";
+        Check(s.GoesOnAt(3, 1, 4, null) == 6 && s.ResumeId(5, 3, 1, 6) == 6 && s.LaterAction(6, 3)?.Owner == 1000, "a resume passes the player's own later card, then waits for the teammate's");
+        Check(s.QueuedId(5, 5, 1000, play) == 6, "the teammate's card gets its recorded ID, past one still to come");
+        Check(s.ResumeId(7, 6, 1, 6) == 8, "then the resume takes the ID after the player's other card");
+        Check(s.QueuedId(9, 6, 1, play) == 5 && s.QueuedId(9, 7, 1, play) == 7 && s.QueuedId(9, 8, 1, play) == 9, "the cards passed over get their recorded IDs, the next one the game's");
+        Check(s.QueuedId(9, 6, 1000, play) == 9 && s.QueuedId(9, 6, 1, "NetEndPlayerTurnAction") == 9 && s.QueuedId(2, 2, 1, play) == 2,
+            "another player's or type's action, or a gap nothing explains, keeps the game's ID");
+        // Both players choose: the first one's resume passes the cards behind the other's choice, which ran after it.
+        CborValue Sum(string context) => CborValue.NewMap().Set(0, (ulong)Kind.Checksum).Set(2, 1).Set(3, 1).Set(4, context);
+        var both = ReplayScript.Build(new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Cp(1, 0, Save("SEEDX", 99, 10))), Rec(1, Bnd(4, 1, "CombatRoom")),
+            Rec(2, Card(1, 4)), Rec(3, Card(1000, 5)), Rec(4, Pick(1, 0)), Rec(5, Resumed(1, 4)), Rec(6, Sum("finished card: A (123) index: 1")),
+            Rec(7, Pick(1000, 0)), Rec(8, Resumed(1000, 5)), Rec(9, Card(1000, 6)),
+        }, new[] { 1ul, 1000ul }, 1);
+        int goesOn = both.GoesOnAt(4, 1, 4, "finished card: A (9) index: 1");
+        Check(goesOn == 6 && both.ResumeId(6, 4, 1, goesOn) == 7 && both.ResumeId(6, 4, 1, both.GoesOnAt(4, 1, 4, null)) == 6,
+            "a resume passes another player's card that ran after the resumed one had finished, and waits when the tape does not say");
+        // The teammate's card 5 ran before this player's resumed one went on, though a resume of theirs passed its ID.
+        var passed = ReplayScript.Build(new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Cp(1, 0, Save("SEEDX", 99, 10))), Rec(1, Bnd(4, 1, "CombatRoom")), Rec(2, Pick(1, 0)), Rec(3, Resumed(1, 6)),
+            Rec(4, Card(1000, 5)), Rec(5, Sum("finished card: B (1) index: 2")), Rec(6, Card(1, 7)),
+        }, new[] { 1ul, 1000ul }, 1);
+        Check(passed.PassedButFirst(2, passed.GoesOnAt(2, 1, 6, "finished card: B (2) index: 2"), 9, _ => false)?.Index == 4
+            && passed.PassedButFirst(2, 5, 9, id => id == 5) == null && passed.PassedButFirst(2, 4, 9, _ => false) == null
+            && passed.PassedButFirst(2, int.MaxValue, 9, _ => false) == null, "a resume waits for a passed card that ran before it went on, until that is queued");
+        Check(s.LaterAction(10, 3) == null, "an action after the fight's end is not looked at");
     }
 
     /// <summary>A teammate's choice that reached the recording machine before their card ran there (0.49.3).</summary>

@@ -144,6 +144,98 @@ public sealed class ReplayScript
         return next;
     }
 
+    /// <summary>How far ahead <see cref="LaterAction"/> looks, in steps.</summary>
+    private const int LaterActionReach = 60;
+
+    /// <summary>The player's action still to come in this fight (from <paramref name="cursor"/> on) that the tape gives action
+    /// ID <paramref name="id"/>, or null.</summary>
+    public ActionRecord? LaterAction(uint id, int cursor)
+    {
+        for (int i = Math.Max(cursor, 0); i < Steps.Count && i < cursor + LaterActionReach; i++)
+        {
+            var s = Steps[i];
+            if (s.Role is StepRole.Discarded or StepRole.ResumeEcho) continue;
+            if (s.Record is SessionRecord or BoundaryRecord { Type: BoundaryType.CombatEnd or BoundaryType.RoomExit }) return null;
+            if (s.Role == StepRole.Input && s.Record is ActionRecord { GameActionId: { } has } action && has == id) return action;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The action ID the resume of <paramref name="owner"/>'s action takes, when the game would give it
+    /// <paramref name="next"/>: past the IDs of cards that player had clicked already while the action ran
+    /// (0.50.2). Not every choice cancels those (Headbutt's does not), they ran after the resume, so the tape has them later,
+    /// with lower IDs; and the replay queues them only then. Another player's card too, when the tape has the resumed action
+    /// going on (<paramref name="goesOn"/>, <see cref="GoesOnAt"/>) before that card: it stood behind a choice of its own
+    /// player's. One that ran first is not passed: the resume waits for it (<c>ResumeOrder</c>).
+    /// </summary>
+    public uint ResumeId(uint next, int cursor, ulong owner, int goesOn)
+    {
+        next = SkipCancelledIds(next, cursor);
+        while (LaterAction(next, cursor) is { } later && (later.Owner == owner || Position(later.Index) > goesOn)) next = SkipCancelledIds(next + 1, cursor);
+        return next;
+    }
+
+    /// <summary>
+    /// The step by which the resumed action <paramref name="id"/> of <paramref name="owner"/> has gone on, on the tape: its checksum as it
+    /// finished (<paramref name="finished"/>: that checksum's context, null when not known), or what its player's queue ran
+    /// after it, or its next resume. <see cref="int.MaxValue"/> when the fight's records do not say.
+    /// </summary>
+    public int GoesOnAt(int cursor, ulong owner, uint id, string? finished)
+    {
+        int from = cursor;
+        for (int i = Math.Max(0, cursor - LaterActionReach); i < Steps.Count && i < cursor + LaterActionReach; i++)
+        {
+            if (Steps[i].Record is SessionRecord && i < cursor) from = cursor;
+            if (Steps[i] is { Role: not (StepRole.Discarded or StepRole.ResumeEcho), Record: AuxRecord { AuxType: AuxRecord.ActionResumed, GameActionId: { } of } r }
+                && r.Owner == owner && of == id) from = i + 1;
+        }
+        for (int i = Math.Max(from, 0); i < Steps.Count && i < from + LaterActionReach; i++)
+        {
+            var s = Steps[i];
+            if (s.Role is StepRole.Discarded or StepRole.ResumeEcho) continue;
+            if (s.Record is SessionRecord or BoundaryRecord { Type: BoundaryType.CombatEnd or BoundaryType.RoomExit }) break;
+            if (s.Record is ActionRecord a && a.Owner == owner) return i;
+            if (s.Record is AuxRecord { AuxType: AuxRecord.ActionResumed or AuxRecord.HookAction } x && x.Owner == owner) return i;
+            if (finished != null && s.Record is ChecksumRecord { Context: { } context } && WithoutObjectNumbers(context) == WithoutObjectNumbers(finished)) return i;
+        }
+        return int.MaxValue;
+    }
+
+    /// <summary>
+    /// The first action still to come that ran before the resumed action went on (<paramref name="goesOn"/>) with an ID below
+    /// <paramref name="next"/>: another resume passed over it (<see cref="ResumeId"/>), so the counter no longer tells. The resume
+    /// waits for it; <paramref name="queued"/> says which the game has already. Null when there is none, or
+    /// when the tape does not say when the action went on.
+    /// </summary>
+    public ActionRecord? PassedButFirst(int cursor, int goesOn, uint next, Func<uint, bool> queued)
+    {
+        if (goesOn == int.MaxValue) return null;
+        for (int i = Math.Max(cursor, 0); i < Steps.Count && i < goesOn; i++)
+            if (Steps[i] is { Role: StepRole.Input, Record: ActionRecord { GameActionId: { } id } action } && id < next && !queued((uint)id)) return action;
+        return null;
+    }
+
+    /// <summary>A checksum's context without the numbers that name an object of one launch ("(13304536)").</summary>
+    private static string WithoutObjectNumbers(string context) => System.Text.RegularExpressions.Regex.Replace(context, @"\(\d+\)", "");
+
+    /// <summary>
+    /// The ID an action gets that the replay queues for the step at <paramref name="cursor"/>, when the game gives it
+    /// <paramref name="given"/>: the recorded one when a resume passed over it (<see cref="ResumeId"/>: it is below the
+    /// game's), or when every ID before it belongs to a player's action still to come or cancelled. Else the game's.
+    /// </summary>
+    public uint QueuedId(uint given, int cursor, ulong owner, string netType)
+    {
+        if (cursor < 0 || cursor >= Steps.Count || DerivedActionTypes.Contains(netType)
+            || Steps[cursor] is not { Role: StepRole.Input, Record: ActionRecord { GameActionId: { } g } record }
+            || record.Owner != owner || record.TypeName != netType || g < 0 || g > uint.MaxValue) return given;
+        uint recorded = (uint)g;
+        if (recorded < given) return given - recorded <= LaterActionReach ? recorded : given;
+        for (uint id = given; id < recorded; id++)
+            if (SkipCancelledIds(id, cursor) == id && LaterAction(id, cursor + 1) == null) return given;
+        return recorded;
+    }
+
     /// <summary>
     /// The player a record belongs to: actions, choices and aux records by key 3, reward claims, purchases and rest
     /// options by their owner keys, a teammate's message by its sender. Null for records with no player.
