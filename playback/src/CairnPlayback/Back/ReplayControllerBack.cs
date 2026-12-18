@@ -157,6 +157,9 @@ internal sealed partial class ReplayController
                 await FightCopies.CaptureInRoomAsync(this, step.Record.Index, step.Record is RewardClaimRecord or ChoiceRecord or OpenedRecord { What: OpenedWhat.Reward }, waitSeconds: 0);
             return await StepBack.AtGateAsync(this, step);
         }
+        // Another player watched: their own word that they leave a rest site or shop, which this game says by itself. The party
+        // is on its way out, so there is no room to copy (0.49.2: 5 s).
+        if (IsLeavingMessage(step)) return await StepBack.AtGateAsync(this, step);
         int? insideOption = null;
         if (!CombatManager.Instance.IsInProgress)
         {
@@ -192,7 +195,9 @@ internal sealed partial class ReplayController
     /// for that: nothing more happens until the step is made.</summary>
     internal bool AtLeavingMessageTheGameWaitsFor =>
         RoomLeaving.Waits && Cursor < Script.Steps.Count && Script.Steps[Cursor] is { Role: StepRole.Input } step
-        && step.Record is NetMessageRecord && Script.IsTeammates(step.Record)
+        && Script.IsTeammates(step.Record) && IsLeavingMessage(step);
+
+    private bool IsLeavingMessage(ReplayStep step) => step.Record is NetMessageRecord
         && _messages.TryGetValue(step.Record.Index, out var decoded) && decoded.Ok && GameBuild.IsLeavingRoom(decoded.Message);
 
     private (int Record, int Floor)? _roomOpener;

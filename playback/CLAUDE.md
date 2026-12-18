@@ -863,9 +863,15 @@ leaves and its move waits (`RoomLeaving`), that is as settled as it gets. Proof:
 `--cairn-check-back=every:1`. The third relic tour (468 decisions, stuck at step 8 before) and the host's `coop-rest` (two waits
 before), v0.115.0; a run that takes Neow's Bones and New Leaf (four 5 s waits before; 20 to 90 ms now), in the overlay too
 (`to:end:back`); the real Steam co-op tapes FG83NH7JTA66 and 1H9XWQB2V0BH (its shop exit waited before); 9DW7SEPGPVPS as player 1
-from each of the three tapes (v0.114.0, rest sites skipped): clean, no checksum differing, but for one wait that was there
-before: in 1H9XWQB2V0BH's shared event (floor 6) a Back from one's own rewards to the option, while another player's are still
-up, waits 6 s and then loads.
+from each of the three tapes (v0.114.0, rest sites skipped): clean, no checksum differing, but for the wait
+0.49.2 takes away.
+
+0.49.2: **a Back inside an event whose other player still has rewards or a choice open** loads at once. The room's copy would have
+needed the event idle: the watched player's rewards were skipped and 6 s waited out first (1H9XWQB2V0BH floor 6, a shared event; an
+old bug). And another player watched: their own word that they leave a rest site or shop is no decision in a room, so the gate no
+longer waits 5 s to copy one. Proof (Backs at every decision, as players 1 and 2, clean): 1H9XWQB2V0BH from both tapes and the
+tapes of 0.49.1; new v0.114.0 tapes of these cases, which run on solomon (sts2-envs `solo-bones`, `coop-back`): BONES11 has 5
+waits on 0.49.0, BACKTAPE1 4 and 2.
 
 0.49.2: **a card clicked behind one that asks for a choice** (Survivor, then a Strike before the choice opens). The game
 queues the second card, gives it an action ID, and cancels it as the choice opens; Survivor's resume takes the next ID. The

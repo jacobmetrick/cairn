@@ -205,8 +205,11 @@ internal static class FightCopies
         // skipped first, the option ends, then the copy is written back.
         // A card selection the player could have closed is closed first, as by its back arrow: what asked for it ends unused.
         // A screen the option left open after it ended (a mini-game's) is closed first, too.
+        // None of that ends an event's option while another player's rewards or choice in it are open: a load (0.49.2; before,
+        // the watched player's rewards were skipped and the event waited for, 3 s twice).
         return RoomScreens.Kind() == copy.Kind
-               && (RoomScreens.Idle(copy.Kind) || ReplayController.Active?.CanCloseAsked == true || RewardScreen.Offered() != null || RoomScreens.LeftOpen(copy.Kind) != null);
+               && (RoomScreens.Idle(copy.Kind) || !(copy.Kind == CopyKind.Event && CoopQueues.AnyOtherPlayersChoiceOpen)
+                   && (ReplayController.Active?.CanCloseAsked == true || RewardScreen.Offered() != null || RoomScreens.LeftOpen(copy.Kind) != null));
     }
 
     /// <summary>
