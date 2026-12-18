@@ -8,6 +8,10 @@ This replaces the first Cairn Recorder and Playback (the SPGN format), which are
 [jacobmetrick/cairn-old-spgn](https://github.com/jacobmetrick/cairn-old-spgn) and used only to replay old tapes
 and to re-record old test scenarios into `.cairn`.
 
+## Made with AI
+
+Cairn's code, format spec and documentation were written with the help of AI (Anthropic's Claude, through Claude Code), directed, reviewed and tested by its author. Commits made this way carry a `Co-Authored-By: Claude` line.
+
 ## Layout
 
 | Folder | What |

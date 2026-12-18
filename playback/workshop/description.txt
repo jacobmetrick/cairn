@@ -29,3 +29,4 @@ Bug Reports & Community
 
 Disclaimer
 - Cairn Playback is an unofficial, free, open-source community mod (MIT license) and is not affiliated with, endorsed by, or sponsored by Mega Crit.
+- Made with AI: Cairn's code and documentation were written with the help of AI (Anthropic's Claude, through Claude Code), directed, reviewed and tested by its author.
