@@ -29,9 +29,9 @@ public static class PlaybackStatus
     /// <summary>See <see cref="ReplayedStartTime"/>.</summary>
     public static string? ReplayedTape { get; private set; }
 
-    internal static void SetReplayed(Cairn.Tape.CborValue header, string tapeName)
+    internal static void SetReplayed(Cairn.Tape.Tape tape, string tapeName)
     {
-        ReplayedStartTime = Cairn.Tape.ReplayedRun.OriginalStartTime(header);
+        ReplayedStartTime = Cairn.Tape.ReplayedRun.OriginalStartTime(tape.Header, tape.Index?.Claims);
         ReplayedTape = tapeName;
     }
 

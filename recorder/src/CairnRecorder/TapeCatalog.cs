@@ -40,6 +40,9 @@ internal sealed record RunKey(string Seed, long StartTime, string Character, int
         }
     }
 
+    /// <summary>What the names of this run's tapes start with whatever start time they carry (a co-op joiner's own).</summary>
+    public string StemAnyStart => Stem[..^Clean($"{StartTime}").Length];
+
     private static string Clean(string raw) => new(raw.Select(c => char.IsLetterOrDigit(c) || c == '_' ? c : '_').ToArray());
 
     /// <summary>The key of a tape's header (keys 1, 5.1, 5.3, 5.9); null when the header lacks one of them.</summary>
@@ -59,7 +62,11 @@ internal sealed record RunKey(string Seed, long StartTime, string Character, int
 /// <summary>What the recorder writes when a run starts from a save (design 3.4's table, spec 5.6).</summary>
 internal enum ResumeAction { NewTape, Continue, Rollback, Gap }
 
-internal sealed record ResumePlan(ResumeAction Action, string? TapeName, long? Checkpoint, string Why);
+internal sealed record ResumePlan(ResumeAction Action, string? TapeName, long? Checkpoint, string Why)
+{
+    /// <summary>The start time in the header of the tape to go on with (run params key 9); 0 for a new tape.</summary>
+    public long TapeStart { get; init; }
+}
 
 /// <summary>
 /// Finds the tapes of a run in the recorder's storage and decides how a session continues it. Pure (no game types):
@@ -79,13 +86,19 @@ internal static class TapeCatalog
     /// game's load is not a faithful round trip (v0.114.0: a map point saved without <c>can_modify</c> loads with it
     /// true), and the recorder sees the loaded save only as the game deserialized it, so both sides are compared after
     /// the same round trip. Null (unit tests): checkpoints are compared as written.</para>
+    /// <para><paramref name="joinerRunTime"/>: this machine is a co-op joiner, and the loaded save's <c>run_time</c>. Every
+    /// machine stamps a new run's start with its own clock and a continued run has the host's stamp, so a joiner's tape
+    /// can carry another start time than the save (1.27.1). It is this run's when it already went on from a save with this
+    /// start time, else when <see cref="SameRunOtherStart"/> says so of the checkpoint the save matches. Null for the host and
+    /// single player, whose start time is always the save's.</para>
     /// </summary>
     public static ResumePlan PlanResume(ITapeStorage storage, IEnumerable<string> names, RunKey key, string loadedSaveHash,
-                                        Func<byte[], string>? asLoaded = null)
+                                        Func<byte[], string>? asLoaded = null, long? joinerRunTime = null)
     {
+        var all = names as ICollection<string> ?? names.ToList();
         // The header decides (the key below); a name only narrows the search, by this Recorder's stem or an older one's.
         string stem = key.Stem, legacy = key.LegacyStem;
-        foreach (var name in names.Where(n => (n.StartsWith(stem, StringComparison.Ordinal) || n.StartsWith(legacy, StringComparison.Ordinal))
+        foreach (var name in all.Where(n => (n.StartsWith(stem, StringComparison.Ordinal) || n.StartsWith(legacy, StringComparison.Ordinal))
                                               && n.EndsWith(Extension, StringComparison.Ordinal))
                      .OrderByDescending(n => n, StringComparer.Ordinal))
         {
@@ -93,10 +106,7 @@ internal static class TapeCatalog
             try { tape = TapeReader.Read(storage.Read(name), storage.Read(name + TapeFormat.TailSuffix)); }
             catch (TapeFormatException) { continue; }
             if (RunKey.FromHeader(tape.Header) != key) continue;
-            if (tape.Status == TapeStatus.Closed) continue;
-            // A branched tape (Take over, spec 5.11) is never resumed: its checkpoints are its source's, and the save the
-            // game loads is the player's own run's, which the branch never wrote.
-            if (BranchInfo.Of(tape.Header) != null) continue;
+            if (!MayGoOn(tape)) continue;
             // A tape from before the Opened record (1.22.0) cannot go on with it: its header promises nothing of the kind.
             if (!HasCapability(tape.Header, OpenedCapability))
                 return new ResumePlan(ResumeAction.NewTape, null, null, $"{name} is from an older Cairn Recorder; a new tape starts mid-run");
@@ -104,36 +114,110 @@ internal static class TapeCatalog
             if (!PlayerNumbers.Promised(tape.Header))
                 return new ResumePlan(ResumeAction.NewTape, null, null, $"{name} is from a Cairn Recorder before the players' stand-ins; a new tape starts mid-run");
             if (tape.Damaged) return new ResumePlan(ResumeAction.NewTape, null, null, $"{name} is damaged; a new tape starts mid-run");
-            // Only the game's own saves can be loaded back: an event fight's start (point 4) is a save the game never
-            // makes, so a save and quit inside that fight continues from the event's room entry (spec 5.6).
-            var live = tape.BuiltIndex.Checkpoints.Where(c => c.Point != Records.PointEventFightStart).ToList();
-            if (live.Count == 0) return new ResumePlan(ResumeAction.Gap, name, null, "the tape has no checkpoint");
-            var last = live[^1];
-            if (HashOf(tape, last.Record, asLoaded) == loadedSaveHash)
-                return new ResumePlan(ResumeAction.Continue, name, last.Record, "the loaded save is the tape's last checkpoint");
-            for (int i = live.Count - 2; i >= 0; i--)
-                if (HashOf(tape, live[i].Record, asLoaded) == loadedSaveHash)
-                    return new ResumePlan(ResumeAction.Rollback, name, live[i].Record, "the loaded save is an earlier checkpoint");
-            return new ResumePlan(ResumeAction.Gap, name, null, "no checkpoint matches the loaded save");
+            return PlanIn(name, tape, loadedSaveHash, asLoaded);
         }
-        return new ResumePlan(ResumeAction.NewTape, null, null, "no in-progress tape of this run");
+        return (joinerRunTime is { } runTime ? PlanOtherStart(storage, all, key, loadedSaveHash, asLoaded, runTime) : null)
+               ?? new ResumePlan(ResumeAction.NewTape, null, null, "no in-progress tape of this run");
+    }
+
+    /// <summary>A joiner's tapes whose header has another start time than the host's save; null when none is this run's for sure.</summary>
+    private static ResumePlan? PlanOtherStart(ITapeStorage storage, IEnumerable<string> names, RunKey key, string loadedSaveHash,
+                                              Func<byte[], string>? asLoaded, long runTime)
+    {
+        var first = new List<ResumePlan>();
+        foreach (var name in names.Where(n => n.StartsWith(key.StemAnyStart, StringComparison.Ordinal) && n.EndsWith(Extension, StringComparison.Ordinal))
+                     .OrderByDescending(n => n, StringComparer.Ordinal))
+        {
+            Tape tape;
+            try { tape = TapeReader.Read(storage.Read(name), storage.Read(name + TapeFormat.TailSuffix)); }
+            catch (TapeFormatException) { continue; }
+            if (RunKey.FromHeader(tape.Header) is not { } own || own.StartTime == key.StartTime || own with { StartTime = key.StartTime } != key) continue;
+            if (!MayGoOn(tape) || tape.Damaged || !HasCapability(tape.Header, OpenedCapability) || !PlayerNumbers.Promised(tape.Header)) continue;
+            // It went on from this run's save before: the checkpoint written there has the host's start time.
+            if (tape.BuiltIndex.Checkpoints.Any(c => c.Point == Records.PointStart && Clocks(SaveOf(tape, c.Record)).Start == key.StartTime))
+                return PlanIn(name, tape, loadedSaveHash, asLoaded);
+            var plan = PlanIn(name, tape, loadedSaveHash, asLoaded);
+            if (plan.Checkpoint is not { } cp || Clocks(SaveOf(tape, cp)).Run is not { } ownRunTime) continue;
+            if (SameRunOtherStart(key.StartTime - own.StartTime, runTime, ownRunTime))
+                first.Add(plan with { Why = $"{plan.Why}; its start time is this machine's, {Math.Abs(key.StartTime - own.StartTime)} s from the host's" });
+        }
+        // Two tapes that fit: nothing tells which run it is.
+        return first.Count switch
+        {
+            0 => null,
+            1 => first[0],
+            _ => new ResumePlan(ResumeAction.NewTape, null, null, $"{first.Count} in-progress tapes fit the loaded save and none has its start time"),
+        };
+    }
+
+    /// <summary>Start times this near are one run's: another run of the seed takes a new lobby first.</summary>
+    public const int NearStart = 10;
+
+    /// <summary>How far apart two machines' run timers are at the same save, in seconds, at most.</summary>
+    public const int NearRunTime = 10;
+
+    /// <summary>Below this run time two runs of a seed can have the same save at the same time (a quit at Neow).</summary>
+    public const int TellingRunTime = 120;
+
+    /// <summary>
+    /// Whether a joiner's tape holding the loaded save's very state is of the same run though its start time is
+    /// <paramref name="apart"/> seconds off the host's. Near stamps: yes. Further apart (a clock that is wrong), the run timers
+    /// decide, which no clock setting moves: far enough into the run to tell, and the same on both machines.
+    /// </summary>
+    public static bool SameRunOtherStart(long apart, long hostRunTime, long ownRunTime) =>
+        Math.Abs(hostRunTime - ownRunTime) <= NearRunTime && (Math.Abs(apart) <= NearStart || Math.Min(hostRunTime, ownRunTime) >= TellingRunTime);
+
+    /// <summary>A save's <c>start_time</c> and <c>run_time</c>, null where it has none.</summary>
+    public static (long? Start, long? Run) Clocks(byte[]? json)
+    {
+        if (json == null) return (null, null);
+        try
+        {
+            using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 512 });
+            long? Of(string key) => doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty(key, out var v)
+                                    && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out long n) ? n : null;
+            return (Of("start_time"), Of("run_time"));
+        }
+        catch (JsonException) { return (null, null); }
+    }
+
+    /// <summary>A closed tape is never resumed, nor a branched one (Take over, spec 5.11): its checkpoints are its source's, and
+    /// the save the game loads is the player's own run's, which the branch never wrote.</summary>
+    private static bool MayGoOn(Tape tape) => tape.Status != TapeStatus.Closed && BranchInfo.Of(tape.Header) == null;
+
+    /// <summary>How the session goes on in this tape of the run: by the checkpoint the loaded save is.</summary>
+    private static ResumePlan PlanIn(string name, Tape tape, string loadedSaveHash, Func<byte[], string>? asLoaded)
+    {
+        ResumePlan Plan(ResumeAction action, long? checkpoint, string why) =>
+            new(action, name, checkpoint, why) { TapeStart = RunKey.FromHeader(tape.Header)?.StartTime ?? 0 };
+        // Only the game's own saves can be loaded back: an event fight's start (point 4) is a save the game never
+        // makes, so a save and quit inside that fight continues from the event's room entry (spec 5.6).
+        var live = tape.BuiltIndex.Checkpoints.Where(c => c.Point != Records.PointEventFightStart).ToList();
+        if (live.Count == 0) return Plan(ResumeAction.Gap, null, "the tape has no checkpoint");
+        var last = live[^1];
+        if (HashOf(tape, last.Record, asLoaded) == loadedSaveHash)
+            return Plan(ResumeAction.Continue, last.Record, "the loaded save is the tape's last checkpoint");
+        for (int i = live.Count - 2; i >= 0; i--)
+            if (HashOf(tape, live[i].Record, asLoaded) == loadedSaveHash)
+                return Plan(ResumeAction.Rollback, live[i].Record, "the loaded save is an earlier checkpoint");
+        return Plan(ResumeAction.Gap, null, "no checkpoint matches the loaded save");
     }
 
     private static bool HasCapability(CborValue header, int capability) =>
         header.Get(141) is { Type: CborType.Array } caps && caps.Items.Any(c => c.Type == CborType.UInt && c.U == (ulong)capability);
 
+    private static byte[]? SaveOf(Tape tape, long record) =>
+        tape.Records.FirstOrDefault(x => x.Number == record)?.Value.Get(4) is { Type: CborType.Bytes } save ? save.Bytes : null;
+
     private static string? HashOf(Tape tape, long record, Func<byte[], string>? asLoaded)
     {
-        var r = tape.Records.FirstOrDefault(x => x.Number == record);
-        if (r == null) return null;
-        var save = r.Value.Get(4);
-        if (save?.Type != CborType.Bytes) return null;
+        if (SaveOf(tape, record) is not { } save) return null;
         if (asLoaded != null)
         {
-            try { return SaveHash.Of(asLoaded(save.Bytes)); }
+            try { return SaveHash.Of(asLoaded(save)); }
             catch (Exception) { /* a save this game cannot read is compared as written */ }
         }
-        return SaveHash.Of(save.Bytes);
+        return SaveHash.Of(save);
     }
 
     /// <summary>A free name for a new tape of this run: the stem, then <c>_2</c>, <c>_3</c>… when one is taken.</summary>
@@ -160,11 +244,12 @@ internal static class TapeCatalog
 /// host's save was taken for a gap. Nor the run's clock (1.21.2): a joiner's is often a second off the host's. Nor the
 /// texts an event's choice is shown with in the run's history (1.22.1): each machine writes them for its own player alone. Keys are
 /// sorted (1.22.2): a joiner gets the host's save over the net, which lists the relic pools in another order. Nor the platform
-/// (1.22.5): over the net it arrives as <c>none</c>, where a Steam joiner's own save says <c>steam</c>.
+/// (1.22.5): over the net it arrives as <c>none</c>, where a Steam joiner's own save says <c>steam</c>. Nor the run's start time
+/// (1.27.1): a joiner's own stamp until it goes on from the host's save; which run a tape is of is decided apart (<see cref="TapeCatalog.PlanResume"/>).
 /// </summary>
 internal static class SaveHash
 {
-    private static readonly string[] Ignored = { "save_time", "num_reloads", "map_drawings", "run_time", "platform_type" };
+    private static readonly string[] Ignored = { "save_time", "num_reloads", "map_drawings", "run_time", "platform_type", "start_time" };
 
     public static string Of(byte[] json) => Of(Encoding.UTF8.GetString(json));
 

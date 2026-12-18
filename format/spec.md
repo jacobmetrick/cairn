@@ -170,7 +170,7 @@ The index chunk's payload is one CBOR map. It lists only **live** checkpoints an
 | 4 | array of `[record, segment, offset, floor, room class, checkpoint]` | Per live room-entry Boundary (type 1): its number, segment, offset, key 5, key 7, and the record number of the room's checkpoint (Boundary key 41, else the last live checkpoint before it, else -1). |
 | 5 | bytes (32) | SHA-256 of every record's bytes, in record order, concatenated (superseded records included): a content hash for caches and branch references. |
 | 6 | bool | *opt*, present only when true: repacked (3.4). |
-| 7 | map | *opt* Claims, as SPGN header key 7: 1 result (0 victory, 1 defeat, 2 abandoned), 2 floor reached, 3 score, 4 act index. From the writer at close. |
+| 7 | map | *opt* Claims, as SPGN header key 7: 1 result (0 victory, 1 defeat, 2 abandoned), 2 floor reached, 3 score, 4 act index, 5 (*opt*) the run's start time as it ended (Unix seconds), when it is not the header's (run params key 9): a co-op joiner's own clock stamped the header, and a run continued from the host's save has the host's. From the writer at close. |
 | 9 | map | Integrity: 1 sessions (Session records + 1), 2 rollbacks (Session key 42 = 1), 3 superseded records, 4 multiplayer (header key 10), 5 faults (kind 6 records), 6 incomplete (a fault, a gap, a tape that starts mid-run, or damage), 10 gaps (Session key 42 = 2). |
 | 132 | map | *opt* Console summary, as SPGN header key 132: 1 full console (header key 133.1), 2 debug flag (header 133.2, any Session 32.2 or any kind-15 key 7), 3 kind-15 records, 4 of them with key 6 true. Present when header key 133 is or any kind-15 record is. |
 
@@ -290,6 +290,13 @@ combat state at the old tape's resume, as the game's reload would have, without 
 with key 42 = 3 at that moment, before its next record. Nothing is superseded, no point-0 Checkpoint follows and the
 boundaries after it are not echoes. A replay of the tape makes the same reset there: when the next record is a
 CombatStart boundary, as that fight is set up, before its first record; otherwise before the next record runs.
+
+**Which tape a save belongs to.** The seed, character, game mode and start time (run params) name the run. In co-op every
+machine stamps a new run's start time with its own clock, and a continued run has the stamp of the host's save: a joiner's
+tape can carry another start time than the save it goes on from. A recorder on a joiner's machine may go on with such a
+tape only when it is sure of the run (Cairn Recorder 1.27.1: the tape already holds a point-0 Checkpoint with the host's
+start time; or the save is one of its checkpoints, the run timers agree, and the stamps are within 10 s or the run is at least
+two minutes old). The header stays as written; the claims give the start time the run ended with (section 4).
 
 After a resume, the recorder writes a point-0 Checkpoint of the loaded save and the game's echo of the room entry, as
 usual for a room entry.
@@ -482,7 +489,7 @@ source's up to the copy end plus the player's own.
 params key 9 and the replay's pace in keys 22–28. Header key 146 (registry 1.3) keeps the original run beside it: key 1
 the replayed run's start time (Unix seconds: the replayed tape's own key 146 key 1, else its run params key 9), key 2 the
 replayed tape's file name. A reader matching a tape to the game's history file (`<start_time>.run`) uses key 146 key 1
-when present. While Cairn Playback replays a timed tape the game's run timer reads the recorded run's time, so a
+when present, else the start time in the index's claims (section 4, key 5), else run params key 9. While Cairn Playback replays a timed tape the game's run timer reads the recorded run's time, so a
 re-record's saves and RunEnd carry the original run's `run_time`; its keys 22–28 sum to the replay's.
 **So a reader never shows keys 22–28 of such a tape as the player's:** the run's time comes from the saves alone, and its
 pace is not offered as the run's. A tape is a recording of a replay when it has header key 146, or when its saves and its

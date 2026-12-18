@@ -49,7 +49,7 @@ internal static class Seek
         try { tape = TapeFiles.Open(tapeCopy); }
         catch (Exception ex) { r.Detail = $"the tape could not be read: {ex.Message}"; return r; }
         r.OpenMs = tape.OpenMs;
-        PlaybackStatus.SetReplayed(tape.Tape.Header, Path.GetFileName(tapeCopy));
+        PlaybackStatus.SetReplayed(tape.Tape, Path.GetFileName(tapeCopy));
         RunTimer.Use(tape);
         log($"Run timer: the recorded time comes from {RunTimer.SourceOf(tape) switch
         {

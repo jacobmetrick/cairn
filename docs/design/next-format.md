@@ -159,7 +159,7 @@ Checked in the game (v0.114.0 and v0.115.0 `sts2.dll`, 2026-12-11):
 The game resumes a run only from a save, and saves only at a map move, at a fight's end and when an ancient event ends (cairn-old-spgn `spec/design/mid-room-saves.md`); quitting in
 the middle of a room resumes at the last of those saves. So every resume starts exactly at a checkpoint the format holds.
 On every run start from a save, the Recorder looks in its storage for an in-progress tape of the same run (seed,
-start time, character, game mode) and compares the loaded save with that tape's checkpoints. Saves are compared by a
+start time, character, game mode; a co-op joiner's tape can have its own clock's start time, format spec 5.6) and compares the loaded save with that tape's checkpoints. Saves are compared by a
 hash of their JSON with the fields a load changes left out (`num_reloads`, `save_time`; to confirm when built).
 
 | What it finds | What it writes |

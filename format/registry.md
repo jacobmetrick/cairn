@@ -364,7 +364,7 @@ player, before anything it asks or does. Cairn Recorder 1.22.0 on, promised by c
 
 ## 4. Index keys
 
-1 record count, 2 segments, 3 checkpoints, 4 rooms, 5 SHA-256, 6 repacked, 7 claims (core 4.3), 9 integrity (core 4.4:
+1 record count, 2 segments, 3 checkpoints, 4 rooms, 5 SHA-256, 6 repacked, 7 claims (core 4.3; key 5, new: the run's start time as it ended, when not the header's), 9 integrity (core 4.4:
 1 sessions, 2 rollbacks, 3 superseded, 4 multiplayer, 5 faults, 6 incomplete, 10 gaps; keys 7 and 8 of SPGN's
 integrity are not used), 132 console summary (E14). Spec section 4 has the layouts.
 

@@ -64,7 +64,7 @@ internal static class PlayerNames
             var header = tape.Tape.Header;
             if (!tape.Multiplayer || !PlayerNumbers.Promised(header) || players.Count < 2) return;
             string? seed = header.GetText(1);
-            long start = ReplayedRun.OriginalStartTime(header);
+            long start = ReplayedRun.OriginalStartTime(header, tape.Tape.Index?.Claims);
             if (string.IsNullOrEmpty(seed) || start <= 0) return;
 
             bool runMismatched = false;

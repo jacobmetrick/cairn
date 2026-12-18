@@ -285,6 +285,109 @@ public class SessionTapeTests
         Assert.Equal(ResumeAction.NewTape, TapeCatalog.PlanResume(mem, names, Key with { StartTime = 1 }, SaveHash.Of(Save(1, 5))).Action);
     }
 
+    // Every machine stamps a co-op run's start with its own clock; a continued run has the host's. Found 2026-12-18: a
+    // joiner's stamp one second off the host's, and its tape split in two at the save and quit.
+    static byte[] CoopSave(int floor, long start, int runTime, int hp = 70) => Encoding.UTF8.GetBytes(
+        $"{{\"schema_version\":8,\"save_time\":{start + runTime},\"start_time\":{start},\"run_time\":{runTime},\"num_reloads\":0,\"floor\":{floor},\"hp\":{hp}}}");
+
+    /// <summary>A joiner's tape in progress of two rooms, a minute and then <paramref name="runTime"/> seconds into the run.</summary>
+    static string JoinerTape(MemoryTapeStorage mem, long start, int runTime, int hp = 70, RunKey? of = null)
+    {
+        var key = (of ?? Key) with { StartTime = start };
+        string name = TapeCatalog.NewName(key, mem.Files.Keys);
+        var sink = TapeSink.Create(mem, name, Header(key), _ => { });
+        sink.Append(Records.MakeCheckpoint(1, 1, CoopSave(1, start, 60), 8, null, null));
+        sink.Append(Records.MakeCheckpoint(1, 2, CoopSave(2, start, runTime, hp), 8, null, null));
+        sink.Append(Records.MakeAction(1, 1, new byte[] { 1 }, "NetPlayCardAction", 1));
+        sink.Detach();
+        Assert.True(sink.Drain(TimeSpan.FromSeconds(10)));
+        return name;
+    }
+
+    static ResumePlan Joins(MemoryTapeStorage mem, byte[] hostSave, long hostStart, bool joiner = true) =>
+        TapeCatalog.PlanResume(mem, mem.Files.Keys.ToList(), Key with { StartTime = hostStart }, SaveHash.Of(hostSave), null,
+            joiner ? TapeCatalog.Clocks(hostSave).Run : null);
+
+    [Fact]
+    public void A_joiners_tape_goes_on_under_the_hosts_start_time()
+    {
+        var mem = new MemoryTapeStorage();
+        long host = Key.StartTime, own = host + 1;
+        string name = JoinerTape(mem, own, 65);
+        var plan = Joins(mem, CoopSave(2, host, 66), host);
+        Assert.Equal(ResumeAction.Continue, plan.Action);
+        Assert.Equal(name, plan.TapeName);
+        Assert.Equal(own, plan.TapeStart);
+        Assert.Equal(ResumeAction.Rollback, Joins(mem, CoopSave(1, host, 61), host).Action);
+        // The host and single player have the save's own stamp: another one is another run.
+        Assert.Equal(ResumeAction.NewTape, Joins(mem, CoopSave(2, host, 66), host, joiner: false).Action);
+        // A save no checkpoint holds does not say whose it is.
+        Assert.Equal(ResumeAction.NewTape, Joins(mem, CoopSave(3, host, 90), host).Action);
+
+        // It went on from the host's save: from here on the tape knows the host's start time, so a second rejoin is found whatever
+        // it loads, a gap too.
+        var sink = TapeSink.Resume(mem, name, _ => { });
+        sink.Append(Records.MakeSession(5, null, null, null, null, null, null, 0, plan.Checkpoint));
+        sink.Append(Records.MakeCheckpoint(Records.PointStart, 2, CoopSave(2, host, 66), 8, null, null));
+        sink.Append(Records.MakeCheckpoint(1, 3, CoopSave(3, host, 90), 8, null, null));
+        sink.Detach();
+        Assert.True(sink.Drain(TimeSpan.FromSeconds(10)));
+        plan = Joins(mem, CoopSave(3, host, 91), host);
+        Assert.Equal((ResumeAction.Continue, name), (plan.Action, plan.TapeName));
+        plan = Joins(mem, CoopSave(5, host, 200), host);
+        Assert.Equal((ResumeAction.Gap, name), (plan.Action, plan.TapeName));
+        // Not for another run of the seed, even from the same machine.
+        Assert.Equal(ResumeAction.NewTape, Joins(mem, CoopSave(5, host + 900, 200), host + 900).Action);
+    }
+
+    [Fact]
+    public void A_joiner_with_a_wrong_clock_is_told_by_the_run_timer()
+    {
+        long host = Key.StartTime, own = host - 7 * 60;
+        var mem = new MemoryTapeStorage();
+        string name = JoinerTape(mem, own, 600);
+        Assert.Equal(name, Joins(mem, CoopSave(2, host, 602), host).TapeName);
+        // The same state at another time of the run, and one too early to tell (both rooms of one seed played alike).
+        Assert.Equal(ResumeAction.NewTape, Joins(mem, CoopSave(2, host, 640), host).Action);
+        Assert.Equal(ResumeAction.NewTape, Joins(mem, CoopSave(1, host, 60), host).Action);
+    }
+
+    [Fact]
+    public void Two_runs_of_one_seed_are_never_joined()
+    {
+        long first = Key.StartTime, second = first + 400;
+        var mem = new MemoryTapeStorage();
+        JoinerTape(mem, first + 1, 65);
+        // The seed played again by the same players, its tape not there: the same state early on is not the same run.
+        Assert.Equal(ResumeAction.NewTape, Joins(mem, CoopSave(2, second, 65), second).Action);
+        // Both tapes there: each save finds its own.
+        string other = JoinerTape(mem, second - 1, 65, hp: 61);
+        Assert.Equal(other, Joins(mem, CoopSave(2, second, 66, hp: 61), second).TapeName);
+        Assert.NotEqual(other, Joins(mem, CoopSave(2, first, 66), first).TapeName);
+        // Another state of the run, another character, another mode.
+        Assert.Equal(ResumeAction.NewTape, Joins(mem, CoopSave(2, second, 66, hp: 5), second).Action);
+        var apart = new MemoryTapeStorage();
+        JoinerTape(apart, first + 1, 65, of: Key with { Character = "CHARACTER.SILENT" });
+        JoinerTape(apart, first + 1, 65, of: Key with { GameMode = 2 });
+        Assert.Equal(ResumeAction.NewTape, Joins(apart, CoopSave(2, first, 65), first).Action);
+        // Two that fit alike: nothing says which, so neither.
+        var twins = new MemoryTapeStorage();
+        JoinerTape(twins, first + 1, 65);
+        JoinerTape(twins, first + 2, 65);
+        Assert.Equal(ResumeAction.NewTape, Joins(twins, CoopSave(2, first, 65), first).Action);
+    }
+
+    [Fact]
+    public void A_run_that_ended_under_another_start_time_is_matched_by_it()
+    {
+        var header = Header(Key);
+        Assert.Equal(Key.StartTime, ReplayedRun.OriginalStartTime(header, CborValue.NewMap().Set(1, 0ul)));
+        var claims = CborValue.NewMap().Set(ReplayedRun.ClaimsStartTime, 1699999999ul);
+        Assert.Equal(1699999999, ReplayedRun.OriginalStartTime(header, claims));
+        header.Set(ReplayedRun.HeaderKey, new ReplayedRun { StartTime = 5 }.ToCbor());
+        Assert.Equal(5, ReplayedRun.OriginalStartTime(header, claims));
+    }
+
     [Fact]
     public void Take_over_branch_copies_the_source_and_is_never_resumed()
     {

@@ -125,8 +125,9 @@ namespace CairnPlayback.Core
             row.Ascension = (int)(run?.GetInt(2) ?? 0);
             row.Players = (int)(run?.GetInt(6) ?? 1);
             row.Coop = header.Get(Key.HeaderMultiplayer) is CborValue m && m.IsTrue;
-            // A re-record's key 9 is the replay's start; key 146 keeps the original's (format spec 5.13), which names its .run.
-            if (ReplayedRun.OriginalStartTime(header) is long gameStart && gameStart > 0) row.StartTime = gameStart;
+            // A re-record's key 9 is the replay's start; key 146 keeps the original's (format spec 5.13), which names its .run;
+            // a co-op joiner's tape has the host's start in its claims when the run ended under it (format spec 4).
+            if (ReplayedRun.OriginalStartTime(header, index?.Claims) is long gameStart && gameStart > 0) row.StartTime = gameStart;
             row.LocalNetId = header.GetUInt(142);
             row.IdFree = PlayerNumbers.Promised(header);
             if (run?.Get(10) is CborValue acts && acts.IsArray) row.Acts = string.Join(",", acts.Items.Select(a => a.Text ?? ""));

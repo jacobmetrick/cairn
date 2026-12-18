@@ -31,6 +31,9 @@ internal static class GameFacts
     public static bool IsMultiplayer(RunState state) =>
         RunManager.Instance.NetService?.Type != NetGameType.Singleplayer || state.Players.Count > 1;
 
+    /// <summary>This machine is a co-op run's client: the run it continues is the host's save.</summary>
+    public static bool IsJoiner => RunManager.Instance.NetService?.Type == NetGameType.Client;
+
     /// <summary>The player whose anchors are written: the local player, or the first player.</summary>
     public static Player? AnchorPlayer(RunState state)
     {

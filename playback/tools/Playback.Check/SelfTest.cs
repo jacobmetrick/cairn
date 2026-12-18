@@ -1058,6 +1058,10 @@ static class SelfTest
         Check(row.Seed == "SEEDB" && row.Characters == "The Fool" && row.Ascension == 3 && row.Result == "defeat" && row.LastFloor == 4 && !row.Coop && !row.InProgress,
             $"shelf: row facts ({row.Line})");
         Check(row.When == DateTimeOffset.FromUnixTimeSeconds(1797000000).UtcDateTime, "shelf: the recording's start time");
+        // A co-op joiner's tape: its own clock's start in the header, the host's (which names the .run) in the claims.
+        var joiners = new TapeRow();
+        TapeShelf.Fill(joiners, CborValue.NewMap().Set(5, CborValue.NewMap().Set(9, 101ul)), new TapeIndex { Claims = CborValue.NewMap().Set(1, 0ul).Set(ReplayedRun.ClaimsStartTime, 100ul) }, false);
+        Check(joiners.StartTime == 100, "shelf: a joiner's tape by the start time its run ended with");
         File.WriteAllText(Path.Combine(dir, "junk.cairn"), "not a tape");
         var junk = TapeShelf.Describe(Path.Combine(dir, "junk.cairn"), "test", true);
         Check(junk.Error != null && junk.Line.Contains("unreadable"), "shelf: an unreadable file is a row with its error");

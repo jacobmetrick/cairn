@@ -110,6 +110,22 @@ Recorder", as the old one (design section 0). One build for game v0.111, v0.114 
   host sends says `none`, a Steam joiner's own `steam`; test games over ENet have `none` on both sides, so only a real Steam run showed it): continue, rollback or gap in that tape (a new
   segment, Session record, point-0 Checkpoint of the loaded save), else a new tape that starts mid-run (header 143).
   Closed or damaged tapes are never resumed.
+- **A joiner's start time** (1.27.1). Each machine stamps a new co-op run with its own clock
+  (`RunManager.SetUpNewMultiplayer`, `DateTimeOffset.UtcNow` in whole seconds); a continued run has the stamp of the host's
+  save (`SetUpSavedMultiplayer`). So at the first rejoin a joiner's tape carries another start time than the save whenever
+  the two stamps fall in different seconds: with the clocks and the begin message D seconds apart, in about D of the runs
+  (a third at 0.3 s), in all of them from 1 s on. Before 1.27.1 the tape split there: the first one never closed, a second
+  one from mid-run (found 2026-12-18, `coop-four` fast). The host and single player are never affected: only they write
+  saves, so theirs holds their own stamp. Now a joiner (`GameFacts.IsJoiner`) with no tape under the save's start time looks at
+  its other tapes in progress of that seed, character and mode (`TapeCatalog.PlanOtherStart`): one that went on from a
+  save with this start time before (its point-0 checkpoint says so) is this run's; else one that holds the loaded save as a
+  checkpoint, with run timers within 10 s, and stamps within 10 s or at least 2 minutes of play (a wrong clock moves the
+  stamp, not the timer). Two that fit, or none: a new tape, as before, so a first rejoin whose save the tape does not hold
+  (played on without this player) still starts one. `start_time` is out of the save hash. The header keeps the
+  joiner's stamp; the claims' key 5 (format spec 4) has the host's, which names the `.run` on every machine, and Playback
+  0.50.1 matches Run History, player names and re-records (header key 146) by it. `names.json` gets the run under both stamps.
+  Proof (2026-12-18, v0.115.0, a two-player drive whose joiner's stamp a test mod moved): 1 s off with two save and quits, and 7
+  minutes off with one: one closed tape a player, `Cairn.Tape.Check` clean, all four replayed as each player clean.
 - **Session in place** (1.3.0; format spec 5.6, Session key 42 = 3): while recording a replay (`record_unsaved_runs`),
   a fast-forward of the action, hook or choice IDs to below where they stand (`ActionIdLoweredPatch` and the next two
   in `Patches.cs`) is the replayer resetting the counters at the replayed tape's resume without a reload (the old

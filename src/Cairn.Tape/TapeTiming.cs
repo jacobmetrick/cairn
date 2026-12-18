@@ -115,6 +115,9 @@ namespace Cairn.Tape
     {
         public const ulong HeaderKey = 146;
 
+        /// <summary>Index claims key 5 (spec 4): the run's start time as it ended, when the header's is another.</summary>
+        public const ulong ClaimsStartTime = 5;
+
         /// <summary>1: the replayed run's start time (its own key 146 key 1, else its run params key 9), Unix seconds; 0 when unknown.</summary>
         public long StartTime;
         /// <summary>2: the replayed tape's file name, or null.</summary>
@@ -138,11 +141,13 @@ namespace Cairn.Tape
 
         /// <summary>
         /// The start time of the run a tape is of, as the game named its history file: a replayed run's original
-        /// (key 146 key 1), else run params key 9; 0 when the header has neither.
+        /// (key 146 key 1), else the one it ended with (<paramref name="claims"/> key 5, a co-op joiner's tape that went on from
+        /// the host's save), else run params key 9; 0 when there is none.
         /// </summary>
-        public static long OriginalStartTime(CborValue header)
+        public static long OriginalStartTime(CborValue header, CborValue claims = null)
         {
             if (Of(header) is ReplayedRun r && r.StartTime > 0) return r.StartTime;
+            if (claims?.GetInt(ClaimsStartTime) is long ended && ended > 0) return ended;
             var run = header?.Get(5);
             return run != null && run.IsMap && run.GetInt(9) is long start && start > 0 ? start : 0;
         }

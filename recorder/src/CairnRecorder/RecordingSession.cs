@@ -43,6 +43,7 @@ internal sealed partial class RecordingSession
     private readonly TapeSink _sink;
     private readonly PacketWriter _packet = new();
     private readonly bool _incomplete;
+    private long _tapeStart; // the header's run start time (run params key 9), 0 when it has none
     private bool _disarmed, _ended;
     private int _faults;
 
@@ -299,7 +300,8 @@ internal sealed partial class RecordingSession
         // The loaded save holds the real IDs; the checkpoints it is compared with hold stand-ins: the same replacement first.
         byte[]? loadedJson = loaded != null ? _starting.Map.Bytes(Encoding.UTF8.GetBytes(loaded)) : null;
         var plan = loadedJson != null
-            ? TapeCatalog.PlanResume(RecorderStorage.Tapes, RecorderStorage.TapeNames(), key, SaveHash.Of(loadedJson), AsLoaded)
+            ? TapeCatalog.PlanResume(RecorderStorage.Tapes, RecorderStorage.TapeNames(), key, SaveHash.Of(loadedJson), AsLoaded,
+                GameFacts.IsJoiner ? TapeCatalog.Clocks(loadedJson).Run : null)
             : new ResumePlan(ResumeAction.NewTape, null, null, "the loaded save could not be read");
         RecordingSession session;
         if (plan.Action == ResumeAction.NewTape || plan.TapeName == null)
@@ -356,6 +358,7 @@ internal sealed partial class RecordingSession
         }
         var session = new RecordingSession(state, sink, incomplete: startsMidRun != null || resume?.Action == ResumeAction.Gap)
         {
+            _tapeStart = resume?.TapeStart ?? GameFacts.RunStartTime() ?? 0,
             _declared = declared,
             _ids = _starting.Map,
             _scan = _starting.Scan,
@@ -506,6 +509,8 @@ internal sealed partial class RecordingSession
         Unsubscribe();
         if (Current == this) Current = null;
         var claims = CborValue.NewMap().Set(1, result).Set(2, _state.TotalFloor).Set(3, score).Set(4, _state.CurrentActIndex);
+        // A joiner's tape that went on from the host's save: the game names the run's .run by the host's start time (spec 4).
+        if (_tapeStart > 0 && GameFacts.RunStartTime() is { } start && start != _tapeStart) claims.Set(ReplayedRun.ClaimsStartTime, (ulong)start);
         _sink.Close(claims, RecorderConfig.Current.Repack);
         LogRoundTrips();
         ModEntry.Log($"Run ended ({(result == 0 ? "victory" : result == 1 ? "defeat" : "abandoned")}); closing tapes/{_sink.Name}" +

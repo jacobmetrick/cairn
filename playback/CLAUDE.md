@@ -928,6 +928,10 @@ the resume the card's ID (single player, `lastExecutedActionId`), or in co-op ho
 - **Gone:** the pick round for tapes before v0.114 (`UnrecordedTreasureRound`) and the shop buys by price or entry number, all
   for old formats no `.cairn` tape has.
 
+0.50.1: a co-op joiner's tape that went on after a save and quit has its own clock's start time in the header and the host's, which
+names the `.run`, in the index's claims (key 5; Recorder 1.27.1, format spec 4 and 5.6): Run History, the players' names and a
+re-record's header key 146 go by the claims' (`ReplayedRun.OriginalStartTime(header, claims)`).
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
