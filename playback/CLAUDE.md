@@ -941,7 +941,6 @@ Any player who clicks on quickly met it, single player too. Proof (2026-12-18, v
 with a Back at every decision. v0.114.0: 30 tapes of `rra22`, the co-op ones as both players, clean.
 All co-op scripts at fast pace: no difference in an action's order left; what is left is below, and a joiner's run in two tapes (the Recorder's
 matter: its start time is each machine's own until the first load; fixed in Recorder 1.27.1).
-**Known and left:** the host's console leaving a room while another player's event rewards are open waits 10 s (`coop-back`), no difference.
 
 0.50.3: **a loaded fight's room entry between its monsters' first moves and a combat-start relic** is no divergence. A Dread run with
 Delicate Frond (fills the empty potion slots as a combat starts, two NonCombatGeneration draws each; sts2-envs' `solo-dread`, floor 44)
@@ -960,6 +959,10 @@ first (messages from two machines can cross). Proof (v0.115.0, 2026-12-18): the 
 `coop-four` and `coop-acts` runs as each of four players, 32 of 32 clean (12 late votes passed over; they stopped there before); a Back at
 every decision over one (274): no checksum differs, only the merchant's exit waits as before. v0.114.0: 16 tapes of `rra22` as each of two players and
 780RCDWGJ94Z (shared votes, converted), clean.
+
+0.50.5: **rewards a teammate left open as the party leaves the room** (`coop-back`: the host's console `room` with an event's rewards open). Their game
+skips them as it leaves (`RewardSetSkippedMessage`), the room change here waited for that word, and the replay waited for the room change before sending
+it: 10 s, no difference. Once the rooms are changing it is sent. Proof: four `coop-back` tapes as each player, and 24 other co-op and solo tapes (v0.114.0, v0.115.0) as two players, clean. Left: a Back at that very step still waits 5 s.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
