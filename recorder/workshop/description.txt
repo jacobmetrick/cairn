@@ -1,5 +1,7 @@
 Cairn Recorder records your Slay the Spire 2 runs (solo and co-op) to compact local .cairn tape files so you can rewatch them inside the game with [b]Cairn Playback[/b].
 
+[b]Why Cairn exists:[/b] to preserve everything about the runs you've played, to replay them as accurately as possible, and to help players learn and grow at the game by analyzing their replays.
+
 [h2]Features[/h2]
 [list]
 [*]Records solo and co-op runs automatically in the background. Nothing to start or stop.
