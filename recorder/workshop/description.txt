@@ -16,6 +16,7 @@ Companion Mod
 
 Bug Reports & Community
 - Report problems and share feedback on the Cairn Discord server: https://discord.gg/7YFtcpJ8Bk
+- Source code: https://github.com/jacobmetrick/cairn
 - In #bug-reports, attach the run's tape: on its Run History page click "Show tape file" (for an unfinished run, also attach the .cairn.tail file beside it).
 - A tape holds every player's actions in that run (teammates' included), the mod list and versions, map drawings, and dates and play times. It holds no Steam IDs or names. Anyone on the server can download a posted tape, so ask your teammates before posting a co-op run.
 
