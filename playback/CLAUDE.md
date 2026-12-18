@@ -867,6 +867,24 @@ from each of the three tapes (v0.114.0, rest sites skipped): clean, no checksum 
 before: in 1H9XWQB2V0BH's shared event (floor 6) a Back from one's own rewards to the option, while another player's are still
 up, waits 6 s and then loads.
 
+0.49.2: **a card clicked behind one that asks for a choice** (Survivor, then a Strike before the choice opens). The game
+queues the second card, gives it an action ID, and cancels it as the choice opens; Survivor's resume takes the next ID. The
+tape says so (`action_cancelled`, key 8 the ID), but only an input action moved the replay's counter on (`SkipSpentActionIds`,
+kept for tapes without the record), so the resume ran with the cancelled card's ID and every checksum up to the next input
+differed (`lastExecutedActionId`, nothing else in the state). Now the counter goes past a cancelled player action's ID before
+the game gives any ID out, to a resume or a hook too (`CancelledIds`, `ReplayScript.SkipCancelledIds`); cancelled actions the
+game queues by itself (hooks, the ready signal, the host's map move) are left out, as the replay's game cancels its own.
+Any player can do this, alone or in co-op, at normal speed: the Recorder was right, old tapes replay clean.
+Proof (v0.115.0, 2026-12-18): FOURTAPE01's four tapes as each of the four players, 16 of 16 clean (each differed before);
+sts2-envs' `solo-quick` and `coop-quick` (cards clicked behind Survivor and behind the fight's last card), recorded in real
+time, clean as each player with a Back at every decision; the old build differs on their first recordings, single player too.
+v0.114.0: 16 tapes of `rra22` (four long solo, all co-op of three runs) clean from the start.
+**Known and left, found by the same fast co-op runs, the same on 0.49.0:** a teammate's choice that reached the recording
+machine before their card ran there (it was behind) stands before the card on the tape, and watched as that teammate the
+replay waits for a choice nobody asks yet; a ModState record between a resume and its room entry ends the echo marking
+(`MarkResumeEchoes`), so a save and quit on a rewards screen with such a mod state stops there; and a Back at every decision
+differs after Dualcast (FOURTAPE01 #41, #296).
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
@@ -1114,7 +1132,7 @@ start or resume, point 0; a fight end, point 2, is loaded only by Back and the o
 ## Build
 
 `powershell -ExecutionPolicy Bypass -File playback\build.ps1 [-GamePath <a copy in sts2-envs\builds>] [-OutDir DIR]`
-writes `DIR\CairnPlayback\` (dll, manifest, LICENSE): one build for game v0.114 and v0.115 (0.49.0; `../src/CLAUDE.md`, "What
+writes `DIR\CairnPlayback\` (dll, manifest, LICENSE): one build for game v0.114 and v0.115 (since 0.49.0; `../src/CLAUDE.md`, "What
 differs between game versions"), compiled against the newest copy beside the one given. It never installs anything; sts2-envs `tools\Build-CairnMods.ps1` calls exactly this.
 It does not start on any other game version (0.48.0: the gate both mods share, `GameGate` in `../src/CLAUDE.md`, with a test
 override in `config.json`).

@@ -109,6 +109,41 @@ public sealed class ReplayScript
         return -1;
     }
 
+    private Dictionary<int, HashSet<long>>? _cancelledIds;
+
+    /// <summary>
+    /// The action ID the replay's game has to give out next, when its counter is at <paramref name="next"/>: past the IDs
+    /// the recording's game gave to a player's actions it then cancelled (`action_cancelled`: a card queued behind one that
+    /// asks for a choice, or behind the fight's last). The replay never queues those, so their IDs are spent here. The
+    /// actions the game queues by itself are left out: the replay's game queues and cancels them too. IDs are unique up to
+    /// a Session, which can restart them, so only the stretch the replay stands in (<paramref name="cursor"/>) is read; in
+    /// it the record can come before or after the resume that took the next ID (a co-op client can have the resume first).
+    /// </summary>
+    public uint SkipCancelledIds(uint next, int cursor)
+    {
+        if (_cancelledIds == null)
+        {
+            var all = new Dictionary<int, HashSet<long>>();
+            int start = 0;
+            for (int i = 0; i < Steps.Count; i++)
+            {
+                if (Steps[i].Record is SessionRecord) start = i;
+                if (Steps[i].Role is StepRole.Discarded or StepRole.ResumeEcho
+                    || Steps[i].Record is not AuxRecord { AuxType: AuxRecord.ActionCancelled, GameActionId: { } id } x
+                    || x.DataText is not { } type || type == "GenericHookGameAction" || DerivedActionTypes.Contains("Net" + type)) continue;
+                if (!all.TryGetValue(start, out var ids)) all[start] = ids = new HashSet<long>();
+                ids.Add(id);
+            }
+            _cancelledIds = all;
+        }
+        if (_cancelledIds.Count == 0) return next;
+        int from = Math.Min(cursor, Steps.Count - 1);
+        while (from > 0 && Steps[from].Record is not SessionRecord) from--;
+        if (_cancelledIds.TryGetValue(Math.Max(from, 0), out var spent))
+            while (spent.Contains(next)) next++;
+        return next;
+    }
+
     /// <summary>
     /// The player a record belongs to: actions, choices and aux records by key 3, reward claims, purchases and rest
     /// options by their owner keys, a teammate's message by its sender. Null for records with no player.

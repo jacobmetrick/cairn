@@ -145,6 +145,7 @@ internal static class ResumeOrder
     /// <summary>The record of a player's action still to come in this fight that holds the game's next action ID, or null.</summary>
     private static int? LaterOwner(ReplayController c)
     {
+        CancelledIds.Skip();
         uint next = RunManager.Instance.ActionQueueSet.NextActionId;
         for (int i = c.Cursor; i < c.Script.Steps.Count && i < c.Cursor + LookAhead; i++)
         {
@@ -155,6 +156,40 @@ internal static class ResumeOrder
         }
         return null;
     }
+}
+
+/// <summary>
+/// The game cancels a player's queued card plays when their running card asks for a choice (and any at a fight's end); each
+/// had its action ID already. The tape says so and the replay never queues them, so before the game gives an ID to
+/// anything, a resume too, its counter goes past theirs (<see cref="ReplayScript.SkipCancelledIds"/>). Before 0.49.2 only an
+/// input action moved it on, so a resume right after a cancelled card ran with the cancelled card's ID, which the state
+/// checksum reads (<c>lastExecutedActionId</c>: FOURTAPE01, Survivor, 41 recorded and 40 replayed).
+/// </summary>
+internal static class CancelledIds
+{
+    internal static void Skip()
+    {
+        if (ReplayController.Active is not { } c) return;
+        var queues = RunManager.Instance.ActionQueueSet;
+        uint next = queues.NextActionId, to = c.Script.SkipCancelledIds(next, c.Cursor);
+        if (to == next) return;
+        queues.FastForwardNextActionId(to);
+        c.Log.Line($"Action IDs {next}..{to - 1} skipped: the recording's game cancelled the actions that had them.");
+    }
+}
+
+[HarmonyPatch(typeof(ActionQueueSet), nameof(ActionQueueSet.ResumeActionWithoutSynchronizing))]
+internal static class CancelledIdsAtResume
+{
+    [HarmonyPrefix]
+    public static void Prefix() => CancelledIds.Skip();
+}
+
+[HarmonyPatch(typeof(ActionQueueSet), nameof(ActionQueueSet.EnqueueWithoutSynchronizing))]
+internal static class CancelledIdsAtEnqueue
+{
+    [HarmonyPrefix]
+    public static void Prefix() => CancelledIds.Skip();
 }
 
 [HarmonyPatch(typeof(ActionQueueSynchronizer), "ResumeActionAfterPlayerChoice")]

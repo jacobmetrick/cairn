@@ -197,6 +197,7 @@ static class SelfTest
             Lines();
             Script();
             CoopScript();
+        CancelledActionIds();
             ResumeScript();
             ConsoleCommands();
             PlainText();
@@ -865,6 +866,35 @@ static class SelfTest
             "the recording seat's own view is unchanged");
         Check(view.StartingAfter(1).LocalPlayerId == mate, "a seek keeps the watched seat");
         Throws<ArgumentException>(() => ReplayScript.Build(records, new[] { mate, me }, me, 7), "a seat to watch that is not one of the players is refused");
+    }
+
+    /// <summary>Action IDs the recording's game gave to a player's actions it then cancelled (0.49.2).</summary>
+    static void CancelledActionIds()
+    {
+        CborValue Cancelled(string type, int id) =>
+            CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "action_cancelled").Set(3, 1).Set(4, type).Set(8, (ulong)id);
+        CborValue Resumed(int id) => CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "action_resumed").Set(3, 1).Set(8, (ulong)id);
+        var records = new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Bnd(0, 0)),
+            Rec(1, Cp(1, 0, Save("SEEDX", 99, 10))),
+            Rec(2, Cancelled("PlayCardAction", 40)),             // before the resume that took 41, as on the host's tape
+            Rec(3, Resumed(39)),
+            Rec(4, Resumed(43)),                                 // and after it, as on a client's
+            Rec(5, Cancelled("PlayCardAction", 44)),
+            Rec(6, Cancelled("PlayCardAction", 45)),
+            Rec(7, Cancelled("GenericHookGameAction", 47)),
+            Rec(8, Cancelled("ReadyToBeginEnemyTurnAction", 48)),
+            Rec(9, CborValue.NewMap().Set(0, (ulong)Kind.Session).Set(2, 1).Set(42, 3)),
+            Rec(10, Cancelled("EndPlayerTurnAction", 3)),
+        };
+        var s = ReplayScript.Build(records);
+        Check(s.SkipCancelledIds(40, 3) == 41 && s.SkipCancelledIds(40, 0) == 41 && s.SkipCancelledIds(39, 2) == 39 && s.SkipCancelledIds(41, 3) == 41,
+            "a cancelled card's action ID is skipped, its neighbours are not");
+        Check(s.SkipCancelledIds(44, 4) == 46, "several cancelled cards in a row, written after the resume, are skipped together");
+        Check(s.SkipCancelledIds(47, 5) == 47 && s.SkipCancelledIds(48, 5) == 48, "a cancelled action the game queues by itself keeps its ID: the replay's game queues it too");
+        Check(s.SkipCancelledIds(40, 10) == 40 && s.SkipCancelledIds(3, 10) == 4 && s.SkipCancelledIds(3, 5) == 3 && s.SkipCancelledIds(3, 99) == 4,
+            "cancelled IDs count only up to a Session, which restarts them");
     }
 
     /// <summary>Sessions (format spec 5.6): a reload's room entry is an echo, a Session in place echoes nothing.</summary>

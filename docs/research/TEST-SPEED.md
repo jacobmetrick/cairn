@@ -41,11 +41,11 @@ builds, for a day; `-Force` checks again.
 
 ## Not changed, for the user to decide
 
-1. **Co-op scripts at full speed** (45 minutes to perhaps 15). They stay at real time, because the network between the
-   games does: in fast games the players' actions overlap differently. One of four fast four-player runs replayed with a
-   different `lastExecutedActionId` after a card with a choice; two real-time runs were clean. Too few to say whether it
-   is an effect of the speed or an order of actions that a slow connection could also cause and Playback gets wrong. Worth
-   explaining first: if it is the second, it is a bug players can meet.
+1. **Co-op scripts at full speed** (45 minutes to about 17). The difference seen once in four fast runs is explained: not the
+   speed but a Playback bug any player could meet (a card clicked behind one that asks for a choice; fixed in Playback
+   0.49.2, `playback/CLAUDE.md`). Fast co-op runs show orders of actions that a slow connection or a slower machine also
+   makes. All the co-op scripts at full speed then found two more bugs of that kind, open on 2026-12-18 (same place, "Known
+   and left"). Once those are fixed co-op can go fast by default; until then it would report them in about every pass.
 2. **Scripted runs on the CI machine**, nightly. It is free about 90% of the day. Medium work: the driver has only been
    run on Windows.
 3. **Only the tours a change can reach**: for a new game version, the tours of new and changed content first
