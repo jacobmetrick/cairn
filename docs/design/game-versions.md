@@ -87,10 +87,14 @@ release.
 ### 4.2 The version gate
 
 `min_game_version` only keeps a mod off **older** games. Nothing in the game keeps it off newer ones, so each mod needs
-its own gate. Playback has one (`GameBuild.Matches`, then patch classes one at a time through `PatchEach`). **The
-Recorder has neither:** it calls `PatchAll` on any game at or above its minimum, and `PatchAll` stops at the first class
-that fails, leaving the earlier ones patched. Both mods will share one gate and one `PatchEach` in `src/Cairn.Mods/Game/`.
-That part is worth doing before the first Workshop upload, whatever is decided about the rest.
+its own gate. Playback has one (`GameBuild.Matches`). **The Recorder has none:** on a newer game whose names all still
+match, it patches and records, untested. Both mods will share one gate in `src/Cairn.Mods/Game/`. That part is worth doing
+before the first Workshop upload, whatever is decided about the rest.
+
+**What a failed patch means differs.** Playback applies its patch classes one at a time and goes on without one that fails
+(`PatchEach`). The Recorder must not: it would write tapes that lack records, with nothing to say so. One class that throws
+turns recording off, as it does today, and the patches already applied are taken off again. A patch a line lacks on
+purpose says so through `Prepare()`.
 
 - a line in the window: runs;
 - a patch release of a line in the window: runs, with a note in the log;
@@ -326,7 +330,7 @@ build is untested. Frozen-only builds are kept as the way a line leaves the wind
 3. **Recorder and Playback:** the same window. With at most one retiring line, a difference between them saves little.
 4. **Frozen releases:** GitHub releases with a JSON index (section 4.8).
 5. **Order of work:**
-   1. the Recorder's version gate and the shared `PatchEach`, on today's builds (before the first upload);
+   1. a version gate shared by both mods, on today's builds (before the first upload);
    2. the layer, the binding check and one DLL for v0.114 and v0.115, against the tapes that exist. **Then decide** (below);
    3. then v0.111, if `public` is still on it: its calls, its corpus, its run-flow waits.
 
@@ -354,7 +358,7 @@ and a member, on .NET 9.0.23 with the game's own Harmony (2026-12-18).
 | Ban typed references to optional types altogether | Not taken: isolated typed classes loaded fine on the older library, and the compiler still checks them | 4.3 |
 | `CreateDelegate` can't bind an instance method to `object` | Confirmed: the first version's sketch would have thrown | 4.3 |
 | A `(major, minor)` value instead of an enum | Taken | principle 5 |
-| The Recorder has no version gate and no `PatchEach` | Confirmed | 4.2 |
+| The Recorder has no version gate and no `PatchEach` | The gate: confirmed. `PatchEach` would be wrong for it | 4.2 |
 | The game mode is run params key 3, not header key 3 | Confirmed, corrected here and in the research note | 4.6 |
 | Set the custom-run key on v0.111 so readers need no special case | Taken, but readers still must map mode 3 | 4.6 |
 | Adding v0.111 after the layer is proven is low-risk | Not so | 6 |
