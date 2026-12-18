@@ -949,7 +949,7 @@ room for it). VW1VLVVB5EQU (3 picks) and BMK3VTXB1KD8 replay clean.
 **Mod build check (0.25.0, the user's rules of 2026-12-13).** A tape recorded on another game version or with a
 different set of gameplay mods is refused before it starts (`Core/ModBuildCheck.cs`, game-free; `Mods/ModBuildGate.cs`
 in the game). The rules, as the user chose them:
-- **Game version** (header key 2): the running game's major.minor, as the mod builds themselves refuse (`GameBuild.Matches`);
+- **Game version** (header key 2): the running game's major.minor, as the mod builds themselves refuse (`GameGate`, `../src/CLAUDE.md`);
   a patch difference (v0.114.0 on v0.114.1) is a note in the replay log. Older versions are refused like newer ones:
   no `.cairn` tape from before v0.114 exists (the new Recorder builds for v0.114 on), and a v0.114 tape imported into
   v0.115 doesn't start. (`TapeDecoder.UnrecordedTreasureRound`, the old world's pre-v0.114 treasure pick, stays but is
@@ -1100,7 +1100,8 @@ start or resume, point 0; a fight end, point 2, is loaded only by Back and the o
 `powershell -ExecutionPolicy Bypass -File playback\build.ps1 -GamePath <sts2-envs builds\v0.114.0> [-OutDir DIR]`
 writes `DIR\CairnPlayback\` (dll, manifest with `min_game_version` set to the game copy's, LICENSE). It compiles
 against the copy it is given and never installs anything; sts2-envs `tools\Build-CairnMods.ps1` calls exactly this.
-The dll refuses to patch a game whose major.minor differs from the copy it was built against. Builds for v0.114 and
+The dll refuses to patch a game whose major.minor differs from the copy it was built against (0.48.0: the gate both mods
+share, `GameGate` in `../src/CLAUDE.md`, with a test override in `config.json`). Builds for v0.114 and
 v0.115.
 
 ## Check, replay and seek (headless, in a `-World cairn` env)

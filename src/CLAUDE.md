@@ -52,6 +52,14 @@
   number, never storing Steam IDs or raw account IDs; sanitized plain text, capped at 500 runs). Written by Recorder
   1.24.0, read by Playback 0.45.0 via `ModFiles.SiblingStorage`.
 
+- **`Game/GameGate.cs`** (game-free; the recorder's unit tests compile it) and **`GameGate.Game.cs`**: whether a mod runs
+  on the game it finds itself in (2026-12-18, step 1 of `../docs/design/game-versions.md`). Each mod asks
+  `GameGate.For(modId)` first thing in its initializer: only the line it was built for (`Sts2GameTarget`; a patch release
+  belongs to its line) runs, and an unknown version is refused. `min_game_version` keeps a mod off older games only.
+  `allow_untested_game_version` in the mod's `config.json` overrides it for a test: off, on no settings screen, not in the
+  file a mod writes, and read only when the mod would be refused. The rest of each initializer is a method of its own
+  (`Start`, `NoInlining`), so a game that lacks what it uses is refused instead of failing the initializer.
+
 ## Outside reads (rule 5)
 
 What each mod reads outside its own storage, and what it uses (2026-12-12, game v0.114 and v0.115; Recorder 1.9.1,

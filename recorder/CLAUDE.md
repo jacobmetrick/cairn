@@ -267,6 +267,17 @@ closing are in `Mods/ModChoices.cs`'s `OverlayPatches`. Header key 146 (registry
 `ReplayedTape` (Playback 0.29.0, by reflection in `PlaybackLink`). `playback/docs/DECISION-TIMING.md` has the whole
 story; MIGRATION-MEASURES "Decision timing" the size (about +4 KB on a played full run).
 
+## Which games it runs on, and patches all or none (1.25.0)
+
+`ModEntry.Initialize` asks the shared gate (`../src/CLAUDE.md`, `GameGate`) before anything else: on another game line
+than the build's, nothing is moved, patched or recorded, and one log line says why. Before 1.25.0 nothing kept it off a
+newer game, where every patch may apply while the game behaves differently.
+
+`PatchAllOrNone` applies the classes Harmony's `PatchAll` takes (the same 69 methods, 2026-12-18). One that throws takes
+the others off again and recording stays off for the launch. **Never go on without a failed class, as Playback's
+`PatchEach` does:** the tapes would lack what it records and nothing on them would say so. A patch a game version may lack
+says so in `Prepare()`.
+
 ## Not ported yet (later steps of design 11.3)
 
 The run-end patch drift Fault. The old recorder's built-in mod declarations

@@ -83,6 +83,10 @@ internal sealed class RecorderConfig
     /// </summary>
     [JsonPropertyName("record_replays"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool RecordReplays { get; set; }
 
+    /// <summary>A test setting, off by default and not written: run on a game version this build is not for. Read by
+    /// <see cref="GameGate"/> before this class is; here so that a save keeps it.</summary>
+    [JsonPropertyName(GameGate.OverrideKey), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool AllowUntestedGameVersion { get; set; }
+
     /// <summary>Repack a closed tape at quality 11 (spec 3.4). On by default.</summary>
     [JsonPropertyName("repack")] public bool Repack { get; set; } = true;
 

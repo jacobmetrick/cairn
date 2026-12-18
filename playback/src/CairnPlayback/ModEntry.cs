@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Modding;
@@ -18,17 +19,21 @@ public static class ModEntry
     public static string BuildLabel =>
         $"{typeof(ModEntry).Assembly.GetName().Version?.ToString(3)} for game v{GameBuild.Target}";
 
-    /// <summary>False when the running game is not the build this copy was compiled for: nothing is patched then.</summary>
+    /// <summary>False when this copy does not run on this game (<see cref="Cairn.Mods.GameGate"/>): nothing is patched then.</summary>
     public static bool Enabled { get; private set; }
 
     public static void Initialize()
     {
-        string running = GameBuild.RunningVersion ?? "unknown";
-        if (!GameBuild.Matches(GameBuild.RunningVersion))
-        {
-            LogError($"{BuildLabel}.x, but this game is {running}. Not loaded: install the Cairn Playback build for {running}.");
-            return;
-        }
+        var gate = Cairn.Mods.GameGate.For(PlaybackStorage.ModId);
+        if (gate.Message != null) LogError(gate.Message);
+        if (gate.Runs) Start();
+    }
+
+    /// <summary>A method of its own: a game this build is not for may lack what it uses, and .NET would then fail
+    /// <see cref="Initialize"/> before the gate is asked.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void Start()
+    {
         var harmony = new Harmony(HarmonyId);
         PatchEach(harmony);
         // Each on its own, failing safe (Run History stays the game's own where one does not apply).
@@ -37,7 +42,7 @@ public static class ModEntry
         Enabled = true;
         try { PlaybackStorage.Migrate(); }
         catch (Exception ex) { LogError($"Moving the old folder's tapes failed; they stay there. {ex}"); }
-        Log($"{BuildLabel}.x loaded on game {running}.");
+        Log($"{BuildLabel}.x loaded on game {GameBuild.RunningVersion ?? "unknown"}.");
     }
 
     /// <summary>

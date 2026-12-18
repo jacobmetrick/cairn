@@ -66,6 +66,11 @@ internal sealed class PlaybackConfig
     [JsonPropertyName("debug_capture"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool DebugCapture { get; set; }
 
+    /// <summary>A test setting, off by default and not written: run on a game version this build is not for. Read by
+    /// <see cref="Cairn.Mods.GameGate"/> before this class is; here so that a save keeps it.</summary>
+    [JsonPropertyName(Cairn.Mods.GameGate.OverrideKey), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AllowUntestedGameVersion { get; set; }
+
     /// <summary>Draw the game under a Back's or a seek's cover (0.17.0, <see cref="DrawingOff"/>): false by default, so
     /// the game's scene is not drawn while the cover is up; true keeps drawing on, for a windowed comparison.</summary>
     [JsonPropertyName("draw_under_cover")] public bool DrawUnderCover { get; set; }

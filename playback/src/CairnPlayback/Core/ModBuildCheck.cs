@@ -23,7 +23,7 @@ public sealed record ModBuildVerdict(string? Reason, IReadOnlyList<string> Notes
 /// another game version or a differently modded game is refused before it starts, and Run History says why on its page.
 /// <list type="bullet">
 /// <item>The game version (header key 2) must have the running game's major.minor, as the mod builds refuse by
-/// major.minor (<c>GameBuild.Matches</c>); a patch difference is a note. Older versions are refused too: the replay
+/// major.minor (<c>Cairn.Mods.GameGate</c>); a patch difference is a note. Older versions are refused too: the replay
 /// decodes the tape's actions with the running game's code.</item>
 /// <item>The mods (header key 3, key 130's builds): a mod that affects gameplay must be loaded on both sides at the same
 /// version, so one missing, one added or one at another version refuses. A mod whose manifest says

@@ -1,6 +1,7 @@
 # Several game versions: one mod build, one tape format, frozen old builds
 
-**Proposal for review, 2026-12-18, revised the same day after three reviews by another agent. Nothing here is built.** It follows
+**Proposal for review, 2026-12-18, revised the same day after three reviews by another agent. Built so far: step 1 of section 7,
+the version gate (Recorder 1.25.0, Playback 0.48.0). The rest is not.** It follows
 the v0.111.1 investigation (`../research/PUBLIC-BRANCH-V0111.md`) and a look at how Spire Mentor (the old world's
 `engine/`, cairn-old-spgn) runs one mod on four game builds. It replaces, if agreed, the "one build per game version"
 rule in `../WORKSHOP-READINESS.md` and the compile-time symbols of `../../src/Cairn.Mods/Cairn.Mods.props`. Section 8
@@ -87,9 +88,9 @@ release.
 ### 4.2 The version gate
 
 `min_game_version` only keeps a mod off **older** games. Nothing in the game keeps it off newer ones, so each mod needs
-its own gate. Playback has one (`GameBuild.Matches`). **The Recorder has none:** on a newer game whose names all still
-match, it patches and records, untested. Both mods will share one gate in `src/Cairn.Mods/Game/`. That part is worth doing
-before the first Workshop upload, whatever is decided about the rest.
+its own gate. Until 1.25.0 the Recorder had none: on a newer game whose names all still matched, it would have patched and
+recorded, untested. **Built (2026-12-18):** both mods ask one gate, `GameGate` in `src/Cairn.Mods/Game/`, for the one line
+each build is for; step 2 makes that a window.
 
 **What a failed patch means differs.** Playback applies its patch classes one at a time and goes on without one that fails
 (`PatchEach`). The Recorder must not: it would write tapes that lack records, with nothing to say so. One class that throws
@@ -330,7 +331,7 @@ build is untested. Frozen-only builds are kept as the way a line leaves the wind
 3. **Recorder and Playback:** the same window. With at most one retiring line, a difference between them saves little.
 4. **Frozen releases:** GitHub releases with a JSON index (section 4.8).
 5. **Order of work:**
-   1. a version gate shared by both mods, on today's builds (before the first upload);
+   1. a version gate shared by both mods, on today's builds (before the first upload). **Done 2026-12-18**;
    2. the layer, the binding check and one DLL for v0.114 and v0.115, against the tapes that exist. **Then decide** (below);
    3. then v0.111, if `public` is still on it: its calls, its corpus, its run-flow waits.
 
