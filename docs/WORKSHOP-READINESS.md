@@ -69,7 +69,7 @@ Both templates default to `"visibility": "private"`.
    updates push to the same Workshop item IDs.
 4. **Go public** only after `status` reports `approved` on both mods, private Workshop subscription testing passes in
    real Steam, and pre-launch items (second real Steam co-op run, current-version regression sweep) are complete. Bug reports at
-   launch go through the Workshop page and GitHub or Discord, not a server (the user, 2026-12-17): the description says
+   launch go through the Cairn Discord server (https://discord.gg/7YFtcpJ8Bk), not a server of ours (the user, 2026-12-17): the description says
    where to report and what a tape holds (every player's actions, teammates' included; mods and versions; map drawings;
    no Steam IDs).
 

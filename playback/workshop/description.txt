@@ -15,5 +15,10 @@ Privacy & Safety
 Companion Mod
 - To record your own runs, install Cairn Recorder as well. Cairn Playback does not hard-require Cairn Recorder if you only want to import and watch tapes shared by friends.
 
+Bug Reports & Community
+- Report problems and share feedback on the Cairn Discord server: https://discord.gg/7YFtcpJ8Bk
+- In #bug-reports, attach the run's tape: on its Run History page click "Show tape file" (for an unfinished run, also attach the .cairn.tail file beside it).
+- A tape holds every player's actions in that run (teammates' included), the mod list and versions, map drawings, and dates and play times. It holds no Steam IDs or names. Anyone on the server can download a posted tape, so ask your teammates before posting a co-op run.
+
 Disclaimer
 - Cairn Playback is an unofficial, free, open-source community mod (MIT license) and is not affiliated with, endorsed by, or sponsored by Mega Crit.
