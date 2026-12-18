@@ -237,6 +237,36 @@ public sealed class ReplayScript
     }
 
     /// <summary>
+    /// The page of the shared event that the vote at step <paramref name="at"/> is for: the message's own
+    /// (<paramref name="messagePage"/>, null when it is no vote), or for the recording player's event option the outcomes their
+    /// game had by then in this room. Null when the step is no vote.
+    /// </summary>
+    public uint? VotePage(int at, Func<NetMessageRecord, uint?> messagePage)
+    {
+        if (Steps[at].Record is NetMessageRecord message) return messagePage(message);
+        if (Steps[at].Record is not AuxRecord { AuxType: AuxRecord.EventOption }) return null;
+        uint page = 0;
+        for (int i = at - 1; i >= 0 && !BeginsRoom(Steps[i]); i--)
+            if (Steps[i] is { Role: not (StepRole.Discarded or StepRole.ResumeEcho), Record: NetMessageRecord { TypeName: "SharedEventOptionChosenMessage" } }) page++;
+        return page;
+    }
+
+    /// <summary>
+    /// The vote at step <paramref name="at"/> came too late to count, when the shared event is on <paramref name="livePage"/>: its page is
+    /// over, and the player had voted on it before (they clicked again as the vote was decided, 0.50.4). A
+    /// player's only vote on a page is never too late: the page can't be over without it.
+    /// </summary>
+    public bool IsLateVote(int at, uint livePage, Func<NetMessageRecord, uint?> messagePage)
+    {
+        if (VotePage(at, messagePage) is not { } page || page >= livePage || OwnerOf(Steps[at].Record) is not { } voter) return false;
+        for (int i = at - 1; i >= 0 && !BeginsRoom(Steps[i]); i--)
+            if (Steps[i].Role is not (StepRole.Discarded or StepRole.ResumeEcho) && OwnerOf(Steps[i].Record) == voter && VotePage(i, messagePage) == page) return true;
+        return false;
+    }
+
+    private static bool BeginsRoom(ReplayStep s) => s.Record is SessionRecord or BoundaryRecord { Type: BoundaryType.RoomEnter };
+
+    /// <summary>
     /// The player a record belongs to: actions, choices and aux records by key 3, reward claims, purchases and rest
     /// options by their owner keys, a teammate's message by its sender. Null for records with no player.
     /// </summary>

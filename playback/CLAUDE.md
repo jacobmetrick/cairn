@@ -941,9 +941,7 @@ Any player who clicks on quickly met it, single player too. Proof (2026-12-18, v
 with a Back at every decision. v0.114.0: 30 tapes of `rra22`, the co-op ones as both players, clean.
 All co-op scripts at fast pace: no difference in an action's order left; what is left is below, and a joiner's run in two tapes (the Recorder's
 matter: its start time is each machine's own until the first load; fixed in Recorder 1.27.1).
-**Known and left:** a second vote for a shared event's option that crosses with the outcome on its way (the player clicked again as the vote was
-decided): watched as that player the replay looks for an option that is gone (`coop-four` at fast pace, "option is not offered"; the same on 0.49.4).
-And the host's console leaving a room while another player's event rewards are open waits 10 s (`coop-back`), no difference.
+**Known and left:** the host's console leaving a room while another player's event rewards are open waits 10 s (`coop-back`), no difference.
 
 0.50.3: **a loaded fight's room entry between its monsters' first moves and a combat-start relic** is no divergence. A Dread run with
 Delicate Frond (fills the empty potion slots as a combat starts, two NonCombatGeneration draws each; sts2-envs' `solo-dread`, floor 44)
@@ -953,6 +951,15 @@ state checksum (RNG counters, HP and potions in it) is the same. 0.39.1's rule f
 potions too (`StateSnapshot.Between`); gold, deck, max HP and relics must still match.
 Proof (2026-12-18, envs `cn-dread-114`, `cn-dread-115`): `Drive-All.ps1 -Only solo-dread -Back` on v0.114.0 and v0.115.0, 464 decisions with 489
 Backs each, no checksum of 1,620 differing, plain replays clean; 0.50.0 had 2 divergences on the same v0.115.0 tape (the counter, the potion).
+
+0.50.4: **a second vote in a shared event that crosses with the outcome** (a player clicks again as the vote is decided). The game ignores it, as its
+page is over. Watched as that player, the replay looked for the option on the page now up: not there, it stopped after 20 s; an option
+at the same place would have been clicked. Now such a vote is passed over (`ReplayScript.IsLateVote`, `CoopView.IsLateVote`): its page is
+over in the live event, and the tape has an earlier vote of that player on it. A player's only vote always counts, also when the tape has the outcome
+first (messages from two machines can cross). Proof (v0.115.0, 2026-12-18): the eight tapes of two fast
+`coop-four` and `coop-acts` runs as each of four players, 32 of 32 clean (12 late votes passed over; they stopped there before); a Back at
+every decision over one (274): no checksum differs, only the merchant's exit waits as before. v0.114.0: 16 tapes of `rra22` as each of two players and
+780RCDWGJ94Z (shared votes, converted), clean.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

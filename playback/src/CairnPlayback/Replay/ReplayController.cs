@@ -835,6 +835,8 @@ internal sealed partial class ReplayController
         {
             case ActionRecord action:
                 return await InputActionAsync(step, action);
+            case AuxRecord { AuxType: AuxRecord.EventOption } when CoopView.IsLateVote(this, step):
+                return true;
             case AuxRecord { AuxType: AuxRecord.EventOption } aux:
                 return await UiDriver.ChooseEventOptionAsync(this, step, aux);
             case OpenedRecord opened:
@@ -938,6 +940,11 @@ internal sealed partial class ReplayController
         }
         return null;
     }
+
+    /// <summary>The page a recorded message votes on in a shared event, or null when it is no vote.</summary>
+    internal uint? SharedVotePage(NetMessageRecord message) =>
+        _messages.TryGetValue(message.Index, out var decoded) && decoded.Ok
+        && decoded.Message is MegaCrit.Sts2.Core.Multiplayer.Messages.Game.Sync.VotedForSharedEventOptionMessage vote ? vote.pageIndex : null;
 
     /// <summary>The option the recorded party's shared event took on <paramref name="page"/> after the votes under way, or null
     /// when the tape does not hold it (a host's tape from before Cairn Recorder 1.20.0).</summary>

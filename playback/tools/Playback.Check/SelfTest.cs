@@ -200,6 +200,7 @@ static class SelfTest
         CancelledActionIds();
             EarlyChoices();
             QueuedBehindAChoice();
+            LateVotes();
             ResumeScript();
             ConsoleCommands();
             PlainText();
@@ -901,6 +902,28 @@ static class SelfTest
         Check(s.SkipCancelledIds(47, 5) == 47 && s.SkipCancelledIds(48, 5) == 48, "a cancelled action the game queues by itself keeps its ID: the replay's game queues it too");
         Check(s.SkipCancelledIds(40, 10) == 40 && s.SkipCancelledIds(3, 10) == 4 && s.SkipCancelledIds(3, 5) == 3 && s.SkipCancelledIds(3, 99) == 4,
             "cancelled IDs count only up to a Session, which restarts them");
+    }
+
+    /// <summary>A second vote in a shared event after its page was decided (0.50.4).</summary>
+    static void LateVotes()
+    {
+        CborValue Msg(string type, ulong sender, byte page) =>
+            CborValue.NewMap().Set(0, (ulong)Kind.NetMessage).Set(2, sender).Set(3, type).Set(4, CborValue.Bin(new[] { page }));
+        const string vote = "VotedForSharedEventOptionMessage", chosen = "SharedEventOptionChosenMessage";
+        CborValue Own() => CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "event_option").Set(3, 1).Set(4, "EVENT.Z").Set(5, 0);
+        var s = ReplayScript.Build(new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Cp(1, 0, Save("SEEDX", 99, 10))), Rec(1, Msg(vote, 2, 0)), Rec(2, Bnd(1, 1, "EventRoom")),
+            Rec(3, Own()), Rec(4, Msg(vote, 2, 0)), Rec(5, Own()), Rec(6, Msg(chosen, 1, 0)),
+            Rec(7, Msg(vote, 2, 0)), Rec(8, Msg(vote, 3, 0)), Rec(9, Own()), Rec(10, Msg(vote, 2, 1)),
+        }, new[] { 1ul, 2ul, 3ul }, 1);
+        uint? Page(NetMessageRecord m) => m.TypeName == vote ? (uint)m.Raw.Bytes(4)![0] : null;
+        bool Late(int at, uint live) => s.IsLateVote(at, live, Page);
+        Check(Late(7, 1) && !Late(7, 0), "a second vote on a page that is over is late, on the page still up it is not");
+        Check(!Late(8, 1), "a player's only vote on a page counts, though the tape has the outcome first");
+        Check(Late(5, 1) && !Late(3, 1), "the recording player's second vote the same, by the outcomes their game had");
+        Check(!Late(9, 1) && !Late(10, 1) && s.VotePage(9, Page) == 1, "votes on the next page count");
+        Check(!Late(4, 1) && s.VotePage(6, Page) == null, "a vote in the room before is another event's; an outcome is no vote");
     }
 
     /// <summary>A card clicked while the player's card before it still ran, whose choice does not cancel it (0.50.2).</summary>

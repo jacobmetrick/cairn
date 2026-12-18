@@ -45,8 +45,8 @@ builds, for a day; `-Force` checks again.
    speed but a Playback bug any player could meet (a card clicked behind one that asks for a choice; fixed in Playback
    0.49.2, `playback/CLAUDE.md`). Fast co-op runs show orders of actions that a slow connection or a slower machine also
    makes. The passes after it found more of them, fixed in 0.49.3 and 0.50.2 (a card queued behind Headbutt and its like).
-   Open on 2026-12-18: a second vote in a shared event that crosses with its outcome, and a 10 s wait after a console command (a
-   joiner's run split into two tapes at a save and quit is fixed in Recorder 1.27.1). Co-op can go fast by default once a whole pass is clean.
+   Open on 2026-12-18: a 10 s wait after a console command, without a difference (a second vote in a shared event that crosses with its
+   outcome is fixed in 0.50.4, a joiner's run split into two tapes at a save and quit in Recorder 1.27.1). Co-op can go fast by default once a whole pass is clean.
 2. **Scripted runs on the CI machine**, nightly. It is free about 90% of the day. Medium work: the driver has only been
    run on Windows.
 3. **Only the tours a change can reach**: for a new game version, the tours of new and changed content first

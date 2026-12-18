@@ -151,6 +151,20 @@ internal static class CoopView
 
     private static readonly FieldInfo? PageIndex = typeof(MegaCrit.Sts2.Core.Multiplayer.Game.EventSynchronizer).GetField("_pageIndex", Any);
 
+    /// <summary>The step is a vote in a shared event that came after its page was over, the player's second there
+    /// (<see cref="ReplayScript.IsLateVote"/>): the recording's game ignored it, and so does the replay. The page now up can have
+    /// an option at the same place.</summary>
+    internal static bool IsLateVote(ReplayController c, ReplayStep step)
+    {
+        if (ReplayHostService.Current == null || c.Cursor >= c.Script.Steps.Count || !ReferenceEquals(c.Script.Steps[c.Cursor].Record, step.Record)) return false;
+        var sync = RunManager.Instance.EventSynchronizer;
+        try { if (!sync.IsShared) return false; }
+        catch (InvalidOperationException) { return false; }   // no event
+        if (PageIndex?.GetValue(sync) is not uint live || !c.Script.IsLateVote(c.Cursor, live, c.SharedVotePage)) return false;
+        c.Log.Line($"#{step.Record.Index} step {step.Number}: {c.PlayerLabel(ReplayScript.OwnerOf(step.Record) ?? 0)} voted again after the vote was decided: ignored, as the game did.");
+        return true;
+    }
+
     /// <summary>An event option: <c>OptionIndexChosenMessage</c>, or a vote in a shared event.</summary>
     private static bool EventOption(ReplayController c, ReplayStep step, ReplayHostService host, AuxRecord aux)
     {
@@ -176,6 +190,7 @@ internal static class CoopView
         }
         if (shared)
         {
+            if (IsLateVote(c, step)) return true;
             uint page = PageIndex?.GetValue(sync) as uint? ?? 0;
             c.Log.Line($"#{aux.Index} step {step.Number}: {c.PlayerLabel(aux.Owner)} votes for {key} (option {index}, page {page})");
             host.Deliver(new VotedForSharedEventOptionMessage { optionIndex = (uint)index, pageIndex = page, location = Location }, aux.Owner);
@@ -420,6 +435,8 @@ internal static class CoopView
                 return true;
             case OptionIndexChosenMessage chosen:
                 return await UiDriver.ChooseEventOptionAsync(c, step, null, (int)chosen.optionIndex, null);
+            case VotedForSharedEventOptionMessage when IsLateVote(c, step):
+                return true;
             case VotedForSharedEventOptionMessage vote:
                 return await UiDriver.ChooseEventOptionAsync(c, step, null, (int)vote.optionIndex, null);
             case CrystalSphereRewardsMessage sphere:
