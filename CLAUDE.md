@@ -59,6 +59,14 @@ runs now and then on a quiet machine. After a route-A re-record, resync solomon'
 ci/solomon/sync-inputs.sh cairn` in sts2-envs, `CAIRN_ROUTE_A` set to the new tape folder; it needs the user's SSH
 key unlocked) or every scheduled run fails as `other tape`. The user may tighten this again later.
 
+## At most four games at once on this computer (user's rule, 2026-12-18)
+
+No more than **four** copies of the game run on this PC at a time, all sessions' together (a four-player co-op run is four).
+It has 16 GB, and sessions start games without knowing of each other. Before starting any, count what runs:
+`@(Get-Process SlayTheSpire2 -ErrorAction SilentlyContinue).Count`. Start only as many as keep the total at four or less:
+lower `-Parallel` (`Drive-All.ps1` takes 4 by default, which is all of them), or wait for others to end. Never stop another
+session's games to make room. solomon has limits of its own.
+
 ## Migration measures
 
 Keep `docs/MIGRATION-MEASURES.md` current: tape size, seek time, replay coverage and Back time against the old world's
