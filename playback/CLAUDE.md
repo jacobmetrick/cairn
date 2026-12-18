@@ -964,6 +964,14 @@ every decision over one (274): no checksum differs, only the merchant's exit wai
 skips them as it leaves (`RewardSetSkippedMessage`), the room change here waited for that word, and the replay waited for the room change before sending
 it: 10 s, no difference. Once the rooms are changing it is sent. Proof: four `coop-back` tapes as each player, and 24 other co-op and solo tapes (v0.114.0, v0.115.0) as two players, clean. Left: a Back at that very step still waits 5 s.
 
+0.50.6: **the random crashes of long runs** (0xC0000005, signal 11; `docs/HEADLESS-CRASH.md`, "The second cause"). .NET's finalizer thread
+destroyed engine objects while the main thread used them: Spine track entries nobody disposes, temporaries freed in the middle of their call, and a
+null written over an object the collector had moved. Finalized Godot wrappers are now released on the main thread between two frames, pinned
+(`ReleasedOnMainThread`; the mod's one `unsafe` line, the only one `t0.ps1` lets through), but only while Playback drives a run: the player's own
+games keep the game's finalizers, and its faults (the user's choice). Proof under the GC stress probe, with the
+fix always on (v0.114.0): 0 crashes in 120 replays of six long tapes, 7 in 120 before, no checksum differing; a Back at every decision on seven tapes
+(v0.114.0 and v0.115.0, about 1,500 Backs), clean. It costs about 4% of a fast-forwarded replay's time.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

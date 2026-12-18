@@ -81,3 +81,47 @@ logged stacks), at the rate of ordinary calls. `sts2env.ps1 check` keeps its rel
 
 Another source of 0xC0000005 at the asset loader, and of hangs with frames going on, is its parallel loading itself:
 `ASSET-LOADER-STALL.md` (0.35.1).
+
+## The second cause, and one fix for all of it (Playback 0.50.6, 2026-12-18)
+
+0.19.1 fixed two call sites. Crashes went on: nearly every solomon run had one or more (signal 11, relaunched), and Windows logged nine
+from 2026-12-13 to 12-16, five of them in the game's Spine calls (`CreatureAnimator` → `MegaAnimationState.SetAnimation`) and two on
+the finalizer thread. Three faults, all of the game's engine and bindings, all from releasing engine objects on .NET's
+finalizer thread:
+
+1. **Signals on two threads.** Each animation event of a Spine sprite hands the game a new `SpineTrackEntry`, connected to its sprite
+   by a signal. `CreatureAnimator`'s handlers (and the event handlers of some effects) ignore it, so a finalizer destroys it, which
+   disconnects the signal while the main thread connects the next entry to the same sprite. Godot's signal map is not made for
+   that. The game's own comments on `MegaSpineBinding` describe the fault (their PRG-6985) and dispose the wrappers the game makes
+   itself; these it does not make. Counted in one replay of 0QMW9DE588F4: 3,173 track entries, 1,092 Spine events and their data,
+   and 354 shader materials destroyed on the finalizer thread.
+2. **Freed under the call**, as above, at every other site: a `NodePath` (`GetNode` finds nothing, or **another node**: "Unable to cast
+   MarginContainer to MegaLabel"; a replay then parted, with a card that had no parts), the `Dictionary` of `NAudioManager.PlayOneShot`
+   (a dump shows `Dictionary::_ref` under `GDScriptFunction::call`), an `Array` in `MegaRichTextLabel._Ready`.
+3. **A null written over a moved object.** An array's, dictionary's, path's, name's or variant's native value sits inside its managed wrapper.
+   Its finalizer gives the engine a bare pointer to it (`DangerousSelfRef`, `CustomUnsafe.AsPointer`), and the engine sets the value to null. A
+   collection that moves the wrapper during that call leaves the null in another object: "Internal CLR error (0x80131506)" at a
+   later collection (a dump: the background collector reads an object whose type pointer is 0).
+
+`ReleasedOnMainThread`: a prefix on the six wrapper types' finalizers (`GodotObject`, `Variant`, `Array`, `Dictionary`, `NodePath`, `StringName`)
+keeps the wrapper in a queue, and the main thread runs the same release between two frames, with the wrapper pinned. For the engine
+that is a finalizer that came a little later. Only while Playback drives a run (`PlaybackStatus.Guarded`: from before a
+tape's run loads until the main menu), the user's choice: the player's own games are left as the game makes them, with all three faults, and so are
+the main menu and a live game of the run driver. The two patches of 0.19.1 stay always on.
+
+GC stress probe, the same six multi-act tapes (v0.114.0), five rounds of four games each:
+
+| Build | Games | Replays | Crashes | Games with a wrong or missing node, or a null reference |
+|---|---|---|---|---|
+| 0.49.4 | 20 | 120 | 7, in 6 games | 3 |
+| The fix, always on | 20 | 120 | 0 | 0 |
+
+Tried first and not enough: objects and paths alone (a crash at `PlayOneShot`); all six without the pin (one crash of fault 3 in 16 games).
+The cost: about 3 million wrappers in a replay of three acts, 1.7 s of its 40 s on the main thread (single replays vary more than that from run to run).
+In play it is far less. Memory does not grow: the queue is emptied each frame.
+
+**Not covered, or not known:** releases the engine's own loader threads make. The crash seen most on solomon since 2026-12-16 is at one
+address (`RefCounted::unreference` of an object already freed, `0x2f93958` in the Linux v0.114.0 and v0.115.0 engines), on the main thread and, about
+one time in three, on a `WorkerThread` during a preload. A freed object reaches it by any of the faults above, but that is inferred; the number of
+relaunches in solomon's runs after 0.50.6 is the measure (before: 16 in its last 9 full runs). A temporary used on a thread other than the main one
+is no longer freed on the finalizer thread, but can be freed by the main thread meanwhile. Without a replay open the game has all three faults.

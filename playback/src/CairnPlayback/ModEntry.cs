@@ -36,6 +36,7 @@ public static class ModEntry
     {
         var harmony = new Harmony(HarmonyId);
         PatchEach(harmony);
+        ReleasedOnMainThread.Start();
         // Each on its own, failing safe (Run History stays the game's own where one does not apply).
         RunHistoryTapes.Install(harmony);
         DrivenRunGuards.Install(harmony);

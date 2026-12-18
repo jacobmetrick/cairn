@@ -9,7 +9,12 @@ $manifestVer = (Get-Content (Join-Path $here 'content\CairnPlayback\CairnPlaybac
 if ($csprojVer -ne $manifestVer) { Write-Host "playback t0: version mismatch (csproj $csprojVer != manifest $manifestVer)"; exit 1 }
 $modCs = Get-ChildItem (Join-Path $here 'src\CairnPlayback') -Recurse -Filter *.cs |
     Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }
-$badRule = $modCs | Select-String -Pattern 'DllImport|LibraryImport|NativeLibrary|\bProcess\.|ShellOpen|Assembly\.Load|\bDynamicMethod\b|\bAssemblyBuilder\b|\bTypeBuilder\b|\bDynamicMethodDefinition\b|\bHttpClient\b|\bWebClient\b|\bTcpClient\b|\bUdpClient\b|\bSocket\b|\bunsafe\s'
+$badRule = $modCs | Select-String -Pattern 'DllImport|LibraryImport|NativeLibrary|\bProcess\.|ShellOpen|Assembly\.Load|\bDynamicMethod\b|\bAssemblyBuilder\b|\bTypeBuilder\b|\bDynamicMethodDefinition\b|\bHttpClient\b|\bWebClient\b|\bTcpClient\b|\bUdpClient\b|\bSocket\b|\bunsafe[\s{]'
+# One line may be unsafe (the user's decision, 2026-12-18): it pins a Godot wrapper while the engine destroys its value, which the
+# collector would else move (docs/HEADLESS-CRASH.md). Exactly that line of that file; any other is refused, and so is it twice.
+$pinned = 'private static unsafe void ReleasePinned(object wrapper, MethodInvoker release)'
+$allowed = @($badRule | Where-Object { $_.Filename -eq 'ReleasedOnMainThread.cs' -and $_.Line.Trim() -ceq $pinned })
+if ($allowed.Count -eq 1) { $badRule = $badRule | Where-Object { $_ -ne $allowed[0] } }
 if ($badRule) { Write-Host "playback t0: Workshop rule check failed:"; $badRule | ForEach-Object { Write-Host "  $($_.Filename):$($_.LineNumber): $($_.Line.Trim())" }; exit 1 }
 $check = Join-Path $here 'tools\Playback.Check\Playback.Check.csproj'
 dotnet build $check -c Release --nologo -v q

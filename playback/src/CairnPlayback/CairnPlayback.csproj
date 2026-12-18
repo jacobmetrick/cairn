@@ -8,9 +8,11 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>CairnPlayback</AssemblyName>
     <RootNamespace>CairnPlayback</RootNamespace>
-    <Version>0.50.5</Version>
+    <Version>0.50.6</Version>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- For one thing: pinning a wrapper while it is released (ReleasedOnMainThread). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- build.ps1 keeps each game build's output apart (bin\vMMMM, obj\vMMMM): none of it is source. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
     <CairnRoot>$(MSBuildThisFileDirectory)..\..\..\</CairnRoot>
