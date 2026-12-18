@@ -98,3 +98,7 @@ The descriptions (`recorder/workshop/description.txt`, `playback/workshop/descri
 - [ ] **One build per game version.** Each Workshop item holds one build, made for one game version (`build.ps1
   -GamePath`, `min_game_version`). Upload the build for the version Steam ships to players (v0.115 now), and a new
   build when the game updates.
+  Steam can keep one version of an item per game branch (`ISteamUGC::SetRequiredGameVersions`): branches are Steam's
+  (`public`, `public-beta`), not game versions. Mega Crit's uploader passes `minBranch` / `maxBranch` from
+  `workshop.json` through, but its template README says they "seem to have weird behavior" and to prefer setting them on
+  the item's web page. So a public build and a beta build can share one item by branch; untested.
