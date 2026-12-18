@@ -23,7 +23,11 @@ namespace Cairn.Mods
             }
         }
 
-        /// <summary>Asks for a mod, before it patches or writes anything.</summary>
+        /// <summary>
+        /// Asks for a mod, before it patches anything, migrates files, or writes config. When checking the override on a
+        /// mismatched v0.115+ game, reading <c>config.json</c> opens the mod's own <c>ModStorage</c> (which clears its
+        /// <c>scratch/</c>).
+        /// </summary>
         public static GameGate For(string modId) => Check(BuiltFor, RunningVersion, () => OverrideFor(modId));
 
         // A game this build does not know may lack what these two use, and .NET then fails the whole method as it is first
@@ -33,7 +37,7 @@ namespace Cairn.Mods
         private static string ReadVersion() => ReleaseInfoManager.Instance?.ReleaseInfo?.Version;
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static string ReadConfig(string modId) => ModFiles.For(modId).ReadText("config.json");
+        private static string ReadConfig(string modId) => ModFiles.ReadOwnTextIfPresent(modId, "config.json");
 
         private static bool OverrideFor(string modId)
         {

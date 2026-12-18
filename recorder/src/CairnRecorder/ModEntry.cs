@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using Cairn.Mods;
 using Godot;
@@ -47,7 +48,7 @@ public static class ModEntry
                 }) { IsBackground = true, Name = "Cairn Recorder repack" }.Start();
             }
             // The account folder holds the Steam ID: log the path inside it only.
-            Log($"Loaded {GameFacts.RecorderName} {GameFacts.RecorderVersion} (.cairn {Cairn.Tape.TapeFormat.Major}.{Cairn.Tape.TapeFormat.Minor}). " +
+            Log($"Loaded {GameFacts.RecorderName} {GameFacts.RecorderVersion} on game {GameGate.RunningVersion ?? "unknown"} (.cairn {Cairn.Tape.TapeFormat.Major}.{Cairn.Tape.TapeFormat.Minor}). " +
                 $"Tapes go to {RecorderStorage.Files.Label}/{RecorderStorage.TapesFolder} in the game's account folder, through {Cairn.Mods.ModFiles.Backend}. Nothing is uploaded; this mod makes no network requests.");
         }
         catch (Exception ex)
@@ -67,10 +68,13 @@ public static class ModEntry
         Type? at = null;
         try
         {
-            foreach (var type in AccessTools.GetTypesFromAssembly(typeof(ModEntry).Assembly))
+            foreach (var type in typeof(ModEntry).Assembly.GetTypes())
             {
-                // The classes Harmony's own PatchAll takes.
-                if (!type.IsDefined(typeof(HarmonyAttribute), false)) continue;
+                // The classes Harmony's own PatchAll takes (class- or method-level Harmony attributes).
+                if (!type.IsDefined(typeof(HarmonyAttribute), false)
+                    && !type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                        .Any(m => m.IsDefined(typeof(HarmonyAttribute), false)))
+                    continue;
                 at = type;
                 harmony.CreateClassProcessor(type).Patch();
             }

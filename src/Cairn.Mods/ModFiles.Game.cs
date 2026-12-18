@@ -69,6 +69,21 @@ namespace Cairn.Mods
             }
         }
 
+        /// <summary>
+        /// Reads one file from the mod's own storage without creating or tidying anything on builds without
+        /// <c>ModStorage</c>. On v0.115+, uses <see cref="For"/> (the game has no call to read a mod's
+        /// <c>ModStorage</c> without opening it).
+        /// </summary>
+        public static string ReadOwnTextIfPresent(string modId, string name)
+        {
+#if STS2_0_115_OR_GREATER
+            return For(modId).ReadText(name);
+#else
+            string data = Path.Combine(ModDataDir, ModFileNames.FolderNameFor(modId), "data");
+            return Directory.Exists(data) ? new PlainModFiles(data, LabelFor(modId), tidy: false).ReadText(name) : null;
+#endif
+        }
+
         /// <summary>The mod's temporary storage (<c>mod_data/&lt;folder&gt;/scratch</c>), emptied at each game start.</summary>
         public static IModFiles ScratchFor(string modId)
         {
