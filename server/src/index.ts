@@ -32,7 +32,12 @@ import {
 	validateTapeLead,
 } from "./security.ts";
 import { verifyTurnstileToken } from "./turnstile.ts";
-import { parseConfig, type ReportSource, type ServerConfig } from "./types.ts";
+import {
+	missingProductionSettings,
+	parseConfig,
+	type ReportSource,
+	type ServerConfig,
+} from "./types.ts";
 import { handleWorkerApiRequest } from "./worker-api.ts";
 
 function wantsJson(request: Request): boolean {
@@ -330,7 +335,9 @@ async function handleSubmitReport(
 
 	// Rate limits (daily-rotating HMAC of client IP) + global / in-game caps
 	const day = utcDayString(nowUnix);
-	const ipSecret = env.IP_HASH_SECRET || "local-fallback-ip-secret";
+	// Production refuses to run without IP_HASH_SECRET (missingProductionSettings).
+	const ipSecret = env.IP_HASH_SECRET || (config.localDev ? "local-dev-ip-secret" : "");
+	if (!ipSecret) throw new Error("IP_HASH_SECRET is not set");
 	const ipHash = await hashIpForDay(ipSecret, day, getClientIp(request));
 	const rl = await checkRateLimits(env.DB, config, data.source, ipHash, nowUnix);
 	if (!rl.allowed) {
@@ -605,6 +612,15 @@ async function routeRequest(request: Request, env: Env, nowUnix: number): Promis
 	const url = new URL(request.url);
 	const hostname = url.hostname.toLowerCase();
 
+	const missing = missingProductionSettings(config, env);
+	if (missing.length > 0) {
+		console.error(JSON.stringify({ event: "misconfigured", missing }));
+		return new Response("Service unavailable", {
+			status: 503,
+			headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+		});
+	}
+
 	// 1. Isolated download host (never serves HTML)
 	if (hostname === config.downloadHost) {
 		return handleDownloadRequest(request, url.pathname, url.searchParams, env, nowUnix);
@@ -621,6 +637,11 @@ async function routeRequest(request: Request, env: Env, nowUnix: number): Promis
 	if (config.localDev && (url.pathname === "/_admin" || url.pathname.startsWith("/_admin/"))) {
 		const stripped = url.pathname.slice("/_admin".length) || "/";
 		return handleAdminRequest(request, url, stripped, "/_admin", env, config, nowUnix);
+	}
+
+	// Any other host name (a *.workers.dev or preview address, should one exist) gets nothing.
+	if (!config.localDev && hostname !== config.publicHost) {
+		return new Response("Not Found", { status: 404 });
 	}
 
 	// 3. Public host routes (form, privacy, private status/delete, report API, worker API)

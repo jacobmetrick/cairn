@@ -113,6 +113,7 @@ export interface ServerConfig {
 	turnstileSiteKey: string;
 	accessTeamDomain: string;
 	accessAud: string;
+	privacyContact: string;
 	maxTapeBytes: number;
 	maxTailBytes: number;
 	maxReportsPerDay: number;
@@ -140,6 +141,7 @@ export function parseConfig(env: Env): ServerConfig {
 		turnstileSiteKey: env.TURNSTILE_SITE_KEY,
 		accessTeamDomain: env.ACCESS_TEAM_DOMAIN,
 		accessAud: env.ACCESS_AUD,
+		privacyContact: (env.PRIVACY_CONTACT ?? "").trim(),
 		maxTapeBytes: parsePositiveInt(env.MAX_TAPE_BYTES, 1_048_576),
 		maxTailBytes: parsePositiveInt(env.MAX_TAIL_BYTES, 1_048_576),
 		maxReportsPerDay: parsePositiveInt(env.MAX_REPORTS_PER_DAY, 500),
@@ -165,4 +167,26 @@ export function formatStateLabel(state: ReportState, fixedInVersion: string | nu
 		return `Fixed in version ${fixedInVersion}`;
 	}
 	return STATE_LABELS[state];
+}
+
+/**
+ * Settings production can't run without. Outside local dev the server refuses every request
+ * (503) while any is missing, rather than falling back to something weaker: no admin sign-in
+ * check, a known key for scrambling addresses, or a privacy page with no way to reach us.
+ * WORKER_API_KEY is left out on purpose: without it the phase 4 endpoints stay closed.
+ */
+export function missingProductionSettings(config: ServerConfig, env: Env): string[] {
+	if (config.localDev) return [];
+	const missing: string[] = [];
+	const blank = (v: string | undefined) => !v || v.trim().length === 0;
+	if (blank(env.IP_HASH_SECRET)) missing.push("IP_HASH_SECRET");
+	if (blank(env.DOWNLOAD_SIGNING_SECRET)) missing.push("DOWNLOAD_SIGNING_SECRET");
+	if (blank(config.accessTeamDomain)) missing.push("ACCESS_TEAM_DOMAIN");
+	if (blank(config.accessAud)) missing.push("ACCESS_AUD");
+	if (blank(config.privacyContact)) missing.push("PRIVACY_CONTACT");
+	if (config.requireTurnstile) {
+		if (blank(env.TURNSTILE_SECRET)) missing.push("TURNSTILE_SECRET");
+		if (blank(config.turnstileSiteKey)) missing.push("TURNSTILE_SITE_KEY");
+	}
+	return missing;
 }

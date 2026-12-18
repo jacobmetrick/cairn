@@ -14,6 +14,9 @@ export default defineConfig(({ mode }) => {
 	return {
 		worker: {
 			name: "cairn-reports",
+			// Serve only on our own host names: no *.workers.dev address and no per-version preview URLs.
+			workersDev: false,
+			previewUrls: false,
 			compatibilityDate: "2026-12-17",
 			compatibilityFlags: ["nodejs_compat"],
 			entrypoint,
@@ -46,6 +49,9 @@ export default defineConfig(({ mode }) => {
 				PUBLIC_HOST: bindings.text(hostEnv.CAIRN_PUBLIC_HOST ?? "reports.cairnsts.example"),
 				ADMIN_HOST: bindings.text(hostEnv.CAIRN_ADMIN_HOST ?? "admin.cairnsts.example"),
 				DOWNLOAD_HOST: bindings.text(hostEnv.CAIRN_DOWNLOAD_HOST ?? "dl.cairnsts.example"),
+
+				// How to reach us for deletion requests (shown on the privacy page; required in production)
+				PRIVACY_CONTACT: bindings.text(hostEnv.CAIRN_PRIVACY_CONTACT ?? ""),
 
 				// Mode flags
 				LOCAL_DEV: bindings.text(isLocal ? "true" : "false"),

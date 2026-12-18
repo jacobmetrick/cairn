@@ -288,7 +288,7 @@ export function renderPrivacyPage(config: ServerConfig): string {
 		<li><strong>Immediate deletion:</strong> every report gives you a private link with a Delete button that removes the report text, contact, and tape from our server immediately.</li>
 		<li><strong>Automatic deletion:</strong> reports are deleted automatically ${config.retentionClosedDays} days after closing, and at most ${config.retentionMaxDays} days after submission.</li>
 		<li><strong>Keep for testing (opt-in only):</strong> if you explicitly tick the opt-in box, we may copy the tape (without your text or contact) to our private regression test suite. Once copied there, the delete link can no longer remove that copy.</li>
-		<li><strong>Teammates or lost links:</strong> if you lost your private link or are a teammate in a reported co-op run and want it deleted, contact the Cairn developer with the report number or the run's seed and date. Deletion requests are handled within 30 days.</li>
+		<li><strong>Teammates or lost links:</strong> if you lost your private link or are a teammate in a reported co-op run and want it deleted, contact the Cairn developer at ${escapeHtml(config.privacyContact || "(contact not set)")} with the report number or the run's seed and date. Deletion requests are handled within 30 days.</li>
 	</ul>`;
 
 	return layout("Privacy", body);

@@ -37,3 +37,14 @@ In local dev (`LOCAL_DEV=true`):
 ## T0
 
 `server\t0.ps1`: runs `npm run check` (`cf workers types && vp check` — typegen, format, lint, typecheck) and `npm test -- --run` (unit + real `workerd`/D1/R2 integration suite via `@cloudflare/vitest-plugin`).
+
+## Production settings (fail closed)
+
+Outside local dev the Worker answers every request with 503 until these are set (`missingProductionSettings` in
+`src/types.ts`; the error log names what's missing): secrets `IP_HASH_SECRET` and `DOWNLOAD_SIGNING_SECRET`, plus
+`TURNSTILE_SECRET` while `REQUIRE_TURNSTILE` is on; and, from the build environment, `CAIRN_ACCESS_TEAM_DOMAIN`,
+`CAIRN_ACCESS_AUD`, `CAIRN_PRIVACY_CONTACT` (how players reach us for deletion requests, shown on the privacy page) and
+`CAIRN_TURNSTILE_SITE_KEY`. The admin host always verifies the Access token's signature and audience; it never trusts
+the `Cf-Access-*` headers alone. Leave `WORKER_API_KEY` unset until the sealed VM (phase 4) exists: without it the
+`/api/worker/` endpoints stay closed. `workersDev` and `previewUrls` are off, and any host name other than the three
+configured ones gets 404.

@@ -170,25 +170,18 @@ export async function verifyAdminAccess(
 	}
 
 	const jwt = request.headers.get("Cf-Access-Jwt-Assertion");
-	const emailHeader = request.headers.get("Cf-Access-Authenticated-User-Email");
 
-	if (config.accessTeamDomain && config.accessAud) {
-		if (!jwt) return { ok: false };
-		const verifiedEmail = await verifyCloudflareAccessJwt(
-			jwt,
-			config.accessTeamDomain,
-			config.accessAud,
-			nowUnix,
-		);
-		if (!verifiedEmail) return { ok: false };
-		return { ok: true, email: verifiedEmail };
-	}
-
-	// Fallback when Access protects the zone/host at the edge without JWKS vars set
-	if (emailHeader && emailHeader.trim().length > 0 && jwt && jwt.trim().length > 0) {
-		return { ok: true, email: emailHeader.trim() };
-	}
-	return { ok: false };
+	// Always verify the Access token's signature and audience. Never trust the Cf-Access-*
+	// headers alone: on a host Access doesn't actually guard, anyone can send them.
+	if (!config.accessTeamDomain || !config.accessAud || !jwt) return { ok: false };
+	const verifiedEmail = await verifyCloudflareAccessJwt(
+		jwt,
+		config.accessTeamDomain,
+		config.accessAud,
+		nowUnix,
+	);
+	if (!verifiedEmail) return { ok: false };
+	return { ok: true, email: verifiedEmail };
 }
 
 function isSameOriginPost(request: Request, url: URL): boolean {
