@@ -5,6 +5,8 @@ Tools outside the mods (they may use anything; the Workshop rules bind only the 
 - `check-touched.ps1`: the repository's T0 runner (root `CLAUDE.md`). The folders' checks run side by side, so a `t0.ps1` writes no
   output another one writes: `src/Cairn.Tape.Check`, which three of them use, is built once before them
   (`CAIRN_TAPE_CHECK_BUILT`). A pass is remembered for a day for the same committed files, SDK and game builds.
+- `stage-workshop.ps1`: builds both mods into checked workspaces for the Workshop uploader
+  (`docs/WORKSHOP-READINESS.md` section 3). It never uploads.
 - `cairn-tool/`: the CLI to inspect tapes (`info`, `dump`, `verify`; its `README.md`), on `src/Cairn.Tape` as source.
 - `migration-measures/`: the one command behind `docs/MIGRATION-MEASURES.md` and the generated tables of
   `docs/SCENARIO-INVENTORY.md` (its `README.md`). Python through uv.
