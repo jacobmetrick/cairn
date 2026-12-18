@@ -12,7 +12,7 @@ Both mods (`recorder/src/CairnRecorder`, `playback/src/CairnPlayback`) and share
 | Rule | Status | Details |
 |---|---|---|
 | **R1 — C# or GDScript only** | Pass | Pure C# (`net9.0`). No native DLLs/binaries, no `[DllImport]` / `[LibraryImport]` / `NativeLibrary`, no packaged scripts. |
-| **R2 — No launching or stopping programs** | Pass (1 review check) | Zero calls to `System.Diagnostics.Process` or `OS.ShellOpen` (`Back/CopyMeasure.cs` now uses `Environment.WorkingSet`). "Show tape file" on v0.115+ calls the game's own `ModStorage.ShowFolder()` (`src/Cairn.Mods/ModFiles.Game.cs`), which internally invokes the OS file manager; on v0.114 it copies the folder path to the clipboard instead. Verify on a private upload via `ModUploader status` that the scanner accepts `ModStorage.ShowFolder()`. |
+| **R2 — No launching or stopping programs** | Pass | Zero calls to `System.Diagnostics.Process` or `OS.ShellOpen` (`Back/CopyMeasure.cs` now uses `Environment.WorkingSet`). "Show tape file" on v0.115+ calls the game's own `ModStorage.ShowFolder()` (`src/Cairn.Mods/ModFiles.Game.cs`), which internally invokes the OS file manager; on v0.114 it copies the folder path to the clipboard instead. Mega Crit's scanner accepted it (2026-12-18, section 4). |
 | **R3 — No runtime code loading / generation** | Pass (1 note) | Zero `Assembly.Load*`, `LoadResourcePack`, `DynamicMethod`, `AssemblyBuilder`, `TypeBuilder`, MonoMod `DynamicMethodDefinition`, or Roslyn calls. All patches are attribute-based Harmony patches. Note: `playback/src/CairnPlayback/AssetLoadKeepAlive.cs` imports `System.Reflection.Emit` solely for Harmony transpiler `OpCodes` (matching/inserting IL instructions in a Harmony transpiler, which R3 permits). |
 | **R4 — No hidden or obfuscated code** | Pass | Plain un-obfuscated C# assemblies built cleanly in Release configuration with MIT `LICENSE.txt`. |
 | **R5 — Dedicated mod storage (`ModStorage`)** | Ready | All mod-owned data (`tapes/`, `config.json`, `names.json`, `checks/`, `logs/`, `scratch/`) uses `ModStorage.For(modId)` on v0.115+ via `src/Cairn.Mods/ModFiles.Game.cs` (plain files in the identical `mod_data/<id>-<hash>/` folder on v0.114). Remaining outside reads are isolated behind `Cairn.Mods.IOutsideFiles` (`src/CLAUDE.md` "Outside reads") and can be switched off in one line if R5 enforcement blocks them. |
@@ -95,12 +95,11 @@ What the uploader does (its source, and the first upload, 2026-12-18):
   image, tags and the description's BBCode display properly; without a sign-in Steam says there is no such item.
 - [x] **Cairn Playback 0.49.0** uploaded from the same commit, about ten minutes after the rate limit refused it;
   its page shows the same.
-- [ ] **Review result** (`status`): "Not seen yet" for both just after the upload. It should show whether
-  `ModStorage.ShowFolder()` (R2) and `AssetLoadKeepAlive.cs`'s transpiler `OpCodes` (R3) pass. It can't say much about
-  file storage: the rules page says rule 5 is not enforced for now.
-  **Not known: whether a private item is reviewed at all.** Neither the rules page, the uploader's README and source, nor
-  Steam's approval-queue pages say. They say every submission is inspected, and our hidden items' pages say "awaiting
-  approval by moderators", so probably yes; only a `status` other than "Not seen yet" proves it.
+- [x] **Review result** (`status`): both approved, no rules named, within 50 minutes of the Recorder's upload (the
+  Recorder "Waiting to be checked" after half an hour). So private items are reviewed, which no page of Mega Crit's or
+  Steam's says, and `ModStorage.ShowFolder()` (R2) and `AssetLoadKeepAlive.cs`'s transpiler `OpCodes` (R3) pass today's
+  scanner. It says little about file storage: the rules page says rule 5 is not enforced for now. Each update is
+  reviewed again, and the scanner changes, so ask for the `status` after every upload.
 - [ ] **Link the two mods** in each other's description ("Companion Mod"), by the IDs above.
 
 ## 5. On Steam, after the private upload and before going public
