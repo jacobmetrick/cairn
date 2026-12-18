@@ -4,10 +4,9 @@ Features
 - Records solo and co-op runs automatically in the background. Nothing to start or stop.
 - Small tapes: a full 48-floor run is about 63 KB, about the size of the game's own run history file, while holding a full save of every room. That save in every room is what lets Cairn Playback jump to any floor in about a second.
 - Safe against crashes and Save & Quit: each run stays in one tape file that is valid at every moment and continues cleanly across sessions.
-- Starts mid-run too: install it partway through a run and the tape starts from there.
+- Starts mid-run: install it partway through a run and the tape starts from there.
 - Co-op: each player's tape holds every player's decisions, so a whole co-op run can be watched from any seat, even if only one player recorded.
 - Works with gameplay-changing mods: records mods' saved state, their settings, their own choice screens and their network messages, so most modded runs replay faithfully.
-- Changes nothing in your game while it records.
 - Records how long each decision took and, by default, what you looked at and were offered before it (both can be shown during a replay).
 - Optional settings in the game's Mods screen (record attention/offers, record taken-over replays).
 
