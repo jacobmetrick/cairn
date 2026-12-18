@@ -24,11 +24,11 @@ Cairn Playback replays Slay the Spire 2 runs inside the game from .cairn tape fi
 
 [h2]Requirements & Compatibility[/h2]
 [list]
-[*]No other mods needed. Built for Slay the Spire 2 v0.115.
+[*]No other mods needed. Works with Slay the Spire 2 v0.114 and v0.115, which currently needs Steam's public-beta branch.
 [*]Cairn is marked as not affecting gameplay, so co-op teammates don't need it installed.
 [*][b]Safe to add or remove at any time:[/b] a replay never writes your run save, profile progress or achievements.
 [*]English only for now.
-[*]Game updates can break mods. If Cairn stops working after one, please report it (below). Change Notes list what each version changed.
+[*]After a game update, Cairn switches itself off until a new version of it is uploaded. Change Notes list what each version changed.
 [/list]
 
 [h2]Privacy & Safety[/h2]
