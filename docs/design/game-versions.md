@@ -1,6 +1,6 @@
 # Several game versions: one mod build, one tape format, frozen old builds
 
-**Proposal for review, 2026-12-18, revised the same day after another agent's review. Nothing here is built.** It follows
+**Proposal for review, 2026-12-18, revised the same day after two reviews by another agent. Nothing here is built.** It follows
 the v0.111.1 investigation (`../research/PUBLIC-BRANCH-V0111.md`) and a look at how Spire Mentor (the old world's
 `engine/`, cairn-old-spgn) runs one mod on four game builds. It replaces, if agreed, the "one build per game version"
 rule in `../WORKSHOP-READINESS.md` and the compile-time symbols of `../../src/Cairn.Mods/Cairn.Mods.props`. Section 8
@@ -57,9 +57,9 @@ Not goals:
    returns false, and names its target by string (section 4.3). The mod logs which features are off on this line. The
    Recorder leaves out the capability bits it can't promise. Playback shows "not on this game version" rather than
    failing.
-8. **The compiler's checks are replaced by a binding check.** T0 runs a metadata check of each built DLL against
-   every game build in the window (section 4.5). It covers direct references and members named in strings. A name
-   a line lacks on purpose is listed, with the code that copes with it.
+8. **The compiler's checks are replaced by a binding check.** T0 loads each built DLL against every game build in the
+   window and has .NET compile every method, then checks access and the names in strings (section 4.5). A name a line
+   lacks on purpose is listed, with the code that copes with it.
 9. **Every line in the window is tested before a release.** Each line has a tape corpus and runs the game tests. One
    DLL means one release for all lines, so a release waits until every line passes.
 10. **The window is small and closes on purpose.** It holds the lines Steam ships now (`public`, `public-beta`) plus at
@@ -108,7 +108,13 @@ That part is worth doing before the first Workshop upload, whatever is decided a
 - **What it holds:** the fact table of principle 6, and the calls themselves, in one of two forms:
   - *Members the newest line has* (it is the line we compile against): ordinary typed calls, in a class or method of
     their own that runs only where the fact is true. The compiler still checks them. `GameModFiles`, the `ModStorage`
-    backend, already has this shape. A method that is called from a branch is marked `NoInlining`.
+    backend, already has this shape. A method that is called from a branch is marked `NoInlining`. Such a class is a
+    plain class, never a Godot node.
+  - *But no `async`, `yield`, tuple or enumerator over a type a line lacks.* The compiler then makes a hidden type with a
+    field such as `TaskAwaiter<Missing>` or `List<Missing>.Enumerator`, and one such type makes the game's `GetTypes()`
+    call throw, so **the whole mod fails to load** on that line, used or not. Playback's v0.115 DLL has one today: the
+    Blitz shop tour of the UI check (`UiCheck.BlitzTourAsync`), on v0.111.1. The wrapper returns a plain `Task` or an
+    object, and the `async` code stays outside it.
   - *Members only an older line has:* found by name once, at startup.
 - **Calling by name:** the cached `MethodInfo`, `PropertyInfo` or `FieldInfo`, invoked directly (with
   `BindingFlags.DoNotWrapExceptions`, so a caller sees the game's own exception). That is enough for anything that
@@ -161,34 +167,38 @@ internal static class LocalShop
 
 ### 4.5 The binding check
 
-A tool in `tools/refcheck/`, ported from Spire Mentor's `tests/compile/RefCheck` (MIT; keep its notice). It reads the
-built DLL's metadata and, for every game build in the window (`sts2-envs\builds`), lists the references that build's
-`sts2.dll` can't satisfy. Run as it is on today's v0.115 builds (2026-12-18):
+A tool in `tools/refcheck/`, run by each mod's T0 for every game build in the window (`sts2-envs\builds`). With no game
+builds on the machine it says it skipped, not "passed". Two parts:
 
-| | on v0.115.0 | on v0.114.0 | on v0.111.1 |
+**Part 1: let .NET decide.** Load the built DLL with that build's `sts2.dll`, call `GetTypes()` as the game does, and
+compile every method (`RuntimeHelpers.PrepareMethod`). No rules about types to write or get wrong, and no game is started.
+A trial of about 30 lines on today's v0.115 DLLs took about 2 s a game build (2026-12-18):
+
+| Methods that fail to compile | on v0.115.0 | on v0.114.0 | on v0.111.1 |
 |---|---|---|---|
-| Recorder | 0 | 12 | 30 |
-| Playback | 0 | 16 | 57 |
+| Recorder (1965) | 0 | 6 | 20 |
+| Playback (4547) | 0 | 9 | 52, and `GetTypes()` throws |
 
-Most of the v0.114 ones are `ModStorage`; the rest are the run history entry's extra parameter, `DreadStreak` and the
-merchant exit message. So the first step of section 7 is small.
+So step 2 of section 7 (v0.114 and v0.115) starts from 15 methods, 10 of them `ModStorage`. A method that fails is
+allowed only if it is in the layer, in a class listed with the fact that guards it. Generic methods (49) are skipped and
+need a test instance or a look.
 
-Our port needs four things Spire Mentor's lacks, the first two found by comparing its output with the compiler's:
-- **Access.** It passes a member that exists but is private on the other line (`NTopBar.UpdateNavigation`,
-  `NCombatRoom.UpdateCreatureNavigation` and `NMerchantInventory.Close` on v0.111), which fails when called.
-- **More ways to name a member in a string:** it missed `typeof(T).GetField("_currentRound")`,
-  `FieldRefAccess<T, F>("_result")` and a lookup through `TypeByName` (`DebugSetRng`).
-- **Where a reference stands.** A reference some line can't satisfy is allowed only inside the layer, in a class listed
-  with the fact that guards it. Anywhere else it fails the check, even behind an `if`. A `typeof` in a patch attribute
-  always fails.
-- **Type shape.** The game calls `GetTypes()` on the whole mod DLL, so no class of ours may have a base class, interface
-  or value-type field that a line lacks.
+**Part 2: what .NET does not report until the call.** Ported from Spire Mentor's `tests/compile/RefCheck` (MIT; keep its
+notice), which reads the DLL's metadata:
+- members that are private on the other line (`NTopBar.UpdateNavigation`, `NCombatRoom.UpdateCreatureNavigation`,
+  `NMerchantInventory.Close` on v0.111): neither part 1 nor RefCheck as it is reports them;
+- members named in strings: `[HarmonyPatch(typeof(T), "Name")]` and `AccessTools.Method(typeof(T), "name")`, which
+  RefCheck covers, and `typeof(T).GetField("name")`, `FieldRefAccess<T, F>("name")` and lookups through `TypeByName`, which
+  it misses;
+- a `typeof` of a missing type in a patch attribute.
 
 `tools/refcheck/optional-names.txt` lists the names a line may lack on purpose: `Type::member`, the lines that lack it,
-and the code that copes. An entry no code looks up any more fails the check, so the list stays true. Each mod's T0
-runs it; with no game builds on the machine (a Linux box, CI), the check says it skipped, not "passed".
+and the code that copes. An entry no code looks up any more fails the check, so the list stays true.
 
-Not caught by it: a member that exists on both lines and behaves differently, or reflection on a runtime type
+**The check is itself tested** with four seeded faults: a member private on the older line, an `async` method awaiting a
+`Task` of a missing type, an unguarded call outside the layer, and a wrong name in a `GetField`. It must report all four.
+
+Not caught: a member that exists on both lines and behaves differently, or reflection on a runtime type
 (`obj.GetType().GetMethod(...)`). Game tests cover those (section 4.7).
 
 ### 4.6 Tapes and the format
@@ -201,6 +211,8 @@ Not caught by it: a member that exists on both lines and behaves differently, or
 - The header already records what a runner needs to fetch the exact build (keys 2, 101, 122); keep it so.
 - Capabilities a line can't provide are left out of that line's tapes, never faked (principle 7).
 - Playback's game-line gate is unchanged.
+- **Between the two mods:** what the Recorder reads from Playback's `PlaybackStatus` by reflection (`DrivesRun`,
+  `ReplayedStartTime`, `ReplayedTape`, `HandedOff`) is only ever added to, since a player may update one mod first.
 
 ### 4.7 Testing
 
@@ -228,14 +240,28 @@ When a line leaves the window:
 corpus that covers as much**. v0.114 is already on no branch, but route A, which the solomon regression replays, is v0.114
 tapes: dropping it before v0.115 has their equal would leave main with no real regression test.
 
-The frozen releases are GitHub releases on jacobmetrick/cairn, with a small JSON file that maps each game line to its
-tag, files and hashes, for the future runner. How a runner gets an old game build is outside this design.
+**Where:** GitHub releases on jacobmetrick/cairn, with a JSON file that maps each game line to its tag, files, hashes and
+**what its Playback reads**: the format major version and the capabilities it knows. A frozen Playback has a frozen
+reader, which refuses another major version or an unknown must-understand capability. So a tool that rewrites a tape
+never raises it beyond what its line's frozen Playback reads, or keeps the original beside it.
+
+**The Workshop can't serve a frozen line**, since its item's `min_game_version` has moved on. A player who restores the
+old game puts the frozen release in the game's `mods` folder and **must disable the Workshop copy** on the Mods screen, or
+unsubscribe. Otherwise neither loads: with the same mod in both places the game first keeps the higher *mod* version,
+which is the Workshop's, and only then refuses it for the game version. (Read in the decompiled `ModManager`, the same
+on v0.111.1 and v0.115.0; not tried.) A runner can start the game without Steam, which skips Workshop mods.
+
+How a runner gets an old game build is outside this design.
 
 ### 4.9 Workshop
 
 One item per mod, built for the whole window, `min_game_version` set to its oldest line, and the description listing
 the supported game versions. No `minBranch`/`maxBranch`. The "one build per game version" item in
 `../WORKSHOP-READINESS.md` changes to this.
+
+**When a branch moves to a new line, its players' tapes stop replaying** in their updated game: `public` going from v0.111
+to v0.115 does this to every tape recorded there. Playback already says why ("Recorded on game v0.111.1; this game is
+v0.115.0."). The Workshop description should say it beforehand.
 
 **Rule R5 (mod storage):** Mega Crit says it is not enforced yet. The plain-files backend (`PlainModFiles`) is compiled
 into every build today, the v0.115 one too, where it is never used; so the single DLL adds no new risk, and the planned
@@ -253,17 +279,22 @@ same layer can leave that class out, and the single DLL can't while a line witho
 | A release | waits for every line's tests | per line | per line |
 | Testing per line | needed | needed | needed once, at freezing |
 
-Per-version builds keep the compiler's checks and ship exactly what was tested on each line, and they would also work
-behind the same layer: the layer is the main decision, and either way of filling it could replace the other later.
-The single DLL wins on what players and the future runner need (one item on every branch, one Playback for many lines,
-fixes everywhere), at the cost of the binding check and tests on every line before each release. Frozen-only builds
-are kept as the way a line leaves the window, not as the main mechanism.
+**It is a closer call than it first looked.** Per-version builds keep the compiler's checks, have none of section 4.3's
+rules about missing types, and ship exactly what was tested on each line. The single DLL wins on what players and the
+future runner need: one item on every branch, one Playback for several lines, fixes everywhere. Its price is the binding
+check and those rules. Both work behind the same layer, so the choice can still change, and section 7 says when.
+
+The fallback's open point is Steam serving a different build per branch. The game does read an item's branch ranges, but
+only to show an error: it loads the mod anyway (`CheckSteamBranchSupport`). Whether Steam itself then delivers the right
+build is untested. Frozen-only builds are kept as the way a line leaves the window, not as the main mechanism.
 
 ## 6. Costs and risks
 
 - **Size:** Spire Mentor's whole cross-version layer is about 540 lines (`SimGameApi.cs`, `SimBlitzShop.cs`) for four
   builds in a 44,000-line mod. Playback reaches further into the run flow; for v0.111 to v0.115, expect about 1,000 to
   2,000 lines in the layers, a guess.
+- **Thin evidence:** the .NET behaviour was tested outside the game. No single-DLL Cairn has been loaded in two game
+  versions yet.
 - **Run-time errors:** a drifted reference that slips past the check fails when its method is first run, on one line
   only. Mitigated by the check and tests on every line.
 - **v0.111 stays the risky one.** Proving the layer on v0.114 and v0.115 does not test the run-flow waits v0.111 lacks
@@ -282,14 +313,22 @@ are kept as the way a line leaves the window, not as the main mechanism.
 4. **Frozen releases:** GitHub releases with a JSON index (section 4.8).
 5. **Order of work:**
    1. the Recorder's version gate and the shared `PatchEach`, on today's builds (before the first upload);
-   2. the layer, the binding check and one DLL for v0.114 and v0.115, against the tapes that exist;
+   2. the layer, the binding check and one DLL for v0.114 and v0.115, against the tapes that exist. **Then decide** (below);
    3. then v0.111, if `public` is still on it: its calls, its corpus, its run-flow waits.
 
    Until step 3 is done the mods reach `public-beta` players only.
 
-## 8. What the review changed
+**After step 2, go to per-version builds behind the same layer if any of these holds:**
+- the single DLL fails to load or patch in the real v0.114 or v0.115 game, in a way the binding check can't be made to
+  report;
+- the binding check misses one of its four seeded faults, or reports faults on the game a DLL was built for;
+- Mega Crit rejects an upload for rule R5 because of `PlainModFiles`, and leaving it out is accepted.
 
-Another agent reviewed the first version. Its .NET claims were tested with a small library built with and without a type
+If it is close, first try Steam's per-branch versions on a private item, so the choice is between two things that work.
+
+## 8. What the reviews changed
+
+The first review's .NET claims were tested with a small library built with and without a type
 and a member, on .NET 9.0.23 with the game's own Harmony (2026-12-18).
 
 | Review point | Result | Here |
@@ -304,6 +343,17 @@ and a member, on .NET 9.0.23 with the game's own Harmony (2026-12-18).
 | The game mode is run params key 3, not header key 3 | Confirmed, corrected here and in the research note | 4.6 |
 | Set the custom-run key on v0.111 so readers need no special case | Taken, but readers still must map mode 3 | 4.6 |
 | Adding v0.111 after the layer is proven is low-risk | Not so | 6 |
+
+The second review (2026-12-18), checked against the real DLLs and the decompiled game:
+
+| Review point | Result | Here |
+|---|---|---|
+| `async`, `yield`, tuples and enumerators over a missing class break `GetTypes()` | Confirmed (`yield` not retested), and in our own code: one Playback type, on v0.111.1 | 4.3 |
+| RefCheck should walk every compiler-made type and generic argument | Same aim, simpler means: .NET loads and compiles the DLL itself | 4.5 |
+| Which copy wins, Workshop or local | Left open by the review; read in the game's loader | 4.8 |
+| State in the JSON index what each frozen Playback reads | Taken, with the rule for tools | 4.8 |
+| Criteria for going back to per-version builds | Taken, without the 700-line limit: the seeded faults decide, not the size | 7 |
+| Layer classes are never Godot nodes; `PlaybackStatus` only grows | Taken | 4.3, 4.6 |
 
 ## 9. References
 
