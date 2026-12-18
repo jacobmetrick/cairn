@@ -9,10 +9,10 @@ Written by hand; rewrite the affected rows when a build step of design 11.3 land
 
 | Status | Recorder | Playback | Format and tools | Testing | All |
 |---|---:|---:|---:|---:|---:|
-| Yes | 19 | 22 | 6 | 3 | **50** |
-| Partial | 2 | 7 | 4 | 4 | **17** |
-| No | 6 | 7 | 1 | 0 | **14** |
-| Replaced | 5 | 6 | 3 | 0 | **14** |
+| Yes | 23 | 25 | 6 | 3 | **57** |
+| Partial | 3 | 7 | 4 | 4 | **18** |
+| No | 1 | 2 | 1 | 0 | **4** |
+| Replaced | 5 | 9 | 3 | 0 | **17** |
 | Not planned | 3 | 3 | 1 | 0 | **7** |
 
 - **Yes**: the new world has it.
