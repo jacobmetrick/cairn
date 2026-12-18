@@ -5,8 +5,10 @@ $here = $PSScriptRoot
 $root = Split-Path (Split-Path $here -Parent) -Parent
 dotnet build (Join-Path $here 'tests\cairn-tool.tests.csproj') -c Release --nologo -v q
 if ($LASTEXITCODE -ne 0) { Write-Host 'cairn-tool: build failed'; exit 1 }
-dotnet build (Join-Path $root 'src\Cairn.Tape.Check\Cairn.Tape.Check.csproj') -c Release --nologo -v q
-if ($LASTEXITCODE -ne 0) { Write-Host 'cairn-tool: Cairn.Tape.Check build failed'; exit 1 }
+if (-not $env:CAIRN_TAPE_CHECK_BUILT) {   # tools\check-touched.ps1 has built it already
+    dotnet build (Join-Path $root 'src\Cairn.Tape.Check\Cairn.Tape.Check.csproj') -c Release --nologo -v q
+    if ($LASTEXITCODE -ne 0) { Write-Host 'cairn-tool: Cairn.Tape.Check build failed'; exit 1 }
+}
 
 $made = Join-Path ([IO.Path]::GetTempPath()) ("cairn-tool-t0-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $made | Out-Null

@@ -43,7 +43,9 @@ user may tighten it.
 
 Commit everything, then run `powershell -ExecutionPolicy Bypass -File tools\check-touched.ps1`: it runs the T0 of each
 top-level folder the branch changes against `origin/main` (a folder's T0 is its `t0.ps1`; `-List` shows which, `-All`
-runs all of them) and merge only if it says OK. Every new folder with code adds a `t0.ps1` and says in its
+runs all of them) and merge only if it says OK. The folders run side by side, and a
+pass is remembered for the same committed files, so the pre-push hook right after it doesn't repeat it (`-Force` does).
+Every new folder with code adds a `t0.ps1` and says in its
 `CLAUDE.md` what it checks. The root `.githooks/pre-push` runs it on any push to main (`git config core.hooksPath
 .githooks` turns it on); don't skip it with `--no-verify`. Game builds come from `sts2-envs\builds`; the test tiers are
 in `sts2-envs\TESTING.md` (the new world's lane is its section 8; envs with `sts2env.ps1 new -World cairn|dual`).

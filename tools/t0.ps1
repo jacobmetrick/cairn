@@ -13,11 +13,18 @@ $py = @(Get-ChildItem (Join-Path $here 'migration-measures') -Filter *.py | ForE
 if ($LASTEXITCODE) { $failed = $true }
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'migration-measures\measures.ps1') -Check
 if ($LASTEXITCODE) { $failed = $true }
+# The fuzzer runs for a fixed time, beside the other tools' checks; its output comes after theirs.
+$log = Join-Path ([IO.Path]::GetTempPath()) "cairn-tape-fuzz-t0-$PID.txt"
+$fuzz = Start-Process powershell.exe -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err" `
+    -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $here 'tape-fuzz\t0.ps1')`""
+$null = $fuzz.Handle   # without it the process object has no exit code later
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'cairn-tool\t0.ps1')
-if ($LASTEXITCODE) { $failed = $true }
-& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'tape-fuzz\t0.ps1')
 if ($LASTEXITCODE) { $failed = $true }
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'binding-check\t0.ps1')
 if ($LASTEXITCODE) { $failed = $true }
+$fuzz.WaitForExit()
+Get-Content $log, "$log.err" | Write-Host
+if ($fuzz.ExitCode) { $failed = $true }
+Remove-Item $log, "$log.err" -ErrorAction SilentlyContinue
 if ($failed) { exit 1 }
 Write-Host 'tools T0: OK'

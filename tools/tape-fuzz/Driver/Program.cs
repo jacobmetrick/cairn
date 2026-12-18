@@ -6,12 +6,13 @@ using System.Text;
 using SharpFuzz;
 
 // A coverage-guided fuzzer for the tape reader and Playback's game-free core (tools/tape-fuzz/README.md):
-//   TapeFuzz <work dir> [--seconds=60] [--seed=1] [--seeds=DIR]... [--run=FILE]
+//   TapeFuzz <work dir> [--seconds=60] [--runs=0] [--seed=1] [--seeds=DIR]... [--run=FILE]
+// --runs: at least so many runs, in up to four times the seconds: a busy machine takes longer, it does not test less.
 // Work dir (git-ignored): corpus\KIND\ what reached new code, findings\ what got out (an exception, over 10 s, over 1.5 GB).
 var dirs = args.Where(a => !a.StartsWith("--")).ToList();
 string? Option(string name) => args.FirstOrDefault(a => a.StartsWith("--" + name + "="))?[(name.Length + 3)..];
-if (dirs.Count != 1) { Console.WriteLine("usage: TapeFuzz <work dir> [--seconds=60] [--seed=1] [--seeds=DIR]... [--run=FILE]"); return 2; }
-return new Fuzz(dirs[0], int.Parse(Option("seed") ?? "1")).Run(double.Parse(Option("seconds") ?? "60"), args.Where(a => a.StartsWith("--seeds=")).Select(a => a[8..]), Option("run"));
+if (dirs.Count != 1) { Console.WriteLine("usage: TapeFuzz <work dir> [--seconds=60] [--runs=0] [--seed=1] [--seeds=DIR]... [--run=FILE]"); return 2; }
+return new Fuzz(dirs[0], int.Parse(Option("seed") ?? "1")).Run(double.Parse(Option("seconds") ?? "60"), long.Parse(Option("runs") ?? "0"), args.Where(a => a.StartsWith("--seeds=")).Select(a => a[8..]), Option("run"));
 
 sealed unsafe class Fuzz
 {
@@ -60,7 +61,7 @@ sealed unsafe class Fuzz
     delegate uint Crc(ReadOnlySpan<byte> data);
     readonly Crc _crc;
 
-    public int Run(double seconds, IEnumerable<string> seedDirs, string? one)
+    public int Run(double seconds, long least, IEnumerable<string> seedDirs, string? one)
     {
         new Thread(Watch) { IsBackground = true }.Start();
         if (one != null)
@@ -77,7 +78,7 @@ sealed unsafe class Fuzz
         // Whole milliseconds in fields: as doubles in locals these were seen to change under way, and the run ended early.
         _until = (long)(seconds * 1000);
         _next = 10_000;
-        while (clock.ElapsedMilliseconds < _until)
+        while (clock.ElapsedMilliseconds < _until || (_execs < least && clock.ElapsedMilliseconds < 4 * _until))
         {
             int kind = _r.Next(_kinds);
             if (_corpus[kind].Count == 0) continue;
@@ -88,6 +89,7 @@ sealed unsafe class Fuzz
             if (clock.ElapsedMilliseconds > _next) { Report(clock); _next += Math.Max(10_000, _until / 20); }
         }
         Report(clock);
+        if (_execs < least) Console.WriteLine($"fuzz: a slow machine: {_execs} of {least} runs in {clock.Elapsed.TotalSeconds:0} s");
         if (clock.ElapsedMilliseconds < _until) { Console.WriteLine($"fuzz: ended after {clock.ElapsedMilliseconds} of {_until} ms"); return 1; }
         Console.WriteLine(_findings.Count == 0 ? "fuzz: OK, nothing got out" : $"fuzz: {_findings.Count} finding(s) in {Path.Combine(_work, "findings")}");
         return _findings.Count == 0 ? 0 : 1;

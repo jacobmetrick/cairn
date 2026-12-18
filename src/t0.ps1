@@ -8,8 +8,10 @@ $badRule = $sharedCs | Select-String -Pattern 'DllImport|LibraryImport|NativeLib
 if ($badRule) { Write-Host "src t0: Workshop rule check failed:"; $badRule | ForEach-Object { Write-Host "  $($_.Filename):$($_.LineNumber): $($_.Line.Trim())" }; exit 1 }
 dotnet build (Join-Path $root 'src\Cairn.Tape\Cairn.Tape.csproj') -c Release --nologo -v q
 if ($LASTEXITCODE -ne 0) { Write-Host 'src t0: Cairn.Tape build failed'; exit 1 }
-dotnet build (Join-Path $root 'src\Cairn.Tape.Check\Cairn.Tape.Check.csproj') -c Release --nologo -v q
-if ($LASTEXITCODE -ne 0) { Write-Host 'src t0: Cairn.Tape.Check build failed'; exit 1 }
+if (-not $env:CAIRN_TAPE_CHECK_BUILT) {   # tools\check-touched.ps1 has built it already
+    dotnet build (Join-Path $root 'src\Cairn.Tape.Check\Cairn.Tape.Check.csproj') -c Release --nologo -v q
+    if ($LASTEXITCODE -ne 0) { Write-Host 'src t0: Cairn.Tape.Check build failed'; exit 1 }
+}
 $dll = Join-Path $root 'src\Cairn.Tape.Check\bin\Release\net9.0\Cairn.Tape.Check.dll'
 dotnet $dll selftest
 if ($LASTEXITCODE -ne 0) { Write-Host 'src t0: selftest FAILED'; exit 1 }

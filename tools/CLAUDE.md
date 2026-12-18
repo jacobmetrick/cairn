@@ -2,7 +2,9 @@
 
 Tools outside the mods (they may use anything; the Workshop rules bind only the mods).
 
-- `check-touched.ps1`: the repository's T0 runner (root `CLAUDE.md`).
+- `check-touched.ps1`: the repository's T0 runner (root `CLAUDE.md`). The folders' checks run side by side, so a `t0.ps1` writes no
+  output another one writes: `src/Cairn.Tape.Check`, which three of them use, is built once before them
+  (`CAIRN_TAPE_CHECK_BUILT`). A pass is remembered for a day for the same committed files, SDK and game builds.
 - `cairn-tool/`: the CLI to inspect tapes (`info`, `dump`, `verify`; its `README.md`), on `src/Cairn.Tape` as source.
 - `migration-measures/`: the one command behind `docs/MIGRATION-MEASURES.md` and the generated tables of
   `docs/SCENARIO-INVENTORY.md` (its `README.md`). Python through uv.
@@ -12,8 +14,9 @@ Tools outside the mods (they may use anything; the Workshop rules bind only the 
 
 ## T0
 
-`tools\t0.ps1` (about 10 s warm): every `migration-measures` script parses (PowerShell and Python),
+`tools\t0.ps1` (about 20 s warm, the fuzzer beside the rest): every `migration-measures` script parses (PowerShell and Python),
 `measures.ps1 -Check` finds both docs matching their data, `cairn-tool/t0.ps1` passes (its `README.md`,
-"Tests"), `tape-fuzz/t0.ps1` finds nothing in 15 s (SharpFuzz comes from NuGet the first time), and `binding-check/t0.ps1` reports its\nseeded faults. A failing docs check after a data change means: run
+"Tests"), `tape-fuzz/t0.ps1` finds nothing in 15 s and at least 3300 runs (SharpFuzz comes from NuGet the first time),
+and `binding-check/t0.ps1` reports its seeded faults. A failing docs check after a data change means: run
 `tools\migration-measures\measures.ps1` and commit the regenerated docs with it. A hand edit inside a
 `<!-- generated: … -->` block is overwritten; edit the data or `tables.py` instead.

@@ -3,8 +3,14 @@
 
 # Builds the tool; the game copy only lends its 0Harmony.dll to the compiler. Returns the dll.
 function Build-BindingCheck([string]$GameData) {
-    dotnet build (Join-Path $PSScriptRoot 'BindingCheck.csproj') -c Release --nologo -v q "-p:GameData=$GameData" | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw 'the binding check does not build' }
+    # One build at a time: recorder\, playback\ and tools\ each build it in their T0, side by side (tools\check-touched.ps1).
+    # Only the first one writes the dll; for the others it is up to date.
+    $turn = New-Object Threading.Mutex $false, ('cairn-binding-check-' + ($PSScriptRoot -replace '[\\/:]', '_').ToLowerInvariant())
+    try { [void]$turn.WaitOne() } catch [Threading.AbandonedMutexException] { }
+    try {
+        dotnet build (Join-Path $PSScriptRoot 'BindingCheck.csproj') -c Release --nologo -v q "-p:GameData=$GameData" | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw 'the binding check does not build' }
+    } finally { $turn.ReleaseMutex(); $turn.Dispose() }
     Join-Path $PSScriptRoot 'bin\Release\net9.0\BindingCheck.dll'
 }
 
