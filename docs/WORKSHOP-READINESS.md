@@ -81,3 +81,20 @@ Both templates default to `"visibility": "private"`.
   `NewModWorkspace` (`workshop.json` keys and `content/` nesting).
 - [ ] **Run private upload + `status` check:** Confirm `ModStorage.ShowFolder()` and `AssetLoadKeepAlive.cs`'s
   Harmony transpiler `OpCodes` pass Mega Crit's automated review cleanly.
+
+## 5. On Steam, after the private upload and before going public
+
+The descriptions (`recorder/workshop/description.txt`, `playback/workshop/description.txt`) are in Steam's BBCode
+(`[h2]`, `[list]`, `[b]`, `[url=…]`); check they render on the item pages. Then, on each item page (the user, 2026-12-17):
+
+- [ ] **Screenshots and a short video.** Add them with the item page's "Add/edit images & videos": Run History with the
+  tape icon and Show tape file; the overlay mid-fight (both skins); the floor strip; Back and turn seeks; Watch as in
+  co-op; the Attention panel. Steam takes images and YouTube videos there; record a short clip of a seek and a Back.
+- [ ] **A pinned "Report problems here" discussion** on each item, pointing to the Discord server's #bug-reports and
+  saying how to attach a tape, for players who stay on Steam.
+- [ ] **Check the description's claims in the Steam test:** a teammate without Cairn joins a co-op run of a player who
+  has it (both mods declare `affects_gameplay: false`); adding and removing the mods mid-run leaves the run save alone;
+  keyboard and controller reach every overlay button.
+- [ ] **One build per game version.** Each Workshop item holds one build, made for one game version (`build.ps1
+  -GamePath`, `min_game_version`). Upload the build for the version Steam ships to players (v0.115 now), and a new
+  build when the game updates.

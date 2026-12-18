@@ -1,32 +1,58 @@
-Cairn Playback replays Slay the Spire 2 runs inside the game from .cairn tape files recorded by Cairn Recorder.
+Cairn Playback replays Slay the Spire 2 runs inside the game from .cairn tape files recorded by [b]Cairn Recorder[/b].
 
-Features
-- Integrated into Run History: taped runs appear with a tape icon right alongside your regular run history.
-- Fast seeking: jump to any room of a run in about a second from the main menu, and in about a third of a second inside an open replay, from a floor strip that uses the game's own Run History icons.
-- Any turn of a fight: previous-turn and next-turn buttons jump to the start of any turn.
-- Instant rewind: step Back decision by decision, in about 35 milliseconds inside a fight and about a second across rooms.
-- Full replay controls: Play/Pause, Step, speed slider, and "As played" to watch at the run's own recorded tempo.
-- Co-op replay: watch a co-op run from any player's seat and switch perspectives mid-replay.
-- Take over: take control of a solo run from any moment (or at the end of a tape) to explore alternative lines. Replays and taken-over runs never overwrite your save, profile progress, or achievements.
-- Modded runs: replays runs played with gameplay-changing mods, putting back each mod's saved state. If the needed mods or versions aren't loaded, Playback says which ones before it starts instead of playing the run incorrectly.
-- See the run as it was played: the run timer shows the recorded run's time, and an Attention panel shows what the player looked at and was offered before each decision.
-- Two overlay looks (VHS and Slay the Spire 2), and the overlay can be hidden at any time.
-- Import & share locally: import .cairn tapes from other players directly in Run History, or click "Show tape file" on a taped run to locate its .cairn file.
+[h2]Features[/h2]
+[list]
+[*][b]Integrated into Run History:[/b] taped runs appear with a tape icon right alongside your regular run history.
+[*][b]Fast seeking:[/b] jump to any room of a run in about a second from the main menu, and in about a third of a second inside an open replay, from a floor strip that uses the game's own Run History icons.
+[*][b]Any turn of a fight:[/b] previous-turn and next-turn buttons jump to the start of any turn.
+[*][b]Instant rewind:[/b] step Back decision by decision, in about 35 milliseconds inside a fight and about a second across rooms.
+[*][b]Full replay controls:[/b] Play/Pause, Step, speed slider, and "As played" to watch at the run's own recorded tempo.
+[*][b]Co-op replay:[/b] watch a co-op run from any player's seat and switch perspectives mid-replay.
+[*][b]Take over:[/b] take control of a solo run from any moment (or at the end of a tape) to explore alternative lines. Replays and taken-over runs never overwrite your save, profile progress, or achievements.
+[*][b]Modded runs:[/b] replays runs played with gameplay-changing mods, putting back each mod's saved state. If the needed mods or versions aren't loaded, Playback says which ones before it starts instead of playing the run incorrectly.
+[*][b]See the run as it was played:[/b] the run timer shows the recorded run's time, and an Attention panel shows what the player looked at and was offered before each decision.
+[*]Two overlay looks (VHS and Slay the Spire 2), and the overlay can be hidden at any time.
+[*][b]Import & share locally:[/b] import .cairn tapes from other players directly in Run History, or click "Show tape file" on a taped run to locate its .cairn file.
+[/list]
 
-Privacy & Safety
-- No network access, no telemetry, and no uploads in this version.
-- Imported tapes are validated before opening, console commands are restricted to the game's own safe networked commands, and profile files are protected during replays.
-- Tapes contain no Steam IDs. Your own co-op runs show real player names locally via your game history and Cairn Recorder's local name cache; imported runs from other players display generic "Player N" labels.
+[h2]Controls[/h2]
+[list]
+[*]Tested with mouse, keyboard and controller: every overlay button can be reached and pressed with the keys or a controller, and the game's own screens keep working beside it.
+[*][b]F8[/b] (changeable in Playback's config) or the tape icon in the top bar hides and shows the overlay.
+[*]Through Steam Input, the controller has no button for this by default: in Steam's controller layout for the game, bind F8 to a spare button.
+[/list]
 
-Companion Mod
-- To record your own runs, install Cairn Recorder as well. Cairn Playback does not hard-require Cairn Recorder if you only want to import and watch tapes shared by friends.
+[h2]Requirements & Compatibility[/h2]
+[list]
+[*]No other mods needed. Built for Slay the Spire 2 v0.115.
+[*]Cairn is marked as not affecting gameplay, so co-op teammates don't need it installed.
+[*][b]Safe to add or remove at any time:[/b] a replay never writes your run save, profile progress or achievements.
+[*]English only for now.
+[*]Game updates can break mods. If Cairn stops working after one, please report it (below). Change Notes list what each version changed.
+[/list]
 
-Bug Reports & Community
-- Report problems and share feedback on the Cairn Discord server: https://discord.gg/7YFtcpJ8Bk
-- Source code: https://github.com/jacobmetrick/cairn
-- In #bug-reports, attach the run's tape: on its Run History page click "Show tape file" (for an unfinished run, also attach the .cairn.tail file beside it).
-- A tape holds every player's actions in that run (teammates' included), the mod list and versions, map drawings, and dates and play times. It holds no Steam IDs or names. Anyone on the server can download a posted tape, so ask your teammates before posting a co-op run.
+[h2]Privacy & Safety[/h2]
+[list]
+[*]No network access, no telemetry, and no uploads in this version.
+[*]Imported tapes are validated before opening, console commands are restricted to the game's own safe networked commands, and profile files are protected during replays.
+[*]Tapes contain no Steam IDs. Your own co-op runs show real player names locally via your game history and Cairn Recorder's local name cache; imported runs from other players display generic "Player N" labels.
+[/list]
 
-Disclaimer
-- Cairn Playback is an unofficial, free, open-source community mod (MIT license) and is not affiliated with, endorsed by, or sponsored by Mega Crit.
-- Made with AI: Cairn's code and documentation were written mostly with Anthropic's Claude (through Claude Code), with some code from Google's Gemini 4, and its images were made with Google's Nano Banana 4. All of it was directed, reviewed and tested by its author.
+[h2]Companion Mod[/h2]
+[list]
+[*]To record your own runs, install [b]Cairn Recorder[/b] as well. Cairn Playback does not hard-require Cairn Recorder if you only want to import and watch tapes shared by friends.
+[/list]
+
+[h2]Bug Reports & Community[/h2]
+[list]
+[*]Report problems and share feedback on the [url=https://discord.gg/7YFtcpJ8Bk]Cairn Discord server[/url].
+[*]Source code: [url=https://github.com/jacobmetrick/cairn]github.com/jacobmetrick/cairn[/url]
+[*]In #bug-reports, attach the run's tape: on its Run History page click "Show tape file" (for an unfinished run, also attach the .cairn.tail file beside it).
+[*]A tape holds every player's actions in that run (teammates' included), the mod list and versions, map drawings, and dates and play times. It holds no Steam IDs or names. Anyone on the server can download a posted tape, so ask your teammates before posting a co-op run.
+[/list]
+
+[h2]Disclaimer[/h2]
+[list]
+[*]Cairn Playback is an unofficial, free, open-source community mod (MIT license) and is not affiliated with, endorsed by, or sponsored by Mega Crit.
+[*]Made with AI: Cairn's code and documentation were written mostly with Anthropic's Claude (through Claude Code), with some code from Google's Gemini 4, and its images were made with Google's Nano Banana 4. All of it was directed, reviewed and tested by its author.
+[/list]

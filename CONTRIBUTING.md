@@ -17,8 +17,8 @@ must respect, and how to build and check it.
 
 ## Changing the code
 
-Pull requests are welcome. For anything larger than a fix, open an issue or ask on Discord first, so we can agree on
-the approach before you spend time on it.
+Pull requests are welcome. For anything larger than a fix, we recommend opening an issue or asking on Discord first,
+so we can agree on the approach before you spend much time on it.
 
 ### Rules every change keeps
 
@@ -27,7 +27,9 @@ the approach before you spend time on it.
   and files only in the mod's own storage (`ModStorage`). Tools outside the mods (`tools/`, `server/`) may use anything.
 - **No code for a specific mod.** Product code never names another mod or special-cases one. Other mods are handled
   only through general mechanisms (the mod list, declared settings, saved mod state, mods' own screens and network
-  messages). A mod that can't be handled that way goes on the list of unsupported mods instead.
+  messages). A mod that can't be handled that way goes on the list of unsupported mods instead. If you're unsure
+  whether a change counts, ask. We're happy to work with other mods' authors and contributors towards
+  compatibility, for example by finding a general mechanism that covers their mod, or a change on their side.
 - **One reader.** `src/Cairn.Tape/` is the only `.cairn` reader and writer; it is compiled into each mod and tool.
   Don't copy it.
 - **Format changes** go together: `format/` (spec, registry, vectors), `src/Cairn.Tape/`, the Recorder and Playback,

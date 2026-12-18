@@ -1,29 +1,49 @@
-Cairn Recorder records your Slay the Spire 2 runs (solo and co-op) to compact local .cairn tape files so you can rewatch them inside the game with Cairn Playback.
+Cairn Recorder records your Slay the Spire 2 runs (solo and co-op) to compact local .cairn tape files so you can rewatch them inside the game with [b]Cairn Playback[/b].
 
-Features
-- Records solo and co-op runs automatically in the background. Nothing to start or stop.
-- Small tapes: a full 48-floor run is about 63 KB, about the size of the game's own run history file, while holding a full save of every room. That save in every room is what lets Cairn Playback jump to any floor in about a second.
-- Safe against crashes and Save & Quit: each run stays in one tape file that is valid at every moment and continues cleanly across sessions.
-- Starts mid-run: install it partway through a run and the tape starts from there.
-- Co-op: each player's tape holds every player's decisions, so a whole co-op run can be watched from any seat, even if only one player recorded.
-- Works with gameplay-changing mods: records mods' saved state, their settings, their own choice screens and their network messages, so most modded runs replay faithfully.
-- Records how long each decision took and, by default, what you looked at and were offered before it (both can be shown during a replay).
-- Optional settings in the game's Mods screen (record attention/offers, record taken-over replays).
+[h2]Features[/h2]
+[list]
+[*]Records solo and co-op runs automatically in the background. Nothing to start or stop.
+[*][b]Small tapes:[/b] a full 48-floor run is about 63 KB, about the size of the game's own run history file, while holding a full save of every room. That save in every room is what lets Cairn Playback jump to any floor in about a second.
+[*][b]Safe against crashes and Save & Quit:[/b] each run stays in one tape file that is valid at every moment and continues cleanly across sessions.
+[*][b]Starts mid-run:[/b] install it partway through a run and the tape starts from there.
+[*][b]Co-op:[/b] each player's tape holds every player's decisions, so a whole co-op run can be watched from any seat, even if only one player recorded.
+[*][b]Works with gameplay-changing mods:[/b] records mods' saved state, their settings, their own choice screens and their network messages, so most modded runs replay faithfully.
+[*]Records how long each decision took and, by default, what you looked at and were offered before it (both can be shown during a replay).
+[*]Optional settings in the game's Mods screen (record attention/offers, record taken-over replays).
+[/list]
 
-Privacy & Storage
-- No network access, no telemetry, no analytics, and no automatic uploads.
-- Tapes are stored locally in the game's mod storage folder.
-- Steam IDs and player names are never written into .cairn tape files (players are stored as anonymous stand-in numbers so tapes can be shared without leaking Steam IDs). Local co-op display names are kept in a separate local-only cache file outside the tapes folder.
+[h2]Requirements & Compatibility[/h2]
+[list]
+[*]No other mods needed. Built for Slay the Spire 2 v0.115.
+[*][b]Co-op:[/b] Cairn is marked as not affecting gameplay, so teammates don't need it installed. One player recording is enough.
+[*][b]Safe to add or remove at any time,[/b] even mid-run: it never writes your run save, profile or achievements.
+[*]Plays the same with mouse, keyboard or controller: it has no controls of its own during a run.
+[*]English only for now.
+[*]Game updates can break mods. If Cairn stops working after one, please report it (below). Change Notes list what each version changed.
+[/list]
 
-Companion Mod
-- Install Cairn Playback to watch, step through, rewind, seek to any floor or turn, switch co-op perspectives, or take over from any moment of a recorded run.
+[h2]Privacy & Storage[/h2]
+[list]
+[*]No network access, no telemetry, no analytics, and no automatic uploads.
+[*]Tapes are stored locally in the game's mod storage folder.
+[*]Steam IDs and player names are never written into .cairn tape files (players are stored as anonymous stand-in numbers so tapes can be shared without leaking Steam IDs). Local co-op display names are kept in a separate local-only cache file outside the tapes folder.
+[/list]
 
-Bug Reports & Community
-- Report problems and share feedback on the Cairn Discord server: https://discord.gg/7YFtcpJ8Bk
-- Source code: https://github.com/jacobmetrick/cairn
-- In #bug-reports, attach the run's tape: on its Run History page click "Show tape file" (for an unfinished run, also attach the .cairn.tail file beside it).
-- A tape holds every player's actions in that run (teammates' included), the mod list and versions, map drawings, and dates and play times. It holds no Steam IDs or names. Anyone on the server can download a posted tape, so ask your teammates before posting a co-op run.
+[h2]Companion Mod[/h2]
+[list]
+[*]Install [b]Cairn Playback[/b] to watch, step through, rewind, seek to any floor or turn, switch co-op perspectives, or take over from any moment of a recorded run.
+[/list]
 
-Disclaimer
-- Cairn Recorder is an unofficial, free, open-source community mod (MIT license) and is not affiliated with, endorsed by, or sponsored by Mega Crit.
-- Made with AI: Cairn's code and documentation were written mostly with Anthropic's Claude (through Claude Code), with some code from Google's Gemini 4, and its images were made with Google's Nano Banana 4. All of it was directed, reviewed and tested by its author.
+[h2]Bug Reports & Community[/h2]
+[list]
+[*]Report problems and share feedback on the [url=https://discord.gg/7YFtcpJ8Bk]Cairn Discord server[/url].
+[*]Source code: [url=https://github.com/jacobmetrick/cairn]github.com/jacobmetrick/cairn[/url]
+[*]In #bug-reports, attach the run's tape: on its Run History page click "Show tape file" (for an unfinished run, also attach the .cairn.tail file beside it).
+[*]A tape holds every player's actions in that run (teammates' included), the mod list and versions, map drawings, and dates and play times. It holds no Steam IDs or names. Anyone on the server can download a posted tape, so ask your teammates before posting a co-op run.
+[/list]
+
+[h2]Disclaimer[/h2]
+[list]
+[*]Cairn Recorder is an unofficial, free, open-source community mod (MIT license) and is not affiliated with, endorsed by, or sponsored by Mega Crit.
+[*]Made with AI: Cairn's code and documentation were written mostly with Anthropic's Claude (through Claude Code), with some code from Google's Gemini 4, and its images were made with Google's Nano Banana 4. All of it was directed, reviewed and tested by its author.
+[/list]
