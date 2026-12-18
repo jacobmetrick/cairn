@@ -902,6 +902,17 @@ not before); a Back at every decision as player 3 over the early choice (281) an
 differs, two 5 s waits each at the merchant's exit (older, not looked into). v0.114.0: the 16 tapes of `rra22` as each of two
 players, clean.
 
+0.49.4: **a Back in a co-op fight, then a teammate evokes an orb** (Dualcast). A fight copy written back rebuilt the orb nodes of
+the watched player only; the game finds a teammate's orb by its node too (`NOrbManager.EvokeOrbAnim`), threw, and the card
+stopped halfway: the state differed from there (FOURTAPE01 #41, #296, watched as anybody but the Defect). `CombatLoadOrbNodes.Sync`
+runs for every player of the run now. Any player's Back could meet it, with a Defect as a teammate. Proof: a Back at every
+decision on two four-player tapes as players 1, 2 and 3 (v0.115.0; about 1,690 Backs) and on N5WQALPVD6BR and UKZK8EKNGQ67
+(v0.114.0; about 2,020): no checksum differs; only the merchant's exit waits 5 s as before (three of those six runs, two waits each).
+**Known and left:** a card queued behind one whose choice does not cancel it (Headbutt, Hologram, Dredge …: `PlayerChoiceOptions.None`)
+has the lower action ID, the choosing card's resume the next; the tape has the card after the resume. The replay gives
+the resume the card's ID (single player, `lastExecutedActionId`), or in co-op holds it 5 s for a card that waits for it
+(`ResumeOrder`). Any player who clicks on quickly meets it; the tapes hold what a fix needs.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

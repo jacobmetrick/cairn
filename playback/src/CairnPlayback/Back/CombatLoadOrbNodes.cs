@@ -9,7 +9,7 @@ using MegaCrit.Sts2.Core.Nodes.Rooms;
 namespace CairnPlayback;
 
 /// <summary>
-/// The player's orb nodes after the combat loader wrote the orbs (cairn-old-spgn playback/docs/UNDO-VIA-SIMULATOR.md §8.22). The game's orb
+/// A player's orb nodes after the combat loader wrote the orbs (cairn-old-spgn playback/docs/UNDO-VIA-SIMULATOR.md §8.22). The game's orb
 /// commands drive the nodes as they go: evoking an orb finds its node (<c>NOrbManager.EvokeOrbAnim</c>, a
 /// <c>Last(node.Model == orb)</c> that throws when there is none), so an orb the loader made without one ended the
 /// action that evoked it (N5WQALPVD6BR floor 22: Tempest channelled nothing after a load). The nodes are rebuilt
@@ -31,7 +31,7 @@ internal static class CombatLoadOrbNodes
             gaps.Add("orb-nodes");
             return;
         }
-        var queue = player.PlayerCombatState!.OrbQueue;
+        if (player.PlayerCombatState?.OrbQueue is not { } queue) return;
         bool same = nodes.Count == queue.Capacity && nodes.Select(n => n.Model).Take(queue.Orbs.Count).SequenceEqual(queue.Orbs)
             && nodes.Skip(queue.Orbs.Count).All(n => n.Model == null);
         if (same) return;

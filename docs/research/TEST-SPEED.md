@@ -41,11 +41,11 @@ builds, for a day; `-Force` checks again.
 
 ## Not changed, for the user to decide
 
-1. **Co-op scripts at full speed** (45 minutes to about 17). The difference seen once in four fast runs is explained: not the
+1. **Co-op scripts at full speed** (45 minutes to about 14). The difference seen once in four fast runs is explained: not the
    speed but a Playback bug any player could meet (a card clicked behind one that asks for a choice; fixed in Playback
    0.49.2, `playback/CLAUDE.md`). Fast co-op runs show orders of actions that a slow connection or a slower machine also
-   makes. All the co-op scripts at full speed then found two more bugs of that kind, open on 2026-12-18 (same place, "Known
-   and left"). Once those are fixed co-op can go fast by default; until then it would report them in about every pass.
+   makes. They then found two more bugs (fixed in 0.49.3), and the pass after that one more: a card queued behind one
+   whose choice does not cancel it (Headbutt, Dredge), open on 2026-12-18. Co-op can go fast by default once a whole pass is clean.
 2. **Scripted runs on the CI machine**, nightly. It is free about 90% of the day. Medium work: the driver has only been
    run on Windows.
 3. **Only the tours a change can reach**: for a new game version, the tours of new and changed content first

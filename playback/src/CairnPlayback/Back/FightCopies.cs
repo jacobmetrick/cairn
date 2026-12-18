@@ -488,9 +488,13 @@ internal static class FightCopies
         result.Turned.AddRange(creaturesAfter.Where(c => c.Side == CombatSide.Enemy && powersBefore.ContainsKey(c) && c.IsAlive != aliveBefore.Contains(c)));
         long t1 = Stopwatch.GetTimestamp();
         var fails = CombatScreen.Refresh(result);
-        // The orb nodes follow the restored orbs (§8.22: an orb without a node ends the action that evokes it).
-        try { CombatLoadOrbNodes.Sync(player, fails); }
-        catch (Exception ex) { fails.Add("orb-nodes:" + ex.GetType().Name); }
+        // The orb nodes follow the restored orbs (§8.22: an orb without a node ends the action that evokes it), every player's:
+        // a teammate's orbs have nodes too (0.49.4).
+        foreach (var p in player.RunState.Players)
+        {
+            try { CombatLoadOrbNodes.Sync(p, fails); }
+            catch (Exception ex) { fails.Add("orb-nodes:" + ex.GetType().Name); }
+        }
         foreach (var cr in creaturesAfter)
         {
             // A node made again has its powers' icons already; an enemy's intent it shows only when told (0.43.2).
