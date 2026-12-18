@@ -32,6 +32,19 @@ JsonNode Json(params string[] a)
 
 if (args.Length == 0) { Console.WriteLine("usage: <vectors dir>..."); return 2; }
 
+// ---- capability names (registry 6, format spec 5.10) ---------------------------------------------------------------
+Ok(Names.Capability(13) == "openings" && Names.Capability(14) == "stand-ins" && Names.Capability(12) == "coop-seats", "capability names: 12-14");
+Ok(Names.Capability(6) == "6 (unknown, must-understand)", "capability names: freed 6 is unknown");
+Ok(Names.Capability(15) == "15 (unknown, must-understand)" && Names.Capability(150) == "150 (unknown, may-ignore)", "capability names: unknown flags by kind");
+Ok(Enumerable.Range(1, 14).Where(i => i != 6).All(i => !Names.Capability((ulong)i).Contains("unknown")), "capability names: every known flag named");
+{
+    string vectors = args[0];
+    var must = Tool("info", Path.Combine(vectors, "unknown-capability-must.cairn"));
+    var may = Tool("info", Path.Combine(vectors, "unknown-capability-may.cairn"));
+    Ok(must.code == 0 && must.text.Contains("15 (unknown, must-understand)") && must.text.Contains("stand-ins"), "info: an unknown must-understand flag: " + must.err);
+    Ok(may.code == 0 && may.text.Contains("150 (unknown, may-ignore)"), "info: an unknown may-ignore flag: " + may.err);
+}
+
 // ---- vectors -------------------------------------------------------------------------------------------------------
 foreach (var dir in args)
 {

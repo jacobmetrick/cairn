@@ -1,3 +1,5 @@
+using Cairn.Tape;
+
 namespace CairnTool;
 
 /// <summary>Names for the numbers of format/registry.md, for reading. A number with no name here prints as itself;
@@ -79,11 +81,13 @@ public static class Names
     static readonly string[] ShopEntries = { "character-card", "colorless-card", "relic", "potion", "card-removal" };
     static readonly string[] Results = { "victory", "defeat", "abandoned" };
     static readonly string[] Capabilities = { "", "action-ids", "hook-ids", "choice-ids", "reward-set-ids", "checkpoints",
-        "raw-inputs", "checksums", "full-dumps", "timing", "attention", "mod-state", "coop-seats" };
+        "", "checksums", "full-dumps", "timing", "attention", "mod-state", "coop-seats", "openings", "stand-ins" };
 
     public static string Point(long p) => At(Points, (ulong)p) ?? p.ToString();
     public static string Result(ulong r) => At(Results, r) ?? r.ToString();
-    public static string Capability(ulong c) => At(Capabilities, c) ?? c.ToString();
+    /// <summary>A flag's name (registry 6); one this reader does not know (6 is free) by its number and the kind its number gives it (format spec 5.10).</summary>
+    public static string Capability(ulong c) => At(Capabilities, c) is { } name && TapeCapabilities.IsKnown(c) ? name
+        : $"{c} (unknown, {(TapeCapabilities.MustUnderstand(c) ? "must-understand" : "may-ignore")})";
 
     /// <summary>The name of an enum value at a record key, or null when the key is no enum or the value is unknown.</summary>
     public static string? Enum(long kind, ulong key, ulong value) => (kind, key) switch
