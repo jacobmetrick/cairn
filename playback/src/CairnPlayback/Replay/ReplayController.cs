@@ -714,9 +714,10 @@ internal sealed partial class ReplayController
                     Log.Line($"#{boundary.Index}: {Describe(boundary)} matches {note}.");
                     return true;
                 }
-        // A loaded fight, entered between two of its first rolls: the recording's counters lie between the two states above.
+        // A loaded fight, entered between two of its first rolls or combat-start relics: the recording's values
+        // lie between the two states above.
         if (diffs.Count > 0 && type == BoundaryType.RoomEnter && snapshot.Alternatives.Count > 0 && snapshot.Alternatives.Any(a => ReferenceEquals(a.Snapshot, _combatSetUp))
-            && StateCheck.Compare(boundary, snapshot.WithCountersBetween(_combatSetUp!, boundary.RunRng), label, abandonedEnd).Count == 0)
+            && StateCheck.Compare(boundary, snapshot.Between(_combatSetUp!, boundary), label, abandonedEnd).Count == 0)
         {
             Log.Line($"#{boundary.Index}: {Describe(boundary)} lies between the loaded fight's set-up and its room entry ({string.Join("; ", diffs)}).");
             return true;

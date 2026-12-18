@@ -46,6 +46,33 @@ internal sealed class PlayerSnapshot
         foreach (var (type, rng) in player.PlayerRng.ToSerializable().Rngs) snapshot.Rng[(int)type] = rng.counter;
         return snapshot;
     }
+
+    /// <summary>This player with the recorded counters, HP and potions where they lie between <paramref name="earlier"/>'s and these
+    /// (<see cref="StateSnapshot.Between"/>). Deck, gold, max HP and relics stay as they are and must match.</summary>
+    public PlayerSnapshot Between(PlayerSnapshot earlier, IReadOnlyDictionary<int, long>? counters, StateAnchor? state)
+    {
+        var s = new PlayerSnapshot
+        {
+            NetId = NetId,
+            Hp = state?.Hp is { } hp && hp >= Math.Min(earlier.Hp, Hp) && hp <= Math.Max(earlier.Hp, Hp) ? hp : Hp,
+            MaxHp = MaxHp,
+            Gold = Gold,
+            DeckCrc = DeckCrc,
+            DeckCount = DeckCount,
+            Potions = state?.Potions is { } potions && Holds(potions, earlier.Potions) && Holds(Potions, potions)
+                ? potions.OrderBy(x => x, StringComparer.Ordinal).ToList() : Potions,
+            RelicCount = RelicCount,
+        };
+        foreach (var (key, now) in Rng) s.Rng[key] = StateSnapshot.CounterBetween(key, earlier.Rng, now, counters);
+        return s;
+    }
+
+    /// <summary>Whether <paramref name="all"/> has each of <paramref name="some"/>, as often.</summary>
+    private static bool Holds(IEnumerable<string> all, IEnumerable<string> some)
+    {
+        var left = all.ToList();
+        return some.All(left.Remove);
+    }
 }
 
 /// <summary>
@@ -70,17 +97,26 @@ internal sealed class StateSnapshot
     /// </summary>
     public List<(StateSnapshot Snapshot, string Note)> Alternatives { get; } = new();
 
-    /// <summary>This state with each run counter the recording has between <paramref name="earlier"/>'s and this one's taken as
-    /// recorded (0.39.1: a loaded fight rolls its monsters' first moves around the room entry, and the recording's entry fell between
-    /// two rolls; the turn start's state checksum, right after, checks them all).</summary>
-    public StateSnapshot WithCountersBetween(StateSnapshot earlier, IReadOnlyDictionary<int, long>? recorded)
+    /// <summary>This state with each value the recording has between <paramref name="earlier"/>'s and this one's taken as recorded:
+    /// the run's and every player's RNG counters, their HP and potions. A loaded fight rolls its monsters' first moves and runs its
+    /// combat-start relics around the room entry, and the recording's entry fell between two of these (0.39.1; 0.50.3: after the
+    /// intents, before Delicate Frond drew its potion). The turn start's state checksum, right after, checks them all.</summary>
+    public StateSnapshot Between(StateSnapshot earlier, BoundaryRecord recorded)
     {
-        var s = new StateSnapshot { Local = Local, Floor = Floor };
-        foreach (var (id, p) in Players) s.Players[id] = p;
-        foreach (var (key, now) in RunRng)
-            s.RunRng[key] = recorded != null && recorded.TryGetValue(key, out long r) && r >= earlier.RunRng.GetValueOrDefault(key) && r <= now ? r : now;
+        PlayerSnapshot Player(PlayerSnapshot now)
+        {
+            if (!earlier.Players.TryGetValue(now.NetId, out var before)) return now;
+            var state = recorded.PlayerStates?.GetValueOrDefault(now.NetId) ?? (now.NetId == Local.NetId ? recorded.State : null);
+            return now.Between(before, recorded.PlayerRng?.GetValueOrDefault(now.NetId), state);
+        }
+        var s = new StateSnapshot { Local = Player(Local), Floor = Floor };
+        foreach (var (id, p) in Players) s.Players[id] = Player(p);
+        foreach (var (key, now) in RunRng) s.RunRng[key] = CounterBetween(key, earlier.RunRng, now, recorded.RunRng);
         return s;
     }
+
+    internal static long CounterBetween(int key, IReadOnlyDictionary<int, long> earlier, long now, IReadOnlyDictionary<int, long>? recorded) =>
+        recorded != null && recorded.TryGetValue(key, out long r) && r >= earlier.GetValueOrDefault(key) && r <= now ? r : now;
 
     public ulong PlayerNetId => Local.NetId;
 

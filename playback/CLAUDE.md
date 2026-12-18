@@ -643,7 +643,7 @@ player's tape as each player. What it needed, all of it ordinary co-op play that
 - **A resume from a host who is ahead** reaches the joiner before the action ran there: Recorders before 1.21.2 wrote it first
   and as the joiner's own. Playback sends it with its action (`IsEarlyResume`); 1.21.2 writes it after, with its player.
 - **A loaded fight's room entry between two of its first rolls** (a Back or a seek; a Dread run's floor 11) is no divergence: each run
-  counter may lie between the fight's set-up and the entry (`StateSnapshot.WithCountersBetween`); the turn start's checksum follows.
+  counter may lie between the fight's set-up and the entry (`StateSnapshot.Between`, 0.50.3); the turn start's checksum follows.
 Proof (v0.114.0, 2026-12-16): the host's tape 858 of 858, the joiner's 846 of 846, every one of 586 checksums equal, and each
 watched as the other player, and with three Backs at every room's way out; 12 older co-op tapes as before; in single player a
 Daily Climb (48 floors) and a tour of the 17 events no tape had, with a Back at every decision (377 and 101), and a Dread run
@@ -944,6 +944,15 @@ matter: its start time is each machine's own until the first load; fixed in Reco
 **Known and left:** a second vote for a shared event's option that crosses with the outcome on its way (the player clicked again as the vote was
 decided): watched as that player the replay looks for an option that is gone (`coop-four` at fast pace, "option is not offered"; the same on 0.49.4).
 And the host's console leaving a room while another player's event rewards are open waits 10 s (`coop-back`), no difference.
+
+0.50.3: **a loaded fight's room entry between its monsters' first moves and a combat-start relic** is no divergence. A Dread run with
+Delicate Frond (fills the empty potion slots as a combat starts, two NonCombatGeneration draws each; sts2-envs' `solo-dread`, floor 44)
+said "NonCombatGeneration counter 9, recorded 7" after a Back by load: the recording raised the room entry before the relic drew, the load
+after it. Nothing is drawn twice: the tape itself is at 9, with that one potion more, at the fight's end, and the first turn start's
+state checksum (RNG counters, HP and potions in it) is the same. 0.39.1's rule for the run's counters now holds for each player's counters, HP and
+potions too (`StateSnapshot.Between`); gold, deck, max HP and relics must still match.
+Proof (2026-12-18, envs `cn-dread-114`, `cn-dread-115`): `Drive-All.ps1 -Only solo-dread -Back` on v0.114.0 and v0.115.0, 464 decisions with 489
+Backs each, no checksum of 1,620 differing, plain replays clean; 0.50.0 had 2 divergences on the same v0.115.0 tape (the counter, the potion).
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
