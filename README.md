@@ -10,7 +10,7 @@ and to re-record old test scenarios into `.cairn`.
 
 ## Made with AI
 
-Cairn's code, format spec, documentation and images (the Workshop thumbnails) were made with the help of AI (Anthropic's Claude, through Claude Code), directed, reviewed and tested by its author. Commits made this way carry a `Co-Authored-By: Claude` line.
+Cairn's code, format spec and documentation were written mostly with Anthropic's Claude (through Claude Code), with some code from Google's Gemini 4. The images (the Workshop thumbnails) were made with Google's Nano Banana 4. All of it was directed, reviewed and tested by its author. Commits made with Claude carry a `Co-Authored-By: Claude` line.
 
 ## Layout
 
