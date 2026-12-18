@@ -970,7 +970,8 @@ null written over an object the collector had moved. Finalized Godot wrappers ar
 (`ReleasedOnMainThread`; the mod's one `unsafe` line, the only one `t0.ps1` lets through), but only while Playback drives a run: the player's own
 games keep the game's finalizers, and its faults (the user's choice). Proof under the GC stress probe, with the
 fix always on (v0.114.0): 0 crashes in 120 replays of six long tapes, 7 in 120 before, no checksum differing; a Back at every decision on seven tapes
-(v0.114.0 and v0.115.0, about 1,500 Backs), clean. It costs about 4% of a fast-forwarded replay's time.
+(v0.114.0 and v0.115.0, about 1,500 Backs), clean. Replay-only: 120 of 120 clean too, and clean in a window.
+**Open:** on solomon (Linux) it still crashes at `RefCounted::unreference`, three times in its first run. It costs about 4% of a fast-forwarded replay's time.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names

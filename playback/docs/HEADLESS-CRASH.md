@@ -115,6 +115,7 @@ GC stress probe, the same six multi-act tapes (v0.114.0), five rounds of four ga
 |---|---|---|---|---|
 | 0.49.4 | 20 | 120 | 7, in 6 games | 3 |
 | The fix, always on | 20 | 120 | 0 | 0 |
+| 0.50.6 (the fix during a replay only) | 20 | 120 | 0 | 0 |
 
 Tried first and not enough: objects and paths alone (a crash at `PlayOneShot`); all six without the pin (one crash of fault 3 in 16 games).
 The cost: about 3 million wrappers in a replay of three acts, 1.7 s of its 40 s on the main thread (single replays vary more than that from run to run).
@@ -125,3 +126,16 @@ address (`RefCounted::unreference` of an object already freed, `0x2f93958` in th
 one time in three, on a `WorkerThread` during a preload. A freed object reaches it by any of the faults above, but that is inferred; the number of
 relaunches in solomon's runs after 0.50.6 is the measure (before: 16 in its last 9 full runs). A temporary used on a thread other than the main one
 is no longer freed on the finalizer thread, but can be freed by the main thread meanwhile. Without a replay open the game has all three faults.
+
+### After the merge (2026-12-18): not enough on Linux
+
+- In a game window on Windows (v0.114.0): an overlay script (Play, Back, floor and turn seeks, quit, a second replay) and two whole tapes (2,207
+  decisions), clean.
+- Solomon, 0.50.6 (sts2-envs run 50404137739): every result as expected, but **three crashes**, no fewer than before. All three were
+  `RefCounted::unreference` (`0x2f93958`), two on the main thread and one on a `WorkerThread`. The other frequent address, `0x348ba27` (a `Callable`
+  compared in a broken signal map: fault 1), was not among them; one run is too few to call it gone.
+- The kernel log and `coredumpctl info` on solomon give each crash's address and thread. Two of the three came in one group's floor seeks (`p1`, which crashed
+  most in earlier runs too), the third in a group's replays from the start.
+- **Not confirmed:** each run of a check goes back through the main menu, where the fix is off, and a run's leftovers are collected about then. If the
+  crashes come there, the fix has to hold through a whole check; if they come inside a replay, `0x2f93958` has a cause of its own. Since sts2-envs 7315ce4
+  the job prints the last lines of a crashed game's log, which tells the two apart (first such run: 50410360613).
