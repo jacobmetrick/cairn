@@ -467,3 +467,60 @@ written back (or a fight copy plus the game's replay to the target).
 - Inside a fight with no copy of the target (a choice), the new Playback writes back the latest fight copy before it and
   the game replays from there (80 ms); the old one took the fight's first copy (220 ms, up to 1.9 s), which here parted
   from the tape when written back several turns before the target (ER0ZY92QYFGU #1795).
+
+## Recorder overhead (2026-12-17)
+
+Does Cairn Recorder make the game run worse? Measured end to end, in a window, Recorder 1.24.0 from cairn main f9ef8b3 on
+game v0.115.0, against the same game with the Recorder taken out of the mods folder (no old-world baseline: the old
+Recorder was never measured). Recorder defaults as a player has them (lean env: Attention on, no checksum dumps);
+Cairn Playback taken out in both conditions; BaseLib present in both.
+
+- **How:** sts2-envs `tools\frame-probe` (test only, never shipped): a probe mod logs every frame's wall time, the
+  synchronous part of each `SaveManager.SaveRun` (every mod's hook plus the game's own save) and the Recorder's
+  `RecordingSession.OnGameSaving` (its main-thread share of a checkpoint; the disk write, compression and fsync run on
+  its writer thread). `Run-Overhead.ps1` plays three run-driver scripts windowed (960×600, muted, the game's 60 fps
+  cap, vsync on), Recorder on and off alternating, three repeats: `perf-solo-map` (Silent over the map, 12 rooms of
+  fights, events, rests and shops, 20 checkpoints), `solo-rest` (console rooms: rest sites, an elite, a shop, events)
+  and `perf-coop-map` (two players, 7 rooms, both measured). Laptop with an Intel Arc 140V; the user's own apps used
+  10–20% CPU throughout. Runs another session's game overlapped (the first five) and one co-op run whose lobby timed
+  out are left out, so each row is 2–3 runs (co-op on: 1). Per-run data: `docs/measures/recorder-overhead.tsv`
+  (`analyze.py`).
+- **Lows** are the frame rate over the slowest 1% / 0.1% of frames, between the run's first and last game save.
+
+| Script (player) | Recorder | Runs | Mean frame | 1% low | 0.1% low | Frames > 33 ms | Frames > 100 ms | Worst frame | Script time |
+|---|---|---|---|---|---|---|---|---|---|
+| perf-solo-map | off | 2 | 17.25 ms | 11.9 fps | 3.6 fps | 106 | 28 | 723 ms | 232 s |
+| perf-solo-map | on | 2 | 17.02 ms | 15.3 fps | 4.4 fps | 85 | 14 | 438 ms | 230 s |
+| solo-rest | off | 2 | 17.32 ms | 12.2 fps | 3.5 fps | 77 | 20 | 541 ms | 219 s |
+| solo-rest | on | 2 | 17.10 ms | 14.5 fps | 4.0 fps | 61 | 12 | 430 ms | 216 s |
+| perf-coop-map (host) | off | 3 | 17.53 ms | 10.2 fps | 3.2 fps | 145 | 20 | 665 ms | 186 s |
+| perf-coop-map (host) | on | 1 | 17.67 ms | 9.4 fps | 2.8 fps | 143 | 23 | 841 ms | 183 s |
+| perf-coop-map (joiner) | off | 3 | 17.49 ms | 10.6 fps | 3.2 fps | 142 | 17 | 648 ms | 186 s |
+| perf-coop-map (joiner) | on | 1 | 17.62 ms | 9.7 fps | 2.9 fps | 142 | 21 | 790 ms | 183 s |
+
+At checkpoints (map moves, fight ends, event ends):
+
+| Script | Recorder | Game's `SaveRun`, median / max | Recorder's hook, median / max | Longest frame around a checkpoint, median / max |
+|---|---|---|---|---|
+| perf-solo-map | off | 24 / 153 ms | — | 39 / 723 ms |
+| perf-solo-map | on | 19 / 41 ms | 1.4 / 17 ms | 35 / 438 ms |
+| solo-rest | off | 42 / 172 ms | — | 102 / 541 ms |
+| solo-rest | on | 22 / 65 ms | 4.5 / 57 ms | 75 / 264 ms |
+| perf-coop-map (host / joiner) | off | 25 / 15 ms median | — | 52 / 34 ms median |
+| perf-coop-map (host / joiner) | on | 26 / 23 ms median | 1.7 / 2.2 ms median, 30 ms max | 60 / 32 ms median |
+
+**Result: no difference beyond run-to-run noise.** Mean frame time is the 60 fps cap's 17 ms either way, the script
+takes the same time, and the hitches (room loads and the game's own saves, 400–800 ms worst frames) are the game's:
+they come as often and as large without the Recorder. The rows with the Recorder look slightly better on the solo
+scripts. That is noise between runs (the game's own `SaveRun` varies 5–180 ms from run to run at the same moment),
+not a gain. The Recorder's main-thread work at a checkpoint (a second `ToSave`, `ToJson`, the stand-in swap, the
+mod-state digest) is 1–5 ms typically. It reaches 10–57 ms at the same few checkpoints in every repeat (for example the
+5th of solo-rest, 20–57 ms, and the 12th of perf-solo-map, 17 ms), on frames the game's own save already makes long
+(the game's synchronous save there is 20–70 ms). So no visible hitch is the Recorder's. The per-record fsync never
+shows in frame times (writer thread).
+
+Not measured: a long run's late saves (larger JSON, so the second `ToSave` grows with it), replays recorded with
+`record_unsaved_runs` (a test option), other machines (a slow CPU scales the 1–5 ms; a slow disk only the writer
+thread). Lead if it ever matters: the deterministic 10–57 ms checkpoints. Which part of `WriteCheckpoint` takes them
+(the JSON's stand-in pass, mod state, or the second `ToSave`) is unknown. A fix would reuse the game's own serialized
+save from `SaveRun` instead of a second `ToSave` and `ToJson`, or move the stand-in pass to the writer thread.
