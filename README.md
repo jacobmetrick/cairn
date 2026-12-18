@@ -12,6 +12,10 @@ and to re-record old test scenarios into `.cairn`.
 
 Cairn's code, format spec and documentation were written mostly with Anthropic's Claude (through Claude Code), with some code from Google's Gemini 4. The images (the Workshop thumbnails) were made with Google's Nano Banana 4. All of it was directed, reviewed and tested by its author. Commits made with Claude carry a `Co-Authored-By: Claude` line.
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and the [Cairn Discord server](https://discord.gg/7YFtcpJ8Bk).
+
 ## Layout
 
 | Folder | What |
