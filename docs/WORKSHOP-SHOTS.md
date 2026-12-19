@@ -46,6 +46,9 @@ In the order they should appear on the page. **P** is Playback's item, **R** the
 | 7 | P | **Attention at a shop, in co-op** | Steam co-op, floor 14 (the merchant), watched as player 2, before the first purchase | The shop, its "Shop: …" line, what each player looked at |
 | 8 | R | **The Recorder's settings** | Main menu, Mods, Cairn Recorder | Its check boxes |
 
+Two shots of the Chinese interface (Playback 0.52.0, 2026-12-19; main checkout, `tapes\shots\chinese\`), for the user to choose from: `zh-1-boss-fight.png` (as shot 1) and
+`zh-2-coop-shop.png` (as shot 7, watched as player 2). Steam has one set of pictures for all languages, so one goes at its end, with a caption such as "Simplified Chinese interface".
+
 The Recorder has nothing on screen during a run, so its page gets shots 2 and 8, and shot 1 with a caption saying
 that Cairn Playback is showing a run the Recorder taped.
 

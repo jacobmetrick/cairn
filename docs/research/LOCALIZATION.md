@@ -1,6 +1,7 @@
 # A Chinese interface for Cairn: is it possible, and how
 
-Investigated 2026-12-19 at `24e1836` (Recorder 1.27.3, Playback 0.50.17). **Nothing is implemented; the user decides.**
+Investigated 2026-12-19 at `24e1836` (Recorder 1.27.3, Playback 0.50.17). **Built the same day as recommended here, for the launch (the user's choice):
+Recorder 1.28.0, Playback 0.52.0; how it works now: `src/CLAUDE.md`, "Texts".** The rest of this file is the investigation as it was.
 Game code: decompiled `sts2.dll` of v0.111.1, v0.114.0 and v0.115.0. Trial: a throwaway build, not committed (section 4).
 
 **Short answer: yes.** Put the texts in JSON files embedded in each DLL, look them up by the game's current language, fall

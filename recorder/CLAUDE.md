@@ -300,6 +300,9 @@ is marked with a fact (`GamePatches`, `../src/CLAUDE.md`) or says so in `Prepare
 game raises no event), no act entry for Act 1 of a run with Neow (it raises none), and a teammate's shop purchase only as their
 messages. The console's `fight` keeps its seed there too (`EncounterSeedByClock`).
 
+**In Chinese (1.28.0):** its settings panel and its description on the Mods screen, its only texts, follow the game's language (`../src/CLAUDE.md`, "Texts"); `keep_english` in
+`config.json` and a check box there keep them in English. The check boxes answer a controller's confirm now too.
+
 ## Not ported yet (later steps of design 11.3)
 
 The run-end patch drift Fault. The old recorder's built-in mod declarations

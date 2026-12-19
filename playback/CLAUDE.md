@@ -1082,6 +1082,14 @@ takes freed parts off the list and asks again; it is looked for each frame of a 
 
 0.50.18, the user's ask: **the VHS skin's VFD glass panel shows the active fight's current and total turns** (`Ui/OverlaySkins.cs`, `Ui/ReplayOverlay.cs`): `T 01/02` in classic VFD cyan beside the green decision counter (`VhsBezel`, `VfdRenderer`, widened from `196×28` to `276×28` within the 470 px panel), and completely empty when not in an active fight (`ReplaySession.CurrentTurn`). `ReplayOverlay.Describe` reports `vfd turn X/Y` or `vfd turn empty` in VHS mode. Proof (2026-12-19, v0.114.0, env `cn-vhs-turns`): windowed `--cairn-ui` screenshots of Neow (empty), floor 2 turn 1 (`T 01/02`), turn 2 (`T 02/02`) and floor 2 rewards (empty), plus `held-buttons` and `during-play` panel checks clean.
 
+0.52.0 (Recorder 1.28.0): **the interface in Simplified Chinese**, machine-translated, when the game is in it (`../src/CLAUDE.md`, "Texts"; `../docs/research/LOCALIZATION.md`). Every text a
+player reads is a key in `Texts/eng.json` and `Texts/zhs.json`; a notice or a reason is a `UiText`, shown in the player's language and logged in English. The panels take the game's own Chinese font.
+Settings on the Mods screen: that the translation is a machine's, and "Keep this mod in English" (`keep_english`). English stays as it was, but for a refused move the guard knows no word for (it named a game class)
+and the Run History chooser's Close tooltip (it named a node). New `--cairn-ui` actions (`Ui/UiCheckLanguage.cs`): `language:CODE` (the switch from the main menu), `fits` (Cairn's texts on the screen: no character their font lacks,
+nothing off the screen or narrower than its text), `tooltip:NAME` and `loading`. Test copies are in English (`"language": "eng"` in sts2-envs' seed); `expect:` reads the state line, whose own words are English in any language.
+Proof (2026-12-19, envs `cn-zh-111`, `cn-zh-114`, `cn-zh-115`): in Chinese, both looks, 1920x1080 and 960x600, a switch each way in one launch, Take over, refusals, co-op from both seats, the pause menu and both settings panels, clean;
+panel scripts `held-buttons` and (but for its end) `hand-coop` clean in English, the second in Chinese too; the same script on 0.50.17 and this build in English: the same state line by line, and no pixel of Cairn's panels differs in eight pictures.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

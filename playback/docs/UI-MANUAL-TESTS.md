@@ -818,3 +818,14 @@ Found by the checks of 0.50.10, the same on 0.50.9, both fixed in 0.50.12:
 | Z5 | ZA1D8XB8TS64 from the start, floor 16, turn 1, then Watch as the other player and back (0.50.15) | The energy counter reads 3/3 each time (before: 0/3 for player 1) |
 | Z6 | The same fight as player 1, turn 3 from the strip | The button reads End Turn 3 (before: End Turn 2) |
 | Z7 | The mouse over Take over | A tooltip of three lines (before: one line across the screen) |
+
+## ZH. The Chinese interface (0.52.0, Recorder 1.28.0)
+
+Seen in pictures from scripts, not by a person who reads Chinese. With the game in 中文:
+
+- ZH1. The overlay in both looks, Details and Attention open; hover each button: every tooltip is in Chinese.
+- ZH2. Main menu, Mods, each Cairn mod: its settings and description in Chinese, the line about the machine translation, and "Keep this mod in English": ticked, the panel turns English at once; Run History's
+  buttons too as it is opened next. Ticked with a controller.
+- ZH3. Language switched in the game's settings: Cairn follows without a restart.
+- ZH4. A tape of another game version: the reason on Run History's page in Chinese. Import's file window in Chinese where it is ours.
+- ZH5. On Linux or a Steam Deck: no empty boxes in place of characters.
