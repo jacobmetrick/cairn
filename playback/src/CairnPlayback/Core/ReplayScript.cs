@@ -237,6 +237,32 @@ public sealed class ReplayScript
     }
 
     /// <summary>
+    /// The ID a hook action of <paramref name="owner"/> gets as the game queues it, when the game gives it <paramref name="given"/>: the
+    /// recorded one when every ID before it belongs to a player's action that ran after the hook's on the tape, or to a
+    /// cancelled one. A card can be clicked behind Headbutt before a teammate's hook action is queued: the card has the lower
+    /// ID and waits for the choice, the hook action runs at once (COOPACTS01: card 21, hook 22, resume 23). Else the game's.
+    /// </summary>
+    public uint HookActionId(uint given, int cursor, ulong owner, long hookId)
+    {
+        int at = -1;
+        for (int i = Math.Max(0, cursor - LaterActionReach); i < Steps.Count && i < cursor + LaterActionReach; i++)
+        {
+            var s = Steps[i];
+            if (s.Role is StepRole.Discarded or StepRole.ResumeEcho) continue;
+            if (s.Record is SessionRecord or BoundaryRecord { Type: BoundaryType.CombatEnd or BoundaryType.RoomExit })
+            {
+                if (i >= cursor) break;
+                at = -1; // another fight's, or before the IDs began again
+            }
+            if (s.Record is AuxRecord { AuxType: AuxRecord.HookAction } x && x.Owner == owner && x.HookId == hookId) at = i;
+        }
+        if (at < 0 || Steps[at].Record is not AuxRecord { GameActionId: { } recorded } || recorded <= given || recorded - given > LaterActionReach) return given;
+        for (uint id = given; id < recorded; id++)
+            if (SkipCancelledIds(id, cursor) == id && !(LaterAction(id, cursor) is { } later && Position(later.Index) > at)) return given;
+        return (uint)recorded;
+    }
+
+    /// <summary>
     /// The page of the shared event that the vote at step <paramref name="at"/> is for: the message's own
     /// (<paramref name="messagePage"/>, null when it is no vote), or for the recording player's event option the outcomes their
     /// game had by then in this room. Null when the step is no vote.

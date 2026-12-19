@@ -127,8 +127,8 @@ Recorder", as the old one (design section 0). One build for game v0.111, v0.114 
   Proof (2026-12-18, v0.115.0, a two-player drive whose joiner's stamp a test mod moved): 1 s off with two save and quits, and 7
   minutes off with one: one closed tape a player, `Cairn.Tape.Check` clean, all four replayed as each player clean.
 - **Session in place** (1.3.0; format spec 5.6, Session key 42 = 3): while recording a replay (`record_unsaved_runs`),
-  a fast-forward of the action, hook or choice IDs to below where they stand (`ActionIdLoweredPatch` and the next two
-  in `Patches.cs`) is the replayer resetting the counters at the replayed tape's resume without a reload (the old
+  a fast-forward of the action IDs back to 0, or of the hook or choice IDs to below where they stand (`ActionIdLoweredPatch`
+  and the next two in `Patches.cs`; Playback sets the action IDs one back for a card clicked behind Headbutt, no reset), is the replayer resetting the counters at the replayed tape's resume without a reload (the old
   Playback's `ResumeReload` in a dual run, the new Playback's own): one Session with key 42 = 3 before the next record.
   The game calls these fast-forwards only from its multiplayer test scene, and a replayer's load sets them upwards on
   fresh synchronizers, so nothing else writes one. Before 1.3.0 a dual run's `.cairn` had the counters restart there

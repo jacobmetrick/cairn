@@ -967,6 +967,17 @@ static class SelfTest
             && passed.PassedButFirst(2, 5, 9, id => id == 5) == null && passed.PassedButFirst(2, 4, 9, _ => false) == null
             && passed.PassedButFirst(2, int.MaxValue, 9, _ => false) == null, "a resume waits for a passed card that ran before it went on, until that is queued");
         Check(s.LaterAction(10, 3) == null, "an action after the fight's end is not looked at");
+        // A teammate's hook action (6) runs while the choice is open, with a card (5) clicked behind it already; 8 is a resume's.
+        CborValue Hook(int id, int hook) => CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "hook_action").Set(3, 1000).Set(8, (ulong)id).Set(9, (ulong)hook);
+        var hooks = ReplayScript.Build(new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Cp(1, 0, Save("SEEDX", 99, 10))), Rec(1, Bnd(4, 1, "CombatRoom")), Rec(2, Card(1, 4)), Rec(3, Hook(6, 0)), Rec(4, Pick(1, 0)),
+            Rec(5, Resumed(1, 4)), Rec(6, Card(1, 5)), Rec(7, Hook(9, 1)), Rec(8, Card(1, 10)),
+        }, new[] { 1ul, 1000ul }, 1);
+        Check(hooks.HookActionId(5, 3, 1000, 0) == 6 && hooks.HookActionId(5, 4, 1000, 0) == 6, "a hook action that ran before the card clicked behind the choice gets its recorded ID");
+        Check(hooks.ResumeId(7, 4, 1, 6) == 7, "and the resume the ID after it");
+        Check(hooks.HookActionId(5, 3, 1000, 1) == 5 && hooks.HookActionId(8, 7, 1000, 1) == 8 && hooks.HookActionId(5, 3, 1, 0) == 5 && hooks.HookActionId(5, 3, 1000, 7) == 5,
+            "a hook action that ran after the card, or whose gap or record the tape does not explain, keeps the game's ID");
     }
 
     /// <summary>A teammate's choice that reached the recording machine before their card ran there (0.49.3).</summary>

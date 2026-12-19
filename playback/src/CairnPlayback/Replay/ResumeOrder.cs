@@ -146,7 +146,8 @@ internal static class ResumeOrder
 
     /// <summary>The record of a player's action still to come in this fight that holds the game's next action ID, or null. For a
     /// resume the actions that run after it on the tape do not count, its player's own later cards first: they wait for the
-    /// resume, which passes over their IDs (0.50.2; before, each waited for the other until the time limit).</summary>
+    /// resume, which passes over their IDs (0.50.2; before, each waited for the other until the time limit). Nor for a hook
+    /// action that ran before them: it gets its recorded ID (<see cref="ReplayScript.HookActionId"/>).</summary>
     private static int? LaterOwner(ReplayController c, Item item)
     {
         CancelledIds.Skip();
@@ -157,6 +158,7 @@ internal static class ResumeOrder
             if (c.Script.PassedButFirst(c.Cursor, goesOn, next, RecordedIds.Queued) is { } first) return first.Index;
             next = c.Script.ResumeId(next, c.Cursor, item.Owner, goesOn);
         }
+        else if (item.Argument is GenericHookGameAction hook) next = c.Script.HookActionId(next, c.Cursor, item.Owner, hook.HookId);
         return c.Script.LaterAction(next, c.Cursor)?.Index;
     }
 }
@@ -214,7 +216,7 @@ internal static class RecordedIdAtResume
 }
 
 /// <summary>An action the replay queues for its step gets the recorded ID where the order of queueing differed
-/// (<see cref="ReplayScript.QueuedId"/>). Here, as the game hands the ID over: what the queue then starts already counts on.</summary>
+/// (<see cref="ReplayScript.QueuedId"/>), a hook action too (<see cref="ReplayScript.HookActionId"/>). Here, as the game hands the ID over: what the queue then starts already counts on.</summary>
 [HarmonyPatch(typeof(GameAction), nameof(GameAction.OnEnqueued))]
 internal static class RecordedIdAtEnqueue
 {
@@ -223,7 +225,9 @@ internal static class RecordedIdAtEnqueue
     {
         if (ReplayController.Active is not { } c) return;
         RecordedIds.Last = id;
-        uint given = id, recorded = c.Script.QueuedId(given, c.Cursor, __instance.OwnerId, "Net" + __instance.GetType().Name);
+        uint given = id, recorded = __instance is GenericHookGameAction hook
+            ? c.Script.HookActionId(given, c.Cursor, hook.OwnerId, hook.HookId)
+            : c.Script.QueuedId(given, c.Cursor, __instance.OwnerId, "Net" + __instance.GetType().Name);
         if (recorded == given) return;
         if (RecordedIds.Live(recorded) != null) return;
         id = recorded;

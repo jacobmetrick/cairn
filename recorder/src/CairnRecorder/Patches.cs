@@ -510,7 +510,10 @@ internal static class CrystalSpherePatches
 // A replayer resets the run's ID counters where they stand (spec 5.6, Session key 42 = 3): the old Playback does it at
 // an old tape's resume (cairn-old-spgn ResumeReload), as the game's reload would have, without loading anything. The game
 // itself calls these fast-forwards only from its multiplayer test scene, and a replayer's load sets them on fresh
-// synchronizers, upwards; a counter set lower than it stands during a recorded run is that in-place reset.
+// synchronizers, upwards; a counter set lower than it stands during a recorded run is that in-place reset. The action ID
+// only when it starts again at 0, as a reset has it: Playback also sets it one back, to give a card that was clicked behind
+// a choice (Headbutt) its recorded ID (RecordedIdAtEnqueue). Taken for a reset, that put a Session into the middle of the
+// fight, and a replay of the tape (a take-over's branch, a re-record) reset its counters there.
 
 [HarmonyPatch(typeof(ActionQueueSet), nameof(ActionQueueSet.FastForwardNextActionId))]
 internal static class ActionIdLoweredPatch
@@ -519,7 +522,7 @@ internal static class ActionIdLoweredPatch
     {
         try
         {
-            if (nextId < __instance.NextActionId && ReferenceEquals(__instance, RunManager.Instance.ActionQueueSet))
+            if (nextId == 0 && __instance.NextActionId > 0 && ReferenceEquals(__instance, RunManager.Instance.ActionQueueSet))
                 RecordingSession.Current?.OnCountersLowered($"next action ID {__instance.NextActionId} -> {nextId}");
         }
         catch (Exception ex) { ModEntry.LogError($"Counter hook failed (game unaffected): {ex}"); }
