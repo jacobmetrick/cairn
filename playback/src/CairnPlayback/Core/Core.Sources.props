@@ -1,0 +1,11 @@
+<Project>
+  <!-- For a tool that compiles Playback's game-free core as source (it imports Cairn.Tape.Sources.props itself): the core, and the
+       texts it names. The mod gets the texts from Cairn.Mods.props. -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)*.cs" LinkBase="Core" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\..\..\..\src\Cairn.Mods\Texts.cs" LinkBase="Cairn.Mods" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\Texts\???.json" LogicalName="Texts.%(Filename).json" />
+    <Using Include="Cairn.Mods.Texts" Alias="Texts" />
+    <Using Include="Cairn.Mods.UiText" Alias="UiText" />
+  </ItemGroup>
+</Project>

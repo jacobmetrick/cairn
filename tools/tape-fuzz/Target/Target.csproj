@@ -11,8 +11,8 @@
     <DebugType>embedded</DebugType>
   </PropertyGroup>
   <Import Project="..\..\..\src\Cairn.Tape\Cairn.Tape.Sources.props" />
+  <Import Project="..\..\..\playback\src\CairnPlayback\Core\Core.Sources.props" />
   <ItemGroup>
-    <Compile Include="..\..\..\playback\src\CairnPlayback\Core\*.cs" LinkBase="Core" />
     <Compile Include="..\..\..\src\Cairn.Tape.Check\Craft.cs" LinkBase="Check" />
   </ItemGroup>
 </Project>

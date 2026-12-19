@@ -12,11 +12,5 @@
     <CairnRoot>$(MSBuildThisFileDirectory)..\..\..\</CairnRoot>
   </PropertyGroup>
   <Import Project="$(CairnRoot)src\Cairn.Tape\Cairn.Tape.Sources.props" />
-  <ItemGroup>
-    <Compile Include="..\..\src\CairnPlayback\Core\*.cs" LinkBase="Core" />
-    <Compile Include="$(CairnRoot)src\Cairn.Mods\Texts.cs" LinkBase="Cairn.Mods" />
-    <EmbeddedResource Include="..\..\src\CairnPlayback\Texts\???.json" LogicalName="Texts.%(Filename).json" />
-    <Using Include="Cairn.Mods.Texts" Alias="Texts" />
-    <Using Include="Cairn.Mods.UiText" Alias="UiText" />
-  </ItemGroup>
+  <Import Project="$(CairnRoot)playback\src\CairnPlayback\Core\Core.Sources.props" />
 </Project>
