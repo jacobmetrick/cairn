@@ -83,12 +83,12 @@ internal static class ModsScreenSettings
             btn.AccessibilityName = $"Overlay skin: {skin.DisplayName()}";
             if (bold != null) btn.AddThemeFontOverride("font", bold);
             btn.AddThemeFontSizeOverride("font_size", 16);
-            btn.AddThemeStyleboxOverride("focus", UiKit.FocusStyle());
-            btn.Pressed += () =>
+            // Wired as the overlay's buttons, so the game's confirm (a controller, the keyboard) picks it too, not only the mouse.
+            UiKit.Wire(btn, () =>
             {
                 PlaybackConfig.SetSkin(s);
                 RefreshButtons(panel);
-            };
+            });
             row.AddChild(btn);
         }
         box.AddChild(row);

@@ -1167,7 +1167,7 @@ internal static class ReplayOverlay
         {
             $"prev turn {B(_prevTurn)}", $"back {B(_back)}", $"{_play?.AccessibilityName.ToLowerInvariant()} {B(_play)}", $"step {B(_step)}",
             $"next turn {B(_nextTurn)}", $"skip {B(_skip)}", $"take over {B(_takeOver)}{(_session?.TakeOverPending == true ? " (armed)" : "")}",
-            $"details {(DetailsShown ? "shown" : "hidden")}",
+            $"details {(DetailsShown ? "shown" : "hidden")}", $"look {_skin.DisplayName()}",
             $"panel {(PanelShown ? "shown" : "hidden")}{PanelPlace()}", $"strip {(StripShown ? "shown" : "hidden")}",
             $"speed {(Shown(_speedRow) ? "shown" : "hidden")}", $"tempo {(_tempo == null ? "-" : _tempo.Disabled ? "disabled" : _session?.RecordedTempo == true ? "as played" : "slider")}", $"charm {(_charm != null && GodotObject.IsInstanceValid(_charm) ? "on" : "none")}{(_keyHint != null && GodotObject.IsInstanceValid(_keyHint) ? (_keyHint.Visible ? " (key shown)" : " (key hidden)") : "")}",
             $"speed {(Shown(_speedRow) ? "shown" : "hidden")}", $"charm {(_charm != null && GodotObject.IsInstanceValid(_charm) ? "on" : "none")}{(_keyHint != null && GodotObject.IsInstanceValid(_keyHint) ? (_keyHint.Visible ? " (key shown)" : " (key hidden)") : "")}",
