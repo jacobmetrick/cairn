@@ -98,7 +98,7 @@ Steam keeps a title and description per language. Mega Crit's uploader (v0.4.0) 
 `stage-workshop.ps1` only checks these files' size and the text is pasted by hand, on each item:
 
 1. On the item page: "Edit title & description", then set **Language** to Simplified Chinese (the menu was seen 2026-12-19).
-2. Title: the same as in English ("Cairn Recorder" / "Cairn Playback"). Description: replace all of it with the whole
+2. Title: `Cairn Recorder 对局录制` / `Cairn Playback 对局回放` (the user, 2026-12-19). Description: replace all of it with the whole
    `description.schinese.txt` of that mod. Save.
 3. Set Language back to English on the same page and check that the English text is unchanged.
 
