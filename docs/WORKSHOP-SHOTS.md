@@ -24,14 +24,12 @@ All are in the git-ignored `tapes\` folder of the main checkout.
 
 | Name here | Tape | Game | What it is |
 |---|---|---|---|
-| **Silent win** | `rra22\ER0ZY92QYFGU…1797428252` | v0.114.0 | Silent, 48 floors, won. A custom Sealed Deck run |
-| **Defect win** | `rra22\F93W0Y8BBTWQ…1797428383` | v0.114.0 | Defect, 48 floors, won, with close fights. Also Sealed Deck |
 | **Played solo** | `hand-v0111-2026-12-18\3-final\4D01K392AJNX…1797652012` | v0.111.1 | Regent, 20 floors, played by hand: Attention, decision times, a true run timer |
 | **Steam co-op** | `steam-coop-2026-12-18\mac\ZA1D8XB8TS64…1797649667` | v0.115.0 | Ironclad and Silent, 19 floors, played by hand over Steam: Attention of both, a true run timer |
 
-The two wins were recorded again from older tapes. They hold almost nothing for Attention, "As played" is dimmed on
-them, and their run timer starts at 0:00. The first list's hand-played tapes (177V1Z0CN13T, 9DW7SEPGPVPS) are from Recorders before
-1.22.0, which Playback refuses.
+**Only tapes with the player's own times** (the user, 2026-12-19). The first choice, two 48-floor wins of `rra22` (ER0ZY92QYFGU, F93W0Y8BBTWQ),
+was recorded again from older tapes: its clock starts at 0:00 and showed a second act's boss at 6 seconds. The longest timed solo tape,
+L865GRZWSP5A (52 floors, 42 minutes), is a console test with 63 relics and a four-card deck. Tapes of Recorders before 1.22.0 are refused by Playback.
 
 ## Screenshots
 
@@ -39,14 +37,14 @@ In the order they should appear on the page. **P** is Playback's item, **R** the
 
 | # | Item | Shot | Tape and place | Must be visible |
 |---|---|---|---|---|
-| 1 | P | **The overlay in a boss fight**, VHS look | Silent win, floor 33 (The Insatiable), turn 3 | Boss, hand, the overlay with the Floors strip open |
-| 2 | P, R | **Run History with the tape icon** | Silent win's page | The whole page, the icon under the portrait |
-| 3 | P | **Choosing a turn** | Silent win's page, click floor 7 (Phantasmal Gardeners) | The small panel with the turns and End |
+| 1 | P | **The overlay in a boss fight**, VHS look | Played solo, floor 17 (Vantom), turn 3 | Boss, hand, the overlay with the Floors strip open |
+| 2 | P, R | **Run History with the tape icon** | Played solo's page | The whole page, the icon under the portrait |
+| 3 | P | **Choosing a turn** | Played solo's page, click floor 17 (Vantom) | The small panel with its 12 turns and End |
 | 4 | P | **The Slay the Spire 2 look** | As shot 1, with Slay the Spire 2 picked first: main menu, Mods, Cairn Playback | The same moment as shot 1, so the two compare |
 | 5 | P | **Attention** | Played solo, floor 5 (Shrinker Beetle), turn 2 | The Attention section open with several lines |
 | 6 | P | **Co-op, Watch as** | Steam co-op, floor 16 (Vantom), watched as player 1, turn 3 | Both characters, the boss, the Watch as row |
 | 7 | P | **Attention at a shop, in co-op** | Steam co-op, floor 14 (the merchant), watched as player 2, before the first purchase | The shop, its "Shop: …" line, what each player looked at |
-| 8 | P | **Take over** | Defect win, floor 33 (Knowledge Demon), turn 2, where the player is at 20 of 75 HP | The Take over button, lit |
+| 8 | P | **Take over** | Played solo, floor 17 (Vantom), turn 11 after its first choice, at 37 of 75 HP | The Take over button, lit |
 | 9 | R | **The Recorder's settings** | Main menu, Mods, Cairn Recorder | Its check boxes |
 | 10 | R | **Show tape file** | Played solo's page | The button only. Don't photograph the file window: it shows the Windows user name |
 
@@ -60,13 +58,13 @@ sound effects on. Steam co-op is another game version, so its part is recorded i
 
 | Time | Show | Tape and place | Caption |
 |---|---|---|---|
-| 0–6 s | Run History, click the tape icon, the replay opens | Silent win | Every run you play, on tape |
-| 6–16 s | Play a few cards at 2 a second, then faster | Silent win, floor 33 | Watch it again in the game |
+| 0–6 s | Run History, click the tape icon, the replay opens | Played solo | Every run you play, on tape |
+| 6–16 s | Play a few cards at 2 a second, then faster | Played solo, floor 17 | Watch it again in the game |
 | 16–26 s | Back four or five times, then Step forward | The same fight | Step back, one decision at a time |
 | 26–34 s | Next turn, next turn, previous turn | The same fight | Jump to any turn |
-| 34–42 s | Click floor 48 on the strip, then floor 7 | Silent win | Or any floor, in about a second |
+| 34–42 s | Click floor 20 on the strip, then floor 5 | Played solo | Or any floor, in about a second |
 | 42–50 s | Watch as: switch to each player | Steam co-op, floor 16 | Co-op, from any seat |
-| 50–58 s | Take over, play a card of your own | Defect win, floor 33 | Take over and try another line |
+| 50–58 s | Take over, play a card of your own | Played solo, floor 17, turn 11 | Take over and try another line |
 
 Show the seeks and Backs at their real speed, with no cuts inside them: the descriptions give times for both.
 
