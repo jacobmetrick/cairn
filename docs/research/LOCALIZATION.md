@@ -27,7 +27,7 @@ back to English, and draw them with the game's own Chinese font. It works the sa
 | Way | Mods |
 |---|---|
 | The game's tables in a `.pck` | BaseLib, Downfall, Acts From The Past, AutoAnthony, HextechRunes, both Watchers: content mods, which need a `.pck` anyway; all have `zhs` |
-| JSON embedded in the DLL, looked up by `LocManager.Instance.Language` | Seedline: 16 languages, English fallback |
+| JSON embedded in the DLL, looked up by `LocManager.Instance.Language` | Seedline: 17 languages, English fallback |
 | Texts in C# tables, same lookup | Spire Rewind (with `zhs` and `zht`), SpireReplay |
 
 ## 2. What fits Cairn
@@ -115,7 +115,7 @@ waits for a translator. A release that must go out can leave a key out of the ch
 
 **Telling players it is machine-made:** "（机器翻译）" in the settings panel's heading, one line under it ("wrong words? tell us on Discord"), and a check box there
 for the English interface. The Workshop pages say it already. Their two lines per item saying that the mods are in English only must change in the
-same upload: the note at the top and the one under requirements in `description.schinese.txt`.
+same upload: the note at the top and the one under requirements in `description.schinese.txt`; and "English only for now" in `description.txt`.
 
 **Other languages afterwards:** one more JSON file each and the same check; the font call covers Japanese, Korean, Russian, Polish, Thai and
 Traditional Chinese too. Not quite free: German or Russian texts are longer than English and need a look at the layout, and every language adds a translation to each new
