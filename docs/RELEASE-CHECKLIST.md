@@ -64,6 +64,8 @@ git show --no-patch playback-v0.49.0
 git worktree add .claude\worktrees\playback-0.49.0 playback-v0.49.0
 ```
 
+The uploaded package itself is kept in the main checkout's `workshop-upload\releases\<tag>\` (git-ignored, this PC only).
+
 Never move or delete a release tag. To undo a bad release, upload a new, higher version built from the old code.
 
 ## Once per computer

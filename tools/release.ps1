@@ -124,6 +124,9 @@ foreach ($g in $going) {
     }
     Write-Host "== uploading $($g.Name) $($g.Version)"
     if ((Invoke-Uploader upload $g.Mod) -ne 0) { Write-Host "release: STOPPED: the upload of $($g.Name) failed (docs\WORKSHOP-READINESS.md, `"What the uploader does`")"; exit 1 }
+    $kept = Join-Path $space "releases\$($g.Tag)"   # the next staging replaces content\
+    New-Item -ItemType Directory -Force $kept | Out-Null
+    Copy-Item (Join-Path $space "$($g.Mod)\content\*") $kept -Recurse -Force
     $file = [IO.Path]::GetTempFileName()
     try {
         [IO.File]::WriteAllLines($file, [string[]]$message)
