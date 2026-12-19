@@ -3,7 +3,7 @@
 For step 5 of `docs/WORKSHOP-READINESS.md`, before the two items go public. Written 2026-12-18.
 
 **The eight screenshots are taken** (retaken 2026-12-19 with the new VHS display: Playback 0.53.1, Recorder 1.28.0, 1920x1080): the main checkout's git-ignored
-`tapes\shots\final\`, named by the numbers below, with `all-eight.png` as an overview. The set before it (Playback 0.50.10) is in `tapes\shots\final-0.50.10\`. The user went through them the same day and left out two repeats: Take over (the same fight as shot 1; the video shows it) and Show tape file (the same page as shot 2). **The video is recorded and cut** (2026-12-19): `tapes\shots\video\cairn-video.mp4`, 66 seconds; the user approved it the same day. It still shows the display without the turn counter. Their upload to YouTube is left.
+`tapes\shots\final\`, named by the numbers below, with `all-eight.png` as an overview. The set before it (Playback 0.50.10) is in `tapes\shots\final-0.50.10\`. The user went through them the same day and left out two repeats: Take over (the same fight as shot 1; the video shows it) and Show tape file (the same page as shot 2). **The video is recorded and cut** (2026-12-19): `tapes\shots\video\cairn-video-2.mp4`, 73 seconds, recorded again the same day with the new VHS display; the user approved it. Their upload to YouTube is left. The one before it (`cairn-video.mp4`, 66 seconds, the display without the turn counter) is kept beside it: don't upload that one.
 
 ## Set-up
 
@@ -59,31 +59,32 @@ that Cairn Playback is showing a run the Recorder taped.
 
 ## Video: one clip, about a minute
 
-Cut on 2026-12-19 from seven clips the user recorded by hand (Playback 0.50.12 to 0.50.15, Recorder 1.27.2 and 1.27.3). No voice; a short caption for each
+Cut on 2026-12-19 from seven clips the user recorded by hand (Playback 0.53.1, Recorder 1.28.0). No voice; a short caption for each
 part; the game's music off, its sound effects on. It goes on YouTube (Steam takes a YouTube link on the item page) and needs the user's own account.
 
 | Time | Shows | Tape and place | Caption |
 |---|---|---|---|
-| 0–5 s | Run History, the tape icon clicked, the replay opens | Played solo | Every run you play, on tape |
-| 5–12 s | Cards played at 2 a second, then at 5 | Played solo, floor 17, turns 3 and 4 | Watch it again, at any speed |
-| 12–26 s | Step three times, then Back three times | The same fight, turn 3 | Step forward, step back |
-| 26–34 s | Next turn twice, Previous turn twice | The same fight, turns 1 to 3 | Jump to any turn |
-| 34–45 s | Floor 20 on the strip, then floor 5 | Played solo | Or to any floor |
-| 45–52 s | Watch as: the Silent, then the Ironclad again | Steam co-op, floor 16, turn 1 | Co-op, from any seat |
-| 52–66 s | Two Steps, two Backs, Take over, another card | Played solo, floor 17, turn 11 | Take over, and try another line |
+| 0–6 s | Run History, the tape icon clicked, the replay opens | Played solo | Every run you play, on tape |
+| 6–14 s | Cards played at 2 a second, then at 5.66 | Played solo, floor 17, turns 3 and 4 | Watch it again, at any speed |
+| 14–25 s | Step three times, then Back three times | The same fight, turn 3 | Step forward, step back |
+| 25–36 s | Next turn twice, Previous turn twice | The same fight, turns 1 to 3 | Jump to any turn |
+| 36–48 s | Floor 20 on the strip, then floor 5 | Played solo | Or to any floor |
+| 48–58 s | Watch as: the Silent, then the Ironclad again | Steam co-op, floor 16, turn 1 | Co-op, from any seat |
+| 58–73 s | Two Steps, two Backs, Take over, another card | Played solo, floor 17, turn 11 | Take over, and try another line |
 
 Short cross-fades join the parts. Seeks and Backs run at their real speed, with no cuts inside them: the descriptions give times for both.
 
 **Languages** (the user, 2026-12-19): the English captions are in the picture, as YouTube can't switch subtitles on for every viewer; Chinese is a
-subtitle file for YouTube, `cairn-video.zh-Hans.srt` beside the video (Studio: the video, Subtitles, Add language, Chinese (Simplified), Upload file, With timing).
+subtitle file for YouTube, `cairn-video-2.zh-Hans.srt` beside the video (Studio: the video, Subtitles, Add language, Chinese (Simplified), Upload file, With timing).
 Its words are those of `workshop/description.schinese.txt`. `cut.ps1` also writes an English `.srt`: don't upload it, it would show each caption twice.
 
-**To record or cut it again.** The clips are in `tapes\shots\video\raw\` (git-ignored) with `cut.ps1`, which holds the cut points and the captions in
+**To record or cut it again.** The clips are in `tapes\shots\video\raw-0.53.1\` (git-ignored; `raw\` is the old video's) with `cut.ps1`, which holds the cut points and the captions in
 both languages and renders with Windows' own `Windows.Media.Editing` (no ffmpeg). Once with `-Sound`; `to-wav.ps1` and `louder.js` make `loud.wav` of that, about
 ten times louder (the game at half volume is very quiet) and soft at the cuts; then without it, with `-Loud`. OBS recorded the game window alone: Game
 Capture with its audio, 1920x1080 at 60 frames a second, hybrid MP4, F9 to start and stop, the cursor shown.
+On Playback 0.53.1, wait 3 seconds after opening floor 17, turn 11 before the first Step (0.53.2 fixed what a quicker one broke).
 
-**GIFs, optional.** Two parts work without sound as 5-second loops: the Backs (12–26 s) and the floor jump (34–45 s). We
+**GIFs, optional.** Two parts work without sound as 5-second loops: the Backs (14–25 s) and the floor jump (36–48 s). We
 found no official word on whether Steam's item pages play GIFs or how large they may be; try one while the item is still
 private. They also suit the GitHub README and Discord.
 
