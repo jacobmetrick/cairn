@@ -797,11 +797,12 @@ Faults found, all fixed in 0.50.10, seen again with `--cairn-ui` pictures from t
 | Y4 | Y2, the floor strip | Scrolled to floor 33, marked (before: floors 39 to 48) |
 | Y5 | The Mac's ZA1D8XB8TS64 watched as player 2, the rewards of floor 16 | No 5 s waits where player 1 clicked a potion with a full belt |
 
-Found by the checks of 0.50.10, the same on 0.50.9, not fixed:
+Found by the checks of 0.50.10, the same on 0.50.9, both fixed in 0.50.12:
 
-- **A Back at every decision of a co-op rewards screen loses a teammate's gold.** The Mac's ZA1D8XB8TS64 as the recording player,
-  `--cairn-check-back=every:1`: after floor 18's rewards the teammate has 196 gold, recorded 207 (their claim of 11, record #1378), and the next fight's
-  first checksum differs (#1397). Clean without a Back, with `rooms:3`, and as the other player.
-- **A seek to a fight whose first turn start had a console command typed in it** (188…8728 on v0.114.0, floors 14 and 15): the load's turn
-  start is past before the replay holds it (`TurnStartConsole`), so the command runs 10 s late and one checksum differs. Clean from the start and from
-  the other 18 floors; a Back by a load there differs the same way. Only runs with console commands.
+- **Fixed: a Back at every decision of a co-op rewards screen lost a teammate's gold.** The Mac's ZA1D8XB8TS64 as the recording player,
+  `--cairn-check-back=every:1`: after floor 18's rewards the teammate had 196 gold, recorded 207, and the next fight's first checksum differed (#1397).
+  Not the rewards screen's copies: the teammate's game was ahead, and their claim of 11 gold (message #1368) came before the fight-end save (#1372). A
+  Back that loaded that save (#1383 to the teammate's pick #1381) left the message out. It is sent again after the load now.
+- **Fixed: a seek to a fight whose first turn start had a console command typed in it** (188…8728 on v0.114.0, floors 14 and 15): the load's turn
+  start was past before the replay held it (`TurnStartConsole`), so the command ran 10 s late and one checksum differed. It is held from before the load
+  now. Only runs with console commands.

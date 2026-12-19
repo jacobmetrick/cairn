@@ -79,7 +79,7 @@ internal static class Seek
         try { cp = tape.Load(entry); }
         catch (Exception ex) { r.Detail = $"checkpoint #{entry.Record}: {ex.Message}"; return r; }
         r.Record = cp.Record;
-        if (cp.Point == 2 && !tape.FightEndLeftoversSettled && LeftoversAfterFightEnd(tape, cp) is { } later)
+        if (cp.Point == 2 && (!tape.FightEndLeftoversSettled || cp.Leftovers.Values.Any(l => l.Phase != 0)) && LeftoversAfterFightEnd(tape, cp) is { } later)
         {
             log($"checkpoint #{cp.Record} is a fight's end: the last fight's leftovers from checkpoint #{later.Record}, the room's next save");
             cp.Leftovers = later.Leftovers;
@@ -147,7 +147,8 @@ internal static class Seek
     /// #1265 says turn 2, the room's next save #1275 turn 3; the replay's first checksum leaving the next room
     /// differed). The room's next checkpoint (its way out, before any other fight: a room holds one) has them as the
     /// recording had them once the fight was over. Null when there is none, or it carries no key 6. Only for tapes from
-    /// before Cairn Recorder 1.6.0, which reads key 6 once the fight's end settles (<see cref="PlaybackTape.FightEndLeftoversSettled"/>).
+    /// before Cairn Recorder 1.6.0, which reads key 6 once the fight's end settles (<see cref="PlaybackTape.FightEndLeftoversSettled"/>), and for
+    /// a player still in a turn phase there: a fight won inside its first turn start, by a console command typed then (0.50.12).
     /// </summary>
     private static Checkpoint? LeftoversAfterFightEnd(PlaybackTape tape, Checkpoint fightEnd)
     {

@@ -568,6 +568,26 @@ static class SelfTest
         var fromEntry = script.StartingAfter(0);
         Check(!fromEntry.StartsAtFightEnd && fromEntry.Steps.First(s => s.Record.Index == 6).Role == StepRole.Checkpoint, "fight end: from the room's entry the CombatEnd is checked");
 
+        // Co-op, a teammate ahead of this game: their claim and pick came before the fight-end save, which holds neither.
+        CborValue Msg(string name, ulong sender) => CborValue.NewMap().Set(0, (ulong)Kind.NetMessage).Set(2, sender).Set(3, name).Set(4, CborValue.Bin(new byte[] { 2 }));
+        var early = new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Cp(1, 3, Save("SEEDX", 99, 10))),
+            Rec(1, Msg("RewardSetSkippedMessage", 2)),       // the last room's rewards, left
+            Rec(2, Bnd(4, 4, "CombatRoom")),
+            Rec(3, Pick(2, 0)),                              // a card's choice in the fight
+            Rec(4, Msg("RewardSelectedMessage", 2)),
+            Rec(5, Pick(2, 1)),
+            Rec(6, Cp(2, 4, Save("SEEDX", 120, 11))),
+            Rec(7, CborValue.NewMap().Set(0, (ulong)Kind.Checksum).Set(2, 1).Set(3, 2).Set(4, "After player turn start")),
+            Rec(8, CborValue.NewMap().Set(0, (ulong)Kind.RewardSetBegun).Set(1, 2).Set(2, 1)),
+            Rec(9, Msg("RewardSelectedMessage", 2)),
+        };
+        var coopEnd = ReplayScript.Build(early, new ulong[] { 1, 2 }, 1).StartingAfter(6);
+        Check(string.Join(",", coopEnd.Steps.Where(s => s.IsDecision && s.Role != StepRole.Discarded).Select(s => s.Record.Index)) == "4,5,9",
+            "fight end: a teammate's claim and pick that came before its save are done again after its load; what came before them is not");
+        Check(coopEnd.Steps.First(s => s.Record.Index == 7).Role == StepRole.Discarded, "fight end: a turn start still held for a command as the fight was won takes no checksum after the load");
+
         // An event's fight with no rewards (Battleworn Dummy, ER0ZY92QYFGU #2772-#2775): the load of its end goes back
         // into the event itself, so the combat room's exit into the event is not waited for; the event's exit is.
         var inEvent = new List<CairnPlayback.Core.TapeRecord>

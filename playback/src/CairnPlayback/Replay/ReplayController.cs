@@ -224,6 +224,8 @@ internal sealed partial class ReplayController
         // not pause the action for the choice (so no resume and no new action ID) and reports nothing, unlike the live
         // run. With the local selector it does all of that except the report, which ReplaySelector makes itself.
         _selectorScope = GameBuild.UseLocalSelector(new ReplaySelector(_broker, player));
+        // A console command typed while the loaded fight's first turn was starting: the turn start is held for it, so before the room loads.
+        TurnStartConsole.Arm(Script.Steps, Cursor);
     }
 
     /// <summary>Wall time and frames per kind of step (<c>Step timings</c> in the log).</summary>
@@ -233,9 +235,10 @@ internal sealed partial class ReplayController
     {
         if (_stopped) return;
         _stopped = true;
-        TurnStartConsole.Reset();
         Status = $"Stopped: {reason}";
         Unhook();
+        // After Unhook: a turn start held for a command goes on here, and a Back away from that command is no place to compare its checksum (0.50.12).
+        TurnStartConsole.Reset();
         _selectorScope?.Dispose();
         _selectorScope = null;
         _broker.Clear();
@@ -705,7 +708,8 @@ internal sealed partial class ReplayController
         if (diffs.Count > 0 && type == BoundaryType.RoomEnter && ReferenceEquals(snapshot, _enteredBeforeFirstTurn))
         {
             SetWaiting($"Waiting for the combat's first turn after {Describe(boundary)}");
-            await WaitUntilAsync(() => !ReferenceEquals(snapshot, _enteredBeforeFirstTurn), TimeoutFor(BoundaryType.TurnStart));
+            // Not when that turn start is held for a command typed in it, which comes only after this check (0.50.12: 30 s).
+            await WaitUntilAsync(() => !ReferenceEquals(snapshot, _enteredBeforeFirstTurn) || TurnStartConsole.Holding, TimeoutFor(BoundaryType.TurnStart));
         }
         if (diffs.Count > 0)
             foreach (var (other, note) in snapshot.Alternatives)

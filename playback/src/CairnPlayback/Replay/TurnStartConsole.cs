@@ -162,6 +162,16 @@ internal static class TurnStartConsole
                 await c.NextFrameAsync();
             }
         }
+        Arm(steps, cursor);
+    }
+
+    /// <summary>
+    /// Arms the hold for a command typed during the coming turn start, before the replay performs the step at
+    /// <paramref name="cursor"/>. Also called before a checkpoint's room loads (<see cref="ReplayController.AfterSetUp"/>): a load
+    /// into the command's fight runs its first turn start before the replay's first step (0.50.12).
+    /// </summary>
+    internal static void Arm(IReadOnlyList<ReplayStep> steps, int cursor)
+    {
         if (_wanted != null) return;
         if (CommandAhead(steps, cursor) is { } at && _heldFor != steps[at].Record.Index)
         {

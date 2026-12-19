@@ -469,9 +469,10 @@ public sealed class ReplayScript
 
     public ReplayScript StartingAfter(int record, bool startsMidRun = false)
     {
-        var steps = Steps.Select(s => s.Record.Index <= record && s.Role != StepRole.Discarded ? s with { Role = StepRole.Discarded } : s).ToList();
-        bool actEntry = false;
         bool fightEnd = IsFightEndCheckpoint(record);
+        var ahead = fightEnd ? RewardInputsAheadOf(record) : new HashSet<int>();
+        var steps = Steps.Select(s => s.Record.Index <= record && s.Role != StepRole.Discarded && !ahead.Contains(s.Record.Index) ? s with { Role = StepRole.Discarded } : s).ToList();
+        bool actEntry = false;
         for (int i = 0; i < steps.Count; i++)
         {
             var s = steps[i];
@@ -486,6 +487,10 @@ public sealed class ReplayScript
             // reward screen without ending a fight (only a Back loads one: StepBack).
             if (fightEnd && s.Record is BoundaryRecord { Type: BoundaryType.CombatEnd })
                 steps[i] = s with { Role = StepRole.Discarded };
+            // A fight won inside its first turn start, by a console command typed then: the game saves the win before that turn
+            // start takes its checksum, which a load of the save never takes (0.50.12; the next fight's was compared with it).
+            if (fightEnd && s.Record is ChecksumRecord { Context: "After player turn start" })
+                steps[i] = s with { Role = StepRole.Discarded };
             // An event's fight with no rewards (Battleworn Dummy): the fight-end save's load rebuilds the event under the
             // finished fight and goes on into it (CombatRoom.StartPreFinishedCombat: ProceedWithoutRewards, the event's
             // Resume) inside the load, so the combat room's exit back into the event (the room left on, key 7) is the
@@ -499,10 +504,38 @@ public sealed class ReplayScript
             Openers = Openers,
             DecisionCount = DecisionCount,
             StartRecord = record,
-            DecisionsBefore = Steps.Where(s => s.IsDecision && s.Record.Index <= record).Select(s => s.Number).Distinct().Count(),
+            DecisionsBefore = Steps.Where(s => s.IsDecision && s.Record.Index <= record && !ahead.Contains(s.Record.Index)).Select(s => s.Number).Distinct().Count(),
             LoadSkipsActEntry = actEntry,
             StartsAtFightEnd = fightEnd,
         };
+    }
+
+    /// <summary>
+    /// What other players did with a fight's rewards before the fight-end checkpoint at <paramref name="record"/> was saved
+    /// (0.50.12): their game was ahead, and this one held their message until it offered the rewards, after that save. The
+    /// save has neither the reward nor the message, so a load of it gets them again (ZA1D8XB8TS64: gold claimed at #1368,
+    /// checkpoint #1372; a Back that loaded it left the teammate 11 gold short). From the fight's start on: a player's
+    /// reward messages, and their picks after the first of them. Not once their rewards began before the save.
+    /// </summary>
+    private HashSet<int> RewardInputsAheadOf(int record)
+    {
+        var ahead = new HashSet<int>();
+        if (!IsCoop) return ahead;
+        var claiming = new HashSet<ulong>();
+        foreach (var s in Steps.Where(s => s.Record.Index < record && s.Role != StepRole.Discarded).OrderBy(s => s.Record.Index))
+        {
+            if (s.Record is BoundaryRecord { Type: BoundaryType.CombatStart } || s.Record.KindValue == (int)RecordKind.RewardSetBegun)
+            {
+                ahead.Clear();
+                claiming.Clear();
+                continue;
+            }
+            if (!IsTeammates(s.Record) || OwnerOf(s.Record) is not { } owner) continue;
+            if (s is { Role: StepRole.Input, Record: NetMessageRecord { TypeName: "RewardSelectedMessage" or "RewardSetSkippedMessage" } }) claiming.Add(owner);
+            else if (s.Role != StepRole.Choice || !claiming.Contains(owner)) continue;
+            ahead.Add(s.Record.Index);
+        }
+        return ahead;
     }
 
     /// <summary>

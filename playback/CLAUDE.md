@@ -1009,7 +1009,7 @@ the player stands. No shake while `FastSwitches.On` (`NoScreenShakeWhileSeeking`
 **The floor strip opened at the last floors**, not at the one replayed: it scrolls once it is laid out (`FloorStrip.ShowOnceLaidOut`).
 **5 s waits in co-op** for a potion a player clicked with a full belt, watched as the other player: the potion stays on offer, so nothing is waited for (`CoopView`).
 Proof (2026-12-18): pictures of the first three; `--cairn-check-back=every:1` on eleven tapes (v0.111.1, v0.114.0, v0.115.0; one of them as both players), 7,125 Backs, and 279 seeks.
-All clean but two older faults, the same on 0.50.9 and still open (`docs/UI-MANUAL-TESTS.md`, end of section Y).
+All clean but two older faults, the same on 0.50.9, fixed in 0.50.12.
 
 0.50.11, the user's ask: **no Skin button in the overlay.** The look (VHS, Slay the Spire 2) is chosen on the game's Mods screen only (`Ui/ModsScreenSettings.cs`);
 `overlay_skin` in `config.json` and the default, VHS, are as before. The choice there ignored the game's confirm (a controller, the keyboard) and took only the
@@ -1017,6 +1017,22 @@ mouse: it is wired as the overlay's buttons now (`UiKit.Wire`). `--cairn-ui`'s p
 a script changes it with `mods:CairnPlayback,focus:CairnSkinSts2,press,menu` (or `CairnSkinVhs`) from the main menu, and sets VHS again at its end, as it is saved.
 Proof (2026-12-19, envs `cn-noskin-114`, `cn-noskin-111`): the Details open in both looks and the Mods screen seen in a window's pictures; with the keys, down from the
 slider to As played and no further, up again, and Details as it closes; panel scripts `held-buttons`, `mend-keys`, `hand-coop` (v0.114.0), `held-buttons`, `overlay-solo` (v0.111.1) clean.
+
+0.50.12: the two faults 0.50.10's checks left (`docs/UI-MANUAL-TESTS.md`, end of section Y).
+**A Back on a co-op rewards screen lost what a teammate had claimed early** (11 gold, ZA1D8XB8TS64 floor 18). A teammate whose game is ahead claims
+before this game has saved the fight's end; the game holds their message until it offers the rewards, so the save has neither the reward nor the message. A
+replay from that checkpoint (point 2: a Back, or the overlay's seek to End) left out everything before it. Now a teammate's reward messages, and their picks
+after the first, that came between the fight's start and that save are done again after the load (`ReplayScript.RewardInputsAheadOf`).
+**A seek or a Back's load into a fight whose first turn start had a console command typed in it** (188…8728 floors 14 and 15): the hold for it
+(`TurnStartConsole`) was armed at the replay's first step, when the load had run that turn start already. `TurnStartConsole.Arm` runs before the room loads
+now (`ReplayController.AfterSetUp`), and the room entry's check does not wait 30 s for a turn start that is held. A Back from such a fight and into its
+rewards differed too: the held turn start took its checksum as the replay stopped, and the fight's end was saved before that turn start went on, so its load
+waits for no such checksum and takes the last fight's leftovers from the next checkpoint (`Seek.LeftoversAfterFightEnd`, a player's phase not 0).
+Proof (2026-12-19): the tape of each as it failed before, clean: ZA1D8XB8TS64's host with a Back at every decision (571 decisions, 578 Backs), 188…8728 from all 20 floors and with a Back
+at every decision (127). `every:1` clean too on ZA1D8XB8TS64's joiner, both FIRSTCOOP1 tapes (v0.115.0), BACKTAPE1's host, CRUQVJX51EPJ's joiner and 9DW7SEPGPVPS
+(v0.114.0). Of all co-op tapes here only ZA1D8XB8TS64's host has such an early claim. COOPACTS01's joiner waits for its won run's end as on 0.50.10 (0.40.3). Open, seen once,
+on COOPACTS01's host: a Back at the teammate's skip message (#1490) while the party leaves for the next act. The old run's act change went on into the run just
+loaded: 8 differences at the next act's entry, right again after the next load. Not in 12 repeats (six each on 0.50.10 and this version).
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
