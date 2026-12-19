@@ -3,7 +3,7 @@
 For step 5 of `docs/WORKSHOP-READINESS.md`, before the two items go public. Written 2026-12-18.
 
 **The eight screenshots are taken** (retaken 2026-12-19 with the new VHS display: Playback 0.53.1, Recorder 1.28.0, 1920x1080): the main checkout's git-ignored
-`tapes\shots\final\`, named by the numbers below, with `all-eight.png` as an overview. The set before it (Playback 0.50.10) is in `tapes\shots\final-0.50.10\`. The user went through them the same day and left out two repeats: Take over (the same fight as shot 1; the video shows it) and Show tape file (the same page as shot 2). **The video is recorded and cut** (2026-12-19): `tapes\shots\video\cairn-video-2.mp4`, 73 seconds, recorded again the same day with the new VHS display; the user approved it. Their upload to YouTube is left. The one before it (`cairn-video.mp4`, 66 seconds, the display without the turn counter) is kept beside it: don't upload that one.
+`tapes\shots\final\`, named by the numbers below, with `all-eight.png` as an overview. The set before it (Playback 0.50.10) is in `tapes\shots\final-0.50.10\`. The user went through them the same day and left out two repeats: Take over (the same fight as shot 1; the video shows it) and Show tape file (the same page as shot 2). **The video is recorded and cut** (2026-12-19): `tapes\shots\video\cairn-video-2.mp4`, 73 seconds, recorded again the same day with the new VHS display; the user approved it. It is on YouTube, unlisted until the items go public (2026-12-19): https://youtu.be/yXJHNveBl3I. The one before it (`cairn-video.mp4`, 66 seconds, the display without the turn counter) is kept beside it: don't upload that one.
 
 ## Set-up
 
