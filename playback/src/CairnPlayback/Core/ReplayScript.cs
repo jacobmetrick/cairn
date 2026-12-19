@@ -337,7 +337,7 @@ public sealed class ReplayScript
         var roles = records.Select(Classify).ToArray();
         if (local is { } me)
             for (int i = 0; i < roles.Length; i++) roles[i] = ClassifyCoop(records[i], roles[i], me, recording!.Value);
-        MarkResumeEchoes(records, roles);
+        MarkResumeEchoes(records, roles, coop ? recording : null);
         MarkPurchasesOfTheGame(records, roles);
         MarkMessagesBeforeTheirOpened(records, roles, local);
         var order = MoveOpenedBeforeEarlyChoices(records, local != recording ? local : null);
@@ -671,19 +671,26 @@ public sealed class ReplayScript
     /// the save was made at, not new boundaries (the replay takes them as the ones it raised itself, without comparing).
     /// The point-0 checkpoint the recorder writes there, checksums, the counter records (kinds 21, 22) and the save's
     /// mod state (kind 14, 0.49.3) in between are passed over. A Session in place (key 42 = 3) reloads nothing, so nothing after it is an echo.
+    /// <para>
+    /// Co-op: the players' machines load side by side, so what another player than <paramref name="recording"/> did (their
+    /// messages and what came of them) can be on the tape before this machine's room entry, and is passed over up to that
+    /// entry. After it the load is done: a boundary behind a teammate's record is then a new one (an event's fight).
+    /// </para>
     /// </summary>
-    internal static void MarkResumeEchoes(IReadOnlyList<TapeRecord> records, StepRole[] roles)
+    internal static void MarkResumeEchoes(IReadOnlyList<TapeRecord> records, StepRole[] roles, ulong? recording = null)
     {
         for (int s = 0; s < records.Count; s++)
         {
             if (records[s] is not SessionRecord session || session.InPlace) continue;
+            bool entered = false;
             for (int i = s + 1; i < records.Count; i++)
             {
                 if (records[i] is ChecksumRecord || records[i].KindValue is (int)RecordKind.Checkpoint
                     or (int)RecordKind.ChoiceReserved or (int)RecordKind.RewardSetBegun or (int)RecordKind.ModState) continue;
-                if (records[i] is BoundaryRecord { Type: BoundaryType.RunStart or BoundaryType.CombatStart or BoundaryType.RoomEnter or BoundaryType.ActEnter })
-                    roles[i] = StepRole.ResumeEcho;
-                else break;
+                if (!entered && recording != null && OwnerOf(records[i]) is { } owner && owner != recording) continue;
+                if (records[i] is not BoundaryRecord { Type: BoundaryType.RunStart or BoundaryType.CombatStart or BoundaryType.RoomEnter or BoundaryType.ActEnter } echo) break;
+                roles[i] = StepRole.ResumeEcho;
+                entered |= echo.Type == BoundaryType.RoomEnter;
             }
         }
     }

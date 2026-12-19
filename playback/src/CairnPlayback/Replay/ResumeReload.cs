@@ -71,7 +71,8 @@ internal sealed class ResumeReload
                         continue;
                     }
                     if (apply < 0) apply = s.Record.Index;
-                    break;
+                    // Co-op: a teammate's records can come before the echoes (ReplayScript.MarkResumeEchoes).
+                    if (!EchoAhead(steps, j)) break;
                 }
             }
             if (apply < 0) continue;
@@ -91,6 +92,17 @@ internal sealed class ResumeReload
             return j;
         }
         return -1;
+    }
+
+    /// <summary>An echo of the same resume is still to come after step <paramref name="from"/>: before the next Session or new boundary.</summary>
+    private static bool EchoAhead(IReadOnlyList<ReplayStep> steps, int from)
+    {
+        for (int j = from + 1; j < steps.Count && steps[j].Record is not SessionRecord; j++)
+        {
+            if (steps[j].Role is StepRole.ResumeEcho) return true;
+            if (steps[j].Role is not StepRole.Discarded && steps[j].Record is BoundaryRecord) return false;
+        }
+        return false;
     }
 
     /// <summary>A reload whose only records before the next Session are its checkpoint, its mod state and checksums: undone at once.</summary>

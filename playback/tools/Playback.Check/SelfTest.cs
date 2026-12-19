@@ -1038,6 +1038,19 @@ static class SelfTest
             Rec(3, Rsb()), Rec(4, Bnd(1, 1, "CombatRoom", 1)),
         };
         Check(ReplayScript.Build(withMods).Steps[4].Role == StepRole.ResumeEcho, "resume script: a room entry behind the save's mod state is echoed");
+        // Co-op: a teammate whose machine loaded first acts before this machine's room entry.
+        const ulong me = 1000, mate = 1;
+        StepRole[] Coop(ulong first, ulong view) => ReplayScript.Build(new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Session(0)), Rec(1, Cp(0, 0, Save("SEEDX", 99, 10))), Rec(2, Rsb()), Rec(3, Pick(first, 0)),
+            Rec(4, Bnd(1, 1, "EventRoom", 1)), Rec(5, Pick(mate, 0)), Rec(6, Bnd(4, 1, "CombatRoom")),
+        }, new[] { mate, me }, me, view).Steps.OrderBy(s => s.Record.Index).Select(s => s.Role).ToArray();
+        foreach (ulong view in new[] { me, mate })
+        {
+            Check(Coop(mate, view)[4] == StepRole.ResumeEcho, "resume script: a room entry behind a teammate's record is echoed");
+            Check(Coop(mate, view)[6] == StepRole.Checkpoint, "resume script: a boundary behind a teammate's record after the room entry is new");
+            Check(Coop(me, view)[4] == StepRole.Checkpoint, "resume script: a boundary behind the recording player's own record is new");
+        }
         Check(Role(8) == StepRole.Checkpoint && Role(9) == StepRole.Checkpoint, "resume script: nothing after a Session in place is an echo");
         Check(Role(12) == StepRole.ResumeEcho, "resume script: a gap's room entry is echoed (the load of its checkpoint raises it)");
         var s2 = (SessionRecord)records[7];
