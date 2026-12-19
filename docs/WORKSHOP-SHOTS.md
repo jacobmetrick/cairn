@@ -2,8 +2,8 @@
 
 For step 5 of `docs/WORKSHOP-READINESS.md`, before the two items go public. Written 2026-12-18.
 
-**The eight screenshots are taken** (2026-12-19, Playback 0.50.10, Recorder 1.27.3, 1920x1080): the main checkout's git-ignored
-`tapes\shots\final\`, named by the numbers below, with `all-eight.png` as an overview. The user went through them the same day and left out two repeats: Take over (the same fight as shot 1; the video shows it) and Show tape file (the same page as shot 2). **The video is recorded and cut** (2026-12-19): `tapes\shots\video\cairn-video.mp4`, 66 seconds; the user approved it the same day. Their upload to YouTube is left.
+**The eight screenshots are taken** (retaken 2026-12-19 with the new VHS display: Playback 0.53.1, Recorder 1.28.0, 1920x1080): the main checkout's git-ignored
+`tapes\shots\final\`, named by the numbers below, with `all-eight.png` as an overview. The set before it (Playback 0.50.10) is in `tapes\shots\final-0.50.10\`. The user went through them the same day and left out two repeats: Take over (the same fight as shot 1; the video shows it) and Show tape file (the same page as shot 2). **The video is recorded and cut** (2026-12-19): `tapes\shots\video\cairn-video.mp4`, 66 seconds; the user approved it the same day. It still shows the display without the turn counter. Their upload to YouTube is left.
 
 ## Set-up
 
@@ -17,6 +17,11 @@ For step 5 of `docs/WORKSHOP-READINESS.md`, before the two items go public. Writ
 - **Nothing private in frame:** no Steam names or pictures, overlays, notifications, desktop or file paths. The Steam co-op tape shows "Player 1" and
   "Player 2" only.
 - **PNG** for screenshots. Crop only whole edges, and don't retouch: the pictures must show the mod as it is.
+
+**The scripts of the set of 0.53.1** (each step's landing checked; `mousemode` leaves no button lit):
+- Played solo, shots 2, 3, 1, 5, 4, 8 and `zh-1`: `open,pick:4D01K392AJNX,wait:2,picture,select:17,wait:1,picture,start:17:Turn3,mousemode,wait:4,picture,quit,start:5:Turn2,attention,mousemode,wait:3,picture,attention,quit,menu,menu,mods:CairnPlayback,focus:CairnSkinSts2,press,menu,open,pick:4D01K392AJNX,start:17:Turn3,mousemode,wait:4,picture,quit,menu,menu,mods:CairnPlayback,focus:CairnSkinVhs,press,menu,mods:CairnRecorder,mousemode,wait:2,picture,menu,language:zhs,open,pick:4D01K392AJNX,start:17:Turn3,mousemode,wait:4,picture,quit,menu,menu,language:eng`
+- Steam co-op, shot 6: `open,pick:ZA1D8XB8TS64,start:16:Turn2,wait:2,watch:1,wait:2,nextturn,mousemode,wait:4,picture,quit` (`floor:16:Turn3` would leave the turn chooser open).
+- Shot 7, and `zh-2` the same after `language:zhs`: `open,pick:ZA1D8XB8TS64,start:16:Turn2,wait:2,floor:14,wait:3,attention,mousemode,wait:3,picture,attention,quit` (the tape opens as player 2).
 
 ## Tapes
 
@@ -46,7 +51,7 @@ In the order they should appear on the page. **P** is Playback's item, **R** the
 | 7 | P | **Attention at a shop, in co-op** | Steam co-op, floor 14 (the merchant), watched as player 2, before the first purchase | The shop, its "Shop: …" line, what each player looked at |
 | 8 | R | **The Recorder's settings** | Main menu, Mods, Cairn Recorder | Its check boxes |
 
-Two shots of the Chinese interface (Playback 0.52.0, 2026-12-19; main checkout, `tapes\shots\chinese\`), for the user to choose from: `zh-1-boss-fight.png` (as shot 1) and
+Two shots of the Chinese interface (retaken with Playback 0.53.1, 2026-12-19; main checkout, `tapes\shots\chinese\`), for the user to choose from: `zh-1-boss-fight.png` (as shot 1) and
 `zh-2-coop-shop.png` (as shot 7, watched as player 2). Steam has one set of pictures for all languages, so one goes at its end, with a caption such as "Simplified Chinese interface".
 
 The Recorder has nothing on screen during a run, so its page gets shots 2 and 8, and shot 1 with a caption saying
