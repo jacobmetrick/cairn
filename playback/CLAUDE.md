@@ -1011,6 +1011,13 @@ the player stands. No shake while `FastSwitches.On` (`NoScreenShakeWhileSeeking`
 Proof (2026-12-18): pictures of the first three; `--cairn-check-back=every:1` on eleven tapes (v0.111.1, v0.114.0, v0.115.0; one of them as both players), 7,125 Backs, and 279 seeks.
 All clean but two older faults, the same on 0.50.9 and still open (`docs/UI-MANUAL-TESTS.md`, end of section Y).
 
+0.50.11, the user's ask: **no Skin button in the overlay.** The look (VHS, Slay the Spire 2) is chosen on the game's Mods screen only (`Ui/ModsScreenSettings.cs`);
+`overlay_skin` in `config.json` and the default, VHS, are as before. The choice there ignored the game's confirm (a controller, the keyboard) and took only the
+mouse: it is wired as the overlay's buttons now (`UiKit.Wire`). `--cairn-ui`'s panel state names the look as drawn (`expect:look+VHS`, `expect:look+Slay+the+Spire+2`);
+a script changes it with `mods:CairnPlayback,focus:CairnSkinSts2,press,menu` (or `CairnSkinVhs`) from the main menu, and sets VHS again at its end, as it is saved.
+Proof (2026-12-19, envs `cn-noskin-114`, `cn-noskin-111`): the Details open in both looks and the Mods screen seen in a window's pictures; with the keys, down from the
+slider to As played and no further, up again, and Details as it closes; panel scripts `held-buttons`, `mend-keys`, `hand-coop` (v0.114.0), `held-buttons`, `overlay-solo` (v0.111.1) clean.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
