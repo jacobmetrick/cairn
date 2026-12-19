@@ -34,7 +34,7 @@ Cairn Recorder records your Slay the Spire 2 runs (solo and co-op) to compact lo
 
 [h2]Companion Mod[/h2]
 [list]
-[*]Install [b]Cairn Playback[/b] to watch, step through, rewind, seek to any floor or turn, switch co-op perspectives, or take over from any moment of a recorded run.
+[*]Install [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3858288988]Cairn Playback[/url] to watch, step through, rewind, seek to any floor or turn, switch co-op perspectives, or take over from any moment of a recorded run.
 [/list]
 
 [h2]Bug Reports & Community[/h2]

@@ -42,7 +42,7 @@ Cairn Playback replays Slay the Spire 2 runs inside the game from .cairn tape fi
 
 [h2]Companion Mod[/h2]
 [list]
-[*]To record your own runs, install [b]Cairn Recorder[/b] as well. Cairn Playback does not hard-require Cairn Recorder if you only want to import and watch tapes shared by friends.
+[*]To record your own runs, install [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3858283570]Cairn Recorder[/url] as well. Cairn Playback does not hard-require Cairn Recorder if you only want to import and watch tapes shared by friends.
 [/list]
 
 [h2]Bug Reports & Community[/h2]

@@ -100,14 +100,15 @@ What the uploader does (its source, and the first upload, 2026-12-18):
   Steam's says, and `ModStorage.ShowFolder()` (R2) and `AssetLoadKeepAlive.cs`'s transpiler `OpCodes` (R3) pass today's
   scanner. It says little about file storage: the rules page says rule 5 is not enforced for now. Each update is
   reviewed again, and the scanner changes, so ask for the `status` after every upload.
-- [ ] **Link the two mods** in each other's description ("Companion Mod"), by the IDs above.
+- [x] **Link the two mods** in each other's description ("Companion Mod"), by the IDs above: in the text since 2026-12-18,
+  on Steam with the next upload. Others can open the links once the items are public.
 
 ## 5. On Steam, after the private upload and before going public
 
 The descriptions (`recorder/workshop/description.txt`, `playback/workshop/description.txt`) are in Steam's BBCode
 (`[h2]`, `[list]`, `[b]`, `[url=…]`); check they render on the item pages. Then, on each item page (the user, 2026-12-17):
 
-- [ ] **Screenshots and a short video.** Add them with the item page's "Add/edit images & videos": Run History with the
+- [ ] **Screenshots and a short video** (shot list: `docs/WORKSHOP-SHOTS.md`). Add them with the item page's "Add/edit images & videos": Run History with the
   tape icon and Show tape file; the overlay mid-fight (both skins); the floor strip; Back and turn seeks; Watch as in
   co-op; the Attention panel. Steam takes images and YouTube videos there; record a short clip of a seek and a Back.
 - [ ] **A pinned "Report problems here" discussion** on each item, pointing to the Discord server's #bug-reports and
