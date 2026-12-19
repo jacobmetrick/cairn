@@ -60,6 +60,15 @@ namespace Cairn.Tape
         public CborValue Header;
         public List<byte[]> Records = new List<byte[]>();
         public BranchInfo Info;
+        /// <summary>The actions the source has after the copy end and before its next Session, as (game action ID, type name).</summary>
+        public List<(ulong Id, string Type)> ActionsAfter = new List<(ulong, string)>();
+
+        /// <summary>
+        /// Those whose ID the game had given out already at the hand-off (<paramref name="nextActionId"/>: the next one it gives):
+        /// cards clicked behind one that waits for a choice and keeps them (Headbutt). The player took over before they ran, so
+        /// no copied record says where their IDs went; the branch notes them as cancelled (format spec 5.11).
+        /// </summary>
+        public List<(ulong Id, string Type)> LeftBehind(ulong nextActionId) => ActionsAfter.FindAll(a => a.Id < nextActionId);
     }
 
     /// <summary>
@@ -77,10 +86,17 @@ namespace Cairn.Tape
             long end = Math.Max(0, Math.Min(copyEnd, tape.Records.Count));
             using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             var start = new BranchStart();
+            bool sameSession = true; // a Session can restart the action IDs
             foreach (var r in tape.Records)
             {
                 sha.AppendData(r.Bytes);
-                if (r.Number < end) start.Records.Add(r.Bytes);
+                if (r.Number < end) { start.Records.Add(r.Bytes); continue; }
+                if (r.Superseded || !sameSession) continue;
+                if (r.Kind == Kind.Session) sameSession = false;
+                else if (r.Kind == Kind.Action && r.Value.GetUInt(6) is ulong id && r.Value.GetText(5) is string net)
+                    start.ActionsAfter.Add((id, net.StartsWith("Net", StringComparison.Ordinal) ? net.Substring(3) : net));
+                else if (r.Kind == Kind.Aux && r.Value.GetText(2) == "action_cancelled" && r.Value.GetUInt(8) is ulong cancelled)
+                    start.ActionsAfter.Add((cancelled, r.Value.GetText(4) ?? ""));
             }
             start.Info = new BranchInfo
             {

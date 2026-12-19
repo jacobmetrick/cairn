@@ -564,6 +564,19 @@ static partial class SelfTest
         Ok(t.Header.GetText(1) == src.Header.GetText(1) && t.Header.Get(6)!.Items[1].Text == "selftest", "branch: the rest of the header is the source's");
         var bb = TapeBranch.Build(s.Read("br.cairn")!, null, "br.cairn", 3, "again", 1797100001);
         Ok(BranchInfo.Of(bb.Header)!.SourceName == "br.cairn" && bb.Header.Pairs.Count(p => p.Key.U == BranchInfo.HeaderKey) == 1, "branch of a branch: key 121 replaced");
+
+        // Headbutt (34) with two cards clicked behind it (35, 36), gone on as 37; taken over before they ran.
+        var q = new MemoryTapeStorage();
+        using (var w = TapeWriter.Create(q, "q.cairn", Header()))
+        {
+            foreach (string r in new[] { "{0: 1, 2: 5, 3: 1, 5: \"NetPlayCardAction\", 6: 34}", "{0: 5, 2: \"action_resumed\", 3: 1, 8: 34}",
+                "{0: 1, 2: 5, 3: 1, 5: \"NetPlayCardAction\", 6: 35}", "{0: 5, 2: \"action_cancelled\", 3: 1, 4: \"PlayCardAction\", 8: 36}",
+                "{0: 1, 2: 5, 3: 1, 5: \"NetPlayCardAction\", 6: 38}", "{0: 10, 42: 3}", "{0: 1, 2: 5, 3: 1, 5: \"NetPlayCardAction\", 6: 3}" })
+                w.Append(CborDiag.Parse(r.Replace("{0: 10,", $"{{0: {Kind.Session},")));
+        }
+        var left = TapeBranch.Build(q.Read("q.cairn")!, q.Read("q.cairn.tail"), "q.cairn", 2, "again", 1797100002);
+        Ok(left.LeftBehind(38).SequenceEqual(new[] { (35ul, "PlayCardAction"), (36ul, "PlayCardAction") }), "branch: cards queued at the hand-off are left behind; a later one and another session's are not");
+        Ok(left.LeftBehind(35).Count == 0, "branch: none left behind when nothing was queued");
     }
 
     static void Rejects()

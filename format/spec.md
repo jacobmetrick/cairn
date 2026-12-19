@@ -431,6 +431,10 @@ branched tape from a save: its checkpoints are the source's. A source that ends 
 RunEnd Boundary, not further (Playback 0.36.0). When the player went on past the source's last record, what the game did by
 itself in between (the enemies' turn, a hand dealt) is on no record: a reader lets the game finish before the first live
 record and compares nothing from before it with the records after it (checksum IDs skip there). A reader replays and seeks a branched tape as any tape.
+**Actions left behind** (Cairn Recorder 1.27.3 on): at the hand-off the source's game can have given action IDs to cards that were still
+queued behind one waiting for a choice (Headbutt); their records come after the copy end. The branch's first live records note each as an
+Aux `action_cancelled` (key 8 its ID), so a reader passes over the ID as for any cancelled action, though the record stands after
+the checksum that counts it. An older branch lacks them: that one checksum differs.
 Its copied records keep their decision timing (5.13), so its run time goes on from the source's.
 
 ### 5.12 Attention and offers (keys 33, 34)

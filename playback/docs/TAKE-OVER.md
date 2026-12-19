@@ -105,6 +105,11 @@ Found in the game:
   A branch of a branch names only its latest copy in the header, so an inner gap is found by the recorded checksum IDs,
   which skip some across one move (`ReplayScript.BranchGaps`). Not covered: a room the game entered in the gap (a source
   that ends on a map vote) has no checkpoint on the branch, so a seek goes to the room after it.
+- **Cards left behind (Recorder 1.27.3).** Cards clicked behind Headbutt while its choice was open have the lower action IDs, and
+  Headbutt goes on with the one after theirs; their records come after Headbutt's. A hand-off between left them off the branch, so
+  its replay gave Headbutt an ID too low: one checksum differed, Headbutt's own. The Recorder now notes each as
+  `action_cancelled` in the branch's first live records (`BranchStart.LeftBehind`, format spec 5.11); Playback needs no
+  change. `--cairn-check-takeover` right there proves nothing: it goes on playing those very cards. Use `--cairn-ui`'s `handoff:endturn`.
 
 Records before it are copied, superseded ones too (they stay superseded: the Session that supersedes them is before the
 copy end, since the replay never stops inside a superseded stretch). Every step before the cursor has been performed and

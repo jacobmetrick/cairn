@@ -238,10 +238,22 @@ internal sealed partial class RecordingSession
         session._clock.StartSegment();
         session.Subscribe();
         session.StartSideData();
+        session.NoteLeftBehind(start, GameFacts.LocalOwner(state));
         ModEntry.Log($"Recording the handed-over run as a branch of {sourceName}: tapes/{name} starts with its {start.Records.Count} record(s) " +
                      $"before #{copyEnd} (of {start.Info.SourceRecords}); {reason}.");
         return session;
     }
+
+    /// <summary>
+    /// Cards clicked in the recording behind one that waits for a choice and keeps them (Headbutt), which the player who took
+    /// over never played: their action IDs are spent, and that card's copied checksum counts them (1.27.3). Written as the
+    /// game's own cancelled actions are: Playback passes over such IDs wherever in the stretch the record stands.
+    /// </summary>
+    private void NoteLeftBehind(BranchStart start, ulong owner) => Guarded("the cards left behind at the hand-off", () =>
+    {
+        foreach (var (id, type) in start.LeftBehind(RunManager.Instance.ActionQueueSet.NextActionId))
+            Emit(Records.MakeAux(Records.AuxActionCancelled, owner, data: type, gameActionId: (uint)id));
+    });
 
     /// <summary>
     /// A branch starts mid-run: mod state changes are counted from the state at the last copied checkpoint's save, which

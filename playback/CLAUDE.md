@@ -990,7 +990,8 @@ is saved before the act's map is made; a load leaves it out, so the game makes t
 **No 3 s wait in an event where only other players' options are still open**, watched as another player than the one who recorded: the game keeps all players'
 option tasks in one list, so a teammate's counted as the watched player's (`RoomScreens.OnlyOthersOptionsWait`).
 Proof (2026-12-18, v0.114.0 and v0.115.0): each bug's own tapes, as the players it concerned, clean; a mod's message released before the run (net message
-key 8) replayed for the first time, clean. Not tried: a take-over right behind Headbutt whose source tape still has cards queued there.
+key 8) replayed for the first time, clean. A take-over right behind Headbutt
+whose source tape still has cards queued there differed at Headbutt's checksum: Recorder 1.27.3 (`docs/TAKE-OVER.md` section 3).
 
 0.50.9: **two players with a card's choice open at once go on in the order the tape shows they finished in** (Survivor by both, `coop-quick` on v0.111.1). The
 host decides whose card goes on first, and its word can reach a joiner before the host's card has run there; the joiner's tape then has that resume behind
