@@ -42,7 +42,19 @@ internal static class BehindTheFact { public static int Call(bool has) => has ? 
 [HarmonyPatch(typeof(Receipt), MethodType.Constructor), GameNeeds(nameof(GameHas.ModStorage))]
 internal static class MarkedPatch { private static void Postfix() { } }
 
+[GameNeeds(nameof(GameHas.ModStorage))]
+internal static class GuardedManualInstall
+{
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void Install(Harmony harmony) =>
+        harmony.Patch(typeof(Receipt).GetConstructor(Type.EmptyTypes), postfix: new HarmonyMethod(typeof(GuardedManualInstall), nameof(After)));
+
+    private static void After() { }
+}
+
 internal static class Renumbered { public static bool Call(Shop s) => s.Mode == ShopMode.Dread; }
+
+internal static class NestedRenumbered { public static bool Call(Shop s, Other o) => s.EntryKind == Shop.Kind.Potion && o.Tag == Other.Kind.Alpha; }
 
 [HarmonyPatch(typeof(Shop), nameof(Shop.Leave))]
 internal static class GoodPatch { private static void Postfix(ref int __result) { } }

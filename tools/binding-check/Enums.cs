@@ -10,9 +10,8 @@ namespace BindingCheck;
 /// </summary>
 internal static class Enums
 {
-    public static void Check(string dll, string game, string compiledAgainst, string optionalFile, Report report)
+    public static void Check(string dll, string game, string compiledAgainst, OptionalNames optional, Report report)
     {
-        var optional = File.ReadAllLines(optionalFile).Select(l => l.Split('#')[0].Trim()).ToHashSet(StringComparer.Ordinal);
         var here = Read(game);
         var there = Read(compiledAgainst);
         foreach (string name in Named(dll).Order())
@@ -20,7 +19,7 @@ internal static class Enums
             if (!here.TryGetValue(name, out var now) || !there.TryGetValue(name, out var compiled)) continue;
             var changed = compiled.Where(c => now.TryGetValue(c.Key, out string? other) && other != c.Value)
                 .Select(c => $"{c.Key} is {now[c.Key]}, not {c.Value}").ToList();
-            if (changed.Count > 0 && !optional.Contains($"{name.Split('.')[^1]}::numbers"))
+            if (changed.Count > 0 && !optional.Use($"{name.Split('.')[^1]}::numbers"))
                 report.Fault("enum", name, $"numbered differently on this game: {string.Join(", ", changed)}");
         }
     }
@@ -42,7 +41,7 @@ internal static class Enums
                 var constant = metadata.GetConstant(field.GetDefaultValue());
                 values.TryAdd(metadata.GetBlobReader(constant.Value).ReadConstant(constant.TypeCode)!.ToString()!, metadata.GetString(field.Name));
             }
-            enums[$"{metadata.GetString(type.Namespace)}.{metadata.GetString(type.Name)}"] = values;
+            enums[FullName(metadata, type)] = values;
         }
         return enums;
     }
@@ -51,6 +50,23 @@ internal static class Enums
     {
         using var pe = new PEReader(File.OpenRead(dll));
         var metadata = pe.GetMetadataReader();
-        return metadata.TypeReferences.Select(metadata.GetTypeReference).Select(t => $"{metadata.GetString(t.Namespace)}.{metadata.GetString(t.Name)}").ToHashSet();
+        return metadata.TypeReferences.Select(metadata.GetTypeReference).Select(t => FullName(metadata, t)).ToHashSet();
+    }
+
+    private static string FullName(MetadataReader m, TypeDefinition type)
+    {
+        string name = m.GetString(type.Name);
+        if (type.IsNested) return $"{FullName(m, m.GetTypeDefinition(type.GetDeclaringType()))}+{name}";
+        string ns = m.GetString(type.Namespace);
+        return string.IsNullOrEmpty(ns) ? name : $"{ns}.{name}";
+    }
+
+    private static string FullName(MetadataReader m, TypeReference type)
+    {
+        string name = m.GetString(type.Name);
+        if (type.ResolutionScope.Kind == HandleKind.TypeReference)
+            return $"{FullName(m, m.GetTypeReference((TypeReferenceHandle)type.ResolutionScope))}+{name}";
+        string ns = m.GetString(type.Namespace);
+        return string.IsNullOrEmpty(ns) ? name : $"{ns}.{name}";
     }
 }

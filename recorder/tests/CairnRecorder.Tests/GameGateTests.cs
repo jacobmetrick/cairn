@@ -50,8 +50,14 @@ public sealed class GameGateTests
         Assert.False(GameGate.Check(GameGate.Lines(null), "v0.115.0", () => false).Runs);
 
     [Fact]
-    public void A_version_between_two_of_its_lines_is_refused() =>
-        Assert.False(GameGate.Check(GameGate.Lines("0.111 0.114"), "v0.113.1", () => false).Runs);
+    public void A_version_between_two_of_its_lines_is_refused()
+    {
+        var refused = GameGate.Check(GameGate.Lines("0.111 0.114"), "v0.113.1", () => false);
+        Assert.False(refused.Runs);
+        Assert.Contains("a version it was not built for", refused.Message);
+        Assert.DoesNotContain("older", refused.Message);
+        Assert.DoesNotContain("newer", refused.Message);
+    }
 
     [Fact]
     public void A_fact_holds_from_its_version_on()

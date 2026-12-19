@@ -16,9 +16,24 @@ function Build-BindingCheck([string]$GameData) {
 
 # One mod DLL on one game, in a process of its own (it runs some of the game's and the mod's code). Returns the lines;
 # $LASTEXITCODE is 0 only when it fits.
-function Invoke-BindingCheck([string]$Tool, [string]$Data, [string]$Line, [string]$Dll, [string]$CompiledAgainst) {
+function Invoke-BindingCheck([string]$Tool, [string]$Data, [string]$Line, [string]$Dll, [string]$CompiledAgainst, [string]$OptionalFile, [string]$UsedOut) {
     $ErrorActionPreference = 'Continue'
     if (-not $CompiledAgainst) { $CompiledAgainst = Join-Path (Resolve-CompileGame) 'data_sts2_windows_x86_64' }
-    & dotnet $Tool $Data $Line (Join-Path $PSScriptRoot 'optional-names.txt') (Join-Path $CompiledAgainst 'sts2.dll') $Dll 2>&1 | ForEach-Object { "$_" } |
+    if (-not $OptionalFile) { $OptionalFile = Join-Path $PSScriptRoot 'optional-names.txt' }
+    $cli = @($Tool, $Data, $Line, $OptionalFile, (Join-Path $CompiledAgainst 'sts2.dll'), $Dll)
+    if ($UsedOut) { $cli += $UsedOut }
+    & dotnet @cli 2>&1 | ForEach-Object { "$_" } |
         Where-Object { $_ -match '\S' -and $_ -notmatch '^SentryGodotInitializer' }
+}
+
+# Canonical entries from an optional-names file that apply to $ModName (unscoped entries plus "$ModName: ...").
+function Get-ExpectedOptionalNames([string]$OptionalFile, [string]$ModName) {
+    foreach ($raw in Get-Content $OptionalFile) {
+        $line = ($raw -split '#', 2)[0].Trim()
+        if (-not $line) { continue }
+        if ($line -match '^([^:]+):(?!:)(.+)$') {
+            if ($Matches[1].Trim() -ne $ModName) { continue }
+        }
+        $line
+    }
 }

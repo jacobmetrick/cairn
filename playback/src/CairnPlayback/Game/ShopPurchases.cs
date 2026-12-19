@@ -26,6 +26,14 @@ internal static class ShopPurchases
     public static bool Deliver(ReplayHostService host, MerchantEntry entry, ulong buyer) =>
         GameHas.ShopSync ? Synced.Deliver(host, entry, buyer) : BuyersMessages.Deliver(host, entry, buyer);
 
+    /// <summary>Clears transient unsynchronized-shop state when a Back rewinds a room without unloading the run.</summary>
+    public static void ResetForBack()
+    {
+        if (GameHas.ShopSync) return;
+        BuyersMessages.Reset();
+        LocalPurchases.ResetPending();
+    }
+
     [GameNeeds(nameof(GameHas.ShopSync))]
     private static class Synced
     {
@@ -96,6 +104,8 @@ internal static class BuyersMessages
 
     private static int? _paid;
 
+    internal static void Reset() => _paid = null;
+
     /// <summary>The watched player's own purchase, which another player's tape has only as these messages: bought here as a click
     /// on the entry does. What it cost comes first and says which of two like entries it was.</summary>
     public static async Task<bool> PerformAsync(ReplayController c, ReplayStep step, INetMessage message)
@@ -109,7 +119,7 @@ internal static class BuyersMessages
             c.SetWaiting($"Waiting for the game to buy {model?.ToString() ?? "a card removal"} by itself");
             if (await c.WaitUntilAsync(() => LocalPurchases.ByTheGame.Remove((stock, model)), 15)) { _paid = null; return true; }
         }
-        if (!await UiDriver.WaitForPurchaseSlotAsync(c, step)) return false;
+        if (!await UiDriver.WaitForPurchaseSlotAsync(c, step)) { _paid = null; return false; }
         MerchantEntry? entry = null;
         string what = "a card removal";
         if (message is RewardObtainedMessage)
@@ -204,6 +214,8 @@ internal static class LocalPurchases
         if (__result is { IsCompleted: false }) Running.Add(__result);
     }
 
+    internal static void ResetPending() => ByTheGame.Clear();
+
     /// <summary>The run is cleared away: a purchase it left open is over.</summary>
     [HarmonyPatch(typeof(RunManager), nameof(RunManager.CleanUp))]
     [GameLacks(nameof(GameHas.ShopSync))]
@@ -213,6 +225,7 @@ internal static class LocalPurchases
         {
             Running.Clear();
             ByTheGame.Clear();
+            BuyersMessages.Reset();
         }
     }
 }

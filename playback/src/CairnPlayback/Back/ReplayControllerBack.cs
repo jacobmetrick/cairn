@@ -69,6 +69,7 @@ internal sealed partial class ReplayController
             list.RemoveRange(keep, list.Count - keep);
         }
         ResumeOrder.Reset();
+        ShopPurchases.ResetForBack();
         _liveResumes.Clear();
         foreach (var (k, v) in m.LiveResumes) _liveResumes[k] = v;
         _teammateChoices.Clear();

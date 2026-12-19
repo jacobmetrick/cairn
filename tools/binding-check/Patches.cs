@@ -36,7 +36,7 @@ internal sealed class Patches
             }
             catch (Exception e) { _report.Fault("patch", type.FullName!, Deepest(e)); }
         }
-        foreach (var install in _types.Where(t => !t.ContainsGenericParameters)
+        foreach (var install in _types.Where(t => !t.ContainsGenericParameters && !_facts.Excuse(t))
                      .Select(t => t.GetMethod("Install", Program.All, null, new[] { typeof(Harmony) }, null)).Where(m => m is { IsStatic: true }))
         {
             Errors.Clear();

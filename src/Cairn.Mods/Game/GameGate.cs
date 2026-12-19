@@ -33,7 +33,9 @@ namespace Cairn.Mods
             GameLine? game = GameLine.Parse(running);
             if (game != null && builtFor.Contains(game.Value)) return new GameGate(true, null);
             string what = game == null || builtFor.Length == 0 ? "a version this build can't compare itself with"
-                : game.Value.CompareTo(builtFor[^1]) > 0 ? "a newer version it was not tested on" : "an older version it was not built for";
+                : game.Value.CompareTo(builtFor[^1]) > 0 ? "a newer version it was not tested on"
+                : game.Value.CompareTo(builtFor[0]) < 0 ? "an older version it was not built for"
+                : "a version it was not built for";
             string why = $"Built for game {Names(builtFor)}, but this game is {running ?? "unknown"}, {what}.";
             return allowUntested()
                 ? new GameGate(true, $"{why} Running anyway: {OverrideKey} is on in config.json. Expect faults; this is for testing only.")

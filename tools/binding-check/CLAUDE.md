@@ -22,12 +22,14 @@ Per game and mod, in a process of its own (it runs some of the game's and the mo
 **A fault means:** put the call in a class marked `[GameNeeds(nameof(GameHas.X))]` (or `[GameLacks]`), entered only behind
 the fact (`../../src/CLAUDE.md`, "What differs between game versions"). The mods apply a Harmony patch class marked so only on its
 games (`GamePatches`), so it may name a missing type in its attribute. Faults in such a class are passed over on the games it
-is not for. A name the code copes without on purpose, on any game, goes in `optional-names.txt` with why.
+is not for. A name the code copes without on purpose, on any game, goes in `optional-names.txt` (optionally prefixed with
+`ModName:` when only one mod needs it) with why; unused entries fail `check.ps1`.
 
 **Not seen:** a member with the same shape that behaves differently, and a lookup on a type only known at run time
 (`obj.GetType().GetMethod("x")`), and a scene node looked up by its path
 (`GetNode("%Icon")`). Game tests cover those.
 
-`t0.ps1` proves the check: a mod with eleven seeded faults (`selftest/mod`) against a stand-in game in two versions
-(`selftest/game`). All must be reported on the older, nothing else, and nothing on the newer. Add a seeded fault with any new
-kind of check. The self-test's idea and part 4's string patterns follow Spire Mentor's RefCheck (MIT); no code of it is here.
+`t0.ps1` proves the check: a mod with twelve seeded faults (`selftest/mod`) against a stand-in game in two versions
+(`selftest/game`), plus optional-name scoping and stale-entry detection. All must be reported on the older, nothing else,
+and nothing on the newer. Add a seeded fault with any new kind of check. The self-test's idea and part 4's string patterns
+follow Spire Mentor's RefCheck (MIT); no code of it is here.

@@ -24,17 +24,13 @@ internal sealed class References
     private readonly Type[] _types;
     private readonly Facts _facts;
     private readonly Report _report;
-    private readonly string _optionalFile;
-    private readonly HashSet<string> _optional;
+    private readonly OptionalNames _optional;
 
     public int Count { get; private set; }
     public int Names { get; private set; }
 
-    public References(string dll, Assembly mod, Assembly game, Type[] types, Facts facts, string optional, Report report)
-    {
-        (_dll, _mod, _game, _types, _facts, _report, _optionalFile) = (dll, mod, game, types, facts, report, optional);
-        _optional = File.ReadAllLines(optional).Select(l => l.Split('#')[0].Trim()).Where(l => l.Length > 0).ToHashSet(StringComparer.Ordinal);
-    }
+    public References(string dll, Assembly mod, Assembly game, Type[] types, Facts facts, OptionalNames optional, Report report) =>
+        (_dll, _mod, _game, _types, _facts, _optional, _report) = (dll, mod, game, types, facts, optional, report);
 
     public void Check()
     {
@@ -147,13 +143,13 @@ internal sealed class References
         if (typeName)
         {
             if (!name.StartsWith("MegaCrit.", StringComparison.Ordinal) || _game.GetType(name) != null) return;
-            if (!_optional.Contains(name) && !_facts.Excuse(type)) _report.Fault("name", Program.Name(method), $"the game has no type {name}");
+            if (!_optional.Use(name) && !_facts.Excuse(type)) _report.Fault("name", Program.Name(method), $"the game has no type {name}");
             return;
         }
         if (on == null || on.IsGenericParameter || on.Assembly != _game) return;
         for (Type? t = on; t != null; t = t.BaseType)
             if (t.GetMember(name, Any).Length > 0) return;
-        if (!_optional.Contains($"{on.Name}::{name}") && !_facts.Excuse(type))
+        if (!_optional.Use($"{on.Name}::{name}") && !_facts.Excuse(type))
             _report.Fault("name", Program.Name(method), $"{on.FullName} has no member \"{name}\"");
     }
 }
