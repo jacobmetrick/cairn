@@ -9,8 +9,8 @@ Written by hand; rewrite the affected rows when a build step of design 11.3 land
 
 | Status | Recorder | Playback | Format and tools | Testing | All |
 |---|---:|---:|---:|---:|---:|
-| Yes | 23 | 25 | 6 | 3 | **57** |
-| Partial | 3 | 7 | 4 | 4 | **18** |
+| Yes | 23 | 25 | 6 | 4 | **58** |
+| Partial | 3 | 7 | 4 | 3 | **17** |
 | No | 1 | 2 | 1 | 0 | **4** |
 | Replaced | 5 | 9 | 3 | 0 | **17** |
 | Not planned | 3 | 3 | 1 | 0 | **7** |
@@ -67,7 +67,7 @@ are design 11.3.
 | Nothing recorded while Cairn Playback replays (`PlaybackStatus.IsReplaying` by reflection) | Yes | Recorder 1.7.0 (`PlaybackLink.cs`): the new Playback's `PlaybackStatus.DrivesRun` by reflection; a run it drives is never recorded unless the test option `record_replays` is on (sts2-envs `rerecord`). The old Playback's replays (route-A re-records) follow `record_unsaved_runs`. A replay's hand-off at Take over is recorded as a branch (Recorder 1.15.0, the row below) |
 | Branched tape when a replay is taken over (E11, `TapeBranch`) | Yes | Off by default (Recorder 1.17.0, the user's choice): "Record a taken-over run" on the Recorder's panel in the game's Mods screen (1.16.0), `record_take_over` in `config.json`. Recorder 1.15.0: on Playback's `HandedOff` (by reflection, the tape's bytes handed over) a new tape `<stem>_takeN.cairn` with the source's header plus key 121 and its records before the copy end byte for byte (`src/Cairn.Tape/TapeBranch.cs`, format spec 5.11), then the player's play; closed as abandoned when the run is left (it does not save); never resumed. `playback/docs/TAKE-OVER.md` |
 | Spire Codex journal branch fault | Not planned | Codex and SPGN interop are out of scope (design 0) |
-| Game builds v0.111, v0.113, v0.114 (`GameVersions.props`); unaudited-build flag | Partial | v0.114 and v0.115 (`build.ps1 -GamePath`; v0.115 tapes recorded and replayed clean, 2026-12-12), with no unaudited flag (uncertain whether one is planned). Old builds are "Later" (design 13) |
+| Game builds v0.111, v0.113, v0.114 (`GameVersions.props`); unaudited-build flag | Partial | One build for v0.111, v0.114 and v0.115 since Recorder 1.27.0 (`docs/design/game-versions.md`); not v0.113, and a newer game switches the mod off instead of an unaudited flag |
 | Warning in the log when Spirebird Stats is also loaded | Not planned | Not found in the new code (uncertain whether wanted). The new mods name no other mod |
 | `[Cairn Recorder]` log lines | Yes | `ModEntry.Log` |
 | `build.ps1` with `-GameTarget`, `-Install` | Partial | `build.ps1 -GamePath -OutDir`: the game copy names the build (manifest `min_game_version`, outputs kept apart per build). It never installs (on purpose); `t0.ps1` builds for every game build from v0.114 on |
@@ -120,7 +120,7 @@ are design 11.3.
 | Attention display (`AttentionShow`, `--cairn-show-attention`) | Partial | Playback 0.28.0: the overlay's Attention section (closed by default, absent on a tape without the keys) lists what the player looked at and was offered before the decision the replay waits at, with the game's names (`Core/AttentionLines.cs`). Not ported: opening the pile and deck views as the game's screens, `--cairn-show-attention`, the check's `attention-*` results |
 | In-game history for the game-over screen (`ReplayHistory`) | No | Not found in the new code (uncertain) |
 | Game-build guard (refuses a game of another major.minor) | Yes | `ModEntry.cs`, `GameBuild.cs` |
-| Game builds v0.111, v0.113, v0.114 | Partial | v0.114 and v0.115, one build for both (`docs/design/game-versions.md`). Old builds are "Later" (design 13; 89 route-C scenarios) |
+| Game builds v0.111, v0.113, v0.114 | Partial | One build for v0.111, v0.114 and v0.115 since Playback 0.50.0 (`docs/design/game-versions.md`); not v0.113. A tape still replays only on the game version that recorded it |
 | Spirebird `.spgn` tapes; Spire Codex journals; Cairn-written `.spgn` | Not planned | A Spirebird import is a later goal (design 10). Codex and Cairn `.spgn` are not planned |
 | Warnings when Spirebird Stats or Spire Codex is loaded | Not planned | The mods name no other mod |
 | Storage `user://cairn-playback/` | Replaced | Playback 0.14.0: the game's mod storage folder, `mod_data/cairnplayback-8a6aec4b9f503a61/` (`data/`: imported tapes, `checks/`, `logs/`; `scratch/`: working copies), through `src/Cairn.Mods` (`ModStorage` on v0.115). `user://cairn-playback/` is left alone (the old world uses it) |
@@ -140,7 +140,7 @@ are design 11.3.
 | `.spgn` export, Spirebird import, join of two tapes of one run | No | Design 9, 10 and 3.4 (after step 5). `cairn-tool` README: "not built yet" |
 | `build.ps1` per mod, Workshop packaging | Yes | `recorder/build.ps1`, `playback/build.ps1` (the sts2-envs `Build-CairnMods.ps1` contract) |
 | `check-touched.ps1`, T0 per folder, `.githooks/pre-push` | Yes | `tools/check-touched.ps1`, each folder's `t0.ps1` |
-| `check-all-targets.ps1` (every game build) | Partial | Playback's T0 builds against every build from v0.114. The Recorder builds for v0.114.0 only |
+| `check-all-targets.ps1` (every game build) | Yes | Each mod's T0 checks its one build against every supported game version (`tools/binding-check`) |
 | `build-cairn-sim`, `fetch-cairn-sim`, `engine-id` | Not planned | No engine (design 11.1) |
 | Integrity counts in the header (sessions, rollbacks, faults, incomplete) | Yes | Index claims and integrity, written at close; a reader counts them on a tape in progress (`cairn-tool info`) |
 | Replay script printer (`spgn-info --records`) | Yes | `Playback.Check script`, `save` and `records` |
