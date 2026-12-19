@@ -100,7 +100,7 @@ internal static partial class UiCheck
             Write($"  tooltip {name}: {window.Size.X}x{window.Size.Y} in {font.GetFontName()}: {tip.Text.Replace("\n", " / ")}");
             if (DisplayServer.GetName() != "headless" && window.GetTexture()?.GetImage() is { } image)
                 PlaybackStorage.Files.Write($"checks/ui-picture-tooltip-{name}-{Texts.Language}.png", image.SavePngToBuffer());
-            if (window.Size.X > DisplayServer.ScreenGetSize().X) return $"{name}: the tooltip is wider than the screen";
+            if (DisplayServer.ScreenGetSize().X is > 0 and var wide && window.Size.X > wide) return $"{name}: the tooltip is wider than the screen";
             return missing.Length == 0 ? null : $"{name}: the tooltip's font {font.GetFontName()} lacks {missing}";
         }
         finally
