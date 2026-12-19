@@ -9,12 +9,29 @@ $manifestVer = (Get-Content (Join-Path $here 'content\CairnPlayback\CairnPlaybac
 if ($csprojVer -ne $manifestVer) { Write-Host "playback t0: version mismatch (csproj $csprojVer != manifest $manifestVer)"; exit 1 }
 $modCs = Get-ChildItem (Join-Path $here 'src\CairnPlayback') -Recurse -Filter *.cs |
     Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }
-$badRule = $modCs | Select-String -Pattern 'DllImport|LibraryImport|NativeLibrary|\bProcess\.|ShellOpen|Assembly\.Load|\bDynamicMethod\b|\bAssemblyBuilder\b|\bTypeBuilder\b|\bDynamicMethodDefinition\b|\bHttpClient\b|\bWebClient\b|\bTcpClient\b|\bUdpClient\b|\bSocket\b|\bunsafe[\s{]'
-# One line may be unsafe (the user's decision, 2026-12-18): it pins a Godot wrapper while the engine destroys its value, which the
-# collector would else move (docs/HEADLESS-CRASH.md). Exactly that line of that file; any other is refused, and so is it twice.
-$pinned = 'private static unsafe void ReleasePinned(object wrapper, MethodInvoker release)'
-$allowed = @($badRule | Where-Object { $_.Filename -eq 'ReleasedOnMainThread.cs' -and $_.Line.Trim() -ceq $pinned })
-if ($allowed.Count -eq 1) { $badRule = $badRule | Where-Object { $_ -ne $allowed[0] } }
+$badRule = $modCs | Select-String -Pattern 'DllImport|LibraryImport|NativeLibrary|\bProcess\.|ShellOpen|Assembly\.Load|\bDynamicMethod\b|\bAssemblyBuilder\b|\bTypeBuilder\b|\bDynamicMethodDefinition\b|\bHttpClient\b|\bWebClient\b|\bTcpClient\b|\bUdpClient\b|\bSocket\b|(?-i:\bUnsafe\.|\bMemoryMarshal\.)|\bunsafe[\s{]'
+# One method may be unsafe (the user's decision, 2026-12-18): it pins a Godot wrapper while the engine destroys its value, which
+# the collector would else move (docs/HEADLESS-CRASH.md). Exactly that 4-line method of that file (signature and body); any other
+# unsafe/Unsafe./MemoryMarshal. line, or any extra line inside ReleasePinned, is refused.
+$pinnedMethod = @(
+    'private static unsafe void ReleasePinned(object wrapper, MethodInvoker release)'
+    '{'
+    'fixed (byte* _ = &Unsafe.As<FirstField>(wrapper).Value) release.Invoke(wrapper, BoxedFalse);'
+    '}'
+)
+$allowedSig = @($badRule | Where-Object { $_.Filename -eq 'ReleasedOnMainThread.cs' -and $_.Line.Trim() -ceq $pinnedMethod[0] })
+$allowedBody = @($badRule | Where-Object { $_.Filename -eq 'ReleasedOnMainThread.cs' -and $_.Line.Trim() -ceq $pinnedMethod[2] })
+if ($allowedSig.Count -eq 1 -and $allowedBody.Count -eq 1 -and $allowedBody[0].LineNumber -eq ($allowedSig[0].LineNumber + 2)) {
+    $lines = Get-Content $allowedSig[0].Path
+    $i = $allowedSig[0].LineNumber - 1
+    if ($i + 3 -lt $lines.Count -and
+        $lines[$i].Trim() -ceq $pinnedMethod[0] -and
+        $lines[$i + 1].Trim() -ceq $pinnedMethod[1] -and
+        $lines[$i + 2].Trim() -ceq $pinnedMethod[2] -and
+        $lines[$i + 3].Trim() -ceq $pinnedMethod[3]) {
+        $badRule = $badRule | Where-Object { $_ -ne $allowedSig[0] -and $_ -ne $allowedBody[0] }
+    }
+}
 if ($badRule) { Write-Host "playback t0: Workshop rule check failed:"; $badRule | ForEach-Object { Write-Host "  $($_.Filename):$($_.LineNumber): $($_.Line.Trim())" }; exit 1 }
 $check = Join-Path $here 'tools\Playback.Check\Playback.Check.csproj'
 dotnet build $check -c Release --nologo -v q

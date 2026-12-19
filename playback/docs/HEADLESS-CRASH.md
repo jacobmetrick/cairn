@@ -116,6 +116,7 @@ GC stress probe, the same six multi-act tapes (v0.114.0), five rounds of four ga
 | 0.49.4 | 20 | 120 | 7, in 6 games | 3 |
 | The fix, always on | 20 | 120 | 0 | 0 |
 | 0.50.6 (the fix during a replay only) | 20 | 120 | 0 | 0 |
+| 0.50.7 (and through a whole test launch) | 20 | 120 | 0 | 0 |
 
 Tried first and not enough: objects and paths alone (a crash at `PlayOneShot`); all six without the pin (one crash of fault 3 in 16 games).
 The cost: about 3 million wrappers in a replay of three acts, 1.7 s of its 40 s on the main thread (single replays vary more than that from run to run).
@@ -139,3 +140,16 @@ is no longer freed on the finalizer thread, but can be freed by the main thread 
 - **Not confirmed:** each run of a check goes back through the main menu, where the fix is off, and a run's leftovers are collected about then. If the
   crashes come there, the fix has to hold through a whole check; if they come inside a replay, `0x2f93958` has a cause of its own. Since sts2-envs 7315ce4
   the job prints the last lines of a crashed game's log, which tells the two apart (first such run: 50410360613).
+- The second run on 0.50.6 (50410360613): no crash in the 36 launches of replays, one in an overlay script (`openings-back`), on a `WorkerThread`. Its peak
+  memory was 650 MB, the other scripts' over 900, so it most likely died at the game's start or the main menu, where the fix was off. It leaves no log to read.
+
+### 0.50.7: through a whole test launch
+
+With `--cairn-check` or `--cairn-ui` on the command line (`CheckRun.TestLaunch`) the fix holds from the mod's start to the game's end. A player's launch is as in
+0.50.6: during a replay only. So a crash at a player's main menu no longer shows in the tests. Whether it stops the crashes on solomon is not known yet.
+
+Seven of its 20 stress games logged "Handle is not initialized" (one of 20 on 0.50.6, 13 of 20 on 0.49.4): Godot's wrapper of a cached resource was collected, and the
+resource was used again before the release. Godot logs it and makes a new wrapper; every replay was clean.
+
+Also: an engine object is released without the pin (its pointer is passed by value; only the value types need it), and the boxed `false` is made once.
+`t0.ps1` lets through exactly the four lines of `ReleasePinned`, and refuses `Unsafe.` and `MemoryMarshal.` anywhere else, in the Recorder and the shared code too.

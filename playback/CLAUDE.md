@@ -973,6 +973,10 @@ fix always on (v0.114.0): 0 crashes in 120 replays of six long tapes, 7 in 120 b
 (v0.114.0 and v0.115.0, about 1,500 Backs), clean. Replay-only: 120 of 120 clean too, and clean in a window.
 **Open:** on solomon (Linux) it still crashes at `RefCounted::unreference`, three times in its first run. It costs about 4% of a fast-forwarded replay's time.
 
+0.50.7: the release on the main thread (0.50.6) holds through a whole test launch (`--cairn-check`, `--cairn-ui`), its start and main menus too, where Linux still
+crashed; a player's launch is unchanged. `t0.ps1` allows exactly the four lines of `ReleasePinned` and refuses `Unsafe.` and `MemoryMarshal.` elsewhere (all three T0s). Proof: the
+stress test again, 120 of 120 clean. On solomon not known yet (`docs/HEADLESS-CRASH.md`).
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

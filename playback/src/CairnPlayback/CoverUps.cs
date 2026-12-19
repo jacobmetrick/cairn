@@ -9,7 +9,10 @@ namespace CairnPlayback;
 /// <summary>True while Playback drives a run it loaded (a seek, and later its replay).</summary>
 public static class PlaybackStatus
 {
-    internal static bool Driving { get; set; }
+    private static volatile bool _driving;
+    private static volatile bool _takenOver;
+
+    internal static bool Driving { get => _driving; set => _driving = value; }
 
     /// <summary>
     /// The Recorder's contract (its <c>PlaybackLink</c>, by reflection): true while Playback loads or replays a run, set
@@ -39,7 +42,7 @@ public static class PlaybackStatus
     /// The run was handed to the player (Take over, docs/TAKE-OVER.md): Playback no longer drives it, but it is still a
     /// replayed run, so <see cref="DrivenRunGuards"/> and the profile guard hold until the main menu.
     /// </summary>
-    internal static bool TakenOver { get; set; }
+    internal static bool TakenOver { get => _takenOver; set => _takenOver = value; }
 
     /// <summary>The driven-run guards hold: Playback drives the run, or drove it and handed it over.</summary>
     internal static bool Guarded => Driving || TakenOver;

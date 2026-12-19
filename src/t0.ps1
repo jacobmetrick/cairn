@@ -2,9 +2,11 @@
 # reader, crash recovery, fuzzed torn and damaged files) and the format's vectors (src/CLAUDE.md).
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+$tapeCsproj = [xml](Get-Content (Join-Path $root 'src\Cairn.Tape\Cairn.Tape.csproj') -Raw)
+if (($tapeCsproj.Project.PropertyGroup.AllowUnsafeBlocks | Where-Object { $_ -match 'true' })) { Write-Host 'src t0: Cairn.Tape AllowUnsafeBlocks must be false'; exit 1 }
 $sharedCs = Get-ChildItem (Join-Path $root 'src\Cairn.Tape'), (Join-Path $root 'src\Cairn.Mods') -Recurse -Filter *.cs |
     Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }
-$badRule = $sharedCs | Select-String -Pattern 'DllImport|LibraryImport|NativeLibrary|\bProcess\.|ShellOpen|Assembly\.Load|Reflection\.Emit|\bDynamicMethod\b|\bAssemblyBuilder\b|\bTypeBuilder\b|\bDynamicMethodDefinition\b|\bHttpClient\b|\bWebClient\b|\bTcpClient\b|\bUdpClient\b|\bSocket\b|\bunsafe\s'
+$badRule = $sharedCs | Select-String -Pattern 'DllImport|LibraryImport|NativeLibrary|\bProcess\.|ShellOpen|Assembly\.Load|Reflection\.Emit|\bDynamicMethod\b|\bAssemblyBuilder\b|\bTypeBuilder\b|\bDynamicMethodDefinition\b|\bHttpClient\b|\bWebClient\b|\bTcpClient\b|\bUdpClient\b|\bSocket\b|(?-i:\bUnsafe\.|\bMemoryMarshal\.)|\bunsafe[\s{]'
 if ($badRule) { Write-Host "src t0: Workshop rule check failed:"; $badRule | ForEach-Object { Write-Host "  $($_.Filename):$($_.LineNumber): $($_.Line.Trim())" }; exit 1 }
 dotnet build (Join-Path $root 'src\Cairn.Tape\Cairn.Tape.csproj') -c Release --nologo -v q
 if ($LASTEXITCODE -ne 0) { Write-Host 'src t0: Cairn.Tape build failed'; exit 1 }

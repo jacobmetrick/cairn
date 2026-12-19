@@ -60,6 +60,9 @@ internal static class CheckRun
 
     private static List<string> Args() => OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()).ToList();
 
+    /// <summary>The game was started for a test, by the command line: a check, or the overlay's script.</summary>
+    internal static bool TestLaunch => RequestedPaths() != null || UiCheck.Requested;
+
     private static string? RequestedPaths()
     {
         var args = Args();
