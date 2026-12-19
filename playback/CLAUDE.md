@@ -1080,6 +1080,8 @@ melodies, `NFoolCombatUi`). It throws as it is told, and every part listed after
 takes freed parts off the list and asks again; it is looked for each frame of a replay from the overlay (`ReplaySession.WatchFrame`), so also at the tape's end. Found by 0.50.15's own check in the panel script
 `hand-coop-back`. Proof (2026-12-19, v0.114.0): that script clean, its `ObjectDisposedException`s down from 69 to the first.
 
+0.50.18, the user's ask: **the VHS skin's VFD glass panel shows the active fight's current and total turns** (`Ui/OverlaySkins.cs`, `Ui/ReplayOverlay.cs`): `T 01/02` in classic VFD cyan beside the green decision counter (`VhsBezel`, `VfdRenderer`, widened from `196×28` to `276×28` within the 470 px panel), and completely empty when not in an active fight (`ReplaySession.CurrentTurn`). `ReplayOverlay.Describe` reports `vfd turn X/Y` or `vfd turn empty` in VHS mode. Proof (2026-12-19, v0.114.0, env `cn-vhs-turns`): windowed `--cairn-ui` screenshots of Neow (empty), floor 2 turn 1 (`T 01/02`), turn 2 (`T 02/02`) and floor 2 rewards (empty), plus `held-buttons` and `during-play` panel checks clean.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

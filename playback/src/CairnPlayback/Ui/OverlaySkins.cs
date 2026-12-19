@@ -20,6 +20,8 @@ internal static class OverlaySkins
 
     public static readonly Color VhsGreen = new(0.224f, 1f, 0.478f, 1f);
     public static readonly Color VhsGreenGhost = new(0.095f, 0.21f, 0.125f, 0.46f);
+    public static readonly Color VhsCyan = new(0.24f, 0.94f, 0.92f, 1f);
+    public static readonly Color VhsCyanGhost = new(0.075f, 0.20f, 0.20f, 0.46f);
     public static readonly Color VhsAmber = new(1f, 0.68f, 0.20f, 1f);
     public static readonly Color VhsRed = new(1f, 0.34f, 0.32f, 1f);
     public static readonly Color VhsText = new(0.87f, 0.91f, 0.93f, 1f);
@@ -859,7 +861,8 @@ internal static class OverlaySkins
 
     /// <summary>
     /// Option 2 top header bezel for the VHS skin: "CAIRN PLAYBACK" + glowing status LED on the left, and a taller,
-    /// double-beveled smoked-glass neon-green mini-VFD counter ("▶ 042/186") with diagonal glass glare on the right.
+    /// double-beveled smoked-glass mini-VFD counter ("▶  T 02/05   042/186", with the cyan turn readout empty
+    /// outside an active fight) with diagonal glass glare on the right.
     /// </summary>
     internal sealed class VhsBezel
     {
@@ -868,6 +871,9 @@ internal static class OverlaySkins
         private readonly TextureRect _vfdImage;
         private string? _lastKey;
         private uint _lastDot;
+
+        /// <summary>Current turn readout drawn in the VFD glass (0, 0 when empty / outside an active fight).</summary>
+        public (int Current, int Total) DisplayedTurn { get; private set; }
 
         public VhsBezel()
         {
@@ -911,7 +917,7 @@ internal static class OverlaySkins
             vfdFrame.AddThemeStyleboxOverride("panel", VfdFrameStyle());
             _vfdImage = new TextureRect
             {
-                CustomMinimumSize = new Vector2(196, 28),
+                CustomMinimumSize = new Vector2(276, 28),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
@@ -923,7 +929,8 @@ internal static class OverlaySkins
             Root.AddChild(MakeGroove("CairnVhsHeaderGroove"));
         }
 
-        public void Update(bool playing, bool stuck, bool armed, int currentDecision, int totalDecisions)
+        public void Update(bool playing, bool stuck, bool armed, int currentDecision, int totalDecisions,
+            int currentTurn = 0, int totalTurns = 0)
         {
             var dotColor = stuck ? VhsRed : armed ? VhsAmber : VhsGreen;
             if (dotColor.ToRgba32() != _lastDot)
@@ -934,10 +941,13 @@ internal static class OverlaySkins
             char state = stuck ? '!' : playing ? '>' : '|';
             int cur = Math.Clamp(currentDecision, 0, 9999);
             int tot = Math.Clamp(totalDecisions, 0, 9999);
-            string key = $"{state}|{cur}|{tot}";
+            int turnCur = currentTurn > 0 && totalTurns > 0 ? Math.Clamp(currentTurn, 1, 999) : 0;
+            int turnTot = turnCur > 0 ? Math.Clamp(totalTurns, 1, 999) : 0;
+            DisplayedTurn = (turnCur, turnTot);
+            string key = $"{state}|{cur}|{tot}|{turnCur}|{turnTot}";
             if (key == _lastKey) return;
             _lastKey = key;
-            _vfdImage.Texture = VfdRenderer.Render(state, cur, tot);
+            _vfdImage.Texture = VfdRenderer.Render(state, cur, tot, turnCur, turnTot);
         }
     }
 
@@ -945,8 +955,8 @@ internal static class OverlaySkins
 
     private static class VfdRenderer
     {
-        // Drawn at 2x resolution for crisp anti-aliased scaling into 196x28.
-        private const int W = 392, H = 56;
+        // Drawn at 2x resolution for crisp anti-aliased scaling into 276x28.
+        private const int W = 552, H = 56;
 
         private static int DigitMask(char ch) => ch switch
         {
@@ -963,7 +973,7 @@ internal static class OverlaySkins
             _ => 0,
         };
 
-        public static ImageTexture Render(char state, int current, int total)
+        public static ImageTexture Render(char state, int current, int total, int currentTurn, int totalTurns)
         {
             var img = Image.CreateEmpty(W, H, false, Image.Format.Rgba8);
             // Deep smoked-acrylic base with subtle vertical vignette.
@@ -976,34 +986,78 @@ internal static class OverlaySkins
             }
 
             // 1. State glyph on the left (play triangle, pause bars, or stuck exclamation).
-            DrawStateGlyph(img, state, 14, 12, 24, 32);
+            DrawStateGlyph(img, state, 14, 12, 22, 32);
 
-            // 2. Current / Total decision counter ("042/186" or "0042/1250" when total >= 1000).
+            // 2. Current / Total decision counter on the right ("042/186" or "0042/1250" when total >= 1000).
             int width = total >= 1000 || current >= 1000 ? 4 : 3;
             string fmt = width == 4 ? "0000" : "000";
             string curStr = current.ToString(fmt, System.Globalization.CultureInfo.InvariantCulture);
             string totStr = total.ToString(fmt, System.Globalization.CultureInfo.InvariantCulture);
 
-            int digitW = width == 4 ? 24 : 28;
+            int digitW = width == 4 ? 20 : 24;
             int digitH = 40;
-            int step = width == 4 ? 32 : 38;
-            int slashW = 24;
-            int totalW = width * step * 2 + slashW;
+            int step = width == 4 ? 25 : 30;
+            int slashW = width == 4 ? 18 : 20;
+            int slashPad = width == 4 ? 6 : 7;
+            int groupW = (width - 1) * step + digitW;
+            int totalW = groupW * 2 + slashPad + slashW;
             int x0 = W - 14 - totalW;
             int y0 = (H - digitH) / 2;
 
+            var slashColor = new Color(0.18f, 0.82f, 0.40f, 1f);
+            var totColor = new Color(0.18f, 0.84f, 0.42f, 1f);
             for (int i = 0; i < width; i++)
                 DrawSevenSeg(img, x0 + i * step, y0, digitW, digitH, DigitMask(curStr[i]), VhsGreen, VhsGreenGhost);
 
-            int slashX = x0 + width * step + 2;
-            DrawSlash(img, slashX, y0 + 2, slashW - 8, digitH - 4, new Color(0.18f, 0.82f, 0.40f, 1f));
+            int slashX = x0 + groupW + slashPad;
+            DrawSlash(img, slashX, y0 + 2, slashW - 8, digitH - 4, slashColor);
 
             int totX = slashX + slashW;
-            var totColor = new Color(0.18f, 0.84f, 0.42f, 1f);
             for (int i = 0; i < width; i++)
                 DrawSevenSeg(img, totX + i * step, y0, digitW, digitH, DigitMask(totStr[i]), totColor, VhsGreenGhost);
 
-            // 3. Faux-glass diagonal specular glare across the upper-left + subtle top glass highlight.
+            // 3. Active fight turn counter in the middle ("T 02/05" in classic VFD cyan); empty outside an active fight.
+            if (currentTurn > 0 && totalTurns > 0)
+            {
+                int tWidth = totalTurns >= 100 || currentTurn >= 100 ? 3 : 2;
+                string tFmt = tWidth == 3 ? "000" : "00";
+                string tCurStr = currentTurn.ToString(tFmt, System.Globalization.CultureInfo.InvariantCulture);
+                string tTotStr = totalTurns.ToString(tFmt, System.Globalization.CultureInfo.InvariantCulture);
+
+                int tDigitW = tWidth == 3 ? 18 : 22;
+                int tStep = tWidth == 3 ? 22 : 28;
+                int tSlashW = tWidth == 3 ? 14 : 18;
+                int tSlashPad = tWidth == 3 ? 5 : 7;
+                int tGroupW = (tWidth - 1) * tStep + tDigitW;
+                int tDigitsW = tGroupW * 2 + tSlashPad + tSlashW;
+
+                const int prefixW = 21, prefixH = 28;
+                int prefixGap = tWidth == 3 ? 8 : 12;
+                int blockW = prefixW + prefixGap + tDigitsW;
+
+                int zoneLeft = 56;
+                int zoneRight = x0 - 30;
+                int tx = zoneLeft + Math.Max(0, (zoneRight - zoneLeft - blockW) / 2);
+
+                var tPrefixColor = new Color(0.18f, 0.80f, 0.80f, 1f);
+                var tSlashColor = new Color(0.19f, 0.78f, 0.78f, 1f);
+                var tTotColor = new Color(0.19f, 0.82f, 0.82f, 1f);
+
+                DrawTurnPrefixT(img, tx, y0 + digitH - prefixH, prefixW, prefixH, tPrefixColor);
+
+                int dStart = tx + prefixW + prefixGap;
+                for (int i = 0; i < tWidth; i++)
+                    DrawSevenSeg(img, dStart + i * tStep, y0, tDigitW, digitH, DigitMask(tCurStr[i]), VhsCyan, VhsCyanGhost);
+
+                int tSlashX = dStart + tGroupW + tSlashPad;
+                DrawSlash(img, tSlashX, y0 + 2, tSlashW - 8, digitH - 4, tSlashColor);
+
+                int tTotX = tSlashX + tSlashW;
+                for (int i = 0; i < tWidth; i++)
+                    DrawSevenSeg(img, tTotX + i * tStep, y0, tDigitW, digitH, DigitMask(tTotStr[i]), tTotColor, VhsCyanGhost);
+            }
+
+            // 4. Faux-glass diagonal specular glare across the upper-left + subtle top glass highlight.
             for (int y = 0; y < H; y++)
             {
                 float ny = y / (float)(H - 1);
@@ -1011,17 +1065,17 @@ internal static class OverlaySkins
                 {
                     float diag = x + y * 1.45f;
                     float glare = 0f;
-                    // Primary diagonal reflection pane on the left ~42% of the glass.
-                    if (diag < 178f)
+                    // Primary diagonal reflection pane on the left ~45% of the glass.
+                    if (diag < 250f)
                     {
-                        float edge = Math.Clamp((178f - diag) / 4f, 0f, 1f);
+                        float edge = Math.Clamp((250f - diag) / 4f, 0f, 1f);
                         glare += edge * (0.095f * (1f - ny * 0.55f) + 0.025f);
                     }
                     // Secondary narrower reflection stripe for realistic acrylic depth.
-                    if (diag > 192f && diag < 214f)
+                    if (diag > 270f && diag < 302f)
                     {
-                        float e1 = Math.Clamp((diag - 192f) / 3f, 0f, 1f);
-                        float e2 = Math.Clamp((214f - diag) / 3f, 0f, 1f);
+                        float e1 = Math.Clamp((diag - 270f) / 3f, 0f, 1f);
+                        float e2 = Math.Clamp((302f - diag) / 3f, 0f, 1f);
                         glare += e1 * e2 * 0.048f * (1f - ny * 0.45f);
                     }
                     // Crisp 2 px top specular glass edge.
@@ -1033,6 +1087,13 @@ internal static class OverlaySkins
             }
 
             return ImageTexture.CreateFromImage(img);
+        }
+
+        private static void DrawTurnPrefixT(Image img, int x0, int y0, int w, int h, Color color)
+        {
+            const int barH = 5, stemW = 5;
+            FillRectGlow(img, x0, y0, w, barH, color, 0.18f);
+            FillRectGlow(img, x0 + (w - stemW) / 2, y0 + barH, stemW, h - barH, color, 0.18f);
         }
 
         private static void DrawStateGlyph(Image img, char state, int x0, int y0, int w, int h)
@@ -1105,17 +1166,17 @@ internal static class OverlaySkins
             }
         }
 
-        private static void FillRectGlow(Image img, int x0, int y0, int w, int h, Color c)
+        private static void FillRectGlow(Image img, int x0, int y0, int w, int h, Color c, float haloAlpha = 0.22f)
         {
             for (int y = y0; y < y0 + h; y++)
                 for (int x = x0; x < x0 + w; x++)
-                    BlendGlowPixel(img, x, y, c);
+                    BlendGlowPixel(img, x, y, c, haloAlpha);
         }
 
-        private static void BlendGlowPixel(Image img, int x, int y, Color c)
+        private static void BlendGlowPixel(Image img, int x, int y, Color c, float haloAlpha = 0.22f)
         {
             BlendPixel(img, x, y, c);
-            var halo = new Color(c.R, c.G, c.B, 0.22f);
+            var halo = new Color(c.R, c.G, c.B, haloAlpha);
             BlendPixel(img, x - 1, y, halo);
             BlendPixel(img, x + 1, y, halo);
             BlendPixel(img, x, y - 1, halo);

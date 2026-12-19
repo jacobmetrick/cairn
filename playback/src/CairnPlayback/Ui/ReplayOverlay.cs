@@ -1080,7 +1080,10 @@ internal static class ReplayOverlay
         OverlaySkins.ApplyTransportButton(_details!, _skin, new Color(0.86f, 0.94f, 0.89f), ledLit: DetailsShown, latched: DetailsShown, expand: false);
         if (_tempo != null) OverlaySkins.ApplyCompactButton(_tempo, _skin, s.RecordedTempo);
         if (_skin == OverlaySkin.Vhs)
-            _bezel?.Update(playing, stuck, armed, c?.CurrentDecision ?? 0, c?.Script.DecisionCount ?? 0);
+        {
+            var (turnCur, turnTot) = at is { Turn: > 0 } turn && turn.Fight.Turns.Count > 0 ? (turn.Turn, turn.Fight.Turns.Count) : (0, 0);
+            _bezel?.Update(playing, stuck, armed, c?.CurrentDecision ?? 0, c?.Script.DecisionCount ?? 0, turnCur, turnTot);
+        }
 
         string busy = s.Busy ?? (armed ? s.Notice ?? ArmedLine : null) ?? (c?.Stuck is { } why ? $"Stuck: {Shorten(why, 200)}. Skip goes past it." : null) ?? s.Notice
             ?? (c is { EndSettled: true, RunOver: false } ? EndLine : "");
@@ -1179,6 +1182,8 @@ internal static class ReplayOverlay
             _session is { Seats: > 1 } ss ? $"watching player {ss.WatchedPlayer} of {ss.Seats} (recorded by player {ss.RecordingPlayer}){(SeatButtons.Count > 0 && SeatButtons.Any(b => !b.Disabled) ? ", seats on" : ", seats off")}{(SeatButtons.Count > 0 && SeatButtons.All(b => GodotObject.IsInstanceValid(b) && b.GetNodeOrNull<TextureRect>("Portrait") is { Visible: true, Texture: not null }) ? ", portraits" : ", names")}" : "single seat",
             $"focus {(focus == null ? "none" : UiKit.Contains(_panel, focus) ? focus.Name : "outside:" + focus.Name)}",
         };
+        if (_skin == OverlaySkin.Vhs && _bezel != null)
+            parts.Add(_bezel.DisplayedTurn is { Current: > 0, Total: > 0 } dt ? $"vfd turn {dt.Current}/{dt.Total}" : "vfd turn empty");
         if (_busy?.Visible == true) parts.Add($"line \"{_busy.Text}\"");
         if (Shown(_tempoNote)) parts.Add($"tempo note \"{_tempoNote!.Text}\"");
         if (_divergence?.Visible == true) parts.Add($"divergence \"{_divergence.Text}\"");
