@@ -2,12 +2,12 @@
 
 For step 5 of `docs/WORKSHOP-READINESS.md`, before the two items go public. Written 2026-12-18.
 
-**The ten screenshots are taken** (2026-12-19, Playback 0.50.10, Recorder 1.27.3, 1920x1080): the main checkout's git-ignored
-`tapes\shots\final\`, named by the numbers below, with `all-ten.png` as an overview. The user has not judged them yet. The video is still to be made.
+**The eight screenshots are taken** (2026-12-19, Playback 0.50.10, Recorder 1.27.3, 1920x1080): the main checkout's git-ignored
+`tapes\shots\final\`, named by the numbers below, with `all-eight.png` as an overview. The user went through them the same day and left out two repeats: Take over (the same fight as shot 1; the video shows it) and Show tape file (the same page as shot 2). The video is still to be made.
 
 ## Set-up
 
-- **The build that goes public.** Retake a shot if what it shows changes; shot 9 shows the Recorder's version, so take it again for the upload.
+- **The build that goes public.** Retake a shot if what it shows changes; shot 8 shows the Recorder's version, so take it again for the upload.
 - **Test copies of the game**, one per game version (a tape only replays on its own), with Cairn's two mods and no others, never the real game.
 - **Window:** 1920x1080 (`window_size` in the copy's `settings.save`; a new copy has 960x600), the game in English, the mouse away from the
   middle: a character under it shows its tooltip.
@@ -44,11 +44,9 @@ In the order they should appear on the page. **P** is Playback's item, **R** the
 | 5 | P | **Attention** | Played solo, floor 5 (Shrinker Beetle), turn 2 | The Attention section open with several lines |
 | 6 | P | **Co-op, Watch as** | Steam co-op, floor 16 (Vantom), watched as player 1, turn 3 | Both characters, the boss, the Watch as row |
 | 7 | P | **Attention at a shop, in co-op** | Steam co-op, floor 14 (the merchant), watched as player 2, before the first purchase | The shop, its "Shop: …" line, what each player looked at |
-| 8 | P | **Take over** | Played solo, floor 17 (Vantom), turn 11 after its first choice, at 37 of 75 HP | The Take over button, lit |
-| 9 | R | **The Recorder's settings** | Main menu, Mods, Cairn Recorder | Its check boxes |
-| 10 | R | **Show tape file** | Played solo's page | The button only. Don't photograph the file window: it shows the Windows user name |
+| 8 | R | **The Recorder's settings** | Main menu, Mods, Cairn Recorder | Its check boxes |
 
-The Recorder has nothing on screen during a run, so its page gets shots 2, 9 and 10, and shot 1 with a caption saying
+The Recorder has nothing on screen during a run, so its page gets shots 2 and 8, and shot 1 with a caption saying
 that Cairn Playback is showing a run the Recorder taped.
 
 ## Video: one clip, 45 to 60 seconds
