@@ -108,18 +108,23 @@ internal static class CoopQueues
 
     /// <summary>The game waits for another player: a choice of theirs that has not come
     /// (<c>PlayerChoiceSynchronizer.WaitForRemoteChoice</c>), or rewards offered to them and not all taken or left.</summary>
-    public static bool AnyOtherPlayersChoiceOpen
+    public static bool AnyOtherPlayersChoiceOpen => OtherPlayersWithChoiceOpen > 0;
+
+    /// <summary>How many other players the game waits for so.</summary>
+    public static int OtherPlayersWithChoiceOpen
     {
         get
         {
-            if (RunManager.Instance.DebugOnlyGetState() is { } run
-                && run.Players.Any(p => !LocalContext.IsMe(p) && CoopView.CurrentRewardsSet(p) != null)) return true;
-            const System.Reflection.BindingFlags inst = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+            var open = new HashSet<ulong>();
+            if (RunManager.Instance.DebugOnlyGetState() is { } run)
+                foreach (var p in run.Players)
+                    if (!LocalContext.IsMe(p) && CoopView.CurrentRewardsSet(p) != null) open.Add(p.NetId);
             if (RunManager.Instance.PlayerChoiceSynchronizer is not { } sync
-                || sync.GetType().GetField("_receivedChoices", inst)?.GetValue(sync) is not System.Collections.IEnumerable choices) return false;
+                || sync.GetType().GetField("_receivedChoices", Instance)?.GetValue(sync) is not IEnumerable choices) return open.Count;
             foreach (object? c in choices)
-                if (c?.GetType().GetField("completionSource", inst)?.GetValue(c) is TaskCompletionSource<NetPlayerChoiceResult> { Task.IsCompleted: false }) return true;
-            return false;
+                if (c?.GetType().GetField("completionSource", Instance)?.GetValue(c) is TaskCompletionSource<NetPlayerChoiceResult> { Task.IsCompleted: false }
+                    && c.GetType().GetField("senderId", Instance)?.GetValue(c) is ulong sender) open.Add(sender);
+            return open.Count;
         }
     }
 

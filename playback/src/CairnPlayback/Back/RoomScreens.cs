@@ -110,6 +110,20 @@ internal static class RoomScreens
     }
 
     /// <summary>
+    /// Co-op: the event options still under way are all other players', each waiting for that player's choice or rewards. The
+    /// game keeps every player's option tasks in one list without their owners, but a player has one option under way at
+    /// most: with no more tasks than other players it waits for, none is the watched player's.
+    /// </summary>
+    public static bool OnlyOthersOptionsWait(CopyKind kind)
+    {
+        if (kind != CopyKind.Event) return false;
+        int others = CoopQueues.OtherPlayersWithChoiceOpen;
+        var sync = RunManager.Instance.EventSynchronizer;
+        return others > 0 && sync.GetType().GetField("_pendingOptionTasks", Inst)?.GetValue(sync) is IEnumerable tasks
+               && tasks.OfType<Task>().Count(t => !t.IsCompleted) <= others;
+    }
+
+    /// <summary>
     /// A screen an option opened and left open after the option ended (a mini-game's, kept until the room is left), on
     /// top of the overlays, with nothing under way: closed before a copy from before the option is written back. Null
     /// when there is none, or the room is still busy.

@@ -212,11 +212,14 @@ internal sealed partial class ReplayController
     {
         int floor = RunManager.Instance.DebugOnlyGetState()?.TotalFloor ?? -1;
         if (RoomScreens.Kind() is not CopyKind kind) { _roomOpener = null; return null; }
+        bool Shown() => IsAskingForChoice() || MegaCrit.Sts2.Core.Nodes.Screens.Overlays.NOverlayStack.Instance?.Peek() != null;
+        // Another player's event option that waits for their choice shows nothing here and ends only with a later record of the
+        // tape: not waited for, and this decision is not inside it (THREETAPE1 as player 2, #188 to #205: 3 s each).
         if (_roomOpener is { } o && o.Floor == floor && Script.Precedes(o.Record, step.Record.Index)
             && step.Record is not ActionRecord { TypeName: "NetVoteForMapCoordAction" }
             && RoomScreens.OptionUnderWay(kind)
-            && await WaitUntilAsync(() => !RoomScreens.OptionUnderWay(kind) || IsAskingForChoice() || MegaCrit.Sts2.Core.Nodes.Screens.Overlays.NOverlayStack.Instance?.Peek() != null, 3)
-            && RoomScreens.OptionUnderWay(kind))
+            && await WaitUntilAsync(() => !RoomScreens.OptionUnderWay(kind) || Shown() || RoomScreens.OnlyOthersOptionsWait(kind), 3)
+            && RoomScreens.OptionUnderWay(kind) && Shown())
             return o.Record;
         _roomOpener = (step.Record.Index, floor);
         return null;
