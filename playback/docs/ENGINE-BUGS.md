@@ -40,7 +40,7 @@ collector moves the object meanwhile, the engine's null lands in another one: "I
 
 - Godot 124016: testers reproduced it on 4.7.2. A Godot developer's [branch](https://github.com/neikeq/godot/commits/tentative-124016/) stopped the corruption
   in a tester's 24 runs (12 of 24 failed on `master`). `DangerousSelfRef` was unchanged in 4.8 and on `master`.
-- [125385](https://github.com/godotengine/godot/issues/125385) explains it best, with a dump and a fix (pin the pointer). Closed unread for being written by an AI.
+- [125385](https://github.com/godotengine/godot/issues/125385) explains it best, with a dump and a fix (pin the pointer). Closed because an AI wrote it, not on its merits.
 
 ## 4. The asset preload hangs
 
