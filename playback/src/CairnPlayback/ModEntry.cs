@@ -34,6 +34,7 @@ public static class ModEntry
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Start()
     {
+        Cairn.Mods.TextsInGame.Start(() => PlaybackConfig.Current.KeepEnglish);
         var harmony = new Harmony(HarmonyId);
         PatchEach(harmony);
         ReleasedOnMainThread.Start();

@@ -55,7 +55,7 @@ internal static class ModBuildGate
             v = ModBuildCheck.Check(h, GameBuild.RunningVersion, Live);
             if (ModBuildCheck.UnknownFlags(h) is { } flags) ModEntry.Log($"mod build check: {TapeText.Plain(Path.GetFileName(key.Split('|')[0]), 80)}: {flags}");
         }
-        catch (Exception ex) { v = new ModBuildVerdict($"Its game and mods could not be read: {ex.Message}", Array.Empty<string>()); }
+        catch (Exception ex) { v = new ModBuildVerdict(Texts.Of("refused.unreadable", ex.Message), Array.Empty<string>()); }
         return Verdicts[key] = v;
     }
 
@@ -70,9 +70,9 @@ internal static class ModBuildGate
         if (ModBuildCheck.NewerTape(tape.Tape.Header) is { } newer)
         {
             ModEntry.Log($"mod build check: {TapeText.Plain(Path.GetFileName(tape.Path ?? ""), 80)} refused: {flags}");
-            throw new InvalidOperationException(newer);
+            throw newer.On(new InvalidOperationException(newer.English));
         }
-        if (ModBuildCheck.OldTape(tape.Tape.Header) is { } old) throw new InvalidOperationException(old);
+        if (ModBuildCheck.OldTape(tape.Tape.Header) is { } old) throw old.On(new InvalidOperationException(old.English));
         var v = ModBuildCheck.Check(tape.Tape.Header, GameBuild.RunningVersion, LiveHashed);
         if (v.Refused && !AnyBuild) throw new ModBuildRefusedException(v.Reason!);
         var notes = new List<string>();

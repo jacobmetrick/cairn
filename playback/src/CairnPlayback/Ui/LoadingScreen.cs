@@ -78,7 +78,7 @@ internal static class LoadingScreen
             _layer.AddChild(back);
             var center = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
             center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-            var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, Theme = Cairn.Mods.TextsInGame.Theme() };
             box.AddThemeConstantOverride("separation", 18);
             var deck = Tape(240);
             var deckRow = new CenterContainer { CustomMinimumSize = deck.CustomMinimumSize };

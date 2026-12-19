@@ -11,11 +11,14 @@ public sealed record LiveMod(string Id, string Version, bool AffectsGameplay, by
 /// place, when the tape has one for every mod.</summary>
 public sealed record TapeMod(string Id, string Version, bool AffectsGameplay, byte[]? DllHash, byte[]? PckHash);
 
-/// <summary>What <see cref="ModBuildCheck"/> found: <see cref="Reason"/> (one or two short sentences, shown on Run
+/// <summary>What <see cref="ModBuildCheck"/> found: <see cref="Why"/> (one or two short sentences, shown on Run
 /// History's page and in the check's line) when the tape is refused, and notes for the replay log either way.</summary>
-public sealed record ModBuildVerdict(string? Reason, IReadOnlyList<string> Notes)
+public sealed record ModBuildVerdict(UiText? Why, IReadOnlyList<string> Notes)
 {
-    public bool Refused => Reason != null;
+    public bool Refused => Why != null;
+
+    /// <summary><see cref="Why"/> for logs, the check's line and tests.</summary>
+    public string? Reason => Why?.English;
 }
 
 /// <summary>
@@ -65,14 +68,16 @@ public static class ModBuildCheck
     }
 
     /// <summary>What Run History, Import and the check say about a tape made by a newer Cairn Recorder.</summary>
-    public const string NewerTapeReason = "This tape was made by a newer Cairn Recorder. Update Cairn Playback to watch it.";
+    public static readonly UiText NewerTapeWhy = Texts.Of("refused.newer");
+
+    public static string NewerTapeReason => NewerTapeWhy.English;
 
     /// <summary>
     /// Why a tape promising a must-understand capability flag this Playback does not know is not replayed, or null
     /// (format spec 5.10: flags 1–99 are must-understand, from 100 up may-ignore, <see cref="TapeCapabilities"/>). Such a
     /// tape holds something a later format added that this replay would get wrong. The flags: <see cref="UnknownFlags"/>.
     /// </summary>
-    public static string? NewerTape(CborValue header) => TapeCapabilities.UnknownMustUnderstand(header).Count > 0 ? NewerTapeReason : null;
+    public static UiText? NewerTape(CborValue header) => TapeCapabilities.UnknownMustUnderstand(header).Count > 0 ? NewerTapeWhy : null;
 
     /// <summary>The unknown flags for the log: "must-understand 15, 20; may-ignore 150", or null when there are none.</summary>
     public static string? UnknownFlags(CborValue header)
@@ -89,9 +94,9 @@ public static class ModBuildCheck
     /// Why a tape from before Cairn Recorder 1.22.0 is not replayed, or null: it lacks the Opened records (capability 13,
     /// format spec 5.7), so it does not say what each of its choices belongs to.
     /// </summary>
-    public static string? OldTape(CborValue header) =>
+    public static UiText? OldTape(CborValue header) =>
         CborMap.ToObject(header.Get(141)) is List<object?> caps && caps.Contains(13L) ? null
-            : "Recorded by an older Cairn Recorder, before 1.22.0, which this Cairn Playback can't replay.";
+            : Texts.Of("refused.older");
 
     /// <summary>The check for a tape: its header against the running game's version and loaded mods.</summary>
     public static ModBuildVerdict Check(CborValue header, string? runningVersion, IReadOnlyList<LiveMod> live) =>
@@ -104,13 +109,13 @@ public static class ModBuildCheck
     public static ModBuildVerdict Compare(string? tapeVersion, IReadOnlyList<TapeMod> recorded, string? runningVersion,
         IReadOnlyList<LiveMod> live)
     {
-        var reasons = new List<string>();
+        var reasons = new List<UiText>();
         var notes = new List<string>();
 
         string? tapeMm = MajorMinor(tapeVersion), liveMm = MajorMinor(runningVersion);
         if (liveMm == null) notes.Add($"This game's version is unknown ({runningVersion ?? "none"}); the tape's ({tapeVersion}) was not compared.");
-        else if (tapeMm == null) reasons.Add("The tape does not say which game version recorded it.");
-        else if (tapeMm != liveMm) reasons.Add($"Recorded on game {Show(tapeVersion!)}; this game is {Show(runningVersion!)}.");
+        else if (tapeMm == null) reasons.Add(Texts.Of("refused.no_version"));
+        else if (tapeMm != liveMm) reasons.Add(Texts.Of("refused.version", Show(tapeVersion!), Show(runningVersion!)));
         else if (!string.Equals(Show(tapeVersion!), Show(runningVersion!), StringComparison.Ordinal))
             notes.Add($"Recorded on game {Show(tapeVersion!)}, replayed on {Show(runningVersion!)} (same {liveMm}).");
 
@@ -119,16 +124,16 @@ public static class ModBuildCheck
         var byIdLive = new Dictionary<string, LiveMod>(StringComparer.Ordinal);
         foreach (var m in live) byIdLive.TryAdd(m.Id, m);
 
-        var missing = new List<string>();
-        var added = new List<string>();
-        var changed = new List<string>();
+        var missing = new List<UiText>();
+        var added = new List<UiText>();
+        var changed = new List<UiText>();
         foreach (var r in recorded)
         {
             if (!ReferenceEquals(byIdRecorded[r.Id], r)) continue;
             byIdLive.TryGetValue(r.Id, out var now);
             if (!r.AffectsGameplay && (now == null || !now.AffectsGameplay)) continue;
-            if (now == null) { missing.Add($"{r.Id} {r.Version}"); continue; }
-            if (!string.Equals(r.Version, now.Version, StringComparison.Ordinal)) { changed.Add($"{r.Id} {r.Version} (loaded: {now.Version})"); continue; }
+            if (now == null) { missing.Add(UiText.Raw($"{r.Id} {r.Version}")); continue; }
+            if (!string.Equals(r.Version, now.Version, StringComparison.Ordinal)) { changed.Add(Texts.Of("refused.changed_mod", $"{r.Id} {r.Version}", now.Version)); continue; }
             var files = new List<string>();
             if (r.DllHash != null && now.DllHash != null && !r.DllHash.AsSpan().SequenceEqual(now.DllHash)) files.Add("dll");
             if (r.PckHash != null && now.PckHash != null && !r.PckHash.AsSpan().SequenceEqual(now.PckHash)) files.Add("pck");
@@ -138,23 +143,19 @@ public static class ModBuildCheck
         foreach (var m in live)
         {
             if (!ReferenceEquals(byIdLive[m.Id], m) || !m.AffectsGameplay || byIdRecorded.ContainsKey(m.Id)) continue;
-            added.Add($"{m.Id} {m.Version}");
+            added.Add(UiText.Raw($"{m.Id} {m.Version}"));
         }
-        if (missing.Count > 0) reasons.Add($"Recorded with {Join(Few(missing))}, which this game has not loaded.");
-        if (changed.Count > 0) reasons.Add($"Recorded with {Join(Few(changed))}.");
-        if (added.Count > 0) reasons.Add($"This game has {Join(added)} loaded, which the recording had not.");
-        return new ModBuildVerdict(reasons.Count == 0 ? null : string.Join(" ", reasons), notes);
+        if (missing.Count > 0) reasons.Add(Texts.Of("refused.missing", Join(Few(missing))));
+        if (changed.Count > 0) reasons.Add(Texts.Of("refused.changed", Join(Few(changed))));
+        if (added.Count > 0) reasons.Add(Texts.Of("refused.added", Join(added)));
+        return new ModBuildVerdict(reasons.Count == 0 ? null : UiText.Sentences(reasons), notes);
     }
 
     /// <summary>The first dozen: a tape may name any number of mods, and the page shows the line.</summary>
-    private static List<string> Few(List<string> items) => items.Count <= 12 ? items : items.Take(12).Append($"{items.Count - 12} more").ToList();
+    private static List<UiText> Few(List<UiText> items) => items.Count <= 12 ? items : items.Take(12).Append(Texts.Of("refused.more", items.Count - 12)).ToList();
 
     private static string Show(string version) => "v" + TapeText.Plain(version, 40).Trim().TrimStart('v', 'V');
 
-    private static string Join(List<string> items) => items.Count switch
-    {
-        1 => items[0],
-        2 => $"{items[0]} and {items[1]}",
-        _ => string.Join(", ", items.Take(items.Count - 1)) + " and " + items[^1],
-    };
+    private static UiText Join(List<UiText> items) =>
+        items.Count == 1 ? items[0] : Texts.Of("join.and", items.Take(items.Count - 1).Aggregate((a, b) => Texts.Of("join.pair", a, b)), items[^1]);
 }

@@ -77,10 +77,10 @@ internal static class ReplayOverlay
         var lines = AttentionLines.Between(c.Script.Records, after, upTo, local, ModelTitle);
         const int Max = 10;
         var text = lines.Take(Max).Select(l => l.Text).ToList();
-        if (lines.Count > Max) text.Add($"… {lines.Count - Max} more (in the replay log)");
+        if (lines.Count > Max) text.Add(Texts.Get("overlay.attention_more", lines.Count - Max));
         if (lines.Count > Max) foreach (var l in lines.Skip(Max)) ModEntry.Log($"attention: {l.Text}");
-        if (c.Script.ViewsAnotherPlayer && text.Count > 0) text.Insert(0, $"Recorded by {PlayerNames.DisplayName(recording + 1)}'s game (what they were offered, and what each player looked at):");
-        _attentionText.Text = text.Count == 0 ? "Nothing recorded before this decision." : string.Join("\n", text.Take(40).Select(t => TapeText.Plain(t)));
+        if (c.Script.ViewsAnotherPlayer && text.Count > 0) text.Insert(0, Texts.Get("overlay.attention_whose", PlayerNames.DisplayName(recording + 1)));
+        _attentionText.Text = text.Count == 0 ? Texts.Get("overlay.attention_none") : string.Join("\n", text.Take(40).Select(t => TapeText.Plain(t)));
     }
 
     /// <summary>A model's title in the game's language (a card's with its upgrade), or null to fall back on its ID.</summary>
@@ -149,6 +149,7 @@ internal static class ReplayOverlay
             GrowHorizontal = Control.GrowDirection.Begin,
             MouseFilter = Control.MouseFilterEnum.Stop,
             Name = "CairnOverlayPanel",
+            Theme = Cairn.Mods.TextsInGame.Theme(),
         };
         _panel.AddThemeStyleboxOverride("panel", UiKit.TipStyle());
         _shadow = UiKit.TipShadow();
@@ -162,15 +163,15 @@ internal static class ReplayOverlay
 
         _transportRow = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         _transportRow.AddThemeConstantOverride("separation", 6);
-        _prevTurn = UiKit.GlyphButton(Glyph.PrevTurn, "Previous turn", "go to the start of this turn of the fight, or of the turn before", () => _session?.PreviousTurn());
-        _back = UiKit.GlyphButton(Glyph.Back, "Back", "go back to the previous decision", () => { DropChooser(); _session?.Back(); });
-        _play = UiKit.GlyphButton(Glyph.Play, "Play", "play the tape's decisions at the chosen speed", () => { DropChooser(); _session?.TogglePlay(); });
-        _step = UiKit.GlyphButton(Glyph.Step, "Step", "perform the next recorded decision", () => { DropChooser(); _session?.Step(); });
-        _nextTurn = UiKit.GlyphButton(Glyph.NextTurn, "Next turn", "go to the start of the next turn of the fight", () => _session?.NextTurn());
-        _skip = UiKit.GlyphButton(Glyph.Skip, "Skip", "go past the step the replay is stuck on (do it by hand first if needed)", () => _session?.Skip());
+        _prevTurn = UiKit.GlyphButton(Glyph.PrevTurn, Texts.Get("overlay.prev_turn"), Texts.Get("overlay.prev_turn_tip"), () => _session?.PreviousTurn());
+        _back = UiKit.GlyphButton(Glyph.Back, Texts.Get("overlay.back"), Texts.Get("overlay.back_tip"), () => { DropChooser(); _session?.Back(); });
+        _play = UiKit.GlyphButton(Glyph.Play, Texts.Get("overlay.play"), Texts.Get("overlay.play_tip"), () => { DropChooser(); _session?.TogglePlay(); });
+        _step = UiKit.GlyphButton(Glyph.Step, Texts.Get("overlay.step"), Texts.Get("overlay.step_tip"), () => { DropChooser(); _session?.Step(); });
+        _nextTurn = UiKit.GlyphButton(Glyph.NextTurn, Texts.Get("overlay.next_turn"), Texts.Get("overlay.next_turn_tip"), () => _session?.NextTurn());
+        _skip = UiKit.GlyphButton(Glyph.Skip, Texts.Get("overlay.skip"), Texts.Get("overlay.skip_tip"), () => _session?.Skip());
         // Take over (docs/TAKE-OVER.md): pressed again (Resume replay) before the player moves, it is called off.
-        _takeOver = UiKit.GlyphButton(Glyph.TakeOver, "Take over", TakeOverTip, () => { DropChooser(); if (_session is { TakeOverPending: true } s) s.ResumeReplay(); else _session?.TakeOver(); });
-        _details = UiKit.GlyphButton(Glyph.Details, "Details", "show or hide the replay's status and speed", ToggleDetails);
+        _takeOver = UiKit.GlyphButton(Glyph.TakeOver, Texts.Get("overlay.take_over"), Texts.Get("overlay.take_over_tip"), () => { DropChooser(); if (_session is { TakeOverPending: true } s) s.ResumeReplay(); else _session?.TakeOver(); });
+        _details = UiKit.GlyphButton(Glyph.Details, Texts.Get("overlay.details"), Texts.Get("overlay.details_tip"), ToggleDetails);
 
         _keyBank = new HBoxContainer { Name = "CairnKeyBank", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         _keyBank.AddThemeConstantOverride("separation", 0);
@@ -215,10 +216,10 @@ internal static class ReplayOverlay
         // (0.20.1, the user's look; a 'Floors' button in the row before).
         _floors = new Button
         {
-            Flat = true, Text = "Floors", Icon = UiKit.Texture(Glyph.Opened), Alignment = HorizontalAlignment.Left,
-            TooltipText = "Floors: show or hide the floor strip", Name = "CairnFloors",
+            Flat = true, Text = Texts.Get("overlay.floors"), Icon = UiKit.Texture(Glyph.Opened), Alignment = HorizontalAlignment.Left,
+            TooltipText = UiKit.Tip("overlay.floors", "overlay.floors_tip"), Name = "CairnFloors",
         };
-        _floors.AccessibilityName = "Floors";
+        _floors.AccessibilityName = _floors.Text;
         _floors.AddThemeFontSizeOverride("font_size", 13);
         _floors.AddThemeColorOverride("font_color", UiKit.Dim);
         UiKit.Wire(_floors, ToggleStrip);
@@ -234,11 +235,11 @@ internal static class ReplayOverlay
         _hasAttention = session.Tape.Tape.Records.Any(r => !r.Superseded && (r.Value.Get(33) != null || r.Value.Get(34) != null));
         _attention = new Button
         {
-            Flat = true, Text = "Attention", Icon = UiKit.Texture(ShowAttention ? Glyph.Opened : Glyph.Closed), Alignment = HorizontalAlignment.Left,
-            TooltipText = "Attention: show or hide what the recording player looked at and was offered before this decision",
+            Flat = true, Text = Texts.Get("overlay.attention"), Icon = UiKit.Texture(ShowAttention ? Glyph.Opened : Glyph.Closed), Alignment = HorizontalAlignment.Left,
+            TooltipText = UiKit.Tip("overlay.attention", "overlay.attention_tip"),
             Name = "CairnAttention", Visible = _hasAttention,
         };
-        _attention.AccessibilityName = "Attention";
+        _attention.AccessibilityName = _attention.Text;
         _attention.AddThemeFontSizeOverride("font_size", 13);
         _attention.AddThemeColorOverride("font_color", UiKit.Dim);
         UiKit.Wire(_attention, ToggleAttention);
@@ -272,21 +273,21 @@ internal static class ReplayOverlay
             MinValue = 0, MaxValue = 1, Step = 0.01,
             Value = SpeedScale.ToSlider(session.Speed),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            TooltipText = "Speed: decisions a second while playing",
+            TooltipText = UiKit.Tip("overlay.speed", "overlay.speed_tip"),
             FocusMode = Control.FocusModeEnum.All,
             Name = "CairnSpeed",
         };
-        _speed.AccessibilityName = "Speed";
+        _speed.AccessibilityName = Texts.Get("overlay.speed");
         _speed.AddThemeStyleboxOverride("focus", UiKit.FocusStyle());
         _speed.ValueChanged += v => { if (_session != null) _session.Speed = SpeedScale.FromSlider(v); Refresh(); };
         // Recorded tempo (docs/DECISION-TIMING.md): each decision as long after the last as the player took; moving the
         // slider leaves it. Disabled on a tape without timing.
         _tempo = new Button
         {
-            Text = "As played", ToggleMode = true, Name = "CairnTempo", FocusMode = Control.FocusModeEnum.All,
-            TooltipText = TempoTip,
+            Text = Texts.Get("overlay.as_played"), ToggleMode = true, Name = "CairnTempo", FocusMode = Control.FocusModeEnum.All,
+            TooltipText = UiKit.Tip("overlay.tempo", "overlay.tempo_tip"),
         };
-        _tempo.AccessibilityName = "Recorded tempo";
+        _tempo.AccessibilityName = Texts.Get("overlay.tempo");
         _tempo.AddThemeFontSizeOverride("font_size", 13);
         _tempo.AddThemeStyleboxOverride("focus", UiKit.FocusStyle());
         UiKit.Wire(_tempo, () => { DropChooser(); _session?.ToggleRecordedTempo(); });
@@ -333,7 +334,7 @@ internal static class ReplayOverlay
         _seatRow = new HBoxContainer { Name = "CairnSeatRow" };
         _seatRow.AddThemeConstantOverride("separation", 6);
         var label = UiKit.Label(13, UiKit.Dim, wrap: false);
-        label.Text = "Watch as";
+        label.Text = Texts.Get("overlay.watch_as");
         label.VerticalAlignment = VerticalAlignment.Center;
         _seatRow.AddChild(label);
         for (int p = 1; p <= seats; p++)
@@ -341,9 +342,9 @@ internal static class ReplayOverlay
             int player = p;
             // Each player's character portrait, as Run History's player icons (0.31.5, the user's ask): the watched one in
             // full colour, the others greyed by the same shader settings. "Player N" until the run's characters are known.
-            var b = new Button { Text = $"Player {player}", Flat = true, Name = $"CairnSeat{player}", CustomMinimumSize = new Vector2(0, 40) };
+            var b = new Button { Text = Texts.Get("player.name", player), Flat = true, Name = $"CairnSeat{player}", CustomMinimumSize = new Vector2(0, 40) };
             b.AddThemeFontSizeOverride("font_size", 13);
-            b.AccessibilityName = $"Watch as player {player}";
+            b.AccessibilityName = Texts.Get("overlay.watch_player", Texts.Get("player.name", player));
             var icon = new TextureRect
             {
                 Name = "Portrait", MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false,
@@ -432,12 +433,11 @@ internal static class ReplayOverlay
             b.AddThemeColorOverride("font_disabled_color", current ? UiKit.Gold : UiKit.Dim);
             ShowPortrait(b, player, current);
             if (b.GetNodeOrNull<TextureRect>("Portrait")?.Texture == null) b.Text = name;
-            b.AccessibilityName = $"Watch as {name}";
-            string whose = player == recording ? "their own tape" : $"from {recName}'s tape";
+            b.AccessibilityName = Texts.Get("overlay.watch_player", name);
+            string whose = player == recording ? Texts.Get("overlay.own_tape") : Texts.Get("overlay.tape_of", recName);
             b.TooltipText = current
-                ? $"{name}: watched now ({whose})"
-                : $"Watch as {name}: go on from this decision as {name} ({whose}); the run is loaded again here, it does not start over"
-                  + (!s.CanWatch && !s.Ended ? ". Not now: the replay must wait at a decision" : "");
+                ? Texts.Get("overlay.watched_now", name, whose)
+                : NotNow(Texts.Get("overlay.watch_tip", name, whose), !s.CanWatch && !s.Ended ? Texts.Get("overlay.watch_wait") : null);
         }
     }
 
@@ -572,7 +572,8 @@ internal static class ReplayOverlay
         _charm = null;
         var bar = MegaCrit.Sts2.Core.Nodes.NRun.Instance?.GlobalUi?.TopBar;
         if (bar == null || !GodotObject.IsInstanceValid(bar) || bar.Map is not { } map || map.GetParent() is not Container parent) return;
-        var charm = TapeCharm.Create(Math.Max(48, map.Size.Y), $"Replay: show or hide the replay's panel ({ToggleKey})", () => TogglePanel(fromKey: false, "charm"));
+        var charm = TapeCharm.Create(Math.Max(48, map.Size.Y), Texts.Get("overlay.charm_tip", ToggleKey), () => TogglePanel(fromKey: false, "charm"));
+        charm.Theme = Cairn.Mods.TextsInGame.Theme();
         parent.AddChild(charm);
         parent.MoveChild(charm, map.GetIndex());
         _charm = charm;
@@ -1038,9 +1039,9 @@ internal static class ReplayOverlay
         _takeOver!.Visible = c?.Script.IsCoop != true;
         _takeOver.Disabled = !armed && !s.CanTakeOver;
         _takeOver.Icon = UiKit.Texture(armed ? Glyph.Play : Glyph.TakeOver);
-        _takeOver.AccessibilityName = armed ? "Resume replay" : "Take over";
-        _takeOver.TooltipText = armed ? "Resume replay: call Take over off; the replay keeps the run"
-            : $"Take over: {TakeOverTip}" + (s.CannotTakeOver is { } cannot && !s.Ended ? $". Not now: {cannot}" : "");
+        _takeOver.AccessibilityName = Texts.Get(armed ? "overlay.resume" : "overlay.take_over");
+        _takeOver.TooltipText = armed ? UiKit.Tip("overlay.resume", "overlay.resume_tip")
+            : NotNow(UiKit.Tip("overlay.take_over", "overlay.take_over_tip"), s.Ended ? null : s.CannotTakeOver?.Shown);
         _back!.Disabled = !s.CanBack;
         var at = s.CurrentTurn;
         _prevTurn!.Disabled = !s.CanTurn || s.PreviousTurnTarget == null;
@@ -1049,15 +1050,13 @@ internal static class ReplayOverlay
         _step!.Disabled = s.Busy != null || c == null || c.AtEnd;
         _play!.Disabled = s.Busy != null || c == null || c.AtEnd;
         bool playing = s.Playing;
-        if (_speedLabel != null) _speedLabel.Text = s.RecordedTempo ? "Speed: as played" : $"Speed {s.Speed:0.##}/s";
+        if (_speedLabel != null) _speedLabel.Text = s.RecordedTempo ? Texts.Get("overlay.speed_as_played") : Texts.Get("overlay.speed_now", $"{s.Speed:0.##}");
         if (_tempo != null)
         {
             bool timed = s.HasTiming;
             _tempo.Disabled = !timed || s.Ended || s.TakenOver;
             _tempo.SetPressedNoSignal(s.RecordedTempo);
-            _tempo.TooltipText = timed ? TempoTip
-                : s.OfReplay ? "Recorded tempo: this tape was recorded from a replay, so its timing is the replay's, not the player's"
-                : "Recorded tempo: this tape has no decision timing (recorded before Cairn Recorder 1.19.0)";
+            _tempo.TooltipText = UiKit.Tip("overlay.tempo", timed ? "overlay.tempo_tip" : s.OfReplay ? "overlay.tempo_of_replay" : "overlay.tempo_untimed");
         }
         if (_tempoNote != null)
         {
@@ -1067,8 +1066,8 @@ internal static class ReplayOverlay
         }
         if (_panel != null) _panel.OffsetTop = TopBarBottom() + 8;
         _play.Icon = UiKit.Texture(playing ? Glyph.Pause : Glyph.Play);
-        _play.AccessibilityName = playing ? "Pause" : "Play";
-        _play.TooltipText = playing ? "Pause: stop at the next decision" : "Play: play the tape's decisions at the chosen speed";
+        _play.AccessibilityName = Texts.Get(playing ? "overlay.pause" : "overlay.play");
+        _play.TooltipText = playing ? UiKit.Tip("overlay.pause", "overlay.pause_tip") : UiKit.Tip("overlay.play", "overlay.play_tip");
 
         OverlaySkins.ApplyTransportButton(_prevTurn, _skin, expand: true);
         OverlaySkins.ApplyTransportButton(_back, _skin, expand: true);
@@ -1085,24 +1084,24 @@ internal static class ReplayOverlay
             _bezel?.Update(playing, stuck, armed, c?.CurrentDecision ?? 0, c?.Script.DecisionCount ?? 0, turnCur, turnTot);
         }
 
-        string busy = s.Busy ?? (armed ? s.Notice ?? ArmedLine : null) ?? (c?.Stuck is { } why ? $"Stuck: {Shorten(why, 200)}. Skip goes past it." : null) ?? s.Notice
-            ?? (c is { EndSettled: true, RunOver: false } ? EndLine : "");
+        string busy = (s.Busy ?? (armed ? s.Notice ?? Texts.Of("overlay.armed") : null) ?? (c?.Stuck is { } why ? Texts.Of("overlay.stuck", Shorten(why, 200)) : null) ?? s.Notice
+            ?? (c is { EndSettled: true, RunOver: false } ? Texts.Of("overlay.end") : null))?.Shown ?? "";
         _busy!.Text = TapeText.Plain(busy, 400);
         _busy.Visible = busy.Length > 0;
 
         var divs = c?.Divergences;
         _divergence!.Visible = divs is { Count: > 0 };
         if (divs is { Count: > 0 })
-            _divergence.Text = $"Divergence: {Shorten(TapeText.Plain(divs[0].Message, 400), 170)}" + (divs.Count > 1 ? $" ({divs.Count} in all, see the log)" : "");
+            _divergence.Text = Texts.Get(divs.Count > 1 ? "overlay.divergences" : "overlay.divergence", Shorten(TapeText.Plain(divs[0].Message, 400), 170), divs.Count);
 
         if (DetailsShown)
         {
-            _title!.Text = $"{s.Tape.Seed}   floor {floor}" + (c != null ? $"   decision {c.CurrentDecision} / {c.Script.DecisionCount}" : "");
+            _title!.Text = c == null ? Texts.Get("overlay.title", s.Tape.Seed, floor) : Texts.Get("overlay.title_decision", s.Tape.Seed, floor, c.CurrentDecision, c.Script.DecisionCount);
             var step = c?.Current;
-            _record!.Text = c == null ? "" : step == null ? $"End of tape ({c.Script.Steps.Count} records)"
-                : $"Record #{step.Record.Index}: {Shorten(TapeText.Plain(step.Record.Describe(), 400), 90)}"
+            _record!.Text = c == null ? "" : step == null ? Texts.Get("overlay.end_of_tape", c.Script.Steps.Count)
+                : Texts.Get("overlay.record", step.Record.Index, Shorten(TapeText.Plain(step.Record.Describe(), 400), 90))
                   + (c.Script.IsCoop && ReplayScript.OwnerOf(step.Record) is { } owner ? $" [{c.PlayerLabel(owner)}]" : "");
-            _status!.Text = c == null ? (s.Busy ?? "") : (c.Waiting is { } w && c.PausedAt == null ? TapeText.Plain($"{c.Status}. {w}", 400) : c.PausedAt != null ? (playing ? "Playing" : c.AtOptions ? "Paused at the options: Step opens what was chosen" : "Paused at the next decision") : c.Status);
+            _status!.Text = c == null ? (s.Busy?.Shown ?? "") : (c.Waiting is { } w && c.PausedAt == null ? TapeText.Plain($"{c.Status}. {w}", 400) : c.PausedAt != null ? Texts.Get(playing ? "overlay.playing" : c.AtOptions ? "overlay.at_options" : "overlay.at_decision") : c.Status);
         }
         RefreshSeats(s);
         RefreshAttention(c);
@@ -1168,7 +1167,7 @@ internal static class ReplayOverlay
         string B(Button? b) => b == null ? "-" : !b.Visible ? "hidden" : b.Disabled ? "disabled" : "on";
         var parts = new List<string>
         {
-            $"prev turn {B(_prevTurn)}", $"back {B(_back)}", $"{_play?.AccessibilityName.ToLowerInvariant()} {B(_play)}", $"step {B(_step)}",
+            $"prev turn {B(_prevTurn)}", $"back {B(_back)}", $"{(_session?.Playing == true ? "pause" : "play")} {B(_play)}", $"step {B(_step)}",
             $"next turn {B(_nextTurn)}", $"skip {B(_skip)}", $"take over {B(_takeOver)}{(_session?.TakeOverPending == true ? " (armed)" : "")}",
             $"details {(DetailsShown ? "shown" : "hidden")}", $"look {_skin.DisplayName()}",
             $"panel {(PanelShown ? "shown" : "hidden")}{PanelPlace()}", $"strip {(StripShown ? "shown" : "hidden")}",
@@ -1190,30 +1189,21 @@ internal static class ReplayOverlay
         return "overlay: " + string.Join("; ", parts);
     }
 
-    private const string TempoTip =
-        "Recorded tempo: play each decision as long after the last as the player took, 15 s at most; pauses and time away are skipped. Moving the slider leaves it";
+    private static string NotNow(string tip, string? why) => why == null ? tip : Texts.Get("button.not_now", tip, why);
 
     /// <summary>The line under the speed row in recorded tempo: the wait under way, and what was left out of it.</summary>
     internal static string TempoNote(ReplaySession s)
     {
         if (!s.RecordedTempo) return "";
-        if (s.Tempo is not { } t) return s.Playing ? "As played: each decision as long after the last as the player took." : "As played: press Play.";
-        var parts = new List<string> { $"Next decision after {Seconds(t.WaitMs)}, as played" };
-        if (t.Capped) parts.Add($"the player took {Seconds(t.ActiveMs)} here, shortened");
-        if (t.PausedMs > 0) parts.Add($"paused {Seconds(t.PausedMs)}, skipped");
-        if (t.UnfocusedMs > 0) parts.Add($"away from the game {Seconds(t.UnfocusedMs)}, skipped");
-        return string.Join("; ", parts) + ".";
+        if (s.Tempo is not { } t) return Texts.Get(s.Playing ? "overlay.tempo_playing" : "overlay.tempo_paused");
+        var parts = new List<string> { Texts.Get("overlay.tempo_next", Seconds(t.WaitMs)) };
+        if (t.Capped) parts.Add(Texts.Get("overlay.tempo_capped", Seconds(t.ActiveMs)));
+        if (t.PausedMs > 0) parts.Add(Texts.Get("overlay.tempo_pause", Seconds(t.PausedMs)));
+        if (t.UnfocusedMs > 0) parts.Add(Texts.Get("overlay.tempo_away", Seconds(t.UnfocusedMs)));
+        return Texts.Get("overlay.tempo_note", string.Join(Texts.Get("join.clauses"), parts));
     }
 
-    private static string Seconds(long ms) => ms >= 60_000 ? $"{ms / 60_000}:{ms / 1000 % 60:00}" : $"{ms / 1000.0:0.0} s";
-
-    private const string TakeOverTip =
-        "play on from here yourself. Your next move ends the replay;\nthe run is not saved. To tape what you play, turn on\n\"Record a taken-over run\" in Cairn Recorder's settings";
-
-    private const string ArmedLine =
-        "Your next move ends the replay and the run is yours (not saved). Resume replay goes back to the replay.";
-
-    private const string EndLine = "The tape ends here. Your next move ends the replay and the run is yours (not saved).";
+    private static string Seconds(long ms) => ms >= 60_000 ? $"{ms / 60_000}:{ms / 1000 % 60:00}" : Texts.Get("unit.seconds", $"{ms / 1000.0:0.0}");
 
     private static string Shorten(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
 }

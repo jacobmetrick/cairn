@@ -53,58 +53,58 @@ public static class AttentionLines
     {
         if (e.Count < 2 || Num(e[0]) is not { } type) return null;
         long ago = Num(e[1]) ?? 0;
-        string Who(object? slot) => Num(slot) is { } s && s != localSlot ? $"Player {s + 1}: " : "";
+        string Who(object? slot, string text) => Num(slot) is { } s && s != localSlot ? Texts.Get("attention.who", Texts.Get("player.name", s + 1), text) : text;
         switch (type)
         {
             case 0:
-                return (0, $"… and {Num(At(e, 2)) ?? 0} more");
+                return (0, Texts.Get("attention.more", Num(At(e, 2)) ?? 0));
             case 1 when e.Count >= 5:
-                return (ago, Who(e[3]) + Screen(e[4], At(e, 5), n) + Seconds(e[2]));
+                return (ago, Who(e[3], Timed(Screen(e[4], At(e, 5), n), e[2])));
             case 2 when e.Count >= 6:
-                string what = Num(e[4]) == 4 ? $"rest-site option {(Num(e[5]) ?? 0) + 1}" : n.Model(e[5]);
-                return (ago, Who(e[3]) + "Hovered " + what + Seconds(e[2]));
+                string what = Num(e[4]) == 4 ? Texts.Get("attention.rest_option", (Num(e[5]) ?? 0) + 1) : n.Model(e[5]);
+                return (ago, Who(e[3], Timed(Texts.Get("attention.hovered", what), e[2])));
             case 3 when e.Count >= 4:
-                return (ago, Who(e[2]) + "Emote: " + Reaction(e[3]));
+                return (ago, Who(e[2], Texts.Get("attention.emote", Reaction(e[3]))));
             case 4:
-                return (ago, Who(At(e, 2)) + "Pinged End Turn");
+                return (ago, Who(At(e, 2), Texts.Get("attention.ping_end")));
             case 5 when e.Count >= 5:
-                return (ago, Who(e[2]) + $"Pinged the map at column {Num(e[3]) + 1}, row {Num(e[4]) + 1}");
+                return (ago, Who(e[2], Texts.Get("attention.ping_map", Num(e[3]) + 1, Num(e[4]) + 1)));
             default:
                 return null;
         }
     }
 
-    private static readonly string[] Piles = { "", "draw pile", "hand", "discard pile", "exhaust pile", "play pile", "deck" };
+    private static readonly string[] Piles = { "", "attention.pile_draw", "attention.pile_hand", "attention.pile_discard", "attention.pile_exhaust", "attention.pile_play", "attention.pile_deck" };
 
-    private static readonly string[] Reactions = { "", "!", "skull", "thumbs down", "sad slime", "?", "heart", "thumbs up", "happy cultist" };
+    private static readonly string[] Reactions = { "", "!", "attention.skull", "attention.thumbs_down", "attention.sad_slime", "?", "attention.heart", "attention.thumbs_up", "attention.happy_cultist" };
 
     private static string Screen(object? code, object? detail, Namer n)
     {
-        if (code is string name) return "Looked at " + Words(name);
+        if (code is string name) return Texts.Get("attention.looked", Words(name));
         return Num(code) switch
         {
-            2 => "Looked at the map",
-            3 => "Opened the settings",
-            4 => "Opened the compendium",
-            5 => "Looked at the deck",
-            6 => Num(detail) is { } p && p > 0 && p < Piles.Length ? $"Looked at the {Piles[p]}" : "Looked at a pile",
-            7 => "Looked at a list of cards",
-            8 => "Choosing cards",
-            9 => "Game over screen",
-            10 => "Paused",
-            11 => "Rewards screen",
-            12 => "Feedback screen",
-            13 => "Choosing a shared relic",
-            14 => Num(detail) is { } s ? $"Looked at player {s + 1}'s deck and relics" : "Looked at a teammate's deck and relics",
-            20 => "Inspected " + n.Model(detail),
-            21 => "Inspected " + n.Model(detail),
-            { } other => $"Screen {other}",
-            null => "A screen",
+            2 => Texts.Get("attention.map"),
+            3 => Texts.Get("attention.settings"),
+            4 => Texts.Get("attention.compendium"),
+            5 => Texts.Get("attention.pile_deck"),
+            6 => Num(detail) is { } p && p > 0 && p < Piles.Length ? Texts.Get(Piles[p]) : Texts.Get("attention.pile"),
+            7 => Texts.Get("attention.cards"),
+            8 => Texts.Get("attention.choosing_cards"),
+            9 => Texts.Get("attention.game_over"),
+            10 => Texts.Get("attention.paused"),
+            11 => Texts.Get("attention.rewards_screen"),
+            12 => Texts.Get("attention.feedback"),
+            13 => Texts.Get("attention.shared_relic"),
+            14 => Num(detail) is { } s ? Texts.Get("attention.player_deck", s + 1) : Texts.Get("attention.mate_deck"),
+            20 => Texts.Get("attention.inspected", n.Model(detail)),
+            21 => Texts.Get("attention.inspected", n.Model(detail)),
+            { } other => Texts.Get("attention.screen_n", other),
+            null => Texts.Get("attention.a_screen"),
         };
     }
 
     private static string Reaction(object? code) => code is string s ? Words(s)
-        : Num(code) is { } i && i > 0 && i < Reactions.Length ? Reactions[i] : "?";
+        : Num(code) is { } i && i > 0 && i < Reactions.Length ? Texts.Get(Reactions[i]) : "?";
 
     // ---- key 34 ----
 
@@ -114,15 +114,15 @@ public static class AttentionLines
         var items = o.Skip(1).ToList();
         switch (type)
         {
-            case 1: return "Card reward: " + List(items.Select(n.Card));
+            case 1: return Texts.Get("attention.card_reward", List(items.Select(n.Card)));
             case 2:
                 bool skip = items.Count > 0 && items[0] is true;
-                return "Choose a card: " + List(items.Skip(1).Select(n.Card)) + (skip ? " (could skip)" : "");
-            case 3: return "Choose a relic: " + List(items.Select(n.Model));
-            case 4: return "Chest: " + List(items.Select(n.Model));
-            case 5: return "Rewards: " + List(items.Select(i => Reward(i, n)));
-            case 6: return "Shop: " + List(items.Select(i => ShopEntry(i, n)));
-            case 7: return items.Count == 0 ? null : "Options: " + List(items.Select(EventOption));
+                return Texts.Get(skip ? "attention.choose_card_skip" : "attention.choose_card", List(items.Skip(1).Select(n.Card)));
+            case 3: return Texts.Get("attention.choose_relic", List(items.Select(n.Model)));
+            case 4: return Texts.Get("attention.chest", List(items.Select(n.Model)));
+            case 5: return Texts.Get("attention.rewards", List(items.Select(i => Reward(i, n))));
+            case 6: return Texts.Get("attention.shop", List(items.Select(i => ShopEntry(i, n))));
+            case 7: return items.Count == 0 ? null : Texts.Get("attention.options", List(items.Select(EventOption)));
             default: return null;
         }
     }
@@ -133,12 +133,12 @@ public static class AttentionLines
         object? value = At(a, 1);
         return a[0] is string other ? Words(other) : Num(a[0]) switch
         {
-            1 => "a card",
-            2 => $"{Num(value) ?? 0} gold",
+            1 => Texts.Get("attention.a_card"),
+            2 => Texts.Get("attention.gold", Num(value) ?? 0),
             3 or 4 => value == null ? "?" : n.Model(value),
-            5 => "remove a card",
-            6 => value == null ? "a card" : n.Model(value),
-            7 => "upgrade a card",
+            5 => Texts.Get("attention.remove_card"),
+            6 => value == null ? Texts.Get("attention.a_card") : n.Model(value),
+            7 => Texts.Get("attention.upgrade_card"),
             _ => "?",
         };
     }
@@ -146,9 +146,8 @@ public static class AttentionLines
     private static string ShopEntry(object? e, Namer n)
     {
         if (e is not List<object?> a || a.Count < 3) return "?";
-        string what = Num(a[0]) == 4 ? "card removal" : n.Card(At(a, 3));
-        string state = Num(a[2]) switch { 1 => " on sale", 2 => " sold out", _ => "" };
-        return $"{what} {Num(a[1]) ?? 0}g{state}";
+        string what = Num(a[0]) == 4 ? Texts.Get("attention.card_removal") : n.Card(At(a, 3));
+        return Texts.Get(Num(a[2]) switch { 1 => "attention.price_sale", 2 => "attention.price_sold", _ => "attention.price" }, what, Num(a[1]) ?? 0);
     }
 
     private static string EventOption(object? o)
@@ -156,8 +155,8 @@ public static class AttentionLines
         if (o is string key) return OptionName(key);
         if (o is not List<object?> a || a.Count == 0 || a[0] is not string k) return "?";
         bool locked = At(a, 1) is true;
-        string relic = At(a, 2) is string r ? $" ({Namer.Pretty(r)})" : "";
-        return OptionName(k) + relic + (locked ? " (locked)" : "");
+        string option = At(a, 2) is string r ? Texts.Get("attention.option_relic", OptionName(k), Namer.Pretty(r)) : OptionName(k);
+        return locked ? Texts.Get("attention.option_locked", option) : option;
     }
 
     private static string OptionName(string key)
@@ -204,10 +203,10 @@ public static class AttentionLines
     private static string List(IEnumerable<string> items)
     {
         var l = items.ToList();
-        return l.Count == 0 ? "nothing" : string.Join(", ", l);
+        return l.Count == 0 ? Texts.Get("attention.nothing") : string.Join(Texts.Get("join.list"), l);
     }
 
-    private static string Seconds(object? ms) => Num(ms) is { } m ? $" ({(m / 1000.0).ToString("0.0", CultureInfo.InvariantCulture)} s)" : "";
+    private static string Timed(string text, object? ms) => Num(ms) is { } m ? Texts.Get("attention.timed", text, Texts.Get("unit.seconds", (m / 1000.0).ToString("0.0", CultureInfo.InvariantCulture))) : text;
 
     private static object? At(List<object?> a, int i) => i < a.Count ? a[i] : null;
 

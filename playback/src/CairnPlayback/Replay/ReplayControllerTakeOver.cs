@@ -12,7 +12,7 @@ internal sealed partial class ReplayController
     public const string TakeOverReason = "the player took over";
 
     /// <summary>Why a hand-off waits while the game finishes the replay's last move (the move is refused, Take over stays armed).</summary>
-    internal const string StillFinishingText = "The game is still finishing the replay's last move: try again in a moment.";
+    internal static readonly UiText StillFinishingNote = Texts.Of("takeover.finishing");
 
     /// <summary>The first tape record a branch made now would not copy.</summary>
     internal long CopyEnd
@@ -77,16 +77,16 @@ internal sealed partial class ReplayController
     }
 
     /// <summary>Why the run cannot be handed over here, or null when it can.</summary>
-    internal string? CannotTakeOver
+    internal UiText? CannotTakeOver
     {
         get
         {
-            if (Script.IsCoop && !AtEnd) return "In co-op the replay plays every player from the tape: Take over is for single-player tapes.";
-            if (_stopped) return "The replay has stopped.";
+            if (Script.IsCoop && !AtEnd) return Texts.Of("takeover.coop");
+            if (_stopped) return Texts.Of("takeover.stopped");
             // A choice the replay answers is open (its card selector holds the game's request): handed over now, the
             // player's pick would go to the replay's selector, which is gone.
-            if (_broker.HasPending) return "A choice the replay answers is open: Step once more, then take over.";
-            if (StillFinishing()) return StillFinishingText;
+            if (_broker.HasPending) return Texts.Of("takeover.choice_open");
+            if (StillFinishing()) return StillFinishingNote;
             return null;
         }
     }
@@ -132,7 +132,7 @@ internal sealed partial class ReplayController
     private void CheckTakeOver(ReplayStep step)
     {
         if (Session != null || HandedOver || PlaybackStatus.TakenOver || CheckRun.TakeOverAt is not int at || step.Record.Index < at) return;
-        if (CannotTakeOver is { } why) { Log.Line($"Check take over waits: {why}"); return; }
+        if (CannotTakeOver is { } why) { Log.Line($"Check take over waits: {why.English}"); return; }
         HandOff(TakeOverReason + " (--cairn-check-takeover)", stop: false);
     }
 }

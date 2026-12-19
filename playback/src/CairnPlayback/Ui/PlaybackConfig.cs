@@ -69,6 +69,9 @@ internal sealed class PlaybackConfig
     /// the game's scene is not drawn while the cover is up; true keeps drawing on, for a windowed comparison.</summary>
     [JsonPropertyName("draw_under_cover")] public bool DrawUnderCover { get; set; }
 
+    /// <summary>English texts whatever the game's language (0.51.0; the Mods screen offers it where the mod has a translation).</summary>
+    [JsonPropertyName("keep_english")] public bool KeepEnglish { get; set; }
+
     private static PlaybackConfig? _current;
 
     public static PlaybackConfig Current => _current ??= Load();

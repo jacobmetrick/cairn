@@ -1,0 +1,11 @@
+{
+  "join.sentences": "{0} {1}",
+  "mod.description": "Records every run to a local .cairn tape that Cairn Playback can replay and seek. No stats, no uploads, no network.",
+  "settings.title": "Cairn Recorder settings",
+  "settings.take_over": "Record a taken-over run",
+  "settings.take_over_about": "When you take over a replay in Cairn Playback, record what you play from there as a new tape branched from the replayed one.",
+  "settings.attention": "Record what you look at",
+  "settings.attention_about": "Record the cards, relics and screens you look at and what each reward, shop and event offered, so Cairn Playback can show them. Adds a few KB to a tape. From the next run.",
+  "settings.machine_translated": "Translated by a machine. Found a mistake? Tell us on the Cairn Discord: discord.gg/7YFtcpJ8Bk",
+  "settings.keep_english": "Keep this mod in English"
+}

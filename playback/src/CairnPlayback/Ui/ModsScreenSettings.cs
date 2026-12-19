@@ -1,3 +1,4 @@
+using Cairn.Mods;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Modding;
@@ -14,9 +15,9 @@ internal static class ModsScreenSettings
 {
     public const string PanelName = "CairnPlaybackSettings";
 
-    private static readonly Color Gold = new(0.94f, 0.78f, 0.32f);
-    private static readonly Color Cream = new(1f, 0.96f, 0.89f);
-    private static readonly Color Muted = new(0.74f, 0.8f, 0.78f, 0.9f);
+    private static readonly Color Gold = ModsScreenPanel.Gold, Cream = ModsScreenPanel.Cream;
+
+    private static Mod? _mod;
 
     private static readonly (OverlaySkin Skin, string Name)[] Skins =
     {
@@ -32,6 +33,8 @@ internal static class ModsScreenSettings
             if (panel != null) panel.Visible = false;
             return;
         }
+        ModsScreenPanel.TranslateDescription(container, mod.manifest.description);
+        _mod = mod;
         panel ??= Build(container);
         panel.Visible = true;
         RefreshButtons(panel);
@@ -44,8 +47,7 @@ internal static class ModsScreenSettings
 
     private static Control Build(NModInfoContainer container)
     {
-        var bold = LoadFont("res://themes/kreon_bold_glyph_space_one.tres");
-        var regular = LoadFont("res://themes/kreon_regular_glyph_space_one.tres");
+        var bold = ModsScreenPanel.Bold;
         float top = container.GetNodeOrNull<Control>("ModImage") is { } image && image.Position.Y > 40 ? image.Position.Y : 108;
         var panel = new PanelContainer
         {
@@ -65,8 +67,8 @@ internal static class ModsScreenSettings
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 8);
         panel.AddChild(box);
-        box.AddChild(MakeLabel("Cairn Playback settings", bold, 20, Gold));
-        box.AddChild(MakeLabel("Overlay skin", bold, 16, Cream));
+        box.AddChild(TextsInGame.Label(Texts.Get("settings.title"), bold, 20, Gold));
+        box.AddChild(TextsInGame.Label(Texts.Get("settings.look"), bold, 16, Cream));
 
         var row = new HBoxContainer { Name = "CairnSkinChoices" };
         row.AddThemeConstantOverride("separation", 10);
@@ -80,7 +82,7 @@ internal static class ModsScreenSettings
                 FocusMode = Control.FocusModeEnum.All,
                 CustomMinimumSize = new Vector2(140, 36),
             };
-            btn.AccessibilityName = $"Overlay skin: {skin.DisplayName()}";
+            btn.AccessibilityName = Texts.Get("settings.look_name", skin.DisplayName());
             if (bold != null) btn.AddThemeFontOverride("font", bold);
             btn.AddThemeFontSizeOverride("font_size", 16);
             // Wired as the overlay's buttons, so the game's confirm (a controller, the keyboard) picks it too, not only the mouse.
@@ -93,11 +95,22 @@ internal static class ModsScreenSettings
         }
         box.AddChild(row);
 
-        var about = MakeLabel(
-            "Choose between the game's tooltip style (Slay the Spire 2) and an 80s/90s VHS deck faceplate with a neon-green counter (VHS).",
-            regular, 14, Muted);
-        about.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        box.AddChild(about);
+        box.AddChild(TextsInGame.Label(Texts.Get("settings.look_about"), ModsScreenPanel.Regular, 14, ModsScreenPanel.Muted, wrap: true));
+        ModsScreenPanel.AddLanguage(box, PlaybackConfig.Current.KeepEnglish, on =>
+        {
+            PlaybackConfig.Current.KeepEnglish = on;
+            PlaybackConfig.Save();
+            ModEntry.Log($"keep this mod in English: {(on ? "on" : "off")}");
+            // The whole page again in the other language, once this click is over.
+            Callable.From(() =>
+            {
+                if (!GodotObject.IsInstanceValid(container) || _mod == null) return;
+                container.RemoveChild(panel);
+                panel.QueueFree();
+                container.Fill(_mod);
+                (container.FindChild(ModsScreenPanel.KeepEnglishName, true, false) as Control)?.GrabFocus();
+            }).CallDeferred();
+        });
 
         container.AddChild(panel);
         return panel;
@@ -126,17 +139,6 @@ internal static class ModsScreenSettings
             btn.AddThemeColorOverride("font_pressed_color", Gold);
         }
     }
-
-    private static Label MakeLabel(string text, Font? font, int size, Color color)
-    {
-        var label = new Label { Text = text };
-        if (font != null) label.AddThemeFontOverride("font", font);
-        label.AddThemeFontSizeOverride("font_size", size);
-        label.AddThemeColorOverride("font_color", color);
-        return label;
-    }
-
-    private static Font? LoadFont(string path) => ResourceLoader.Exists(path) ? GD.Load<Font>(path) : null;
 }
 
 [HarmonyPatch(typeof(NModInfoContainer), nameof(NModInfoContainer.Fill))]

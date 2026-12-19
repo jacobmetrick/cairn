@@ -11,6 +11,8 @@ $modCs = Get-ChildItem (Join-Path $PSScriptRoot 'src\CairnRecorder') -Recurse -F
     Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }
 $badRule = $modCs | Select-String -Pattern 'DllImport|LibraryImport|NativeLibrary|\bProcess\.|ShellOpen|Assembly\.Load|Reflection\.Emit|\bDynamicMethod\b|\bAssemblyBuilder\b|\bTypeBuilder\b|\bDynamicMethodDefinition\b|\bHttpClient\b|\bWebClient\b|\bTcpClient\b|\bUdpClient\b|\bSocket\b|(?-i:\bUnsafe\.|\bMemoryMarshal\.)|\bunsafe[\s{]'
 if ($badRule) { Write-Host "recorder t0: Workshop rule check failed:"; $badRule | ForEach-Object { Write-Host "  $($_.Filename):$($_.LineNumber): $($_.Line.Trim())" }; exit 1 }
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot '..\tools\texts-check.ps1') -Mod recorder
+if ($LASTEXITCODE -ne 0) { Write-Host 'recorder t0: the texts check failed'; exit 1 }
 dotnet test (Join-Path $PSScriptRoot 'tests\CairnRecorder.Tests\CairnRecorder.Tests.csproj') -c Release --nologo -v q
 if ($LASTEXITCODE -ne 0) { Write-Host 'recorder t0: unit tests FAILED'; exit 1 }
 

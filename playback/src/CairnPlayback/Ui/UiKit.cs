@@ -104,13 +104,16 @@ internal static class UiKit
         return label;
     }
 
+    /// <summary>A button's name and what it does, as its tooltip.</summary>
+    public static string Tip(string nameKey, string tipKey) => Texts.Get("button.tip", Texts.Get(nameKey), Texts.Get(tipKey));
+
     /// <summary>A glyph button: icon only, its name as tooltip and accessible name.</summary>
     public static Button GlyphButton(Glyph glyph, string name, string tooltip, Action onPressed)
     {
         var button = new Button
         {
             Icon = Texture(glyph),
-            TooltipText = $"{name}: {tooltip}",
+            TooltipText = Texts.Get("button.tip", name, tooltip),
             CustomMinimumSize = new Vector2(48, 40),
             IconAlignment = HorizontalAlignment.Center,
             ExpandIcon = false,

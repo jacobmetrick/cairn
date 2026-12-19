@@ -38,7 +38,10 @@ internal static class ReplayInputGuard
         ReplayController.Active is { Session: { Ended: false } } c && c.Stuck == null && !c.AtEnd ? c : null;
 
     /// <summary>True when a move of the player's own must be refused now; tells the player why.</summary>
-    internal static bool Refuse(string what, bool replayUsesThisPath = false)
+    /// <param name="what">The move, for the log.</param>
+    /// <param name="key">The text the player is told.</param>
+    /// <param name="replayUsesThisPath">The replay makes its own moves this way too.</param>
+    internal static bool Refuse(string what, string key, bool replayUsesThisPath = false)
     {
         // Take over (docs/TAKE-OVER.md): once armed, the player's first own move hands the run over, before it runs, and
         // goes through. The replay is paused, so only a move inside a step is still its own (no grace period).
@@ -46,7 +49,7 @@ internal static class ReplayInputGuard
         {
             if (s.HandOff(what)) return false;
             // Not handed over (the game still finishing the last move, or a place Take over cannot be): refused, with why.
-            ModEntry.Log($"input guard: \"{what}\" not handed over: {s.Notice}");
+            ModEntry.Log($"input guard: \"{what}\" not handed over: {s.Notice?.English}");
             if (Guarding != null) return true;
             return false;
         }
@@ -59,21 +62,21 @@ internal static class ReplayInputGuard
             if (end.Busy != null)
             {
                 if (replayUsesThisPath && done.IsOwnMove) return false;
-                end.Refused(what);
+                end.Refused(Texts.Of(key));
                 return true;
             }
             if (!done.EndSettled)
             {
                 if (replayUsesThisPath && done.EndJustReached) return false;
-                end.Refused(what, ReplayController.StillFinishingText);
+                end.Refused(ReplayController.StillFinishingNote);
                 return true;
             }
-            if (!end.HandOff(what)) ModEntry.Log($"input guard: \"{what}\" at the tape's end did not take the run over: {end.CannotTakeOver}");
+            if (!end.HandOff(what)) ModEntry.Log($"input guard: \"{what}\" at the tape's end did not take the run over: {end.CannotTakeOver?.English}");
             return false;
         }
         if (Guarding is not { } c) return false;
         if (replayUsesThisPath && c.IsOwnMove) return false;
-        c.Session!.Refused(what);
+        c.Session!.Refused(Texts.Of(key));
         ModEntry.Log($"input guard: refused \"{what}\"");
         return true;
     }
@@ -93,50 +96,50 @@ internal static class ReplayInputGuard
         if (ReplayController.Me is not { } me || action.OwnerId != me.NetId) return true;
         string name = action.GetType().Name;
         if (GameQueued.Contains(name)) return true;
-        return !Refuse(name, replayUsesThisPath: name == nameof(VoteToMoveToNextActAction));
+        return !Refuse(name, "guard.other", replayUsesThisPath: name == nameof(VoteToMoveToNextActAction));
     }
 
     [HarmonyPatch(typeof(CardModel), nameof(CardModel.TryManualPlay))]
     [HarmonyPrefix]
     public static bool BeforeCardPlay(Creature? target, ref bool __result)
     {
-        if (!Refuse("play a card")) return true;
+        if (!Refuse("play a card", "guard.card")) return true;
         __result = false;
         return false;
     }
 
     [HarmonyPatch(typeof(PotionModel), nameof(PotionModel.EnqueueManualUse))]
     [HarmonyPrefix]
-    public static bool BeforePotion() => !Refuse("use a potion");
+    public static bool BeforePotion() => !Refuse("use a potion", "guard.potion");
 
     [HarmonyPatch(typeof(NEndTurnButton), nameof(NEndTurnButton.CallReleaseLogic))]
     [HarmonyPrefix]
-    public static bool BeforeEndTurn() => !Refuse("end the turn");
+    public static bool BeforeEndTurn() => !Refuse("end the turn", "guard.end_turn");
 
     /// <summary>The replay queues its recorded picks itself and comes this way only for a skip (the proceed button), so a
     /// relic picked here is always the player's, right after a step too (else its vote showed, though never queued).</summary>
     [HarmonyPatch(typeof(TreasureRoomRelicSynchronizer), nameof(TreasureRoomRelicSynchronizer.PickRelicLocally))]
     [HarmonyPrefix]
-    public static bool BeforeRelicPick(int? index) => !Refuse("pick a relic", replayUsesThisPath: index == null);
+    public static bool BeforeRelicPick(int? index) => !Refuse("pick a relic", "guard.relic", replayUsesThisPath: index == null);
 
     [HarmonyPatch(typeof(RewardsSetSynchronizer), nameof(RewardsSetSynchronizer.SelectLocalReward))]
     [HarmonyPrefix]
     public static bool BeforeReward(Reward reward, ref Task<bool> __result)
     {
-        if (!Refuse("take a reward", replayUsesThisPath: true)) return true;
+        if (!Refuse("take a reward", "guard.reward", replayUsesThisPath: true)) return true;
         __result = Task.FromResult(false);
         return false;
     }
 
     [HarmonyPatch(typeof(NEventRoom), nameof(NEventRoom.OptionButtonClicked))]
     [HarmonyPrefix]
-    public static bool BeforeEventOption() => !Refuse("choose an event option", replayUsesThisPath: true);
+    public static bool BeforeEventOption() => !Refuse("choose an event option", "guard.event", replayUsesThisPath: true);
 
     [HarmonyPatch(typeof(RestSiteSynchronizer), nameof(RestSiteSynchronizer.ChooseLocalOption))]
     [HarmonyPrefix]
     public static bool BeforeRestOption(int index, ref Task<bool> __result)
     {
-        if (!Refuse("choose a rest site option", replayUsesThisPath: true)) return true;
+        if (!Refuse("choose a rest site option", "guard.rest", replayUsesThisPath: true)) return true;
         __result = Task.FromResult(false);
         return false;
     }
@@ -150,7 +153,7 @@ internal static class ReplayInputGuard
 internal static class ReplayInputGuardDiscard
 {
     [HarmonyPrefix]
-    public static bool BeforeDiscard() => !ReplayInputGuard.Refuse("discard a potion");
+    public static bool BeforeDiscard() => !ReplayInputGuard.Refuse("discard a potion", "guard.discard");
 }
 
 // A card reward's screen: the replay answers it through the screen's completion source (UiDriver), never through these
@@ -159,26 +162,26 @@ internal static class ReplayInputGuardDiscard
 internal static class ReplayInputGuardCardPick
 {
     [HarmonyPrefix]
-    public static bool BeforeCardRewardPick() => !ReplayInputGuard.Refuse("pick a card");
+    public static bool BeforeCardRewardPick() => !ReplayInputGuard.Refuse("pick a card", "guard.card_pick");
 }
 
 [HarmonyPatch(typeof(NCardRewardSelectionScreen), "OnAlternateRewardSelected")]
 internal static class ReplayInputGuardCardAlternative
 {
     [HarmonyPrefix]
-    public static bool BeforeCardRewardAlternative() => !ReplayInputGuard.Refuse("pick a card reward option");
+    public static bool BeforeCardRewardAlternative() => !ReplayInputGuard.Refuse("pick a card reward option", "guard.card_option");
 }
 
 [HarmonyPatch(typeof(NRewardsScreen), "OnProceedButtonPressed")]
 internal static class ReplayInputGuardLeaveRewards
 {
     [HarmonyPrefix]
-    public static bool BeforeLeavingRewards() => !ReplayInputGuard.Refuse("leave the rewards", replayUsesThisPath: true);
+    public static bool BeforeLeavingRewards() => !ReplayInputGuard.Refuse("leave the rewards", "guard.leave_rewards", replayUsesThisPath: true);
 }
 
 [HarmonyPatch(typeof(NTreasureRoom), "OnChestButtonReleased")]
 internal static class ReplayInputGuardChest
 {
     [HarmonyPrefix]
-    public static bool BeforeChest() => !ReplayInputGuard.Refuse("open the chest", replayUsesThisPath: true);
+    public static bool BeforeChest() => !ReplayInputGuard.Refuse("open the chest", "guard.chest", replayUsesThisPath: true);
 }

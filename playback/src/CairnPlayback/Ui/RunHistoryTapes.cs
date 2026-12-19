@@ -267,8 +267,8 @@ internal static class RunHistoryTapes
         if (_run is { HasRunFile: false } run && Built.TryGetValue(BuiltKey(run), out var b) && b.Facts.End is TapeHistory.End.InProgress or TapeHistory.End.Ended
             && DeathQuoteField?.GetValue(screen) is RichTextLabel quote)
             quote.Text = b.Facts.End == TapeHistory.End.InProgress
-                ? $"[center]This run's tape goes on past here: it was still being played when last recorded (floor {b.History.MapPointHistory.Sum(a => a.Count)}).[/center]"
-                : "[center]The tape ends here.[/center]";
+                ? "[center]" + Texts.Get("history.in_progress", b.History.MapPointHistory.Sum(a => a.Count)) + "[/center]"
+                : "[center]" + Texts.Get("history.tape_ends") + "[/center]";
     }
 
     private static void SelectPlayerPostfix(NRunHistory __instance, NRunHistoryPlayerIcon playerIcon)
@@ -314,7 +314,7 @@ internal static class RunHistoryTapes
         if ((Screen == null && !_displaying) || _shown == null || _run is not { HasRunFile: false } run || !run.Seats.Any(s => s.IdFree)) return null;
         if (PlayerNames.CachedForRun(run.Seed, run.StartTime, id) is { } cached) return cached;
         int n = PlayerNumber(id);
-        return n > 0 ? $"Player {n}" : null;
+        return n > 0 ? Texts.Get("player.name", n) : null;
     }
 
     /// <summary>The display names shown for the current Run History page's players (for the headless UI check).</summary>
@@ -572,21 +572,25 @@ internal static class RunHistoryTapes
 
     // ---- the charm and Import ---------------------------------------------------------------------------------------
 
-    private static string CharmTip() =>
-        _seat == null ? "" : $"Recorded by Cairn ({_seat.FileName}{(_run!.Seats.Count > 1 ? $", one of {_run.Seats.Count} seats" : "")}). "
-            + (_watch is int w ? $"Player {w} has no tape of their own: this is player {PlayerNumber(PageId(_seat))}'s tape, watched as player {w}. " : "")
-            + (_seat.BranchedAt is long taken ? $"Taken over from a replay of {TapeText.Plain(_seat.BranchOf, 80)} on {DateTimeOffset.FromUnixTimeSeconds(taken).LocalDateTime:yyyy-MM-dd HH:mm}{(_seat.BranchFloor > 0 ? $" at floor {_seat.BranchFloor}" : "")}, then played on. " : "")
-            + (Refusal() is { } refused
-                ? $"It can't be replayed in this game: {refused}"
-                : "Click to replay from the start, or click a floor below to start there.");
+    private static string CharmTip()
+    {
+        if (_seat == null) return "";
+        var parts = new List<UiText> { Texts.Of(_run!.Seats.Count > 1 ? "history.recorded_seats" : "history.recorded", _seat.FileName, _run.Seats.Count) };
+        if (_watch is int w) parts.Add(Texts.Of("history.no_own_tape", w, PlayerNumber(PageId(_seat))));
+        if (_seat.BranchedAt is long taken)
+            parts.Add(Texts.Of(_seat.BranchFloor > 0 ? "history.taken_over_floor" : "history.taken_over", TapeText.Plain(_seat.BranchOf, 80),
+                $"{DateTimeOffset.FromUnixTimeSeconds(taken).LocalDateTime:yyyy-MM-dd HH:mm}", _seat.BranchFloor));
+        parts.Add(Refusal() is { } refused ? Texts.Of("history.refused_tip", refused) : Texts.Of("history.click"));
+        return UiText.Sentences(parts).Shown;
+    }
 
     /// <summary>
     /// The shown seat's mod build check (<see cref="ModBuildGate"/>, the user's rules of 2026-12-13): why its tape can't
     /// start in this game (another game version, other gameplay mods), else null. From the tape's header only, once per
     /// tape and size.
     /// </summary>
-    private static string? Refusal() => _seat is { } seat
-        ? ModBuildGate.For(seat.Path + "|" + seat.Size, () => Cairn.Tape.TapeReader.ReadSummary(TapeFiles.Read(seat.Path)).Item1).Reason
+    private static UiText? Refusal() => _seat is { } seat
+        ? ModBuildGate.For(seat.Path + "|" + seat.Size, () => Cairn.Tape.TapeReader.ReadSummary(TapeFiles.Read(seat.Path)).Item1).Why
         : null;
 
     /// <summary>The text the status line shows for a per-page message (refusal or Show tape file), cleared on page change.</summary>
@@ -598,21 +602,21 @@ internal static class RunHistoryTapes
     /// </summary>
     private static void ShowSeatState()
     {
-        string? refused = Refusal();
+        var refused = Refusal();
         if (_charm != null && GodotObject.IsInstanceValid(_charm))
         {
             _charm.TooltipText = CharmTip();
             _charm.Modulate = refused == null ? Colors.White : new Color(1, 1, 1, 0.35f);
             _charm.MouseDefaultCursorShape = refused == null ? Control.CursorShape.PointingHand : Control.CursorShape.Forbidden;
-            _charm.AccessibilityName = refused == null ? "Replay" : "Replay (not available: " + refused + ")";
+            _charm.AccessibilityName = refused == null ? Texts.Get("history.replay") : Texts.Get("history.replay_not", refused);
         }
         if (_showFileButton != null && GodotObject.IsInstanceValid(_showFileButton))
             _showFileButton.Visible = _seat != null;
         if (_status == null || !GodotObject.IsInstanceValid(_status)) return;
         if (refused != null && _seat != null)
         {
-            string text = "This tape can't be replayed in this game. " + refused;
-            if (_status.Text != text) ModEntry.Log($"Run History: {_seat.FileName} refused by the mod build check: {refused}");
+            string text = Texts.Get("history.refused", refused);
+            if (_status.Text != text) ModEntry.Log($"Run History: {_seat.FileName} refused by the mod build check: {refused.English}");
             _status.Text = _pageStatus = text;
         }
         else if (_pageStatus != null && _status.Text == _pageStatus) _status.Text = _pageStatus = null;
@@ -623,6 +627,7 @@ internal static class RunHistoryTapes
         if (_charm == null || !GodotObject.IsInstanceValid(_charm))
         {
             _charm = TapeCharm.Create(64, "", () => StartAt(null, ReplaySession.Point.Room, null));
+            _charm.Theme = Cairn.Mods.TextsInGame.Theme();
             _charm.Name = CharmName;
             _charm.TopLevel = false;
             screen.AddChild(_charm);
@@ -773,32 +778,44 @@ internal static class RunHistoryTapes
         Place();
     }
 
+    private static string? _importLanguage;
+
     private static void AddImportButton(NRunHistory screen)
     {
         // Once a screen: the list is filled again on each opening and after an import (0.37.2: the button's parent is its box,
         // not the screen, so another box came on top of the last each time; the user's look).
-        if (screen.GetNodeOrNull<VBoxContainer>(ImportBoxName) is { } existing && !existing.IsQueuedForDeletion()) return;
+        // Made again when the language changed since: the player's "Keep this mod in English" (the screen outlives a visit to
+        // the Mods screen).
+        if (screen.GetNodeOrNull<VBoxContainer>(ImportBoxName) is { } existing && !existing.IsQueuedForDeletion())
+        {
+            if (_importLanguage == Texts.Language) return;
+            screen.RemoveChild(existing);
+            existing.QueueFree();
+            if (_dialog != null && GodotObject.IsInstanceValid(_dialog)) _dialog.QueueFree();
+            _dialog = null;
+            _status = null;
+            _pageStatus = null;
+        }
+        _importLanguage = Texts.Language;
         var box = new VBoxContainer
         {
             AnchorLeft = 0, AnchorTop = 1, AnchorRight = 0, AnchorBottom = 1,
             OffsetLeft = 24, OffsetTop = -96, OffsetRight = 520, OffsetBottom = -24,
             // The line over the buttons may take two lines: it grows up, and the buttons stay where they are.
             GrowVertical = Control.GrowDirection.Begin, Alignment = BoxContainer.AlignmentMode.End,
-            Name = ImportBoxName, MouseFilter = Control.MouseFilterEnum.Ignore,
+            Name = ImportBoxName, MouseFilter = Control.MouseFilterEnum.Ignore, Theme = Cairn.Mods.TextsInGame.Theme(),
         };
         _status = UiKit.Label(13, UiKit.Text, wrap: true, width: 496);
         _status.Name = "CairnImportStatus";
         box.AddChild(_status);
         var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         row.AddThemeConstantOverride("separation", 8);
-        _importButton = UiKit.TextButton("Import tape…", "Copy a .cairn tape into Playback's own storage, to see it here", OpenImportDialog, Glyph.Import);
+        _importButton = UiKit.TextButton(Texts.Get("history.import"), Texts.Get("history.import_tip"), OpenImportDialog, Glyph.Import);
         _importButton.Name = ImportName;
         _importButton.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
         row.AddChild(_importButton);
-        string showTip = Cairn.Mods.ModFiles.CanShowFolder
-            ? "Open the folder holding this run's .cairn tape file"
-            : "Copy the folder path holding this run's .cairn tape file";
-        _showFileButton = UiKit.TextButton("Show tape file", showTip, () => ShowTapeFile());
+        string showTip = Texts.Get(Cairn.Mods.ModFiles.CanShowFolder ? "history.show_tip" : "history.copy_tip");
+        _showFileButton = UiKit.TextButton(Texts.Get("history.show_file"), showTip, () => ShowTapeFile());
         _showFileButton.Name = ShowFileName;
         _showFileButton.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
         _showFileButton.Visible = _seat != null;
@@ -816,18 +833,18 @@ internal static class RunHistoryTapes
         if (_seat is not { } seat) return null;
         var (modId, folderPath, subPath) = PlaybackStorage.LocationOf(seat);
         string file = TapeText.Plain(seat.FileName, 120);
-        string tailNote = seat.InProgress ? $" (in progress: include {file}{Cairn.Tape.TapeFormat.TailSuffix} too)" : "";
+        string shownFile = seat.InProgress ? Texts.Get("history.file_tail", file, Cairn.Tape.TapeFormat.TailSuffix) : file;
         bool headless = DisplayServer.GetName() == "headless";
         bool opened = openInOs && !headless && Cairn.Mods.ModFiles.TryShowFolder(modId);
         string msg;
         if (opened || (Cairn.Mods.ModFiles.CanShowFolder && (!openInOs || headless)))
         {
-            msg = $"Tape file ({subPath}): {file}{tailNote}";
+            msg = Texts.Get("history.file_at", subPath, shownFile);
         }
         else
         {
             if (!headless) DisplayServer.ClipboardSet(folderPath);
-            msg = $"Folder path copied ({subPath}): {file}{tailNote}";
+            msg = Texts.Get("history.file_copied", subPath, shownFile);
         }
         if (_status != null && GodotObject.IsInstanceValid(_status)) _status.Text = _pageStatus = msg;
         ModEntry.Log($"Run History: Show tape file ({subPath}/{file}, inProgress={seat.InProgress}, opened={opened}).");
@@ -852,9 +869,10 @@ internal static class RunHistoryTapes
             {
                 FileMode = FileDialog.FileModeEnum.OpenFile,
                 Access = FileDialog.AccessEnum.Filesystem,
-                Filters = new[] { "*" + TapeShelf.Extension + " ; Cairn tapes" },
+                Filters = new[] { "*" + TapeShelf.Extension + " ; " + Texts.Get("history.import_filter") },
                 UseNativeDialog = false,
-                Title = "Import a tape",
+                Title = Texts.Get("history.import_title"),
+                Theme = Cairn.Mods.TextsInGame.Theme(),
                 Name = "CairnImportDialog",
             };
             // The player's own choice: the only file outside the mod's storage an import reads.
@@ -878,16 +896,16 @@ internal static class RunHistoryTapes
                     ?? _runs.FirstOrDefault(r => r.Seats.Any(s => s.FileName.Equals(file, StringComparison.OrdinalIgnoreCase)));
                 if (run != null) ShowRun(run.Name);
             }
-            if (_status != null) _status.Text = $"Imported {file}.";
+            if (_status != null) _status.Text = Texts.Get("history.imported", file);
             return null;
         }
         catch (Exception ex)
         {
             if (ex is not (IOException or UnauthorizedAccessException or InvalidDataException)) ModEntry.LogError("Run History: import: " + ex);
-            string why = TapeText.Plain(ex.Message);
-            ModEntry.Log($"Run History: {TapeText.Plain(Path.GetFileName(path), 80)} not imported: {why}{(ex.Data[TapeVet.FlagsKey] is string flags ? $" ({flags})" : "")}");
-            if (_status != null) _status.Text = $"Could not import {TapeText.Plain(Path.GetFileName(path), 80)}: {why}";
-            return why;
+            var why = UiText.Of(ex, m => TapeText.Plain(m));
+            ModEntry.Log($"Run History: {TapeText.Plain(Path.GetFileName(path), 80)} not imported: {why.English}{(ex.Data[TapeVet.FlagsKey] is string flags ? $" ({flags})" : "")}");
+            if (_status != null) _status.Text = Texts.Get("history.not_imported", TapeText.Plain(Path.GetFileName(path), 80), why);
+            return why.Shown;
         }
     }
 
@@ -903,17 +921,17 @@ internal static class RunHistoryTapes
         var points = room == null ? new List<ReplaySession.Point>() : ReplaySession.PointsOf(room).ToList();
         var fight = room is { Seekable: true, FightStart: long s } ? FightsOf(_seat).FirstOrDefault(f => f.Start == s) is { Turns.Count: > 0 } fs ? fs : null : null;
         // A tape the mod build check refuses: the chooser shows why, its buttons disabled (the user, 2026-12-13).
-        string? refused = Refusal();
+        var refused = Refusal();
         if (points.Count == 1 && fight == null && refused == null) { StartAt(floor, ReplaySession.Point.Room, null); return; }
         // Turn 1 is the fight's start (0.20.3): with the turns, a combat room's start and an event's Fight are left out.
         if (fight != null) points = points.Where(p => p != ReplaySession.Point.Fight && (room!.FightInRoom || p != ReplaySession.Point.Room)).ToList();
 
-        _chooser = new PanelContainer { Name = ChooserName, MouseFilter = Control.MouseFilterEnum.Stop, TopLevel = true, ZIndex = 10 };
+        _chooser = new PanelContainer { Name = ChooserName, MouseFilter = Control.MouseFilterEnum.Stop, TopLevel = true, ZIndex = 10, Theme = Cairn.Mods.TextsInGame.Theme() };
         _chooser.AddThemeStyleboxOverride("panel", UiKit.TipStyle());
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 6);
         var label = UiKit.Label(15, UiKit.Gold, wrap: refused != null, width: refused != null ? 420 : 0);
-        label.Text = refused != null ? $"Floor {floor}: can't be replayed in this game. {refused}" : room == null || !room.Seekable ? $"Floor {floor}: not on this tape" : $"Floor {floor}:";
+        label.Text = refused != null ? Texts.Get("point.refused", floor, refused) : Texts.Get(room == null || !room.Seekable ? "point.not_on_tape" : "point.floor", floor);
         label.Name = "CairnChooserLabel";
         row.AddChild(label);
         var buttons = new List<Button>();
@@ -924,11 +942,11 @@ internal static class RunHistoryTapes
             {
                 int turn = k;
                 var tick = UiKit.TextButton(k.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    k == 1 ? "Turn 1: replay from the start of the fight" : $"Turn {k}: replay from the start of turn {k} of the fight",
+                    Texts.Get(k == 1 ? "point.replay_turn1" : "point.replay_turn", k),
                     () => StartAt(floor, room!.FightInRoom ? ReplaySession.Point.Fight : ReplaySession.Point.Room, turn));
                 tick.CustomMinimumSize = new Vector2(34, 40);
                 tick.Name = $"CairnPointTurn{k}";
-                tick.AccessibilityName = $"Turn {k}";
+                tick.AccessibilityName = Texts.Get("point.turn", k);
                 row.AddChild(tick);
                 buttons.Add(tick);
             }
@@ -937,19 +955,19 @@ internal static class RunHistoryTapes
         {
             var p = point;
             if (p == ReplaySession.Point.Rewards) AddTurns();
-            var b = UiKit.TextButton(ReplaySession.Describe(p, room!), p switch
+            var b = UiKit.TextButton(ReplaySession.Describe(p, room!), Texts.Get(p switch
             {
-                ReplaySession.Point.Fight => "replay from the start of the fight",
-                ReplaySession.Point.Rewards => "replay from the end of the fight: its rewards, or the event going on",
-                _ => "replay from the start of the room",
-            }, () => StartAt(floor, p, null));
+                ReplaySession.Point.Fight => "point.replay_fight",
+                ReplaySession.Point.Rewards => "point.replay_end",
+                _ => "point.replay_room",
+            }), () => StartAt(floor, p, null));
             b.Name = $"CairnPoint{p}";
             row.AddChild(b);
             buttons.Add(b);
         }
         if (!points.Contains(ReplaySession.Point.Rewards)) AddTurns();
         if (refused != null) foreach (var b in buttons) { b.Disabled = true; b.FocusMode = Control.FocusModeEnum.None; }
-        var close = UiKit.GlyphButton(Glyph.Close, "CairnChooserClose", "Close", CloseChooser);
+        var close = UiKit.GlyphButton(Glyph.Close, Texts.Get("point.close"), Texts.Get("point.close_tip"), CloseChooser);
         row.AddChild(close);
         buttons.Add(close);
         _chooser.AddChild(row);
@@ -990,7 +1008,7 @@ internal static class RunHistoryTapes
         if (Refusal() is { } refused)
         {
             // The charm is dimmed and the chooser's buttons disabled; a click (or the UI check) still lands here.
-            ModEntry.Log($"Run History: not started, refused by the mod build check: {refused}");
+            ModEntry.Log($"Run History: not started, refused by the mod build check: {refused.English}");
             ShowSeatState();
             return;
         }
@@ -1007,7 +1025,7 @@ internal static class RunHistoryTapes
         catch (Exception ex)
         {
             ModEntry.LogError(ex.ToString());
-            if (_status != null && GodotObject.IsInstanceValid(_status)) _status.Text = $"Cannot replay this tape: {TapeText.Plain(ex.Message)}";
+            if (_status != null && GodotObject.IsInstanceValid(_status)) _status.Text = Texts.Get("history.cannot", UiText.Of(ex, m => TapeText.Plain(m)));
         }
     }
 
@@ -1029,10 +1047,10 @@ internal static class RunHistoryTapes
     /// <summary>The line over Import, for the UI check.</summary>
     internal static string? Status => _status != null && GodotObject.IsInstanceValid(_status) ? _status.Text : null;
 
-    private static string? _failed;
+    private static UiText? _failed;
 
     /// <summary>A replay could not be loaded: the line over Import says why, now or when Run History is open again.</summary>
-    internal static string? Failed
+    internal static UiText? Failed
     {
         get => _failed;
         set { _failed = value; ShowFailed(); }
@@ -1041,7 +1059,7 @@ internal static class RunHistoryTapes
     private static void ShowFailed()
     {
         if (_failed == null || Screen == null || _status == null || !GodotObject.IsInstanceValid(_status)) return;
-        _status.Text = _failed;
+        _status.Text = _failed.Shown;
         _failed = null;
     }
 
@@ -1112,7 +1130,7 @@ internal static class RunHistoryTapes
             : "no chooser";
         return $"history: entry {index + 1}/{count}, {_runs.Count} tape run(s); {tape}; charm {(_charm != null && GodotObject.IsInstanceValid(_charm) && _charm.IsVisibleInTree() ? $"shown at {_charm.GetGlobalRect()}{DateText(screen)}" : "hidden")}; "
             + $"{chooser}; floors {_shown?.MapPointHistory.Sum(a => a.Count) ?? 0}; focus {(focus == null ? "none" : focus.Name)}"
-            + (_seat != null && Refusal() is { } refused ? $"; refused \"{refused}\"" : "")
+            + (_seat != null && Refusal() is { } refused ? $"; refused \"{refused.English}\"" : "")
             + (_status?.Text is { Length: > 0 } st && GodotObject.IsInstanceValid(_status) ? $"; status \"{st}\"" : "");
     }
 

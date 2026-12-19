@@ -18,5 +18,9 @@
     <AssemblyMetadata Include="CairnGameLines" Value="$(CairnGameLines)" />
     <Compile Include="$(MSBuildThisFileDirectory)*.cs" LinkBase="Cairn.Mods" />
     <Compile Include="$(MSBuildThisFileDirectory)Game\*.cs" LinkBase="Cairn.Mods/Game" />
+    <!-- The mod's texts, a file for each language (Texts.cs; tools/texts-check.ps1 compares them). -->
+    <EmbeddedResource Include="$(MSBuildProjectDirectory)\Texts\???.json" LogicalName="Texts.%(Filename).json" />
+    <Using Include="Cairn.Mods.Texts" Alias="Texts" />
+    <Using Include="Cairn.Mods.UiText" Alias="UiText" />
   </ItemGroup>
 </Project>

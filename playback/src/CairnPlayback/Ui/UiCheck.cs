@@ -543,7 +543,7 @@ internal static partial class UiCheck
                 int before = hs.RefusedCount;
                 await WaitAsync(() => hs.Controller?.EndJustReached != true, 2); // no player moves that soon after the end
                 // As a player would: the move again while the game finishes the replay's last move (Take over stays armed).
-                for (int tries = 0; tries < 60 && !hs.TakenOver && (hs.TakeOverPending || hs.Controller?.AtEnd == true) && (hs.RefusedCount == before || hs.Notice == ReplayController.StillFinishingText); tries++)
+                for (int tries = 0; tries < 60 && !hs.TakenOver && (hs.TakeOverPending || hs.Controller?.AtEnd == true) && (hs.RefusedCount == before || hs.Notice == ReplayController.StillFinishingNote); tries++)
                 {
                     before = hs.RefusedCount;
                     // At the tape's end the hand may still be dealt (the enemies' turn the tape stopped in going on).
@@ -972,7 +972,7 @@ internal static partial class UiCheck
     {
         bool ok = await WaitAsync(() => ReplaySession.Current is { } s && s.Busy == null && StepBack.Target == null
             && (s.Controller is { } c && (c.PausedAt != null || c.AtEnd) || s.Controller == null && s.Notice != null), 120);
-        return ok ? null : $"the replay did not wait again within 120 s (busy: {ReplaySession.Current?.Busy ?? "-"}; replay: "
+        return ok ? null : $"the replay did not wait again within 120 s (busy: {ReplaySession.Current?.Busy?.English ?? "-"}; replay: "
             + $"{ReplaySession.Current?.Controller?.Status ?? "none"}, waiting \"{ReplaySession.Current?.Controller?.Waiting ?? "-"}\"; "
             + $"Back target {StepBack.Target?.ToString() ?? "none"}; wait under way: {WaitWatch.Current}; game: {WaitWatch.GameState()})";
     }

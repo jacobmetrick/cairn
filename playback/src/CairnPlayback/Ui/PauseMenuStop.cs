@@ -54,9 +54,10 @@ internal static class PauseMenuStop
                 buttons.MoveChild(stopButton, (saveAndQuit ?? giveUp ?? settings).GetIndex() + 1);
                 if (stopButton.GetNodeOrNull<Label>("Label") is { } label)
                 {
-                    if (label is MegaLabel mega) mega.SetTextAutoSize("Stop"); else label.Text = "Stop";
+                    if (label is MegaLabel mega) mega.SetTextAutoSize(Texts.Get("pause.stop")); else label.Text = Texts.Get("pause.stop");
                 }
-                stopButton.TooltipText = "End the replay and go back to where it was started from (nothing is saved)";
+                stopButton.TooltipText = Texts.Get("pause.stop_tip");
+                if (Cairn.Mods.TextsInGame.Theme() is { } theme) stopButton.Theme = theme;
                 stopButton.Released += _ => stop();
                 if (giveUp != null) giveUp.Visible = false;
                 if (saveAndQuit != null) saveAndQuit.Visible = false;

@@ -11,7 +11,7 @@ namespace CairnPlayback;
 internal static class ReplayInputGuardMapVote
 {
     [HarmonyPrefix]
-    public static bool BeforeMapVote() => !ReplayInputGuard.Refuse("choose a room on the map", replayUsesThisPath: true);
+    public static bool BeforeMapVote() => !ReplayInputGuard.Refuse("choose a room on the map", "guard.map", replayUsesThisPath: true);
 }
 
 /// <summary>The same where the map screen queues the vote itself: before it shows it (the replay never votes this way).</summary>
@@ -20,5 +20,5 @@ internal static class ReplayInputGuardMapVote
 internal static class ReplayInputGuardMapPoint
 {
     [HarmonyPrefix]
-    public static bool BeforeMapVote() => !ReplayInputGuard.Refuse("choose a room on the map", replayUsesThisPath: true);
+    public static bool BeforeMapVote() => !ReplayInputGuard.Refuse("choose a room on the map", "guard.map", replayUsesThisPath: true);
 }

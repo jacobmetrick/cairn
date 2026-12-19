@@ -33,6 +33,8 @@ if ($allowedSig.Count -eq 1 -and $allowedBody.Count -eq 1 -and $allowedBody[0].L
     }
 }
 if ($badRule) { Write-Host "playback t0: Workshop rule check failed:"; $badRule | ForEach-Object { Write-Host "  $($_.Filename):$($_.LineNumber): $($_.Line.Trim())" }; exit 1 }
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here '..\tools\texts-check.ps1') -Mod playback
+if ($LASTEXITCODE -ne 0) { Write-Host 'playback t0: the texts check failed'; exit 1 }
 $check = Join-Path $here 'tools\Playback.Check\Playback.Check.csproj'
 dotnet build $check -c Release --nologo -v q
 if ($LASTEXITCODE -ne 0) { Write-Host 'playback t0: Playback.Check build failed'; exit 1 }

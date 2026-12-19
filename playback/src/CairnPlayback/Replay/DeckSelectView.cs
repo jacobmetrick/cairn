@@ -273,7 +273,7 @@ internal static class DeckSelectViewGuard
     public static bool BeforeMove(object __instance)
     {
         if (!DeckSelectView.IsView(__instance)) return true;
-        ReplayInputGuard.Refuse("pick a card");
+        ReplayInputGuard.Refuse("pick a card", "guard.card_pick");
         return false;
     }
 }

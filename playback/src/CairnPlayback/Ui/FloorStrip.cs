@@ -160,7 +160,7 @@ internal sealed class FloorStrip
         _tickFight = fight;
         _tickMarked = -1;
         var label = UiKit.Label(13, OverlaySkins.DimTextColor(_skin), wrap: false);
-        label.Text = $"Floor {room.Floor}:";
+        label.Text = Texts.Get("point.floor", room.Floor);
         _choices.AddChild(label);
         // The browser keeps the chooser up after a pick, the picked point marked, so the other can be picked (0.18.7, the
         // user's look); another floor replaces it. The overlay's pick seeks at once and closes it.
@@ -173,11 +173,11 @@ internal sealed class FloorStrip
             {
                 int turn = k;
                 var tick = UiKit.TextButton(k.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    k == 1 ? "Turn 1: go to the start of the fight" : $"Turn {k}: go to the start of turn {k} of the fight",
+                    Texts.Get(k == 1 ? "point.go_turn1" : "point.go_turn", k),
                     () => { if (stay) { MarkPoint(buttons, null); _tickMarked = -1; MarkTurn((fight, turn)); } _onTurn!(fight, turn); });
                 tick.CustomMinimumSize = new Vector2(34, 40);
                 tick.Name = $"CairnPointTurn{k}";
-                tick.AccessibilityName = $"Turn {k}";
+                tick.AccessibilityName = Texts.Get("point.turn", k);
                 OverlaySkins.ApplyCompactButton(tick, _skin);
                 _choices.AddChild(tick);
                 buttons.Add(tick);
@@ -189,12 +189,12 @@ internal sealed class FloorStrip
             var p = point;
             if (p == ReplaySession.Point.Rewards) AddTicks();
             string text = ReplaySession.Describe(p, room);
-            var b = UiKit.TextButton(text, p switch
+            var b = UiKit.TextButton(text, Texts.Get(p switch
             {
-                ReplaySession.Point.Fight => "go to the start of the fight",
-                ReplaySession.Point.Rewards => "go to the end of the fight: its rewards, or the event going on",
-                _ => "go to the start of the room",
-            }, () => { if (stay) { MarkPoint(buttons, p); _tickMarked = -1; MarkTurn(null); } else CloseChooser(); _onPick(room, p); });
+                ReplaySession.Point.Fight => "point.go_fight",
+                ReplaySession.Point.Rewards => "point.go_end",
+                _ => "point.go_room",
+            }), () => { if (stay) { MarkPoint(buttons, p); _tickMarked = -1; MarkTurn(null); } else CloseChooser(); _onPick(room, p); });
             b.Name = $"CairnPoint{p}";
             OverlaySkins.ApplyCompactButton(b, _skin);
             _choices.AddChild(b);

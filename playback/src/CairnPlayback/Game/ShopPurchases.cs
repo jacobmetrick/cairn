@@ -155,7 +155,7 @@ internal static class ReplayInputGuardPurchase
     [HarmonyPrefix]
     public static bool BeforePurchase(ref Task<bool> __result)
     {
-        if (!ReplayInputGuard.Refuse("buy something", replayUsesThisPath: true)) return true;
+        if (!ReplayInputGuard.Refuse("buy something", "guard.buy", replayUsesThisPath: true)) return true;
         __result = Task.FromResult(false);
         return false;
     }
@@ -202,7 +202,7 @@ internal static class LocalPurchases
     private static bool Before(MerchantEntry __instance, MerchantInventory? inventory, bool ignoreCost, ref Task<bool> __result)
     {
         if (ignoreCost) { if (inventory != null) ByTheGame.Add((inventory, BuyersMessages.ModelOf(__instance))); return true; }
-        if (!ReplayInputGuard.Refuse("buy something", replayUsesThisPath: true)) return true;
+        if (!ReplayInputGuard.Refuse("buy something", "guard.buy", replayUsesThisPath: true)) return true;
         __result = Task.FromResult(false);
         return false;
     }

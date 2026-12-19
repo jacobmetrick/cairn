@@ -33,6 +33,7 @@ public static class ModEntry
             try { RecorderStorage.Migrate(); }
             catch (Exception ex) { LogError($"Moving the old folder's files failed; they stay there. {ex}"); }
             RecorderConfig.Load();
+            Cairn.Mods.TextsInGame.Start(() => RecorderConfig.Current.KeepEnglish);
             ModBuilds.StartHashing();
             if (!PatchAllOrNone()) return;
             RunManager.Instance.RunStarted += RecordingSession.OnRunStarted;

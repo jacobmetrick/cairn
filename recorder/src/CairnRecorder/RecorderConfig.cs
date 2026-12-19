@@ -60,6 +60,9 @@ internal sealed class RecorderConfig
     /// </summary>
     [JsonPropertyName("record_attention")] public bool RecordAttention { get; set; } = true;
 
+    /// <summary>English texts whatever the game's language (1.28.0; the Mods screen offers it where the mod has a translation).</summary>
+    [JsonPropertyName("keep_english")] public bool KeepEnglish { get; set; }
+
     /// <summary>Hovers shorter than this (ms) are passing glances and are not recorded (with <c>record_attention</c>).</summary>
     [JsonPropertyName("min_hover_ms")] public int MinHoverMs { get; set; } = 250;
 

@@ -117,7 +117,7 @@ internal static class PlayerNames
         var players = MegaCrit.Sts2.Core.Runs.RunManager.Instance.DebugOnlyGetState()?.Players;
         if (players != null && slot >= 1 && slot <= players.Count && Of(players[slot - 1].NetId) is { } name)
             return name;
-        return $"Player {slot}";
+        return Texts.Get("player.name", slot);
     }
 
     /// <summary>The player's real name for a stand-in of the tape being replayed, else null (the caller shows "Player N").</summary>

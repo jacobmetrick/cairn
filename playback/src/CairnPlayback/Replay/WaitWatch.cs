@@ -111,7 +111,7 @@ internal static class WaitWatch
         double next = _reported < ReportAt.Length ? ReportAt[_reported] : ReportAt[^1] + 60 * (_reported - ReportAt.Length + 1);
         if (busy < next) return;
         _reported++;
-        string line = $"Stall watch: busy for {busy:0} s ({s.Busy ?? "no busy text"}); "
+        string line = $"Stall watch: busy for {busy:0} s ({s.Busy?.English ?? "no busy text"}); "
             + (c == null ? "no replay" : $"replay {c.Status}, at #{c.Current?.Record.Index.ToString() ?? "end"} ({c.Current?.Role}), "
                 + $"waiting \"{c.Waiting ?? "-"}\", paused {(c.PausedAt != null ? "#" + c.PausedAt.Record.Index : "no")}")
             + $"; Back target {StepBack.Target?.ToString() ?? "none"}, Back loading {StepBack.Loading}; wait under way: {Current}; game: {GameState()}; asset loader: {AssetLoaderState.Describe()}.";

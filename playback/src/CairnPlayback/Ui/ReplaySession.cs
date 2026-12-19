@@ -99,9 +99,9 @@ internal sealed class ReplaySession
         return _tempo;
     }
     /// <summary>A load, a Back or a seek under way (shown instead of the controls' state), else null.</summary>
-    public string? Busy { get; private set; }
+    public UiText? Busy { get; private set; }
     /// <summary>The last thing the session wants the player to know (a seek that failed, nothing to go back to).</summary>
-    public string? Notice { get; private set; }
+    public UiText? Notice { get; private set; }
     /// <summary>The run's floor now (the live run's), 0 before the run is up.</summary>
     public int Floor => RunManager.Instance.DebugOnlyGetState()?.TotalFloor ?? 0;
     public bool FastForward { get; private set; }
@@ -114,7 +114,7 @@ internal sealed class ReplaySession
     private bool _back, _skip, _quit, _ran;
     private int? _seekFloor;
     private (int Floor, Point Point)? _seekPoint;
-    private (int Target, string What)? _turn;
+    private (int Target, UiText What)? _turn;
     private ReplayScript? _lookup;
 
     /// <summary>The whole tape's script as a replay from its start sees it (built once), whatever point this replay started from.</summary>
@@ -161,7 +161,7 @@ internal sealed class ReplaySession
         StepBack.NewTape();
         ReplayProgress.Guard.Begin();
         ModEntry.Log($"replay of {s.Name} from Run History, from {(floor is int f ? $"floor {f}" : "the start")}{(watch is int w ? $", watched as player {w}" : "")}");
-        LoadingScreen.Show(floor is int at ? $"Loading floor {at}…" : "Loading the tape…", s.Name);
+        LoadingScreen.Show((floor is int at ? Texts.Of("session.loading_floor", at) : Texts.Of("session.loading_tape")).Shown, s.Name);
         ReplayOverlay.Show(s);
         // 0.21.1: a session busy for long says where it is (WaitWatch).
         ((SceneTree)Engine.GetMainLoop()).ProcessFrame += s.WatchFrame;
@@ -204,10 +204,10 @@ internal sealed class ReplaySession
     public int RefusedCount { get; private set; }
 
     /// <summary>The input guard refused a move of the player's own: say why in the overlay.</summary>
-    internal void Refused(string what, string? why = null)
+    internal void Refused(UiText why)
     {
         RefusedCount++;
-        Notice = why ?? $"You can't {what} during a replay: Step or Play moves it on, or Take over plays on from here.";
+        Notice = why;
         Raise();
     }
 
@@ -220,11 +220,11 @@ internal sealed class ReplaySession
     public bool TakenOver { get; private set; }
 
     /// <summary>Why Take over cannot be pressed now, or null when it can.</summary>
-    public string? CannotTakeOver =>
-        Ended || TakenOver ? "The replay is over."
-        : Busy != null ? "Wait until the replay stops."
-        : Controller is not { } c ? "The replay has not started."
-        : c.PausedAt == null && !c.AtEnd ? "Pause first: Take over waits for the replay to stop at a decision."
+    public UiText? CannotTakeOver =>
+        Ended || TakenOver ? Texts.Of("takeover.over")
+        : Busy != null ? Texts.Of("takeover.wait")
+        : Controller is not { } c ? Texts.Of("takeover.not_started")
+        : c.PausedAt == null && !c.AtEnd ? Texts.Of("takeover.pause_first")
         : c.ClosesForTakeOver ? null
         : c.CannotTakeOver;
 
@@ -261,7 +261,7 @@ internal sealed class ReplaySession
     {
         if (TakenOver || Ended || Controller is not { } c || !TakeOverPending && !c.EndSettled) return false;
         // The game still finishing the replay's last move: Take over stays armed and the move is refused for now.
-        if (c.CannotTakeOver is { } why) { if (why != ReplayController.StillFinishingText) TakeOverPending = false; Notice = why; Raise(); return false; }
+        if (c.CannotTakeOver is { } why) { if (why != ReplayController.StillFinishingNote) TakeOverPending = false; Notice = why; Raise(); return false; }
         TakeOverPending = false;
         TakenOver = true;
         Playing = false;
@@ -276,7 +276,7 @@ internal sealed class ReplaySession
         LoadingScreen.Hide();
         DrawingOff.EndAll("the run was taken over");
         ReplayOverlay.Hide();
-        Notice = PlaybackStatus.Recorded ? "The run is yours. Cairn Recorder records it as a new tape if \"Record a taken-over run\" is on in its settings." : "The run is yours (not recorded: Cairn Recorder is not loaded).";
+        Notice = Texts.Of(PlaybackStatus.Recorded ? "session.yours_recorded" : "session.yours");
         ModEntry.Log($"replay of {Name} handed over to the player at their move \"{move}\"; the run is not saved");
         Raise();
         return true;
@@ -297,7 +297,7 @@ internal sealed class ReplaySession
         _steps = 0;
         _back = true;
         // Busy until the Back is made: no other command gets in between, and further presses while it runs are not kept.
-        Busy = "Going back…";
+        Busy = Texts.Of("session.going_back");
         Notice = null;
         HurryStep(cover: true);
         Raise();
@@ -337,9 +337,9 @@ internal sealed class ReplaySession
 
     public static string Describe(Point point, RoomGlyph room) => point switch
     {
-        Point.Fight => "Fight",
-        Point.Rewards => "End", // the fight's end: its rewards, or the event going on (0.20.4, the user's word)
-        _ => room.FightInRoom || room.RoomType == "event" ? "Event" : room.FightEnd != null ? "Fight" : "Room",
+        Point.Fight => Texts.Get("point.fight"),
+        Point.Rewards => Texts.Get("point.end"), // the fight's end: its rewards, or the event going on (0.20.4, the user's word)
+        _ => room.FightInRoom || room.RoomType == "event" ? Texts.Get("point.event") : room.FightEnd != null ? Texts.Get("point.fight") : Texts.Get("point.room"),
     };
 
     /// <summary>The decision a seek to <paramref name="point"/> of <paramref name="floor"/> waits at: the first after the
@@ -377,12 +377,12 @@ internal sealed class ReplaySession
     {
         if (Ended || TakenOver || Busy != null || Tape.FindRoom(floor) == null) return;
         TakeOverPending = false;
-        if (point != Point.Room && TargetOf(floor, point) == null) { Notice = $"Floor {floor} has no {point.ToString().ToLowerInvariant()} to go to on this tape."; Raise(); return; }
+        if (point != Point.Room && TargetOf(floor, point) == null) { Notice = Texts.Of(point == Point.Fight ? "session.no_fight" : "session.no_rewards", floor); Raise(); return; }
         Playing = false;
         if (point == Point.Room) _seekFloor = floor;
         else _seekPoint = (floor, point);
-        Busy = point == Point.Room ? $"Loading floor {floor}…" : $"Loading floor {floor}: {Describe(point, Rooms.First(r => r.Floor == floor)).ToLowerInvariant()}…";
-        LoadingScreen.Show(Busy, Name);
+        Busy = Texts.Of(point switch { Point.Fight => "session.loading_fight", Point.Rewards => "session.loading_end", _ => "session.loading_floor" }, floor);
+        LoadingScreen.Show(Busy.Shown, Name);
         Notice = null;
         HurryStep(cover: false);
         // The replay stops at its next wait (a decision, a stuck step, the end), so the run is torn down with the game idle.
@@ -493,14 +493,14 @@ internal sealed class ReplaySession
         TakeOverPending = false;
         bool past = fight.End is int end && target > end;
         int turn = fight.TurnOf(target);
-        string what = past ? $"the end of floor {fight.Floor}'s fight" : $"turn {turn} of floor {fight.Floor}'s fight";
+        var what = past ? Texts.Of("session.the_fight_end", fight.Floor) : Texts.Of("session.the_turn", turn, fight.Floor);
         Pause();
         _steps = 0;
         _turn = (target, what);
-        Busy = past ? "Going to the end of the fight…" : $"Going to turn {turn}…";
+        Busy = past ? Texts.Of("session.going_fight_end") : Texts.Of("session.going_turn", turn);
         Notice = null;
         HurryStep(cover: true);
-        ModEntry.Log($"overlay: turn seek asked for: {what} (record #{target})");
+        ModEntry.Log($"overlay: turn seek asked for: {what.English} (record #{target})");
         Raise();
     }
 
@@ -511,7 +511,7 @@ internal sealed class ReplaySession
         var (target, what) = _turn!.Value;
         _turn = null;
         FastOn();
-        var r = await StepBack.TurnAsync(rc, step, target, what);
+        var r = await StepBack.TurnAsync(rc, step, target, what.English);
         if (r.Gate == ReplayController.BackGate.Go && !r.Forward)
         {
             FastOff();
@@ -522,9 +522,9 @@ internal sealed class ReplaySession
         else if (r.Gate == ReplayController.BackGate.Reload && rc.PendingReload is { } reload)
         {
             long? floor = Tape.Index.Checkpoints.FirstOrDefault(c => c.Record == reload.Checkpoint)?.Floor;
-            Busy = $"Going to {what}: loading floor {floor}…";
+            Busy = Texts.Of("session.going_to_floor", what, floor?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "");
             // Another room: the whole loading screen, as a seek to a floor; within the room a Back's small reel.
-            if (reload.Path.Contains("room", StringComparison.Ordinal) && !reload.Path.Contains("in-room", StringComparison.Ordinal)) LoadingScreen.Show(Busy, Name);
+            if (reload.Path.Contains("room", StringComparison.Ordinal) && !reload.Path.Contains("in-room", StringComparison.Ordinal)) LoadingScreen.Show(Busy.Shown, Name);
             else LoadingScreen.ShowSmall();
         }
         return r;
@@ -536,10 +536,10 @@ internal sealed class ReplaySession
     {
         var (target, what) = _turn!.Value;
         _turn = null;
-        if (StepBack.GoTo(Tape, target, "turn-load", "overlay-turn", what) is not { } plan)
+        if (StepBack.GoTo(Tape, target, "turn-load", "overlay-turn", what.English) is not { } plan)
             return new SeekResult { Result = "refused", Detail = $"no checkpoint before record #{target}" };
-        Busy = $"Going to {what}…";
-        LoadingScreen.Show(Busy, Name);
+        Busy = Texts.Of("session.going_to", what);
+        LoadingScreen.Show(Busy.Shown, Name);
         FastOn();
         try { return await StepBack.ReloadAsync(TapeCopy, plan, CheckRun.MakeReplay(TapeCopy, this)); }
         catch (Exception ex)
@@ -579,7 +579,7 @@ internal sealed class ReplaySession
         TakeOverPending = false;
         Playing = false;
         _watchAs = (player, Controller!.PausedAt!.Record.Index);
-        Busy = $"Watching as player {player}…";
+        Busy = Texts.Of("session.watching", player);
         Notice = null;
         ModEntry.Log($"overlay: watch as player {player} asked for at record #{_watchAs.Value.Here}");
         Raise();
@@ -607,7 +607,7 @@ internal sealed class ReplaySession
         string what = $"player {player}'s view at record #{here}";
         if (target is not int t || StepBack.GoTo(Tape, t, "seat-load", "overlay-seat", what) is not { } plan)
         {
-            Notice = $"Watching as player {player} from this floor's start: no checkpoint before this decision.";
+            Notice = Texts.Of("session.watching_from_start", player);
             return await LoadAsync("#" + Tape.FindRoom(Floor)!.Record, Floor);
         }
         ModEntry.Log($"overlay: watching as player {player}: checkpoint #{plan.Checkpoint}, then the replay to record #{t}");
@@ -641,8 +641,8 @@ internal sealed class ReplaySession
         _quit = true;
         Playing = false;
         TakeOverPending = false;
-        Busy = TakenOver ? "Leaving the run…" : "Leaving the replay…";
-        LoadingScreen.Show(Busy);
+        Busy = Texts.Of(TakenOver ? "session.leaving_run" : "session.leaving_replay");
+        LoadingScreen.Show(Busy.Shown);
         Controller?.Stop("quit from the overlay");
         Raise();
     }
@@ -689,7 +689,7 @@ internal sealed class ReplaySession
     /// <summary>The overlay's Back, from the decision <paramref name="step"/> the replay waits at to the one before it.</summary>
     internal async Task<ReplayController.BackGate> BackAsync(ReplayController rc, ReplayStep step)
     {
-        Busy = "Going back…";
+        Busy = Texts.Of("session.going_back");
         Raise();
         FastOn();
         var gate = await StepBack.UserBackAsync(rc, step);
@@ -698,12 +698,12 @@ internal sealed class ReplaySession
             FastOff();
             Busy = null;
             _ = TaskHelper.RunSafely(ScreenCover.HideAsync());
-            Notice = "This is the tape's first decision: nothing to go back to.";
+            Notice = Texts.Of("session.first_decision");
             Raise();
         }
         else if (gate == ReplayController.BackGate.Reload && rc.PendingReload is { } reload)
         {
-            Busy = $"Going back: loading floor {Tape.Index.Checkpoints.FirstOrDefault(c => c.Record == reload.Checkpoint)?.Floor}…";
+            Busy = Texts.Of("session.going_back_floor", Tape.Index.Checkpoints.FirstOrDefault(c => c.Record == reload.Checkpoint)?.Floor.ToString() ?? "");
             LoadingScreen.ShowSmall();
         }
         return gate;
@@ -714,7 +714,7 @@ internal sealed class ReplaySession
     private async Task DriveAsync(string target)
     {
         FastOn();
-        Busy = "Loading the tape…";
+        Busy = Texts.Of("session.loading_tape");
         Raise();
         SeekResult r;
         try { r = await Seek.RunAsync(TapeCopy, target, ModEntry.Log, CheckRun.MakeReplay(TapeCopy, this)); }
@@ -729,19 +729,19 @@ internal sealed class ReplaySession
                 Busy = null;
                 _back = false;
                 _ = TaskHelper.RunSafely(ScreenCover.HideAsync());
-                Notice = $"The replay could not start here: {TapeText.Plain(r.Detail)}";
+                Notice = Texts.Of("session.cannot_start", TapeText.Plain(r.Detail));
                 LoadingScreen.Hide();
                 Controller = null;
                 // Nothing to go on from: no replay ran yet, or the failed load left no run to stand in. Back to the main menu, and
                 // Run History says why (0.43.0; before, the panel stayed up over a screen with no way out).
                 if (!_ran || RunManager.Instance.DebugOnlyGetState() == null || r.Result == "stuck")
                 {
-                    ModEntry.Log("replay: " + Notice + " Back to the main menu.");
-                    RunHistoryTapes.Failed = $"{Name} could not be replayed: {TapeText.Plain(r.Detail)}";
+                    ModEntry.Log("replay: " + Notice.English + " Back to the main menu.");
+                    RunHistoryTapes.Failed = Texts.Of("session.not_replayed", Name, TapeText.Plain(r.Detail));
                     break;
                 }
                 Raise();
-                ModEntry.Log("replay: " + Notice);
+                ModEntry.Log("replay: " + Notice.English);
                 // Wait for a floor to seek to or Quit.
                 while (!_quit && _seekFloor == null && _seekPoint == null && _turn == null) await NextFrameAsync();
                 if (_quit) break;
@@ -791,13 +791,13 @@ internal sealed class ReplaySession
             }
             if (replay.Finished && replay.GapCheckpoint is int gap)
             {
-                Notice = "A gap in the tape (the run was played elsewhere): going on from the checkpoint after it.";
-                LoadingScreen.Show("Going on after a gap in the tape…", Name);
+                Notice = Texts.Of("session.gap");
+                LoadingScreen.Show(Texts.Get("session.gap_loading"), Name);
                 r = await LoadAsync("#" + gap);
                 continue;
             }
             // Stopped for good (a step the replay could not perform and nothing asked of it): wait for a seek or Quit.
-            Notice = replay.Status;
+            Notice = UiText.Raw(replay.Status);
             _back = false;
             Busy = null;
             FastOff();

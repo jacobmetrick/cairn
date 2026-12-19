@@ -78,7 +78,7 @@ internal static class PlaybackStorage
     public static string Import(string source)
     {
         if (!source.EndsWith(TapeShelf.Extension, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"not a {TapeShelf.Extension} tape");
+            throw Texts.Of("history.not_a_tape", TapeShelf.Extension).On(new InvalidDataException($"not a {TapeShelf.Extension} tape"));
         string copy = TapeFiles.CopyInto(source, Files, TapesFolder, (tape, tail) => TapeVet.Require(tape, tail, source));
         if (Aside.Forget(copy)) WriteAside();
         return copy;

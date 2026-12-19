@@ -95,7 +95,7 @@ internal static class TapeCharm
             MouseFilter = Control.MouseFilterEnum.Stop, TooltipText = tooltip, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
             MouseDefaultCursorShape = Control.CursorShape.PointingHand,
         };
-        charm.AccessibilityName = "Replay";
+        charm.AccessibilityName = Texts.Get("history.replay");
         float w = size * 0.8f, h = w / TapeArt.Aspect;
         var at = new Vector2((size - w) / 2, (size - h) / 2);
         // Drawn as the game's top-bar icons are (0.20.4, the user's look): a dark outline about as thick as the tape's strokes
