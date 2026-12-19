@@ -48,7 +48,7 @@ Cairn Playback replays Slay the Spire 2 runs inside the game from .cairn tape fi
 [h2]Bug Reports & Community[/h2]
 [list]
 [*]Report problems and share feedback on the [url=https://discord.gg/7YFtcpJ8Bk]Cairn Discord server[/url].
-[*]Source code: [url=https://github.com/jacobmetrick/cairn]github.com/jacobmetrick/cairn[/url]
+[*]Source code: [url=https://github.com/jacobmetrick/cairn]Cairn on GitHub[/url]
 [*]In #bug-reports, attach the run's tape: on its Run History page click "Show tape file" (for an unfinished run, also attach the .cairn.tail file beside it).
 [*]A tape holds every player's actions in that run (teammates' included), the mod list and versions, map drawings, and dates and play times. It holds no Steam IDs or names. Anyone on the server can download a posted tape, so ask your teammates before posting a co-op run.
 [/list]
