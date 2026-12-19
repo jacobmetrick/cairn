@@ -30,7 +30,8 @@ public sealed class FightSpan
 /// The tape's fights and their turns, for the overlay's turn seeks. A turn starts at a TurnStart Boundary (kind 3, type
 /// 6), which the Recorder writes at each side's turn start; the player's turns are the ones with a decision before the
 /// next turn start or the fight's end (the enemies' turn has none: the end-turn handshake comes before it), and the turn's
-/// first decision is where a seek to it waits. Counted the same way in co-op, where every seat's decisions are the turn's.
+/// first decision is where a seek to it waits. What a turn's start asks before the player's own turn start is written (a hook's
+/// action, a card to discard) belongs to that turn (0.50.15: a teammate's Tools of the Trade counted as a turn of its own). Counted the same way in co-op, where every seat's decisions are the turn's.
 /// </summary>
 public static class FightTurns
 {
@@ -38,7 +39,7 @@ public static class FightTurns
     {
         var fights = new List<FightSpan>();
         FightSpan? open = null;
-        bool turnStarted = false;
+        bool turnStarted = false, onlyChoices = false;
         foreach (var step in script.Steps)
         {
             if (step.Record is BoundaryRecord b)
@@ -48,10 +49,11 @@ public static class FightTurns
                     case BoundaryType.CombatStart:
                         open = new FightSpan { Floor = b.TotalFloor ?? -1, Start = b.Index };
                         fights.Add(open);
-                        turnStarted = false;
+                        turnStarted = onlyChoices = false;
                         break;
                     case BoundaryType.TurnStart when open != null:
-                        turnStarted = true;
+                        if (!onlyChoices) turnStarted = true;
+                        onlyChoices = false;
                         break;
                     case BoundaryType.CombatEnd or BoundaryType.RoomExit or BoundaryType.RunEnd when open != null:
                         open.End = b.Index;
@@ -60,8 +62,11 @@ public static class FightTurns
                 }
                 continue;
             }
-            if (open == null || !step.IsDecision || !turnStarted) continue;
+            if (open == null || !step.IsDecision || step.Record is AuxRecord { AuxType: AuxRecord.HookAction }) continue;
+            if (step.Record is not ChoiceRecord) onlyChoices = false;
+            if (!turnStarted) continue;
             open.Turns.Add(step.Record.Index);
+            onlyChoices = step.Record is ChoiceRecord;
             turnStarted = false;
         }
         return fights;

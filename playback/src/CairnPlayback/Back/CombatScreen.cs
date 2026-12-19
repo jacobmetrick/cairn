@@ -58,6 +58,31 @@ internal static class CombatScreen
     private static readonly FieldInfo? ShownAt = typeof(NCombatCardPile).GetField("_showPosition", Any);
     private static readonly FieldInfo? Sliding = typeof(NCombatCardPile).GetField("_positionTween", Any);
 
+    private static readonly FieldInfo? LastUpdate = typeof(CombatStateTracker).GetField("_combatStateChangedDeferredTask", Any);
+    private static readonly MethodInfo? Update = typeof(CombatStateTracker).GetMethod("NotifyCombatStateChanged", Any);
+    private static readonly FieldInfo? EnergyLabel = typeof(NEnergyCounter).GetField("_label", Any);
+
+    /// <summary>
+    /// The game tells the screen of a change a frame after it, through the run's node, and drops that when the node just then left
+    /// the tree: a load's old run. With nothing more changing while the replay waits, the energy stayed at 0 of 3 on turn 1 of a
+    /// co-op fight (0.50.15). A dropped update is asked for again; true when one was.
+    /// </summary>
+    public static bool RepeatLostUpdate()
+    {
+        if (!CombatManager.Instance.IsInProgress || CombatManager.Instance.StateTracker is not { } tracker || LastUpdate?.GetValue(tracker) is not Task { IsCanceled: true }) return false;
+        Update?.Invoke(tracker, new object[] { "dropped with the run before" });
+        return true;
+    }
+
+    /// <summary>For the UI check: what the energy counter shows when it is not the player's energy, or null.</summary>
+    public static string? WrongEnergy()
+    {
+        if (!CombatManager.Instance.IsInProgress || NCombatRoom.Instance?.Ui is not { } ui || ReplayController.Me?.PlayerCombatState is not { } mine) return null;
+        var counter = UiDriver.FindAll<NEnergyCounter>(ui).FirstOrDefault();
+        string has = $"{mine.Energy}/{mine.MaxEnergy}";
+        return counter != null && EnergyLabel?.GetValue(counter) is MegaLabel label && label.Text != has ? $"{label.Text}, the player has {has}" : null;
+    }
+
     private static readonly FieldInfo? Stars = typeof(NCombatUi).GetField("_starCounter", Any);
 
     /// <summary>What comes on the screen the first time it is needed and stays for the fight: the exhaust pile with its first card, the

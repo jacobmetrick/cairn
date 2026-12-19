@@ -540,6 +540,15 @@ static class SelfTest
         Check(f.TurnOf(4) == 1 && f.TurnOf(5) == 1 && f.TurnOf(9) == 2 && f.TurnOf(2) == 0, "turns: a record's turn");
         Check(f.TurnStart(2) == 9 && f.TurnStart(3) == null && f.TurnStart(0) == null, "turns: a turn's first decision");
         Check(FightTurns.At(fights, 9) == f && FightTurns.At(fights, 11) == null, "turns: the map vote after the fight is in none");
+        // A turn's start that asks something before the player's own turn start is written: a hook's action (ZA1D8XB8TS64 floor 16), a choice.
+        var hook = CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "hook_action").Set(3, 1000).Set(8, 5ul).Set(9, 0ul);
+        var choice = CborValue.NewMap().Set(0, (ulong)Kind.Choice).Set(1, 0).Set(2, 1000);
+        List<int> Turns(params CborValue[] second) => FightTurns.Of(ReplayScript.Build(new[]
+            {
+                Bnd(4, 2, "CombatRoom"), Bnd(6, 2, "CombatRoom"), Act("NetPlayCardAction", 0), Act("NetEndPlayerTurnAction", 0), Act("NetReadyToBeginEnemyTurnAction", 0), Bnd(6, 2, "CombatRoom"),
+            }.Concat(second).Select((v, i) => Rec(i, v)).ToList()))[0].Turns;
+        Check(Turns(hook, Bnd(6, 2, "CombatRoom"), choice, Act("NetPlayCardAction", 0)).SequenceEqual(new[] { 2, 8 }), "turns: a hook's action before the turn start is no turn");
+        Check(Turns(hook, choice, Bnd(6, 2, "CombatRoom"), Act("NetPlayCardAction", 0)).SequenceEqual(new[] { 2, 7 }), "turns: a choice before the turn start is the turn's first decision");
     }
 
 

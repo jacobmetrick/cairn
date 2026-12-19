@@ -1054,6 +1054,12 @@ Proof (2026-12-19): `every:1`, clean: 4D01K392AJNX (v0.111.1, 374 Backs), 0VSKKW
 switched off the same check found 12 faults on the first (Vantom, swords, the Fuzzy Wurm Crawler's puffed stand), and with that of Osty and the arrows off 34, 74 and 39 on the next three.
 Left for a session of its own: the sleeping Zzz, Thieving Hopper's stolen card, Test Subject's colour, and a survey for more.
 
+0.50.15: two co-op faults the user saw while recording the Workshop video, both older (the same on 0.50.10). **The energy counter stayed at 0/3** at a fight's turn 1 after a load in a replay (Watch as, a
+floor jump): the game tells the screen of a change a frame later through the run's node and drops that when the node just left the tree, and nothing changes while the replay waits. The wait asks for a
+dropped update again (`CombatScreen.RepeatLostUpdate`), and `--cairn-ui` fails after any action that leaves the counter wrong (`WrongEnergy`). **Turn 3 from the strip was turn 2** watching as player 1: a teammate's
+hook action at their turn's start (Tools of the Trade), written before the player's turn start, counted as a turn (`FightTurns`). Also the Take over tooltip is three lines, not one as wide as the screen.
+Proof (2026-12-19): ZA1D8XB8TS64 floor 16 on v0.115.0 in a window: turn 1, Watch as both ways, turn 3, Next and Previous turn, 3/3 and the right turn each time; two self-tests for the turns.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

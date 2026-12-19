@@ -73,6 +73,7 @@ internal static partial class UiCheck
             // The viewer would have sat through it (0.41.0).
             if (error == null && WaitWatch.TimedOut.Count > 0) error = $"{WaitWatch.TimedOut.Count} wait(s) timed out, the first at {WaitWatch.TimedOut[0]}";
             if (error == null && StepBack.WrongEnemies.Count > 0) error = "after a Back the enemies on the screen were wrong: " + StepBack.WrongEnemies[0];
+            if (error == null && CombatScreen.WrongEnergy() is { } energy) error = "the energy counter shows " + energy;
             if (error != null) { _failures++; Write($"FAIL {raw}: {error}"); }
             // 0.21.1: each action's time, so a slow seek or Back shows where it was slow.
             Write($"{raw} ({took.Elapsed.TotalSeconds:0.0} s) -> {State()}");

@@ -815,3 +815,6 @@ Found by the checks of 0.50.10, the same on 0.50.9, both fixed in 0.50.12:
 | Z2 | The same fight: play to turn 6, then turn 3 from the strip | No sword beside the Regent, no exhaust pile at the lower right (before: both stayed); played on, one sword from the end of turn 4 |
 | Z3 | A Necrobinder fight: go back past a summon, past Osty's fall, and past its return | Osty's size, place, and lying or standing as at that moment |
 | Z4 | A Fool fight: go back past an arrow shot into an enemy, and past its return | The arrow is in the enemy or not, and in the row over the hand or not, as at that moment |
+| Z5 | ZA1D8XB8TS64 from the start, floor 16, turn 1, then Watch as the other player and back (0.50.15) | The energy counter reads 3/3 each time (before: 0/3 for player 1) |
+| Z6 | The same fight as player 1, turn 3 from the strip | The button reads End Turn 3 (before: End Turn 2) |
+| Z7 | The mouse over Take over | A tooltip of three lines (before: one line across the screen) |

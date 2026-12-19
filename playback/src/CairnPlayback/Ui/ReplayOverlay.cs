@@ -1116,7 +1116,7 @@ internal static class ReplayOverlay
     {
         if (_hint == null || _panel == null || !GodotObject.IsInstanceValid(_hint)) return;
         var focus = _panel.GetViewport()?.GuiGetFocusOwner();
-        string text = focus != null && UiKit.Contains(_panel, focus) ? focus.TooltipText : "";
+        string text = focus != null && UiKit.Contains(_panel, focus) ? focus.TooltipText.Replace('\n', ' ') : "";
         if (_hint.Text != text) _hint.Text = text;
         _hint.Visible = text.Length > 0;
         float kept = _detailsBox?.Visible == true
@@ -1203,7 +1203,7 @@ internal static class ReplayOverlay
     private static string Seconds(long ms) => ms >= 60_000 ? $"{ms / 60_000}:{ms / 1000 % 60:00}" : $"{ms / 1000.0:0.0} s";
 
     private const string TakeOverTip =
-        "play on from here yourself: your next move ends the replay (the run is not saved). With \"Record a taken-over run\" on in Cairn Recorder's settings (main menu, Mods), what you play is recorded as a new tape branched from this one";
+        "play on from here yourself. Your next move ends the replay;\nthe run is not saved. To tape what you play, turn on\n\"Record a taken-over run\" in Cairn Recorder's settings";
 
     private const string ArmedLine =
         "Your next move ends the replay and the run is yours (not saved). Resume replay goes back to the replay.";
