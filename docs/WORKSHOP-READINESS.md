@@ -108,8 +108,8 @@ By hand instead: "Edit title & description" on the item page, Language: Simplifi
 **When `description.txt` changes**, change `description.schinese.txt` in the same commit (T0 compares their tags, links and
 game versions, not the wording), and after the upload run the tool, then with `-Apply` if it names a difference.
 
-- [ ] Set on Cairn Recorder.
-- [ ] Set on Cairn Playback.
+- [x] Set on Cairn Recorder (2026-12-19): read back as sent, the English unchanged, the review still "Approved".
+- [x] Set on Cairn Playback (2026-12-19), the same.
 - [ ] After the first upload that follows: the Chinese text is still there. Steam's docs say an update that sets no language
   counts as English, but not that the other languages are kept.
 - [x] A player whose language has no version sees the default text (seen on other mods' pages, 2026-12-19).

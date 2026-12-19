@@ -23,7 +23,7 @@ try
         Console.WriteLine($"  Chinese: \"{chinese.Title}\", {(chinese == wanted ? "up to date" : chinese == english ? "none yet (reads as the English)" : "not the same as the files here")}");
         if (args[1] != "apply" || chinese == wanted) continue;
 
-        Console.WriteLine($"  setting the Chinese title \"{item.ChineseTitle}\" and description");
+        Console.WriteLine("  setting the Chinese title and description");
         steam.Write(item.Id, "schinese", item.ChineseTitle, item.Chinese);
         // Steam can take a moment to give the new text back.
         for (int tries = 0; tries < 10 && chinese != wanted; tries++) { Thread.Sleep(2000); chinese = steam.Read(item.Id, "schinese"); }
