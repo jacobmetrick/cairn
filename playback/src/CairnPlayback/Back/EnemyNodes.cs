@@ -88,10 +88,19 @@ internal static class EnemyNodes
         bool osty = node.Entity.Monster is Osty;
         if (now.Position != look.Position && !osty) node.Position = look.Position;
         if (node.Entity is { IsMonster: false } or { PetOwner: not null }) Wake(node, look);
+        // A fallen enemy that stays in the fight and is made again.
+        else if (!GameHas.FallenNotPointedAt && node.IsInteractable && !look.Interactable) PointedAt.Not(node);
         if (osty) Grow(node, look);
         if (GameHas.Fool) FoolArrows.Put(node);
         CreaturePose.Put(node, look.Pose);
         ForgedBlades.Put(node, look.Blades);
+    }
+
+    [GameLacks(nameof(GameHas.FallenNotPointedAt))]
+    private static class PointedAt
+    {
+        private static readonly MethodInfo? Toggle = AccessTools.Method(typeof(NCreature), "ToggleIsInteractable");
+        public static void Not(NCreature node) => Toggle?.Invoke(node, new object[] { false });
     }
 
     /// <summary>A player or a pet that fell keeps its node, lying down and without its health bar. (A fallen enemy's is made again.)</summary>
@@ -168,6 +177,8 @@ internal static class EnemyNodes
     /// </summary>
     public static void Drop(NCombatRoom room, NCreature node)
     {
+        // At once: as it leaves the tree it would stop a sound its successor has just started.
+        node.StopAllSfxLoops();
         if (room.CreatureNodes.Contains(node)) room.RemoveCreatureNode(node);
         node.Visible = false;
         node.QueueFreeSafely();

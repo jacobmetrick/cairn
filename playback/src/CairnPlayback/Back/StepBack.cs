@@ -266,6 +266,7 @@ internal static class StepBack
             }
             await ArriveAsync(rc, here);
         }
+        await SceneCheck.NoteAsync(rc, here);
         if (_chainLeft > 0)
         {
             _chainLeft--;
@@ -421,12 +422,25 @@ internal static class StepBack
             rc.Log.Line($"Back: the fight copy of record #{record} was taken with the turn loop at \"{was}\", now \"{now}\"; not written back.");
             return false;
         }
+        // The game's own drawing is the last word (0.53.0): where a write-back cannot make the screen as it was, the fight is
+        // loaded and replayed to the target. Only with a checkpoint to load.
+        bool wrongLook = false;
+        bool LooksWrong(int record)
+        {
+            if (FightCopies.LookWrong.Count == 0) return false;
+            wrongLook = CheckpointFor(rc.Tape, target) != null;
+            string said = $"Back: the screen of record #{record} could not be put back ({string.Join("; ", FightCopies.LookWrong)}){(wrongLook ? "; the fight is loaded instead" : "")}.";
+            rc.Log.Line(said);
+            ModEntry.Log(said);
+            return wrongLook;
+        }
         // 1. Inside the current fight, from the copy taken before the target's action. Not at a choice paused inside an
         // action: a write-back there leaves that action waiting (LHDBKP9JATAT #910 in the old world).
         if (!noCopy && idleInFight && FightCopies.HasFight(target) && SameTurn(target))
         {
             line = await FightCopies.RestoreAsync(rc, target);
             path = "fight-copy";
+            if (line != null && LooksWrong(target)) line = null;
         }
         // 2. Outside a fight, in the current room, from the copy taken there.
         if (line == null && !noCopy && FightCopies.HasInRoom(target) && FightCopies.CanRestoreInRoom(target))
@@ -485,8 +499,8 @@ internal static class StepBack
         // latest fight copy before it, and the game replays from there to the target. The old Playback took the fight's
         // earliest copy; written back three turns before a choice it parted from the tape at its first card
         // (ER0ZY92QYFGU #1795 to #1897), while a copy one decision back holds in hundreds of Backs.
-        if (!noCopy && idleInFight && FightCopies.LatestBefore(target) is int first && SameFight(rc.Script, first, target)
-            && SameTurn(first) && await FightCopies.RestoreAsync(rc, first) is { } firstLine && rc.BackRewind(first))
+        if (!noCopy && !wrongLook && idleInFight && FightCopies.LatestBefore(target) is int first && SameFight(rc.Script, first, target)
+            && SameTurn(first) && await FightCopies.RestoreAsync(rc, first) is { } firstLine && !LooksWrong(first) && rc.BackRewind(first))
         {
             rc.Log.Line($"Back: {firstLine}; the game replays from record #{first} to #{target}.");
             Target = target;
@@ -506,7 +520,8 @@ internal static class StepBack
         }
         bool sameRoom = target < here ? SameRoom(rc.Script, target, here) : SameRoom(rc.Script, here, target);
         bool targetInFight = !OnRewardScreen(rc.Script, target) && rc.Script.Records.Any(r => r.Index < target && r.Index > cp.Record && r is BoundaryRecord { Type: BoundaryType.CombatStart });
-        path = !sameRoom ? (target < here ? "load-previous-room" : "load-later-room")
+        path = wrongLook ? "load-screen"
+            : !sameRoom ? (target < here ? "load-previous-room" : "load-later-room")
             : OnRewardScreen(rc.Script, here) && targetInFight ? "load-rewards-into-fight"
             : inFight ? "load-in-fight"
             : "load-in-room";
@@ -580,9 +595,21 @@ internal static class StepBack
     /// </summary>
     private static async Task CheckEnemiesAsync(ReplayController rc, int target)
     {
-        if (!_path.EndsWith("fight-copy", StringComparison.Ordinal) || FightCopies.EnemiesAt(target) is not { } noted) return;
+        if (!_path.EndsWith("fight-copy", StringComparison.Ordinal) || FightCopies.EnemiesAt(target) is not { } noted)
+        {
+            await SceneCheck.CompareAsync(rc, target, _path);
+            return;
+        }
         for (int i = 0; i < 3; i++) await rc.NextFrameAsync();
         var wrong = EnemyNodes.Differences(noted);
+        // Twice: what flickers by itself differs otherwise each time.
+        var look = FightCopies.LookNow();
+        if (look.Count > 0)
+        {
+            await rc.NextFrameAsync();
+            wrong.AddRange(look.Intersect(FightCopies.LookNow()));
+        }
+        await SceneCheck.CompareAsync(rc, target, _path);
         if (wrong.Count == 0) return;
         string what = string.Join("; ", wrong);
         rc.Log.Line($"Back: the enemies on the screen differ from record #{target}'s: {what}.");

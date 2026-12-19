@@ -37,6 +37,8 @@ internal sealed class Memento
     /// <summary>What of the room's screen was noted with the copy (<see cref="RoomScreens.Screen"/>; for a copy on a
     /// rewards screen, that screen's node), or null.</summary>
     public object? Screen { get; set; }
+    /// <summary>What lasts of the fight's look, for a fight copy.</summary>
+    public LastingLook.Scene? Scene { get; set; }
     /// <summary>The replay's own state at the copy (<see cref="ReplayController.Mark"/>).</summary>
     public object? Mark { get; set; }
     /// <summary>Where the fight's turn loop waited at a fight copy (<see cref="FightCopies.TurnStage"/>), or null.</summary>

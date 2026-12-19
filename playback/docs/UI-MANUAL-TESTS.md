@@ -829,3 +829,17 @@ Seen in pictures from scripts, not by a person who reads Chinese. With the game 
 - ZH3. Language switched in the game's settings: Cairn follows without a restart.
 - ZH4. A tape of another game version: the reason on Run History's page in Chinese. Import's file window in Chinese where it is ours.
 - ZH5. On Linux or a Steam Deck: no empty boxes in place of characters.
+
+## AA. What lasts of a fight's look (0.53.0)
+
+Any run with these fights. Go back with Back or Previous turn; sounds on.
+
+| # | Do | Expect |
+|---|---|---|
+| AA1 | Slumbering Beetle or Lagavulin Matriarch: back from awake to asleep | The Zzz rises again, the beetle snores; woken again, both end |
+| AA2 | Thieving Hopper: back past the theft, then past its take-off | No card on it before the theft, one after; no hovering sound on the ground |
+| AA3 | Test Subject: back across each new phase, and from see-through to solid | Its size, heads and colour as at that moment; it can be clicked where it stands |
+| AA4 | Kaiser Crab: back past the rocket arm's charge and an arm's death; after attacking the other arm | Each arm as then (steam, resting, alive); your character faces as then |
+| AA5 | A form (Demon, Echo, Reaper, Serpent, Void): back past playing it, and past playing another over it | The form's effect gone, or the one from before |
+| AA6 | A boss whose music changes as the fight goes on: back past the change | The music of that moment, if the game's track allows it (by ear; the check sees only what the game is told) |
+| AA7 | Drink a potion, Back; play cards that count on a relic, Back | The potion in its slot; the relic's number as then |

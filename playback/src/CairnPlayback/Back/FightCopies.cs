@@ -399,6 +399,13 @@ internal static class FightCopies
         return copyStage == null || liveStage == null || copyStage == liveStage;
     }
 
+    /// <summary>What of the fight's look the last write-back could not put back: the Back loads instead.</summary>
+    public static List<string> LookWrong { get; private set; } = new();
+    private static Func<List<string>>? _lookCheck;
+
+    /// <summary>The look compared again with the copy last written back (for the checks).</summary>
+    public static List<string> LookNow() => _lookCheck?.Invoke() ?? new();
+
     private static (string Path, HashSet<int> Starts)? _turnStarts;
 
     /// <summary>The records that start a turn on the replay's tape (its whole script's fights), worked out once per tape.</summary>
@@ -432,6 +439,7 @@ internal static class FightCopies
             copy.Mark = rc.TakeMark();
             copy.Turn = TurnStage();
             copy.Screen = EnemyNodes.Note();
+            copy.Scene = LastingLook.Take();
             copy.TurnStart = TurnStarts(rc).Contains(record);
             Copies.Add(copy);
             Trim();
@@ -477,6 +485,7 @@ internal static class FightCopies
             exact = Memento.LiveChecksum() == copy.Checksum;
         }
         double restoreMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+        var scenes = Copies.Select(c => c.Kind == CopyKind.Fight ? c.Scene : null).ToList();
         Copies.RemoveRange(at + 1, Copies.Count - at - 1);
         // The screen: creatures that came or went get their nodes added or removed, the hand's nodes are matched to the
         // hand; a creature that stays keeps its node, whose power icons are matched to its powers, and whose intent,
@@ -505,8 +514,22 @@ internal static class FightCopies
         }
         try { Notify?.Invoke(CombatManager.Instance.StateTracker, new object[] { "in-room undo" }); }
         catch (Exception ex) { fails.Add("notify:" + (ex.InnerException ?? ex).GetType().Name); }
+        long t2 = Stopwatch.GetTimestamp();
+        LookWrong = new List<string>();
+        _lookCheck = null;
+        if (copy.Scene is { } scene)
+        {
+            try
+            {
+                LookWrong.AddRange(LastingLook.Put(scene, scenes, at));
+                _lookCheck = () => LastingLook.Differences(scene, scenes, at);
+                LookWrong.AddRange(_lookCheck());
+            }
+            catch (Exception ex) { LookWrong.Add("the look: " + (ex.InnerException ?? ex)); }
+        }
+        double lookMs = (Stopwatch.GetTimestamp() - t2) * 1000.0 / Stopwatch.Frequency;
         double screenMs = (Stopwatch.GetTimestamp() - t1) * 1000.0 / Stopwatch.Frequency;
-        return $"in-memory copy of record #{record} written back in {restoreMs:F1} ms ({writes} write(s), {errors} field errors, checksum {(exact ? "equal to the copy's" : "DIFFERS from the copy's")}), screen in {screenMs:F0} ms"
+        return $"in-memory copy of record #{record} written back in {restoreMs:F1} ms ({writes} write(s), {errors} field errors, checksum {(exact ? "equal to the copy's" : "DIFFERS from the copy's")}), screen in {screenMs:F0} ms, of it the lasting look {lookMs:F1} ms"
             + (fails.Count > 0 ? $" (screen: {string.Join(", ", fails)})" : "");
     }
 }

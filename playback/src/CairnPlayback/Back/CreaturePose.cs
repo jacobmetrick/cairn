@@ -59,6 +59,28 @@ internal static class CreaturePose
 
     public static bool Same(Pose? a, Pose? b) => a?.ToString() == b?.ToString();
 
+    /// <summary>Where the creature can be pointed at once the move still playing has ended, as the game names it; null when that stays as it is.</summary>
+    public static string? BoundsAhead(NCreature node)
+    {
+        var state = AnimatorOf?.GetValue(node) is CreatureAnimator animator ? Current?.GetValue(animator) as AnimState : null;
+        string? bounds = null;
+        var seen = new HashSet<AnimState>(ReferenceEqualityComparer.Instance);
+        for (; state != null && seen.Add(state); state = state.GetNextState()) bounds = state.BoundsContainer ?? bounds;
+        return bounds;
+    }
+
+    /// <summary>A move still playing is ended: each animation goes to what it comes to rest in.</summary>
+    public static void Rest(NCreature node)
+    {
+        if (!node.HasSpineAnimation || node.SpineAnimation.GetAnimationState() is not { } anim) return;
+        if (AnimatorOf?.GetValue(node) is CreatureAnimator animator && Current?.GetValue(animator) is AnimState now && Resting(animator) is { } rest)
+        {
+            if (!ReferenceEquals(now, rest)) SetNext?.Invoke(animator, new object[] { rest });
+            else if (!rest.IsLooping) LastingLook.EndMove(anim, 0);
+        }
+        for (int i = 1; i <= Tracks; i++) LastingLook.EndMove(anim, i);
+    }
+
     public static void Put(NCreature node, Pose? was)
     {
         if (was == null || Of(node) is not { } now || Same(was, now)) return;

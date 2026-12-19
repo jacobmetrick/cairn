@@ -25,6 +25,7 @@ namespace Cairn.Mods
             (nameof(TopBarList), new GameLine(0, 113)),
             (nameof(Fool), new GameLine(0, 113)),
             (nameof(OstyPlacing), new GameLine(0, 113)),
+            (nameof(FallenNotPointedAt), new GameLine(0, 113)),
             (nameof(HotkeyDispatch), new GameLine(0, 114)),
             (nameof(EncounterSeedReturned), new GameLine(0, 113)),
             (nameof(TreasureRounds), new GameLine(0, 114)),
@@ -68,6 +69,9 @@ namespace Cairn.Mods
 
         /// <summary>The call that sizes Osty by its health says by its name that it places it too.</summary>
         public static bool OstyPlacing => On(nameof(OstyPlacing), Line);
+
+        /// <summary>A creature's node looks by itself whether the creature is dead, and then cannot be pointed at; before, it was told.</summary>
+        public static bool FallenNotPointedAt => On(nameof(FallenNotPointedAt), Line);
 
         /// <summary>The game runs a hotkey's action through one method.</summary>
         public static bool HotkeyDispatch => On(nameof(HotkeyDispatch), Line);

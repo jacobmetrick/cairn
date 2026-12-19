@@ -1090,6 +1090,26 @@ nothing off the screen or narrower than its text), `tooltip:NAME` and `loading`.
 Proof (2026-12-19, envs `cn-zh-111`, `cn-zh-114`, `cn-zh-115`): in Chinese, both looks, 1920x1080 and 960x600, a switch each way in one launch, Take over, refusals, co-op from both seats, the pause menu and both settings panels, clean;
 panel scripts `held-buttons` and (but for its end) `hand-coop` clean in English, the second in Chinese too; the same script on 0.50.17 and this build in English: the same state line by line, and no pixel of Cairn's panels differs in eight pictures.
 
+0.53.0: **everything that lasts of a fight's look goes back with a Back, by one mechanism, or the Back loads** (the user's choice of 2026-12-19, over a rule per monster). `Back/LastingLook.cs` notes with
+each fight copy every node of the creatures and the background (shown, colours, places and sizes the game's code sets, particles, what each animation comes to rest in, the simple values its script keeps),
+the nodes the game added, where a creature can be pointed at, the order of power icons and hand cards, the monsters' listeners on their creature, looping sounds and the music's settings
+(`SoundNotes`, noted as the game sends them). A Back puts each back, takes off what was added since and makes again what is gone. It names no monster. `Make` knows three things to make: a card on a
+creature, the sleeping Zzz, an effect that puts itself on its creature (the forms). **What cannot be put back, or differs right after, makes the Back load** (path `load-screen`, the reason in the log): the game then draws it
+itself. So content nobody has looked at costs time, not a wrong picture; a new line in `Make` only makes it faster. A note taken in the middle of a move takes what animations switch from the nearest
+copy where that creature was at rest (`Settle`), and a Back ends moves still playing (`EndMoves`). An arrow stuck in an enemy is left to `FoolArrows`.
+Fixed by it: the Zzz of Lagavulin Matriarch and Slumbering Beetle, Thieving Hopper's stolen card and its hover sound, Test Subject's colour, click area and music across its phases, Kaiser Crab's arms and the player turned
+round, the Ceremonial Beast's background, Sewer Clam's coral, Waterfall Giant's steam, the five forms, boss music. Found by the check and fixed beside it (`RewardScreen.RefreshTopBar`): a potion back in its slot was drawn far from it, a relic's
+counter kept its later number, a relic won, undone and won again stood twice in the bar; in co-op, back to where the player had ended their turn and a teammate still played, the hand and the end turn button looked as if they had not (`CombatScreen`); on v0.111 a fallen enemy that stays in the fight had a health bar again.
+**`--cairn-check-scene`** (with `--cairn-check-back`; `SceneLook`, `SceneCheck`): the whole fight scene and the relic and potion bars, every node, noted at each decision at rest and compared after a Back there; a
+difference is a `Back scene` divergence, the rows in `checks/scene-TIME.tsv`. Run it over scripts that play every encounter for several turns after each game update. `=now` only reports, from one look at once.
+`--cairn-check-makes-nothing` (a test launch only): `Make` makes nothing, so such Backs load.
+Not covered: a size that still grows by itself as the copy is taken (the clam's, when a fast-forward passes its turn) is put back as it was then; shader settings other than a power icon's pulse.
+Proof (2026-12-19), a Back at every decision. With `--cairn-check-scene`: scripts of some 30 fights (sts2-envs `synthetic-tapes/drive/solo-looks-*.txt`) on v0.115.0, v0.114.0 and v0.111.1, 4D01K392AJNX (v0.111.1), 29NTCMDF6R1Q and 9LJM56441HVB (v0.114.0)
+and ZA1D8XB8TS64's host (v0.115.0, co-op): no Back by a fight copy (about 2,000) differs; the comparison alone, on 0.50.14, found 153 of 1,444 wrong. The same without it, so with copies taken in the middle of moves: clean. None of them had to load; with
+`--cairn-check-makes-nothing` 21 did, clean. A Back by a fight copy takes about 3 to 4 ms more (median 24.4 to 28.6 and 25.0 to 27.8 ms). Where the game itself plays to the target (a load, or on from an earlier copy) small
+things can still differ, as it plays fast (the clam one size smaller, an owl flying or not): the check only reports those. All 14 panel scripts clean. Seen, not from this (0.50.17 too): on v0.111.1 two of the scripts, with Backs, enter the
+room after their second boss with another count of the Rewards RNG.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

@@ -37,6 +37,9 @@ internal static class FoolArrows
     private static List<object> HeldBy(Creature cr) => Impaled == null ? new() :
         cr.Powers.Where(p => Impaled.IsInstanceOfType(p)).SelectMany(p => (Held?.GetValue(p) as IEnumerable)?.Cast<object>() ?? Array.Empty<object>()).ToList();
 
+    /// <summary>An arrow in a creature.</summary>
+    public static bool IsStuck(Node n) => Stuck?.IsInstanceOfType(n) == true;
+
     public static void Put(NCreature node)
     {
         if (Stuck == null) return;

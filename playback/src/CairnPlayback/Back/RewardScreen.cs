@@ -242,16 +242,42 @@ internal static class RewardScreen
             var holder = holders[i];
             if (holder.Potion?.Model == want) continue;
             if (holder.Potion != null) holder.RemoveUsedPotion();
-            if (want != null) holder.AddPotion(NPotion.Create(want)!);
+            if (want == null) continue;
+            var potion = NPotion.Create(want)!;
+            // Its scene's own place is the middle of a screen: the game puts it into the slot, a Back left it far from it (0.53.0).
+            potion.Position = new Vector2(-30f, -30f);
+            holder.AddPotion(potion);
         }
     }
 
+    private static readonly FieldInfo? RelicNodes = typeof(MegaCrit.Sts2.Core.Nodes.Relics.NRelicInventory).GetField("_relicNodes", Inst);
+    private static readonly MethodInfo? RelicAmount = typeof(MegaCrit.Sts2.Core.Nodes.Relics.NRelicInventoryHolder).GetMethod("RefreshAmount", Inst);
+    private static readonly MethodInfo? RelicStatus = typeof(MegaCrit.Sts2.Core.Nodes.Relics.NRelicInventoryHolder).GetMethod("RefreshStatus", Inst);
+
     private static void RefreshRelics(MegaCrit.Sts2.Core.Nodes.Relics.NRelicInventory inventory, Player me)
     {
-        var shown = inventory.RelicNodes.Select(n => n.Relic.Model).ToList();
         var have = me.Relics.ToList();
-        foreach (var r in shown.Where(r => !have.Contains(r))) RelicRemove?.Invoke(inventory, new object[] { r });
+        // The game's own removal takes only a relic that has an owner, which one the Back undid has no longer, so it stayed beside
+        // the same relic won again (0.53.0).
+        if (RelicNodes?.GetValue(inventory) is List<MegaCrit.Sts2.Core.Nodes.Relics.NRelicInventoryHolder> nodes)
+        {
+            var kept = new HashSet<object>(ReferenceEqualityComparer.Instance);
+            foreach (var node in nodes.ToList())
+                if (!have.Contains(node.Relic.Model) || !kept.Add(node.Relic.Model))
+                {
+                    nodes.Remove(node);
+                    node.GetParent()?.RemoveChild(node);
+                    node.QueueFree();
+                }
+        }
+        var shown = inventory.RelicNodes.Select(n => n.Relic.Model).ToList();
         for (int i = 0; i < have.Count; i++)
             if (!shown.Contains(have[i])) RelicAdd?.Invoke(inventory, new object[] { have[i], true, i });
+        // A relic's counter and whether it is greyed follow its events, which a write-back does not raise (0.53.0).
+        foreach (var node in inventory.RelicNodes)
+        {
+            RelicAmount?.Invoke(node, null);
+            RelicStatus?.Invoke(node, null);
+        }
     }
 }

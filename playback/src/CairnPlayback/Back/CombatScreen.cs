@@ -26,6 +26,10 @@ internal static class CombatScreen
     private static readonly FieldInfo? PileShownCount = typeof(NCombatCardPile).GetField("_currentCount", Any);
     private static readonly FieldInfo? PileCountLabel = typeof(NCombatCardPile).GetField("_countLabel", Any);
     private static readonly MethodInfo? EndTurnUnended = typeof(NEndTurnButton).GetMethod("AfterPlayerUnendedTurn", Any);
+    private static readonly MethodInfo? EndTurnEnded = typeof(NEndTurnButton).GetMethod("AfterPlayerEndedTurn", Any);
+    private static readonly MethodInfo? PingUnended = typeof(NPingButton).GetMethod("AfterPlayerUnendedTurn", Any);
+    private static readonly MethodInfo? PingEnded = typeof(NPingButton).GetMethod("AfterPlayerEndedTurn", Any);
+    private static readonly MethodInfo? HandAside = typeof(NPlayerHand).GetMethod("UpdateHandDisabledState", Any);
     private static readonly PileType[] Piles = { PileType.Hand, PileType.Draw, PileType.Discard, PileType.Exhaust, PileType.Play };
 
     /// <summary>What changed between the live state and the copy written back.</summary>
@@ -199,8 +203,13 @@ internal static class CombatScreen
         try { if (GameHas.Fool) FoolArrows.PutRow(room); } catch (Exception ex) { fails.Add("arrow-row:" + ex.GetType().Name); }
         try
         {
-            if (room.Ui?.EndTurnButton is { } endTurn && EndTurnUnended != null) EndTurnUnended.Invoke(endTurn, new object[] { player });
+            // Co-op: while a teammate still plays, a player who ended their turn can take it back (the button says so) or ping, and
+            // their hand is put aside (0.53.0; before, it looked as if they had not ended it).
+            bool ended = CombatManager.Instance.IsPlayerReadyToEndTurn(player);
+            if (room.Ui?.EndTurnButton is { } endTurn && EndTurnUnended != null && EndTurnEnded != null) (ended ? EndTurnEnded : EndTurnUnended).Invoke(endTurn, ended ? new object[] { player, true } : new object[] { player });
             else fails.Add("end-turn:missing");
+            if (room.Ui is { } ui && UiDriver.FindAll<NPingButton>(ui).FirstOrDefault() is { } ping) (ended ? PingEnded : PingUnended)?.Invoke(ping, ended ? new object[] { player, true } : new object[] { player });
+            if (player.Creature.CombatState is { } state) HandAside?.Invoke(hand, new object[] { state });
         }
         catch (Exception ex) { fails.Add("end-turn:" + (ex.InnerException ?? ex).GetType().Name); }
         fails.AddRange(RewardScreen.RefreshTopBar());
