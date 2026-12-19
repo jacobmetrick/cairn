@@ -1,5 +1,6 @@
 using System.Reflection;
 using Godot;
+using HarmonyLib;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.Screens.Shops;
@@ -20,8 +21,14 @@ namespace CairnPlayback;
 /// overlay shows but whose tween is not running is taken off as the game takes off an interrupted one: the overlay and
 /// glow cleared, the card's scale back to 1, the effect freed; the card is not changed (a frozen shine can be from a
 /// transform long before, on a card node the hand has since given another card: updating it showed a card the hand does
-/// not hold). A shine under way always has its tween running, except in the short wait before the card's update (under
-/// a second, the new card in the hand and the node still showing the old one), which only the later pass takes.
+/// not hold).
+/// </para>
+/// <para>
+/// Never a shine the game still waits for (0.53.2, <see cref="ShineWait"/>). The transform goes on only after the shine's
+/// card update, and for a moment before that the overlay is opaque with its tween ended, as a frozen one's is. A shine
+/// freed there cancels the game's wait, and with it the rest of the transform, what asked for it and the turn's start: no
+/// "card generated" hooks, the turn's phase left at Start (a Step 1.1 s after a turn seek, its shine taken off by the pass
+/// at 1.5 s: 4D01K392AJNX #1176).
 /// </para>
 /// </summary>
 internal static class LeftoverCardVfx
@@ -36,14 +43,14 @@ internal static class LeftoverCardVfx
     /// <summary>A fast-forward ended: finish the shines left frozen now, and again in 1.5 s.</summary>
     public static void AfterFastForward()
     {
-        Sweep(beforeUpdateToo: false);
+        Sweep();
         var tree = (SceneTree)Engine.GetMainLoop();
-        tree.CreateTimer(1.5, processAlways: true, processInPhysics: false, ignoreTimeScale: true).Timeout += () => Sweep(beforeUpdateToo: true);
+        tree.CreateTimer(1.5, processAlways: true, processInPhysics: false, ignoreTimeScale: true).Timeout += Sweep;
     }
 
-    /// <param name="beforeUpdateToo">Also a shine whose card has not taken its new self yet (it may be in the wait before
-    /// the update when the fast-forward has just ended, so only the later pass takes it).</param>
-    private static void Sweep(bool beforeUpdateToo)
+    /// <summary>One pass. The UI check's <c>shines</c> runs it at every frame: whenever it comes, it must leave the game's own
+    /// effects alone.</summary>
+    internal static void Sweep()
     {
         try { MerchantHandAtRest(); }
         catch (Exception ex) { ModEntry.LogError("merchant hand: " + ex.Message); }
@@ -57,9 +64,7 @@ internal static class LeftoverCardVfx
                 if (TweenField?.GetValue(shine) is Tween t && GodotObject.IsInstanceValid(t) && t.IsValid() && t.IsRunning()) continue;
                 var card = CardNode?.GetValue(shine) as NCard;
                 var end = EndCard?.GetValue(shine) as CardModel;
-                // Under way, before the card's update, a shine's new card is in the hand and its node still shows the old one.
-                bool updated = card != null && end != null && (card.Model == end || end.Pile?.Type != MegaCrit.Sts2.Core.Entities.Cards.PileType.Hand);
-                if (!updated && !beforeUpdateToo) continue;
+                if (ShineWait.UnderWay(shine)) continue;
                 overlay.SelfModulate = new Color(1, 1, 1, 0);
                 if (Glow?.GetValue(shine) is CanvasItem glow) glow.SelfModulate = new Color(1, 1, 1, 0);
                 if (card != null && GodotObject.IsInstanceValid(card)) card.Scale = Vector2.One;
@@ -124,4 +129,19 @@ internal static class LeftoverCardVfx
         yield return n;
         foreach (var child in n.GetChildren()) foreach (var d in All(child)) yield return d;
     }
+}
+
+/// <summary>
+/// The game's wait for each shine's card update (<c>PlayUntilCardUpdate</c>, which <c>CardCmd.Transform</c> awaits), so that
+/// <see cref="LeftoverCardVfx"/> knows a shine under way from a frozen one.
+/// </summary>
+[HarmonyPatch(typeof(NCardTransformShineVfx), nameof(NCardTransformShineVfx.PlayUntilCardUpdate))]
+internal static class ShineWait
+{
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<NCardTransformShineVfx, Task> Waits = new();
+
+    private static void Postfix(NCardTransformShineVfx __instance, Task __result) => Waits.AddOrUpdate(__instance, __result);
+
+    /// <summary>The game still waits for this shine, or may (a shine whose wait was not seen): not to be touched.</summary>
+    internal static bool UnderWay(NCardTransformShineVfx shine) => !Waits.TryGetValue(shine, out var wait) || !wait.IsCompleted;
 }

@@ -121,6 +121,8 @@ M MB kept") and written to `back-*.tsv` as case `overlay-turn`.
   a shine whose overlay shows but whose tween is not running is taken off as the game takes off an interrupted one
   (overlay cleared, the card's scale back to 1, the effect freed, the card not changed). After the fix, turn 6 → 9 logs
   two shines taken off, and every hand card node matches the hand.
+  0.53.2: never a shine the game still waits for (`ShineWait`). The 1.5 s pass took a live one, a moment before its card's
+  update, when the player pressed Step soon after a seek, and the rest of the transform and of the turn's start was lost.
 - **"Fight" and "1" were the same place.** Turn 1 replaces them in the chooser: a combat room offers 1 … N and Rewards,
   an event Event, 1 … N and Rewards. From outside the fight, turn 1 seeks the fight's start (the room's start, with the
   opening effects seen, or an event's Fight point). Inside it, turn 1 is a turn seek (a write-back).

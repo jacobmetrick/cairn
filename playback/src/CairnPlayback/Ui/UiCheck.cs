@@ -529,6 +529,14 @@ internal static partial class UiCheck
                 if (_focusWatched) root.GuiFocusChanged += OnFocusChanged;
                 return null;
             }
+            case "shines": // shines[:off]: from here on the pass that takes frozen card shines off runs at every frame (in play it
+                           // runs when a fast-forward ends and 1.5 s later): it must never take one the game waits for (0.53.2)
+            {
+                var tree = (SceneTree)Engine.GetMainLoop();
+                tree.ProcessFrame -= LeftoverCardVfx.Sweep;
+                if (arg != "off") tree.ProcessFrame += LeftoverCardVfx.Sweep;
+                return null;
+            }
             case "prevturn": return await PressAndSettle("CairnPrevTurn");
             case "nextturn": return await PressAndSettle("CairnNextTurn");
             case "skip": return await PressAndSettle("CairnSkip");
