@@ -87,6 +87,29 @@ What the uploader does (its source, and the first upload, 2026-12-18):
 - A new item says "awaiting approval by moderators" on its page, besides its own visibility, and for a while that Steam's
   automated content check has yet to look at it.
 
+### The Chinese descriptions (the user, 2026-12-19)
+
+`recorder/workshop/description.schinese.txt` and `playback/workshop/description.schinese.txt` are full Simplified Chinese
+translations of `description.txt` (4,701 and 5,351 bytes; English and Chinese together would pass Steam's 8000). They are
+machine-translated and were checked by an independent AI back-translation; no native speaker has reviewed them, and each
+says so at the top ("auto-translated, the English version takes precedence", and that the mods are in English only).
+
+Steam keeps a title and description per language. Mega Crit's uploader (v0.4.0) can't set the language, so
+`stage-workshop.ps1` only checks these files' size and the text is pasted by hand, on each item:
+
+1. On the item page: "Edit title & description", then set **Language** to Simplified Chinese (the menu was seen 2026-12-19).
+2. Title: the same as in English ("Cairn Recorder" / "Cairn Playback"). Description: replace all of it with the whole
+   `description.schinese.txt` of that mod. Save.
+3. Set Language back to English on the same page and check that the English text is unchanged.
+
+**When `description.txt` changes**, change `description.schinese.txt` in the same commit and paste it again after the upload.
+
+- [ ] Pasted on Cairn Recorder.
+- [ ] Pasted on Cairn Playback.
+- [ ] After the first upload that follows: the Chinese text is still there. Steam's docs say an update that sets no language
+  counts as English, but not that the other languages are kept.
+- [ ] What a player sees whose language has no version: the docs don't say (English expected).
+
 ## 4. The first private upload (2026-12-18)
 
 - [x] **Thumbnails** (1024×1024 PNG, under 1 MB each), and the workspace layout, checked against the uploader's source
