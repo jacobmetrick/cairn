@@ -967,6 +967,16 @@ static class SelfTest
             && passed.PassedButFirst(2, 5, 9, id => id == 5) == null && passed.PassedButFirst(2, 4, 9, _ => false) == null
             && passed.PassedButFirst(2, int.MaxValue, 9, _ => false) == null, "a resume waits for a passed card that ran before it went on, until that is queued");
         Check(s.LaterAction(10, 3) == null, "an action after the fight's end is not looked at");
+        // From the joiner's tape (1000): the host's resume (6) reached it before the host's card ran there, so its record stands behind that
+        // card and behind the joiner's own resume (5), though it was the first: the host's card finished first.
+        var crossed = ReplayScript.Build(new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Cp(1, 0, Save("SEEDX", 99, 10))), Rec(1, Bnd(4, 1, "CombatRoom")), Rec(2, Card(1000, 5)), Rec(3, Pick(1000, 0)), Rec(4, Resumed(1000, 5)),
+            Rec(5, Card(1, 6)), Rec(6, Resumed(1, 6)), Rec(7, Sum("finished card: A (1) index: 45")), Rec(8, Sum("finished card: A (2) index: 44")), Rec(9, Card(1, 9)),
+        }, new[] { 1ul, 1000ul }, 1000, 1000);
+        Check(crossed.FinishedAt(6, 1, 6, "finished card: A (8) index: 45") == 7 && crossed.FinishedAt(6, 1000, 5, "finished card: A (9) index: 44") == 8,
+            "of two resumed actions the tape's finishes tell the order, not their resumes' records");
+        Check(crossed.FinishedAt(6, 1, 6, null) == null && crossed.FinishedAt(6, 1, 6, "finished card: B index: 3") == null, "and nothing where the tape has no such finish");
         // A teammate's hook action (6) runs while the choice is open, with a card (5) clicked behind it already; 8 is a resume's.
         CborValue Hook(int id, int hook) => CborValue.NewMap().Set(0, (ulong)Kind.Aux).Set(2, "hook_action").Set(3, 1000).Set(8, (ulong)id).Set(9, (ulong)hook);
         var hooks = ReplayScript.Build(new List<CairnPlayback.Core.TapeRecord>

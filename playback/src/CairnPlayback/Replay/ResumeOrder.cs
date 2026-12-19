@@ -34,7 +34,7 @@ internal static class ResumeOrder
     private static int _from = -1;
 
     /// <summary>The player's resumes held for an action still to be queued: that action is not to wait for them.</summary>
-    internal static int HeldOf(ReplayController c, ulong owner) => Held.Count(h => h.IsResume && h.Owner == owner && LaterOwner(c, h) != null);
+    internal static int HeldOf(ReplayController c, ulong owner) => Held.Count(h => h.IsResume && h.Owner == owner && (LaterOwner(c, h) ?? FinishedFirst(c, h)) != null);
 
     internal static bool AnyHeld => Held.Count > 0;
 
@@ -79,7 +79,7 @@ internal static class ResumeOrder
 
     /// <summary>The record <paramref name="item"/> has to wait for, or null when it can go now.</summary>
     private static int? WaitsFor(ReplayController c, Item item) =>
-        LaterOwner(c, item) ?? (item.IsResume ? EarlierResume(c, item.Owner) : null);
+        LaterOwner(c, item) ?? (item.IsResume ? FinishedFirst(c, item) ?? EarlierResume(c, item) : null);
 
     private static void Passed(ReplayController c, Item item)
     {
@@ -99,6 +99,28 @@ internal static class ResumeOrder
         return null;
     }
 
+    /// <summary>Where the action that a resume record names finished on the tape, or null (<see cref="ReplayScript.FinishedAt"/>).</summary>
+    private static int? Finish(ReplayController c, ulong owner, uint id) =>
+        RecordedIds.Live(id) is { } action ? c.Script.FinishedAt(c.Cursor, owner, id, $"finished action execution {action}") : null;
+
+    /// <summary>Another player's resume still to come whose action finished before this one's on the tape, so it resumed first, wherever
+    /// the two resumes' records stand (QUICKTAPE2 #145, #148: Survivor by both players, from the joiner's tape), or null.</summary>
+    private static int? FinishedFirst(ReplayController c, Item item)
+    {
+        if (item.Argument is not uint id || Finish(c, item.Owner, id) is not { } own) return null;
+        foreach (var (index, owner) in ResumesAhead(c))
+            if (owner != item.Owner && IdOf(c, index) is { } of && Finish(c, owner, of) is { } other && other < own) return index;
+        return null;
+    }
+
+    /// <summary>The action a resume record names.</summary>
+    private static uint? IdOf(ReplayController c, int index)
+    {
+        for (int i = c.Cursor; i < c.Script.Steps.Count && i < c.Cursor + LookAhead; i++)
+            if (c.Script.Steps[i].Record is AuxRecord { GameActionId: { } of } r && r.Index == index) return (uint)of;
+        return null;
+    }
+
     /// <summary>The resumes still to come on the tape, in their order.</summary>
     private static IEnumerable<(int Index, ulong Owner)> ResumesAhead(ReplayController c)
     {
@@ -112,12 +134,16 @@ internal static class ResumeOrder
     }
 
     /// <summary>Another player's resume the tape has before this player's next one, or null.</summary>
-    private static int? EarlierResume(ReplayController c, ulong owner)
+    private static int? EarlierResume(ReplayController c, Item item)
     {
-        if (Behind(c, owner) != null) return null;
+        if (Behind(c, item.Owner) != null) return null;
         var ahead = ResumesAhead(c).ToList();
-        int own = ahead.FindIndex(r => r.Owner == owner);
-        return own > 0 ? ahead[0].Index : null;
+        int own = ahead.FindIndex(r => r.Owner == item.Owner);
+        if (own <= 0) return null;
+        // Not for one whose action finished after this one's: that one waits for this (FinishedFirst).
+        if (item.Argument is uint id && Finish(c, item.Owner, id) is { } finish && IdOf(c, ahead[0].Index) is { } of
+            && Finish(c, ahead[0].Owner, of) is { } other && other > finish) return null;
+        return ahead[0].Index;
     }
 
     /// <summary>An action was queued, or a frame passed: what can go now goes to the game.</summary>

@@ -203,6 +203,15 @@ public sealed class ReplayScript
     }
 
     /// <summary>
+    /// The step at which the resumed action's finish is on the tape (its checksum, <paramref name="finished"/>), or null when the tape
+    /// does not say, or the action asked again first. Of two actions that go on after a choice the one that resumed first finishes
+    /// first, as the game runs the lower ID first; the records of their resumes can stand the other way round: on a joiner's tape the
+    /// host's resume of a card that still waits to run there is written behind that card (Cairn Recorder 1.21.2).
+    /// </summary>
+    public int? FinishedAt(int cursor, ulong owner, uint id, string? finished) =>
+        GoesOnAt(cursor, owner, id, finished) is var at && at != int.MaxValue && Steps[at].Record is ChecksumRecord ? at : null;
+
+    /// <summary>
     /// The first action still to come that ran before the resumed action went on (<paramref name="goesOn"/>) with an ID below
     /// <paramref name="next"/>: another resume passed over it (<see cref="ResumeId"/>), so the counter no longer tells. The resume
     /// waits for it; <paramref name="queued"/> says which the game has already. Null when there is none, or

@@ -992,6 +992,14 @@ option tasks in one list, so a teammate's counted as the watched player's (`Room
 Proof (2026-12-18, v0.114.0 and v0.115.0): each bug's own tapes, as the players it concerned, clean; a mod's message released before the run (net message
 key 8) replayed for the first time, clean. Not tried: a take-over right behind Headbutt whose source tape still has cards queued there.
 
+0.50.9: **two players with a card's choice open at once go on in the order the tape shows they finished in** (Survivor by both, `coop-quick` on v0.111.1). The
+host decides whose card goes on first, and its word can reach a joiner before the host's card has run there; the joiner's tape then has that resume behind
+the card (Recorder 1.21.2), after the joiner's own, though it was the first. The replay let the joiner's go first: one checksum differed
+(`lastExecutedActionId` 48 for 49, the joiner's hand), and all after it matched. The lower ID runs first, so the finishes' checksums tell the order: a resume now waits for
+another player's whose action finished before its own (`ReplayScript.FinishedAt`, `ResumeOrder.FinishedFirst`); where the tape has no such finish, the records' order holds as before.
+Proof (2026-12-18): QUICKTAPE2 1797647211's joiner tape as each player, clean (it differed every time, before 0.50.8 too); nine other co-op tapes of `coop-quick`,
+`coop-turns` and `coop-acts` (v0.111.1 and v0.115.0) as each player, clean.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
