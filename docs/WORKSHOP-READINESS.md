@@ -108,7 +108,11 @@ Steam keeps a title and description per language. Mega Crit's uploader (v0.4.0) 
 - [ ] Pasted on Cairn Playback.
 - [ ] After the first upload that follows: the Chinese text is still there. Steam's docs say an update that sets no language
   counts as English, but not that the other languages are kept.
-- [ ] What a player sees whose language has no version: the docs don't say (English expected).
+- [x] A player whose language has no version sees the default text (seen on other mods' pages, 2026-12-19).
+
+What others do (the 60 most-subscribed items, 2026-12-19): 33 have a separate Simplified Chinese description, 28 of them with
+a different title there too; 16 more put Chinese and English in one description (13 with Chinese first); 5 are Chinese only.
+Next come Traditional Chinese (11 items), Japanese and Korean (8 each); no other language checked is on more than 4.
 
 ## 4. The first private upload (2026-12-18)
 
