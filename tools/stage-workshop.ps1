@@ -51,9 +51,6 @@ foreach ($mod in @(@{ Folder = 'recorder'; Id = 'CairnRecorder' }, @{ Folder = '
     # Steam's limits: 8000 bytes of description; the uploader's README: an image under 1 MB.
     $description = (Get-Item (Join-Path $space 'description.txt')).Length
     if ($description -ge 8000) { $problems += "$($mod.Id): description.txt is $description bytes, Steam takes under 8000" }
-    # Pasted by hand on Steam, never staged (docs\WORKSHOP-READINESS.md, "The Chinese descriptions").
-    $chinese = (Get-Item (Join-Path $source 'description.schinese.txt')).Length
-    if ($chinese -ge 8000) { $problems += "$($mod.Id): description.schinese.txt is $chinese bytes, Steam takes under 8000" }
     $image = (Get-Item (Join-Path $space 'image.png')).Length
     if ($image -ge 1000000) { $problems += "$($mod.Id): image.png is $image bytes, not under 1 MB" }
 

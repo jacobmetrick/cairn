@@ -1,0 +1,20 @@
+# workshop-text
+
+Puts the Simplified Chinese title and description on the two Workshop items, which Mega Crit's uploader can't do.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\workshop-text\workshop-text.ps1                        # compare, change nothing
+powershell -ExecutionPolicy Bypass -File tools\workshop-text\workshop-text.ps1 -Mod recorder -Apply   # set the Chinese on one item
+```
+
+- **Source:** `<mod>/workshop/title.schinese.txt` and `description.schinese.txt`; the item is the one in `mod_id.txt`.
+- **`-Apply` needs the user's yes each time.** It sends only the Chinese title and description, and only where they differ,
+  then reads both languages back. It stops if the Chinese isn't what was sent or the English changed. It never sets English: the
+  uploader does that from `description.txt`.
+- **Steam** must be running and signed in as the items' owner; the tool uses that client and needs no password or key. It
+  counts as running the game while it works (a few seconds), so have no game open on the account on another computer
+  (`docs/WORKSHOP-READINESS.md`, "What the uploader does").
+- **`-CheckFiles`** (in tools' T0) asks Steam nothing: the sizes, the machine translation note at the top, and the same BBCode
+  tags, links and game versions as in `description.txt`. It can't tell whether the wording still matches.
+- A language without a text reads as the default one, so "none yet" means the Chinese reads the same as the English.
+- `Steamworks.NET.dll` and `steam_api64.dll` come from the newest game copy in `sts2-envs\builds`; neither is committed.

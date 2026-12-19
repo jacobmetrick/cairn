@@ -1,5 +1,5 @@
 # T0 of tools\ (see tools\CLAUDE.md): the migration measures' scripts parse, the docs match their data, cairn-tool's
-# tests pass, and the binding check reports its seeded faults.
+# tests pass, the binding check reports its seeded faults, and the Workshop's Chinese texts fit the English ones.
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $failed = $false
@@ -21,6 +21,8 @@ $null = $fuzz.Handle   # without it the process object has no exit code later
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'cairn-tool\t0.ps1')
 if ($LASTEXITCODE) { $failed = $true }
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'binding-check\t0.ps1')
+if ($LASTEXITCODE) { $failed = $true }
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'workshop-text\workshop-text.ps1') -CheckFiles
 if ($LASTEXITCODE) { $failed = $true }
 $fuzz.WaitForExit()
 Get-Content $log, "$log.err" | Write-Host

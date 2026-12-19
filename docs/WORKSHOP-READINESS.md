@@ -95,17 +95,21 @@ machine-translated and were checked by an independent AI back-translation; no na
 says so at the top ("auto-translated, the English version takes precedence", and that the mods are in English only).
 
 Steam keeps a title and description per language. Mega Crit's uploader (v0.4.0) can't set the language, so
-`stage-workshop.ps1` only checks these files' size and the text is pasted by hand, on each item:
+`stage-workshop.ps1` leaves these files out and `tools/workshop-text` sends them, with the titles in
+`title.schinese.txt` ("Cairn Recorder 对局录制", "Cairn Playback 对局回放"; the user, 2026-12-19):
 
-1. On the item page: "Edit title & description", then set **Language** to Simplified Chinese (the menu was seen 2026-12-19).
-2. Title: `Cairn Recorder 对局录制` / `Cairn Playback 对局回放` (the user, 2026-12-19). Description: replace all of it with the whole
-   `description.schinese.txt` of that mod. Save.
-3. Set Language back to English on the same page and check that the English text is unchanged.
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\workshop-text\workshop-text.ps1          # compares, changes nothing
+powershell -ExecutionPolicy Bypass -File tools\workshop-text\workshop-text.ps1 -Apply   # sets the Chinese (needs the user's yes each time)
+```
 
-**When `description.txt` changes**, change `description.schinese.txt` in the same commit and paste it again after the upload.
+By hand instead: "Edit title & description" on the item page, Language: Simplified Chinese, paste both, Save.
 
-- [ ] Pasted on Cairn Recorder.
-- [ ] Pasted on Cairn Playback.
+**When `description.txt` changes**, change `description.schinese.txt` in the same commit (T0 compares their tags, links and
+game versions, not the wording), and after the upload run the tool, then with `-Apply` if it names a difference.
+
+- [ ] Set on Cairn Recorder.
+- [ ] Set on Cairn Playback.
 - [ ] After the first upload that follows: the Chinese text is still there. Steam's docs say an update that sets no language
   counts as English, but not that the other languages are kept.
 - [x] A player whose language has no version sees the default text (seen on other mods' pages, 2026-12-19).
