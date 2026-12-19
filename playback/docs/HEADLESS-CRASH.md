@@ -161,3 +161,13 @@ they ran. Before the fix a full run had 1.8 on average (16 in 9), so two clean o
 evidence, not proof. The scheduled runs go on counting; a relaunch there after a signal 11 is the sign that it is not gone.
 The one crash of that evening (`0x2f93958` again, run 50416695366, `tour-cards-6`, 17 s after its start) was a game the run driver played live, on 0.50.6. No
 replay was open there, so the fix was off, as it is on 0.50.7: expect such crashes in the drive runs, which play the script again.
+
+**It is rarer, not gone (2026-12-19).** The scheduled run 50484467335 (Playback 0.50.13) had two crashes in replay launches, both `0x2f93958` on the main
+thread, both relaunched, every result as expected: `w3` as a seek began (the last line is the tape's mod settings being applied), `c4` at the game's start, just after
+the main menu, while the atlases loaded. The fix was on in both, so `0x2f93958` has a cause beside the finalizers as well; not traced.
+
+Three more that day in games the run driver played live, where the fix is off, each clean when played again:
+- `coop-undo` (v0.115.0, run 50502402604), a joiner, and `coop-four` (v0.111.1, run 50504042308), a joiner: `0x2f93958`, main thread. `coop-undo`'s died in the
+  lobby, during the preload of the `Common` assets, before any run.
+- `coop-acts` (v0.111.1, run 50504042308), the host: signal 6, .NET's `AccessViolationException` in `godot_node_path.Dispose` under
+  `DisposablesTracker.OnGodotShuttingDown`: the engine closing down, after the run was over and the Recorder had written every tape.
