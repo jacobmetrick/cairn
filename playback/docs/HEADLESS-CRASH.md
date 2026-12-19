@@ -146,10 +146,16 @@ is no longer freed on the finalizer thread, but can be freed by the main thread 
 ### 0.50.7: through a whole test launch
 
 With `--cairn-check` or `--cairn-ui` on the command line (`CheckRun.TestLaunch`) the fix holds from the mod's start to the game's end. A player's launch is as in
-0.50.6: during a replay only. So a crash at a player's main menu no longer shows in the tests. Whether it stops the crashes on solomon is not known yet.
+0.50.6: during a replay only. So a crash at a player's main menu no longer shows in the tests. On solomon: the end of this section.
 
 Seven of its 20 stress games logged "Handle is not initialized" (one of 20 on 0.50.6, 13 of 20 on 0.49.4): Godot's wrapper of a cached resource was collected, and the
 resource was used again before the release. Godot logs it and makes a new wrapper; every replay was clean.
 
 Also: an engine object is released without the pin (its pointer is passed by value; only the value types need it), and the boxed `false` is made once.
 `t0.ps1` lets through exactly the four lines of `ReleasePinned`, and refuses `Unsafe.` and `MemoryMarshal.` anywhere else, in the Recorder and the shared code too.
+
+**Solomon, 0.50.7** (sts2-envs runs 50421393518 and 50426013216, 2026-12-18): both passed, no crash and no relaunch in either, and none in the kernel log while
+they ran. Before the fix a full run had 1.8 on average (16 in 9), so two clean ones by luck would be about 1 in 35 if crashes came independently: good
+evidence, not proof. The scheduled runs go on counting; a relaunch there after a signal 11 is the sign that it is not gone.
+The one crash of that evening (`0x2f93958` again, run 50416695366, `tour-cards-6`, 17 s after its start) was a game the run driver played live, on 0.50.6. No
+replay was open there, so the fix was off, as it is on 0.50.7: expect such crashes in the drive runs, which play the script again.

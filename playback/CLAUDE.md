@@ -971,11 +971,11 @@ null written over an object the collector had moved. Finalized Godot wrappers ar
 games keep the game's finalizers, and its faults (the user's choice). Proof under the GC stress probe, with the
 fix always on (v0.114.0): 0 crashes in 120 replays of six long tapes, 7 in 120 before, no checksum differing; a Back at every decision on seven tapes
 (v0.114.0 and v0.115.0, about 1,500 Backs), clean. Replay-only: 120 of 120 clean too, and clean in a window.
-**Open:** on solomon (Linux) it still crashes at `RefCounted::unreference`, three times in its first run. It costs about 4% of a fast-forwarded replay's time.
+On solomon (Linux) this version still crashed at `RefCounted::unreference`, four times in two runs (0.50.7 goes further). It costs about 4% of a fast-forwarded replay's time.
 
 0.50.7: the release on the main thread (0.50.6) holds through a whole test launch (`--cairn-check`, `--cairn-ui`), its start and main menus too, where Linux still
 crashed; a player's launch is unchanged. `t0.ps1` allows exactly the four lines of `ReleasePinned` and refuses `Unsafe.` and `MemoryMarshal.` elsewhere (all three T0s). Proof: the
-stress test again, 120 of 120 clean. On solomon not known yet (`docs/HEADLESS-CRASH.md`).
+stress test again, 120 of 120 clean. On solomon (Linux): no crash in its first two full runs, about 1.8 a run before (`docs/HEADLESS-CRASH.md`).
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
