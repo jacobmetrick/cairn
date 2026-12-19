@@ -35,7 +35,7 @@ item pages: `docs/WORKSHOP-READINESS.md`. **Every upload needs the user's yes, e
       ```powershell
       powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Upload
       ```
-      For each mod it uploads, tags the commit (below), sets the Chinese text and compares both languages on Steam. If it
+      For each mod it uploads, tags the commit and saves the package on GitHub (below), sets the Chinese text and compares both languages on Steam. If it
       stops half way, fix what it names and run it again: mods already tagged are left out. `-Upload -Rehearse` prints the
       steps without doing them.
 
@@ -48,6 +48,7 @@ item pages: `docs/WORKSHOP-READINESS.md`. **Every upload needs the user's yes, e
 - [ ] Each item page looked at, in English and with `&l=schinese`: title, description, change note, pictures, and the
       visibility as intended.
 - [ ] The subscribed copy loads in the real game and shows the new version.
+- [ ] The GitHub release is there with its zip, and a draft unless the item is public.
 - [ ] Once public: the Discord server told, and bug reports fixed in this version answered.
 
 A text change alone (`workshop-text.ps1 -Apply`) also sends the item back to "Waiting to be checked" (2026-12-19), so let text
@@ -64,7 +65,10 @@ git show --no-patch playback-v0.49.0
 git worktree add .claude\worktrees\playback-0.49.0 playback-v0.49.0
 ```
 
-The uploaded package itself is kept in the main checkout's `workshop-upload\releases\<tag>\` (git-ignored, this PC only).
+The uploaded package is a zip on that tag's GitHub release (`gh release download playback-v0.49.0`), with a copy in the main
+checkout's `workshop-upload\releases\`. This repository is public, so while a Workshop item is not, its releases are **drafts**:
+only those who can write to the repository see them. Once the item's `visibility` is `public`, the script publishes them. The old
+drafts stay drafts unless the user wants them out.
 
 Never move or delete a release tag. To undo a bad release, upload a new, higher version built from the old code.
 

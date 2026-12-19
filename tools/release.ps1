@@ -9,7 +9,7 @@ the last regression on solomon passed on this code, and both packages build (too
 would go up.
 
 -Upload: the same checks, then for each mod with a new version: uploads it, tags the commit (<mod>-v<version>, pushed),
-  sets the Chinese text and compares both languages on Steam. ASK THE USER FIRST, each time.
+  saves the package as a GitHub release (a draft while the item is not public), sets the Chinese text and compares both languages on Steam. ASK THE USER FIRST, each time.
 -Rehearse: with -Upload, prints those steps in place of doing them.
 -Review: only asks Mega Crit's review result of the last uploads.
 -SkipRegression: release without a passed regression on this code; the reason goes into the tag.
@@ -24,6 +24,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $space = Join-Path (Split-Path (git -C $root rev-parse --path-format=absolute --git-common-dir) -Parent) 'workshop-upload'
 $uploader = Join-Path $space 'uploader-v0.4.0\ModUploader.exe'
 $uploaderHash = 'e4ea133ccd20f6ee0ecd9bf1618d6f75c0bcdc98ff03566fa9bad93f87e4018d'   # in v0.4.0's ModUploader-win-x64.zip
+$repo = 'jacobmetrick/cairn'
 $envsRepo = 'jacobmetrick/sts2-envs'
 $problems = @()
 
@@ -55,7 +56,8 @@ foreach ($m in $Mod) {
     $version = [string](@(([xml](Get-Content (Join-Path $root "$m\src\$name\$name.csproj") -Raw)).Project.PropertyGroup.Version) -ne $null)[0]
     $tag = "$m-v$version"
     $last = @(git -C $root tag --list "$m-v*" --sort=-v:refname)[0]
-    $note = (Get-Content (Join-Path $root "$m\workshop\workshop.json") -Raw -Encoding utf8 | ConvertFrom-Json).changeNote
+    $page = Get-Content (Join-Path $root "$m\workshop\workshop.json") -Raw -Encoding utf8 | ConvertFrom-Json
+    $note = $page.changeNote
     Write-Host "== $name $version (last released: $(if ($last) { $last } else { 'none' }))"
     if ($last) {
         $paths = "$m/src", "$m/build.ps1", "$m/content", "$m/workshop", 'src'
@@ -72,7 +74,7 @@ foreach ($m in $Mod) {
     }
     if (-not "$note".Trim()) { $problems += "${name}: no changeNote in $m\workshop\workshop.json" }
     Write-Host "  change note: $note"
-    $going += [pscustomobject]@{ Mod = $m; Name = $name; Version = $version; Tag = $tag; Note = $note }
+    $going += [pscustomobject]@{ Mod = $m; Name = $name; Version = $version; Tag = $tag; Note = $note; Visibility = $page.visibility }
 }
 if (-not $going) { Write-Host 'release: nothing to release'; exit 0 }
 
@@ -118,23 +120,28 @@ foreach ($g in $going) {
         "$($g.Name).dll SHA-256: $((Get-FileHash (Join-Path $space "$($g.Mod)\content\$($g.Name)\$($g.Name).dll")).Hash.ToLowerInvariant())",
         "Regression: $regression")
     if ($Rehearse) {
-        Write-Host "== would upload $($g.Name) $($g.Version), tag $commit as $($g.Tag), push the tag, then set and compare the Steam texts. The tag:"
+        Write-Host "== would upload $($g.Name) $($g.Version), tag $commit as $($g.Tag), push it, save the package as a $(if ($g.Visibility -eq 'public') { 'PUBLIC' } else { 'draft' }) GitHub release, then set and compare the Steam texts. The tag:"
         $message | ForEach-Object { Write-Host "    $_" }
         continue
     }
     Write-Host "== uploading $($g.Name) $($g.Version)"
     if ((Invoke-Uploader upload $g.Mod) -ne 0) { Write-Host "release: STOPPED: the upload of $($g.Name) failed (docs\WORKSHOP-READINESS.md, `"What the uploader does`")"; exit 1 }
-    $kept = Join-Path $space "releases\$($g.Tag)"   # the next staging replaces content\
-    New-Item -ItemType Directory -Force $kept | Out-Null
-    Copy-Item (Join-Path $space "$($g.Mod)\content\*") $kept -Recurse -Force
+    $zip = Join-Path $space "releases\$($g.Name)-$($g.Version).zip"
+    New-Item -ItemType Directory -Force (Split-Path $zip -Parent) | Out-Null
+    & "$env:SystemRoot\System32\tar.exe" -a -c -f $zip -C (Join-Path $space "$($g.Mod)\content") $g.Name
+    if ($LASTEXITCODE) { Write-Host "release: $zip was not made"; $problems += 'a package to keep' }
     $file = [IO.Path]::GetTempFileName()
     try {
         [IO.File]::WriteAllLines($file, [string[]]$message)
         git -C $root tag -a $g.Tag $commit -F $file --cleanup=verbatim
         if ($LASTEXITCODE) { Write-Host "release: STOPPED: $($g.Name) is UPLOADED but not tagged: tag $commit as $($g.Tag) before going on"; exit 1 }
+        git -C $root push origin "refs/tags/$($g.Tag)"
+        if ($LASTEXITCODE) { Write-Host "release: the tag is not pushed yet: git push origin refs/tags/$($g.Tag)"; $problems += 'a tag to push' }
+        # The repository is public: until the item is too, its package stays in a draft, which only its writers see.
+        $draft = if ($g.Visibility -eq 'public') { @() } else { @('--draft') }
+        gh release create $g.Tag $zip -R $repo --verify-tag --title "$($g.Name) $($g.Version)" --notes-file $file @draft
+        if ($LASTEXITCODE) { Write-Host "release: $zip is not on GitHub yet"; $problems += 'a GitHub release to make' }
     } finally { Remove-Item $file }
-    git -C $root push origin "refs/tags/$($g.Tag)"
-    if ($LASTEXITCODE) { Write-Host "release: the tag is not pushed yet: git push origin refs/tags/$($g.Tag)"; $problems += 'a tag to push' }
     # At once, so Mega Crit's review sees both changes together: a text change alone is reviewed again too.
     if (-not (Invoke-Script 'workshop-text\workshop-text.ps1' '-Mod', $g.Mod, '-Apply') -or
         -not (Invoke-Script 'workshop-text\workshop-text.ps1' '-Mod', $g.Mod, '-Verify')) {

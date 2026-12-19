@@ -6,7 +6,7 @@ Tools outside the mods (they may use anything; the Workshop rules bind only the 
   output another one writes: `src/Cairn.Tape.Check`, which three of them use, is built once before them
   (`CAIRN_TAPE_CHECK_BUILT`). A pass is remembered for a day for the same committed files, SDK and game builds.
 - `release.ps1`: the scripted steps of `docs/RELEASE-CHECKLIST.md`: checks a release and, with `-Upload` (the user's yes each
-  time), uploads it, tags its commit `<mod>-v<version>` and sets the Chinese text.
+  time), uploads it, tags its commit `<mod>-v<version>`, saves the package as a GitHub release and sets the Chinese text.
 - `stage-workshop.ps1`: builds both mods into checked workspaces for the Workshop uploader
   (`docs/WORKSHOP-READINESS.md` section 3). It never uploads.
 - `workshop-text/`: compares the Chinese titles and descriptions on the Workshop items with the files here and, with
