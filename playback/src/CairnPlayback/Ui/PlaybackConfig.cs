@@ -28,12 +28,6 @@ internal static class OverlaySkinInfo
         _ => "sts2",
     };
 
-    public static OverlaySkin Next(this OverlaySkin skin) => skin switch
-    {
-        OverlaySkin.Vhs => OverlaySkin.SlayTheSpire2,
-        _ => OverlaySkin.Vhs,
-    };
-
     public static OverlaySkin Parse(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return OverlaySkin.Vhs;

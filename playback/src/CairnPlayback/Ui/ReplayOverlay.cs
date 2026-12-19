@@ -108,7 +108,7 @@ internal static class ReplayOverlay
     private static NinePatchRect? _shadow;
     private static Label? _hint, _busy, _divergence, _title, _record, _status, _speedLabel, _tempoNote;
     private static HSlider? _speed;
-    private static Button? _tempo, _skinButton;
+    private static Button? _tempo;
     private static VBoxContainer? _detailsBox, _deckGroove, _lowerBox, _detailsGroove, _bodyBox;
     private static HBoxContainer? _speedRow, _transportRow, _keyBank;
     private static PanelContainer? _keyWell, _detailsWell, _lowerDeck;
@@ -301,21 +301,6 @@ internal static class ReplayOverlay
         _detailsBox.AddChild(_title);
         _detailsBox.AddChild(_record);
         _detailsBox.AddChild(_status);
-        var skinRow = new HBoxContainer { Name = "CairnSkinRow" };
-        skinRow.AddThemeConstantOverride("separation", 6);
-        _skinButton = new Button
-        {
-            Text = $"Skin: {PlaybackConfig.Current.Skin.DisplayName()}",
-            Name = "CairnSkin",
-            FocusMode = Control.FocusModeEnum.All,
-            TooltipText = "Switch the overlay panel between Slay the Spire 2 and VHS skins",
-        };
-        _skinButton.AccessibilityName = "Overlay skin";
-        _skinButton.AddThemeFontSizeOverride("font_size", 13);
-        _skinButton.AddThemeStyleboxOverride("focus", UiKit.FocusStyle());
-        UiKit.Wire(_skinButton, () => PlaybackConfig.SetSkin(_skin.Next()));
-        skinRow.AddChild(_skinButton);
-        _detailsBox.AddChild(skinRow);
         _lowerBox.AddChild(_detailsBox);
 
         _panel.AddChild(box);
@@ -494,7 +479,6 @@ internal static class ReplayOverlay
         _lowerDeck = null;
         _lowerBox = null;
         _detailsGroove = null;
-        _skinButton = null;
         _strip = null;
         _attention = null;
         _attentionText = null;
@@ -739,7 +723,7 @@ internal static class ReplayOverlay
                 else if (child == _seatRow) rows.Add(SeatButtons.ToArray<Control>());
                 else if (child == _floors) rows.Add([_floors!]);
                 else if (child == _strip?.Root) rows.Add(_strip.Buttons.ToArray<Control>());
-                else if (child == _detailsBox) { rows.Add([_speed!]); rows.Add([_tempo!]); rows.Add([_skinButton!]); }
+                else if (child == _detailsBox) { rows.Add([_speed!]); rows.Add([_tempo!]); }
                 else if (child == _attention) rows.Add([_attention!]);
                 else if (child is MarginContainer or PanelContainer or VBoxContainer && child != _bezel?.Root) Scan(child);
             }
@@ -811,7 +795,7 @@ internal static class ReplayOverlay
         if (_strip == null || _play == null || !GodotObject.IsInstanceValid(_play)) return null;
         Func<Control?, bool> ok = HoldsFocus ? Shown : Usable;
         if (last != null && ok(last)) return last;
-        if ((last == _speed || last == _tempo || last == _skinButton) && !Shown(_speed) && ok(_details)) return _details;
+        if ((last == _speed || last == _tempo) && !Shown(_speed) && ok(_details)) return _details;
         var rows = FocusRows();
         int row = last == null ? -1
             : UiKit.Contains(_strip.Root, last) ? rows.FindIndex(r => r.Contains(_strip.Buttons.FirstOrDefault()))
@@ -1095,11 +1079,6 @@ internal static class ReplayOverlay
         OverlaySkins.ApplyTransportButton(_takeOver, _skin, OverlaySkins.VhsAmber, ledLit: armed, latched: armed, expand: true);
         OverlaySkins.ApplyTransportButton(_details!, _skin, new Color(0.86f, 0.94f, 0.89f), ledLit: DetailsShown, latched: DetailsShown, expand: false);
         if (_tempo != null) OverlaySkins.ApplyCompactButton(_tempo, _skin, s.RecordedTempo);
-        if (_skinButton != null)
-        {
-            _skinButton.Text = $"Skin: {_skin.DisplayName()}";
-            OverlaySkins.ApplyCompactButton(_skinButton, _skin, _skin == OverlaySkin.Vhs);
-        }
         if (_skin == OverlaySkin.Vhs)
             _bezel?.Update(playing, stuck, armed, c?.CurrentDecision ?? 0, c?.Script.DecisionCount ?? 0);
 

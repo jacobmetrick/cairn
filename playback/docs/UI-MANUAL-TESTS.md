@@ -761,14 +761,14 @@ DREADRUN01 is refused because Recorder 1.21.0 wrote no Opened records.
 
 ## X. Buttons held down by the mouse (0.46.2)
 
-In each skin (Details, Skin), with the mouse:
+In each skin (main menu, Mods, Cairn Playback: Overlay skin), with the mouse:
 
 | # | Do | Expect |
 |---|---|---|
 | X1 | Hold the mouse down on Step, Back, Play, the turn buttons, Take over, Details | While held the key looks pushed in, as Play does while playing (VHS: sunk, its icon lit green; Slay the Spire 2: dimmed and smaller), with no focus box over it; let go over it, it fires and comes back up |
 | X2 | Hold it down, slide off the key, let go | The key comes back up and does not fire |
 | X3 | Hold it down on a greyed-out key (previous turn at a fight's first turn) | Nothing changes |
-| X4 | Floors, Attention, a floor of the strip, As played, Skin, Watch as | The same held look |
+| X4 | Floors, Attention, a floor of the strip, As played, Watch as | The same held look |
 | X5 | With the keys or a controller: focus a key, press confirm | The focus box as before; no held look (only the mouse holds a key) |
 
 `--cairn-ui`'s `hold:NAME[:picture]` checks X1 to X3 through the game's input (headless too).

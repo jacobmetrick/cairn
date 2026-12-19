@@ -94,7 +94,7 @@ internal static class ModsScreenSettings
         box.AddChild(row);
 
         var about = MakeLabel(
-            "Choose between the game's tooltip style (Slay the Spire 2) and an 80s/90s VHS deck faceplate with a neon-green counter (VHS). You can also switch live inside the replay overlay's Details menu.",
+            "Choose between the game's tooltip style (Slay the Spire 2) and an 80s/90s VHS deck faceplate with a neon-green counter (VHS).",
             regular, 14, Muted);
         about.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         box.AddChild(about);

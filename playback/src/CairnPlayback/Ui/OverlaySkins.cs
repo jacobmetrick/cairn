@@ -610,7 +610,7 @@ internal static class OverlaySkins
         return s;
     }
 
-    /// <summary>Styles compact text/toggle buttons (such as "As played" or the skin toggle) for <paramref name="skin"/>.</summary>
+    /// <summary>Styles compact text/toggle buttons (such as "As played") for <paramref name="skin"/>.</summary>
     public static void ApplyCompactButton(Button button, OverlaySkin skin, bool active = false)
     {
         button.SetMeta(LatchedMetaKey, false);

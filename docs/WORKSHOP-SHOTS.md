@@ -42,7 +42,7 @@ In the order they should appear on the page. **P** is Playback's item, **R** the
 | 1 | P | **The overlay in a boss fight**, VHS look | Silent win, floor 33 (The Insatiable), turn 3 | Boss, hand, the overlay with the Floors strip open |
 | 2 | P, R | **Run History with the tape icon** | Silent win's page | The whole page, the icon under the portrait |
 | 3 | P | **Choosing a turn** | Silent win's page, click floor 7 (Phantasmal Gardeners) | The small panel with the turns and End |
-| 4 | P | **The Slay the Spire 2 look** | As shot 1; Details, then Skin | The same moment as shot 1, so the two compare |
+| 4 | P | **The Slay the Spire 2 look** | As shot 1, with Slay the Spire 2 picked first: main menu, Mods, Cairn Playback | The same moment as shot 1, so the two compare |
 | 5 | P | **Attention** | Played solo, floor 5 (Shrinker Beetle), turn 2 | The Attention section open with several lines |
 | 6 | P | **Co-op, Watch as** | Steam co-op, floor 16 (Vantom), watched as player 1, turn 3 | Both characters, the boss, the Watch as row |
 | 7 | P | **Attention at a shop, in co-op** | Steam co-op, floor 14 (the merchant), watched as player 2, before the first purchase | The shop, its "Shop: …" line, what each player looked at |
