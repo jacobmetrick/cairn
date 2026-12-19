@@ -977,6 +977,21 @@ On solomon (Linux) this version still crashed at `RefCounted::unreference`, four
 crashed; a player's launch is unchanged. `t0.ps1` allows exactly the four lines of `ReleasePinned` and refuses `Unsafe.` and `MemoryMarshal.` elsewhere (all three T0s). Proof: the
 stress test again, 120 of 120 clean. On solomon (Linux): no crash in its first two full runs, about 1.8 a run before (`docs/HEADLESS-CRASH.md`).
 
+0.50.8: four bugs the scripts for the old tapes' situations found (sts2-envs `docs/OLD-TAPE-COVERAGE.md`).
+**A co-op run continued on a rewards screen, where a teammate acted first.** The players' machines load side by side, so a teammate's reward or a mod's
+message can be on the tape before this machine's `room-enter`, the reload's echo. The search for that echo stopped there, and the replay waited 20 s for a
+room entry of its own. `MarkResumeEchoes` passes over other players' records up to the room entry now, and `ResumeReload` looks on to the same echoes.
+**A teammate's hook action behind Headbutt's open choice**, with a card clicked behind Headbutt already: on the tape the card is 21, the hook action 22, the
+resume 23. The replay queues the card only at its step, so it held the hook action for it and the resume took 22. Such a hook action now gets its
+recorded ID as the game queues it (`ReplayScript.HookActionId`) and is not held; where the tape does not explain every ID between, it keeps the game's.
+(A take-over's branch differed behind Headbutt for another reason, in the Recorder: 1.27.2.)
+**A Back to a first run's starting map** (no Neow: floor 0 is the map). A checkpoint at a run's start (point 0) holds the game's empty placeholder map, as it
+is saved before the act's map is made; a load leaves it out, so the game makes the map from the seed (`CheckpointLoad.DropPlaceholderMap`).
+**No 3 s wait in an event where only other players' options are still open**, watched as another player than the one who recorded: the game keeps all players'
+option tasks in one list, so a teammate's counted as the watched player's (`RoomScreens.OnlyOthersOptionsWait`).
+Proof (2026-12-18, v0.114.0 and v0.115.0): each bug's own tapes, as the players it concerned, clean; a mod's message released before the run (net message
+key 8) replayed for the first time, clean. Not tried: a take-over right behind Headbutt whose source tape still has cards queued there.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
