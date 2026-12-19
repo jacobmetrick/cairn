@@ -220,3 +220,7 @@ a move; a run won (0QMW9DE588F4) and one lost (CBT4L75XT6UB) keep their game ove
 The branches recorded there, a branch of a branch among them, replay clean from the start, with Backs too. v0.115.0: 188 and
 N01X the same, 5GA605Z88E8V's death. A script that gives up while the game is still changing rooms records an end the
 replay runs past (N01X: one shuffle more); not handled.
+
+**Run 2026-12-18** (v0.114.0; Playback 0.50.9, Recorder 1.27.3), cards left behind (section 3): QUICKTAPE1 taken over in the overlay right after
+Headbutt with two cards queued (#184) and with one (#186), End Turn, Give Up; both branches replay clean (42 and 43 checksums). Recorder
+1.27.2's branch from #184 differs at Headbutt's checksum alone. sts2-envs `tools\Replay-Controls.ps1` does the first on `solo-quick`'s tape.
