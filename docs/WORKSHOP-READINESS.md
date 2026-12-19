@@ -135,7 +135,7 @@ Next come Traditional Chinese (11 items), Japanese and Korean (8 each); no other
 The descriptions (`recorder/workshop/description.txt`, `playback/workshop/description.txt`) are in Steam's BBCode
 (`[h2]`, `[list]`, `[b]`, `[url=…]`); check they render on the item pages. Then, on each item page (the user, 2026-12-17):
 
-- [ ] **Screenshots and a short video** (shot list: `docs/WORKSHOP-SHOTS.md`; the eight screenshots are taken and chosen, 2026-12-19; the video is cut the same day, `tapes\shots\video\cairn-video.mp4`, to go on YouTube). Add them with the item page's "Add/edit images & videos": Run History with the
+- [ ] **Screenshots and a short video** (shot list: `docs/WORKSHOP-SHOTS.md`; the eight screenshots are taken and chosen, 2026-12-19; the video is cut and approved the same day, `tapes\shots\video\cairn-video.mp4`, to go on YouTube). Add them with the item page's "Add/edit images & videos": Run History with the
   tape icon and Show tape file; the overlay mid-fight (both skins); the floor strip; Back and turn seeks; Watch as in
   co-op; the Attention panel. Steam takes images and YouTube videos there; record a short clip of a seek and a Back.
 - [ ] **A pinned "Report problems here" discussion** on each item, pointing to the Discord server's #bug-reports and

@@ -3,7 +3,7 @@
 For step 5 of `docs/WORKSHOP-READINESS.md`, before the two items go public. Written 2026-12-18.
 
 **The eight screenshots are taken** (2026-12-19, Playback 0.50.10, Recorder 1.27.3, 1920x1080): the main checkout's git-ignored
-`tapes\shots\final\`, named by the numbers below, with `all-eight.png` as an overview. The user went through them the same day and left out two repeats: Take over (the same fight as shot 1; the video shows it) and Show tape file (the same page as shot 2). **The video is recorded and cut** (2026-12-19): `tapes\shots\video\cairn-video.mp4`, 66 seconds, not uploaded.
+`tapes\shots\final\`, named by the numbers below, with `all-eight.png` as an overview. The user went through them the same day and left out two repeats: Take over (the same fight as shot 1; the video shows it) and Show tape file (the same page as shot 2). **The video is recorded and cut** (2026-12-19): `tapes\shots\video\cairn-video.mp4`, 66 seconds; the user approved it the same day. Their upload to YouTube is left.
 
 ## Set-up
 
@@ -68,7 +68,7 @@ Short cross-fades join the parts. Seeks and Backs run at their real speed, with 
 
 **Languages** (the user, 2026-12-19): the English captions are in the picture, as YouTube can't switch subtitles on for every viewer; Chinese is a
 subtitle file for YouTube, `cairn-video.zh-Hans.srt` beside the video (Studio: the video, Subtitles, Add language, Chinese (Simplified), Upload file, With timing).
-The English `.srt` isn't needed there: it would show each caption twice.
+Its words are those of `workshop/description.schinese.txt`. `cut.ps1` also writes an English `.srt`: don't upload it, it would show each caption twice.
 
 **To record or cut it again.** The clips are in `tapes\shots\video\raw\` (git-ignored) with `cut.ps1`, which holds the cut points and the captions in
 both languages and renders with Windows' own `Windows.Media.Editing` (no ffmpeg). Once with `-Sound`; `to-wav.ps1` and `louder.js` make `loud.wav` of that, about
