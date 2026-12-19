@@ -1,4 +1,5 @@
 using System.Reflection;
+using Cairn.Mods;
 using MegaCrit.Sts2.addons.mega_text;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -52,6 +53,32 @@ internal static class CombatScreen
             throw new MissingMemberException("NCombatCardPile count");
         PileShownCount.SetValue(button, pile.Cards.Count);
         label.SetTextAutoSize(pile.Cards.Count.ToString());
+    }
+
+    private static readonly FieldInfo? ShownAt = typeof(NCombatCardPile).GetField("_showPosition", Any);
+    private static readonly FieldInfo? Sliding = typeof(NCombatCardPile).GetField("_positionTween", Any);
+
+    private static readonly FieldInfo? Stars = typeof(NCombatUi).GetField("_starCounter", Any);
+
+    /// <summary>What comes on the screen the first time it is needed and stays for the fight: the exhaust pile with its first card, the
+    /// star counter with a first star. The fight copy notes them, and a Back to before that moment takes them off (0.50.14).</summary>
+    public static (bool Exhaust, bool Stars) Shown(NCombatRoom room) =>
+        (room.Ui?.ExhaustPile?.Visible == true, (Stars?.GetValue(room.Ui) as Godot.CanvasItem)?.Visible == true);
+
+    public static void Show(NCombatRoom room, (bool Exhaust, bool Stars) was)
+    {
+        if (room.Ui?.ExhaustPile is { } exhaust) ShowExhaust(exhaust, was.Exhaust);
+        if (Stars?.GetValue(room.Ui) is Godot.CanvasItem stars) stars.Visible = was.Stars;
+    }
+
+    private static void ShowExhaust(NCombatCardPile button, bool show)
+    {
+        if (button.Visible == show) return;
+        (Sliding?.GetValue(button) as Godot.Tween)?.Kill();
+        button.Visible = show;
+        if (!show) { button.Disable(); return; }
+        if (ShownAt?.GetValue(button) is Godot.Vector2 at) button.Position = at;
+        button.Enable();
     }
 
     /// <summary>Returns what failed.</summary>
@@ -125,6 +152,7 @@ internal static class CombatScreen
             try { SetPileCount(button, player); }
             catch (Exception ex) { fails.Add("pile-count:" + ex.GetType().Name); }
         }
+        try { if (GameHas.Fool) FoolArrows.PutRow(room); } catch (Exception ex) { fails.Add("arrow-row:" + ex.GetType().Name); }
         try
         {
             if (room.Ui?.EndTurnButton is { } endTurn && EndTurnUnended != null) EndTurnUnended.Invoke(endTurn, new object[] { player });

@@ -23,6 +23,8 @@ namespace Cairn.Mods
             (nameof(RoomFlow), new GameLine(0, 113)),
             (nameof(MapVoteCall), new GameLine(0, 113)),
             (nameof(TopBarList), new GameLine(0, 113)),
+            (nameof(Fool), new GameLine(0, 113)),
+            (nameof(OstyPlacing), new GameLine(0, 113)),
             (nameof(HotkeyDispatch), new GameLine(0, 114)),
             (nameof(EncounterSeedReturned), new GameLine(0, 113)),
             (nameof(TreasureRounds), new GameLine(0, 114)),
@@ -60,6 +62,12 @@ namespace Cairn.Mods
 
         /// <summary>The top bar links its controls from one list.</summary>
         public static bool TopBarList => On(nameof(TopBarList), Line);
+
+        /// <summary>The Fool, whose arrows have nodes over the hand and in the enemies they hit.</summary>
+        public static bool Fool => On(nameof(Fool), Line);
+
+        /// <summary>The call that sizes Osty by its health says by its name that it places it too.</summary>
+        public static bool OstyPlacing => On(nameof(OstyPlacing), Line);
 
         /// <summary>The game runs a hotkey's action through one method.</summary>
         public static bool HotkeyDispatch => On(nameof(HotkeyDispatch), Line);

@@ -1,10 +1,15 @@
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using Cairn.Mods;
 using Godot;
+using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Monsters;
 using MegaCrit.Sts2.Core.MonsterMoves.Intents;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
@@ -34,12 +39,14 @@ internal static class EnemyNodes
 
     /// <summary>One enemy's node as the copy saw it. <see cref="Order"/>: its place among its siblings (which is drawn over
     /// which).</summary>
-    public sealed record Look(Vector2 Position, int Order, float Scale, float TempScale, float Hue, bool Interactable, string Intents);
+    public sealed record Look(Vector2 Position, int Order, float Scale, float TempScale, float Hue, bool Interactable, string Intents,
+        CreaturePose.Pose? Pose, List<ForgedBlades.Blade> Blades, (bool Exhaust, bool Stars)? Ui);
 
     private static bool IsEnemy(Creature c) => c.Side == CombatSide.Enemy;
 
-    /// <summary>Enemies, and since 0.50.10 the players: a fight can shrink or move them too (the Shrinker Beetle, The Insatiable).</summary>
-    private static bool IsNoted(Creature c) => IsEnemy(c) || c.IsPlayer;
+    /// <summary>Enemies, since 0.50.10 the players (a fight can shrink or move them too: the Shrinker Beetle, The Insatiable), and
+    /// since 0.50.14 their pets.</summary>
+    private static bool IsNoted(Creature c) => IsEnemy(c) || c.IsPlayer || c.PetOwner != null;
 
     private static string NameOf(Creature c) => c.IsPlayer ? "the player's character" : $"{c.Monster?.Id.Entry ?? "enemy"} {c.CombatId}";
 
@@ -54,7 +61,8 @@ internal static class EnemyNodes
     }
 
     private static Look Of(NCreature node) => new(node.Position, node.GetIndex(), node.Visuals.DefaultScale,
-        TempScale?.GetValue(node) is float t ? t : 1f, Hue?.GetValue(node.Visuals) is float h ? h : NoHue, node.IsInteractable, Intents(node));
+        TempScale?.GetValue(node) is float t ? t : 1f, Hue?.GetValue(node.Visuals) is float h ? h : NoHue, node.IsInteractable, Intents(node),
+        CreaturePose.Of(node), ForgedBlades.Of(node), LocalContext.IsMe(node.Entity) && NCombatRoom.Instance is { } room ? CombatScreen.Shown(room) : null);
 
     /// <summary>
     /// A node for an enemy the write-back brought back, made by the game's <c>AddCreature</c>, with the place and look the copy
@@ -77,8 +85,58 @@ internal static class EnemyNodes
         if (now.Hue != look.Hue && look.Hue != NoHue) node.SetScaleAndHue(look.Scale, look.Hue);
         if (node.Visuals.DefaultScale != look.Scale) node.SetDefaultScaleTo(look.Scale, 0);
         if (now.TempScale != look.TempScale) node.ScaleTo(look.TempScale, 0);
-        if (now.Position != look.Position) node.Position = look.Position;
+        bool osty = node.Entity.Monster is Osty;
+        if (now.Position != look.Position && !osty) node.Position = look.Position;
+        if (node.Entity is { IsMonster: false } or { PetOwner: not null }) Wake(node, look);
+        if (osty) Grow(node, look);
+        if (GameHas.Fool) FoolArrows.Put(node);
+        CreaturePose.Put(node, look.Pose);
+        ForgedBlades.Put(node, look.Blades);
     }
+
+    /// <summary>A player or a pet that fell keeps its node, lying down and without its health bar. (A fallen enemy's is made again.)</summary>
+    private static void Wake(NCreature node, Look look)
+    {
+        if (node.IsInteractable == look.Interactable) return;
+        if (look.Interactable && node.Entity.IsAlive) node.StartReviveAnim();
+        else if (!look.Interactable && node.Entity.IsDead) 
+        {
+            node.DisableInteractionForDeath();
+            // As the fall leaves it: there, but seen through. (A revival only draws it again.)
+            if (StateDisplay?.GetValue(node) is CanvasItem bar) bar.Modulate = bar.Modulate with { A = 0 };
+        }
+    }
+
+    private static readonly FieldInfo? StateDisplay = typeof(NCreature).GetField("_stateDisplay", Any);
+    private static readonly FieldInfo? Scaling = typeof(NCreature).GetField("_scaleTween", Any);
+
+    /// <summary>Osty is as large as its health, and stands further out the larger it is; fallen, it is at its smallest.</summary>
+    private static void Grow(NCreature node, Look look)
+    {
+        (Scaling?.GetValue(node) as Tween)?.Kill();
+        if (!LocalContext.IsMe(node.Entity.PetOwner)) node.Position = look.Position;
+        float health = OstyHealth(node.Entity);
+        if (GameHas.OstyPlacing) OstyPlaced.Put(node, health);
+        else OstyScaled.Put(node, health);
+    }
+
+    [GameNeeds(nameof(GameHas.OstyPlacing))]
+    private static class OstyPlaced
+    {
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void Put(NCreature node, float health) => node.ScaleAndPositionOsty(health, 0);
+    }
+
+    [GameLacks(nameof(GameHas.OstyPlacing))]
+    private static class OstyScaled
+    {
+        private static readonly MethodInfo? Scale = AccessTools.Method(typeof(NCreature), "OstyScaleToSize");
+        public static void Put(NCreature node, float health) => Scale?.Invoke(node, new object[] { health, 0.0 });
+    }
+
+    private static float OstyHealth(Creature cr) => cr.IsDead ? 0 : cr.MaxHp;
+
+    private static float OstyScale(Creature cr) => Mathf.Lerp(Osty.ScaleRange.X, Osty.ScaleRange.Y, Mathf.Clamp(OstyHealth(cr) / 150f, 0f, 1f));
 
     /// <summary>A creature's node, also while it plays its death.</summary>
     public static NCreature? Of(NCombatRoom room, Creature cr) => room.GetCreatureNode(cr) ?? room.RemovingCreatureNodes.FirstOrDefault(n => n.Entity == cr);
@@ -93,14 +151,10 @@ internal static class EnemyNodes
         foreach (var (cr, look) in noted.OrderBy(kv => kv.Value.Order))
         {
             if (room.GetCreatureNode(cr) is not { } node) continue;
-            var was = node.Position;
             Wear(node, look);
-            if (cr.IsPlayer)
+            if (!IsEnemy(cr))
             {
-                // A pet stands by its player, and what moves the one moves the other.
-                if (node.Position != was)
-                    foreach (var pet in cr.Pets)
-                        if (room.GetCreatureNode(pet) is { } by) by.Position += node.Position - was;
+                if (look.Ui is { } ui) CombatScreen.Show(room, ui);
                 continue;
             }
             if (node.GetIndex() != look.Order && node.GetParent() is { } parent) parent.MoveChild(node, Math.Min(look.Order, parent.GetChildCount() - 1));
@@ -146,9 +200,18 @@ internal static class EnemyNodes
             string name = NameOf(cr);
             if (room.GetCreatureNode(cr) is not { } node || !GodotObject.IsInstanceValid(node)) { found.Add($"{name} has no node"); continue; }
             var now = Of(node);
-            if (now.Position.DistanceTo(was.Position) > 1f) found.Add($"{name} stands at {P(now.Position)}, stood at {P(was.Position)}");
+            bool osty = cr.Monster is Osty;
+            var stood = osty && LocalContext.IsMe(cr.PetOwner) && room.GetCreatureNode(cr.PetOwner!.Creature) is { } owner ? owner.Position + NCreature.GetOstyOffsetFromPlayer(cr) : was.Position;
+            if (now.Position.DistanceTo(stood) > 1f) found.Add($"{name} stands at {P(now.Position)}, stood at {P(stood)}");
             if (IsEnemy(cr) && now.Intents != was.Intents) found.Add($"{name} shows intent \"{now.Intents}\", showed \"{was.Intents}\"");
             if (Math.Abs(now.Scale * now.TempScale - was.Scale * was.TempScale) > 0.001f) found.Add($"{name} has scale {N(now.Scale * now.TempScale)}, had {N(was.Scale * was.TempScale)}");
+            if (osty && room.SceneContainer.IsAncestorOf(node.Visuals) && Math.Abs(node.Visuals.Scale.X / node.Visuals.DefaultScale - OstyScale(cr)) > 0.01f)
+                found.Add($"{name} is drawn at {N(node.Visuals.Scale.X / node.Visuals.DefaultScale)} for {cr.MaxHp} health{(cr.IsDead ? ", fallen" : "")}, not {N(OstyScale(cr))}");
+            if (GameHas.Fool && FoolArrows.Count(node) is var (shown, held) && shown != held) found.Add($"{name} shows {shown} stuck arrow(s), has {held}");
+            if (was.Ui is { } ui && now.Ui != ui) found.Add($"the exhaust pile and star counter are shown {now.Ui}, were {ui}");
+            if (!IsEnemy(cr) && now.Interactable != was.Interactable) found.Add($"{name} is {(now.Interactable ? "up" : "down")}, was {(was.Interactable ? "up" : "down")}");
+            if (!CreaturePose.Same(now.Pose, was.Pose)) found.Add($"{name} stands as \"{now.Pose}\", stood as \"{was.Pose}\"");
+            if (!ForgedBlades.Same(now.Blades, was.Blades)) found.Add($"{name} has {now.Blades.Count} forged sword(s) beside it, had {was.Blades.Count}, or of another size");
             if (Math.Abs(now.Hue - was.Hue) > 0.001f) found.Add($"{name} has another hue");
             if (IsEnemy(cr) && now.Interactable != was.Interactable) found.Add($"{name} can{(now.Interactable ? "" : "not")} be pointed at, could{(was.Interactable ? "" : " not")}");
         }

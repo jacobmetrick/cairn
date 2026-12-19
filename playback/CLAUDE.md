@@ -1044,6 +1044,16 @@ act and room loads slowed (885 Backs), and at normal speed COOPACTS01's host, BA
 hosts (v0.111.1), ZA1D8XB8TS64's host (v0.115.0), clean; COOPACTS01's joiner but for its won run's end, as before (0.40.3). A jump during a room move was not caught in the act: covered by the same wait, not proven.
 Open, the same on 0.50.12: in a v0.111.1 shop two Backs in a row (#566 to #565 to #564, COOPACTS01 1797662526's host), then the teammate's purchase again, stop with "Card SIC_EM already has an owner".
 
+0.50.14: **what a fight leaves on the screen goes back with a Back.** Found by the user while recording the Workshop video: a jump from turn 3 back to turn 2 left Vantom's tail as on turn 3,
+and the Regent's forged sword stayed beside them (and a second one came as it was forged again). The game changes such things as moves and cards are played and never looks back. The fight
+copy notes them with each creature's node (`EnemyNodes`), puts them back, and `Differences` compares them, so `--cairn-check-back` fails on them: the standing animations, the animator's own and
+those on the tracks above it (`CreaturePose`; a state nothing leads back to, as the Slumbering Beetle's sleep, is kept itself); forged swords (`ForgedBlades`); pets, with Osty's size and place by its
+health and a fallen player's or pet's getting up (`EnemyNodes.Grow`, `Wake`); the Fool's arrow row and the arrows stuck in an enemy (`FoolArrows`, not in the v0.111 game); the exhaust pile and the star counter, which come
+up with their first card and star (`CombatScreen.Show`). Two new facts in `GameHas`: `Fool`, `OstyPlacing`.
+Proof (2026-12-19): `every:1`, clean: 4D01K392AJNX (v0.111.1, 374 Backs), 0VSKKWZQY9D2 (Fool), 9LJM56441HVB and U8212Q653QEF (Necrobinder; v0.114.0, 2,188 Backs), ZA1D8XB8TS64's host (v0.115.0, 578). With the putting back
+switched off the same check found 12 faults on the first (Vantom, swords, the Fuzzy Wurm Crawler's puffed stand), and with that of Osty and the arrows off 34, 74 and 39 on the next three.
+Left for a session of its own: the sleeping Zzz, Thieving Hopper's stolen card, Test Subject's colour, and a survey for more.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

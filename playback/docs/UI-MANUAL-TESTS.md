@@ -806,3 +806,12 @@ Found by the checks of 0.50.10, the same on 0.50.9, both fixed in 0.50.12:
 - **Fixed: a seek to a fight whose first turn start had a console command typed in it** (188…8728 on v0.114.0, floors 14 and 15): the load's turn
   start was past before the replay held it (`TurnStartConsole`), so the command ran 10 s late and one checksum differed. It is held from before the load
   now. Only runs with console commands.
+
+## Z. What a fight leaves on the screen (0.50.14)
+
+| # | Do | Expect |
+|---|---|---|
+| Z1 | 4D01K392AJNX floor 17 (Vantom): turn 1, Next turn twice, Previous turn | On turn 2 the tail blade is raised again, as it was (before: hanging, as on turn 3) |
+| Z2 | The same fight: play to turn 6, then turn 3 from the strip | No sword beside the Regent, no exhaust pile at the lower right (before: both stayed); played on, one sword from the end of turn 4 |
+| Z3 | A Necrobinder fight: go back past a summon, past Osty's fall, and past its return | Osty's size, place, and lying or standing as at that moment |
+| Z4 | A Fool fight: go back past an arrow shot into an enemy, and past its return | The arrow is in the enemy or not, and in the row over the hand or not, as at that moment |
