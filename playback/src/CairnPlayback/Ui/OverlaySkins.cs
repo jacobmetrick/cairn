@@ -20,8 +20,6 @@ internal static class OverlaySkins
 
     public static readonly Color VhsGreen = new(0.224f, 1f, 0.478f, 1f);
     public static readonly Color VhsGreenGhost = new(0.095f, 0.21f, 0.125f, 0.46f);
-    public static readonly Color VhsCyan = new(0.24f, 0.94f, 0.92f, 1f);
-    public static readonly Color VhsCyanGhost = new(0.075f, 0.20f, 0.20f, 0.46f);
     public static readonly Color VhsAmber = new(1f, 0.68f, 0.20f, 1f);
     public static readonly Color VhsRed = new(1f, 0.34f, 0.32f, 1f);
     public static readonly Color VhsText = new(0.87f, 0.91f, 0.93f, 1f);
@@ -861,7 +859,7 @@ internal static class OverlaySkins
 
     /// <summary>
     /// Option 2 top header bezel for the VHS skin: "CAIRN PLAYBACK" + glowing status LED on the left, and a taller,
-    /// double-beveled smoked-glass mini-VFD counter ("▶  T 02/05   042/186", with the cyan turn readout empty
+    /// double-beveled smoked-glass mini-VFD counter ("▶  T 02/05   042/186", with the turn readout unlit
     /// outside an active fight) with diagonal glass glare on the right.
     /// </summary>
     internal sealed class VhsBezel
@@ -986,7 +984,7 @@ internal static class OverlaySkins
             }
 
             // 1. State glyph on the left (play triangle, pause bars, or stuck exclamation).
-            DrawStateGlyph(img, state, 14, 12, 22, 32);
+            DrawStateGlyph(img, state, 14, 12, 34, 32);
 
             // 2. Current / Total decision counter on the right ("042/186" or "0042/1250" when total >= 1000).
             int width = total >= 1000 || current >= 1000 ? 4 : 3;
@@ -1016,9 +1014,9 @@ internal static class OverlaySkins
             for (int i = 0; i < width; i++)
                 DrawSevenSeg(img, totX + i * step, y0, digitW, digitH, DigitMask(totStr[i]), totColor, VhsGreenGhost);
 
-            // 3. Active fight turn counter in the middle ("T 02/05" in classic VFD cyan); empty outside an active fight.
-            if (currentTurn > 0 && totalTurns > 0)
+            // 3. The fight's turn counter in the middle ("T 02/05"); outside an active fight all of it stays, unlit.
             {
+                bool lit = currentTurn > 0 && totalTurns > 0;
                 int tWidth = totalTurns >= 100 || currentTurn >= 100 ? 3 : 2;
                 string tFmt = tWidth == 3 ? "000" : "00";
                 string tCurStr = currentTurn.ToString(tFmt, System.Globalization.CultureInfo.InvariantCulture);
@@ -1039,22 +1037,21 @@ internal static class OverlaySkins
                 int zoneRight = x0 - 30;
                 int tx = zoneLeft + Math.Max(0, (zoneRight - zoneLeft - blockW) / 2);
 
-                var tPrefixColor = new Color(0.18f, 0.80f, 0.80f, 1f);
-                var tSlashColor = new Color(0.19f, 0.78f, 0.78f, 1f);
-                var tTotColor = new Color(0.19f, 0.82f, 0.82f, 1f);
+                // Unlit, the slash's rows overlap, so each is fainter to come out as dark as a segment.
+                var tSlashColor = lit ? slashColor : new Color(VhsGreenGhost, VhsGreenGhost.A * 0.57f);
 
-                DrawTurnPrefixT(img, tx, y0 + digitH - prefixH, prefixW, prefixH, tPrefixColor);
+                DrawTurnPrefixT(img, tx, y0 + digitH - prefixH, prefixW, prefixH, lit ? slashColor : VhsGreenGhost, lit ? 0.18f : 0f);
 
                 int dStart = tx + prefixW + prefixGap;
                 for (int i = 0; i < tWidth; i++)
-                    DrawSevenSeg(img, dStart + i * tStep, y0, tDigitW, digitH, DigitMask(tCurStr[i]), VhsCyan, VhsCyanGhost);
+                    DrawSevenSeg(img, dStart + i * tStep, y0, tDigitW, digitH, lit ? DigitMask(tCurStr[i]) : 0, VhsGreen, VhsGreenGhost);
 
                 int tSlashX = dStart + tGroupW + tSlashPad;
-                DrawSlash(img, tSlashX, y0 + 2, tSlashW - 8, digitH - 4, tSlashColor);
+                DrawSlash(img, tSlashX, y0 + 2, tSlashW - 8, digitH - 4, tSlashColor, lit ? 0.22f : 0f);
 
                 int tTotX = tSlashX + tSlashW;
                 for (int i = 0; i < tWidth; i++)
-                    DrawSevenSeg(img, tTotX + i * tStep, y0, tDigitW, digitH, DigitMask(tTotStr[i]), tTotColor, VhsCyanGhost);
+                    DrawSevenSeg(img, tTotX + i * tStep, y0, tDigitW, digitH, lit ? DigitMask(tTotStr[i]) : 0, totColor, VhsGreenGhost);
             }
 
             // 4. Faux-glass diagonal specular glare across the upper-left + subtle top glass highlight.
@@ -1089,43 +1086,44 @@ internal static class OverlaySkins
             return ImageTexture.CreateFromImage(img);
         }
 
-        private static void DrawTurnPrefixT(Image img, int x0, int y0, int w, int h, Color color)
+        private static void DrawTurnPrefixT(Image img, int x0, int y0, int w, int h, Color color, float haloAlpha)
         {
             const int barH = 5, stemW = 5;
-            FillRectGlow(img, x0, y0, w, barH, color, 0.18f);
-            FillRectGlow(img, x0 + (w - stemW) / 2, y0 + barH, stemW, h - barH, color, 0.18f);
+            FillRectGlow(img, x0, y0, w, barH, color, haloAlpha);
+            FillRectGlow(img, x0 + (w - stemW) / 2, y0 + barH, stemW, h - barH, color, haloAlpha);
         }
 
+        /// <summary>Play and pause partly over each other (pause a little to the right, so each can be told), as a display's fixed segments: the one that is not on stays, unlit.</summary>
         private static void DrawStateGlyph(Image img, char state, int x0, int y0, int w, int h)
         {
-            if (state == '>')
+            const int playX = 5, playW = 22;
+            bool Play(int x, int y) => x >= playX && x - playX < (int)((1f - MathF.Abs((y - h * 0.5f) / (h * 0.5f))) * playW);
+            bool Pause(int x, int y) => y >= 2 && y < h - 2 && (x is >= 14 and < 21 || x is >= 26 and < 33);
+
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    if (Play(x, y) || Pause(x, y)) BlendPixel(img, x0 + x, y0 + y, VhsGreenGhost);
+
+            if (state is '>' or '|')
             {
                 for (int y = 0; y < h; y++)
-                {
-                    float ny = MathF.Abs((y - h * 0.5f) / (h * 0.5f));
-                    int span = (int)((1f - ny) * w);
-                    for (int x = 0; x < span; x++) BlendGlowPixel(img, x0 + x, y0 + y, VhsGreen);
-                }
-            }
-            else if (state == '|')
-            {
-                FillRectGlow(img, x0 + 2, y0 + 2, 7, h - 4, VhsGreen);
-                FillRectGlow(img, x0 + 14, y0 + 2, 7, h - 4, VhsGreen);
+                    for (int x = 0; x < w; x++)
+                        if (state == '>' ? Play(x, y) : Pause(x, y)) BlendGlowPixel(img, x0 + x, y0 + y, VhsGreen);
             }
             else
             {
-                FillRectGlow(img, x0 + 9, y0 + 2, 6, h - 12, VhsRed);
-                FillRectGlow(img, x0 + 9, y0 + h - 7, 6, 6, VhsRed);
+                FillRectGlow(img, x0 + 14, y0 + 2, 6, h - 12, VhsRed);
+                FillRectGlow(img, x0 + 14, y0 + h - 7, 6, 6, VhsRed);
             }
         }
 
-        private static void DrawSlash(Image img, int x0, int y0, int w, int h, Color color)
+        private static void DrawSlash(Image img, int x0, int y0, int w, int h, Color color, float haloAlpha = 0.22f)
         {
             for (int y = 0; y < h; y++)
             {
                 float t = 1f - y / (float)(h - 1);
                 int x = x0 + (int)(t * w);
-                FillRectGlow(img, x, y0 + y, 4, 2, color);
+                FillRectGlow(img, x, y0 + y, 4, 2, color, haloAlpha);
             }
         }
 

@@ -1110,6 +1110,10 @@ and ZA1D8XB8TS64's host (v0.115.0, co-op): no Back by a fight copy (about 2,000)
 things can still differ, as it plays fast (the clam one size smaller, an owl flying or not): the check only reports those. All 14 panel scripts clean. Seen, not from this (0.50.17 too): on v0.111.1 two of the scripts, with Backs, enter the
 room after their second boss with another count of the Rewards RNG.
 
+0.53.1, the user's look at 0.50.18's turn counter in a window: **the VHS display reads as one real display.** The turn counter is the decision counter's green, not cyan; outside a fight its `T 88/88` stays, unlit, as the digits' unlit
+segments do (`vfd turn empty` in the panel state still means that). Play and pause lie partly over each other at fixed places, the one that is not on unlit (a stuck replay's `!` over both). From 100 turns on the counter has three narrower digits a
+side; it stops at 999. Proof (2026-12-19, v0.115.0, env `cn-vhs-look`): pictures of a window in a fight, on its rewards, paused, playing, stuck, and at 102/103 (a throwaway build that adds 100), approved by the user.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
