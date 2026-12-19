@@ -392,7 +392,7 @@ internal static class StepBack
         var executor = RunManager.Instance.ActionExecutor;
         // The game settles first (a gate can come while the previous decision's effects still run), unless the replay is at
         // the target of the Back before, where it settled already.
-        if (_settledAt != here) await SettledAsync(rc);
+        bool settled = _settledAt == here || await SettledAsync(rc);
         _settledAt = -1;
         bool atChoice = step.Role == StepRole.Choice;
         bool inFight = CombatManager.Instance.IsInProgress;
@@ -522,6 +522,7 @@ internal static class StepBack
         _detail = $"checkpoint #{cp.Record} ({which})" + (targetInFight ? ", the fight replayed to the target" : "");
         rc.Log.Line($"Back: from record #{here} to #{target} by a load ({path}): {_detail}.");
         rc.PendingReload = new Reload(target, cp.Record, cp.Point, prefix + path, here);
+        rc.RoomMoveHeld = !settled;
         rc.Stop($"Back to record #{target}: loading checkpoint #{cp.Record}");
         return ReplayController.BackGate.Reload;
     }
@@ -594,10 +595,10 @@ internal static class StepBack
     /// a row. The executor alone is idle for a moment between a choice and the action it resumes (29NTCMDF6R1Q #1604: a
     /// copy written back while WAH_KI was still to resume, and the replay parted from the tape there).
     /// </summary>
-    private static async Task SettledAsync(ReplayController rc)
+    private static async Task<bool> SettledAsync(ReplayController rc)
     {
         int held = 0;
-        await rc.WaitUntilAsync(() =>
+        return await rc.WaitUntilAsync(() =>
         {
             // The move out of a rest site or a shop, waiting for the very message this step delivers, gets no further (0.49.1:
             // the 5 s ran out at each).
@@ -676,11 +677,35 @@ internal static class StepBack
     /// </summary>
     public static async Task<SeekResult> LoadInPlaceAsync(string tapeCopy, string target, Func<PlaybackTape, Checkpoint, ReplayController> make)
     {
+        await MovesOverAsync();
         var teardown = Stopwatch.StartNew();
         RunManager.Instance.CleanUp();
         TeardownMs = teardown.Elapsed.TotalMilliseconds;
         Loading = true;
         try { return await Seek.RunAsync(tapeCopy, target, ModEntry.Log, make); }
         finally { Loading = false; }
+    }
+
+    private const double ActChangeSeconds = 20, RoomMoveSeconds = 5;
+
+    /// <summary>
+    /// Before the teardown: an act change or a room move under way is let finish in the run it belongs to (0.50.13). The game
+    /// reads the run anew from <c>RunManager</c> after each of its waits (a fade, the act's assets), so one left running went
+    /// on in the run loaded next: it put that run into the next act's map room with the save's gold and decks, and the replay
+    /// took its events for its own (COOPACTS01 #1490 to #1488). A room move that waits for a teammate's message gets no
+    /// further (<see cref="ReplayController.RoomMoveHeld"/>), nor does an act entry that asks for a pick: not waited for.
+    /// </summary>
+    private static async Task MovesOverAsync()
+    {
+        bool Acts() => ActEntry.ChangingActs && ScreenAnswer.FindWaiting() == null;
+        bool Rooms() => GameBuild.IsChangingRooms && !ReplayController.LastRoomMoveHeld;
+        if (RunManager.Instance.DebugOnlyGetState() == null || !Acts() && !Rooms()) return;
+        var tree = (SceneTree)Engine.GetMainLoop();
+        var sw = Stopwatch.StartNew();
+        while (Acts() && sw.Elapsed.TotalSeconds < ActChangeSeconds || Rooms() && sw.Elapsed.TotalSeconds < RoomMoveSeconds)
+            await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        ModEntry.Log(Acts() || Rooms()
+            ? $"Load in place: the party's move was still under way after {sw.Elapsed.TotalSeconds:0.0} s (act change {ActEntry.ChangingActs}, room change {GameBuild.IsChangingRooms}); loading anyway."
+            : $"Load in place: waited {sw.Elapsed.TotalMilliseconds:0} ms for the party's move to end in the run it began in.");
     }
 }

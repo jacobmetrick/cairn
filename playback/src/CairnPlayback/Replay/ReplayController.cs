@@ -231,9 +231,16 @@ internal sealed partial class ReplayController
     /// <summary>Wall time and frames per kind of step (<c>Step timings</c> in the log).</summary>
     internal StepTimings Timings { get; } = new();
 
+    /// <summary>The room move under way waits for a teammate's message this replay will not deliver any more.</summary>
+    internal bool RoomMoveHeld { get; set; }
+
+    /// <summary><see cref="RoomMoveHeld"/> of the replay stopped last.</summary>
+    internal static bool LastRoomMoveHeld { get; private set; }
+
     public void Stop(string reason)
     {
         if (_stopped) return;
+        LastRoomMoveHeld = RoomMoveHeld || AtLeavingMessageTheGameWaitsFor;
         _stopped = true;
         Status = $"Stopped: {reason}";
         Unhook();

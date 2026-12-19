@@ -40,4 +40,27 @@ internal static class ActEntry
             Interlocked.Decrement(ref _entering);
         }
     }
+
+    private static int _leaving;
+
+    /// <summary>True while the party is on its way to the next act (<c>EnterNextAct</c>, which nobody waits for: after the last
+    /// act it enters the closing event without <c>EnterAct</c>), or an act is being entered.</summary>
+    public static bool ChangingActs => InProgress || Volatile.Read(ref _leaving) > 0;
+
+    [HarmonyPatch(typeof(RunManager), nameof(RunManager.EnterNextAct))]
+    private static class Leaving
+    {
+        private static void Postfix(ref Task __result)
+        {
+            if (__result.IsCompleted) return;
+            Interlocked.Increment(ref _leaving);
+            __result = Track(__result);
+        }
+
+        private static async Task Track(Task enterNextAct)
+        {
+            try { await enterNextAct; }
+            finally { Interlocked.Decrement(ref _leaving); }
+        }
+    }
 }

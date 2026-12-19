@@ -279,7 +279,7 @@ internal static class CheckRun
     private static async Task SettleBeforeLeavingAsync()
     {
         var rm = MegaCrit.Sts2.Core.Runs.RunManager.Instance;
-        bool Busy() => GameBuild.IsChangingRooms || rm.ActionExecutor.IsRunning || GameQueues.QueuedActions().Any();
+        bool Busy() => GameBuild.IsChangingRooms || ActEntry.ChangingActs || rm.ActionExecutor.IsRunning || GameQueues.QueuedActions().Any();
         if (!Busy()) return;
         var tree = (SceneTree)Engine.GetMainLoop();
         var sw = System.Diagnostics.Stopwatch.StartNew();

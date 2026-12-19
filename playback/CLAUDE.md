@@ -1030,9 +1030,19 @@ rewards differed too: the held turn start took its checksum as the replay stoppe
 waits for no such checksum and takes the last fight's leftovers from the next checkpoint (`Seek.LeftoversAfterFightEnd`, a player's phase not 0).
 Proof (2026-12-19): the tape of each as it failed before, clean: ZA1D8XB8TS64's host with a Back at every decision (571 decisions, 578 Backs), 188…8728 from all 20 floors and with a Back
 at every decision (127). `every:1` clean too on ZA1D8XB8TS64's joiner, both FIRSTCOOP1 tapes (v0.115.0), BACKTAPE1's host, CRUQVJX51EPJ's joiner and 9DW7SEPGPVPS
-(v0.114.0). Of all co-op tapes here only ZA1D8XB8TS64's host has such an early claim. COOPACTS01's joiner waits for its won run's end as on 0.50.10 (0.40.3). Open, seen once,
-on COOPACTS01's host: a Back at the teammate's skip message (#1490) while the party leaves for the next act. The old run's act change went on into the run just
-loaded: 8 differences at the next act's entry, right again after the next load. Not in 12 repeats (six each on 0.50.10 and this version).
+(v0.114.0). Of all co-op tapes here only ZA1D8XB8TS64's host has such an early claim. COOPACTS01's joiner waits for its won run's end as on 0.50.10 (0.40.3). A Back at the teammate's
+skip message (#1490) as the party leaves for the next act differed once on COOPACTS01's host: fixed in 0.50.13.
+
+0.50.13: **a Back or a jump while the party is on its way to the next act.** The game's act change is a task nobody waits for (`ActChangeSynchronizer`), and it reads the run
+anew from `RunManager` after each of its waits (the fade, the act's assets). A Back's load tore the run down in between, and the old act change went on in the run just loaded: that
+run entered the next act's map with the save's gold and decks, and the replay took its room and act entry for its own. An input waits for the act's entry (`ActEntry`), but
+the Back gate comes before that wait. Every load in place now lets an act change (20 s at most) and a room move (5 s) end first (`StepBack.MovesOverAsync`), and so does
+the check before the main menu; the way to the last act's closing event is tracked too. Not waited for: a move held for a teammate's message the stopped replay won't deliver.
+Proof (2026-12-19), with a throwaway delay of 2.5 s on the act's assets: 0.50.12 differed at once with `--cairn-check-back=1490:1`, the same 8 values as the one time it was seen, the act change
+logged as going on in another run; 0.50.13 is clean. From the overlay under that delay, a floor jump at #1490 landed on the next act's map in 0.50.12, on the rewards now. `every:1`: that tape with
+act and room loads slowed (885 Backs), and at normal speed COOPACTS01's host, BACKTAPE1's, BLITZTAPE2's and FOURTAPE01's hosts, CRUQVJX51EPJ's joiner, THREETAPE1's joiner2 (v0.114.0), MENDTAPE01's and UNDOTAPE1's
+hosts (v0.111.1), ZA1D8XB8TS64's host (v0.115.0), clean; COOPACTS01's joiner but for its won run's end, as before (0.40.3). A jump during a room move was not caught in the act: covered by the same wait, not proven.
+Open, the same on 0.50.12: in a v0.111.1 shop two Backs in a row (#566 to #565 to #564, COOPACTS01 1797662526's host), then the teammate's purchase again, stop with "Card SIC_EM already has an owner".
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
