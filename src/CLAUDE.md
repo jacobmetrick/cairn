@@ -59,6 +59,20 @@
   file a mod writes, and read only when the mod would be refused. The rest of each initializer is a method of its own
   (`Start`, `NoInlining`), so a game that lacks what it uses is refused instead of failing the initializer.
 
+### Texts (2026-12-19, `docs/research/LOCALIZATION.md`)
+
+What a player reads is in `<mod>/src/<Mod>/Texts/eng.json` and `zhs.json` (the game's language codes), embedded in the DLL; code has only keys.
+- **`Texts.cs`** (game-free): `Texts.Get(key, args)` is the text in the language shown, `Texts.Of(key, args)` a `UiText` that is shown in the player's language
+  (`Shown`) and logged in English (`English`). A missing key, text or language gives English. **`Texts.Game.cs`**: the game's language, read each
+  time (never subscribed to: the game turns itself to English for a moment for its statistics), and the game's font for it
+  (`TextsInGame.Theme()` on the root of every panel of ours, tooltips included). `Game/ModsScreenPanel.cs`: the settings rows both mods share, among them "Keep this
+  mod in English" (`keep_english` in `config.json`).
+- **A new or changed text:** both languages in the same change, whole sentences with `{0}` places (never joined from pieces), the words of
+  `*/workshop/description.schinese.txt` and the game's own, no spaces round numbers in Chinese; then `tools\texts-check.ps1 -Mod <mod> -Reviewed`. T0 fails without it.
+- **Stays English:** logs, test output, file names, the technical lines in Details and divergences.
+- **Another language:** one more `???.json` with the game's code, and a look at the widths.
+- The Chinese is a machine translation that no native speaker has read; the settings say so.
+
 ### What differs between game versions
 
 One DLL runs on all of them, so a difference is a question asked at run time (`docs/design/game-versions.md` 4.3):

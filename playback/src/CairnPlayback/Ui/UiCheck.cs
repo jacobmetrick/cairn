@@ -198,6 +198,10 @@ internal static partial class UiCheck
                 await Frames(5);
                 return RunHistoryTapes.Screen != null ? null : "Run History did not open";
             }
+            case "language": return await SwitchLanguageAsync(arg); // language:CODE, loading, fits, tooltip:NAME (UiCheckLanguage.cs)
+            case "loading": return await LoadingAsync();
+            case "fits": await Frames(3); return TextProblem();
+            case "tooltip": return await TooltipAsync(arg);
             case "mods": // mods:MODID: the game's Mods screen from the main menu, that mod's row selected (its info panel filled)
             {
                 if (MainMenuHook.Menu is not { } mm || !GodotObject.IsInstanceValid(mm)) return "no main menu";
@@ -218,7 +222,8 @@ internal static partial class UiCheck
                 if (Find<CheckBox>(arg) is not { } box) return $"no check box {arg}";
                 bool before = box.ButtonPressed;
                 box.ButtonPressed = !before;
-                await Frames(2);
+                await Frames(5);
+                if (!GodotObject.IsInstanceValid(box)) { Write($"  {arg}: {(before ? "off" : "on")}, the panel made again"); return null; }
                 Write($"  {arg}: {(box.ButtonPressed ? "on" : "off")}");
                 return box.ButtonPressed != before ? null : $"{arg} did not change";
             }

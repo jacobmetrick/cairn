@@ -76,6 +76,8 @@
   "overlay.playing": "Playing",
   "overlay.at_options": "Paused at the options: Step opens what was chosen",
   "overlay.at_decision": "Paused at the next decision",
+  "overlay.at_end": "At the end of the tape, no divergence",
+  "overlay.at_end_divergences": "At the end of the tape, {0} divergence(s)",
   "overlay.armed": "Your next move ends the replay and the run is yours (not saved). Resume replay goes back to the replay.",
   "overlay.end": "The tape ends here. Your next move ends the replay and the run is yours (not saved).",
   "session.loading_tape": "Loading the tape…",

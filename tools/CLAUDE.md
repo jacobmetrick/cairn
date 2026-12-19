@@ -11,6 +11,8 @@ Tools outside the mods (they may use anything; the Workshop rules bind only the 
   (`docs/WORKSHOP-READINESS.md` section 3). It never uploads.
 - `workshop-text/`: compares the Chinese titles and descriptions on the Workshop items with the files here and, with
   `-Apply` (ask the user each time), sets them (its `README.md`).
+- `texts-check.ps1`: the mods' texts in each language (`src/CLAUDE.md`, "Texts"): the same keys and places in every language, every
+  key used, and no English that changed since its translation. Each mod's T0 runs it; `-Reviewed` records a translation as done.
 - `cairn-tool/`: the CLI to inspect tapes (`info`, `dump`, `verify`; its `README.md`), on `src/Cairn.Tape` as source.
 - `migration-measures/`: the one command behind `docs/MIGRATION-MEASURES.md` and the generated tables of
   `docs/SCENARIO-INVENTORY.md` (its `README.md`). Python through uv.

@@ -12,6 +12,8 @@ item pages: `docs/WORKSHOP-READINESS.md`. **Every upload needs the user's yes, e
 - [ ] `description.txt` still true: features, game versions, numbers. Screenshots and video too, when the look changed.
 - [ ] After any change to it: `description.schinese.txt` updated to match, checked by a back-translation that has not seen
       the English, then `tools\workshop-text\workshop-text.ps1 -Reviewed`. T0 fails until this is done.
+- [ ] The mods' own texts are translated (T0's `tools\texts-check.ps1` fails on a new or changed one that is not). Big changes to
+      them: read back by someone, or an agent, who has not seen the English.
 - [ ] Merged to `main` and pushed.
 
 ## 2. Check
@@ -24,7 +26,7 @@ item pages: `docs/WORKSHOP-READINESS.md`. **Every upload needs the user's yes, e
       commits since the last release. When the regression is older than the code, it prints the command that runs it on this
       commit (about 40 minutes).
 - [ ] The regression runs the Linux game v0.114 only. What else changed has had its own game test: the other game versions,
-      co-op, the overlay's looks, controller (root `CLAUDE.md`, "Game tests").
+      co-op, the overlay's looks, controller, the Chinese interface when texts or the layout changed (root `CLAUDE.md`, "Game tests").
 - [ ] For a bigger change: played once in the real game, with the user.
 - [ ] The user has read the change notes and said yes to this upload.
 

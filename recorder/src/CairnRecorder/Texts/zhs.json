@@ -3,9 +3,9 @@
   "mod.description": "将每局游戏录制为本地的 .cairn 录像文件，可由 Cairn Playback 回放和跳转。不统计数据，不上传，不联网。",
   "settings.title": "Cairn Recorder 设置（机器翻译）",
   "settings.take_over": "录制接管的对局",
-  "settings.take_over_about": "在 Cairn Playback 中接管回放后，将你接下来的操作录制为一个新录像，作为原录像的分支。",
+  "settings.take_over_about": "在 Cairn Playback 中接管回放后，将你之后的操作录制为新录像，作为原录像的分支。",
   "settings.attention": "录制你查看的内容",
-  "settings.attention_about": "录制你查看过的卡牌、遗物和界面，以及每次奖励、商店和事件提供的选项，供 Cairn Playback 显示。每个录像会增加几 KB。从下一局游戏开始生效。",
-  "settings.machine_translated": "中文由机器翻译，可能有误。如发现错误，请到 Cairn Discord 告诉我们：discord.gg/7YFtcpJ8Bk",
-  "settings.keep_english": "此模组使用英文"
+  "settings.attention_about": "录制你查看过的卡牌、遗物和界面，以及每次奖励、商店和事件提供的选项，供 Cairn Playback 显示。每份录像会增加几 KB。从下一局游戏开始生效。",
+  "settings.machine_translated": "中文由机器翻译，可能有误。如发现错误，请告诉我们：discord.gg/7YFtcpJ8Bk",
+  "settings.keep_english": "此模组保持英文界面"
 }

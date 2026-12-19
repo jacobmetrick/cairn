@@ -1101,7 +1101,8 @@ internal static class ReplayOverlay
             _record!.Text = c == null ? "" : step == null ? Texts.Get("overlay.end_of_tape", c.Script.Steps.Count)
                 : Texts.Get("overlay.record", step.Record.Index, Shorten(TapeText.Plain(step.Record.Describe(), 400), 90))
                   + (c.Script.IsCoop && ReplayScript.OwnerOf(step.Record) is { } owner ? $" [{c.PlayerLabel(owner)}]" : "");
-            _status!.Text = c == null ? (s.Busy?.Shown ?? "") : (c.Waiting is { } w && c.PausedAt == null ? TapeText.Plain($"{c.Status}. {w}", 400) : c.PausedAt != null ? Texts.Get(playing ? "overlay.playing" : c.AtOptions ? "overlay.at_options" : "overlay.at_decision") : c.Status);
+            _status!.Text = c == null ? (s.Busy?.Shown ?? "") : (c.Waiting is { } w && c.PausedAt == null ? TapeText.Plain($"{c.Status}. {w}", 400) : c.PausedAt != null ? Texts.Get(playing ? "overlay.playing" : c.AtOptions ? "overlay.at_options" : "overlay.at_decision")
+                : c is { AtEnd: true, IsStopped: false } ? Texts.Get(c.Divergences.Count == 0 ? "overlay.at_end" : "overlay.at_end_divergences", c.Divergences.Count) : c.Status);
         }
         RefreshSeats(s);
         RefreshAttention(c);

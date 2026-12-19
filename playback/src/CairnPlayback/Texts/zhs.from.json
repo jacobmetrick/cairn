@@ -76,6 +76,8 @@
   "overlay.playing": "deaf6f9d",
   "overlay.at_options": "38a7c66a",
   "overlay.at_decision": "fe46b3e0",
+  "overlay.at_end": "e3ad8c31",
+  "overlay.at_end_divergences": "bb1b4fc2",
   "overlay.armed": "e7a47320",
   "overlay.end": "cb3f503e",
   "session.loading_tape": "aa0bc584",

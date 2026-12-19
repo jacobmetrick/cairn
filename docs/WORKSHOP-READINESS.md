@@ -81,7 +81,7 @@ What the uploader does (its source, and the first upload, 2026-12-18):
 `recorder/workshop/description.schinese.txt` and `playback/workshop/description.schinese.txt` are full Simplified Chinese
 translations of `description.txt` (4,701 and 5,351 bytes; English and Chinese together would pass Steam's 8000). They are
 machine-translated and were checked by an independent AI back-translation; no native speaker has reviewed them, and each
-says so at the top ("auto-translated, the English version takes precedence", and that the mods are in English only).
+says so at the top ("auto-translated, the English version takes precedence", and that the mods' Chinese interface is machine-translated too).
 
 Steam keeps a title and description per language. Mega Crit's uploader (v0.4.0) can't set the language, so
 `stage-workshop.ps1` leaves these files out and `tools/workshop-text` sends them, with the titles in

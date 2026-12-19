@@ -31,7 +31,14 @@ namespace Cairn.Mods
             check.AddThemeConstantOverride("h_separation", 10);
             check.AddThemeFontSizeOverride("font_size", 18);
             check.AddThemeColorOverride("font_color", Cream);
-            check.Toggled += on => set(on);
+            // The game's confirm (a controller, the keyboard) too; Godot's own is ui_accept.
+            check.GuiInput += e =>
+            {
+                if (!e.IsActionPressed(MegaCrit.Sts2.Core.ControllerInput.MegaInput.select, allowEcho: false) || e.IsActionPressed("ui_accept")) return;
+                check.AcceptEvent();
+                check.ButtonPressed = !check.ButtonPressed;
+            };
+            check.Toggled += now => set(now);
             return check;
         }
 

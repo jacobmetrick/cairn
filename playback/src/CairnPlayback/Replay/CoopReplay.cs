@@ -159,7 +159,7 @@ internal static class ReplayPlayerNames
         int slot = state.Players.ToList().FindIndex(p => p.NetId == playerId);
         if (slot < 0) return true;
         // One's own run: the real name from its .run (PlayerNames), else the slot.
-        __result = PlayerNames.Of(playerId) ?? $"Player {slot + 1}";
+        __result = PlayerNames.Of(playerId) ?? Texts.Get("player.name", slot + 1);
         return false;
     }
 }
