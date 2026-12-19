@@ -55,6 +55,7 @@ internal static class CheckpointLoad
             throw new InvalidDataException($"this game cannot read the checkpoint's save ({read.Status} {read.ErrorMessage})");
         if (SaveModels.Require(save) is { Count: > 0 } dropped)
             log($"the save sets {dropped.Count} propert{(dropped.Count == 1 ? "y" : "ies")} that are not saved ones; left out: {string.Join(", ", dropped.Distinct().Take(10))}");
+        if (DropPlaceholderMap(save)) log($"checkpoint #{cp.Record} was saved before the act's map was made: the game makes it, as it did in the recording.");
         bool coop = save.Players.Count > 1;
         if (coop && (localNetId is not { } local || !save.Players.Any(p => p.NetId == local)))
             throw new NotSupportedException($"the save has {save.Players.Count} players and the tape does not name one of them as its seat (header key 142)");
@@ -89,6 +90,22 @@ internal static class CheckpointLoad
         if (save.PreFinishedRoom is { IsPreFinished: true }) RestoreCombatLeftovers(state, cp);
         t.LoadRunMs = sw.Elapsed.TotalMilliseconds;
         return state;
+    }
+
+    /// <summary>
+    /// A recording's start (point 0 at the run's start) is saved before the game makes the first act's map, so the save holds the
+    /// game's empty placeholder (<c>NullActMap</c>: no points), and a load would take that for the map. A run that starts
+    /// at Neow never loads this save (its floor 1 has its own), but a profile's first run starts on the map itself: a Back to its first map
+    /// vote loaded it, and the move threw as its room was not on the map (FIRSTTAPE1 `12:1`). Without the placeholder the game makes
+    /// the map from the run's seed as it did then, a first run's starting fight with it (<c>RunManager.GenerateMap</c>).
+    /// </summary>
+    private static bool DropPlaceholderMap(SerializableRun save)
+    {
+        if (save.CurrentActIndex < 0 || save.CurrentActIndex >= save.Acts.Count) return false;
+        var act = save.Acts[save.CurrentActIndex];
+        if (act.SavedMap is not { Points.Count: 0 }) return false;
+        act.SavedMap = null;
+        return true;
     }
 
     /// <summary>A load the game never finishes is given up: the replay then goes back to the main menu. Real loads take a few seconds.</summary>
