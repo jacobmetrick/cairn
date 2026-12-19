@@ -3,7 +3,7 @@
 For step 5 of `docs/WORKSHOP-READINESS.md`, before the two items go public. Written 2026-12-18.
 
 **The eight screenshots are taken** (2026-12-19, Playback 0.50.10, Recorder 1.27.3, 1920x1080): the main checkout's git-ignored
-`tapes\shots\final\`, named by the numbers below, with `all-eight.png` as an overview. The user went through them the same day and left out two repeats: Take over (the same fight as shot 1; the video shows it) and Show tape file (the same page as shot 2). The video is still to be made.
+`tapes\shots\final\`, named by the numbers below, with `all-eight.png` as an overview. The user went through them the same day and left out two repeats: Take over (the same fight as shot 1; the video shows it) and Show tape file (the same page as shot 2). **The video is recorded and cut** (2026-12-19): `tapes\shots\video\cairn-video.mp4`, 62 seconds, not uploaded.
 
 ## Set-up
 
@@ -49,24 +49,29 @@ In the order they should appear on the page. **P** is Playback's item, **R** the
 The Recorder has nothing on screen during a run, so its page gets shots 2 and 8, and shot 1 with a caption saying
 that Cairn Playback is showing a run the Recorder taped.
 
-## Video: one clip, 45 to 60 seconds
+## Video: one clip, about a minute
 
-No voice; a short caption for each part. Record at 1920x1080 and 60 frames a second, with the game's music off and its
-sound effects on. Steam co-op is another game version, so its part is recorded in another test copy. It goes on YouTube (Steam takes a YouTube link on the item page) and needs the user's own account.
+Cut on 2026-12-19 from seven clips the user recorded by hand (Playback 0.50.12 to 0.50.15, Recorder 1.27.2 and 1.27.3). No voice; a short caption for each
+part; the game's music off, its sound effects on. It goes on YouTube (Steam takes a YouTube link on the item page) and needs the user's own account.
 
-| Time | Show | Tape and place | Caption |
+| Time | Shows | Tape and place | Caption |
 |---|---|---|---|
-| 0–6 s | Run History, click the tape icon, the replay opens | Played solo | Every run you play, on tape |
-| 6–16 s | Play a few cards at 2 a second, then faster | Played solo, floor 17 | Watch it again in the game |
-| 16–26 s | Back four or five times, then Step forward | The same fight | Step back, one decision at a time |
-| 26–34 s | Next turn, next turn, previous turn | The same fight | Jump to any turn |
-| 34–42 s | Click floor 20 on the strip, then floor 5 | Played solo | Or any floor, in about a second |
-| 42–50 s | Watch as: switch to each player | Steam co-op, floor 16 | Co-op, from any seat |
-| 50–58 s | Take over, play a card of your own | Played solo, floor 17, turn 11 | Take over and try another line |
+| 0–5 s | Run History, the tape icon clicked, the replay opens | Played solo | Every run you play, on tape |
+| 5–13 s | Cards played at 2 a second, then at 5 | Played solo, floor 17, turns 3 and 4 | Watch it again, at any speed |
+| 13–25 s | Step three times, then Back three times | The same fight, turn 3 | Step forward, step back |
+| 25–33 s | Next turn twice, Previous turn twice | The same fight, turns 1 to 3 | Jump to any turn |
+| 33–42 s | Floor 20 on the strip, then floor 5 | Played solo | Or to any floor |
+| 42–49 s | Watch as: the Silent, then the Ironclad again | Steam co-op, floor 16, turn 1 | Co-op, from any seat |
+| 49–62 s | Two Steps, two Backs, Take over, another card | Played solo, floor 17, turn 11 | Take over, and try another line |
 
-Show the seeks and Backs at their real speed, with no cuts inside them: the descriptions give times for both.
+Seeks and Backs run at their real speed, with no cuts inside them: the descriptions give times for both. The waits between them are cut.
 
-**GIFs, optional.** Two parts work without sound as 5-second loops: the Backs (16–26 s) and the floor jump (34–42 s). We
+**To record or cut it again.** The clips are in `tapes\shots\video\raw\` (git-ignored; one part uses the last take of its clip), with `cut2.ps1`, which holds the
+cut points and captions and renders with Windows' own `Windows.Media.Editing` (no ffmpeg), and `loud.wav`, the cut's sound made about ten times
+louder (the game at half volume is very quiet). OBS recorded the game window alone: Game Capture with its audio, 1920x1080 at 60 frames a second, hybrid
+MP4, F9 to start and stop, the cursor shown.
+
+**GIFs, optional.** Two parts work without sound as 5-second loops: the Backs (13–25 s) and the floor jump (33–42 s). We
 found no official word on whether Steam's item pages play GIFs or how large they may be; try one while the item is still
 private. They also suit the GitHub README and Discord.
 
