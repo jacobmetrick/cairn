@@ -79,6 +79,33 @@ internal static class NoHitStopWhileSeeking
     public static bool Prefix() => !FastSwitches.On;
 }
 
+/// <summary>
+/// No screen shake during a fast-forward (0.50.10). At game time x25 a shake threw the fight's whole scene thousands of pixels
+/// away for some frames, and what reads a place on the screen then keeps it: The Insatiable's Sandpit notes the player's as it is
+/// applied, and placed them off the screen for the rest of the fight (ER0ZY92QYFGU floor 33, opened at turn 3). Shakes and
+/// trauma that begin now are left out; a rumble is kept, as one may go on after the seek, and the scene is held still.
+/// </summary>
+[HarmonyPatch(typeof(MegaCrit.Sts2.Core.Nodes.Vfx.Utilities.NScreenShake))]
+internal static class NoScreenShakeWhileSeeking
+{
+    private static readonly System.Reflection.FieldInfo? Rest =
+        AccessTools.Field(typeof(MegaCrit.Sts2.Core.Nodes.Vfx.Utilities.NScreenShake), "_originalTargetPosition");
+
+    [HarmonyPrefix, HarmonyPatch(nameof(MegaCrit.Sts2.Core.Nodes.Vfx.Utilities.NScreenShake.Shake))]
+    public static bool Shake() => !FastSwitches.On;
+
+    [HarmonyPrefix, HarmonyPatch(nameof(MegaCrit.Sts2.Core.Nodes.Vfx.Utilities.NScreenShake.AddTrauma))]
+    public static bool AddTrauma() => !FastSwitches.On;
+
+    /// <summary>After the game's own step, which still counts down what runs: the target back at its place.</summary>
+    [HarmonyPostfix, HarmonyPatch(nameof(MegaCrit.Sts2.Core.Nodes.Vfx.Utilities.NScreenShake._Process))]
+    public static void Still(MegaCrit.Sts2.Core.Nodes.Vfx.Utilities.NScreenShake __instance)
+    {
+        if (FastSwitches.On && __instance.ShakeTarget is { } target && GodotObject.IsInstanceValid(target) && Rest?.GetValue(__instance) is Vector2 rest)
+            target.Position = rest;
+    }
+}
+
 [HarmonyPatch(typeof(MegaCrit.Sts2.Core.Assets.PreloadManager), nameof(MegaCrit.Sts2.Core.Assets.PreloadManager.LoadRoomCombatAssets))]
 internal static class NoCombatPreloadWhileSeeking
 {

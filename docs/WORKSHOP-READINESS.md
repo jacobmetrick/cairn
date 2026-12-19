@@ -113,9 +113,11 @@ The descriptions (`recorder/workshop/description.txt`, `playback/workshop/descri
   co-op; the Attention panel. Steam takes images and YouTube videos there; record a short clip of a seek and a Back.
 - [ ] **A pinned "Report problems here" discussion** on each item, pointing to the Discord server's #bug-reports and
   saying how to attach a tape, for players who stay on Steam.
-- [ ] **Check the description's claims in the Steam test:** a teammate without Cairn joins a co-op run of a player who
-  has it (both mods declare `affects_gameplay: false`); adding and removing the mods mid-run leaves the run save alone;
-  keyboard and controller reach every overlay button.
+- [x] **Check the description's claims in the Steam test** (2026-12-18, Recorder 1.27.2, Playback 0.50.8). Over Steam, v0.115.0, a Mac hosting
+  with the Recorder: a PC with no mods at all joined and played two fights; Cairn was added on the PC mid-run and it rejoined; then taken out, and it rejoined
+  and played on. Only the host's game writes a co-op run's save, so the save was checked in a solo run on v0.111.1: with both mods
+  taken out mid-run, Continue and Save and Quit changed only what the game itself writes at each Continue (`num_reloads`, `can_modify`).
+  Every overlay button is reached by the keyboard. **Left: a controller** (none at hand).
 - [ ] **Upload a new build when the game's version moves on.** Each item holds one build, for every game version in
   `CairnGameLines` (v0.111, v0.114 and v0.115 now; `docs/design/game-versions.md`). On a newer one both mods switch themselves off
   until a build that knows it is uploaded, and say so only in the game's log.

@@ -348,8 +348,12 @@ internal static class CoopView
         var current = CurrentRewardsSet(player)!;
         int index = Index();
         c.Log.Line($"#{step.Record.Index} step {step.Number}: {who} {(wait ? "takes" : "opens")} {type} {model} (set {current.Id}, reward {index})");
-        c.RewardOpened(owner, current.Rewards[index]);
+        // A potion clicked with a full belt: the game leaves it on offer, so there is nothing to wait for (0.50.10; 5 s each before).
+        bool refused = current.Rewards[index] is MegaCrit.Sts2.Core.Rewards.PotionReward && !player.HasOpenPotionSlots;
+        if (refused) c.Log.Line($"#{step.Record.Index}: {who}'s potion belt is full; the potion stays on offer.");
+        else c.RewardOpened(owner, current.Rewards[index]);
         host.Deliver(new RewardSelectedMessage { setId = current.Id, rewardIndex = index, location = Location }, owner);
+        if (refused) return true;
         if (wait) await c.AwaitRewardTakenAsync(owner);
         return true;
     }

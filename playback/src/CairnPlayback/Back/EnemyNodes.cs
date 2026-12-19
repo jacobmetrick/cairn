@@ -38,13 +38,18 @@ internal static class EnemyNodes
 
     private static bool IsEnemy(Creature c) => c.Side == CombatSide.Enemy;
 
-    /// <summary>Every enemy's node now, by its creature; null without a combat room.</summary>
+    /// <summary>Enemies, and since 0.50.10 the players: a fight can shrink or move them too (the Shrinker Beetle, The Insatiable).</summary>
+    private static bool IsNoted(Creature c) => IsEnemy(c) || c.IsPlayer;
+
+    private static string NameOf(Creature c) => c.IsPlayer ? "the player's character" : $"{c.Monster?.Id.Entry ?? "enemy"} {c.CombatId}";
+
+    /// <summary>Every enemy's and player's node now, by its creature; null without a combat room.</summary>
     public static Dictionary<Creature, Look>? Note()
     {
         if (NCombatRoom.Instance is not { } room) return null;
         var looks = new Dictionary<Creature, Look>(ReferenceEqualityComparer.Instance);
         foreach (var node in room.CreatureNodes)
-            if (GodotObject.IsInstanceValid(node) && IsEnemy(node.Entity)) looks[node.Entity] = Of(node);
+            if (GodotObject.IsInstanceValid(node) && IsNoted(node.Entity)) looks[node.Entity] = Of(node);
         return looks;
     }
 
@@ -81,14 +86,23 @@ internal static class EnemyNodes
     /// <summary>By name: not every game lets others call it.</summary>
     private static readonly System.Reflection.MethodInfo? UpdateNavigation = HarmonyLib.AccessTools.Method(typeof(NCombatRoom), "UpdateCreatureNavigation");
 
-    /// <summary>Every enemy as the copy noted it: one that stayed in the fight too (some change their size as it goes on), drawn over
+    /// <summary>Every enemy and player as the copy noted them: an enemy that stayed in the fight too (some change their size as it goes on), drawn over
     /// each other in the noted order, and the keys' and a controller's way between them (the game links them by where they stand).</summary>
     public static void Arrange(NCombatRoom room, Dictionary<Creature, Look> noted)
     {
         foreach (var (cr, look) in noted.OrderBy(kv => kv.Value.Order))
         {
             if (room.GetCreatureNode(cr) is not { } node) continue;
+            var was = node.Position;
             Wear(node, look);
+            if (cr.IsPlayer)
+            {
+                // A pet stands by its player, and what moves the one moves the other.
+                if (node.Position != was)
+                    foreach (var pet in cr.Pets)
+                        if (room.GetCreatureNode(pet) is { } by) by.Position += node.Position - was;
+                continue;
+            }
             if (node.GetIndex() != look.Order && node.GetParent() is { } parent) parent.MoveChild(node, Math.Min(look.Order, parent.GetChildCount() - 1));
         }
         UpdateNavigation?.Invoke(room, null);
@@ -129,14 +143,14 @@ internal static class EnemyNodes
         string P(Vector2 v) => $"({N(v.X)}, {N(v.Y)})";
         foreach (var (cr, was) in noted)
         {
-            string name = $"{cr.Monster?.Id.Entry ?? "enemy"} {cr.CombatId}";
+            string name = NameOf(cr);
             if (room.GetCreatureNode(cr) is not { } node || !GodotObject.IsInstanceValid(node)) { found.Add($"{name} has no node"); continue; }
             var now = Of(node);
             if (now.Position.DistanceTo(was.Position) > 1f) found.Add($"{name} stands at {P(now.Position)}, stood at {P(was.Position)}");
-            if (now.Intents != was.Intents) found.Add($"{name} shows intent \"{now.Intents}\", showed \"{was.Intents}\"");
+            if (IsEnemy(cr) && now.Intents != was.Intents) found.Add($"{name} shows intent \"{now.Intents}\", showed \"{was.Intents}\"");
             if (Math.Abs(now.Scale * now.TempScale - was.Scale * was.TempScale) > 0.001f) found.Add($"{name} has scale {N(now.Scale * now.TempScale)}, had {N(was.Scale * was.TempScale)}");
             if (Math.Abs(now.Hue - was.Hue) > 0.001f) found.Add($"{name} has another hue");
-            if (now.Interactable != was.Interactable) found.Add($"{name} can{(now.Interactable ? "" : "not")} be pointed at, could{(was.Interactable ? "" : " not")}");
+            if (IsEnemy(cr) && now.Interactable != was.Interactable) found.Add($"{name} can{(now.Interactable ? "" : "not")} be pointed at, could{(was.Interactable ? "" : " not")}");
         }
         var live = room.CreatureNodes.ToHashSet();
         foreach (var node in live.Where(n => IsEnemy(n.Entity) && !noted.ContainsKey(n.Entity)))

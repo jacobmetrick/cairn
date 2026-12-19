@@ -1001,6 +1001,16 @@ another player's whose action finished before its own (`ReplayScript.FinishedAt`
 Proof (2026-12-18): QUICKTAPE2 1797647211's joiner tape as each player, clean (it differed every time, before 0.50.8 too); ten other co-op tapes of `coop-quick`,
 `coop-turns` and `coop-acts` (v0.111.1 and v0.115.0) as each player, clean.
 
+0.50.10: four faults of the round by hand (`docs/UI-MANUAL-TESTS.md` section Y).
+**A Back left the player's character at the wrong size or place** (Shrinker Beetle, The Insatiable): `EnemyNodes` noted enemies only. It notes the players
+too now and puts their place and scale back, their pets moved along; the Back check compares them.
+**A jump into the middle of The Insatiable's fight left the player off the screen**: the fast-forward's screen shake had moved the scene when the game stored where
+the player stands. No shake while `FastSwitches.On` (`NoScreenShakeWhileSeeking`).
+**The floor strip opened at the last floors**, not at the one replayed: it scrolls once it is laid out (`FloorStrip.ShowOnceLaidOut`).
+**5 s waits in co-op** for a potion a player clicked with a full belt, watched as the other player: the potion stays on offer, so nothing is waited for (`CoopView`).
+Proof (2026-12-18): pictures of the first three; `--cairn-check-back=every:1` on eleven tapes (v0.111.1, v0.114.0, v0.115.0; one of them as both players), 7,125 Backs, and 279 seeks.
+All clean but two older faults, the same on 0.50.9 and still open (`docs/UI-MANUAL-TESTS.md`, end of section Y).
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

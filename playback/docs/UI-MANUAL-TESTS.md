@@ -772,3 +772,36 @@ In each skin (Details, Skin), with the mouse:
 | X5 | With the keys or a controller: focus a key, press confirm | The focus box as before; no held look (only the mouse holds a key) |
 
 `--cairn-ui`'s `hold:NAME[:picture]` checks X1 to X3 through the game's input (headless too).
+
+## Y. The round by hand of 2026-12-18 (Playback 0.50.8, Recorder 1.27.2) and its fixes (0.50.10)
+
+Two runs played for it, by the user: a solo run on the public v0.111.1 (4D01K392AJNX, Regent, 20 floors; env `cn-hand-01111`) and a Steam co-op run
+on v0.115.0 (ZA1D8XB8TS64, a Mac hosting, this PC joining; envs `cn-steam-1218` and `cn-steam-1218m`).
+
+| What | Result |
+|---|---|
+| Open from Run History at a floor and turn; Step, Back, Play, Back during Play (A, C, T) | pass, but for the first fault below |
+| Turn and floor jumps, Take over called off and done (E, H, I3 to I5) | pass |
+| Every overlay button by the keyboard, F8, the map key (D, S) | pass |
+| Attention: a fight, a card reward, a shop, an event (J2 to J6) | pass |
+| Attention in co-op, both players' lines (J11); Watch as in a fight, a shop and rewards (L) | pass |
+| A controller (D7, S14, S22, S23) | not tested: none at hand |
+
+Faults found, all fixed in 0.50.10, seen again with `--cairn-ui` pictures from the game's window:
+
+| # | Do | Expect |
+|---|---|---|
+| Y1 | 4D01K392AJNX floor 5 (Shrinker Beetle), turn 2, then Back or Previous turn | The Regent is back to full size (before: stayed small) |
+| Y2 | ER0ZY92QYFGU floor 33 (The Insatiable) from Run History at turn 3 | The Silent stands before the boss (before: not on the screen) |
+| Y3 | From Y2, Previous turn twice | The Silent moves back to where they stood at each turn |
+| Y4 | Y2, the floor strip | Scrolled to floor 33, marked (before: floors 39 to 48) |
+| Y5 | The Mac's ZA1D8XB8TS64 watched as player 2, the rewards of floor 16 | No 5 s waits where player 1 clicked a potion with a full belt |
+
+Found by the checks of 0.50.10, the same on 0.50.9, not fixed:
+
+- **A Back at every decision of a co-op rewards screen loses a teammate's gold.** The Mac's ZA1D8XB8TS64 as the recording player,
+  `--cairn-check-back=every:1`: after floor 18's rewards the teammate has 196 gold, recorded 207 (their claim of 11, record #1378), and the next fight's
+  first checksum differs (#1397). Clean without a Back, with `rooms:3`, and as the other player.
+- **A seek to a fight whose first turn start had a console command typed in it** (188…8728 on v0.114.0, floors 14 and 15): the load's turn
+  start is past before the replay holds it (`TurnStartConsole`), so the command runs 10 s late and one checksum differs. Clean from the start and from
+  the other 18 floors; a Back by a load there differs the same way. Only runs with console commands.

@@ -342,7 +342,35 @@ internal sealed class FloorStrip
         OverlaySkins.ApplyFloorCell(_buttons[i], _icons[i], _marks[i], _numbers[i], _skin, active: true, _rooms[i].Seekable);
         var focus = Root.GetViewport()?.GuiGetFocusOwner();
         if (focus == null || !UiKit.Contains(Root, focus))
-            Callable.From(() => { if (GodotObject.IsInstanceValid(Scroll) && GodotObject.IsInstanceValid(_buttons[i])) Scroll.EnsureControlVisible(_buttons[i]); }).CallDeferred();
+            ShowOnceLaidOut(i);
+    }
+
+    private int _toShow = -1, _laidOutFrames;
+    private bool _watching;
+
+    /// <summary>
+    /// Scrolls floor cell <paramref name="i"/> into view once the strip is on screen and laid out. A replay opened from Run
+    /// History marks its floor before that (the loading screen still covers the run), and scrolled then the strip ended at the
+    /// run's last floors (0.50.10).
+    /// </summary>
+    private void ShowOnceLaidOut(int i)
+    {
+        _toShow = i;
+        _laidOutFrames = 0;
+        if (_watching || Engine.GetMainLoop() is not SceneTree tree) return;
+        _watching = true;
+        tree.ProcessFrame += Tick;
+        void Tick()
+        {
+            if (GodotObject.IsInstanceValid(Scroll) && _toShow >= 0 && _toShow < _buttons.Count && GodotObject.IsInstanceValid(_buttons[_toShow]))
+            {
+                if (!Scroll.IsVisibleInTree() || Scroll.Size.X < 1) { _laidOutFrames = 0; return; }
+                if (++_laidOutFrames < 3) return;
+                Scroll.EnsureControlVisible(_buttons[_toShow]);
+            }
+            _watching = false;
+            tree.ProcessFrame -= Tick;
+        }
     }
 
     public int Marked => _marked >= 0 && _marked < _rooms.Count ? _rooms[_marked].Floor : 0;
