@@ -1,5 +1,7 @@
 # The headless 0xC0000005 crash (Playback 0.19.1)
 
+The faults in the game and the engine, with Godot's issues for them: `ENGINE-BUGS.md`.
+
 About once per long sweep or route-A run a headless game died with 0xC0000005 (sometimes heap corruption,
 0xC0000374), and `sts2env.ps1 check` relaunched it for the remaining tapes. Seen since the old world (2026-12-06 and
 earlier) and with every new Playback, Spirebird or not (the old world's `backload` env had only BaseLib and Playback).
