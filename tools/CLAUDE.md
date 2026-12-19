@@ -5,6 +5,8 @@ Tools outside the mods (they may use anything; the Workshop rules bind only the 
 - `check-touched.ps1`: the repository's T0 runner (root `CLAUDE.md`). The folders' checks run side by side, so a `t0.ps1` writes no
   output another one writes: `src/Cairn.Tape.Check`, which three of them use, is built once before them
   (`CAIRN_TAPE_CHECK_BUILT`). A pass is remembered for a day for the same committed files, SDK and game builds.
+- `release.ps1`: the scripted steps of `docs/RELEASE-CHECKLIST.md`: checks a release and, with `-Upload` (the user's yes each
+  time), uploads it, tags its commit `<mod>-v<version>` and sets the Chinese text.
 - `stage-workshop.ps1`: builds both mods into checked workspaces for the Workshop uploader
   (`docs/WORKSHOP-READINESS.md` section 3). It never uploads.
 - `workshop-text/`: compares the Chinese titles and descriptions on the Workshop items with the files here and, with
@@ -22,6 +24,6 @@ Tools outside the mods (they may use anything; the Workshop rules bind only the 
 `measures.ps1 -Check` finds both docs matching their data, `cairn-tool/t0.ps1` passes (its `README.md`,
 "Tests"), `tape-fuzz/t0.ps1` finds nothing in 15 s and at least 3300 runs (SharpFuzz comes from NuGet the first time),
 `binding-check/t0.ps1` reports its seeded faults, and `workshop-text.ps1 -CheckFiles` finds the Chinese Workshop texts in
-step with the English ones (after a change to a `description.txt`, change its `description.schinese.txt` too). A failing docs check after a data change means: run
+step with the English ones and reviewed since they last changed (its `README.md`); a change to a mod's `workshop\` runs this T0 too. A failing docs check after a data change means: run
 `tools\migration-measures\measures.ps1` and commit the regenerated docs with it. A hand edit inside a
 `<!-- generated: … -->` block is overwritten; edit the data or `tables.py` instead.

@@ -14,7 +14,10 @@ powershell -ExecutionPolicy Bypass -File tools\workshop-text\workshop-text.ps1 -
 - **Steam** must be running and signed in as the items' owner; the tool uses that client and needs no password or key. It
   counts as running the game while it works (a few seconds), so have no game open on the account on another computer
   (`docs/WORKSHOP-READINESS.md`, "What the uploader does").
-- **`-CheckFiles`** (in tools' T0) asks Steam nothing: the sizes, the machine translation note at the top, and the same BBCode
-  tags, links and game versions as in `description.txt`. It can't tell whether the wording still matches.
+- **`-Verify`** is the comparison with exit code 1 unless Steam holds both languages as the files here (`tools\release.ps1`).
+- **`-CheckFiles`** (in tools' T0) asks Steam nothing: the sizes, the machine translation note at the top, the same BBCode
+  tags, links and game versions as in `description.txt`, and that the Chinese was reviewed since the English last changed.
+- **`-Reviewed`** records that review, as the SHA-256 of `description.txt` in `description.schinese.reviewed`. Run it only after
+  comparing the two texts and updating the Chinese.
 - A language without a text reads as the default one, so "none yet" means the Chinese reads the same as the English.
 - `Steamworks.NET.dll` and `steam_api64.dll` come from the newest game copy in `sts2-envs\builds`; neither is committed.

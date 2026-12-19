@@ -67,6 +67,12 @@ It has 16 GB, and sessions start games without knowing of each other. Before sta
 lower `-Parallel` (`Drive-All.ps1` takes 4 by default, which is all of them), or wait for others to end. Never stop another
 session's games to make room. solomon has limits of its own.
 
+## Releases
+
+A Workshop upload follows `docs/RELEASE-CHECKLIST.md`, and only with the user's yes for that upload. After a change to a
+`workshop/description.txt`, update its `description.schinese.txt` too, then `tools\workshop-text\workshop-text.ps1 -Reviewed`. Release
+tags (`recorder-v*`, `playback-v*`) are never moved or deleted.
+
 ## Migration measures
 
 Keep `docs/MIGRATION-MEASURES.md` current: tape size, seek time, replay coverage and Back time against the old world's

@@ -1,10 +1,11 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
 namespace WorkshopText;
 
 /// <summary>One mod's texts in the repository, and what can be checked about them without Steam.</summary>
-sealed record ItemText(string Name, ulong Id, string English, string ChineseTitle, string Chinese)
+sealed record ItemText(string Name, ulong Id, string English, string ChineseTitle, string Chinese, string ReviewedAgainst)
 {
     // Steam's k_cchPublishedDocumentTitleMax and k_cchPublishedDocumentDescriptionMax, both with the ending zero.
     const int TitleMax = 129, DescriptionMax = 8000;
@@ -12,8 +13,18 @@ sealed record ItemText(string Name, ulong Id, string English, string ChineseTitl
     public static ItemText Read(string root, string mod)
     {
         string At(string file) => Normal(File.ReadAllText(Path.Combine(root, mod, "workshop", file)));
-        return new(mod, ulong.Parse(At("mod_id.txt")), At("description.txt"), At("title.schinese.txt"), At("description.schinese.txt"));
+        return new(mod, ulong.Parse(At("mod_id.txt")), At("description.txt"), At("title.schinese.txt"), At("description.schinese.txt"),
+            File.Exists(Path.Combine(root, mod, "workshop", ReviewedFile)) ? At(ReviewedFile) : "");
     }
+
+    /// <summary>Holds the SHA-256 of the English the Chinese was last reviewed against, so any later edit of it is noticed.</summary>
+    const string ReviewedFile = "description.schinese.reviewed";
+
+    string EnglishHash => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(English)));
+
+    public bool Reviewed => ReviewedAgainst == EnglishHash;
+
+    public void MarkReviewed(string root) => File.WriteAllText(Path.Combine(root, Name, "workshop", ReviewedFile), EnglishHash + "\n");
 
     public static string Normal(string text) => text.TrimStart('\uFEFF').Replace("\r\n", "\n").Trim();
 

@@ -47,28 +47,16 @@ with rule numbers). The sources are in `recorder/workshop/` and `playback/worksh
 | Cairn Recorder | [3858283570](https://steamcommunity.com/sharedfiles/filedetails/?id=3858283570) |
 | Cairn Playback | [3858288988](https://steamcommunity.com/sharedfiles/filedetails/?id=3858288988) |
 
-### Steps (an upload needs the user's yes each time)
+**The steps of a release are in `docs/RELEASE-CHECKLIST.md`** (`tools\release.ps1` does the scripted ones). An upload needs the
+user's yes each time. What is particular to this stage:
 
-1. **Set `changeNote`** in both `workshop.json` files for an update, commit, and build and stage:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File tools\stage-workshop.ps1
-   ```
-   It makes `workshop-upload\recorder` and `workshop-upload\playback` (git-ignored) and checks the package contents,
-   versions, `workshop.json` keys and size limits. With `mod_id.txt` there, an upload updates that item.
-2. **Get the uploader** once: `ModUploader-win-x64.zip` from Mega Crit's GitHub releases, its SHA-256 against the release
-   page, unpacked beside the workspaces.
-3. **Upload, then ask for the review result:**
-   ```powershell
-   ModUploader.exe upload -w <workspace-folder>
-   ModUploader.exe status -w <workspace-folder>
-   ```
-   After a first upload, copy the new `mod_id.txt` into `<mod>/workshop/` and commit it. `uploaded_content.txt` is the
-   hash `status` asks with: keep it in the workspace until the review is done (without it, `status` hashes `content\`).
-4. **Go public** only after `status` reports `approved` on both mods, private Workshop subscription testing passes in
-   real Steam, and pre-launch items (second real Steam co-op run, current-version regression sweep) are complete. Bug reports at
-   launch go through the Cairn Discord server (https://discord.gg/7YFtcpJ8Bk), not a server of ours (the user, 2026-12-17): the description says
-   where to report and what a tape holds (every player's actions, teammates' included; mods and versions; map drawings;
-   no Steam IDs).
+- **A new item** (a first upload, not in `release.ps1`): stage with `tools\stage-workshop.ps1`, `ModUploader.exe upload -w
+  <workspace>`, then copy the new `mod_id.txt` into `<mod>/workshop/` and commit it.
+- **Go public** only after both mods are `approved`, private Workshop subscription testing passes in
+  real Steam, and pre-launch items (second real Steam co-op run, current-version regression sweep) are complete. Bug reports at
+  launch go through the Cairn Discord server (https://discord.gg/7YFtcpJ8Bk), not a server of ours (the user, 2026-12-17): the description says
+  where to report and what a tape holds (every player's actions, teammates' included; mods and versions; map drawings;
+  no Steam IDs).
 
 What the uploader does (its source, and the first upload, 2026-12-18):
 - Everything in `content\` is uploaded. The game searches an item's folders and takes every `.json` in them for a mod
@@ -105,10 +93,11 @@ powershell -ExecutionPolicy Bypass -File tools\workshop-text\workshop-text.ps1 -
 
 By hand instead: "Edit title & description" on the item page, Language: Simplified Chinese, paste both, Save.
 
-**When `description.txt` changes**, change `description.schinese.txt` in the same commit (T0 compares their tags, links and
-game versions, not the wording), and after the upload run the tool, then with `-Apply` if it names a difference.
+**When `description.txt` changes**, T0 fails until `description.schinese.txt` is updated and marked as reviewed
+(`workshop-text.ps1 -Reviewed`); `release.ps1 -Upload` sets the Chinese after each upload. Setting it sends the item back to
+"Waiting to be checked" even when no mod file changed (2026-12-19).
 
-- [x] Set on Cairn Recorder (2026-12-19): read back as sent, the English unchanged, the review still "Approved".
+- [x] Set on Cairn Recorder (2026-12-19): read back as sent, the English unchanged.
 - [x] Set on Cairn Playback (2026-12-19), the same.
 - [ ] After the first upload that follows: the Chinese text is still there. Steam's docs say an update that sets no language
   counts as English, but not that the other languages are kept.

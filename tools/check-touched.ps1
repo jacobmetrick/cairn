@@ -1,7 +1,7 @@
 <#
 The repository's T0: runs the fast check of every top-level folder a change touches, and only those. A folder's check
 is its own t0.ps1 (for example recorder\t0.ps1); folders without one have nothing to check. A change to src\ runs every
-folder's check, since the shared reader is compiled into each.
+folder's check, since the shared reader is compiled into each. A change to a mod's workshop\ also runs tools'.
 
 The checks run side by side, each one's output printed when it ends (-Serial: one after the other). A folder that passed
 is remembered (in the worktree's git folder, for a day): the same committed files, with nothing uncommitted and the same
@@ -23,6 +23,8 @@ $total = [Diagnostics.Stopwatch]::StartNew()
 $changed = @(git -C $root diff --name-only "$Base...$Head")
 if ($Head -eq 'HEAD') { $changed += @(git -C $root diff --name-only HEAD); $changed += @(git -C $root ls-files --others --exclude-standard) }
 $top = $changed | Where-Object { $_ -match '/' } | ForEach-Object { ($_ -split '/')[0] } | Sort-Object -Unique
+# The Workshop texts are checked by tools\workshop-text, in tools' T0.
+if ($changed -match '^(recorder|playback)/workshop/') { $top = @($top) + 'tools' }
 $withCheck = Get-ChildItem $root -Directory | Where-Object { Test-Path (Join-Path $_.FullName 't0.ps1') } | ForEach-Object Name
 $run = if ($All -or ($top -contains 'src')) { $withCheck } else { $withCheck | Where-Object { $top -contains $_ } }
 

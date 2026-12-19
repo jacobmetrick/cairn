@@ -8,7 +8,7 @@ Builds both mods and lays out one workspace each for Mega Crit's ModUploader, th
 when <mod>\workshop\mod_id.txt is in git, so an upload updates the existing item. uploaded_content.txt (which the
 uploader's status command reads) is kept from the last upload.
 
-Exit code 1 if a check fails. docs\WORKSHOP-READINESS.md section 3 has the steps after this one.
+Exit code 1 if a check fails. tools\release.ps1 runs this; docs\RELEASE-CHECKLIST.md has every step.
 #>
 param([string]$OutDir)
 $ErrorActionPreference = 'Stop'
