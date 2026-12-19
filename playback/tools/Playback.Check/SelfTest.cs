@@ -597,6 +597,29 @@ static class SelfTest
             "fight end: a teammate's claim and pick that came before its save are done again after its load; what came before them is not");
         Check(coopEnd.Steps.First(s => s.Record.Index == 7).Role == StepRole.Discarded, "fight end: a turn start still held for a command as the fight was won takes no checksum after the load");
 
+        // A purchase where shops are not synchronized is two messages: each item's price is its own buyer's last payment, also
+        // after a Back that landed between the two.
+        var shop = new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Cp(1, 3, Save("SEEDX", 99, 10))),
+            Rec(1, Msg("GoldLostMessage", 2)),               // in the room before
+            Rec(2, Bnd(1, 4, "MerchantRoom")),
+            Rec(3, Msg("RewardObtainedMessage", 2)),         // for nothing (Lord's Parasol)
+            Rec(4, Msg("GoldLostMessage", 2)),
+            Rec(5, Msg("GoldLostMessage", 3)),
+            Rec(6, Msg("RewardObtainedMessage", 2)),
+            Rec(7, Msg("RewardObtainedMessage", 3)),
+            Rec(8, Msg("RewardObtainedMessage", 2)),
+            Rec(9, Cp(1, 4, Save("SEEDX", 99, 10))),
+            Rec(10, Bnd(1, 5, "TreasureRoom")),
+        };
+        var shopScript = ReplayScript.Build(shop, new ulong[] { 1, 2, 3 }, 1);
+        int? PaidAt(int record) => shopScript.PaymentFor((NetMessageRecord)shop[record])?.Index;
+        Check(PaidAt(6) == 4 && PaidAt(7) == 5, $"shop: an item's price is its own buyer's payment before it ({PaidAt(6)}, {PaidAt(7)})");
+        Check(shopScript.NextRoomEntry(0)?.Index == 2 && shopScript.StartingAfter(9).NextRoomEntry(0)?.Index == 10,
+            "room entry: after a load the next one is the loaded room's, not the tape's first");
+        Check(PaidAt(3) == null && PaidAt(8) == null, $"shop: no price from another room or of another item ({PaidAt(3)}, {PaidAt(8)})");
+
         // An event's fight with no rewards (Battleworn Dummy, ER0ZY92QYFGU #2772-#2775): the load of its end goes back
         // into the event itself, so the combat room's exit into the event is not waited for; the event's exit is.
         var inEvent = new List<CairnPlayback.Core.TapeRecord>

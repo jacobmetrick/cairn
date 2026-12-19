@@ -33,6 +33,9 @@ This came out remarkably clean—even better than the earlier design sketches:
 **Fix:** Reset `BuyersMessages._paid = null` in `LocalPurchases.OverWithTheRun`, on `WaitForPurchaseSlotAsync`
 returning `false`, and clear both `_paid` and `LocalPurchases.ByTheGame` when restoring a shop copy on Back.
 
+**Done otherwise in Playback 0.50.16:** a Back can land between the two messages, where a cleared `_paid` no longer tells two
+like entries apart, so the price is read from the tape (`ReplayScript.PaymentFor`); `ByTheGame` goes back with the copy.
+
 ### 2.2 Nested enums collide in `tools/binding-check/Enums.cs` (Verified)
 
 `Enums.Read` and `Enums.Named` both key enums by `$"{Namespace}.{Name}"`. For a nested enum (`Outer+InnerEnum`),

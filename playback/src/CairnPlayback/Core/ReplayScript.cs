@@ -538,6 +538,30 @@ public sealed class ReplayScript
         return ahead;
     }
 
+    /// <summary>The next room entry from step <paramref name="cursor"/> on that this replay comes to. While a checkpoint loads the cursor
+    /// is at the tape's first step, and what lies before the checkpoint is not the replay's (0.50.16: the run's first room was taken).</summary>
+    public BoundaryRecord? NextRoomEntry(int cursor) =>
+        Steps.Skip(cursor).FirstOrDefault(s => s.Role != StepRole.Discarded && s.Record is BoundaryRecord { Type: BoundaryType.RoomEnter })?.Record as BoundaryRecord;
+
+    /// <summary>
+    /// Where shops are not synchronized, a purchase is two messages of its buyer's: what it cost (<c>GoldLostMessage</c>), then
+    /// what it gave. The first of them for the second at <paramref name="got"/>, read from the tape (0.50.16): a Back can land
+    /// between the two, where nothing the replay remembered would still hold. Null when nothing was paid for it.
+    /// </summary>
+    public NetMessageRecord? PaymentFor(NetMessageRecord got)
+    {
+        int at = Steps.ToList().FindIndex(s => ReferenceEquals(s.Record, got));
+        for (int i = at - 1; i >= 0; i--)
+        {
+            if (Steps[i].Role == StepRole.Discarded) continue;
+            if (Steps[i].Record is BoundaryRecord { Type: BoundaryType.RoomEnter }) return null;
+            if (Steps[i].Record is not NetMessageRecord message || message.Sender != got.Sender) continue;
+            if (message.TypeName == "GoldLostMessage") return message;
+            if (message.TypeName is "RewardObtainedMessage" or "MerchantCardRemovalMessage") return null;
+        }
+        return null;
+    }
+
     /// <summary>
     /// The checkpoint is the entry of the run's first room with no map before it (Neow's, which the game enters inside
     /// <c>EnterAct</c>): nothing was decided before it. The tape of a game before v0.113 has no act entry there to tell by,

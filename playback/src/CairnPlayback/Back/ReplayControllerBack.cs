@@ -32,6 +32,7 @@ internal sealed partial class ReplayController
         public (int Record, int Floor)? RoomOpener;
         public string? RefusedConsole;
         public object? ModState;
+        public object? BoughtByTheGame;
         public ModChoiceReplay.Held? HeldModChoice;
     }
 
@@ -49,6 +50,7 @@ internal sealed partial class ReplayController
         RoomOpener = _roomOpener,
         RefusedConsole = RefusedConsole,
         ModState = ModState?.SaveForBack(),
+        BoughtByTheGame = ShopPurchases.SaveForBack(),
         HeldModChoice = HeldModChoice,
     };
 
@@ -69,7 +71,7 @@ internal sealed partial class ReplayController
             list.RemoveRange(keep, list.Count - keep);
         }
         ResumeOrder.Reset();
-        ShopPurchases.ResetForBack();
+        ShopPurchases.RestoreForBack(m.BoughtByTheGame);
         _liveResumes.Clear();
         foreach (var (k, v) in m.LiveResumes) _liveResumes[k] = v;
         _teammateChoices.Clear();

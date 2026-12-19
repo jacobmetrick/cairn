@@ -42,6 +42,23 @@ internal sealed partial class ReplayController
     private Dictionary<int, DecodedAction> _actions = new();
     private Dictionary<int, DecodedChoice> _choices = new();
     private Dictionary<int, DecodedMessage> _messages = new();
+    private readonly HashSet<int> _sentMessages = new();
+    private NetIdTable? _netIds;
+
+    /// <summary>The decoded message of a record, to read; null when it does not decode.</summary>
+    internal MegaCrit.Sts2.Core.Multiplayer.Serialization.INetMessage? MessageOf(NetMessageRecord record) => _messages.TryGetValue(record.Index, out var decoded) && decoded.Ok ? decoded.Message : null;
+
+    /// <summary>
+    /// The message to hand to the game, decoded anew when it was handed over before (0.50.16: a Back put the game back, and the
+    /// replay goes over it again). The game keeps what a message holds: the card of a <c>RewardObtainedMessage</c> is the very
+    /// one it puts into the buyer's deck, and a second time it "already has an owner".
+    /// </summary>
+    private MegaCrit.Sts2.Core.Multiplayer.Serialization.INetMessage MessageToSend(DecodedMessage decoded)
+    {
+        if (_sentMessages.Add(decoded.Record.Index) || _netIds == null) return decoded.Message!;
+        using (new TapeIdScope(_netIds))
+            return TapeDecoder.DecodeMessage(decoded.Record).Message ?? decoded.Message!;
+    }
     /// <summary>Co-op: per teammate, the next choice ID not yet answered (see <see cref="TeammateChoiceAsync"/>).</summary>
     private readonly Dictionary<ulong, uint> _teammateChoices = new();
     /// <summary>Co-op: per player, how many of their actions the game resumed after a choice.</summary>
@@ -147,6 +164,7 @@ internal sealed partial class ReplayController
         foreach (var c in choices.Where(c => !c.Ok).Take(20)) Log.Line($"  #{c.Record.Index} choice: {c.Error}");
         if (Script.IsCoop)
         {
+            _netIds = netIds;
             var messages = TapeDecoder.DecodeMessages(Script.Steps.Where(s => s.Role != StepRole.Discarded).Select(s => s.Record), netIds);
             _messages = messages.ToDictionary(m => m.Record.Index);
             int badMessages = messages.Count(m => !m.Ok);
@@ -1323,7 +1341,7 @@ internal sealed partial class ReplayController
                     await WaitUntilAsync(() => !RunManager.Instance.ActionExecutor.IsRunning
                         || decoded.Message is MegaCrit.Sts2.Core.Multiplayer.Messages.Game.Sync.RewardSetSkippedMessage && GameBuild.IsChangingRooms, 10);
                 Log.Line($"#{step.Record.Index} step {step.Number}: {PlayerLabel(message.Sender)} sends {message.TypeName}");
-                if (host.Deliver(RecordedSharedEventPick.OnLivePage(decoded.Message!), message.Sender)) return true;
+                if (host.Deliver(RecordedSharedEventPick.OnLivePage(MessageToSend(decoded)), message.Sender)) return true;
                 Diverge(step, message.TypeName, "nothing in the game handles this message now");
                 return false;
             }
@@ -1537,7 +1555,7 @@ internal sealed partial class ReplayController
         // The mod's own handlers, on a message a stranger may have written: what they throw is the mod's trouble, not the replay's.
         try
         {
-            if (!host.Deliver(decoded.Message!, message.Sender))
+            if (!host.Deliver(MessageToSend(decoded), message.Sender))
                 Diverge(step, where, "nothing handles this mod message now; the mod's own state may differ from the recording", pause: false);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

@@ -26,12 +26,15 @@ internal static class ShopPurchases
     public static bool Deliver(ReplayHostService host, MerchantEntry entry, ulong buyer) =>
         GameHas.ShopSync ? Synced.Deliver(host, entry, buyer) : BuyersMessages.Deliver(host, entry, buyer);
 
-    /// <summary>Clears transient unsynchronized-shop state when a Back rewinds a room without unloading the run.</summary>
-    public static void ResetForBack()
+    /// <summary>What the game bought by itself and the tape's records have not come to yet: kept with a Back's copy and put back
+    /// with it, as the steps after the Back go over those records again.</summary>
+    public static object? SaveForBack() => GameHas.ShopSync ? null : LocalPurchases.ByTheGame.ToArray();
+
+    public static void RestoreForBack(object? saved)
     {
         if (GameHas.ShopSync) return;
-        BuyersMessages.Reset();
-        LocalPurchases.ResetPending();
+        LocalPurchases.ByTheGame.Clear();
+        if (saved is (MerchantInventory, MegaCrit.Sts2.Core.Models.ModelId?)[] bought) LocalPurchases.ByTheGame.AddRange(bought);
     }
 
     [GameNeeds(nameof(GameHas.ShopSync))]
@@ -102,34 +105,30 @@ internal static class BuyersMessages
         _ => null,
     };
 
-    private static int? _paid;
-
-    internal static void Reset() => _paid = null;
-
     /// <summary>The watched player's own purchase, which another player's tape has only as these messages: bought here as a click
     /// on the entry does. What it cost comes first and says which of two like entries it was.</summary>
     public static async Task<bool> PerformAsync(ReplayController c, ReplayStep step, INetMessage message)
     {
-        if (message is GoldLostMessage paid) { _paid = paid.goldLost; return true; }
+        if (message is GoldLostMessage) return true;
         var stock = UiDriver.Inventory()!;
         var model = message is RewardObtainedMessage got ? got.cardModel?.Id ?? got.relicModel?.Id ?? got.potionModel?.Id : null;
         // Lord's Parasol: this game buys it all too, after a moment, and their game told of each.
         if (HasParasol(ReplayController.Me))
         {
             c.SetWaiting($"Waiting for the game to buy {model?.ToString() ?? "a card removal"} by itself");
-            if (await c.WaitUntilAsync(() => LocalPurchases.ByTheGame.Remove((stock, model)), 15)) { _paid = null; return true; }
+            if (await c.WaitUntilAsync(() => LocalPurchases.ByTheGame.Remove((stock, model)), 15)) return true;
         }
-        if (!await UiDriver.WaitForPurchaseSlotAsync(c, step)) { _paid = null; return false; }
+        if (!await UiDriver.WaitForPurchaseSlotAsync(c, step)) return false;
         MerchantEntry? entry = null;
         string what = "a card removal";
         if (message is RewardObtainedMessage)
         {
             what = model?.ToString() ?? "nothing";
             var like = stock.CardEntries.Cast<MerchantEntry>().Concat(stock.RelicEntries).Concat(stock.PotionEntries).Where(e => e.IsStocked && ModelOf(e) == model).ToList();
-            entry = like.FirstOrDefault(e => e.Cost == _paid) ?? like.FirstOrDefault();
+            int? paid = c.Script.PaymentFor((NetMessageRecord)step.Record) is { } payment && c.MessageOf(payment) is GoldLostMessage lost ? lost.goldLost : null;
+            entry = like.FirstOrDefault(e => e.Cost == paid) ?? like.FirstOrDefault();
         }
         else entry = stock.CardRemovalEntry;
-        _paid = null;
         if (entry is not { IsStocked: true }) { c.Diverge(step, "shop", $"{what} is not for sale"); return false; }
         c.Log.Line($"#{step.Record.Index} step {step.Number}: buy {what}, as their game said");
         _ = MegaCrit.Sts2.Core.Helpers.TaskHelper.RunSafely(LocalPurchases.Buy(entry));
@@ -214,8 +213,6 @@ internal static class LocalPurchases
         if (__result is { IsCompleted: false }) Running.Add(__result);
     }
 
-    internal static void ResetPending() => ByTheGame.Clear();
-
     /// <summary>The run is cleared away: a purchase it left open is over.</summary>
     [HarmonyPatch(typeof(RunManager), nameof(RunManager.CleanUp))]
     [GameLacks(nameof(GameHas.ShopSync))]
@@ -225,7 +222,6 @@ internal static class LocalPurchases
         {
             Running.Clear();
             ByTheGame.Clear();
-            BuyersMessages.Reset();
         }
     }
 }
@@ -243,7 +239,7 @@ internal static class GoldAfterParasol
     {
         if (ReplayHostService.Current == null || ReplayController.Active is not { } replay || RunManager.Instance.DebugOnlyGetState() is not { } run
             || run.CurrentMapPointHistoryEntry?.Rooms.LastOrDefault()?.RoomType != MegaCrit.Sts2.Core.Rooms.RoomType.Shop) return;
-        var entry = replay.Script.Steps.Skip(replay.Cursor).Select(s => s.Record).OfType<BoundaryRecord>().FirstOrDefault(b => b.Type == BoundaryType.RoomEnter);
+        var entry = replay.Script.NextRoomEntry(replay.Cursor);
         foreach (var player in run.Players)
             if (player != ReplayController.Me && BuyersMessages.HasParasol(player) && entry?.PlayerStates?.GetValueOrDefault(player.NetId)?.Gold is { } gold && gold != player.Gold)
             {

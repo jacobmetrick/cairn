@@ -1042,7 +1042,7 @@ Proof (2026-12-19), with a throwaway delay of 2.5 s on the act's assets: 0.50.12
 logged as going on in another run; 0.50.13 is clean. From the overlay under that delay, a floor jump at #1490 landed on the next act's map in 0.50.12, on the rewards now. `every:1`: that tape with
 act and room loads slowed (885 Backs), and at normal speed COOPACTS01's host, BACKTAPE1's, BLITZTAPE2's and FOURTAPE01's hosts, CRUQVJX51EPJ's joiner, THREETAPE1's joiner2 (v0.114.0), MENDTAPE01's and UNDOTAPE1's
 hosts (v0.111.1), ZA1D8XB8TS64's host (v0.115.0), clean; COOPACTS01's joiner but for its won run's end, as before (0.40.3). A jump during a room move was not caught in the act: covered by the same wait, not proven.
-Open, the same on 0.50.12: in a v0.111.1 shop two Backs in a row (#566 to #565 to #564, COOPACTS01 1797662526's host), then the teammate's purchase again, stop with "Card SIC_EM already has an owner".
+In a v0.111.1 shop, open there: fixed in 0.50.16.
 
 0.50.14: **what a fight leaves on the screen goes back with a Back.** Found by the user while recording the Workshop video: a jump from turn 3 back to turn 2 left Vantom's tail as on turn 3,
 and the Regent's forged sword stayed beside them (and a second one came as it was forged again). The game changes such things as moves and cards are played and never looks back. The fight
@@ -1059,6 +1059,21 @@ floor jump): the game tells the screen of a change a frame later through the run
 dropped update again (`CombatScreen.RepeatLostUpdate`), and `--cairn-ui` fails after any action that leaves the counter wrong (`WrongEnergy`). **Turn 3 from the strip was turn 2** watching as player 1: a teammate's
 hook action at their turn's start (Tools of the Trade), written before the player's turn start, counted as a turn (`FightTurns`). Also the Take over tooltip is three lines, not one as wide as the screen.
 Proof (2026-12-19): ZA1D8XB8TS64 floor 16 on v0.115.0 in a window: turn 1, Watch as both ways, turn 3, Next and Previous turn, 3/3 and the right turn each time; two self-tests for the turns.
+
+0.50.16: **a Back over another player's purchase in a v0.111 shop.** The purchase is their message with the bought card in it, and the game puts that very card into their deck.
+The replay decodes a message once and handed the same one over again after a Back (one is enough): "Card SIC_EM already has an owner", and it stopped. A message handed over before is decoded
+anew now, a mod's too (`ReplayController.MessageToSend`). Two resets of the fifth review (`../docs/design/game-versions-review-5.md` 2.1) are done another way, as a Back can land in the middle of a
+purchase: which of two like items the watched player bought is told by the price on the tape (`ReplayScript.PaymentFor`), not by a remembered one that a Back clears; and what Lord's Parasol
+bought ahead of the tape goes back with the copy instead of being emptied.
+**A jump or a Back's load to the floor after a shop that Lord's Parasol emptied** gave its owner the gold of the run's first room (99 for 1609, COOPACTS01 1797662526 floor 38): the gold put right at the next room entry
+(`GoldAfterParasol`) was looked up from the tape's first step while the checkpoint loaded (`ReplayScript.NextRoomEntry`). Hidden until now, as that tape stopped at the purchase.
+**Tests for this and for 0.50.13**, which had needed a throwaway build: `--cairn-check-slow-loads=MS` (`SlowLoads`, a test launch only) makes an act's or a room's assets load that much later during a
+replay, so what a Back or a jump does while the party is on its way happens every time. In sts2-envs: `scripted-coop-acts-host-back-act-change` and `scripted-coop-acts-v0111-back-shop`
+(`regression/cairn-manifest.json`), `act-change-jump` and `act-change-during-play` (`cairn-panel.json`); all but the shop's run on solomon. The self-test has the prices.
+Proof (2026-12-19): COOPACTS01 1797662526's host (v0.111.1), which stopped at #565 and #1675, with a Back at every decision: as its own player (859 Backs) only the won run's end is waited for (0.40.3), as
+player 2 from floor 36 (852) only the gold line v0.111 is known for (`../docs/design/game-versions.md` section 9). `every:1` clean on BACKTAPE1's and BLITZTAPE2's hosts, CRUQVJX51EPJ's joiner and THREETAPE1's joiner2
+(v0.114.0). With 0.50.13's wait switched off the three act-change tests fail (gold 612 for 687 at #1492; the map for the rewards screen); with it they are clean. A room move under way at a stop was never met: the
+replay waits for it before the next decision. Seen and left: a jump to a fight's start made while a card choice is open in it takes 13 s for 3 (the loaded room counts as ready 10 s late), no difference.
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
