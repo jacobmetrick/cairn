@@ -3,7 +3,7 @@
 For step 5 of `docs/WORKSHOP-READINESS.md`, before the two items go public. Written 2026-12-18.
 
 **The eight screenshots are taken** (2026-12-19, Playback 0.50.10, Recorder 1.27.3, 1920x1080): the main checkout's git-ignored
-`tapes\shots\final\`, named by the numbers below, with `all-eight.png` as an overview. The user went through them the same day and left out two repeats: Take over (the same fight as shot 1; the video shows it) and Show tape file (the same page as shot 2). **The video is recorded and cut** (2026-12-19): `tapes\shots\video\cairn-video.mp4`, 62 seconds, not uploaded.
+`tapes\shots\final\`, named by the numbers below, with `all-eight.png` as an overview. The user went through them the same day and left out two repeats: Take over (the same fight as shot 1; the video shows it) and Show tape file (the same page as shot 2). **The video is recorded and cut** (2026-12-19): `tapes\shots\video\cairn-video.mp4`, 66 seconds, not uploaded.
 
 ## Set-up
 
@@ -57,21 +57,25 @@ part; the game's music off, its sound effects on. It goes on YouTube (Steam take
 | Time | Shows | Tape and place | Caption |
 |---|---|---|---|
 | 0–5 s | Run History, the tape icon clicked, the replay opens | Played solo | Every run you play, on tape |
-| 5–13 s | Cards played at 2 a second, then at 5 | Played solo, floor 17, turns 3 and 4 | Watch it again, at any speed |
-| 13–25 s | Step three times, then Back three times | The same fight, turn 3 | Step forward, step back |
-| 25–33 s | Next turn twice, Previous turn twice | The same fight, turns 1 to 3 | Jump to any turn |
-| 33–42 s | Floor 20 on the strip, then floor 5 | Played solo | Or to any floor |
-| 42–49 s | Watch as: the Silent, then the Ironclad again | Steam co-op, floor 16, turn 1 | Co-op, from any seat |
-| 49–62 s | Two Steps, two Backs, Take over, another card | Played solo, floor 17, turn 11 | Take over, and try another line |
+| 5–12 s | Cards played at 2 a second, then at 5 | Played solo, floor 17, turns 3 and 4 | Watch it again, at any speed |
+| 12–26 s | Step three times, then Back three times | The same fight, turn 3 | Step forward, step back |
+| 26–34 s | Next turn twice, Previous turn twice | The same fight, turns 1 to 3 | Jump to any turn |
+| 34–45 s | Floor 20 on the strip, then floor 5 | Played solo | Or to any floor |
+| 45–52 s | Watch as: the Silent, then the Ironclad again | Steam co-op, floor 16, turn 1 | Co-op, from any seat |
+| 52–66 s | Two Steps, two Backs, Take over, another card | Played solo, floor 17, turn 11 | Take over, and try another line |
 
-Seeks and Backs run at their real speed, with no cuts inside them: the descriptions give times for both. The waits between them are cut.
+Short cross-fades join the parts. Seeks and Backs run at their real speed, with no cuts inside them: the descriptions give times for both.
 
-**To record or cut it again.** The clips are in `tapes\shots\video\raw\` (git-ignored; one part uses the last take of its clip), with `cut2.ps1`, which holds the
-cut points and captions and renders with Windows' own `Windows.Media.Editing` (no ffmpeg), and `loud.wav`, the cut's sound made about ten times
-louder (the game at half volume is very quiet). OBS recorded the game window alone: Game Capture with its audio, 1920x1080 at 60 frames a second, hybrid
-MP4, F9 to start and stop, the cursor shown.
+**Languages** (the user, 2026-12-19): the English captions are in the picture, as YouTube can't switch subtitles on for every viewer; Chinese is a
+subtitle file for YouTube, `cairn-video.zh-Hans.srt` beside the video (Studio: the video, Subtitles, Add language, Chinese (Simplified), Upload file, With timing).
+The English `.srt` isn't needed there: it would show each caption twice.
 
-**GIFs, optional.** Two parts work without sound as 5-second loops: the Backs (13–25 s) and the floor jump (33–42 s). We
+**To record or cut it again.** The clips are in `tapes\shots\video\raw\` (git-ignored) with `cut.ps1`, which holds the cut points and the captions in
+both languages and renders with Windows' own `Windows.Media.Editing` (no ffmpeg). Once with `-Sound`; `to-wav.ps1` and `louder.js` make `loud.wav` of that, about
+ten times louder (the game at half volume is very quiet) and soft at the cuts; then without it, with `-Loud`. OBS recorded the game window alone: Game
+Capture with its audio, 1920x1080 at 60 frames a second, hybrid MP4, F9 to start and stop, the cursor shown.
+
+**GIFs, optional.** Two parts work without sound as 5-second loops: the Backs (12–26 s) and the floor jump (34–45 s). We
 found no official word on whether Steam's item pages play GIFs or how large they may be; try one while the item is still
 private. They also suit the GitHub README and Discord.
 

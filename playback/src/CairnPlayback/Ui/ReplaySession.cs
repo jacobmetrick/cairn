@@ -928,6 +928,7 @@ internal sealed class ReplaySession
     {
         // Taken over: no replay to watch; the pause menu offers the game's Give Up only (the overlay is gone).
         if (TakenOver) { if (!Ended && !_quit) PauseMenuStop.Follow(Quit); return; }
+        CombatScreen.RepeatLostUpdate();
         try { WaitWatch.Tick(this); }
         catch (Exception ex) { ModEntry.LogError("stall watch: " + ex.Message); }
     }

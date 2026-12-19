@@ -65,13 +65,32 @@ internal static class CombatScreen
     /// <summary>
     /// The game tells the screen of a change a frame after it, through the run's node, and drops that when the node just then left
     /// the tree: a load's old run. With nothing more changing while the replay waits, the energy stayed at 0 of 3 on turn 1 of a
-    /// co-op fight (0.50.15). A dropped update is asked for again; true when one was.
+    /// co-op fight (0.50.15; at a tape's end too since 0.50.17, as it is looked for each frame of a replay). A dropped update is asked for again; true when one was.
     /// </summary>
     public static bool RepeatLostUpdate()
     {
-        if (!CombatManager.Instance.IsInProgress || CombatManager.Instance.StateTracker is not { } tracker || LastUpdate?.GetValue(tracker) is not Task { IsCanceled: true }) return false;
+        if (!CombatManager.Instance.IsInProgress || CombatManager.Instance.StateTracker is not { } tracker || LastUpdate?.GetValue(tracker) is not Task { IsCompleted: true, IsCompletedSuccessfully: false } last) return false;
+        // One that threw is tried again only once its cause is gone, or it would be each frame.
+        if (last.IsFaulted && DropDeadListeners(tracker) == 0) return false;
         Update?.Invoke(tracker, new object[] { "dropped with the run before" });
         return true;
+    }
+
+    private static readonly FieldInfo? Listeners = typeof(CombatStateTracker).GetField("CombatStateChanged", Any);
+
+    /// <summary>
+    /// Takes the screen's parts of a run that is gone off the list of those told of a change. One the game left there (v0.114.0: the
+    /// Fool's arrows and melodies) throws as it is told, and every part listed after it, the energy counter too, was never told again.
+    /// </summary>
+    private static int DropDeadListeners(CombatStateTracker tracker)
+    {
+        if (Listeners?.GetValue(tracker) is not Delegate all) return 0;
+        var parts = all.GetInvocationList();
+        var live = parts.Where(d => d.Target is not Godot.GodotObject o || Godot.GodotObject.IsInstanceValid(o)).ToArray();
+        if (live.Length == parts.Length) return 0;
+        Listeners.SetValue(tracker, Delegate.Combine(live));
+        ModEntry.Log($"The fight's screen: {parts.Length - live.Length} part(s) of a run that is gone were still told of changes ({string.Join(", ", parts.Except(live).Select(d => d.Target!.GetType().Name).Distinct())}); taken off.");
+        return parts.Length - live.Length;
     }
 
     /// <summary>For the UI check: what the energy counter shows when it is not the player's energy, or null.</summary>

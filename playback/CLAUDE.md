@@ -1075,6 +1075,11 @@ player 2 from floor 36 (852) only the gold line v0.111 is known for (`../docs/de
 (v0.114.0). With 0.50.13's wait switched off the three act-change tests fail (gold 612 for 687 at #1492; the map for the rewards screen); with it they are clean. A room move under way at a stop was never met: the
 replay waits for it before the next decision. Seen and left: a jump to a fight's start made while a card choice is open in it takes 13 s for 3 (the loaded room counts as ready 10 s late), no difference.
 
+0.50.17: **the fight's screen after a load, the rest of 0.50.15's fault.** A part of the screen of a run that is gone can stay on the game's list of those told of a change (v0.114.0: the Fool's arrows and
+melodies, `NFoolCombatUi`). It throws as it is told, and every part listed after it, the energy counter too, was told of nothing more in that fight and the next. When an update threw, `CombatScreen.RepeatLostUpdate`
+takes freed parts off the list and asks again; it is looked for each frame of a replay from the overlay (`ReplaySession.WatchFrame`), so also at the tape's end. Found by 0.50.15's own check in the panel script
+`hand-coop-back`. Proof (2026-12-19, v0.114.0): that script clean, its `ObjectDisposedException`s down from 69 to the first.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

@@ -119,7 +119,6 @@ internal sealed partial class ReplayController
         {
             while (!_stopped)
             {
-                CombatScreen.RepeatLostUpdate();
                 // Take over at a card selection the player could have closed (a Smith, a shop removal): back to where it was
                 // opened first, so the room is theirs. The replay's selector holds the selection itself.
                 if (s.TakeOverPending && !closing && ClosesForTakeOver)
