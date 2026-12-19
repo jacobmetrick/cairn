@@ -67,10 +67,21 @@ git worktree add .claude\worktrees\playback-0.49.0 playback-v0.49.0
 
 The uploaded package is a zip on that tag's GitHub release (`gh release download playback-v0.49.0`), with a copy in the main
 checkout's `workshop-upload\releases\`. This repository is public, so while a Workshop item is not, its releases are **drafts**:
-only those who can write to the repository see them. Once the item's `visibility` is `public`, the script publishes them. The old
-drafts stay drafts unless the user wants them out.
+only those who can write to the repository see them. Once the item's `visibility` is `public`, the script publishes them. The
+drafts from before that are cleaned up when going public (next section).
 
 Never move or delete a release tag. To undo a bad release, upload a new, higher version built from the old code.
+
+## Going public: clean up the old GitHub releases (the user, 2026-12-19)
+
+- [ ] Before the items go public, delete every GitHub release but the newest of each mod. List them, show the user which ones
+      go, and delete after their yes (it can't be undone; the local copies in `workshop-upload\releases\` stay):
+      ```powershell
+      gh release list -R jacobmetrick/cairn
+      gh release delete <tag> -R jacobmetrick/cairn
+      ```
+      Without `--cleanup-tag`: the git tags stay, so the code of every release can still be found.
+- [ ] The newest one of each mod is published when its item is public: `gh release edit <tag> -R jacobmetrick/cairn --draft=false`.
 
 ## Once per computer
 
