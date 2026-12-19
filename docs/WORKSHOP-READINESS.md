@@ -52,7 +52,7 @@ user's yes each time. What is particular to this stage:
 
 - **A new item** (a first upload, not in `release.ps1`): stage with `tools\stage-workshop.ps1`, `ModUploader.exe upload -w
   <workspace>`, then copy the new `mod_id.txt` into `<mod>/workshop/` and commit it.
-- **Before going public**, delete all GitHub releases but the newest of each mod (`docs/RELEASE-CHECKLIST.md`, "Going public").
+- **Before going public**, delete all GitHub releases but the newest of each mod and tidy the items' old change notes (`docs/RELEASE-CHECKLIST.md`, "Going public").
 - **Go public** only after both mods are `approved`, private Workshop subscription testing passes in
   real Steam, and pre-launch items (second real Steam co-op run, current-version regression sweep) are complete. Bug reports at
   launch go through the Cairn Discord server (https://discord.gg/7YFtcpJ8Bk), not a server of ours (the user, 2026-12-17): the description says
