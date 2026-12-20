@@ -1,4 +1,4 @@
-Cairn Playback replays Slay the Spire 2 runs inside the game from .cairn tape files recorded by [b]Cairn Recorder[/b].
+Open a run you recorded, jump to any floor or turn, step back decision by decision, and take over a solo run to try another line. All inside the game.
 
 [b]Why Cairn exists:[/b] to preserve everything that matters about the runs you've played, to replay them as accurately as possible, and to help players learn and grow at the game by analyzing their replays.
 
