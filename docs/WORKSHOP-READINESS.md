@@ -35,12 +35,14 @@ Both mods (`recorder/src/CairnRecorder`, `playback/src/CairnPlayback`) and share
   changing gameplay; Playback replays are unsaved, non-profile runs that cannot alter a player's normal progression or
   co-op lobbies. Confirm during private-upload review if Mega Crit has any feedback on Playback's flag.
 
+**Public since 2026-12-20** (both items, made public by the user): Cairn Recorder 1.28.0 and Cairn Playback 0.53.2.
+
 ## 3. Packaging & upload workflow (`sts2-mod-uploader`)
 
 `sts2-mod-uploader` (v0.4.0, read at `0adc9fe`) has no local rule scanner: `upload` sends a workspace to the Steam
 Workshop, and `status` asks `modstatus.megacrit.com` for the review result (not seen, waiting, approved, or not approved
 with rule numbers). The sources are in `recorder/workshop/` and `playback/workshop/`: `workshop.json` (`"visibility":
-"private"`), `description.txt`, `image.png` and, once an item exists, `mod_id.txt`.
+"public"` since the launch on 2026-12-20; a first upload starts with `"private"`), `description.txt`, `image.png` and, once an item exists, `mod_id.txt`.
 
 | Item | Workshop ID |
 |---|---|

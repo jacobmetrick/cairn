@@ -1,6 +1,6 @@
 {
   "title": "Cairn Recorder",
-  "visibility": "private",
+  "visibility": "public",
   "tags": [
     "Utility",
     "QoL"

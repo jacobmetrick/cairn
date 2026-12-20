@@ -76,14 +76,14 @@ Never move or delete a release tag. To undo a bad release, upload a new, higher 
 
 ## Going public: clean up the old releases (the user, 2026-12-19)
 
-- [ ] Before the items go public, delete every GitHub release but the newest of each mod. List them, show the user which ones
+- [x] (done 2026-12-19) Before the items go public, delete every GitHub release but the newest of each mod. List them, show the user which ones
       go, and delete after their yes (it can't be undone; the local copies in `workshop-upload\releases\` stay):
       ```powershell
       gh release list -R jacobmetrick/cairn
       gh release delete <tag> -R jacobmetrick/cairn
       ```
       Without `--cleanup-tag`: the git tags stay, so the code of every release can still be found.
-- [ ] The newest one of each mod is published when its item is public: `gh release edit <tag> -R jacobmetrick/cairn --draft=false`.
+- [x] (done 2026-12-20) The newest one of each mod is published when its item is public: `gh release edit <tag> -R jacobmetrick/cairn --draft=false`.
 - [ ] On Steam, keep both items and tidy the old entries on each item's "Change Notes" tab: reword any note that means nothing
       to players. An old version can't be deleted there, as far as we know (a Steam forum thread; Valve's docs name no way):
       its note can be edited, or the item reverted to it. **Don't press revert.** Subscribers get the latest version. Deleting the
