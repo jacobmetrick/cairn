@@ -1,7 +1,7 @@
 using System.Text;
 using WorkshopText;
 
-// workshop-text.ps1 builds and runs this: <repository> check | reviewed | show | verify | apply, then the mods' folders.
+// workshop-text.ps1 builds and runs this: <repository> check | reviewed | show | verify | apply | apply-both, then the mods' folders.
 Console.OutputEncoding = Encoding.UTF8;
 var items = args[2..].Select(mod => ItemText.Read(args[0], mod)).ToList();
 bool bad = false;
@@ -28,11 +28,22 @@ try
         var english = steam.Read(item.Id, "english");
         var chinese = steam.Read(item.Id, "schinese");
         var wanted = new OnSteam(item.ChineseTitle, item.Chinese);
+        var wantedEnglish = new OnSteam(item.EnglishTitle, item.English);
+        bool both = args[1] == "apply-both";
         Console.WriteLine($"{item.Name} (item {item.Id})");
-        Console.WriteLine($"  English: \"{english.Title}\", {(english.Description == item.English ? "the same as" : "not the same as")} description.txt");
+        Console.WriteLine($"  English: \"{english.Title}\", {(english == wantedEnglish ? "the same as" : "not the same as")} workshop.json's title and description.txt");
         Console.WriteLine($"  Chinese: \"{chinese.Title}\", {(chinese == wanted ? "up to date" : chinese == english ? "none yet (reads as the English)" : "not the same as the files here")}");
-        if (args[1] == "verify" && (english.Description != item.English || chinese != wanted)) { Console.WriteLine($"  PROBLEM: Steam does not hold {item.Name}'s texts as they are here"); bad = true; }
-        if (args[1] != "apply" || chinese == wanted) continue;
+        if (args[1] == "verify" && (english != wantedEnglish || chinese != wanted)) { Console.WriteLine($"  PROBLEM: Steam does not hold {item.Name}'s texts as they are here"); bad = true; }
+        if (both && english != wantedEnglish)
+        {
+            Console.WriteLine("  setting the English title and description");
+            steam.Write(item.Id, "english", item.EnglishTitle, item.English);
+            for (int tries = 0; tries < 10 && english != wantedEnglish; tries++) { Thread.Sleep(2000); english = steam.Read(item.Id, "english"); }
+            Console.WriteLine(english == wantedEnglish ? "  read back: the English is as in the files" : "  PROBLEM: the English read back is not what was sent");
+            if (english != wantedEnglish) return 1;
+            chinese = steam.Read(item.Id, "schinese");
+        }
+        if (!both && args[1] != "apply" || chinese == wanted) continue;
 
         Console.WriteLine("  setting the Chinese title and description");
         steam.Write(item.Id, "schinese", item.ChineseTitle, item.Chinese);
@@ -43,7 +54,7 @@ try
         Console.WriteLine(after == english ? "  read back: the English is unchanged" : "  PROBLEM: the English title or description CHANGED");
         if (chinese != wanted || after != english) return 1;   // before touching another item
     }
-    if (args[1] != "apply") Console.WriteLine("Nothing was changed (-Apply changes it).");
+    if (args[1] is not ("apply" or "apply-both")) Console.WriteLine("Nothing was changed (-Apply changes it).");
     return bad ? 1 : 0;
 }
 catch (Exception e) when (e is InvalidOperationException or IOException or TimeoutException)

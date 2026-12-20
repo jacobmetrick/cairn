@@ -9,8 +9,10 @@ powershell -ExecutionPolicy Bypass -File tools\workshop-text\workshop-text.ps1 -
 
 - **Source:** `<mod>/workshop/title.schinese.txt` and `description.schinese.txt`; the item is the one in `mod_id.txt`.
 - **`-Apply` needs the user's yes each time.** It sends only the Chinese title and description, and only where they differ,
-  then reads both languages back. It stops if the Chinese isn't what was sent or the English changed. It never sets English: the
-  uploader does that from `description.txt`.
+  then reads both languages back. It stops if the Chinese isn't what was sent or the English changed. Without `-English` it never
+  sets English: the uploader does that from `workshop.json` and `description.txt`.
+- **`-Apply -English`** sets the English title and description first, for a text change with no new build. Steam's own "Edit title &
+  description" page failed at that on 2026-12-19 (its form sends no item ID).
 - **Steam** must be running and signed in as the items' owner; the tool uses that client and needs no password or key. It
   counts as running the game while it works (a few seconds), so have no game open on the account on another computer
   (`docs/WORKSHOP-READINESS.md`, "What the uploader does").

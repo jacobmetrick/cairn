@@ -1,21 +1,23 @@
 <#
 Compares the Chinese titles and descriptions on the two Workshop items with the files here, and with -Apply sets them.
 
-  powershell -ExecutionPolicy Bypass -File tools\workshop-text\workshop-text.ps1 [-Mod recorder|playback] [-Apply | -Verify | -CheckFiles | -Reviewed]
+  powershell -ExecutionPolicy Bypass -File tools\workshop-text\workshop-text.ps1 [-Mod recorder|playback] [-Apply [-English] | -Verify | -CheckFiles | -Reviewed]
 
 -Mod: only that item. -Apply: CHANGES the public item pages' Chinese text (ask the user first, each time).
+-English: with -Apply, the English title (workshop.json) and description.txt too.
 -Verify: exit code 1 unless Steam holds both languages as the files here. -CheckFiles: only the files, without Steam.
 -Reviewed: records that the Chinese was read against today's description.txt and updated; -CheckFiles fails until then. Steam must be running and signed in as the items' owner (README.md).
 #>
-param([ValidateSet('recorder', 'playback')][string[]]$Mod = @('recorder', 'playback'), [switch]$Apply, [switch]$Verify, [switch]$CheckFiles, [switch]$Reviewed)
+param([ValidateSet('recorder', 'playback')][string[]]$Mod = @('recorder', 'playback'), [switch]$Apply, [switch]$English, [switch]$Verify, [switch]$CheckFiles, [switch]$Reviewed)
 $ErrorActionPreference = 'Stop'
 if (@($Apply, $Verify, $CheckFiles, $Reviewed | Where-Object { $_ }).Count -gt 1) { throw 'one of -Apply, -Verify, -CheckFiles and -Reviewed' }
+if ($English -and -not $Apply) { throw '-English goes with -Apply' }
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 . (Join-Path $root 'src\Cairn.Mods\game-copies.ps1')
 $data = Join-Path (Resolve-CompileGame) 'data_sts2_windows_x86_64'
 dotnet build (Join-Path $PSScriptRoot 'workshop-text.csproj') -c Release --nologo -v q "-p:GameData=$data" | Out-Host
 if ($LASTEXITCODE) { Write-Host 'workshop-text: build failed'; exit 1 }
-$what = if ($Apply) { 'apply' } elseif ($Verify) { 'verify' } elseif ($CheckFiles) { 'check' } elseif ($Reviewed) { 'reviewed' } else { 'show' }
+$what = if ($Apply -and $English) { 'apply-both' } elseif ($Apply) { 'apply' } elseif ($Verify) { 'verify' } elseif ($CheckFiles) { 'check' } elseif ($Reviewed) { 'reviewed' } else { 'show' }
 # Steam's library writes the account's Steam ID to the error stream: those lines are left out.
 $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8

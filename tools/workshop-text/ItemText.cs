@@ -1,11 +1,12 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace WorkshopText;
 
 /// <summary>One mod's texts in the repository, and what can be checked about them without Steam.</summary>
-sealed record ItemText(string Name, ulong Id, string English, string ChineseTitle, string Chinese, string ReviewedAgainst)
+sealed record ItemText(string Name, ulong Id, string EnglishTitle, string English, string ChineseTitle, string Chinese, string ReviewedAgainst)
 {
     // Steam's k_cchPublishedDocumentTitleMax and k_cchPublishedDocumentDescriptionMax, both with the ending zero.
     const int TitleMax = 129, DescriptionMax = 8000;
@@ -13,9 +14,11 @@ sealed record ItemText(string Name, ulong Id, string English, string ChineseTitl
     public static ItemText Read(string root, string mod)
     {
         string At(string file) => Normal(File.ReadAllText(Path.Combine(root, mod, "workshop", file)));
-        return new(mod, ulong.Parse(At("mod_id.txt")), At("description.txt"), At("title.schinese.txt"), At("description.schinese.txt"),
+        return new(mod, ulong.Parse(At("mod_id.txt")), Title(At("workshop.json")), At("description.txt"), At("title.schinese.txt"), At("description.schinese.txt"),
             File.Exists(Path.Combine(root, mod, "workshop", ReviewedFile)) ? At(ReviewedFile) : "");
     }
+
+    static string Title(string json) { using var page = JsonDocument.Parse(json); return page.RootElement.GetProperty("title").GetString() ?? ""; }
 
     /// <summary>Holds the SHA-256 of the English the Chinese was last reviewed against, so any later edit of it is noticed.</summary>
     const string ReviewedFile = "description.schinese.reviewed";
@@ -33,6 +36,8 @@ sealed record ItemText(string Name, ulong Id, string English, string ChineseTitl
     {
         if (ChineseTitle.Length == 0 || ChineseTitle.Contains('\n')) yield return "title.schinese.txt is not one line";
         if (Encoding.UTF8.GetByteCount(ChineseTitle) >= TitleMax) yield return $"the Chinese title is not under {TitleMax} bytes";
+        if (EnglishTitle.Length == 0 || Encoding.UTF8.GetByteCount(EnglishTitle) >= TitleMax) yield return $"the title in workshop.json is empty or not under {TitleMax} bytes";
+        if (Encoding.UTF8.GetByteCount(English) >= DescriptionMax) yield return $"description.txt is not under {DescriptionMax} bytes";
         int bytes = Encoding.UTF8.GetByteCount(Chinese);
         if (bytes >= DescriptionMax) yield return $"description.schinese.txt is {bytes} bytes, Steam takes under {DescriptionMax}";
         // The first line is the note that the text is machine-translated; everything after it matches the English.
