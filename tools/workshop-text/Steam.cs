@@ -53,6 +53,34 @@ sealed class Steam : IDisposable
         if (done.m_bUserNeedsToAcceptWorkshopLegalAgreement) Console.WriteLine("Steam asks you to accept the Workshop agreement on its website.");
     }
 
+    /// <summary>The item's pictures and videos after its main picture: what kind each is, and a video's YouTube ID.</summary>
+    public List<(EItemPreviewType Kind, string Source)> Previews(ulong item)
+    {
+        var query = SteamUGC.CreateQueryUGCDetailsRequest([new PublishedFileId_t(item)], 1);
+        try
+        {
+            Need(SteamUGC.SetReturnAdditionalPreviews(query, true), "SetReturnAdditionalPreviews");
+            Need(SteamUGC.SetAllowCachedResponse(query, 0), "SetAllowCachedResponse");
+            Ok(Wait<SteamUGCQueryCompleted_t>(SteamUGC.SendQueryUGCRequest(query)).m_eResult, "the query");
+            var previews = new List<(EItemPreviewType, string)>();
+            for (uint i = 0; i < SteamUGC.GetQueryUGCNumAdditionalPreviews(query, 0); i++)
+            {
+                Need(SteamUGC.GetQueryUGCAdditionalPreview(query, 0, i, out string source, 1024, out _, 1024, out var kind), "GetQueryUGCAdditionalPreview");
+                previews.Add((kind, source));
+            }
+            return previews;
+        }
+        finally { SteamUGC.ReleaseQueryUGCRequest(query); }
+    }
+
+    /// <summary>Adds one YouTube video to the item's pictures. Nothing else of the item is in the update.</summary>
+    public void AddVideo(ulong item, string youTubeId)
+    {
+        var update = SteamUGC.StartItemUpdate(Game, new PublishedFileId_t(item));
+        Need(SteamUGC.AddItemPreviewVideo(update, youTubeId), "AddItemPreviewVideo");
+        Ok(Wait<SubmitItemUpdateResult_t>(SteamUGC.SubmitItemUpdate(update, null)).m_eResult, "the update");
+    }
+
     static T Wait<T>(SteamAPICall_t call) where T : struct
     {
         T? answer = null;
