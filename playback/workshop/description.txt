@@ -31,6 +31,7 @@ Cairn Playback replays Slay the Spire 2 runs inside the game from .cairn tape fi
 [*][b]Safe to add or remove at any time:[/b] a replay never writes your run save, profile progress or achievements.
 [*]In English and Simplified Chinese (machine-translated), following the game's language. A setting on the Mods screen keeps it in English.
 [*]After a game update, Cairn switches itself off until a new version of it is uploaded. Change Notes list what each version changed.
+[*]A tape replays only on the game version it was recorded on, and only runs played with Cairn Recorder installed can be replayed.
 [/list]
 
 [h2]Privacy & Safety[/h2]
