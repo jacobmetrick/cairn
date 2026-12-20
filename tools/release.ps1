@@ -138,7 +138,8 @@ foreach ($g in $going) {
         git -C $root push origin "refs/tags/$($g.Tag)"
         if ($LASTEXITCODE) { Write-Host "release: the tag is not pushed yet: git push origin refs/tags/$($g.Tag)"; $problems += 'a tag to push' }
         # The repository is public: until the item is too, its package stays in a draft, which only its writers see.
-        $draft = if ($g.Visibility -eq 'public') { @() } else { @('--draft') }
+        # @() around the whole: an if hands back its one-item array as a bare string, which @draft passes letter by letter.
+        $draft = @(if ($g.Visibility -ne 'public') { '--draft' })
         gh release create $g.Tag $zip -R $repo --verify-tag --title "$($g.Name) $($g.Version)" --notes-file $file @draft
         if ($LASTEXITCODE) { Write-Host "release: $zip is not on GitHub yet"; $problems += 'a GitHub release to make' }
     } finally { Remove-Item $file }
