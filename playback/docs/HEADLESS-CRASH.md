@@ -203,5 +203,5 @@ this one. "A cause beside the finalizers" is this. No sign of a cause in 0.53.
 **Beside it**, `Parameter "t" is null` (`texture_storage.h:84`) and `Initializing already initialized RID` in the logs are a second race, of the headless renderer only: its list of
 textures has no lock while loader threads add to it ([124139](https://github.com/godotengine/godot/issues/124139), fixed by [121958](https://github.com/godotengine/godot/pull/121958) in 4.8). None of the three crashes was that one.
 
-A way to make it rarer in tests and OpenGL games, not done: one loader step a frame where the renderer queues textures. A step more a frame is there to make up for the
+A way to make it rarer in tests and OpenGL games, left for now (the user, 2026-12-21; `docs/FEATURE-PARITY.md`, "Open follow-ups"): one loader step a frame where the renderer queues textures. A step more a frame is there to make up for the
 longer queue of 0.35.1, so preloads would take longer there.
