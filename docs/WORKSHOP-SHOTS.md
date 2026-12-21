@@ -2,8 +2,11 @@
 
 For step 5 of `docs/WORKSHOP-READINESS.md`, before the two items go public. Written 2026-12-18.
 
-**The eight screenshots are taken** (retaken 2026-12-19 with the new VHS display: Playback 0.53.1, Recorder 1.28.0, 1920x1080): the main checkout's git-ignored
-`tapes\shots\final\`, named by the numbers below, with `all-eight.png` as an overview. The set before it (Playback 0.50.10) is in `tapes\shots\final-0.50.10\`. The user went through them the same day and left out two repeats: Take over (the same fight as shot 1; the video shows it) and Show tape file (the same page as shot 2). **The video is recorded and cut** (2026-12-19): `tapes\shots\video\cairn-video-2.mp4`, 73 seconds, recorded again the same day with the new VHS display; the user approved it. It is on YouTube, unlisted until the items go public (2026-12-19): https://youtu.be/yXJHNveBl3I. The one before it (`cairn-video.mp4`, 66 seconds, the display without the turn counter) is kept beside it: don't upload that one.
+**The eight screenshots are taken** (retaken 2026-12-20 for the author's own tape glyph and Play and Take over keeping their icons: Playback 0.53.6, Recorder 1.28.0, 1920x1080,
+envs `cn-shots-111` and `cn-shots-115`; shot 8 kept from 0.53.1, as nothing in it changed and a new copy installs Spirebird Stats, which would show in its list:
+make one with `-Spirebird none` to retake it): the main checkout's git-ignored
+`tapes\shots\final\`, named by the numbers below, with `all-eight.png` as an overview. The sets before it are in `tapes\shots\final-0.53.1\` (and `chinese-0.53.1\`) and `tapes\shots\final-0.50.10\`.
+**The video below shows the old glyph and the play key's pause icon: record it again** before the next upload. The user went through them the same day and left out two repeats: Take over (the same fight as shot 1; the video shows it) and Show tape file (the same page as shot 2). **The video is recorded and cut** (2026-12-19): `tapes\shots\video\cairn-video-2.mp4`, 73 seconds, recorded again the same day with the new VHS display; the user approved it. It is on YouTube, unlisted until the items go public (2026-12-19): https://youtu.be/yXJHNveBl3I. The one before it (`cairn-video.mp4`, 66 seconds, the display without the turn counter) is kept beside it: don't upload that one.
 
 ## Set-up
 
