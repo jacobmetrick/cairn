@@ -1125,6 +1125,8 @@ first differing checksum as a divergence; "1 divergence" does not mean that the 
 `Reel`), in place of the one drawn with Claude: a frame with rounded corners, thicker than 0.21.3's, and bigger reels nearer the middle with
 three teeth each (six before, 0.21.2). Drawn in Inkscape at 2.5 times the charm's size (a 154 x 94 tape); the code takes its measurements.
 
+0.53.4, the user's ask: **the loading screens' reels start at the same angle** and turn together, as the charm's press turns them (`LoadingScreen.Tape`; each from a random angle since 0.18.9).
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

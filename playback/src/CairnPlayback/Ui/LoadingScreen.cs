@@ -30,12 +30,13 @@ internal static class LoadingScreen
 
     /// <summary>
     /// The tape as the top bar's charm draws it, in white, <paramref name="width"/> wide: its outline and two reels turning
-    /// together, the same way and speed, each from its own random angle (.NET's own random numbers, not the game's).
+    /// together, the same way and speed, both from the same angle as the charm's press turns them (0.53.4, the user's ask;
+    /// each from its own random angle since 0.18.9).
     /// </summary>
     private static Control Tape(float width)
     {
         var (deck, reels) = TapeArt.Build(width, Colors.White);
-        foreach (var reel in reels) TapeArt.Spin(reel, 1.4, from: (float)(Random.Shared.NextDouble() * Mathf.Tau));
+        foreach (var reel in reels) TapeArt.Spin(reel, 1.4);
         return deck;
     }
 
