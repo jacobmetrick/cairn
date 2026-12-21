@@ -1038,7 +1038,9 @@ internal static class ReplayOverlay
         bool armed = s.TakeOverPending;
         _takeOver!.Visible = c?.Script.IsCoop != true;
         _takeOver.Disabled = !armed && !s.CanTakeOver;
-        _takeOver.Icon = UiKit.Texture(armed ? Glyph.Play : Glyph.TakeOver);
+        // Its own icon while armed too (0.53.6, as Play's in 0.53.5): the key pushed in says it is armed; ▶ there said the
+        // opposite. Pressed again it pops up and calls it off, its tooltip says Resume.
+        _takeOver.Icon = UiKit.Texture(Glyph.TakeOver);
         _takeOver.AccessibilityName = Texts.Get(armed ? "overlay.resume" : "overlay.take_over");
         _takeOver.TooltipText = armed ? UiKit.Tip("overlay.resume", "overlay.resume_tip")
             : NotNow(UiKit.Tip("overlay.take_over", "overlay.take_over_tip"), s.Ended ? null : s.CannotTakeOver?.Shown);

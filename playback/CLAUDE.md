@@ -1129,6 +1129,8 @@ three teeth each (six before, 0.21.2). Drawn in Inkscape at 2.5 times the charm'
 
 0.53.5, the user's ask: **Play keeps its ▶ while playing**, in both looks. The key pushed in (VHS) or dimmed (Slay the Spire 2) is the state, as a tape deck's latched Play key; the pause icon it showed while playing said the opposite. Pressed again it pops up and pauses; its tooltip and accessible name still say Pause while playing (`ReplayOverlay`).
 
+0.53.6, the user's ask: **Take over keeps its own icon while armed** (it showed ▶ then), for the same reason: the key pushed in is the state. Pressed again it calls the hand-off off; its tooltip and accessible name still say Resume while armed.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
