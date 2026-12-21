@@ -5,5 +5,5 @@
     "Utility",
     "QoL"
   ],
-  "changeNote": "- Now works with game v0.111 (the default version on Steam), as well as v0.114 and v0.115.\n- New: the interface is available in Simplified Chinese (machine-translated) and follows the game's language. A setting on the Mods screen keeps it in English.\n- New: the VHS overlay shows the current turn of a fight.\n- The overlay's look (VHS or Slay the Spire 2) is now chosen on the Mods screen.\n- Step Back restores more of how a fight looked, including enemy poses and other visual details.\n- Many fixes for co-op replays: rewards, shops, shared events, gold and act changes.\n- Fixed: pressing Step right after a jump could make the replay differ from the recorded run.\n- Long replays crash less often."
+  "changeNote": "- New tape icon, drawn by the author: in Run History, in the top bar and on loading screens.\n- The Play and Take over buttons keep their own icons while they are pushed in, so the button shows what the replay is doing.\n- The reels on loading screens turn together.\n- New Workshop thumbnail, screenshots and video."
 }

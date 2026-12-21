@@ -5,5 +5,5 @@
     "Utility",
     "QoL"
   ],
-  "changeNote": "- Now works with game v0.111 (the default version on Steam), as well as v0.114 and v0.115.\n- New: the interface is available in Simplified Chinese (machine-translated) and follows the game's language. A setting on the Mods screen keeps it in English.\n- Fixed: in co-op, a joining player's tape now continues after Save & Quit.\n- Fixed: cards queued behind Headbutt and similar cards are now recorded correctly."
+  "changeNote": "- New Workshop thumbnail, drawn by the author, and new screenshots and video.\n- Nothing changed in how runs are recorded."
 }
