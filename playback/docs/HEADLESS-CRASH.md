@@ -1,5 +1,7 @@
 # The headless 0xC0000005 crash (Playback 0.19.1)
 
+**The commonest Linux crash, `0x2f93958`, is explained: the last section (2026-12-21).** It is a race in Godot 4.5.1, not the finalizers.
+
 The faults in the game and the engine, with Godot's issues for them: `ENGINE-BUGS.md`.
 
 About once per long sweep or route-A run a headless game died with 0xC0000005 (sometimes heap corruption,
@@ -171,3 +173,35 @@ Three more that day in games the run driver played live, where the fix is off, e
   lobby, during the preload of the `Common` assets, before any run.
 - `coop-acts` (v0.111.1, run 50504042308), the host: signal 6, .NET's `AccessViolationException` in `godot_node_path.Dispose` under
   `DisposablesTracker.OnGodotShuttingDown`: the engine closing down, after the run was over and the Recorder had written every tape.
+
+## `0x2f93958` explained: two threads drop one image (2026-12-21)
+
+The game can write its own dump when it dies (.NET's `createdump`), and solomon's jobs now do that and print the stacks (sts2-envs `ci/solomon/README.md`, "When a
+game dies"). A hunt (sts2-envs run 50795637149: groups `p1` and `p3`, seeks only, Playback 0.53.6, v0.114.0, two games at a time) had 3 crashes in 36 launches, all
+`0x2f93958`, with the release fix on. Read from their dumps:
+
+- **The object is an `Image`**: 74x74 and 283x268 (RGBA8), and a 128x1 gradient. Its memory was already freed (in two of them glibc's free-list key stands in its second word).
+- **Two dumps: the main thread**, destroying a queued `texture_2d_initialize(RID, Ref<Image>)` of the rendering server's command queue. .NET's side:
+  `AssetLoadStepsPerFrame.Postfix` -> `AssetLoadingSession.Process` -> `LoadThreadedGetStatus`. **One: a `WorkerThread`**, in `CompressedTexture2D`'s load, dropping its own reference to the image.
+- **The count went from 2 to 1 on the crashed thread in all three** (`die` is 0 in `ebp`), so the other thread still held the image.
+
+So: a loader thread makes a texture and hands its image to the main thread through the queue; both then drop it at about the same moment. In Godot 4.5.1
+`RefCounted::unreference()` goes on reading the object after its own decrement when the count is 1 or 0. The thread that left it at 1 reads its `_extension` while the other
+one, at 0, frees it. Godot's own fix: [118678](https://github.com/godotengine/godot/pull/118678), in 4.7; its comment describes this case.
+
+**Who can meet it.** Only a renderer that queues textures made on other threads (`can_create_resources_async()` false): the headless one, and OpenGL
+(`launch_opengl`). Forward+ (Vulkan, Direct3D 12: the game's default, and all 105 local windowed logs that name a renderer) makes the texture on the loader thread, with no
+queue. That is read from the source; no OpenGL game was tested. The race itself is possible for any object two threads drop at once; none was seen elsewhere.
+
+**Playback's part.** The engine's bug, but Playback most likely makes it commoner where textures are queued. A second `LoadThreadedGetStatus` for the same asset in one frame
+makes the engine empty the rendering queue (`_ensure_load_progress`), and `AssetLoadStepsPerFrame` (0.35.1, 2026-12-15) asks many times a frame while the loader
+threads are at work. The first `0x2f93958` in solomon's journal is of 2026-12-16; none of the seven crashes kept there from 2026-12-12 to 15 was one. Not measured with and without it.
+
+**What it means for the sections above.** The release on the main thread is still right for the faults it was made for (the stress probe's crashes, `0x348ba27`), but it cannot stop
+this one. "A cause beside the finalizers" is this. No sign of a cause in 0.53.
+
+**Beside it**, `Parameter "t" is null` (`texture_storage.h:84`) and `Initializing already initialized RID` in the logs are a second race, of the headless renderer only: its list of
+textures has no lock while loader threads add to it ([124139](https://github.com/godotengine/godot/issues/124139), fixed by [121958](https://github.com/godotengine/godot/pull/121958) in 4.8). None of the three crashes was that one.
+
+A way to make it rarer in tests and OpenGL games, not done: one loader step a frame where the renderer queues textures. A step more a frame is there to make up for the
+longer queue of 0.35.1, so preloads would take longer there.

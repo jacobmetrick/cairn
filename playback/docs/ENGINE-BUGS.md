@@ -9,6 +9,7 @@ v0.115.0) ships Godot 4.5.1; the newest Godot was 4.8 (2026-12-10), and upgradin
 | 2. A temporary freed during its native call | [125198](https://github.com/godotengine/godot/issues/125198) | Open, partly fixed in 4.8 | `ReleasedOnMainThread`, `AssetLoadKeepAlive` |
 | 3. A null written over a moved object | [124016](https://github.com/godotengine/godot/issues/124016) | Open, a developer's test branch | `ReleasedOnMainThread` |
 | 4. The asset preload hangs | [103674](https://github.com/godotengine/godot/issues/103674), perhaps | Closed as fixed in 4.5 | `AssetLoadInTurn` |
+| 5. An image dropped by two threads at once | [118678](https://github.com/godotengine/godot/pull/118678) | Fixed in 4.7 | None: headless and OpenGL games only |
 
 Faults 1 to 3 are .NET's finalizer thread releasing engine objects: `HEADLESS-CRASH.md`. `ReleasedOnMainThread` is on only during a
 replay or a test launch; the other two workarounds always. Bug 4: `ASSET-LOADER-STALL.md`.
@@ -48,8 +49,13 @@ Two scenes with C# scripts, loaded on two threads, can wait for each other for e
 under a test mod that preloads over and over. 103674 describes such a deadlock, but the game's 4.5.1 should have its fix: another bug, or
 a fix that is not complete. Not worked out.
 
+## 5. An image dropped by two threads at once
+
+`RefCounted::unreference()` reads the object after its decrement, while another thread may free it: the commonest Linux crash, `0x2f93958`. Headless and OpenGL games queue the
+textures that loader threads make, so an image is dropped on two threads; Forward+ does not. `HEADLESS-CRASH.md`, last section.
+
 ## If we report them
 
 - **To Godot:** no new issues needed. They refuse reports written by an AI, so a comment there must be the user's own words.
 - **To Mega Crit:** bug 1 first. Say that our crashes came from modded games, mostly fast replays and many under a stress tool, none shown in an unmodded game; and
-  that the link from these faults to the commonest Linux crash (`RefCounted::unreference`) is inferred.
+  that the commonest Linux crash (`RefCounted::unreference`) is another bug (5), which an upgrade to Godot 4.7 fixes.
