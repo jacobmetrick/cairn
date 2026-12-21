@@ -1065,7 +1065,9 @@ internal static class ReplayOverlay
             _tempoNote.Visible = note.Length > 0;
         }
         if (_panel != null) _panel.OffsetTop = TopBarBottom() + 8;
-        _play.Icon = UiKit.Texture(playing ? Glyph.Pause : Glyph.Play);
+        // ▶ whether playing or not (0.53.5, the user's ask): the key pushed in says it plays, as a tape deck's Play key did; a
+        // pause icon on it said the opposite of the pushed-in look. Pressed again it pops up and pauses, its tooltip says so.
+        _play.Icon = UiKit.Texture(Glyph.Play);
         _play.AccessibilityName = Texts.Get(playing ? "overlay.pause" : "overlay.play");
         _play.TooltipText = playing ? UiKit.Tip("overlay.pause", "overlay.pause_tip") : UiKit.Tip("overlay.play", "overlay.play_tip");
 

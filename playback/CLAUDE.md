@@ -1127,6 +1127,8 @@ three teeth each (six before, 0.21.2). Drawn in Inkscape at 2.5 times the charm'
 
 0.53.4, the user's ask: **the loading screens' reels start at the same angle** and turn together, as the charm's press turns them (`LoadingScreen.Tape`; each from a random angle since 0.18.9).
 
+0.53.5, the user's ask: **Play keeps its ▶ while playing**, in both looks. The key pushed in (VHS) or dimmed (Slay the Spire 2) is the state, as a tape deck's latched Play key; the pause icon it showed while playing said the opposite. Pressed again it pops up and pauses; its tooltip and accessible name still say Pause while playing (`ReplayOverlay`).
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
