@@ -1121,6 +1121,10 @@ recorded one). The recording was right. Now a shine is left alone while the game
 depend on timing (`tapes\hand-v0111-2026-12-18\3-final`, `open,pick:4D01K392AJNX,start:17:Turn11,wait:1,shines,step,wait:2,step,wait:2,expect:divergences+0`; sts2-envs `cairn-panel-v0111.json`, `step-after-seek`). Note that a replay reports only its
 first differing checksum as a divergence; "1 divergence" does not mean that the later ones match (the log's count does).
 
+0.53.3: **the tape glyph is the author's own drawing** (the charm, Run History, the loading screens; `TapeArt`, `UiKit`'s `TapeFrame` and
+`Reel`), in place of the one drawn with Claude: a frame with rounded corners, thicker than 0.21.3's, and bigger reels nearer the middle with
+three teeth each (six before, 0.21.2). Drawn in Inkscape at 2.5 times the charm's size (a 154 x 94 tape); the code takes its measurements.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

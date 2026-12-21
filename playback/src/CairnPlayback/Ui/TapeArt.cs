@@ -4,8 +4,8 @@ using MegaCrit.Sts2.Core.ControllerInput;
 namespace CairnPlayback;
 
 /// <summary>
-/// The video tape Playback draws in two places (0.13.4): the top bar's charm and the loading screen. A rectangle and two
-/// reels, nothing else, the reels as their own controls so they can turn. Plain controls over glyph textures
+/// The video tape Playback draws in two places (0.13.4): the top bar's charm and the loading screen. A rounded frame and two
+/// reels, nothing else (0.53.3: the author's own drawing), the reels as their own controls so they can turn. Plain controls over glyph textures
 /// (<see cref="UiKit.Texture"/>): <see cref="Glyph.TapeFrame"/> stretched to the tape's shape and two <see cref="Glyph.Reel"/>.
 /// </summary>
 internal static class TapeArt
@@ -31,11 +31,12 @@ internal static class TapeArt
             StretchMode = TextureRect.StretchModeEnum.Scale, Size = new Vector2(width, height), Modulate = color,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         });
-        float d = height * 0.62f;
+        // The author's drawing (0.53.3): on a 154 x 94 tape, hubs 56 across (their square 58) centred 43 in from each side.
+        float d = height * (58f / 94);
         var reels = new Control[2];
         for (int i = 0; i < 2; i++)
         {
-            float x = i == 0 ? 0.3f : 0.7f;
+            float x = i == 0 ? 43f / 154 : 1 - 43f / 154;
             var reel = new TextureRect
             {
                 Texture = UiKit.Texture(Glyph.Reel), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,

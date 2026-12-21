@@ -247,19 +247,35 @@ internal static class UiKit
         return d >= r0 && d <= r1;
     };
 
-    /// <summary>Six teeth round (<paramref name="cx"/>, <paramref name="cy"/>), every 60°, each from radius
-    /// <paramref name="r0"/> out to <paramref name="r1"/>, <paramref name="halfWidth"/> either side of its line.</summary>
-    private static Shape HubTeeth(float cx, float cy, float r0, float r1, float halfWidth) => (x, y) =>
+    /// <summary><paramref name="count"/> teeth evenly round (<paramref name="cx"/>, <paramref name="cy"/>), the first pointing
+    /// up, each from radius <paramref name="r0"/> out to <paramref name="r1"/>, <paramref name="halfWidth"/> either side of its line.</summary>
+    private static Shape HubTeeth(float cx, float cy, float r0, float r1, float halfWidth, int count) => (x, y) =>
     {
         float dx = x - cx, dy = y - cy;
-        for (int k = 0; k < 6; k++)
+        for (int k = 0; k < count; k++)
         {
-            float a = k * MathF.PI / 3, c = MathF.Cos(a), s = MathF.Sin(a);
+            float a = k * MathF.Tau / count - MathF.PI / 2, c = MathF.Cos(a), s = MathF.Sin(a);
             float along = dx * c + dy * s, across = -dx * s + dy * c;
             if (along >= r0 && along <= r1 && MathF.Abs(across) <= halfWidth) return true;
         }
         return false;
     };
+
+    /// <summary>Inside the box (<paramref name="x0"/>, <paramref name="y0"/>)-(<paramref name="x1"/>, <paramref name="y1"/>) with
+    /// corners rounded to an ellipse of radii <paramref name="rx"/> and <paramref name="ry"/>.</summary>
+    private static bool InRoundedBox(float x, float y, float x0, float y0, float x1, float y1, float rx, float ry)
+    {
+        if (x < x0 || x > x1 || y < y0 || y > y1) return false;
+        if (rx <= 0 || ry <= 0) return true;
+        float nx = (x - Math.Clamp(x, x0 + rx, x1 - rx)) / rx, ny = (y - Math.Clamp(y, y0 + ry, y1 - ry)) / ry;
+        return nx * nx + ny * ny <= 1;
+    }
+
+    /// <summary>A frame round the whole square, <paramref name="tx"/> thick at the sides and <paramref name="ty"/> at top and
+    /// bottom, its outer corners rounded to radii <paramref name="rx"/> and <paramref name="ry"/> (the inner ones less by the
+    /// thickness), so it is even once the square is stretched.</summary>
+    private static Shape RoundedFrame(float tx, float ty, float rx, float ry) => (x, y) =>
+        InRoundedBox(x, y, 0, 0, 1, 1, rx, ry) && !InRoundedBox(x, y, tx, ty, 1 - tx, 1 - ty, rx - tx, ry - ty);
 
     private static Shape[] Shapes(Glyph glyph) => glyph switch
     {
@@ -301,12 +317,12 @@ internal static class UiKit
             Rect(0.12f, 0.27f, 0.88f, 0.285f), Rect(0.12f, 0.27f, 0.135f, 0.36f), Rect(0.865f, 0.27f, 0.88f, 0.36f),
             Rect(0.2f, 0.37f, 0.8f, 0.385f), Rect(0.2f, 0.615f, 0.8f, 0.63f), Rect(0.2f, 0.37f, 0.215f, 0.63f), Rect(0.785f, 0.37f, 0.8f, 0.63f),
             Rect(0.34f, 0.585f, 0.66f, 0.6f), Rect(0.3f, 0.7f, 0.7f, 0.715f) },
-        // the tape's outline alone, drawn square and stretched to TapeArt.Aspect (1.6), so its sides are thinner here; half as
-        // thick as before 0.21.3 (the user's look, chosen from renders: the reels stand out in a thin case)
-        Glyph.TapeFrame => new[] { Rect(0f, 0f, 1f, 0.05f), Rect(0f, 0.95f, 1f, 1f), Rect(0f, 0f, 0.03125f, 1f), Rect(0.96875f, 0f, 1f, 1f) },
-        // a cassette's hub, turned while loading: a ring with six teeth pointing in (0.21.2, the user's look: a cassette
-        // tape's "negative six-pointed star"; a three-spoked wheel before)
-        Glyph.Reel => new[] { Ring(0.5f, 0.5f, 0.3f, 0.46f), HubTeeth(0.5f, 0.5f, 0.16f, 0.31f, 0.055f) },
+        // the tape's outline alone, drawn square and stretched to TapeArt.Aspect (1.6), so its sides are thinner here. 0.53.3:
+        // the author's own drawing (a 154 x 94 frame, 6 thick, its corners rounded 7.2), in place of 0.21.3's thin square one
+        Glyph.TapeFrame => new[] { RoundedFrame(6f / 154, 6f / 94, 7.2f / 154, 7.2f / 94) },
+        // a cassette's hub, turned while loading: a ring with three teeth pointing in. 0.53.3: the author's own drawing (on a
+        // 58 square: a ring from radius 22 to 28, teeth 7.9 wide from 6.6 to 22.4), in place of 0.21.2's six thin teeth
+        Glyph.Reel => new[] { Ring(0.5f, 0.5f, 22f / 58, 28f / 58), HubTeeth(0.5f, 0.5f, 6.6f / 58, 22.4f / 58, 3.95f / 58, 3) },
         _ => Array.Empty<Shape>(),
     };
 }
