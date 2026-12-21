@@ -57,5 +57,5 @@ Open a run you recorded, jump to any floor or turn, step back decision by decisi
 [h2]Disclaimer[/h2]
 [list]
 [*]Cairn Playback is an unofficial, free, open-source community mod (MIT license) and is not affiliated with, endorsed by, or sponsored by Mega Crit.
-[*]Made with AI: Cairn's code and documentation were written mostly with Anthropic's Claude (through Claude Code), with some code from Google's Gemini 4, and its images were made with Google's Nano Banana 4. All of it was directed, reviewed and tested by its author.
+[*]Made with AI: Cairn's code and documentation were written mostly with Anthropic's Claude (through Claude Code), with some code from Google's Gemini 4. All of it was directed, reviewed and tested by its author. The thumbnails and the tape icon were drawn by the author.
 [/list]
