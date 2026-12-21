@@ -15,6 +15,8 @@ powershell -ExecutionPolicy Bypass -File tools\workshop-text\workshop-text.ps1 -
   description" page failed at that on 2026-12-19 (its form sends no item ID).
 - **`-Video ID`** adds the YouTube video with that ID to the items' pictures, if it isn't there, and reads it back. It needs the
   user's yes each time. Steam's own "Attach YouTube Video" form fails ("There was a problem accessing the item"), also for a public item (2026-12-20).
+  **Video first, pictures after:** on 2026-12-21 pictures replaced on the website while the item waited for review were the old ones again after `-Video`. Steam then refuses the
+  same file ("file upload failed: 29"): save it again so its bytes differ. Check the sizes on "Add/edit images & videos" at the end.
 - **Steam** must be running and signed in as the items' owner; the tool uses that client and needs no password or key. It
   counts as running the game while it works (a few seconds), so have no game open on the account on another computer
   (`docs/WORKSHOP-READINESS.md`, "What the uploader does").
