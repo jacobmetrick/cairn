@@ -843,3 +843,23 @@ Any run with these fights. Go back with Back or Previous turn; sounds on.
 | AA5 | A form (Demon, Echo, Reaper, Serpent, Void): back past playing it, and past playing another over it | The form's effect gone, or the one from before |
 | AA6 | A boss whose music changes as the fight goes on: back past the change | The music of that moment, if the game's track allows it (by ear; the check sees only what the game is told) |
 | AA7 | Drink a potion, Back; play cards that count on a relic, Back | The potion in its slot; the relic's number as then |
+
+## AB. Shortcut mode (0.54.0, `SHORTCUTS.md`)
+
+In a window, with any single-player tape that has fights. First with mouse and keyboard, then with a controller.
+
+| # | Do | Expect |
+|---|---|---|
+| AB1 | Main menu, Mods, Cairn Playback: tick Shortcut mode | A second box appears, "Never show the overlay" |
+| AB2 | Start a replay in a fight, hand on the mouse: Right, Left, Up, Down, Space | A step, a step back, a turn on, a turn back, play, and pause with Space again |
+| AB3 | The same with the overlay hidden by F8 | The same; the game shows no gold focus and no key hints |
+| AB4 | Hold Right down; tap Left while Play runs | One step; Play stops and goes back once |
+| AB5 | At a card choice in a fight: Space, then click the peek button | Space plays or pauses; the button peeks |
+| AB6 | Pause menu open: arrows | They move in the menu, the replay stays. Then move the mouse: the arrows are the replay's again |
+| AB7 | Details, press "Shortcut mode: on" | It reads off, and the arrows move the focus as before |
+| AB8 | Take over, end the turn, then arrows and Space | The game's own use of them; nothing replays |
+| AB9 | Tick "Never show the overlay", start a replay | No panel and no tape icon, not on loading screens either; the keys work; F8 does nothing |
+| AB10 | There, click a card | One line at the top says it is a replay, and fades |
+| AB11 | There, pause menu, Show overlay | The overlay is back for this replay, hidden again in the next |
+| AB12 | Controller: right stick each way, left stick pressed | Back, step, next and previous turn, play; the d-pad and A still work in the overlay |
+| AB13 | Controller through Steam (the real game, once updated) | The same as AB12 |

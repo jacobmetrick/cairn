@@ -72,6 +72,12 @@ internal sealed class PlaybackConfig
     /// <summary>English texts whatever the game's language (0.52.0; the Mods screen offers it where the mod has a translation).</summary>
     [JsonPropertyName("keep_english")] public bool KeepEnglish { get; set; }
 
+    /// <summary>Shortcut mode (0.54.0, <see cref="ReplayShortcuts"/>): the arrow keys and Space, or a controller's sticks, control a replay.</summary>
+    [JsonPropertyName("shortcut_mode")] public bool ShortcutMode { get; set; }
+
+    /// <summary>With shortcut mode on: no overlay and no tape icon in a replay (<see cref="ReplayOverlay.NeverShown"/>).</summary>
+    [JsonPropertyName("never_show_overlay")] public bool NeverShowOverlay { get; set; }
+
     private static PlaybackConfig? _current;
 
     public static PlaybackConfig Current => _current ??= Load();
@@ -99,6 +105,20 @@ internal sealed class PlaybackConfig
             ModEntry.Log($"overlay skin: {skin.DisplayName()}");
             SkinChanged?.Invoke(skin);
         }
+    }
+
+    public static void SetShortcutMode(bool on)
+    {
+        Current.ShortcutMode = on;
+        Save();
+        ModEntry.Log($"shortcut mode: {(on ? "on" : "off")}");
+    }
+
+    public static void SetNeverShowOverlay(bool on)
+    {
+        Current.NeverShowOverlay = on;
+        Save();
+        ModEntry.Log($"never show the overlay: {(on ? "on" : "off")}");
     }
 
     public static void Save()

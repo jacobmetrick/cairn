@@ -3,6 +3,9 @@ using Godot;
 
 namespace CairnPlayback;
 
+/// <summary>What the overlay's five replay buttons do, and the shortcuts too (<see cref="ReplayShortcuts"/>).</summary>
+internal enum ReplayCommand { PreviousTurn, Back, Play, Step, NextTurn }
+
 /// <summary>
 /// The replay's panel (design 11.3 step 5), top right, over every screen of the run, for a replay from the tape browser
 /// (<see cref="ReplaySession"/>). Ported in spirit from cairn-old-spgn <c>ReplayOverlay</c>, redone:
@@ -108,7 +111,7 @@ internal static class ReplayOverlay
     private static NinePatchRect? _shadow;
     private static Label? _hint, _busy, _divergence, _title, _record, _status, _speedLabel, _tempoNote;
     private static HSlider? _speed;
-    private static Button? _tempo;
+    private static Button? _tempo, _shortcuts;
     private static VBoxContainer? _detailsBox, _deckGroove, _lowerBox, _detailsGroove, _bodyBox;
     private static HBoxContainer? _speedRow, _transportRow, _keyBank;
     private static PanelContainer? _keyWell, _detailsWell, _lowerDeck;
@@ -135,6 +138,46 @@ internal static class ReplayOverlay
     /// (the game binds F2 to its feedback screen).</summary>
     public static Key ToggleKey => PlaybackConfig.Current.OverlayKeyCode;
 
+    /// <summary>"Never show the overlay" holds now (0.54.0, docs/SHORTCUTS.md): no panel, no charm in the top bar, no tape on the loading
+    /// screens. Only with shortcut mode on, and not once the pause menu's Show overlay was pressed in this replay.</summary>
+    public static bool NeverShown => PlaybackConfig.Current is { ShortcutMode: true, NeverShowOverlay: true } && ReplaySession.Current is not { OverlayRevealed: true };
+
+    /// <summary>The pause menu's Show overlay: the overlay is there for the rest of this replay, as with the option off.</summary>
+    public static void Reveal()
+    {
+        if (_session is not { } s || _panel == null || !GodotObject.IsInstanceValid(_panel)) return;
+        s.OverlayRevealed = true;
+        ReplayLine.Remove();
+        _panel.Visible = true;
+        ModEntry.Log("overlay: shown for this replay from the pause menu");
+        Refresh();
+    }
+
+    /// <summary>Whether the command can be given now: its button is on.</summary>
+    private static bool Can(ReplayCommand command, ReplaySession s) => command switch
+    {
+        ReplayCommand.PreviousTurn => s.CanTurn && s.PreviousTurnTarget != null,
+        ReplayCommand.NextTurn => s.CanTurn && s.NextTurnTarget != null,
+        ReplayCommand.Back => s.CanBack,
+        _ => s.Busy == null && s.Controller is { AtEnd: false },
+    };
+
+    /// <summary>One of the replay buttons pressed, or its shortcut. False when it can't be given now (nothing happens then).</summary>
+    public static bool Press(ReplayCommand command)
+    {
+        if (_session is not { Ended: false, TakenOver: false } s || !Can(command, s)) return false;
+        if (command is ReplayCommand.Back or ReplayCommand.Play or ReplayCommand.Step) DropChooser();
+        switch (command)
+        {
+            case ReplayCommand.PreviousTurn: s.PreviousTurn(); break;
+            case ReplayCommand.Back: s.Back(); break;
+            case ReplayCommand.Play: s.TogglePlay(); break;
+            case ReplayCommand.Step: s.Step(); break;
+            case ReplayCommand.NextTurn: s.NextTurn(); break;
+        }
+        return true;
+    }
+
     public static void Show(ReplaySession session)
     {
         Hide();
@@ -149,6 +192,7 @@ internal static class ReplayOverlay
             GrowHorizontal = Control.GrowDirection.Begin,
             MouseFilter = Control.MouseFilterEnum.Stop,
             Name = "CairnOverlayPanel",
+            Visible = !NeverShown,
             Theme = Cairn.Mods.TextsInGame.Theme(),
         };
         _panel.AddThemeStyleboxOverride("panel", UiKit.TipStyle());
@@ -163,11 +207,11 @@ internal static class ReplayOverlay
 
         _transportRow = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         _transportRow.AddThemeConstantOverride("separation", 6);
-        _prevTurn = UiKit.GlyphButton(Glyph.PrevTurn, Texts.Get("overlay.prev_turn"), Texts.Get("overlay.prev_turn_tip"), () => _session?.PreviousTurn());
-        _back = UiKit.GlyphButton(Glyph.Back, Texts.Get("overlay.back"), Texts.Get("overlay.back_tip"), () => { DropChooser(); _session?.Back(); });
-        _play = UiKit.GlyphButton(Glyph.Play, Texts.Get("overlay.play"), Texts.Get("overlay.play_tip"), () => { DropChooser(); _session?.TogglePlay(); });
-        _step = UiKit.GlyphButton(Glyph.Step, Texts.Get("overlay.step"), Texts.Get("overlay.step_tip"), () => { DropChooser(); _session?.Step(); });
-        _nextTurn = UiKit.GlyphButton(Glyph.NextTurn, Texts.Get("overlay.next_turn"), Texts.Get("overlay.next_turn_tip"), () => _session?.NextTurn());
+        _prevTurn = UiKit.GlyphButton(Glyph.PrevTurn, Texts.Get("overlay.prev_turn"), Texts.Get("overlay.prev_turn_tip"), () => Press(ReplayCommand.PreviousTurn));
+        _back = UiKit.GlyphButton(Glyph.Back, Texts.Get("overlay.back"), Texts.Get("overlay.back_tip"), () => Press(ReplayCommand.Back));
+        _play = UiKit.GlyphButton(Glyph.Play, Texts.Get("overlay.play"), Texts.Get("overlay.play_tip"), () => Press(ReplayCommand.Play));
+        _step = UiKit.GlyphButton(Glyph.Step, Texts.Get("overlay.step"), Texts.Get("overlay.step_tip"), () => Press(ReplayCommand.Step));
+        _nextTurn = UiKit.GlyphButton(Glyph.NextTurn, Texts.Get("overlay.next_turn"), Texts.Get("overlay.next_turn_tip"), () => Press(ReplayCommand.NextTurn));
         _skip = UiKit.GlyphButton(Glyph.Skip, Texts.Get("overlay.skip"), Texts.Get("overlay.skip_tip"), () => _session?.Skip());
         // Take over (docs/TAKE-OVER.md): pressed again (Resume replay) before the player moves, it is called off.
         _takeOver = UiKit.GlyphButton(Glyph.TakeOver, Texts.Get("overlay.take_over"), Texts.Get("overlay.take_over_tip"), () => { DropChooser(); if (_session is { TakeOverPending: true } s) s.ResumeReplay(); else _session?.TakeOver(); });
@@ -299,6 +343,11 @@ internal static class ReplayOverlay
         _tempoNote.Name = "CairnTempoNote";
         _tempoNote.Visible = false;
         _detailsBox.AddChild(_tempoNote);
+        _shortcuts = new Button { Name = "CairnShortcuts", FocusMode = Control.FocusModeEnum.All, SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
+        _shortcuts.AddThemeFontSizeOverride("font_size", 13);
+        _shortcuts.AddThemeStyleboxOverride("focus", UiKit.FocusStyle());
+        UiKit.Wire(_shortcuts, () => { PlaybackConfig.SetShortcutMode(!PlaybackConfig.Current.ShortcutMode); Refresh(); });
+        _detailsBox.AddChild(_shortcuts);
         _detailsBox.AddChild(_title);
         _detailsBox.AddChild(_record);
         _detailsBox.AddChild(_status);
@@ -317,7 +366,7 @@ internal static class ReplayOverlay
         tree.ProcessFrame += OnFrame;
         _frameConnected = true;
         ApplySkin(PlaybackConfig.Current.Skin);
-        if (FocusKeeper.WantsFocus()) _keeper.Grab();
+        if (_panel.Visible && FocusKeeper.WantsFocus()) _keeper.Grab();
     }
 
     /// <summary>
@@ -453,6 +502,7 @@ internal static class ReplayOverlay
                 catch (Exception ex) { ModEntry.LogError("overlay: " + ex.Message); }
             }).CallDeferred();
         GameFocus.LetGo();
+        ReplayLine.Remove();
         if (_frameConnected) tree.ProcessFrame -= OnFrame;
         if (_charm != null && GodotObject.IsInstanceValid(_charm)) _charm.QueueFree();
         _charm = null;
@@ -514,6 +564,7 @@ internal static class ReplayOverlay
     public static void TogglePanel(bool fromKey, string from = "key")
     {
         if (_panel == null || _keeper == null) { ModEntry.Log($"overlay: {from} pressed with no panel"); return; }
+        if (NeverShown) { ModEntry.Log($"overlay: {from} pressed; the overlay is never shown (the pause menu has Show overlay)"); return; }
         ModEntry.Log($"overlay: {from} pressed (panel {(_panel.Visible ? "shown" : "hidden")}, input {(FocusKeeper.WantsFocus() ? "keys" : "mouse")})");
         bool keys = FocusKeeper.WantsFocus();
         if (_panel.Visible && keys && fromKey && !HasFocus()) { _keeper.Grab(); Refresh(); return; }
@@ -568,6 +619,7 @@ internal static class ReplayOverlay
     /// </summary>
     private static void KeepCharm()
     {
+        if (NeverShown) return; // never put in: the option can't come on during a replay
         if (_charm != null && GodotObject.IsInstanceValid(_charm) && _charm.IsInsideTree()) return;
         _charm = null;
         var bar = MegaCrit.Sts2.Core.Nodes.NRun.Instance?.GlobalUi?.TopBar;
@@ -724,7 +776,7 @@ internal static class ReplayOverlay
                 else if (child == _seatRow) rows.Add(SeatButtons.ToArray<Control>());
                 else if (child == _floors) rows.Add([_floors!]);
                 else if (child == _strip?.Root) rows.Add(_strip.Buttons.ToArray<Control>());
-                else if (child == _detailsBox) { rows.Add([_speed!]); rows.Add([_tempo!]); }
+                else if (child == _detailsBox) { rows.Add([_speed!]); rows.Add([_tempo!]); rows.Add([_shortcuts!]); }
                 else if (child == _attention) rows.Add([_attention!]);
                 else if (child is MarginContainer or PanelContainer or VBoxContainer && child != _bezel?.Root) Scan(child);
             }
@@ -796,7 +848,7 @@ internal static class ReplayOverlay
         if (_strip == null || _play == null || !GodotObject.IsInstanceValid(_play)) return null;
         Func<Control?, bool> ok = HoldsFocus ? Shown : Usable;
         if (last != null && ok(last)) return last;
-        if ((last == _speed || last == _tempo) && !Shown(_speed) && ok(_details)) return _details;
+        if ((last == _speed || last == _tempo || last == _shortcuts) && !Shown(_speed) && ok(_details)) return _details;
         var rows = FocusRows();
         int row = last == null ? -1
             : UiKit.Contains(_strip.Root, last) ? rows.FindIndex(r => r.Contains(_strip.Buttons.FirstOrDefault()))
@@ -942,6 +994,7 @@ internal static class ReplayOverlay
         else if (_shadow != null && GodotObject.IsInstanceValid(_shadow)) _shadow.Visible = false;
         PauseMenuStop.Follow(() => _session?.Quit());
         KeepCharm();
+        if (NeverShown && _session != null) ReplayLine.Follow(_session, TopBarBottom() + 90);
         FollowKeyHint();
         WatchClicks();
         // The overlay's key, read from the key's state each frame: the game handles its own keys in _Input and the
@@ -1044,13 +1097,13 @@ internal static class ReplayOverlay
         _takeOver.AccessibilityName = Texts.Get(armed ? "overlay.resume" : "overlay.take_over");
         _takeOver.TooltipText = armed ? UiKit.Tip("overlay.resume", "overlay.resume_tip")
             : NotNow(UiKit.Tip("overlay.take_over", "overlay.take_over_tip"), s.Ended ? null : s.CannotTakeOver?.Shown);
-        _back!.Disabled = !s.CanBack;
+        _back!.Disabled = !Can(ReplayCommand.Back, s);
         var at = s.CurrentTurn;
-        _prevTurn!.Disabled = !s.CanTurn || s.PreviousTurnTarget == null;
-        _nextTurn!.Disabled = !s.CanTurn || s.NextTurnTarget == null;
+        _prevTurn!.Disabled = !Can(ReplayCommand.PreviousTurn, s);
+        _nextTurn!.Disabled = !Can(ReplayCommand.NextTurn, s);
         _strip?.MarkTurn(at is { } t ? (t.Fight, t.Turn) : null);
-        _step!.Disabled = s.Busy != null || c == null || c.AtEnd;
-        _play!.Disabled = s.Busy != null || c == null || c.AtEnd;
+        _step!.Disabled = !Can(ReplayCommand.Step, s);
+        _play!.Disabled = !Can(ReplayCommand.Play, s);
         bool playing = s.Playing;
         if (_speedLabel != null) _speedLabel.Text = s.RecordedTempo ? Texts.Get("overlay.speed_as_played") : Texts.Get("overlay.speed_now", $"{s.Speed:0.##}");
         if (_tempo != null)
@@ -1059,6 +1112,13 @@ internal static class ReplayOverlay
             _tempo.Disabled = !timed || s.Ended || s.TakenOver;
             _tempo.SetPressedNoSignal(s.RecordedTempo);
             _tempo.TooltipText = UiKit.Tip("overlay.tempo", timed ? "overlay.tempo_tip" : s.OfReplay ? "overlay.tempo_of_replay" : "overlay.tempo_untimed");
+        }
+        if (_shortcuts != null)
+        {
+            bool on = PlaybackConfig.Current.ShortcutMode;
+            _shortcuts.Text = Texts.Get(on ? "overlay.shortcuts_on" : "overlay.shortcuts_off");
+            _shortcuts.AccessibilityName = _shortcuts.Text;
+            _shortcuts.TooltipText = Texts.Get("overlay.shortcuts_tip");
         }
         if (_tempoNote != null)
         {
@@ -1082,6 +1142,7 @@ internal static class ReplayOverlay
         OverlaySkins.ApplyTransportButton(_takeOver, _skin, OverlaySkins.VhsAmber, ledLit: armed, latched: armed, expand: true);
         OverlaySkins.ApplyTransportButton(_details!, _skin, new Color(0.86f, 0.94f, 0.89f), ledLit: DetailsShown, latched: DetailsShown, expand: false);
         if (_tempo != null) OverlaySkins.ApplyCompactButton(_tempo, _skin, s.RecordedTempo);
+        if (_shortcuts != null) OverlaySkins.ApplyCompactButton(_shortcuts, _skin, PlaybackConfig.Current.ShortcutMode);
         if (_skin == OverlaySkin.Vhs)
         {
             var (turnCur, turnTot) = at is { Turn: > 0 } turn && turn.Fight.Turns.Count > 0 ? (turn.Turn, turn.Fight.Turns.Count) : (0, 0);
@@ -1188,6 +1249,8 @@ internal static class ReplayOverlay
         };
         if (_skin == OverlaySkin.Vhs && _bezel != null)
             parts.Add(_bezel.DisplayedTurn is { Current: > 0, Total: > 0 } dt ? $"vfd turn {dt.Current}/{dt.Total}" : "vfd turn empty");
+        parts.Add($"shortcuts {(PlaybackConfig.Current.ShortcutMode ? "on" : "off")}{(NeverShown ? ", never shown" : "")}");
+        if (ReplayLine.Shown is { Length: > 0 } said) parts.Add($"screen line \"{said}\"");
         if (_busy?.Visible == true) parts.Add($"line \"{_busy.Text}\"");
         if (Shown(_tempoNote)) parts.Add($"tempo note \"{_tempoNote!.Text}\"");
         if (_divergence?.Visible == true) parts.Add($"divergence \"{_divergence.Text}\"");

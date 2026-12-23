@@ -80,6 +80,9 @@ does; its Proceed key works.
 
 ### 2.2 The panel hidden and shown with a controller (0.35.6)
 
+With shortcut mode on (0.54.0, `SHORTCUTS.md`) an arrow key pressed while the mouse is the input controls the replay and does not start keyboard-only mode.
+With "Never show the overlay", F8 and the stick's press do nothing and there is no charm.
+
 **Through the top bar** (`Ui/CharmNavigation.cs`, `TapeCharm`). The game's top-panel button (X; W on the keyboard) focuses
 the first potion slot, and the bar's controls are a ring: `NTopBar.UpdateNavigation` links each to the next of
 `GetAllNavigableElements`, and the relics' way up takes the nearest of the same list. The charm is added to that list, last,

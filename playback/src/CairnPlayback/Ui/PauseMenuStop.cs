@@ -18,6 +18,9 @@ namespace CairnPlayback;
 internal static class PauseMenuStop
 {
     public const string NodeName = "CairnStop";
+    /// <summary>With "Never show the overlay" on (0.54.0, docs/SHORTCUTS.md): the button that shows it for this replay, and under the
+    /// buttons why the replay stopped (<see cref="ReplayLine.State"/>).</summary>
+    public const string ShowName = "CairnShowOverlay", ReasonName = "CairnStopReason";
 
     /// <summary>Each frame of a replay: puts Stop in an open pause menu, or takes it out, as the replay holds the run or
     /// not; hides Save and Quit while a replay or a taken-over run is under way.</summary>
@@ -48,22 +51,13 @@ internal static class PauseMenuStop
             }
             if (wantStop && mine == null)
             {
-                if (buttons.GetNodeOrNull<Control>("Settings") is not NButton settings || settings.Duplicate() is not NButton stopButton) return;
-                stopButton.Name = NodeName;
-                buttons.AddChild(stopButton);
-                buttons.MoveChild(stopButton, (saveAndQuit ?? giveUp ?? settings).GetIndex() + 1);
-                if (stopButton.GetNodeOrNull<Label>("Label") is { } label)
-                {
-                    if (label is MegaLabel mega) mega.SetTextAutoSize(Texts.Get("pause.stop")); else label.Text = Texts.Get("pause.stop");
-                }
-                stopButton.TooltipText = Texts.Get("pause.stop_tip");
-                if (Cairn.Mods.TextsInGame.Theme() is { } theme) stopButton.Theme = theme;
-                stopButton.Released += _ => stop();
+                if (!AddButton(buttons, NodeName, saveAndQuit ?? giveUp, "pause.stop", "pause.stop_tip", stop)) return;
                 if (giveUp != null) giveUp.Visible = false;
                 if (saveAndQuit != null) saveAndQuit.Visible = false;
                 LinkFocus(buttons);
                 ModEntry.Log("pause menu: Stop in place of Give Up and Save and Quit");
             }
+            FollowNeverShown(buttons, wantStop && ReplayOverlay.NeverShown ? s : null);
             // Taken over: Give Up only (the game's own: the run ends abandoned and the Recorder closes the branch).
             if (taken && live && saveAndQuit is { Visible: true })
             {
@@ -74,6 +68,62 @@ internal static class PauseMenuStop
             }
         }
         catch (Exception ex) { ModEntry.LogError("pause menu: " + ex.Message); }
+    }
+
+    /// <summary>A copy of the menu's Settings button (its style) after <paramref name="after"/>. False when the menu has none.</summary>
+    private static bool AddButton(Control buttons, string name, Control? after, string text, string tip, Action pressed)
+    {
+        if (buttons.GetNodeOrNull<Control>("Settings") is not NButton settings || settings.Duplicate() is not NButton button) return false;
+        button.Name = name;
+        buttons.AddChild(button);
+        buttons.MoveChild(button, (after ?? settings).GetIndex() + 1);
+        if (button.GetNodeOrNull<Label>("Label") is { } label)
+        {
+            if (label is MegaLabel mega) mega.SetTextAutoSize(Texts.Get(text)); else label.Text = Texts.Get(text);
+        }
+        button.TooltipText = Texts.Get(tip);
+        if (Cairn.Mods.TextsInGame.Theme() is { } theme) button.Theme = theme;
+        button.Released += _ => pressed();
+        return true;
+    }
+
+    /// <summary>Show overlay over Stop, and the reason under the buttons; both gone when <paramref name="s"/> is null.</summary>
+    private static void FollowNeverShown(Control buttons, ReplaySession? s)
+    {
+        var show = buttons.GetNodeOrNull<Control>(ShowName);
+        var reason = buttons.GetNodeOrNull<Label>(ReasonName);
+        if (s == null)
+        {
+            if (show == null && reason == null) return;
+            foreach (var mine in new[] { show, reason })
+                if (mine != null) { buttons.RemoveChild(mine); mine.QueueFree(); }
+            LinkFocus(buttons);
+            return;
+        }
+        if (show == null && buttons.GetNodeOrNull<Control>(NodeName) is { } stop)
+        {
+            // Over Stop, after the button before it.
+            if (!AddButton(buttons, ShowName, buttons.GetChild(stop.GetIndex() - 1) as Control, "pause.show_overlay", "pause.show_overlay_tip", () =>
+                {
+                    ReplayOverlay.Reveal();
+                    buttons.GetNodeOrNull<NClickableControl>("Resume")?.ForceClick(); // the menu would cover it
+                })) return;
+            LinkFocus(buttons);
+            ModEntry.Log("pause menu: Show overlay");
+        }
+        string text = ReplayLine.State(s, inMenu: true) ?? "";
+        if (reason == null)
+        {
+            if (text.Length == 0) return;
+            reason = UiKit.Label(20, UiKit.Text, width: 420);
+            reason.Name = ReasonName;
+            reason.HorizontalAlignment = HorizontalAlignment.Center;
+            reason.MouseFilter = Control.MouseFilterEnum.Ignore;
+            if (Cairn.Mods.TextsInGame.Theme() is { } theme) reason.Theme = theme;
+            buttons.AddChild(reason);
+        }
+        if (reason.Text != text) reason.Text = text;
+        reason.Visible = text.Length > 0;
     }
 
     /// <summary>Up and down through the visible buttons, round at the ends, as the menu links its own.</summary>

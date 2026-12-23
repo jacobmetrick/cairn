@@ -785,7 +785,7 @@ internal static partial class UiCheck
             {
                 if (ReplaySession.Current is not { } rs) return "no replay";
                 rs.TestStuck = true;
-                Press(Find<Button>("CairnStep"));
+                ReplayOverlay.Press(ReplayCommand.Step);
                 await WaitAsync(() => rs.CanSkip, 60);
                 return rs.CanSkip ? null : "the replay did not stop as stuck";
             }
@@ -801,6 +801,9 @@ internal static partial class UiCheck
                 await Frames(2);
                 return null;
             }
+            case "shortcut": return await ShortcutAsync(arg); // shortcut:INPUT:taken|passed (0.54.0, UiCheckShortcuts.cs)
+            case "inputorder": return InputOrder(); // what gets an input before the shortcuts do
+            case "pausepress": return await PausePressAsync(arg); // pausepress:NAME: that button of the pause menu
             case "charm": // the tape charm in the game's top bar
                 // A left click as the mouse makes it, through the charm's own gui_input (it is no Button).
                 if (Find<Control>(TapeCharm.NodeName) is not { } charm) return "no charm in the top bar";
@@ -973,6 +976,12 @@ internal static partial class UiCheck
 
     private static async Task<string?> PressAndSettle(string name)
     {
+        if (ReplayOverlay.NeverShown && name == "CairnStep") // no button to press (0.54.0): as its shortcut
+        {
+            if (!ReplayOverlay.Press(ReplayCommand.Step)) return "a step is not possible now";
+            await Frames(3);
+            return await SettledAsync();
+        }
         if (Find<Button>(name) is not { } b) return $"no button {name}";
         if (b.Disabled || !b.Visible) return $"{name} is {(b.Disabled ? "disabled" : "hidden")}";
         Press(b);

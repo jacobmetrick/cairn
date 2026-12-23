@@ -102,6 +102,11 @@ internal sealed class ReplaySession
     public UiText? Busy { get; private set; }
     /// <summary>The last thing the session wants the player to know (a seek that failed, nothing to go back to).</summary>
     public UiText? Notice { get; private set; }
+    /// <summary>Why the replay can't go on from where it is (a load that failed, a stop for good), until something else is asked for.</summary>
+    public UiText? Problem => _problem == Notice ? _problem : null;
+    private UiText? _problem;
+    /// <summary>"Never show the overlay" is on and the player asked for the overlay in this replay (<see cref="ReplayOverlay.Reveal"/>).</summary>
+    internal bool OverlayRevealed { get; set; }
     /// <summary>The run's floor now (the live run's), 0 before the run is up.</summary>
     public int Floor => RunManager.Instance.DebugOnlyGetState()?.TotalFloor ?? 0;
     public bool FastForward { get; private set; }
@@ -729,7 +734,7 @@ internal sealed class ReplaySession
                 Busy = null;
                 _back = false;
                 _ = TaskHelper.RunSafely(ScreenCover.HideAsync());
-                Notice = Texts.Of("session.cannot_start", TapeText.Plain(r.Detail));
+                _problem = Notice = Texts.Of("session.cannot_start", TapeText.Plain(r.Detail));
                 LoadingScreen.Hide();
                 Controller = null;
                 // Nothing to go on from: no replay ran yet, or the failed load left no run to stand in. Back to the main menu, and
@@ -797,7 +802,7 @@ internal sealed class ReplaySession
                 continue;
             }
             // Stopped for good (a step the replay could not perform and nothing asked of it): wait for a seek or Quit.
-            Notice = UiText.Raw(replay.Status);
+            _problem = Notice = UiText.Raw(replay.Status);
             _back = false;
             Busy = null;
             FastOff();

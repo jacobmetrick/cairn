@@ -70,7 +70,7 @@ internal static class GameFocus
 
     /// <summary>A screen over the run is open, with the focus its own: the capstone screens (deck, pause menu, settings), a
     /// popup, the feedback screen, an inspected card or relic, the console.</summary>
-    private static bool ScreenOpen()
+    internal static bool ScreenOpen()
     {
         static bool Up(CanvasItem? c) => c != null && GodotObject.IsInstanceValid(c) && c.IsInsideTree() && c.IsVisibleInTree();
         if (NCapstoneContainer.Instance is { } cap && GodotObject.IsInstanceValid(cap) && cap.InUse) return true;

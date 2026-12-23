@@ -88,6 +88,8 @@ the prototype measures it.
 - **Keyboard:** Ctrl+Z undo, Ctrl+Y redo, Ctrl+Shift+Z start of turn, all changeable. The game uses single keys (letters,
   digits, arrows, Space, Tab), so most plain keys are taken. Another mod uses the arrows and got complaints from
   keyboard-only players. We have to check that these keys do nothing else in the game when held with Ctrl or Shift.
+  Playback's shortcut mode (0.54.0, `playback/docs/SHORTCUTS.md`) takes the plain arrows and Space, only in a replay and never with
+  Ctrl, so the two don't clash.
 - **Mouse:** two small buttons near End Turn, movable and hideable, as players of that mod asked for.
 - **Controller:** those same buttons, reached by moving the focus. Through Steam Input a mod sees only the game's own
   actions (`playback/docs/FOCUS.md` 2.2), so there is no free button to claim.

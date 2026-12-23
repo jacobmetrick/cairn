@@ -1131,6 +1131,12 @@ three teeth each (six before, 0.21.2). Drawn in Inkscape at 2.5 times the charm'
 
 0.53.6, the user's ask: **Take over keeps its own icon while armed** (it showed ▶ then), for the same reason: the key pushed in is the state. Pressed again it calls the hand-off off; its tooltip and accessible name still say Resume while armed.
 
+0.54.0, the user's ask: **shortcut mode** (`docs/SHORTCUTS.md`; off by default, on the Mods screen and in Details): Left and Right a step back and on, Up and Down a turn on and back, Space plays or pauses, with the overlay
+shown or hidden, while the mouse is the input; on a controller the right stick and the left stick's press. The game gets none of them (`Ui/ReplayShortcuts.cs`, a prefix on `NControllerManager._Input`; each is a press of the overlay's button,
+`ReplayOverlay.Press`). With "Never show the overlay" they are the only controls: no panel, charm or loading tape, one fading line at the end, on a problem or a refused move (`Ui/ReplayLine.cs`), and Show overlay in the pause menu.
+New `--cairn-ui` actions (`Ui/UiCheckShortcuts.cs`): `shortcut:INPUT[+INPUT…]:taken|passed[:hold][:typing]`, `inputorder`, `pausepress:NAME`; under never show, `step` and `to:` press Step as the shortcut does.
+Proof (2026-12-22, envs `cn-short-111`, `-114`, `-115`): sts2-envs' panel scripts `shortcuts`, `never-shown` and `shortcut-edges` clean on v0.111.1, v0.114.0 and v0.115.0; pictures of a window in English and Chinese, both looks. Not tried: a person's keys, a real controller, Steam Input (`docs/UI-MANUAL-TESTS.md` AB).
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

@@ -60,7 +60,10 @@ internal static class LoadingScreen
         var tree = (SceneTree)Engine.GetMainLoop();
         _layer = new CanvasLayer { Layer = small ? 129 : 119, Name = "CairnPlaybackLoading" };
         _small = small;
-        if (small)
+        // "Never show the overlay" (0.54.0): the cover and its text only, the tape is what a streamer would have to explain.
+        bool tapeless = ReplayOverlay.NeverShown;
+        if (small && tapeless) { }
+        else if (small)
         {
             // A Back's load: the same tape, smaller, in the middle of the screen over its still (0.18.11, the user's look; a
             // lone reel before, in the bottom right corner until 0.18.9).
@@ -81,10 +84,13 @@ internal static class LoadingScreen
             center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, Theme = Cairn.Mods.TextsInGame.Theme() };
             box.AddThemeConstantOverride("separation", 18);
-            var deck = Tape(240);
-            var deckRow = new CenterContainer { CustomMinimumSize = deck.CustomMinimumSize };
-            deckRow.AddChild(deck);
-            box.AddChild(deckRow);
+            if (!tapeless)
+            {
+                var deck = Tape(240);
+                var deckRow = new CenterContainer { CustomMinimumSize = deck.CustomMinimumSize };
+                deckRow.AddChild(deck);
+                box.AddChild(deckRow);
+            }
             _line = UiKit.Label(26, UiKit.Text, wrap: false);
             _line.HorizontalAlignment = HorizontalAlignment.Center;
             _line.Text = line ?? "";
