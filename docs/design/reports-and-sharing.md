@@ -13,7 +13,7 @@ How a player sends us a bug report with a tape, and how players later share runs
 our machines or another player's. Versions read: Recorder 1.22.3, Playback 0.41.0, game v0.115.0 (decompiled).
 
 **A simpler way to share runs (2026-12-23, a study, nothing decided):** [`tape-downloads.md`](tape-downloads.md) looks at Playback
-downloading hand-picked tapes from a plain file server, without uploads or this server. It would reopen decision 11 below.
+downloading a tape from a link the player pastes, on any file host, without uploads or this server.
 
 ## 1. In short
 
