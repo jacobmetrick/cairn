@@ -40,10 +40,11 @@ game's input handlers got.
 
 ## Never show the overlay
 
-A setting on the Mods screen. For streams: no panel, no tape icon in the top bar, no tape on the loading screens; the
-shortcuts are the only controls. F8 does nothing. So that nobody is stuck:
+A setting on the Mods screen. For streams: a replay starts with no panel, no tape icon in the top bar and no tape on the loading screens; the
+shortcuts control it. F8 (or a controller's right stick pressed in) shows the panel and the icon, and dismissing the panel, by F8 or the icon, takes both
+away again (0.57.0, the user's ask; F8 did nothing before). So that nobody is stuck:
 
-- The **pause menu** has Show overlay, which brings the overlay back for this replay (Take over and Details with it), above Stop.
+- The **pause menu** has Show overlay, which does as F8 does (Take over and Details with it), above Stop.
 - **One line of text** (`Ui/ReplayLine.cs`) shows for 6 seconds, then fades: at the tape's end, when the replay is stuck, stops or no longer matches the tape,
   and when it refuses a move of the player's. At a tape's end with the game over screen up, that screen says it alone.
 - The pause menu says why a replay stopped, for as long as it holds.

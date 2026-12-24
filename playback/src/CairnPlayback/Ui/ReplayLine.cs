@@ -61,6 +61,15 @@ internal static class ReplayLine
         _layer!.Visible = !LoadingScreen.FullShown && NCapstoneContainer.Instance is not { InUse: true };
     }
 
+    /// <summary>The overlay was up and is dismissed: what it said until now is not said again.</summary>
+    public static void Seen(ReplaySession s)
+    {
+        Remove();
+        _session = s;
+        _refused = s.RefusedCount;
+        _state = State(s);
+    }
+
     /// <summary>The replay is over, or its overlay is shown after all.</summary>
     public static void Remove()
     {

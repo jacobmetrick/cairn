@@ -105,7 +105,7 @@ internal sealed class ReplaySession
     /// <summary>Why the replay can't go on from where it is (a load that failed, a stop for good), until something else is asked for.</summary>
     public UiText? Problem => _problem == Notice ? _problem : null;
     private UiText? _problem;
-    /// <summary>"Never show the overlay" is on and the player asked for the overlay in this replay (<see cref="ReplayOverlay.Reveal"/>).</summary>
+    /// <summary>"Never show the overlay" is on and the player has the overlay up (<see cref="ReplayOverlay.TogglePanel"/>, <see cref="ReplayOverlay.Reveal"/>).</summary>
     internal bool OverlayRevealed { get; set; }
     /// <summary>The run's floor now (the live run's), 0 before the run is up.</summary>
     public int Floor => RunManager.Instance.DebugOnlyGetState()?.TotalFloor ?? 0;

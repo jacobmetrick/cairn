@@ -51,6 +51,15 @@ internal static class CharmNavigation
     internal static Control? CharmIn(NTopBar bar) =>
         ReplayOverlay.Charm is { } charm && charm.IsVisibleInTree() && bar.IsAncestorOf(charm) ? charm : null;
 
+    /// <summary>What leads right to the charm ends at itself: a game that links the row open at both ends does not do that link again.</summary>
+    public static void Unlink(Control charm)
+    {
+        if (NRun.Instance?.GlobalUi?.TopBar is not { } bar || !GodotObject.IsInstanceValid(bar) || !bar.IsAncestorOf(charm)) return;
+        var to = charm.GetPath();
+        foreach (var n in bar.FindChildren("*", nameof(Control), true, false))
+            if (n is Control c && c != charm && c.FocusNeighborRight == to) c.FocusNeighborRight = c.GetPath();
+    }
+
     /// <summary>The links made again now: the charm was put in or taken out.</summary>
     public static void Relink()
     {

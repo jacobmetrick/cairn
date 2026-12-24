@@ -139,17 +139,18 @@ internal static class ReplayOverlay
     public static Key ToggleKey => PlaybackConfig.Current.OverlayKeyCode;
 
     /// <summary>"Never show the overlay" holds now (0.54.0, docs/SHORTCUTS.md): no panel, no charm in the top bar, no tape on the loading
-    /// screens; the shortcuts are the controls. Not once the pause menu's Show overlay was pressed in this replay.</summary>
+    /// screens; the shortcuts are the controls. Not while the player has the overlay up in this replay (0.57.0: its key, or the pause menu's Show
+    /// overlay); dismissed again, the charm goes too.</summary>
     public static bool NeverShown => PlaybackConfig.Current.NeverShowOverlay && ReplaySession.Current is not { OverlayRevealed: true };
 
-    /// <summary>The pause menu's Show overlay: the overlay is there for the rest of this replay, as with the option off.</summary>
+    /// <summary>The pause menu's Show overlay: the overlay is there as with the option off, until its key or the charm dismisses it.</summary>
     public static void Reveal()
     {
         if (_session is not { } s || _panel == null || !GodotObject.IsInstanceValid(_panel)) return;
         s.OverlayRevealed = true;
         ReplayLine.Remove();
         _panel.Visible = true;
-        ModEntry.Log("overlay: shown for this replay from the pause menu");
+        ModEntry.Log("overlay: shown from the pause menu");
         Refresh();
     }
 
@@ -559,7 +560,6 @@ internal static class ReplayOverlay
     public static void TogglePanel(bool fromKey, string from = "key")
     {
         if (_panel == null || _keeper == null) { ModEntry.Log($"overlay: {from} pressed with no panel"); return; }
-        if (NeverShown) { ModEntry.Log($"overlay: {from} pressed; the overlay is never shown (the pause menu has Show overlay)"); return; }
         ModEntry.Log($"overlay: {from} pressed (panel {(_panel.Visible ? "shown" : "hidden")}, input {(FocusKeeper.WantsFocus() ? "keys" : "mouse")})");
         bool keys = FocusKeeper.WantsFocus();
         if (_panel.Visible && keys && fromKey && !HasFocus()) { _keeper.Grab(); Refresh(); return; }
@@ -567,6 +567,13 @@ internal static class ReplayOverlay
         // it too: to the game's screen as the panel hides, to the panel as it shows.
         bool had = HasFocus() || Charm?.HasFocus() == true;
         _panel.Visible = !_panel.Visible;
+        // "Never show the overlay" (0.57.0, the user's ask): the key brings it up all the same, the charm with it, and takes both away.
+        bool never = PlaybackConfig.Current.NeverShowOverlay && _session != null;
+        if (never)
+        {
+            _session!.OverlayRevealed = _panel.Visible;
+            if (_panel.Visible) ReplayLine.Remove(); else ReplayLine.Seen(_session);
+        }
         if (!_panel.Visible) GameFocus.LetGo();
         if (_panel.Visible) { if (keys) _keeper.Grab(); }
         else if (had)
@@ -575,6 +582,7 @@ internal static class ReplayOverlay
             try { MegaCrit.Sts2.Core.Nodes.Screens.ScreenContext.ActiveScreenContext.Instance.FocusOnDefaultControl(); }
             catch (Exception ex) { ModEntry.LogError("overlay: " + ex.Message); }
         }
+        if (never && !_panel.Visible) TakeCharmOut();
         Refresh();
     }
 
@@ -614,7 +622,7 @@ internal static class ReplayOverlay
     /// </summary>
     private static void KeepCharm()
     {
-        if (NeverShown) return; // never put in: the option can't come on during a replay
+        if (NeverShown) return; // taken out as the overlay was dismissed (TakeCharmOut)
         if (_charm != null && GodotObject.IsInstanceValid(_charm) && _charm.IsInsideTree()) return;
         _charm = null;
         var bar = MegaCrit.Sts2.Core.Nodes.NRun.Instance?.GlobalUi?.TopBar;
@@ -627,6 +635,19 @@ internal static class ReplayOverlay
         AddKeyHint(charm);
         charm.GetTree().CreateTimer(0.1, ignoreTimeScale: true).Timeout += CharmNavigation.Relink; // once the bar has laid it out
         charm.GetTree().CreateTimer(3, ignoreTimeScale: true).Timeout += () => CharmCapture.Take(charm, "put in");
+    }
+
+    /// <summary>The charm out of the top bar, and out of the row the arrows move along there.</summary>
+    private static void TakeCharmOut()
+    {
+        if (Charm is not { } charm) return;
+        CharmNavigation.Unlink(charm);
+        charm.Visible = false;
+        charm.QueueFree(); // not at once: it may be its own press that led here
+        _charm = null;
+        _keyHint = null;
+        _keyIcons = [];
+        CharmNavigation.Relink();
     }
 
     /// <summary>

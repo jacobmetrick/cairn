@@ -18,7 +18,7 @@ namespace CairnPlayback;
 internal static class PauseMenuStop
 {
     public const string NodeName = "CairnStop";
-    /// <summary>With "Never show the overlay" on (0.54.0, docs/SHORTCUTS.md): the button that shows it for this replay, and under the
+    /// <summary>With "Never show the overlay" on (0.54.0, docs/SHORTCUTS.md): the button that shows it, and under the
     /// buttons why the replay stopped (<see cref="ReplayLine.State"/>).</summary>
     public const string ShowName = "CairnShowOverlay", ReasonName = "CairnStopReason";
 
@@ -81,7 +81,7 @@ internal static class PauseMenuStop
         {
             if (label is MegaLabel mega) mega.SetTextAutoSize(Texts.Get(text)); else label.Text = Texts.Get(text);
         }
-        button.TooltipText = Texts.Get(tip);
+        button.TooltipText = Texts.Get(tip, ReplayOverlay.ToggleKey);
         if (Cairn.Mods.TextsInGame.Theme() is { } theme) button.Theme = theme;
         button.Released += _ => pressed();
         return true;

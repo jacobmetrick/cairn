@@ -72,7 +72,7 @@ internal sealed class PlaybackConfig
     /// <summary>English texts whatever the game's language (0.52.0; the Mods screen offers it where the mod has a translation).</summary>
     [JsonPropertyName("keep_english")] public bool KeepEnglish { get; set; }
 
-    /// <summary>No overlay and no tape icon in a replay (<see cref="ReplayOverlay.NeverShown"/>): the shortcuts control it (<see cref="ReplayShortcuts"/>).</summary>
+    /// <summary>No overlay and no tape icon in a replay until the player asks for them (<see cref="ReplayOverlay.NeverShown"/>): the shortcuts control it (<see cref="ReplayShortcuts"/>).</summary>
     [JsonPropertyName("never_show_overlay")] public bool NeverShowOverlay { get; set; }
 
     private static PlaybackConfig? _current;

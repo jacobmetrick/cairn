@@ -98,7 +98,7 @@ internal static class ModsScreenSettings
 
         box.AddChild(TextsInGame.Label(Texts.Get("settings.look_about"), ModsScreenPanel.Regular, 14, ModsScreenPanel.Muted, wrap: true));
         box.AddChild(ModsScreenPanel.Check("CairnNeverShow", Texts.Get("settings.never_show"), PlaybackConfig.Current.NeverShowOverlay, PlaybackConfig.SetNeverShowOverlay));
-        box.AddChild(TextsInGame.Label(Texts.Get("settings.never_show_about"), ModsScreenPanel.Regular, 14, ModsScreenPanel.Muted, wrap: true));
+        box.AddChild(TextsInGame.Label(Texts.Get("settings.never_show_about", ReplayOverlay.ToggleKey), ModsScreenPanel.Regular, 14, ModsScreenPanel.Muted, wrap: true));
         ModsScreenPanel.AddLanguage(box, PlaybackConfig.Current.KeepEnglish, on =>
         {
             PlaybackConfig.Current.KeepEnglish = on;

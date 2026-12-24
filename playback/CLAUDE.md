@@ -1149,6 +1149,9 @@ button, `shortcut_mode` in `config.json`. "Never show the overlay" stands alone 
 (`ReplayShortcuts.Tip`): key and stick with the mouse, the stick alone with a controller, none in keyboard-only mode, where the arrows move the focus.
 Proof (2026-12-24, envs `cn-rel-111`, `-114`, `-115`): panel scripts `shortcuts`, `never-shown`, `shortcut-edges` clean on v0.111.1, v0.114.0 and v0.115.0, and `overlay-solo` (v0.111.1), `held-buttons`, `mend-keys`, `take-over`, `chinese`, `shortcut-chinese` (v0.114.0).
 
+0.57.0, the user's ask: **with "Never show the overlay" on, F8 (and a controller's right stick pressed in) shows the overlay all the same**, the tape charm with it; dismissed again by its key or the charm, both go
+(`ReplayOverlay.TogglePanel`, `TakeCharmOut`; before, the key did nothing there and only the pause menu brought it back). Each replay starts without them.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
