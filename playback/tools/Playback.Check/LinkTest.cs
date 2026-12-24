@@ -108,13 +108,19 @@ static class LinkTest
             check(Why(() => Get(null, led)).Contains(text) && led.Asked.Count == 1, "link: a redirect keeps the rules: " + to);
         }
 
+        foreach (var (to, want) in new[] { ("/b?c=1", "https://files.example.com:444/b?c=1"), ("//cdn.example.net/b", "https://cdn.example.net/b"), ("b", "https://files.example.com:444/x/b"), ("?d", "https://files.example.com:444/x/run.cairn?d"), ("https://a.example.org/b", "https://a.example.org/b") })
+            check(TapeLink.Next(new Uri("https://files.example.com:444/x/run.cairn"), to).AbsoluteUri == want, "link: a redirect leads to: " + want);
+
         byte[] tape = { 1, 2, 3 }, other = { 4 };
         string Name(string path, Func<string, byte[]> there = null) => TapeLink.FileName(new Uri("https://example.com/" + path), tape, there ?? (_ => null));
         check(Name("x/AB12-2026_run.cairn?ex=1&is=2") == "AB12-2026_run.cairn", "link: the file keeps its name");
         check(Name("a/..%2F..%2Fevil%3A1.CAIRN") == "evil_1.cairn", "link: a name is one plain file name: " + Name("a/..%2F..%2Fevil%3A1.CAIRN"));
         foreach (string p in new[] { "", "download?id=5", "con.cairn", "COM1.cairn", ".cairn", "%E5%8D%A1.cairn" }) check(Name(p).StartsWith("shared-") && Name(p) == Name(p), "link: no name of its own: " + p);
-        check(Fits(Name(new string('n', 300) + ".cairn", _ => other)), "link: a long name fits the storage, its tail too");
-        check(Name("run-one.cairn", _ => other) is { } added && added != "run-one.cairn" && added.StartsWith("run-one-"), "link: another tape of that name is never replaced");
+        check(Fits(Name(new string('n', 300) + ".cairn", n => n.EndsWith("-2.cairn") ? null : other)), "link: a long name fits the storage, its tail too");
+        check(Name("run-one.cairn", n => n == "run-one.cairn" ? other : null) is { } added && added != "run-one.cairn" && added.StartsWith("run-one-"), "link: another tape of that name is never replaced");
+        string hashed = Name("run-one.cairn", n => n == "run-one.cairn" ? other : null);
+        check(Name("run-one.cairn", n => n == "run-one.cairn" || n == hashed ? other : null) is { } third && third != hashed && third != "run-one.cairn", "link: nor one of the name with the hash");
+        check(Name("run-one.cairn", n => n == "run-one.cairn" ? other : n == hashed ? tape : null) == hashed, "link: the same tape again under its added name");
         check(Name("run-one.cairn", _ => tape) == "run-one.cairn", "link: the same tape again is the same file");
     }
 

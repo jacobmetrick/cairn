@@ -79,7 +79,8 @@ internal static class ReplayShortcuts
     {
         if (!pressed) return Held.Remove(name);
         if (echo && Held.Contains(name)) return true;
-        if (modified || !Live || !Free(keyboard)) return false;
+        // The game's now. A let-go that never came (the window left with the key down) must not take this press's.
+        if (modified || !Live || !Free(keyboard)) { if (!echo) Held.Remove(name); return false; }
         if (echo) return true; // pressed before it was ours (in a menu that closed): neither the game's now nor a press
         Held.Add(name);
         bool done = ReplayOverlay.Press(does);

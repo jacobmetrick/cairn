@@ -44,7 +44,7 @@ namespace CairnPlayback.Core
                     if ((int)answer.StatusCode is 301 or 302 or 303 or 307 or 308 && answer.Headers.Location is { } next)
                     {
                         if (hop == MaxRedirects) throw TapeLink.Refused("link.redirects", "too many redirects", site);
-                        link = TapeLink.Require(next.IsAbsoluteUri ? next : new Uri(link, next));
+                        link = TapeLink.Next(link, next.OriginalString);
                         continue;
                     }
                     if (answer.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone or HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)
@@ -100,6 +100,8 @@ namespace CairnPlayback.Core
             AllowAutoRedirect = false,
             UseCookies = false,
             AutomaticDecompression = DecompressionMethods.None,
+            // No trace headers either, should another mod or the game trace its own requests.
+            ActivityHeadersPropagator = null,
             ConnectTimeout = ConnectTime,
             ConnectCallback = async (to, cancel) =>
                 // Another host than the link's is the proxy the player's system names: often on this machine, and it looks names up itself.

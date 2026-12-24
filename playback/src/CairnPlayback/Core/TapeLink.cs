@@ -37,6 +37,15 @@ namespace CairnPlayback.Core
             return link;
         }
 
+        /// <summary>Where a redirect leads, by the text the site sent: off Windows .NET takes a bare "/path" for a file of this computer.</summary>
+        public static Uri Next(Uri link, string location)
+        {
+            if (location.StartsWith("//", StringComparison.Ordinal)) location = link.Scheme + ":" + location;
+            else if (location.StartsWith('/')) location = link.GetLeftPart(UriPartial.Authority) + location;
+            if (!Uri.TryCreate(link, location, out var next)) throw Refused("link.not_a_link", "a redirect to no address");
+            return Require(next);
+        }
+
         /// <summary>The site as the player is shown it: look-alike letters stay in their plain <c>xn--</c> form.</summary>
         public static string Site(Uri link) => TapeText.Plain(link.IdnHost, 253);
 
@@ -94,10 +103,12 @@ namespace CairnPlayback.Core
             // Windows' device names (CON, COM1) are three or four letters; no Recorder names a tape so shortly.
             if (stem.Trim('_').Length < 5) stem = "shared-" + hash;
             string name = stem + TapeShelf.Extension;
-            return there(name) is { } old && !old.AsSpan().SequenceEqual(tape) ? stem + "-" + hash + TapeShelf.Extension : name;
+            for (int i = 1; there(name) is { } old && !old.AsSpan().SequenceEqual(tape); i++)
+                name = stem + "-" + hash + (i == 1 ? "" : "-" + i) + TapeShelf.Extension;
+            return name;
         }
 
-        /// <summary>With <c>tapes/</c>, the added hash, <c>.cairn</c> and <c>.tail</c>, within the 72 characters of the game's storage.</summary>
-        private const int MaxStem = 46;
+        /// <summary>With <c>tapes/</c>, the added hash and a number, <c>.cairn</c> and <c>.tail</c>, within the 72 characters of the game's storage.</summary>
+        private const int MaxStem = 44;
     }
 }
