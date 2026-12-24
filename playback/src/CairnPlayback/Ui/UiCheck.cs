@@ -169,6 +169,7 @@ internal static partial class UiCheck
                 if (!retry) return "Download can't be pressed again";
                 return PlaybackStorage.Files.List(PlaybackStorage.TapesFolder).Count == kept ? null : "a tape was kept";
             }
+            case "boxpad": return await BoxPadAsync(); // a controller, then the mouse, in Open from link and Import (0.57.1, UiCheckBoxes.cs)
             case "importrefused": // importrefused:PATH: the tape is refused, the line over Import says so, and nothing is copied (0.43.0)
             {
                 Cairn.Mods.OutsideFiles.Current.Pick(arg);

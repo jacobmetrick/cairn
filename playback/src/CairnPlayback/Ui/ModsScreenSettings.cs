@@ -9,7 +9,7 @@ namespace CairnPlayback;
 /// <summary>
 /// Playback's settings on the game's own Mods screen (main menu → Mods): when Cairn Playback is selected, a small panel
 /// under its name lets the player choose the replay overlay skin ("Slay the Spire 2" or "VHS"), and
-/// "Never show the overlay" (0.54.0). Plain Godot controls,
+/// "Start with the overlay hidden" (0.54.0). Plain Godot controls,
 /// no other mod needed; each pick writes <c>config.json</c> at once via <see cref="PlaybackConfig.SetSkin"/>.
 /// </summary>
 internal static class ModsScreenSettings

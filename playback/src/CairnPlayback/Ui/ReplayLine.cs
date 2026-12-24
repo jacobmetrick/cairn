@@ -4,7 +4,7 @@ using MegaCrit.Sts2.Core.Nodes.Screens.Capstones;
 namespace CairnPlayback;
 
 /// <summary>
-/// With "Never show the overlay" on (docs/SHORTCUTS.md): one plain line of text over the game that fades after a few seconds, when the
+/// With "Start with the overlay hidden" on (docs/SHORTCUTS.md): one plain line of text over the game that fades after a few seconds, when the
 /// replay reaches the tape's end, stops on a problem, no longer matches the tape, or refuses a move of the player's own. No
 /// icon, no buttons, nothing to click. The pause menu has the first three as long as they hold (<see cref="PauseMenuStop"/>).
 /// </summary>

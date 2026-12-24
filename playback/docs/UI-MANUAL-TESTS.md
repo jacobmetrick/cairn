@@ -858,7 +858,7 @@ In a window, with any single-player tape that has fights. First with mouse and k
 | AB6 | Pause menu open: arrows | They move in the menu, the replay stays. Then move the mouse: the arrows are the replay's again |
 | AB7 | With the controller, move the focus along the buttons | The line at the panel's foot ends with the stick alone, no arrow key |
 | AB8 | Take over, end the turn, then arrows and Space | The game's own use of them; nothing replays |
-| AB9 | Main menu, Mods, Cairn Playback: tick "Never show the overlay", start a replay | No panel and no tape icon, not on loading screens either; the keys work |
+| AB9 | Main menu, Mods, Cairn Playback: tick "Start with the overlay hidden", start a replay | No panel and no tape icon, not on loading screens either; the keys work |
 | AB10 | There, click a card | One line at the top says it is a replay, and fades |
 | AB11 | There, F8, then F8 again; again, but dismiss it with a click on the tape icon; then pause menu, Show overlay | The overlay and the tape icon show; dismissed, both are gone. The next replay starts without them |
 | AB12 | Controller: right stick each way, left stick pressed | Back, step, next and previous turn, play; the d-pad and A still work in the overlay |
@@ -873,6 +873,6 @@ In a window, on Run History. You need a link that leads straight to a `.cairn` f
 | AC1 | Mouse: Open from link…, Ctrl+V, Download | The box names the site; the run's page opens; the line at the bottom says it was downloaded; it replays |
 | AC2 | Type in the field: letters, Space, Left and Right | They go into the field; nothing behind the box reacts |
 | AC3 | Escape in the box, then again | The box closes; then Run History goes back |
-| AC4 | Controller: Open from link…, Paste, Download; B in the box | Each can be reached and pressed; B closes the box alone |
+| AC4 | Controller: Open from link…, Paste, Download; B in the box; then move the mouse in it. The same in Import | Each can be reached and pressed; B closes the box alone; the cursor comes back (0.57.0: nothing worked there; fixed in 0.57.1) |
 | AC5 | A link to a web page, an expired link, the internet off | One plain line in the box; Download can be pressed again |
 | AC6 | The same link twice | One tape, not two |

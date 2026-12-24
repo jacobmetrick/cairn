@@ -60,7 +60,7 @@ internal static class LoadingScreen
         var tree = (SceneTree)Engine.GetMainLoop();
         _layer = new CanvasLayer { Layer = small ? 129 : 119, Name = "CairnPlaybackLoading" };
         _small = small;
-        // "Never show the overlay" (0.54.0): the cover and its text only, the tape is what a streamer would have to explain.
+        // "Start with the overlay hidden" (0.54.0): the cover and its text only, the tape is what a streamer would have to explain.
         bool tapeless = ReplayOverlay.NeverShown;
         if (small && tapeless) { }
         else if (small)

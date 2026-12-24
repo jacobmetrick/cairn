@@ -18,7 +18,7 @@ namespace CairnPlayback;
 internal static class PauseMenuStop
 {
     public const string NodeName = "CairnStop";
-    /// <summary>With "Never show the overlay" on (0.54.0, docs/SHORTCUTS.md): the button that shows it, and under the
+    /// <summary>With "Start with the overlay hidden" on (0.54.0, docs/SHORTCUTS.md): the button that shows it, and under the
     /// buttons why the replay stopped (<see cref="ReplayLine.State"/>).</summary>
     public const string ShowName = "CairnShowOverlay", ReasonName = "CairnStopReason";
 

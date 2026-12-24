@@ -885,6 +885,7 @@ internal static class RunHistoryTapes
             };
             // The player's own choice: the only file outside the mod's storage an import reads.
             _dialog.FileSelected += path => { Cairn.Mods.OutsideFiles.Current.Pick(path); Import(path); };
+            BoxInput.Follow(_dialog, godots: true);
             screen.AddChild(_dialog);
         }
         _dialog.PopupCentered(new Vector2I(900, 600));

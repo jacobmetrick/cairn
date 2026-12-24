@@ -1153,6 +1153,12 @@ Proof (2026-12-24, envs `cn-rel-111`, `-114`, `-115`): panel scripts `shortcuts`
 (`ReplayOverlay.TogglePanel`, `TakeCharmOut`; before, the key did nothing there and only the pause menu brought it back). Each replay starts without them.
 Proof (2026-12-24, envs `cn-rel-111`, `-114`, `-115`): panel scripts `never-shown` (F8, the charm and the keys there) and `shortcuts` clean on v0.111.1, v0.114.0 and v0.115.0; `overlay-solo` (v0.111.1), `held-buttons`, `shortcut-chinese` (v0.114.0) clean. Not tried there: the right stick's press.
 
+0.57.1, two of the user's from the hand test. **A controller did nothing in Open from link and in Import, and the mouse's cursor stayed hidden** (only Escape on the keyboard closed the box; Import since it exists): a box of ours is a Godot window of its own, all
+input goes to it, and the game turns a controller's buttons into its actions, and sees that the mouse is used again, in its own window alone. `Ui/BoxInput.cs` hands the box's input to the game's own turning (bindings and Steam Input's actions included) and tells the
+game of the mouse. **A new window of ours needs `BoxInput.Follow`.** The old checks pushed the game's actions (`nav:`), not a controller's buttons, so they passed; the new `--cairn-ui` action `boxpad` (`Ui/UiCheckBoxes.cs`) presses the buttons. And the setting "Never show the
+overlay" is called **"Start with the overlay hidden"** (`never_show_overlay` in `config.json` as before).
+Proof (2026-12-24, envs `cn-rel-111`, `-114`, `-115`): `boxpad` (panel script `boxes`) fails without `BoxInput` ("A on Paste put nothing in the field") and is clean on v0.111.1, v0.114.0 and v0.115.0. Two real Discord attachment links opened in the user's window (v0.115.0). Not tried: Steam Input, Import's file list with a controller.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

@@ -138,7 +138,7 @@ internal static class ReplayOverlay
     /// (the game binds F2 to its feedback screen).</summary>
     public static Key ToggleKey => PlaybackConfig.Current.OverlayKeyCode;
 
-    /// <summary>"Never show the overlay" holds now (0.54.0, docs/SHORTCUTS.md): no panel, no charm in the top bar, no tape on the loading
+    /// <summary>"Start with the overlay hidden" holds now (0.54.0, docs/SHORTCUTS.md): no panel, no charm in the top bar, no tape on the loading
     /// screens; the shortcuts are the controls. Not while the player has the overlay up in this replay (0.57.0: its key, or the pause menu's Show
     /// overlay); dismissed again, the charm goes too.</summary>
     public static bool NeverShown => PlaybackConfig.Current.NeverShowOverlay && ReplaySession.Current is not { OverlayRevealed: true };
@@ -567,7 +567,7 @@ internal static class ReplayOverlay
         // it too: to the game's screen as the panel hides, to the panel as it shows.
         bool had = HasFocus() || Charm?.HasFocus() == true;
         _panel.Visible = !_panel.Visible;
-        // "Never show the overlay" (0.57.0, the user's ask): the key brings it up all the same, the charm with it, and takes both away.
+        // "Start with the overlay hidden" (0.57.0, the user's ask): the key brings it up all the same, the charm with it, and takes both away.
         bool never = PlaybackConfig.Current.NeverShowOverlay && _session != null;
         if (never)
         {

@@ -25,7 +25,7 @@
   "settings.look": "Overlay skin",
   "settings.look_name": "Overlay skin: {0}",
   "settings.look_about": "Choose between the game's tooltip style (Slay the Spire 2) and an 80s/90s VHS deck faceplate with a neon-green counter (VHS).",
-  "settings.never_show": "Never show the overlay",
+  "settings.never_show": "Start with the overlay hidden",
   "settings.never_show_about": "A replay starts without the overlay and its tape icon, for example for streams. {0} shows them, and hides them both again. The shortcuts control the replay all the time. While you use the mouse: Left and Right go back and forward a step, Up and Down go forward and back a turn, Space plays or pauses. On a controller, the right stick does what the arrow keys do, and pressing the left stick in plays or pauses. The pause menu still has Stop, and Show overlay.",
   "settings.machine_translated": "Translated by a machine. Found a mistake? Tell us on the Cairn Discord: discord.gg/7YFtcpJ8Bk",
   "settings.keep_english": "Keep this mod in English",

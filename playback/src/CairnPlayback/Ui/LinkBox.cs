@@ -72,6 +72,7 @@ internal static class LinkBox
         _field.TextSubmitted += _ => Download();
         box.VisibilityChanged += () => { if (!box.Visible) Stop(); };
         box.TreeExiting += Stop;
+        BoxInput.Follow(box, godots: false);
         _box = box;
         ShowSite();
         screen.AddChild(box);
@@ -97,7 +98,10 @@ internal static class LinkBox
         _running = null;
     }
 
-    private static void Paste() => SetLink(DisplayServer.ClipboardGet());
+    private static void Paste() => SetLink(ClipboardForCheck ?? DisplayServer.ClipboardGet());
+
+    /// <summary>For the UI check, which leaves the player's clipboard alone: what Paste finds, else null.</summary>
+    public static string? ClipboardForCheck { get; set; }
 
     /// <summary>The link put in the field, as Paste does.</summary>
     public static void SetLink(string text)

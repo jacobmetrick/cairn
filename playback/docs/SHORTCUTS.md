@@ -38,7 +38,7 @@ use: key and stick with the mouse, the stick alone with a controller, none in ke
 handled. A few nodes get an input before it (the cursor, the hand, buttons in the top bar, the developer console); the test watches what the
 game's input handlers got.
 
-## Never show the overlay
+## Start with the overlay hidden
 
 A setting on the Mods screen. For streams: a replay starts with no panel, no tape icon in the top bar and no tape on the loading screens; the
 shortcuts control it. F8 (or a controller's right stick pressed in) shows the panel and the icon, and dismissing the panel, by F8 or the icon, takes both
@@ -49,7 +49,7 @@ away again (0.57.0, the user's ask; F8 did nothing before). So that nobody is st
   and when it refuses a move of the player's. At a tape's end with the game over screen up, that screen says it alone.
 - The pause menu says why a replay stopped, for as long as it holds.
 
-The option can only be changed on the Mods screen, so outside a run. `config.json`: `never_show_overlay`.
+Called "Never show the overlay" until 0.57.1. The option can only be changed on the Mods screen, so outside a run. `config.json`: `never_show_overlay`.
 
 Undo in live runs (`../../docs/design/undo-redo.md`, not built) uses Ctrl+Z and Ctrl+Y: no clash, as shortcuts take no key with Ctrl and
 act only in a replay.
