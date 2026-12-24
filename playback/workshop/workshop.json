@@ -5,5 +5,5 @@
     "Utility",
     "QoL"
   ],
-  "changeNote": "- New tape icon, drawn by the author: in Run History, in the top bar and on loading screens.\n- The Play and Take over buttons keep their own icons while they are pushed in, so the button shows what the replay is doing.\n- The reels on loading screens turn together.\n- New Workshop thumbnail, screenshots and video."
+  "changeNote": "- Open from link: paste a link to a .cairn tape in Run History, and Playback downloads it, checks it and opens its page. The link must lead to the file itself. Playback goes online only when you press Download.\n- Shortcut mode (off by default, in Playback's settings on the Mods screen or in the overlay's Details): control a replay with the arrow keys and Space while you use the mouse, or with a controller's sticks, with the overlay shown or hidden.\n- Never show the overlay: with shortcut mode on, a replay runs without the overlay and its icon, for example for streams. The pause menu can bring it back."
 }
