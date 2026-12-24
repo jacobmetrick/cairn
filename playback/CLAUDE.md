@@ -1147,6 +1147,7 @@ of the process; a shortcut whose let-go never came (the window left with the key
 0.56.0, the user's ask after the hand test: **the shortcuts are always on in a replay** (`docs/SHORTCUTS.md`; 0.54.0 had them as a mode, off by default), until Take over's first own move or the replay's end. Gone: the "Shortcut mode" setting and
 button, `shortcut_mode` in `config.json`. "Never show the overlay" stands alone on the Mods screen. The tooltips of Back, Step, Play and the turn buttons, and the focused control's line, end with their shortcuts in parentheses
 (`ReplayShortcuts.Tip`): key and stick with the mouse, the stick alone with a controller, none in keyboard-only mode, where the arrows move the focus.
+Proof (2026-12-24, envs `cn-rel-111`, `-114`, `-115`): panel scripts `shortcuts`, `never-shown`, `shortcut-edges` clean on v0.111.1, v0.114.0 and v0.115.0, and `overlay-solo` (v0.111.1), `held-buttons`, `mend-keys`, `take-over`, `chinese`, `shortcut-chinese` (v0.114.0).
 
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
