@@ -80,7 +80,7 @@ does; its Proceed key works.
 
 ### 2.2 The panel hidden and shown with a controller (0.35.6)
 
-With shortcut mode on (0.54.0, `SHORTCUTS.md`) an arrow key pressed while the mouse is the input controls the replay and does not start keyboard-only mode.
+During a replay (0.54.0, always since 0.56.0: `SHORTCUTS.md`) an arrow key pressed while the mouse is the input controls the replay and does not start keyboard-only mode.
 With "Never show the overlay", F8 and the stick's press do nothing and there is no charm.
 
 **Through the top bar** (`Ui/CharmNavigation.cs`, `TapeCharm`). The game's top-panel button (X; W on the keyboard) focuses

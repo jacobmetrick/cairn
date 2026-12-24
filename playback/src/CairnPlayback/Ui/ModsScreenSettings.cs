@@ -8,7 +8,7 @@ namespace CairnPlayback;
 
 /// <summary>
 /// Playback's settings on the game's own Mods screen (main menu → Mods): when Cairn Playback is selected, a small panel
-/// under its name lets the player choose the replay overlay skin ("Slay the Spire 2" or "VHS"), and shortcut mode with its
+/// under its name lets the player choose the replay overlay skin ("Slay the Spire 2" or "VHS"), and
 /// "Never show the overlay" (0.54.0). Plain Godot controls,
 /// no other mod needed; each pick writes <c>config.json</c> at once via <see cref="PlaybackConfig.SetSkin"/>.
 /// </summary>
@@ -38,9 +38,6 @@ internal static class ModsScreenSettings
         _mod = mod;
         panel ??= Build(container);
         panel.Visible = true;
-        // Shortcut mode may have been switched from a replay's Details since the panel was made.
-        (panel.FindChild("CairnShortcutMode", true, false) as CheckBox)?.SetPressedNoSignal(PlaybackConfig.Current.ShortcutMode);
-        ShowNeverShow(panel, PlaybackConfig.Current.ShortcutMode);
         RefreshButtons(panel);
     }
 
@@ -100,19 +97,8 @@ internal static class ModsScreenSettings
         box.AddChild(row);
 
         box.AddChild(TextsInGame.Label(Texts.Get("settings.look_about"), ModsScreenPanel.Regular, 14, ModsScreenPanel.Muted, wrap: true));
-        box.AddChild(ModsScreenPanel.Check("CairnShortcutMode", Texts.Get("settings.shortcuts"), PlaybackConfig.Current.ShortcutMode, on =>
-        {
-            PlaybackConfig.SetShortcutMode(on);
-            ShowNeverShow(panel, on);
-        }));
-        box.AddChild(TextsInGame.Label(Texts.Get("settings.shortcuts_about"), ModsScreenPanel.Regular, 14, ModsScreenPanel.Muted, wrap: true));
-        // Only with shortcut mode on: without the overlay and the shortcuts a replay could not be controlled at all.
-        var never = new VBoxContainer { Name = NeverShowName };
-        never.AddThemeConstantOverride("separation", 8);
-        never.AddChild(ModsScreenPanel.Check("CairnNeverShow", Texts.Get("settings.never_show"), PlaybackConfig.Current.NeverShowOverlay, PlaybackConfig.SetNeverShowOverlay));
-        never.AddChild(TextsInGame.Label(Texts.Get("settings.never_show_about"), ModsScreenPanel.Regular, 14, ModsScreenPanel.Muted, wrap: true));
-        box.AddChild(never);
-        ShowNeverShow(panel, PlaybackConfig.Current.ShortcutMode);
+        box.AddChild(ModsScreenPanel.Check("CairnNeverShow", Texts.Get("settings.never_show"), PlaybackConfig.Current.NeverShowOverlay, PlaybackConfig.SetNeverShowOverlay));
+        box.AddChild(TextsInGame.Label(Texts.Get("settings.never_show_about"), ModsScreenPanel.Regular, 14, ModsScreenPanel.Muted, wrap: true));
         ModsScreenPanel.AddLanguage(box, PlaybackConfig.Current.KeepEnglish, on =>
         {
             PlaybackConfig.Current.KeepEnglish = on;
@@ -131,13 +117,6 @@ internal static class ModsScreenSettings
 
         container.AddChild(panel);
         return panel;
-    }
-
-    private const string NeverShowName = "CairnNeverShowRow";
-
-    private static void ShowNeverShow(Control panel, bool shown)
-    {
-        if (panel.FindChild(NeverShowName, true, false) is Control row) row.Visible = shown;
     }
 
     private static void RefreshButtons(Control panel)

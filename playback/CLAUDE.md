@@ -1144,6 +1144,10 @@ New `--cairn-ui` actions, which need the internet: `link:URL`, `linkrefused:URL`
 0.55.1, from a review before the release: a redirect to a bare `/path` works off Windows (.NET takes it for a file there: `TapeLink.Next`); a download's added name is itself checked before it is used; a download never carries trace headers
 of the process; a shortcut whose let-go never came (the window left with the key down) no longer takes the let-go of the next press, which was the game's.
 
+0.56.0, the user's ask after the hand test: **the shortcuts are always on in a replay** (`docs/SHORTCUTS.md`; 0.54.0 had them as a mode, off by default), until Take over's first own move or the replay's end. Gone: the "Shortcut mode" setting and
+button, `shortcut_mode` in `config.json`. "Never show the overlay" stands alone on the Mods screen. The tooltips of Back, Step, Play and the turn buttons, and the focused control's line, end with their shortcuts in parentheses
+(`ReplayShortcuts.Tip`): key and stick with the mouse, the stick alone with a controller, none in keyboard-only mode, where the arrows move the focus.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

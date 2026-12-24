@@ -111,7 +111,7 @@ internal static class ReplayOverlay
     private static NinePatchRect? _shadow;
     private static Label? _hint, _busy, _divergence, _title, _record, _status, _speedLabel, _tempoNote;
     private static HSlider? _speed;
-    private static Button? _tempo, _shortcuts;
+    private static Button? _tempo;
     private static VBoxContainer? _detailsBox, _deckGroove, _lowerBox, _detailsGroove, _bodyBox;
     private static HBoxContainer? _speedRow, _transportRow, _keyBank;
     private static PanelContainer? _keyWell, _detailsWell, _lowerDeck;
@@ -139,8 +139,8 @@ internal static class ReplayOverlay
     public static Key ToggleKey => PlaybackConfig.Current.OverlayKeyCode;
 
     /// <summary>"Never show the overlay" holds now (0.54.0, docs/SHORTCUTS.md): no panel, no charm in the top bar, no tape on the loading
-    /// screens. Only with shortcut mode on, and not once the pause menu's Show overlay was pressed in this replay.</summary>
-    public static bool NeverShown => PlaybackConfig.Current is { ShortcutMode: true, NeverShowOverlay: true } && ReplaySession.Current is not { OverlayRevealed: true };
+    /// screens; the shortcuts are the controls. Not once the pause menu's Show overlay was pressed in this replay.</summary>
+    public static bool NeverShown => PlaybackConfig.Current.NeverShowOverlay && ReplaySession.Current is not { OverlayRevealed: true };
 
     /// <summary>The pause menu's Show overlay: the overlay is there for the rest of this replay, as with the option off.</summary>
     public static void Reveal()
@@ -343,11 +343,6 @@ internal static class ReplayOverlay
         _tempoNote.Name = "CairnTempoNote";
         _tempoNote.Visible = false;
         _detailsBox.AddChild(_tempoNote);
-        _shortcuts = new Button { Name = "CairnShortcuts", FocusMode = Control.FocusModeEnum.All, SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
-        _shortcuts.AddThemeFontSizeOverride("font_size", 13);
-        _shortcuts.AddThemeStyleboxOverride("focus", UiKit.FocusStyle());
-        UiKit.Wire(_shortcuts, () => { PlaybackConfig.SetShortcutMode(!PlaybackConfig.Current.ShortcutMode); Refresh(); });
-        _detailsBox.AddChild(_shortcuts);
         _detailsBox.AddChild(_title);
         _detailsBox.AddChild(_record);
         _detailsBox.AddChild(_status);
@@ -776,7 +771,7 @@ internal static class ReplayOverlay
                 else if (child == _seatRow) rows.Add(SeatButtons.ToArray<Control>());
                 else if (child == _floors) rows.Add([_floors!]);
                 else if (child == _strip?.Root) rows.Add(_strip.Buttons.ToArray<Control>());
-                else if (child == _detailsBox) { rows.Add([_speed!]); rows.Add([_tempo!]); rows.Add([_shortcuts!]); }
+                else if (child == _detailsBox) { rows.Add([_speed!]); rows.Add([_tempo!]); }
                 else if (child == _attention) rows.Add([_attention!]);
                 else if (child is MarginContainer or PanelContainer or VBoxContainer && child != _bezel?.Root) Scan(child);
             }
@@ -848,7 +843,7 @@ internal static class ReplayOverlay
         if (_strip == null || _play == null || !GodotObject.IsInstanceValid(_play)) return null;
         Func<Control?, bool> ok = HoldsFocus ? Shown : Usable;
         if (last != null && ok(last)) return last;
-        if ((last == _speed || last == _tempo || last == _shortcuts) && !Shown(_speed) && ok(_details)) return _details;
+        if ((last == _speed || last == _tempo) && !Shown(_speed) && ok(_details)) return _details;
         var rows = FocusRows();
         int row = last == null ? -1
             : UiKit.Contains(_strip.Root, last) ? rows.FindIndex(r => r.Contains(_strip.Buttons.FirstOrDefault()))
@@ -1113,13 +1108,6 @@ internal static class ReplayOverlay
             _tempo.SetPressedNoSignal(s.RecordedTempo);
             _tempo.TooltipText = UiKit.Tip("overlay.tempo", timed ? "overlay.tempo_tip" : s.OfReplay ? "overlay.tempo_of_replay" : "overlay.tempo_untimed");
         }
-        if (_shortcuts != null)
-        {
-            bool on = PlaybackConfig.Current.ShortcutMode;
-            _shortcuts.Text = Texts.Get(on ? "overlay.shortcuts_on" : "overlay.shortcuts_off");
-            _shortcuts.AccessibilityName = _shortcuts.Text;
-            _shortcuts.TooltipText = Texts.Get("overlay.shortcuts_tip");
-        }
         if (_tempoNote != null)
         {
             string note = TempoNote(s);
@@ -1131,7 +1119,12 @@ internal static class ReplayOverlay
         // pause icon on it said the opposite of the pushed-in look. Pressed again it pops up and pauses, its tooltip says so.
         _play.Icon = UiKit.Texture(Glyph.Play);
         _play.AccessibilityName = Texts.Get(playing ? "overlay.pause" : "overlay.play");
-        _play.TooltipText = playing ? UiKit.Tip("overlay.pause", "overlay.pause_tip") : UiKit.Tip("overlay.play", "overlay.play_tip");
+        // Each with its shortcuts, which depend on the input in use (0.56.0).
+        _play.TooltipText = ReplayShortcuts.Tip(ReplayCommand.Play, playing ? UiKit.Tip("overlay.pause", "overlay.pause_tip") : UiKit.Tip("overlay.play", "overlay.play_tip"));
+        _prevTurn.TooltipText = ReplayShortcuts.Tip(ReplayCommand.PreviousTurn, UiKit.Tip("overlay.prev_turn", "overlay.prev_turn_tip"));
+        _back.TooltipText = ReplayShortcuts.Tip(ReplayCommand.Back, UiKit.Tip("overlay.back", "overlay.back_tip"));
+        _step.TooltipText = ReplayShortcuts.Tip(ReplayCommand.Step, UiKit.Tip("overlay.step", "overlay.step_tip"));
+        _nextTurn.TooltipText = ReplayShortcuts.Tip(ReplayCommand.NextTurn, UiKit.Tip("overlay.next_turn", "overlay.next_turn_tip"));
 
         OverlaySkins.ApplyTransportButton(_prevTurn, _skin, expand: true);
         OverlaySkins.ApplyTransportButton(_back, _skin, expand: true);
@@ -1142,7 +1135,6 @@ internal static class ReplayOverlay
         OverlaySkins.ApplyTransportButton(_takeOver, _skin, OverlaySkins.VhsAmber, ledLit: armed, latched: armed, expand: true);
         OverlaySkins.ApplyTransportButton(_details!, _skin, new Color(0.86f, 0.94f, 0.89f), ledLit: DetailsShown, latched: DetailsShown, expand: false);
         if (_tempo != null) OverlaySkins.ApplyCompactButton(_tempo, _skin, s.RecordedTempo);
-        if (_shortcuts != null) OverlaySkins.ApplyCompactButton(_shortcuts, _skin, PlaybackConfig.Current.ShortcutMode);
         if (_skin == OverlaySkin.Vhs)
         {
             var (turnCur, turnTot) = at is { Turn: > 0 } turn && turn.Fight.Turns.Count > 0 ? (turn.Turn, turn.Fight.Turns.Count) : (0, 0);
@@ -1249,7 +1241,7 @@ internal static class ReplayOverlay
         };
         if (_skin == OverlaySkin.Vhs && _bezel != null)
             parts.Add(_bezel.DisplayedTurn is { Current: > 0, Total: > 0 } dt ? $"vfd turn {dt.Current}/{dt.Total}" : "vfd turn empty");
-        parts.Add($"shortcuts {(PlaybackConfig.Current.ShortcutMode ? "on" : "off")}{(NeverShown ? ", never shown" : "")}");
+        if (NeverShown) parts.Add("never shown");
         if (ReplayLine.Shown is { Length: > 0 } said) parts.Add($"screen line \"{said}\"");
         if (_busy?.Visible == true) parts.Add($"line \"{_busy.Text}\"");
         if (Shown(_tempoNote)) parts.Add($"tempo note \"{_tempoNote!.Text}\"");

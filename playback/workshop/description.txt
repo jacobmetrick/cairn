@@ -22,7 +22,7 @@ Open a run you recorded, jump to any floor or turn, step back decision by decisi
 [*]Tested with mouse, keyboard and controller: every overlay button can be reached and pressed with the keys or a controller, and the game's own screens keep working beside it.
 [*][b]F8[/b] (changeable in Playback's config) or the tape icon in the top bar hides and shows the overlay.
 [*]Through Steam Input, the controller has no button for this by default: in Steam's controller layout for the game, bind F8 to a spare button.
-[*][b]Shortcut mode[/b] (off by default; turn it on in Cairn Playback's settings on the Mods screen, or in the overlay's Details): while you use the mouse, Left and Right go back and forward a step, Up and Down go forward and back a turn, and Space plays or pauses, with the overlay shown or hidden. On a controller, use the right stick, and press the left stick to play or pause. For streams, "Never show the overlay" leaves the shortcuts as the only controls.
+[*][b]Shortcuts in a replay:[/b] while you use the mouse, Left and Right go back and forward a step, Up and Down go forward and back a turn, and Space plays or pauses, with the overlay shown or hidden. On a controller, use the right stick, and press the left stick to play or pause. For streams, "Never show the overlay" (in Cairn Playback's settings on the Mods screen) leaves the shortcuts as the only controls.
 [/list]
 
 [h2]Requirements & Compatibility[/h2]
