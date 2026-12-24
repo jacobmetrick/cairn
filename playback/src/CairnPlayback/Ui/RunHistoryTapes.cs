@@ -21,7 +21,7 @@ namespace CairnPlayback;
 /// </summary>
 internal static class RunHistoryTapes
 {
-    public const string CharmName = "CairnHistoryCharm", ChooserName = "CairnGlyphChooser", ImportName = "CairnImport", ShowFileName = "CairnShowTapeFile", ImportBoxName = "CairnImportBox";
+    public const string CharmName = "CairnHistoryCharm", ChooserName = "CairnGlyphChooser", ImportName = "CairnImport", ShowFileName = "CairnShowTapeFile", ImportBoxName = "CairnImportBox", LinkName = "CairnOpenLink";
 
     private static List<HistoryRun> _runs = new();
     private static List<TapeRow> _rows = new();
@@ -349,7 +349,11 @@ internal static class RunHistoryTapes
         return 0;
     }
 
-    private static void HiddenPostfix() => CloseChooser();
+    private static void HiddenPostfix()
+    {
+        CloseChooser();
+        LinkBox.Close();
+    }
 
     private static void GlyphReadyPostfix(NMapPointHistoryEntry __instance)
     {
@@ -814,6 +818,10 @@ internal static class RunHistoryTapes
         _importButton.Name = ImportName;
         _importButton.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
         row.AddChild(_importButton);
+        var link = UiKit.TextButton(Texts.Get("history.link"), Texts.Get("history.link_tip"), () => { if (Screen is { } shown) LinkBox.Open(shown); });
+        link.Name = LinkName;
+        link.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+        row.AddChild(link);
         string showTip = Texts.Get(Cairn.Mods.ModFiles.CanShowFolder ? "history.show_tip" : "history.copy_tip");
         _showFileButton = UiKit.TextButton(Texts.Get("history.show_file"), showTip, () => ShowTapeFile());
         _showFileButton.Name = ShowFileName;
@@ -888,15 +896,7 @@ internal static class RunHistoryTapes
         try
         {
             string copy = PlaybackStorage.Import(path);
-            string file = Path.GetFileName(copy);
-            if (Screen is { } screen)
-            {
-                screen.OnSubmenuOpened(); // the game's own refill, with the tapes merged in again
-                var run = _runs.FirstOrDefault(r => r.Seats.Any(s => s.Path.Equals(copy, StringComparison.OrdinalIgnoreCase)))
-                    ?? _runs.FirstOrDefault(r => r.Seats.Any(s => s.FileName.Equals(file, StringComparison.OrdinalIgnoreCase)));
-                if (run != null) ShowRun(run.Name);
-            }
-            if (_status != null) _status.Text = Texts.Get("history.imported", file);
+            ShowKept(copy, Texts.Of("history.imported", Path.GetFileName(copy)));
             return null;
         }
         catch (Exception ex)
@@ -907,6 +907,20 @@ internal static class RunHistoryTapes
             if (_status != null) _status.Text = Texts.Get("history.not_imported", TapeText.Plain(Path.GetFileName(path), 80), why);
             return why.Shown;
         }
+    }
+
+    /// <summary>A tape just kept (Import, or a link): Run History listed again, its run shown, and <paramref name="said"/> on the status line.</summary>
+    internal static void ShowKept(string copy, UiText said)
+    {
+        string file = Path.GetFileName(copy);
+        if (Screen is { } screen)
+        {
+            screen.OnSubmenuOpened(); // the game's own refill, with the tapes merged in again
+            var run = _runs.FirstOrDefault(r => r.Seats.Any(s => s.Path.Equals(copy, StringComparison.OrdinalIgnoreCase)))
+                ?? _runs.FirstOrDefault(r => r.Seats.Any(s => s.FileName.Equals(file, StringComparison.OrdinalIgnoreCase)));
+            if (run != null) ShowRun(run.Name);
+        }
+        if (_status != null && GodotObject.IsInstanceValid(_status)) _status.Text = said.Shown;
     }
 
     // ---- the chooser ----------------------------------------------------------------------------------------------
@@ -1131,7 +1145,7 @@ internal static class RunHistoryTapes
         return $"history: entry {index + 1}/{count}, {_runs.Count} tape run(s); {tape}; charm {(_charm != null && GodotObject.IsInstanceValid(_charm) && _charm.IsVisibleInTree() ? $"shown at {_charm.GetGlobalRect()}{DateText(screen)}" : "hidden")}; "
             + $"{chooser}; floors {_shown?.MapPointHistory.Sum(a => a.Count) ?? 0}; focus {(focus == null ? "none" : focus.Name)}"
             + (_seat != null && Refusal() is { } refused ? $"; refused \"{refused.English}\"" : "")
-            + (_status?.Text is { Length: > 0 } st && GodotObject.IsInstanceValid(_status) ? $"; status \"{st}\"" : "");
+            + (_status?.Text is { Length: > 0 } st && GodotObject.IsInstanceValid(_status) ? $"; status \"{st}\"" : "") + LinkBox.Describe();
     }
 
     /// <summary>For the UI check: the summary line's box and where its text is drawn (the charm's place), else the date

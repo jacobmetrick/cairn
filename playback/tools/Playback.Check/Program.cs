@@ -18,6 +18,7 @@ try
     {
         >= 1 when args[0] == "selftest" => SelfTest.Run(),
         >= 2 when args[0] == "info" => Info(args[1]),
+        >= 2 when args[0] == "fetch" => LinkTest.Fetch(args[1]),
         >= 2 when args[0] == "leftovers" => Leftovers(args[1]),
         >= 3 when args[0] == "save" => SaveOf(args[1], long.Parse(args[2])),
         >= 2 when args[0] == "script" => Script(args[1], args.Length >= 3 ? int.Parse(args[2]) : null),

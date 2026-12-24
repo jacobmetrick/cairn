@@ -12,8 +12,8 @@ tested, not deployed, until the number of reports calls for it. A stranger's tap
 How a player sends us a bug report with a tape, and how players later share runs, without anyone being able to harm
 our machines or another player's. Versions read: Recorder 1.22.3, Playback 0.41.0, game v0.115.0 (decompiled).
 
-**A simpler way to share runs (2026-12-23, a study, nothing decided):** [`tape-downloads.md`](tape-downloads.md) looks at Playback
-downloading a tape from a link the player pastes, on any file host, without uploads or this server.
+**A simpler way to share runs (built 2026-12-24, Playback 0.55.0):** [`tape-downloads.md`](tape-downloads.md) has Playback
+download a tape from a link the player pastes, on any file host, without uploads or this server.
 
 ## 1. In short
 

@@ -84,6 +84,19 @@ internal static class PlaybackStorage
         return copy;
     }
 
+    /// <summary>Keeps a tape downloaded from <paramref name="link"/> among the imported ones, looked at first as they are; returns
+    /// its location. It never replaces a file (<see cref="TapeLink.FileName"/>).</summary>
+    public static string Keep(Uri link, byte[] tape)
+    {
+        TapeVet.Require(tape, null, "a downloaded tape");
+        string name = TapesFolder + "/" + TapeLink.FileName(link, tape, n => Files.Read(TapesFolder + "/" + n));
+        if (ModFileNames.Check(name) is string why) throw new InvalidDataException($"the file name does not fit the game's storage ({why})");
+        Files.Write(name, tape);
+        string copy = TapeFiles.Locate(Files, name);
+        if (Aside.Forget(copy)) WriteAside();
+        return copy;
+    }
+
     private static SetAside? _aside;
 
     /// <summary>The tapes Run History does not try again (<see cref="SetAside"/>).</summary>

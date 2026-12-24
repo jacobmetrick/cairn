@@ -14,7 +14,7 @@ Open a run you recorded, jump to any floor or turn, step back decision by decisi
 [*][b]Modded runs:[/b] replays runs played with gameplay-changing mods, putting back each mod's saved state. If the needed mods or versions aren't loaded, Playback says which ones before it starts instead of playing the run incorrectly.
 [*][b]See the run as it was played:[/b] the run timer shows the recorded run's time, and an Attention panel shows what the player looked at and was offered before each decision.
 [*]Two overlay looks (VHS and Slay the Spire 2), and the overlay can be hidden at any time.
-[*][b]Import & share locally:[/b] import .cairn tapes from other players directly in Run History, or click "Show tape file" on a taped run to locate its .cairn file.
+[*][b]Import & share:[/b] import .cairn tapes from other players directly in Run History, from a file or a link, or click "Show tape file" on a taped run to locate its .cairn file.
 [/list]
 
 [h2]Controls[/h2]
@@ -36,8 +36,8 @@ Open a run you recorded, jump to any floor or turn, step back decision by decisi
 
 [h2]Privacy & Safety[/h2]
 [list]
-[*]No network access, no telemetry, and no uploads in this version.
-[*]Imported tapes are validated before opening, console commands are restricted to the game's own safe networked commands, and profile files are protected during replays.
+[*]No telemetry and no uploads. Playback itself goes online only when you paste a link to a tape and press Download: it then contacts that site, as your browser would, and sends nothing about you or your game.
+[*]Imported and downloaded tapes are validated before opening, console commands are restricted to the game's own safe networked commands, and profile files are protected during replays.
 [*]Tapes contain no Steam IDs. Your own co-op runs show real player names locally via your game history and Cairn Recorder's local name cache; imported runs from other players display generic "Player N" labels.
 [/list]
 

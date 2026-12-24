@@ -863,3 +863,16 @@ In a window, with any single-player tape that has fights. First with mouse and k
 | AB11 | There, pause menu, Show overlay | The overlay is back for this replay, hidden again in the next |
 | AB12 | Controller: right stick each way, left stick pressed | Back, step, next and previous turn, play; the d-pad and A still work in the overlay |
 | AB13 | Controller through Steam (the real game, once updated) | The same as AB12 |
+
+## AC. Open from link (0.55.0, `docs/design/tape-downloads.md`)
+
+In a window, on Run History. You need a link that leads straight to a `.cairn` file of this game version: for example a tape posted on Discord, "Copy link" on it.
+
+| # | Do | Expect |
+|---|---|---|
+| AC1 | Mouse: Open from link…, Ctrl+V, Download | The box names the site; the run's page opens; the line at the bottom says it was downloaded; it replays |
+| AC2 | Type in the field: letters, Space, Left and Right | They go into the field; nothing behind the box reacts |
+| AC3 | Escape in the box, then again | The box closes; then Run History goes back |
+| AC4 | Controller: Open from link…, Paste, Download; B in the box | Each can be reached and pressed; B closes the box alone |
+| AC5 | A link to a web page, an expired link, the internet off | One plain line in the box; Download can be pressed again |
+| AC6 | The same link twice | One tape, not two |

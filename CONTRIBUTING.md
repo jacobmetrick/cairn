@@ -35,7 +35,8 @@ so we can agree on the approach before you spend much time on it.
 - **Format changes** go together: `format/` (spec, registry, vectors), `src/Cairn.Tape/`, the Recorder and Playback,
   in one pull request. Anything new a tape holds gets a capability flag (`format/spec.md` 5.10): below 100 when older
   Playbacks must refuse the tape, from 100 up when they may ignore it.
-- **Privacy.** Tapes never hold Steam IDs or names (`format/spec.md` 5.14). The mods make no network calls.
+- **Privacy.** Tapes never hold Steam IDs or names (`format/spec.md` 5.14). The Recorder makes no network calls; Playback only downloads a
+  link the player pastes and asks for (`docs/design/tape-downloads.md`).
 - **Your data stays yours.** Don't commit tapes, saves, `.run` files or logs; keep test copies in the git-ignored
   `tapes/` folder.
 

@@ -50,6 +50,9 @@ the seeks are worked out room by room.
 
 ## 3. Import and Run History (0.43.0)
 
+"Open from link…" (0.55.0) downloads a file and then does the same as Import; what it adds about links and sites is in
+`docs/design/tape-downloads.md` 4.
+
 - Import asks for the file's size before it reads it, then looks at the whole tape in memory (`Core/TapeVet`): the reader and its limits,
   every save in it (section 4), and all that Run History will work out from it. Only then is it copied, and what is copied
   is the bytes that were looked at. A refusal says why on the line over Import. It takes under 0.2 s for the largest tape we have.

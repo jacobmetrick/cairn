@@ -1137,6 +1137,10 @@ shown or hidden, while the mouse is the input; on a controller the right stick a
 New `--cairn-ui` actions (`Ui/UiCheckShortcuts.cs`): `shortcut:INPUT[+INPUT…]:taken|passed[:hold][:typing]`, `inputorder`, `pausepress:NAME`; under never show, `step` and `to:` press Step as the shortcut does.
 Proof (2026-12-22, envs `cn-short-111`, `-114`, `-115`): sts2-envs' panel scripts `shortcuts`, `never-shown` and `shortcut-edges` clean on v0.111.1, v0.114.0 and v0.115.0; pictures of a window in English and Chinese, both looks. Not tried: a person's keys, a real controller, Steam Input (`docs/UI-MANUAL-TESTS.md` AB).
 
+0.55.0, the user's ask: **Open from link…** beside Import in Run History (`../docs/design/tape-downloads.md`): the player pastes an https link, Playback downloads the tape and treats it as an imported one. `Core/TapeLink` (which links and
+addresses, the file's name), `Core/TapeDownload` (**the mod's only network code**; T0 refuses it anywhere else), `Ui/LinkBox`. T0: `LinkTest` against made-up answers; `Playback.Check fetch URL` tries a real link.
+New `--cairn-ui` actions, which need the internet: `link:URL`, `linkrefused:URL`, `linkcancel:URL`. Proof (2026-12-24, envs `cn-link-111`, `-114`, `-115`): clean on v0.111.1, v0.114.0 and v0.115.0; pictures of a window in English and Chinese. Not tried: a person's keys, a real controller, a full run's tape from a link (`docs/UI-MANUAL-TESTS.md` AC).
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

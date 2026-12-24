@@ -135,6 +135,40 @@ internal static partial class UiCheck
                 Cairn.Mods.OutsideFiles.Current.Pick(arg);
                 if (RunHistoryTapes.Screen == null) return "Import is on the Run History screen: open it first";
                 return RunHistoryTapes.Import(arg);
+            case "link": // link:URL (0.55.0): Open from link pressed, the link put in as Paste does, Download pressed; needs the internet
+            case "linkrefused": // linkrefused:URL: the box says why, stays open to try again, and nothing is kept
+            case "linkcancel": // linkcancel:URL: Cancel pressed as soon as the download runs; nothing is kept
+            {
+                if (RunHistoryTapes.Screen == null) return "Open from link is on the Run History screen: open it first";
+                int kept = PlaybackStorage.Files.List(PlaybackStorage.TapesFolder).Count;
+                foreach (string step in new[] { RunHistoryTapes.LinkName, "", LinkBox.DownloadName })
+                {
+                    if (step.Length == 0) { LinkBox.SetLink(arg); continue; }
+                    if (Find<Button>(step) is not { } b) return $"no button {step}";
+                    b.EmitSignal(BaseButton.SignalName.Pressed);
+                    if (step == RunHistoryTapes.LinkName) await Frames(3);
+                }
+                if (verb == "linkcancel")
+                {
+                    if (!LinkBox.Running) return "no download ran: " + LinkBox.Line;
+                    Find<Button>(LinkBox.CancelName)!.EmitSignal(BaseButton.SignalName.Pressed);
+                    await Frames(120);
+                    if (LinkBox.IsOpen) return "the box is still open";
+                    return PlaybackStorage.Files.List(PlaybackStorage.TapesFolder).Count == kept ? null : "a tape was kept";
+                }
+                for (int i = 0; i < 6000 && LinkBox.Running; i++) await Frames(1);
+                await Frames(3);
+                string line = LinkBox.Line;
+                Write($"  box {(LinkBox.IsOpen ? "open" : "closed")}: {line}; status: {RunHistoryTapes.Status}");
+                if (verb == "link") return LinkBox.IsOpen ? "not opened: " + line : null;
+                if (!LinkBox.IsOpen) return "the link was opened";
+                await DoAsync(menu, "picture", "");
+                bool retry = Find<Button>(LinkBox.DownloadName) is { Disabled: false };
+                LinkBox.Close();
+                if (line.Length == 0) return "the box does not say why";
+                if (!retry) return "Download can't be pressed again";
+                return PlaybackStorage.Files.List(PlaybackStorage.TapesFolder).Count == kept ? null : "a tape was kept";
+            }
             case "importrefused": // importrefused:PATH: the tape is refused, the line over Import says so, and nothing is copied (0.43.0)
             {
                 Cairn.Mods.OutsideFiles.Current.Pick(arg);

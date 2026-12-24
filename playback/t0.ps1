@@ -9,7 +9,8 @@ $manifestVer = (Get-Content (Join-Path $here 'content\CairnPlayback\CairnPlaybac
 if ($csprojVer -ne $manifestVer) { Write-Host "playback t0: version mismatch (csproj $csprojVer != manifest $manifestVer)"; exit 1 }
 $modCs = Get-ChildItem (Join-Path $here 'src\CairnPlayback') -Recurse -Filter *.cs |
     Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }
-$badRule = $modCs | Select-String -Pattern 'DllImport|LibraryImport|NativeLibrary|\bProcess\.|ShellOpen|Assembly\.Load|\bDynamicMethod\b|\bAssemblyBuilder\b|\bTypeBuilder\b|\bDynamicMethodDefinition\b|\bHttpClient\b|\bWebClient\b|\bTcpClient\b|\bUdpClient\b|\bSocket\b|(?-i:\bUnsafe\.|\bMemoryMarshal\.)|\bunsafe[\s{]'
+$forbidden = 'DllImport|LibraryImport|NativeLibrary|\bProcess\.|ShellOpen|Assembly\.Load|\bDynamicMethod\b|\bAssemblyBuilder\b|\bTypeBuilder\b|\bDynamicMethodDefinition\b|\bHttpClient\b|\bWebClient\b|\bTcpClient\b|\bUdpClient\b|\bSocket\b|\bSocketsHttpHandler\b|\bHttpMessageInvoker\b|\bHttpWebRequest\b|\bWebRequest\b|\bClientWebSocket\b|\bHttpRequest\b|\bHTTPClient\b|\bStreamPeerTcp\b|(?-i:\bUnsafe\.|\bMemoryMarshal\.)|\bunsafe[\s{]'
+$badRule = $modCs | Select-String -Pattern $forbidden -AllMatches
 # One method may be unsafe (the user's decision, 2026-12-18): it pins a Godot wrapper while the engine destroys its value, which
 # the collector would else move (docs/HEADLESS-CRASH.md). Exactly that 4-line method of that file (signature and body); any other
 # unsafe/Unsafe./MemoryMarshal. line, or any extra line inside ReleasePinned, is refused.
@@ -32,6 +33,10 @@ if ($allowedSig.Count -eq 1 -and $allowedBody.Count -eq 1 -and $allowedBody[0].L
         $badRule = $badRule | Where-Object { $_ -ne $allowedSig[0] -and $_ -ne $allowedBody[0] }
     }
 }
+# The network: one file may use it, the download of a link the player pastes (docs/design/tape-downloads.md; the user's yes, 2026-12-24).
+# Only HttpClient, its handler and Socket, and only there; every other refused name still counts in it.
+$badRule = $badRule | Where-Object { -not ($_.Path -eq (Join-Path $here 'src\CairnPlayback\Core\TapeDownload.cs') -and
+    @($_.Line | Select-String -AllMatches -Pattern $forbidden | ForEach-Object { $_.Matches.Value } | Where-Object { $_ -notin 'HttpClient', 'SocketsHttpHandler', 'Socket' }).Count -eq 0) }
 if ($badRule) { Write-Host "playback t0: Workshop rule check failed:"; $badRule | ForEach-Object { Write-Host "  $($_.Filename):$($_.LineNumber): $($_.Line.Trim())" }; exit 1 }
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here '..\tools\texts-check.ps1') -Mod playback
 if ($LASTEXITCODE -ne 0) { Write-Host 'playback t0: the texts check failed'; exit 1 }

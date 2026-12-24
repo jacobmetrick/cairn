@@ -204,6 +204,7 @@ static class SelfTest
             ResumeScript();
             ConsoleCommands();
             PlainText();
+            LinkTest.Run(Check);
             Saves();
             Vet();
             Heavy();
