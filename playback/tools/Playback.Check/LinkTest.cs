@@ -116,7 +116,10 @@ static class LinkTest
         check(Name("x/AB12-2026_run.cairn?ex=1&is=2") == "AB12-2026_run.cairn", "link: the file keeps its name");
         check(Name("a/..%2F..%2Fevil%3A1.CAIRN") == "evil_1.cairn", "link: a name is one plain file name: " + Name("a/..%2F..%2Fevil%3A1.CAIRN"));
         foreach (string p in new[] { "", "download?id=5", "con.cairn", "COM1.cairn", ".cairn", "%E5%8D%A1.cairn" }) check(Name(p).StartsWith("shared-") && Name(p) == Name(p), "link: no name of its own: " + p);
-        check(Fits(Name(new string('n', 300) + ".cairn", n => n.EndsWith("-2.cairn") ? null : other)), "link: a long name fits the storage, its tail too");
+        check(Fits(Name(new string('n', 300) + ".cairn", n => n.EndsWith("-2.cairn") ? null : other)), "link: a long name fits the storage");
+        const string real = "ZA1D8XB8TS64_CHARACTER_NECROBINDER_1_1797649667.cairn";
+        check(Name(real) == real && Fits(real), "link: the Recorder's longest name is kept whole");
+        check(TapeLink.FolderOf(new DateTime(2026, 1, 2, 23, 59, 0)) == "shared/2026-01-02", "link: a folder for each day");
         check(Name("run-one.cairn", n => n == "run-one.cairn" ? other : null) is { } added && added != "run-one.cairn" && added.StartsWith("run-one-"), "link: another tape of that name is never replaced");
         string hashed = Name("run-one.cairn", n => n == "run-one.cairn" ? other : null);
         check(Name("run-one.cairn", n => n == "run-one.cairn" || n == hashed ? other : null) is { } third && third != hashed && third != "run-one.cairn", "link: nor one of the name with the hash");
@@ -124,7 +127,7 @@ static class LinkTest
         check(Name("run-one.cairn", _ => tape) == "run-one.cairn", "link: the same tape again is the same file");
     }
 
-    static bool Fits(string name) => ("tapes/" + name + TapeFormat.TailSuffix).Length <= 72;
+    static bool Fits(string name) => (TapeLink.FolderOf(DateTime.Now) + "/" + name).Length <= 72;
 
     /// <summary>A real link, by hand: the download and the checks before a tape is kept.</summary>
     public static int Fetch(string link)

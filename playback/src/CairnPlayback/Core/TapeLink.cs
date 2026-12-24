@@ -93,22 +93,29 @@ namespace CairnPlayback.Core
             string last = Uri.UnescapeDataString(link.AbsolutePath);
             last = last.Substring(last.LastIndexOfAny(new[] { '/', '\\' }) + 1);
             string stem = "";
+            string Named(string added) => stem.Substring(0, Math.Min(stem.Length, MaxFile - added.Length - TapeShelf.Extension.Length)) + added + TapeShelf.Extension;
             if (last.EndsWith(TapeShelf.Extension, StringComparison.OrdinalIgnoreCase))
             {
                 var sb = new StringBuilder();
                 foreach (char c in last.Substring(0, last.Length - TapeShelf.Extension.Length))
-                    if (sb.Length < MaxStem) sb.Append(char.IsAsciiLetterOrDigit(c) || c is '-' or '_' ? c : '_');
+                    if (sb.Length < MaxFile) sb.Append(char.IsAsciiLetterOrDigit(c) || c is '-' or '_' ? c : '_');
                 stem = sb.ToString();
             }
             // Windows' device names (CON, COM1) are three or four letters; no Recorder names a tape so shortly.
             if (stem.Trim('_').Length < 5) stem = "shared-" + hash;
-            string name = stem + TapeShelf.Extension;
+            string name = Named("");
             for (int i = 1; there(name) is { } old && !old.AsSpan().SequenceEqual(tape); i++)
-                name = stem + "-" + hash + (i == 1 ? "" : "-" + i) + TapeShelf.Extension;
+                name = Named("-" + hash + (i == 1 ? "" : "-" + i));
             return name;
         }
 
-        /// <summary>With <c>tapes/</c>, the added hash and a number, <c>.cairn</c> and <c>.tail</c>, within the 72 characters of the game's storage.</summary>
-        private const int MaxStem = 44;
+        /// <summary>Where a tape downloaded on <paramref name="day"/> is kept (the user, 2026-12-24): <c>shared/2026-12-24</c>.</summary>
+        public static string FolderOf(DateTime day) => SharedFolder + "/" + day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>The downloaded tapes' folder in Playback's storage, a folder in it for each day.</summary>
+        public const string SharedFolder = "shared";
+
+        /// <summary>The longest file name that fits the 72 characters of the game's storage with <see cref="FolderOf"/> before it.</summary>
+        private const int MaxFile = 54;
     }
 }

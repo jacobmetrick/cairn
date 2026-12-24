@@ -6,8 +6,9 @@ designed there. Read: Playback 0.54.0, game v0.115.0 (decompiled), Mega Crit's a
 2026-12-24: the same).
 
 **What the user settled:** this is a convenience around opening a link in a browser, downloading the file and importing it. So a downloaded
-tape is an imported tape: the same checks, the same folder, the same entry in Run History, no trust gained or lost. Dropped from the study for that reason: a
-question before each new site, a "Shared run" mark, a folder and storage limits of its own, Delete, and a setting to turn it off.
+tape is an imported tape: the same checks, the same kind of entry in Run History, no trust gained or lost. (Since 0.58.0 it is kept in a
+folder of its own, `shared/DATE/`: the user's ask, 2026-12-24.) Dropped from the study for that reason: a
+question before each new site, a "Shared run" mark, storage limits of its own, Delete, and a setting to turn it off.
 
 ## 1. Recommendation
 
@@ -133,8 +134,9 @@ A rejection carries no penalty, but it would hold up the update it is in. So the
 2. **Once the field holds a link,** the box says: "Contacts *site name*, as opening the link in a browser does. Nothing about you or your
    game is sent." Pressing Download is the consent.
 3. **Progress** in KB. Cancel, Escape or leaving the screen stops it and leaves nothing behind. Limits: 10 s to connect, 60 s in all.
-4. **Then** the Import checks; only a tape that passes is written, among the imported tapes, under the link's own file name (or
-   `shared-<hash>.cairn`).
+4. **Then** the Import checks; only a tape that passes is written, into the day's folder of Playback's storage (`shared/2026-12-24/`; before
+   0.58.0 among the imported tapes, where those stay), under the link's own file name (or `shared-<hash>.cairn`). A tape already here under
+   that name, imported or downloaded on any day, is not written again, and another tape of that name gets a hash added. "Show tape file" opens that folder.
 5. Its Run History page opens, and the status line says "Downloaded … from …". Nothing plays by itself. A tape of another version or with
    missing mods still shows its page, and why it can't be replayed, as an imported one does.
 6. **Errors**, one plain line each in the box, which stays open: not a link; not https; this computer or its network; no secure connection; too slow;

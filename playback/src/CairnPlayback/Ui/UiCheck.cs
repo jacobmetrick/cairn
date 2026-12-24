@@ -136,11 +136,13 @@ internal static partial class UiCheck
                 if (RunHistoryTapes.Screen == null) return "Import is on the Run History screen: open it first";
                 return RunHistoryTapes.Import(arg);
             case "link": // link:URL (0.55.0): Open from link pressed, the link put in as Paste does, Download pressed; needs the internet
+            case "linkagain": // linkagain:URL: a tape already here: its page opens, no second file (0.58.0)
             case "linkrefused": // linkrefused:URL: the box says why, stays open to try again, and nothing is kept
             case "linkcancel": // linkcancel:URL: Cancel pressed as soon as the download runs; nothing is kept
             {
                 if (RunHistoryTapes.Screen == null) return "Open from link is on the Run History screen: open it first";
-                int kept = PlaybackStorage.Files.List(PlaybackStorage.TapesFolder).Count;
+                var before = PlaybackStorage.Kept();
+                int kept = before.Count;
                 foreach (string step in new[] { RunHistoryTapes.LinkName, "", LinkBox.DownloadName })
                 {
                     if (step.Length == 0) { LinkBox.SetLink(arg); continue; }
@@ -154,21 +156,31 @@ internal static partial class UiCheck
                     Find<Button>(LinkBox.CancelName)!.EmitSignal(BaseButton.SignalName.Pressed);
                     await Frames(120);
                     if (LinkBox.IsOpen) return "the box is still open";
-                    return PlaybackStorage.Files.List(PlaybackStorage.TapesFolder).Count == kept ? null : "a tape was kept";
+                    return PlaybackStorage.Kept().Count == kept ? null : "a tape was kept";
                 }
                 for (int i = 0; i < 6000 && LinkBox.Running; i++) await Frames(1);
                 await Frames(3);
                 string line = LinkBox.Line;
                 Write($"  box {(LinkBox.IsOpen ? "open" : "closed")}: {line}; status: {RunHistoryTapes.Status}");
-                if (verb == "link") return LinkBox.IsOpen ? "not opened: " + line : null;
+                if (verb is "link" or "linkagain")
+                {
+                    if (LinkBox.IsOpen) return "not opened: " + line;
+                    var added = PlaybackStorage.Kept().Except(before).ToList();
+                    Write("  kept: " + (added.Count == 0 ? "nothing new" : string.Join(", ", added)));
+                    if (added.Count > (verb == "link" ? 1 : 0)) return "too many files kept";
+                    if (added.Any(n => !n.StartsWith(Core.TapeLink.FolderOf(DateTime.Now) + "/", StringComparison.Ordinal))) return "not kept in today's folder";
+                    return null; // its page: keep:TEXT (the tape a link in our repository leads to has no rooms, so no page)
+                }
                 if (!LinkBox.IsOpen) return "the link was opened";
                 await DoAsync(menu, "picture", "");
                 bool retry = Find<Button>(LinkBox.DownloadName) is { Disabled: false };
                 LinkBox.Close();
                 if (line.Length == 0) return "the box does not say why";
                 if (!retry) return "Download can't be pressed again";
-                return PlaybackStorage.Files.List(PlaybackStorage.TapesFolder).Count == kept ? null : "a tape was kept";
+                return PlaybackStorage.Kept().Count == kept ? null : "a tape was kept";
             }
+            case "keep": return await KeepAsync(arg); // keep:TEXT: a listed tape kept as if downloaded, twice (0.58.0, UiCheckLiveRun.cs)
+            case "liverun": return await LiveRunAsync(arg); // liverun:TAPE: no replay starts from Run History during a run (0.58.0, UiCheckLiveRun.cs)
             case "boxpad": return await BoxPadAsync(); // a controller, then the mouse, in Open from link and Import (0.57.1, UiCheckBoxes.cs)
             case "importrefused": // importrefused:PATH: the tape is refused, the line over Import says so, and nothing is copied (0.43.0)
             {

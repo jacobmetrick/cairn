@@ -182,6 +182,7 @@
   "history.taken_over": "于{1}从 {0} 的回放中接管，然后继续游玩。",
   "history.taken_over_floor": "于{1}从 {0} 的回放中在第{2}层接管，然后继续游玩。",
   "history.refused_tip": "无法在当前游戏中回放：{0}",
+  "history.in_run": "正在进行一局游戏，无法在此开始回放。要观看录像，请先离开本局，再从主菜单打开历史记录。",
   "history.click": "点击可从头回放，或点击下方的楼层从该处开始。",
   "history.refused": "此录像无法在当前游戏中回放。{0}",
   "history.cannot": "无法回放此录像：{0}",

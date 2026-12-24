@@ -1159,6 +1159,12 @@ game of the mouse. **A new window of ours needs `BoxInput.Follow`.** The old che
 overlay" is called **"Start with the overlay hidden"** (`never_show_overlay` in `config.json` as before).
 Proof (2026-12-24, envs `cn-rel-111`, `-114`, `-115`): `boxpad` (panel script `boxes`) fails without `BoxInput` ("A on Paste put nothing in the field") and is clean on v0.111.1, v0.114.0 and v0.115.0. Two real Discord attachment links opened in the user's window (v0.115.0). Not tried: Steam Input, Import's file list with a controller.
 
+0.58.0, two of the user's from the hand test. **A tape downloaded from a link is kept in `data/shared/DATE/`** (`TapeLink.FolderOf`), no longer among the imports; those downloaded before stay in `tapes/`. A file name is taken across `tapes/` and every day's folder
+(`PlaybackStorage.Keep`), since the working copies share one folder: the same tape again is the file already there. The name may fill the storage's 72 characters, so no `.tail` name fits beside it (`TapeFiles.ReadTail`). **And no replay starts during a run** (`RunHistoryTapes.InRun`,
+and `ReplaySession.Start` refuses): Run History opened from the pause menu shows its pages, the charm dimmed, the reason in its tooltip, on the status line and in the floor's box; before, a click there started the replay over the live run. New `--cairn-ui` actions: `liverun:TAPE`
+(`Ui/UiCheckLiveRun.cs`), `linkagain:URL`, `keep:TEXT` (a listed tape kept as if downloaded, then to be replayed).
+Proof (2026-12-24, envs `cn-rel-111`, `-114`, `-115`): panel scripts `live-run` and `kept-download` clean on v0.111.1, v0.114.0 and v0.115.0, `link` with the internet on v0.115.0. Not tried: a person in a run of their own (`docs/UI-MANUAL-TESTS.md` AD).
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being
@@ -1191,7 +1197,7 @@ Proof (2026-12-24, envs `cn-rel-111`, `-114`, `-115`): `boxpad` (panel script `b
 - Storage (0.14.0; design 3.3, rule R5, Mega Crit's rule 5: `../recorder/CLAUDE.md` "Storage"): the folder the game's
   `ModStorage` gives this mod, `mod_data/cairnplayback-8a6aec4b9f503a61/` in the account folder, through
   `src/Cairn.Mods` (the game's `ModStorage` on v0.115 and later, plain files in the same folder on v0.111 and v0.114):
-  `data/tapes/` (imported tapes), `data/config.json` (`PlaybackConfig`), `data/checks/` (results: `check-`, `seek-`, `replay-`, `back-`, `ui-TIME`, state
+  `data/tapes/` (imported tapes), `data/shared/DATE/` (downloaded ones), `data/config.json` (`PlaybackConfig`), `data/checks/` (results: `check-`, `seek-`, `replay-`, `back-`, `ui-TIME`, state
   dumps), `data/logs/` (each replay's log), and `scratch/tapes/` (the working copy of each tape a replay reads; the
   game empties `scratch/` at each start). `Ui/PlaybackStorage.cs` (the folders, the browser's sources, imports and the
   move of 0.9.0-0.13.3's imports and `config.json` from `mod_data/CairnPlayback/` at start, copy-verify-delete as the Recorder's),

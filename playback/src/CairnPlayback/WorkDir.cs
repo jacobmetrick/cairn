@@ -41,7 +41,8 @@ internal static class TapeFiles
     public static byte[]? ReadTail(string location)
     {
         string tail = location + Cairn.Tape.TapeFormat.TailSuffix;
-        if (TryStore(tail, out var f, out string n)) return f.Read(n);
+        // A downloaded tape's name can fill the storage's length: no sidecar fits it, and it never has one.
+        if (TryStore(tail, out var f, out string n)) return ModFileNames.Check(n) == null ? f.Read(n) : null;
         return OutsideFiles.Current.PickedExists(tail) ? ReadOutside(tail) : null;
     }
 
@@ -88,13 +89,14 @@ internal sealed class StoreTapeSource : ITapeSource
 {
     private readonly IModFiles _files;
     private readonly string _folder;
+    private readonly bool _subfolders;
 
-    public StoreTapeSource(IModFiles files, string folder, string label, bool own) { _files = files; _folder = folder; Label = label; Own = own; }
+    public StoreTapeSource(IModFiles files, string folder, string label, bool own, bool subfolders = false) { _files = files; _folder = folder; Label = label; Own = own; _subfolders = subfolders; }
     public string Label { get; }
     public bool Own { get; }
 
     public IEnumerable<string> Files() =>
-        _files.List(_folder).Where(n => n.IndexOf('/', _folder.Length + 1) < 0 && n.EndsWith(TapeShelf.Extension, StringComparison.OrdinalIgnoreCase))
+        _files.List(_folder).Where(n => (_subfolders || n.IndexOf('/', _folder.Length + 1) < 0) && n.EndsWith(TapeShelf.Extension, StringComparison.OrdinalIgnoreCase))
             .Select(n => TapeFiles.Locate(_files, n)).ToList();
 
     public byte[] Read(string file) => TapeFiles.Read(file);

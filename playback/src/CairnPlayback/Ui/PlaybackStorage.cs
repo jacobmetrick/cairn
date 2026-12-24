@@ -7,7 +7,7 @@ namespace CairnPlayback;
 /// Playback's own storage (Workshop rule R5; design 3.3; Mega Crit's rule 5 asks mods to move to the game's
 /// <c>ModStorage</c>), through <see cref="ModFiles"/>: the game's <c>ModStorage</c> on v0.115 and later, plain files in
 /// the same folders on v0.114. <c>mod_data/cairnplayback-8a6aec4b9f503a61/data/</c> holds <c>tapes/</c> (imported
-/// tapes), <c>checks/</c> (the checks' results) and <c>logs/</c> (each replay's log); its <c>scratch/</c>, emptied at
+/// tapes), <c>shared/DATE/</c> (tapes downloaded from a link that day, 0.58.0), <c>checks/</c> (the checks' results) and <c>logs/</c> (each replay's log); its <c>scratch/</c>, emptied at
 /// each game start, holds <c>tapes/</c>, the working copies a replay reads (<see cref="TapeFiles"/>). Playback before
 /// 0.14.0 kept imports in <c>mod_data/CairnPlayback/tapes</c> (<see cref="Migrate"/> moves them) and the rest in
 /// <c>user://cairn-playback/</c> (left alone: the old world's Playback uses that folder too).
@@ -34,6 +34,11 @@ internal static class PlaybackStorage
     {
         if (string.Equals(seat.Source, "imported", StringComparison.Ordinal))
             return (ModId, TapesDirForPlayer, "data/" + TapesFolder);
+        if (string.Equals(seat.Source, Downloaded, StringComparison.Ordinal))
+        {
+            string folder = seat.Path[(Files.Label.Length + 1)..seat.Path.LastIndexOf('/')];
+            return (ModId, Path.Combine(ModFiles.ModDataDir, ModFileNames.FolderNameFor(ModId), "data", folder.Replace('/', Path.DirectorySeparatorChar)), "data/" + folder);
+        }
         if (string.Equals(seat.Source, "Playback's copies", StringComparison.Ordinal))
             return (ModId, Path.Combine(ModFiles.ModDataDir, ModFileNames.FolderNameFor(ModId), "scratch", TapesFolder), "scratch/" + TapesFolder);
         return (RecorderModId, Path.Combine(ModFiles.ModDataDir, ModFileNames.FolderNameFor(RecorderModId), "data", TapesFolder), "data/" + TapesFolder);
@@ -44,7 +49,7 @@ internal static class PlaybackStorage
     public const string RecorderModId = "CairnRecorder";
 
     /// <summary>
-    /// The browser's sources, Playback's own first (the same tape found twice is listed from the first): the imports, the
+    /// The browser's sources, Playback's own first (the same tape found twice is listed from the first): the imports, the downloaded ones, the
     /// Recorder's tapes when the Recorder is loaded, and the working copies. No other mod's storage is listed: on v0.115
     /// the game's <c>ModStorage.For</c> of a mod that has not opened its storage yet makes it, which empties its
     /// <c>scratch/</c>, and the game has no call that reads a mod's storage, or tells whether it is open, without that.
@@ -52,7 +57,11 @@ internal static class PlaybackStorage
     /// </summary>
     public static List<ITapeSource> Sources()
     {
-        var list = new List<ITapeSource> { new StoreTapeSource(Files, TapesFolder, "imported", own: true) };
+        var list = new List<ITapeSource>
+        {
+            new StoreTapeSource(Files, TapesFolder, "imported", own: true),
+            new StoreTapeSource(Files, TapeLink.SharedFolder, Downloaded, own: true, subfolders: true),
+        };
         if (ModFiles.SiblingStorage(RecorderModId) is { } recorder)
             list.Add(new StoreTapeSource(recorder, TapesFolder, recorder.Label.Split('/')[1] + "/tapes", own: false));
         list.Add(new StoreTapeSource(Scratch, TapesFolder, "Playback's copies", own: true));
@@ -84,14 +93,23 @@ internal static class PlaybackStorage
         return copy;
     }
 
-    /// <summary>Keeps a tape downloaded from <paramref name="link"/> among the imported ones, looked at first as they are; returns
-    /// its location. It never replaces a file (<see cref="TapeLink.FileName"/>).</summary>
+    private const string Downloaded = "downloaded";
+
+    /// <summary>The names of the tapes the player brought in, by Import or a link.</summary>
+    public static List<string> Kept() => new[] { TapesFolder, TapeLink.SharedFolder }.SelectMany(f => Files.List(f)).Where(n => n.EndsWith(TapeShelf.Extension, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    /// <summary>Keeps a tape downloaded from <paramref name="link"/> in today's folder of the downloaded ones, looked at first as an import is;
+    /// returns its location. It never replaces a file (<see cref="TapeLink.FileName"/>), and a tape imported or downloaded before
+    /// under that name stays the one file it is. A name is taken in all their folders: the working copies share one.</summary>
     public static string Keep(Uri link, byte[] tape)
     {
         TapeVet.Require(tape, null, "a downloaded tape");
-        string name = TapesFolder + "/" + TapeLink.FileName(link, tape, n => Files.Read(TapesFolder + "/" + n));
+        var kept = Kept();
+        string? Of(string file) => kept.FirstOrDefault(n => Path.GetFileName(n).Equals(file, StringComparison.OrdinalIgnoreCase));
+        string file = TapeLink.FileName(link, tape, n => Of(n) is { } there ? Files.Read(there) : null);
+        string name = Of(file) ?? TapeLink.FolderOf(DateTime.Now) + "/" + file;
         if (ModFileNames.Check(name) is string why) throw new InvalidDataException($"the file name does not fit the game's storage ({why})");
-        Files.Write(name, tape);
+        if (!Files.Exists(name)) Files.Write(name, tape);
         string copy = TapeFiles.Locate(Files, name);
         if (Aside.Forget(copy)) WriteAside();
         return copy;

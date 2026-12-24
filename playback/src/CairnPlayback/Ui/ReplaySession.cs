@@ -148,6 +148,7 @@ internal sealed class ReplaySession
         // checkpoint before its first decision, then the replay to it.
         int? laterTurn = turn > 1 ? turn : null;
         if (Current != null) throw new InvalidOperationException("a replay is already running");
+        if (RunManager.Instance.IsInProgress) throw Texts.Of("history.in_run").On(new InvalidOperationException("a run is up"));
         SeatChoice.Player = watch;
         string copy = TapeFiles.CopyTape(path);
         var tape = TapeFiles.Open(copy);

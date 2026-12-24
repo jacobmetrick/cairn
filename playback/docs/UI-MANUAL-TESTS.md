@@ -876,3 +876,15 @@ In a window, on Run History. You need a link that leads straight to a `.cairn` f
 | AC4 | Controller: Open from link…, Paste, Download; B in the box; then move the mouse in it. The same in Import | Each can be reached and pressed; B closes the box alone; the cursor comes back (0.57.0: nothing worked there; fixed in 0.57.1) |
 | AC5 | A link to a web page, an expired link, the internet off | One plain line in the box; Download can be pressed again |
 | AC6 | The same link twice | One tape, not two |
+| AC7 | "Show tape file" on a downloaded run | It names, or opens, `shared/DATE` (0.58.0) |
+
+**By hand, 2026-12-24** (the user, v0.115.0, Steam off, 0.55.1 to 0.57.1): two Discord links downloaded and opened, the one already there not added again (AC1, AC6). Controller: Step, Next and Previous turn on the
+right stick (part of AB12); Open from link and Import after 0.57.1 (AC4). Not reported: Back on the stick, the left stick's press, AB9 to AB11, AC2, AC3, AC5. Not possible there: AB13.
+
+## AD. No replay during a run (0.58.0)
+
+| # | Do | Expect |
+|---|---|---|
+| AD1 | In a run of your own: pause menu, Compendium, Run History, a run with a tape; click the tape icon, then a floor | The icon is dimmed; its tooltip, the line at the bottom and the floor's box say you are in a run; nothing starts. Back in the run, all is as it was |
+| AD2 | The same during a replay, and after Take over | The same |
+| AD3 | Leave the run, open Run History from the main menu | The icon is bright again and the tape replays |

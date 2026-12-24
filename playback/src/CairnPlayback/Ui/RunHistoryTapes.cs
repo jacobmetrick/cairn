@@ -584,7 +584,7 @@ internal static class RunHistoryTapes
         if (_seat.BranchedAt is long taken)
             parts.Add(Texts.Of(_seat.BranchFloor > 0 ? "history.taken_over_floor" : "history.taken_over", TapeText.Plain(_seat.BranchOf, 80),
                 $"{DateTimeOffset.FromUnixTimeSeconds(taken).LocalDateTime:yyyy-MM-dd HH:mm}", _seat.BranchFloor));
-        parts.Add(Refusal() is { } refused ? Texts.Of("history.refused_tip", refused) : Texts.Of("history.click"));
+        parts.Add(InRun ? Texts.Of("history.in_run") : Refusal() is { } refused ? Texts.Of("history.refused_tip", refused) : Texts.Of("history.click"));
         return UiText.Sentences(parts).Shown;
     }
 
@@ -597,6 +597,12 @@ internal static class RunHistoryTapes
         ? ModBuildGate.For(seat.Path + "|" + seat.Size, () => Cairn.Tape.TapeReader.ReadSummary(TapeFiles.Read(seat.Path)).Item1).Why
         : null;
 
+    /// <summary>
+    /// A run is up behind Run History (0.58.0, the user's ask): opened from the pause menu, through the Compendium. A replay would
+    /// tear that run down under the player, or the replay already running. So nothing starts there; the pages can be looked at, and tapes brought in.
+    /// </summary>
+    private static bool InRun => MegaCrit.Sts2.Core.Runs.RunManager.Instance is { IsInProgress: true };
+
     /// <summary>The text the status line shows for a per-page message (refusal or Show tape file), cleared on page change.</summary>
     private static string? _pageStatus;
 
@@ -606,7 +612,8 @@ internal static class RunHistoryTapes
     /// </summary>
     private static void ShowSeatState()
     {
-        var refused = Refusal();
+        bool inRun = InRun;
+        var refused = inRun ? Texts.Of("history.in_run") : Refusal();
         if (_charm != null && GodotObject.IsInstanceValid(_charm))
         {
             _charm.TooltipText = CharmTip();
@@ -619,8 +626,8 @@ internal static class RunHistoryTapes
         if (_status == null || !GodotObject.IsInstanceValid(_status)) return;
         if (refused != null && _seat != null)
         {
-            string text = Texts.Get("history.refused", refused);
-            if (_status.Text != text) ModEntry.Log($"Run History: {_seat.FileName} refused by the mod build check: {refused.English}");
+            string text = inRun ? refused.Shown : Texts.Get("history.refused", refused);
+            if (_status.Text != text) ModEntry.Log(inRun ? "Run History: opened during a run, no replay starts here" : $"Run History: {_seat.FileName} refused by the mod build check: {refused.English}");
             _status.Text = _pageStatus = text;
         }
         else if (_pageStatus != null && _status.Text == _pageStatus) _status.Text = _pageStatus = null;
@@ -935,8 +942,9 @@ internal static class RunHistoryTapes
         var room = rooms.FirstOrDefault(r => r.Floor == floor);
         var points = room == null ? new List<ReplaySession.Point>() : ReplaySession.PointsOf(room).ToList();
         var fight = room is { Seekable: true, FightStart: long s } ? FightsOf(_seat).FirstOrDefault(f => f.Start == s) is { Turns.Count: > 0 } fs ? fs : null : null;
-        // A tape the mod build check refuses: the chooser shows why, its buttons disabled (the user, 2026-12-13).
-        var refused = Refusal();
+        // A tape the mod build check refuses, or a run up: the chooser shows why, its buttons disabled (the user, 2026-12-13).
+        bool inRun = InRun;
+        var refused = inRun ? Texts.Of("history.in_run") : Refusal();
         if (points.Count == 1 && fight == null && refused == null) { StartAt(floor, ReplaySession.Point.Room, null); return; }
         // Turn 1 is the fight's start (0.20.3): with the turns, a combat room's start and an event's Fight are left out.
         if (fight != null) points = points.Where(p => p != ReplaySession.Point.Fight && (room!.FightInRoom || p != ReplaySession.Point.Room)).ToList();
@@ -946,7 +954,7 @@ internal static class RunHistoryTapes
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 6);
         var label = UiKit.Label(15, UiKit.Gold, wrap: refused != null, width: refused != null ? 420 : 0);
-        label.Text = refused != null ? Texts.Get("point.refused", floor, refused) : Texts.Get(room == null || !room.Seekable ? "point.not_on_tape" : "point.floor", floor);
+        label.Text = inRun ? refused!.Shown : refused != null ? Texts.Get("point.refused", floor, refused) : Texts.Get(room == null || !room.Seekable ? "point.not_on_tape" : "point.floor", floor);
         label.Name = "CairnChooserLabel";
         row.AddChild(label);
         var buttons = new List<Button>();
@@ -1020,6 +1028,12 @@ internal static class RunHistoryTapes
     public static void StartAt(int? floor, ReplaySession.Point point, int? turn)
     {
         if (_seat is not { } seat) return;
+        if (InRun)
+        {
+            ModEntry.Log("Run History: not started, a run is up");
+            ShowSeatState();
+            return;
+        }
         if (Refusal() is { } refused)
         {
             // The charm is dimmed and the chooser's buttons disabled; a click (or the UI check) still lands here.
@@ -1145,7 +1159,7 @@ internal static class RunHistoryTapes
             : "no chooser";
         return $"history: entry {index + 1}/{count}, {_runs.Count} tape run(s); {tape}; charm {(_charm != null && GodotObject.IsInstanceValid(_charm) && _charm.IsVisibleInTree() ? $"shown at {_charm.GetGlobalRect()}{DateText(screen)}" : "hidden")}; "
             + $"{chooser}; floors {_shown?.MapPointHistory.Sum(a => a.Count) ?? 0}; focus {(focus == null ? "none" : focus.Name)}"
-            + (_seat != null && Refusal() is { } refused ? $"; refused \"{refused.English}\"" : "")
+            + (_seat != null && InRun ? "; a run is up" : _seat != null && Refusal() is { } refused ? $"; refused \"{refused.English}\"" : "")
             + (_status?.Text is { Length: > 0 } st && GodotObject.IsInstanceValid(_status) ? $"; status \"{st}\"" : "") + LinkBox.Describe();
     }
 

@@ -182,6 +182,7 @@
   "history.taken_over": "Taken over from a replay of {0} on {1}, then played on.",
   "history.taken_over_floor": "Taken over from a replay of {0} on {1} at floor {2}, then played on.",
   "history.refused_tip": "It can't be replayed in this game: {0}",
+  "history.in_run": "You are in a run, so no replay can start here. To watch a tape, leave the run and open Run History from the main menu.",
   "history.click": "Click to replay from the start, or click a floor below to start there.",
   "history.refused": "This tape can't be replayed in this game. {0}",
   "history.cannot": "Cannot replay this tape: {0}",
