@@ -153,5 +153,5 @@ The descriptions (`recorder/workshop/description.txt`, `playback/workshop/descri
 
 - **Playback 0.58.0, uploaded 2026-12-24** (19:12 Pacific; tag `playback-v0.58.0` on `e344657`; in place of 0.53.6), with new English and Chinese texts. It is the first version that goes online (Open from link),
   so its review is the first of a web request. Steam's public API and the change notes show an update at once; the item page keeps the approved version's text and size until the review passes.
-  Review: not seen yet on 2026-12-24. Left after it: both page languages, the subscribed copy in the real game, Steam Input.
+  **Approved** the same evening, within 30 minutes and with no rules named; the item page then showed the new text in both languages, the video and all pictures. Left: the new version in the real game, Steam Input.
 - The Recorder stays at 1.28.1: no change to it.
