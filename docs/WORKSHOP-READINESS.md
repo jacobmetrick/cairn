@@ -155,3 +155,5 @@ The descriptions (`recorder/workshop/description.txt`, `playback/workshop/descri
   so its review is the first of a web request. Steam's public API and the change notes show an update at once; the item page keeps the approved version's text and size until the review passes.
   **Approved** the same evening, within 30 minutes and with no rules named; the item page then showed the new text in both languages, the video and all pictures. Left: the new version in the real game, Steam Input.
 - The Recorder stays at 1.28.1: no change to it.
+- **Not uploaded: Recorder 1.29.0 and Playback 0.59.0** (a name the player types for their tapes, `design/player-name.md`). Since then the `workshop/description*.txt` here say that a tape holds a name only if the player
+  entered one; the live pages, which say "no names", are right for the live versions. Set the pages together with the upload of both mods, each with the user's yes, after a solomon pass.
