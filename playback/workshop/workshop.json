@@ -5,5 +5,5 @@
     "Utility",
     "QoL"
   ],
-  "changeNote": "- Open from link: paste a link to a .cairn tape in Run History, and Playback downloads it, checks it and opens its page. The link must lead to the file itself. Playback goes online only when you press Download.\n- Shortcuts: control a replay with the arrow keys and Space while you use the mouse, or with a controller's sticks, with the overlay shown or hidden. The buttons' tooltips name them.\n- Start with the overlay hidden (off by default, in Playback's settings on the Mods screen): a replay starts without the overlay and its icon, for example for streams. F8 shows them, and hides both again.\n- Fixed: a controller's buttons and the mouse cursor did not work in the Import window.\n- Fixed: a replay could be started from the pause menu's Run History during a run of your own. Now it says to leave the run first."
+  "changeNote": "- Names in tapes: when a player typed a name for their tapes (Cairn Recorder 1.29.0 or newer), Run History and the replay overlay show it, for example: Played by “Ann” (the name they typed). Anyone can type any name, so it is not checked.\n- A replay that was taken over names both players, each for the part they played.\n- In co-op, players your own game doesn't know show the name they typed in their own tape instead of “Player 2”.\n- Tapes without a name look as before."
 }

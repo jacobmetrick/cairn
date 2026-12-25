@@ -5,5 +5,5 @@
     "Utility",
     "QoL"
   ],
-  "changeNote": "- New Workshop thumbnail, drawn by the author, and new screenshots and video.\n- Nothing changed in how runs are recorded."
+  "changeNote": "- Name in my tapes: a new box in the Recorder's settings on the Mods screen. Type a name and your new tapes hold it, so people you share them with can see who says they played. It is optional and empty by default: with no name typed, tapes hold none. Everyone who gets a tape can read the name, and it can't be taken out of a tape later.\n- In co-op each player's Recorder writes only their own name.\n- Steam IDs and Steam names are still never written to a tape. A name that looks like a Steam ID is refused.\n- Showing the names needs Cairn Playback 0.59.0 or newer. Older versions replay these tapes too, without the name."
 }
