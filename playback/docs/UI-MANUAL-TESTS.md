@@ -881,6 +881,10 @@ In a window, on Run History. You need a link that leads straight to a `.cairn` f
 **By hand, 2026-12-24** (the user, v0.115.0, Steam off, 0.55.1 to 0.57.1): two Discord links downloaded and opened, the one already there not added again (AC1, AC6). Controller: Step, Next and Previous turn on the
 right stick (part of AB12); Open from link and Import after 0.57.1 (AC4). Not reported: Back on the stick, the left stick's press, AB9 to AB11, AC2, AC3, AC5. Not possible there: AB13.
 
+**0.58.0 by hand, 2026-12-24** (the user, v0.115.0, Steam off): a third Discord link downloaded into `shared/2026-12-24` and "Show tape file" named it (AC7); the game's log
+has no errors. From the same log: Run History opened during a run of their own started no replay (AD1; the texts were not reported on), the run's tape replayed after leaving it (AD3), and the
+left stick's press played and paused (AB12). Not tried by hand: AD2, AB9 to AB11, AC2, AC3, AC5.
+
 ## AD. No replay during a run (0.58.0)
 
 | # | Do | Expect |
