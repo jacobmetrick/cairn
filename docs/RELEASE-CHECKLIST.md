@@ -51,7 +51,12 @@ item pages: `docs/WORKSHOP-READINESS.md`. **Every upload needs the user's yes, e
       visibility as intended.
 - [ ] The subscribed copy loads in the real game and shows the new version.
 - [ ] The GitHub release is there with its zip, and a draft unless the item is public.
-- [ ] Once public: the Discord server told, and bug reports fixed in this version answered.
+- [ ] Once every mod of the release is approved: the Discord server told. First a preview, then with `post=true`; the user's yes to
+      the upload covers it when they were told so, otherwise ask (`tools/announce/README.md`):
+      ```powershell
+      gh workflow run announce.yml -R jacobmetrick/cairn -f tags="recorder-v1.29.0 playback-v0.59.0"
+      ```
+- [ ] Bug reports fixed in this version answered.
 
 A text change alone (`workshop-text.ps1 -Apply`) also sends the item back to "Waiting to be checked" (2026-12-19), so let text
 changes wait for the next upload where they can.

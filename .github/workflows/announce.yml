@@ -1,0 +1,35 @@
+# Posts released versions to the Cairn Discord server. By hand, after Mega Crit's approval: tools/announce/README.md.
+name: Announce on Discord
+on:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: Release tags, separated by spaces (recorder-v1.29.0 playback-v0.59.0)
+        required: true
+      post:
+        description: Post it (otherwise only a preview in the log)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency: announce
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # with the tags
+          persist-credentials: false
+      - name: Preview
+        if: ${{ !inputs.post }}
+        env:
+          TAGS: ${{ inputs.tags }}
+        run: node tools/announce/announce.mjs "$TAGS"
+      - name: Post
+        if: ${{ inputs.post && github.ref == 'refs/heads/main' }}
+        env:
+          TAGS: ${{ inputs.tags }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: node tools/announce/announce.mjs --post "$TAGS"

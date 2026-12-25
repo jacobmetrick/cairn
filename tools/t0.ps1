@@ -1,5 +1,6 @@
 # T0 of tools\ (see tools\CLAUDE.md): the migration measures' scripts parse, the docs match their data, cairn-tool's
-# tests pass, the binding check reports its seeded faults, and the Workshop's Chinese texts fit the English ones.
+# tests pass, the binding check reports its seeded faults, the Workshop's Chinese texts fit the English
+# ones, and the Discord announcement's tests pass.
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $failed = $false
@@ -23,6 +24,8 @@ if ($LASTEXITCODE) { $failed = $true }
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'binding-check\t0.ps1')
 if ($LASTEXITCODE) { $failed = $true }
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'workshop-text\workshop-text.ps1') -CheckFiles
+if ($LASTEXITCODE) { $failed = $true }
+& node (Join-Path $here 'announce\test.mjs')
 if ($LASTEXITCODE) { $failed = $true }
 $fuzz.WaitForExit()
 Get-Content $log, "$log.err" | Write-Host

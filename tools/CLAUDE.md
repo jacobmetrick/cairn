@@ -11,6 +11,7 @@ Tools outside the mods (they may use anything; the Workshop rules bind only the 
   (`docs/WORKSHOP-READINESS.md` section 3). It never uploads.
 - `workshop-text/`: compares the Chinese titles and descriptions on the Workshop items with the files here and, with
   `-Apply` (ask the user each time), sets them (its `README.md`).
+- `announce/`: posts released versions to the Cairn Discord server, as the GitHub workflow `announce.yml` (its `README.md`).
 - `texts-check.ps1`: the mods' texts in each language (`src/CLAUDE.md`, "Texts"): the same keys and places in every language, every
   key used, and no English that changed since its translation. Each mod's T0 runs it; `-Reviewed` records a translation as done.
 - `cairn-tool/`: the CLI to inspect tapes (`info`, `dump`, `verify`; its `README.md`), on `src/Cairn.Tape` as source.
@@ -26,6 +27,7 @@ Tools outside the mods (they may use anything; the Workshop rules bind only the 
 `measures.ps1 -Check` finds both docs matching their data, `cairn-tool/t0.ps1` passes (its `README.md`,
 "Tests"), `tape-fuzz/t0.ps1` finds nothing in 15 s and at least 3300 runs (SharpFuzz comes from NuGet the first time),
 `binding-check/t0.ps1` reports its seeded faults, and `workshop-text.ps1 -CheckFiles` finds the Chinese Workshop texts in
-step with the English ones and reviewed since they last changed (its `README.md`); a change to a mod's `workshop\` runs this T0 too. A failing docs check after a data change means: run
+step with the English ones and reviewed since they last changed (its `README.md`); a change to a mod's `workshop\` runs this T0 too.
+`announce/test.mjs` (Node.js) tests the Discord message against a local stand-in. A failing docs check after a data change means: run
 `tools\migration-measures\measures.ps1` and commit the regenerated docs with it. A hand edit inside a
 `<!-- generated: … -->` block is overwritten; edit the data or `tables.py` instead.
