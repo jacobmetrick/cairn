@@ -1,7 +1,7 @@
 // node tools/announce/test.mjs: made-up releases and a local stand-in for Discord. Posts nothing outside this computer.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { buildMessage, post, readRelease } from './announce.mjs';
+import { buildMessage, post, readRelease, readWebhook } from './announce.mjs';
 
 const files = (over = {}) => path => path.endsWith('mod_id.txt') ? '123\n'
   : JSON.stringify({ visibility: 'public', changeNote: '- New: “Ann” @everyone', ...over });
@@ -19,6 +19,13 @@ assert.doesNotMatch(JSON.stringify(two), /github/i);
 assert.throws(() => buildMessage([]), /at least one/);
 assert.throws(() => buildMessage([{ ...one, note: 'x'.repeat(4097) }]), /too long/);
 assert.throws(() => buildMessage([1, 2].map(() => ({ ...one, note: 'x'.repeat(3500) }))), /too long/);
+
+const good = 'https://discord.com/api/webhooks/123/to-Ken_9';
+for (const v of [good, ` ${good}/\n`, good.replace('discord.com', 'discordapp.com'), good.replace('discord.com', 'ptb.discord.com'), good.replace('/api/', '/api/v10/')])
+  assert.equal(readWebhook(v), good);
+for (const [v, why] of [[undefined, /missing/], [`"${good}"`, /quotes/], [`${good} x`, /space/], ['https://discord.gg/to-Ken_9', /invite/], [`${good}/github`, /github/],
+  ['https://discord.com/api/webhooks/123', /cut off/], ['https://discord.com.evil.test/api/webhooks/123/to-Ken_9', /form/], ['https://discord.com/channels/123/456', /channel/], ['to-Ken_9', /not a web address/]])
+  assert.throws(() => readWebhook(v), e => why.test(e.message) && !/to-Ken_9|123/.test(e.message));
 
 let got, status = 200;
 const server = createServer(async (q, r) => {

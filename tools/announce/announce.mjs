@@ -35,6 +35,25 @@ export function buildMessage(releases) {
   };
 }
 
+/** The webhook address, or an error that says what is wrong with it without repeating any of it: the run's log is public. */
+export function readWebhook(value) {
+  const v = (value ?? '').trim();
+  const m = /^https:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/(\d+)\/([\w-]+)\/?$/.exec(v);
+  if (m) return `https://discord.com/api/webhooks/${m[1]}/${m[2]}`;
+  const why = !v ? 'is missing or empty'
+    : /\s/.test(v) ? 'has a space or line break inside it: save only the address'
+    : /^["'<]/.test(v) ? 'has quotes or brackets around it: save only the address'
+    : /^DISCORD_WEBHOOK_URL/.test(v) ? 'holds its own name too: save only the address'
+    : /discord\.gg|\/invite\//.test(v) ? 'is a server invite, not a webhook'
+    : /\/channels\//.test(v) ? 'is a link to a channel, not a webhook'
+    : /\/webhooks\/\d+\/[\w-]+\/(github|slack)/.test(v) ? 'ends in /github or /slack: leave that out'
+    : /\/webhooks\/\d+\/?$/.test(v) ? 'is cut off: the part after the number is missing'
+    : /\/webhooks\//.test(v) ? 'is a webhook address in a form this script does not know'
+    : /^https?:/.test(v) ? 'is a web address, but not of a Discord webhook'
+    : 'is not a web address';
+  throw new Error(`the secret DISCORD_WEBHOOK_URL ${why} (tools/announce/README.md). Nothing was posted`);
+}
+
 export async function post(message, webhook) {
   let r;
   try {
@@ -53,10 +72,7 @@ async function main(args) {
   const message = buildMessage(tags.map(t => readRelease(t)));
   console.log([message.content, ...message.embeds.map(e => `\n${e.title}\n${e.url}\n${e.description}`)].join('\n'));
   if (!send) return console.log('\nannounce: a preview, nothing posted');
-  const webhook = process.env.DISCORD_WEBHOOK_URL?.trim() ?? '';
-  if (!/^https:\/\/(?:ptb\.|canary\.)?discord\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(webhook))
-    throw new Error('DISCORD_WEBHOOK_URL is missing or not a Discord webhook address (tools/announce/README.md)');
-  await post(message, webhook);
+  await post(message, readWebhook(process.env.DISCORD_WEBHOOK_URL));
   console.log('\nannounce: posted');
 }
 
