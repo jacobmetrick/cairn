@@ -885,6 +885,8 @@ right stick (part of AB12); Open from link and Import after 0.57.1 (AC4). Not re
 has no errors. From the same log: Run History opened during a run of their own started no replay (AD1; the texts were not reported on), the run's tape replayed after leaving it (AD3), and the
 left stick's press played and paused (AB12). Not tried by hand: AD2, AB9 to AB11, AC2, AC3, AC5.
 
+**0.58.0 in the real game, 2026-12-24** (the user, through Steam, by subscription): asked to try the controller with Steam Input (AB13) and a Discord link, the user answered "It works". No list of single controls was given.
+
 ## AD. No replay during a run (0.58.0)
 
 | # | Do | Expect |
