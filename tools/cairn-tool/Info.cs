@@ -91,8 +91,9 @@ public static class Info
         if (h.Get(10)?.IsTrue == true) Line("multiplayer", "yes");
         if (h.GetInt(143) is long floor) Line("starts", $"mid-run at floor {floor}");
         // The names players typed for themselves (format spec 5.16), made plain; nobody checks them.
-        foreach (var part in PlayedParts.Of(h))
-            if (part.Name != null) Line("name typed", part.Name + (part.First > 0 ? $" (from record {part.First})" : ""));
+        var parts = PlayedParts.Of(h);
+        foreach (var part in parts)
+            if (parts.Any(p => p.Name != null)) Line("name typed", (part.Name ?? "(none)") + (part.First > 0 ? $" (from record {part.First})" : ""));
         // A recording of a replay (format spec 5.13, header key 146): the original run's start beside this one's.
         if (ReplayedRun.Of(h) is { } replayed)
             Line("replay of", (replayed.TapeName ?? "a tape") + (replayed.StartTime > 0 ? $", run started {Utc(replayed.StartTime)}" : ""));

@@ -39,7 +39,7 @@ Open a run you recorded, jump to any floor or turn, step back decision by decisi
 [list]
 [*]No telemetry and no uploads. Playback itself goes online only when you paste a link to a tape and press Download: it then contacts that site, as your browser would, and sends nothing about you or your game.
 [*]Imported and downloaded tapes are validated before opening, console commands are restricted to the game's own safe networked commands, and profile files are protected during replays.
-[*]Tapes contain no Steam IDs. Your own co-op runs show real player names locally via your game history and Cairn Recorder's local name cache; imported runs from other players display generic "Player N" labels.
+[*]Tapes contain no Steam IDs. Your own co-op runs show real player names locally via your game history and Cairn Recorder's local name cache; imported runs from other players display the name a player typed for their own tapes, if they typed one, and otherwise generic "Player N" labels. Anyone can type any name.
 [/list]
 
 [h2]Companion Mod[/h2]
@@ -52,7 +52,7 @@ Open a run you recorded, jump to any floor or turn, step back decision by decisi
 [*]Report problems and share feedback on the [url=https://discord.gg/7YFtcpJ8Bk]Cairn Discord server[/url].
 [*]Source code: [url=https://github.com/jacobmetrick/cairn]Cairn on GitHub[/url]
 [*]In #bug-reports, attach the run's tape: on its Run History page click "Show tape file" (for an unfinished run, also attach the .cairn.tail file beside it).
-[*]A tape holds every player's actions in that run (teammates' included), the mod list and versions, map drawings, and dates and play times. It holds no Steam IDs or names. Anyone on the server can download a posted tape, so ask your teammates before posting a co-op run.
+[*]A tape holds every player's actions in that run (teammates' included), the mod list and versions, map drawings, and dates and play times. It holds no Steam IDs, and a name only if the player typed one for their tapes. Anyone on the server can download a posted tape, so ask your teammates before posting a co-op run.
 [/list]
 
 [h2]Disclaimer[/h2]

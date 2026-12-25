@@ -904,7 +904,7 @@ Use made-up names. The Recorder must be on.
 | AE3 | Type `[b]Ann[/b]`, Enter; then a 17-digit number that starts with 7656 | Round brackets; then a warning that it looks like a Steam ID and is not used |
 | AE4 | With a Chinese input method, type 安妮 letter by letter and pick it | The composing is not disturbed; the box holds 安妮 |
 | AE5 | Controller: down to the box, A, type with Steam's keyboard, B | Typing starts; B ends the typing and stays on the Mods screen; B again leaves it |
-| AE6 | Set `Ann`, play a few floors, die or give up; Run History | Under the tape icon and in its tooltip: Played by "Ann" (the name they typed) |
+| AE6 | Set `Ann`, play a few floors, die or give up; Run History | Under the run's quote: Played by "Ann" (the name they typed) |
 | AE7 | Replay it with the overlay up | The same line in the overlay, without covering anything |
 | AE8 | Start a run as `Ann`, save and quit, change the name to `Bob`, Continue, end the run | The page still says "Ann"; the next run says "Bob" |
 | AE9 | Turn on "Record a taken-over run", set `Bob`, replay Ann's tape, take over, play on, give up; the new entry in Run History | "Ann", then "From floor N on, played by "Bob""; in its replay the line changes at that point |

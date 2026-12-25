@@ -148,7 +148,8 @@ Sharing is the player's own act, on a host they choose. Our part is that they kn
 
 - **Steam IDs:** tapes from Recorder 1.24.0 on hold stand-ins (1, 2, 3…), checked before each write (format spec 5.14). Older ones may hold
   real IDs; no Workshop player has one.
-- **Names:** not in a tape. Viewers see "Player 2".
+- **Names:** no Steam names. A tape has a name only if the player typed one in the Recorder's settings (1.29.0,
+  [`player-name.md`](player-name.md)); else viewers see "Player 2".
 - **Still in it:** every teammate's play, dates and times to the millisecond, pauses, the full mod list (private mods too), some mod
   settings, map drawings, typed console commands, the system (`reports-and-sharing.md` 5.1).
 - The Workshop page says this already, and asks players to ask their teammates before they post a co-op run.

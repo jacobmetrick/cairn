@@ -41,6 +41,10 @@ Ok(Enumerable.Range(1, 14).Where(i => i != 6).All(i => !Names.Capability((ulong)
     string vectors = args[0];
     var must = Tool("info", Path.Combine(vectors, "unknown-capability-must.cairn"));
     var may = Tool("info", Path.Combine(vectors, "unknown-capability-may.cairn"));
+    var named = Tool("info", Path.Combine(vectors, "player-names-branched.cairn"));
+    var hostile = Tool("info", Path.Combine(vectors, "player-names-hostile.cairn"));
+    Ok(named.code == 0 && named.text.Contains("name typed") && named.text.Contains("(from record "), "info: the names players typed: " + named.err);
+    Ok(hostile.code == 0 && hostile.text.Contains("(b)Bob(/b)"), "info: a hostile name made plain: " + hostile.err);
     Ok(must.code == 0 && must.text.Contains("15 (unknown, must-understand)") && must.text.Contains("stand-ins"), "info: an unknown must-understand flag: " + must.err);
     Ok(may.code == 0 && may.text.Contains("150 (unknown, may-ignore)"), "info: an unknown may-ignore flag: " + may.err);
 }

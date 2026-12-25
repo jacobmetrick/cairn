@@ -303,6 +303,10 @@ messages. The console's `fight` keeps its seed there too (`EncounterSeedByClock`
 **In Chinese (1.28.0):** its settings panel and its description on the Mods screen, its only texts, follow the game's language (`../src/CLAUDE.md`, "Texts"); `keep_english` in
 `config.json` and a check box there keep them in English. The check boxes answer a controller's confirm now too.
 
+**Name in my tapes (1.29.0; format spec 5.16, `../docs/design/player-name.md`):** a text box on the Mods screen (`ModsScreenSettings.AddName`, the game's `NMegaLineEdit`), `player_name` in `config.json`, empty by default and never filled in by the mod. `NameInTapes` (game-free, tested) decides
+what goes into a new tape's header (key 147) or, for a taken-over run, on the player's own part (key 121 key 8): the name made plain by `Cairn.Tape.PlayerName`, nothing while a replayer drives the run, nothing when it looks like an ID or the last check would stop on it (logged without the name). A resumed tape keeps the
+name it has. The panel moves the mod's description down under itself (`MakeRoom`). In sts2-envs an env's `recorder-names.json` (`{ "host": "Ann" }`) sets it for each launch, as `config.json` is written anew there.
+
 ## Not ported yet (later steps of design 11.3)
 
 The run-end patch drift Fault. The old recorder's built-in mod declarations

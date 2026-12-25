@@ -2,7 +2,7 @@
 
 - `Cairn.Mods/`: the mods' shared storage and game-build symbols (below).
 - `Cairn.Tape/`: the reader (`TapeReader`), writer (`TapeWriter`, `TapeRepack`), index (`TapeIndex`, `IndexBuilder`),
-  CBOR (`Cbor.cs`: value model, decoder, encoder, diagnostic notation), player stand-ins (`PlayerIds.cs`: `PlayerNumbers`, `PlayerIdMap`, `IdScan`; format spec 5.14), decision timing (`TapeTiming.cs`: each record's
+  CBOR (`Cbor.cs`: value model, decoder, encoder, diagnostic notation), player stand-ins (`PlayerIds.cs`: `PlayerNumbers`, `PlayerIdMap`, `IdScan`; format spec 5.14), the name a player typed (`PlayerName.cs`: made plain on writing and on reading, whose part of a branch is whose; format spec 5.16), decision timing (`TapeTiming.cs`: each record's
   time, `RunClock` the time the recording took, `ReplayedRun` header key 146; `RecordedTime.cs`: the run's time, from the saves'
   `run_time` and those keys, and whether the keys are the player's pace; format spec 5.13), capability flags (`TapeCapabilities.cs`: the flags this reader knows, and an unknown flag's kind from its number, format spec 5.10), CRC-32C and the container (`TapeFormat.cs`,
   with the `ITapeStorage` the mods implement on the game's mod storage). The format is `../format/spec.md`.

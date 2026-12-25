@@ -1165,6 +1165,10 @@ and `ReplaySession.Start` refuses): Run History opened from the pause menu shows
 (`Ui/UiCheckLiveRun.cs`), `linkagain:URL`, `keep:TEXT` (a listed tape kept as if downloaded, then to be replayed).
 Proof (2026-12-24, envs `cn-rel-111`, `-114`, `-115`): panel scripts `live-run` and `kept-download` clean on v0.111.1, v0.114.0 and v0.115.0, `link` with the internet on v0.115.0. Not tried: a person in a run of their own (`docs/UI-MANUAL-TESTS.md` AD).
 
+0.59.0 (Recorder 1.29.0): **the name a player typed for their tapes is shown** (format spec 5.16, `../docs/design/player-name.md`), as a claim ("the name they typed"): a line under the run's quote in Run History, one in the overlay, each naming
+who played on after a take-over. `Core/PlayedBy.cs` makes the sentences (game-free, self-tested), `Cairn.Tape.PlayedParts` reads who played which part. In co-op the seats take the typed name where neither the `.run` nor the Recorder's cache has one
+(`PlayerNames.Typed`), with the player's number beside it when two could be mixed up. A tape without a name looks as before. New `--cairn-ui` actions (`Ui/UiCheckTyping.cs`): `typein:NODE:TEXT[:cancel]` (a text box on a screen, typed in as a player does) and `labelled:NODE:TEXT`.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

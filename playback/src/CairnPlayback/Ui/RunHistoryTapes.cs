@@ -332,7 +332,8 @@ internal static class RunHistoryTapes
     /// names baked during <c>OnSubmenuOpened</c> before the screen becomes visible).</summary>
     internal static IReadOnlyList<string?> ShownIconTipTexts()
     {
-        if (Screen is not { } screen || _shown?.Players is not { } players) return Array.Empty<string?>();
+        // On an Ascension run the game's tip has the Ascension in the name's place.
+        if (Screen is not { } screen || _shown is not { Ascension: 0, Players: { } players }) return Array.Empty<string?>();
         var field = AccessTools.Field(typeof(NRunHistoryPlayerIcon), "_hoverTips");
         var result = new List<string?>(players.Count);
         foreach (var p in players)
@@ -590,7 +591,6 @@ internal static class RunHistoryTapes
         if (_seat.BranchedAt is long taken)
             parts.Add(Texts.Of(_seat.BranchFloor > 0 ? "history.taken_over_floor" : "history.taken_over", TapeText.Plain(_seat.BranchOf, 80),
                 $"{DateTimeOffset.FromUnixTimeSeconds(taken).LocalDateTime:yyyy-MM-dd HH:mm}", _seat.BranchFloor));
-        if (PlayedByText() is { } by) parts.Add(by);
         parts.Add(InRun ? Texts.Of("history.in_run") : Refusal() is { } refused ? Texts.Of("history.refused_tip", refused) : Texts.Of("history.click"));
         return UiText.Sentences(parts).Shown;
     }
@@ -599,10 +599,10 @@ internal static class RunHistoryTapes
     private static UiText? PlayedByText() => _seat == null || _run == null ? null : PlayedBy.Page(_seat, _run.Seats, s => PlayerNumber(PageId(s)));
 
     private const string PlayedByName = "CairnPlayedBy";
-    private const float PlayedByWidth = 420;
+    private const float PlayedByWidth = 1000;
     private static Label? _playedBy;
 
-    /// <summary>The line under the charm that says so, there only for a tape with a name.</summary>
+    /// <summary>The line under the run's quote that says so, there only for a tape with a name.</summary>
     private static void ShowPlayedBy(NRunHistory screen)
     {
         string text = PlayedByText()?.Shown ?? "";
@@ -611,7 +611,6 @@ internal static class RunHistoryTapes
             if (text.Length == 0) return;
             _playedBy = UiKit.Label(16, UiKit.Text, width: PlayedByWidth);
             _playedBy.Name = PlayedByName;
-            _playedBy.HorizontalAlignment = HorizontalAlignment.Center;
             _playedBy.MouseFilter = Control.MouseFilterEnum.Ignore;
             _playedBy.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.8f));
             _playedBy.AddThemeConstantOverride("outline_size", 6);
@@ -778,9 +777,10 @@ internal static class RunHistoryTapes
         }
         if (_playedBy != null && GodotObject.IsInstanceValid(_playedBy) && _playedBy.Visible && _charm != null && GodotObject.IsInstanceValid(_charm))
         {
-            float width = screen.GetViewportRect().Size.X;
-            _playedBy.GlobalPosition = new Vector2(Mathf.Clamp(_charm.GlobalPosition.X + _charm.Size.X / 2 - _playedBy.Size.X / 2, 8, Math.Max(8, width - _playedBy.Size.X - 8)),
-                _charm.GlobalPosition.Y + _charm.Size.Y + 2);
+            // In the free strip between the run's quote and its floors, from the portraits' left edge on.
+            float x = PortraitsRect(screen)?.Position.X ?? _charm.GlobalPosition.X, y = _charm.GlobalPosition.Y + _charm.Size.Y + 6;
+            if (DeathQuoteField?.GetValue(screen) is RichTextLabel said && said.IsVisibleInTree() && said.Text.Length > 0) y = Math.Max(y, SummaryText(said).MiddleY + 42);
+            _playedBy.GlobalPosition = new Vector2(x, y);
         }
         if (ChooserOpen)
         {

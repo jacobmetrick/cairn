@@ -77,7 +77,7 @@ public static class Target
         TapeShelf.List(new[] { new One(file, tail) });
     }
 
-    static void Row(CborValue header, TapeIndex? index) { try { TapeShelf.Fill(new TapeRow { Path = "x.cairn" }, header, index, false); } catch (ArgumentOutOfRangeException) { } }
+    static void Row(CborValue header, TapeIndex? index) { try { var row = new TapeRow { Path = "x.cairn" }; TapeShelf.Fill(row, header, index, false); PlayedBy.Page(row, new[] { row }, _ => 1); PlayedBy.At(row.Parts, 5, 0); } catch (ArgumentOutOfRangeException) { } }
 
     sealed class One(byte[] file, byte[]? tail) : ITapeSource
     {

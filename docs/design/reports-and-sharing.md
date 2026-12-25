@@ -116,7 +116,7 @@ its `.tail`. Text alone is fine. The Recorder's Workshop page links here too, fo
    (6.1) and shows its Run History page, marked "Shared with you". Nothing plays by itself.
 4. A shared run's page has **Report this run** and **Delete**.
 5. **Backlog idea (the user, 2026-12-17):** when we build uploads (shares) or exports, consider repopulating player
-   display names into the uploaded/exported tape file (from the local `.run` or `names.json` cache, still without Steam
+   display names (Steam's; a player's own typed name is in the tape since Recorder 1.29.0) into the uploaded/exported tape file (from the local `.run` or `names.json` cache, still without Steam
    IDs—likely opt-in so teammates' names aren't published without consent) so viewers see names instead of "Player N".
 
 ### 4.5 When a tape doesn't match the player's game
@@ -138,7 +138,7 @@ From `../../format/registry.md`, the code, and copies of five tapes (one 3-playe
 | In the tape | Where | What we do |
 |---|---|---|
 | **Steam IDs** of every player, co-op only (1 in single player) | Header 120 and 142, most records, inside packed actions and messages, every save and the RunEnd entry, checksums with full dumps | Never written (5.2) |
-| Players' names | Not stored. The game asks Steam for them by ID | Stays so |
+| Players' names | Steam names: not stored. The game asks Steam for them by ID. Since Recorder 1.29.0 the name a player typed for their own tapes, if they typed one ([`player-name.md`](player-name.md)) | Stays so. The typed name is the player's own choice and is shown in "what will be sent" |
 | Whole game saves (75 in a 48-floor run) | Checkpoints | Needed to replay |
 | Every teammate's decks, choices, unlocks | Saves, records, header 120 | Needed; said on the consent screen |
 | Map drawings, everyone's | In the saves | Kept; said on the consent screen. Can hold handwriting or rude pictures |
@@ -180,7 +180,8 @@ names. The first `.cairn` tapes of a Steam co-op run (2026-12-16, two players, 1
   (in-progress co-op runs, branched tapes, deleted `.run`s, or offline play), Recorder 1.24.0 writes a local-only
   `data/names.json` cache (`src/Cairn.Mods/PlayerNameCache.cs`, outside `tapes/`, keyed by `seed|startTime` and
   stand-in number, never storing Steam IDs or raw account IDs), which Playback 0.45.0 reads via `ModFiles.SiblingStorage`
-  for both Run History's tape-only page and replays. Otherwise "Player 2". Names are strangers' text (6.4) and are never
+  for both Run History's tape-only page and replays. Then the name the player typed for their own tape (Recorder 1.29.0,
+  [`player-name.md`](player-name.md)). Otherwise "Player 2". Names are strangers' text (6.4); Steam's are never
   written to a tape or log.
 - **Knock-on:** Run History joins co-op seats of one run by seed, characters and IDs. Stand-ins weaken that a little:
   two groups playing the same seed and characters could be joined. Add the act list or start time if it matters.

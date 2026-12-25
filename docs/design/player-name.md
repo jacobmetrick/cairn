@@ -7,7 +7,7 @@ simplest of three ways: a name the player types (the others: a random ID, a sign
 
 - **Recorder, Mods screen:** a text box "Name in my tapes", empty. The line under it says what tapes will hold as it is typed. Never filled
   in from Steam or anywhere else. Empty: tapes are as they were before.
-- **Playback, Run History:** a line under the tape icon and in its tooltip: *Played by "Ann" (the name they typed).* A run that was taken over names both:
+- **Playback, Run History:** a line between the run's quote and its floors: *Played by "Ann" (the name they typed).* A run that was taken over names both:
   *From floor 12 on, played by "Bob" (the name they typed).* In co-op: *Player 1 goes by "Ann" (the name they typed).*
 - **Playback, in a replay:** the same as one line in the overlay, for the part being replayed.
 - A tape without a name has no such line anywhere.
@@ -90,3 +90,16 @@ Both are new keys beside 147. Nothing here has to change for them, and a reader 
 
 ## 8. Proof
 
+2026-12-24, with Recorder 1.29.0 and Playback 0.59.0 on v0.111.1, v0.114.0 and v0.115.0, each the same:
+
+- **New runs played by scripts in real games:** a co-op run with a name in each Recorder, a single-player run with a name and one without. Each tape holds its own player's name
+  or none; all replay clean, the co-op ones as each player.
+- **Take-overs:** a named tape by another name, a tape without a name by a named player, a named tape by a player without one. The branches name each part and replay clean.
+- **On the screen** (`--cairn-ui`): the line in Run History and in the overlay for each of these tapes, the overlay's changing at the hand-off; the names on the co-op seats, with
+  both tapes and with one; nothing for the run without a name and for an old tape; the same in Chinese.
+- **The box:** typed in, ended with Enter and with the game's cancel, Chinese characters, markup, a made-up Steam ID (refused), another mod selected and back, both languages.
+- **Released Playbacks** (0.53.6 and 0.58.0, on v0.115.0) open and replay the named tapes, a branch with two names among them.
+- **Hostile names:** the format's vector `player-names-hostile`, the self-tests of `Cairn.Tape`, Playback and the Recorder, and the fuzz target.
+
+Not tried: a real controller with Steam's keyboard, a real Chinese input method, a name changed between a save and quit and the Continue (the header is written once), a real friend's tape. Steps:
+`../../playback/docs/UI-MANUAL-TESTS.md` AE. With the game in English, a name in a script the game's font lacks is drawn with a font borrowed from the system, which a Linux machine may not have.

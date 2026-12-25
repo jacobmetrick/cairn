@@ -19,7 +19,7 @@ tests, work on copies in the git-ignored `tapes\` folder.
 
 | Command | Shows |
 |---|---|
-| `info TAPE` | Header, sizes by part, record counts and bytes by kind, segments, live checkpoints (with save sizes) and rooms, result, integrity, console summary, SHA-256, reading problems. |
+| `info TAPE` | Header (the names players typed for themselves too, if any), sizes by part, record counts and bytes by kind, segments, live checkpoints (with save sizes) and rooms, result, integrity, console summary, SHA-256, reading problems. |
 | `dump TAPE` | One line per record: number (`~` before a superseded one), segment and offset (`s1@233`, or `tail@0`), kind, then fields by the registry's names. |
 | `verify TAPE...` | Every CRC, the Brotli streams, each record's CBOR and the stored index against the records (all `Cairn.Tape`'s checks), what was recovered from the tail, how many bytes were dropped, and each problem by its code (format spec 6.2). |
 
