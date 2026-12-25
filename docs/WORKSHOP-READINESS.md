@@ -156,4 +156,4 @@ The descriptions (`recorder/workshop/description.txt`, `playback/workshop/descri
   **Approved** the same evening, within 30 minutes and with no rules named; the item page then showed the new text in both languages, the video and all pictures. The user then tried it in the real game, through Steam: "It works" (asked to try the controller with Steam Input and a Discord link; no list of single controls).
 - With Playback 0.58.0 the Recorder stayed at 1.28.1.
 - **Recorder 1.29.0 and Playback 0.59.0, uploaded 2026-12-25** (UTC; tags `recorder-v1.29.0` and `playback-v0.59.0` on `f68b0e4`; solomon passed on that commit): a name the player types for their tapes
-  (`design/player-name.md`). Both pages, English and Chinese, now say a tape holds a name only if the player entered one. Review: not seen yet. Left: both in the real game, `UI-MANUAL-TESTS.md` AE by hand.
+  (`design/player-name.md`). Both pages, English and Chinese, now say a tape holds a name only if the player entered one. **Both approved** within 30 minutes, no rules named; the pages show the new texts in both languages. Left: both in the real game, `UI-MANUAL-TESTS.md` AE by hand.
