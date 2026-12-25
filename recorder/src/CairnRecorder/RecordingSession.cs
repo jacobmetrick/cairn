@@ -209,8 +209,11 @@ internal sealed partial class RecordingSession
 
     private static RecordingSession StartBranch(RunState state, string sourceName, byte[] file, byte[]? tail, long copyEnd, string reason)
     {
+        // The player's own name goes on what they play from here; the source's stays on its records (format spec 5.16). A branch's header has no
+        // last check for IDs, so the name is checked here against the player's own.
+        string? playerName = NameInTapes.For(RecorderConfig.Current.PlayerName, replayed: false, PlayerIdMap.None, StandIns.OwnScan(), ModEntry.LogError);
         var start = TapeBranch.Build(file, tail, sourceName, copyEnd, reason, DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-            GameFacts.RecorderName, GameFacts.RecorderVersion);
+            GameFacts.RecorderName, GameFacts.RecorderVersion, playerName);
         string name = TapeCatalog.BranchName(GameFacts.Key(state), RecorderStorage.TapeNames());
         var modState = ModStateCapture.Create();
         DeclaredState? declared = null;
@@ -361,7 +364,9 @@ internal sealed partial class RecordingSession
             if (RecorderConfig.Current.RecordAttention) caps.Add(10);
             if (GameFacts.IsMultiplayer(state)) caps.Add(12);
             caps.Sort();
-            var header = GameFacts.Header(state, startsMidRun, caps, inventory, declared?.Config);
+            // Read as the tape starts: the header is written once, so a resumed tape keeps the name it has (format spec 5.16).
+            string? playerName = NameInTapes.For(RecorderConfig.Current.PlayerName, PlaybackLink.DrivesRun, _starting.Map, _starting.Scan, ModEntry.LogError);
+            var header = GameFacts.Header(state, startsMidRun, caps, inventory, declared?.Config, playerName);
             sink = TapeSink.Create(RecorderStorage.Tapes, name, header, ModEntry.LogError, _starting.Map, _starting.Scan);
         }
         else

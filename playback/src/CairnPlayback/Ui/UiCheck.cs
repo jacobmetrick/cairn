@@ -181,6 +181,8 @@ internal static partial class UiCheck
             }
             case "keep": return await KeepAsync(arg); // keep:TEXT: a listed tape kept as if downloaded, twice (0.58.0, UiCheckLiveRun.cs)
             case "liverun": return await LiveRunAsync(arg); // liverun:TAPE: no replay starts from Run History during a run (0.58.0, UiCheckLiveRun.cs)
+            case "typein": return await TypeInAsync(arg); // typein:NODE:TEXT[:cancel]: typed in a text box of a screen (0.59.0, UiCheckTyping.cs)
+            case "labelled": await Frames(3); return Labelled(arg); // labelled:NODE:TEXT: that label or text box shows TEXT
             case "boxpad": return await BoxPadAsync(); // a controller, then the mouse, in Open from link and Import (0.57.1, UiCheckBoxes.cs)
             case "importrefused": // importrefused:PATH: the tape is refused, the line over Import says so, and nothing is copied (0.43.0)
             {

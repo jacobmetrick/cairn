@@ -21,6 +21,7 @@
     <Compile Include="../../../src/Cairn.Mods/Game/GameGate.cs" Link="Cairn.Mods/GameGate.cs" />
     <Compile Include="../../../src/Cairn.Mods/Game/GameHas.cs" Link="Cairn.Mods/GameHas.cs" />
     <Compile Include="../../../src/Cairn.Mods/Game/GameLine.cs" Link="Cairn.Mods/GameLine.cs" />
+    <Compile Include="../../src/CairnRecorder/NameInTapes.cs" Link="Recorder/NameInTapes.cs" />
     <Compile Include="../../src/CairnRecorder/PlaybackLink.cs" Link="Recorder/PlaybackLink.cs" />
     <Compile Include="../../src/CairnRecorder/RngRewind.cs" Link="Recorder/RngRewind.cs" />
     <Compile Include="../../src/CairnRecorder/TapeClock.cs" Link="Recorder/TapeClock.cs" />

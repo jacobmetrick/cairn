@@ -14,7 +14,8 @@ namespace CairnPlayback;
 /// queried live through <c>PlatformUtil</c> (on Steam a friend's name at once; a stranger's after
 /// <c>SteamFriends.RequestUserInformation</c>, untested); (2) the Recorder's local-only <c>names.json</c> cache
 /// (<see cref="PlayerNameCache"/>, read via <see cref="ModFiles.SiblingStorage"/>), which covers in-progress runs (no
-/// <c>.run</c> yet), branched tapes, deleted <c>.run</c> files, and offline/stranger sessions; (3) "Player N".
+/// <c>.run</c> yet), branched tapes, deleted <c>.run</c> files, and offline/stranger sessions; (3) the name a player typed for their
+/// own tape (0.59.0, format spec 5.16), from this tape or another of the same run in Run History; (4) "Player N".
 /// Names are strangers' text: made plain here, escaped by the game's <c>GetPlayerName</c>, and never written to a tape or
 /// a log; nor is an ID.
 /// </para>
@@ -24,6 +25,7 @@ internal static class PlayerNames
     private static Dictionary<ulong, ulong>? _real;
     private static Dictionary<ulong, string>? _cached;
     private static Dictionary<string, Dictionary<ulong, string>>? _allCached;
+    private static Dictionary<ulong, UiText>? _typed;
     private static PlatformType _platform;
     private static string? _forTape;
     private static readonly HashSet<ulong> Asked = new();
@@ -51,8 +53,37 @@ internal static class PlayerNames
         return plain.Length == 0 ? null : plain;
     }
 
+    /// <summary>The labels of a run's players from the names they typed for their own tapes, by stand-in (<see cref="PlayedBy.Labels"/>).</summary>
+    /// <param name="players">The run's players' stand-ins, in slot order.</param>
+    public static Dictionary<ulong, UiText> Typed(IEnumerable<TapeRow> seats, IReadOnlyList<ulong> players, Func<ulong, string?> known)
+    {
+        var typed = new Dictionary<int, string>();
+        var ours = new Dictionary<int, string>();
+        for (int i = 0; i < players.Count; i++)
+        {
+            ulong id = players[i];
+            if (known(id) is { } k) ours[i + 1] = k;
+            if (seats.Where(s => s.IdFree && s.LocalNetId == id).Select(s => s.Parts[0].Name).FirstOrDefault(n => n != null) is { } name) typed[i + 1] = name;
+        }
+        return PlayedBy.Labels(typed, ours, players.Count).ToDictionary(kv => players[kv.Key - 1], kv => kv.Value);
+    }
+
     /// <summary>Finds the `.run` and local name cache of <paramref name="tape"/>'s run and the players for each stand-in.</summary>
     public static void ForTape(PlaybackTape tape, IReadOnlyList<ulong> players)
+    {
+        _typed = null;
+        FindKnown(tape, players);
+        try
+        {
+            if (!tape.Multiplayer || !PlayerNumbers.Promised(tape.Tape.Header)) return;
+            var own = new TapeRow();
+            TapeShelf.Fill(own, tape.Tape.Header, tape.Tape.Index, false);
+            _typed = Typed(RunHistoryTapes.SeatsOf(own).Prepend(own), players, Known);
+        }
+        catch (Exception ex) { ModEntry.LogError("Player names: " + ex.Message); }
+    }
+
+    private static void FindKnown(PlaybackTape tape, IReadOnlyList<ulong> players)
     {
         string key = $"{tape.Tape.Header.GetText(1)}|{tape.Tape.Header.Get(5)?.GetInt(9)}|{string.Join(",", players)}";
         if (_forTape == key && _real != null) return;
@@ -120,8 +151,13 @@ internal static class PlayerNames
         return Texts.Get("player.name", slot);
     }
 
-    /// <summary>The player's real name for a stand-in of the tape being replayed, else null (the caller shows "Player N").</summary>
-    public static string? Of(ulong standIn)
+    /// <summary>The player's name for a stand-in of the tape being replayed: their real one, else the one they typed for their own
+    /// tape, else null (the caller shows "Player N").</summary>
+    public static string? Of(ulong standIn) =>
+        _inside ? null : Known(standIn) ?? (_typed != null && _typed.TryGetValue(standIn, out var typed) ? typed.Shown : null);
+
+    /// <summary>The name this computer knows the player by, else null.</summary>
+    private static string? Known(ulong standIn)
     {
         if (_inside) return null;
         if (_real != null && _real.TryGetValue(standIn, out ulong real))

@@ -60,6 +60,12 @@ internal sealed class RecorderConfig
     /// </summary>
     [JsonPropertyName("record_attention")] public bool RecordAttention { get; set; } = true;
 
+    /// <summary>
+    /// "Name in my tapes" (1.29.0, format spec 5.16): what the player typed, empty by default and never filled in by the mod. A tape started
+    /// from now on holds it (<see cref="NameInTapes"/>); empty, tapes are as before.
+    /// </summary>
+    [JsonPropertyName("player_name")] public string? PlayerName { get; set; } = "";
+
     /// <summary>English texts whatever the game's language (1.28.0; the Mods screen offers it where the mod has a translation).</summary>
     [JsonPropertyName("keep_english")] public bool KeepEnglish { get; set; }
 

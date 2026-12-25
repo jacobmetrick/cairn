@@ -67,7 +67,7 @@ public static class Names
         (6, "recorder"), (8, "recordingStart"), (10, "multiplayer"), (100, "modelIdHash"), (101, "commit"),
         (103, "vocabulary"), (104, "lockedEpochs"), (105, "unseenEncounters"), (106, "firstRunProfile"),
         (110, "netIdTable"), (120, "unlocks"), (121, "branchedFrom"), (122, "build"), (130, "modBuilds"),
-        (131, "unattributedPatches"), (133, "console"), (140, "schema"), (141, "capabilities"), (142, "localNetId"),
+        (131, "unattributedPatches"), (133, "console"), (140, "schema"), (141, "capabilities"), (142, "localNetId"), (147, "playerName"),
         (143, "startsMidRun"), (145, "modConfig"));
 
     public static string? HeaderKey(ulong key) => HeaderKeys.GetValueOrDefault(key);

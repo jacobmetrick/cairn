@@ -28,6 +28,7 @@ static partial class SelfTest
         WriterLimits();
         PlayerIds();
         Capabilities();
+        PlayerNames();
         IdScanChecks();
         Console.WriteLine(_fails == 0 ? $"selftest: {_checks} checks OK" : $"selftest: {_fails} of {_checks} checks FAILED");
         return _fails == 0 ? 0 : 1;

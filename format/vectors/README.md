@@ -29,6 +29,9 @@ closed file, built otherwise) and whether the built index matches it.
 | attention | Keys 33 and 34 (spec 5.12, registry 2.1 and 2.2) on records of several kinds, capability 10: every attention and offer entry type, a slot, an overflow, a game name as text |
 | timing | Decision timing (spec 5.13): keys 22–28 across two segments and a rollback, an untimed record ending a segment, header key 146 |
 | branched | A branched tape (spec 5.11): header key 121, the source's records first with their numbers, the live play after the copy end, no Session at the hand-off |
+| player-name | Header key 147, the name the player typed (spec 5.16), without a capability flag. `expect.played_by` lists `[first record, name or null]` for each player's part, written only when a header has a name key |
+| player-names-branched | Key 121 keys 8 and 9: who took over, and an earlier hand-off by a player without a name |
+| player-names-hostile | Names that are not plain text or shaped like an ID, and a list of hand-offs that is no such list: the tape reads, `played_by` is plain |
 | unknown-data | Unknown kinds, keys and every CBOR item a reader must accept, kept as written |
 | coop-console | Multiplayer header keys, a teammate's NetMessage, console records and the index's console summary |
 | coop-standins | Player stand-ins (capability 14, spec 5.14): the recording host is 2 because its real ID is the larger, owners, keys, a save and a checksum label in stand-ins, a mod's message left out (kind 13 key 9) |

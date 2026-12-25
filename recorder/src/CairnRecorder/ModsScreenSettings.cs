@@ -2,6 +2,7 @@ using Cairn.Mods;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Modding;
+using MegaCrit.Sts2.Core.Nodes.GodotExtensions;
 using MegaCrit.Sts2.Core.Nodes.Screens.ModdingScreen;
 
 namespace CairnRecorder;
@@ -41,6 +42,11 @@ internal static class ModsScreenSettings
         // The values as they are now (config.json, read at start, or changed here).
         foreach (var row in Rows)
             if (panel.FindChild(row.Name, true, false) is CheckBox box) box.SetPressedNoSignal(row.Get(RecorderConfig.Current));
+        if (panel.FindChild(NameField, true, false) is LineEdit field && !field.IsEditing())
+        {
+            field.Text = RecorderConfig.Current.PlayerName ?? "";
+            ShowName(panel, field.Text);
+        }
         _mod = mod;
     }
 
@@ -84,6 +90,7 @@ internal static class ModsScreenSettings
             }));
             box.AddChild(TextsInGame.Label(Texts.Get(row.About), ModsScreenPanel.Regular, 14, ModsScreenPanel.Muted, wrap: true));
         }
+        AddName(panel, box);
         ModsScreenPanel.AddLanguage(box, RecorderConfig.Current.KeepEnglish, on =>
         {
             RecorderConfig.Current.KeepEnglish = on;
@@ -100,7 +107,89 @@ internal static class ModsScreenSettings
             }).CallDeferred();
         });
         container.AddChild(panel);
+        panel.Resized += () => MakeRoom(container, panel);
+        panel.VisibilityChanged += () => MakeRoom(container, panel);
         return panel;
+    }
+
+    private static float? _descriptionTop;
+
+    /// <summary>The mod's author, version and description under the panel however tall it is (1.29.0), and where the game has them for any other mod.</summary>
+    private static void MakeRoom(NModInfoContainer container, Control panel)
+    {
+        if (!GodotObject.IsInstanceValid(container) || container.GetNodeOrNull<Control>("ModDescription") is not { } text) return;
+        float top = _descriptionTop ??= text.OffsetTop;
+        float over = panel.Visible ? panel.Position.Y + panel.Size.Y + 8 - (text.Position.Y - (text.OffsetTop - top)) : 0;
+        float to = top + Math.Max(0, over);
+        if (Math.Abs(text.OffsetTop - to) > 0.5f) text.OffsetTop = to;
+    }
+
+    // ---- "Name in my tapes" (1.29.0, docs/design/player-name.md) --------------------------------------------------------
+
+    public const string NameField = "CairnPlayerName", NameLine = "CairnPlayerNameLine";
+
+    /// <summary>
+    /// The text box, its line that says what tapes will hold, and what it is for. The game's own text field: its select button starts the typing
+    /// and opens the Steam keyboard where there is one, its cancel button ends the typing and not the screen. The text is never changed while it is
+    /// typed in (Chinese input composes in the field); it is made plain when the typing ends.
+    /// </summary>
+    private static void AddName(Control panel, Container box)
+    {
+        box.AddChild(TextsInGame.Label(Texts.Get("settings.name"), ModsScreenPanel.Bold, 18, ModsScreenPanel.Cream));
+        var field = new NMegaLineEdit
+        {
+            Name = NameField, PlaceholderText = Texts.Get("settings.name_empty"), MaxLength = Cairn.Tape.PlayerName.MaxLength, ClearButtonEnabled = true,
+            CustomMinimumSize = new Vector2(0, 40), FocusMode = Control.FocusModeEnum.All, AccessibilityName = Texts.Get("settings.name"),
+            Text = RecorderConfig.Current.PlayerName ?? "",
+        };
+        if (ModsScreenPanel.Regular is { } font) field.AddThemeFontOverride("font", font);
+        field.AddThemeFontSizeOverride("font_size", 18);
+        box.AddChild(field);
+        var line = TextsInGame.Label("", ModsScreenPanel.Regular, 14, ModsScreenPanel.Cream, wrap: true);
+        line.Name = NameLine;
+        box.AddChild(line);
+        box.AddChild(TextsInGame.Label(Texts.Get("settings.name_about"), ModsScreenPanel.Regular, 14, ModsScreenPanel.Muted, wrap: true));
+        field.TextChanged += text => ShowName(panel, text);
+        field.TextSubmitted += _ => KeepName(panel, field);
+        field.EditingToggled += editing => { if (!editing) KeepName(panel, field); };
+        field.FocusExited += () => KeepName(panel, field);
+        // The screen left, or another mod selected, in the middle of typing.
+        field.VisibilityChanged += () => { if (!field.IsVisibleInTree()) KeepName(panel, field); };
+        field.TreeExiting += () => KeepName(panel, field);
+        ShowName(panel, field.Text);
+    }
+
+    /// <summary>What a tape will hold for the text in the box, or why it is refused.</summary>
+    private static void ShowName(Control panel, string text)
+    {
+        if (panel.FindChild(NameLine, true, false) is not Label line) return;
+        var (verdict, name) = NameInTapes.Check(text, StandIns.OwnScan());
+        line.Text = verdict switch
+        {
+            NameInTapes.Verdict.Fine => Texts.Get("settings.name_will", name!),
+            NameInTapes.Verdict.LooksLikeId => Texts.Get("settings.name_id"),
+            _ => Texts.Get("settings.name_none"),
+        };
+        line.AddThemeColorOverride("font_color", verdict == NameInTapes.Verdict.LooksLikeId ? new Color(1f, 0.62f, 0.45f) : ModsScreenPanel.Cream);
+    }
+
+    /// <summary>The typed name made plain and written to <c>config.json</c>. One that is refused stays in the box with the reason beside it, and tapes
+    /// get none.</summary>
+    private static void KeepName(Control panel, LineEdit field)
+    {
+        try
+        {
+            if (!GodotObject.IsInstanceValid(field)) return;
+            var (verdict, name) = NameInTapes.Check(field.Text, StandIns.OwnScan());
+            if (verdict != NameInTapes.Verdict.LooksLikeId && field.Text != (name ?? "")) field.Text = name ?? "";
+            if (GodotObject.IsInstanceValid(panel) && panel.IsInsideTree()) ShowName(panel, field.Text);
+            if ((RecorderConfig.Current.PlayerName ?? "") == (name ?? "")) return;
+            RecorderConfig.Current.PlayerName = name ?? "";
+            RecorderConfig.Save();
+            // Whether there is one, never what it is.
+            ModEntry.Log($"Setting player_name: {(name == null ? "none" : "set")} (Mods screen, written to {RecorderStorage.ConfigName}).");
+        }
+        catch (Exception ex) { ModEntry.LogError($"The name on the Mods screen: {ex.Message}"); }
     }
 }
 

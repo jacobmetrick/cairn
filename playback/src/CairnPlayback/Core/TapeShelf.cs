@@ -50,6 +50,9 @@ namespace CairnPlayback.Core
         /// <summary>The tape a branch was taken over from (key 121 key 1), and the floor of its last room before the hand-off (0 unknown).</summary>
         public string BranchOf;
         public int BranchFloor;
+        /// <summary>Who says they played which part (format spec 5.16), never empty; and the floor each starts on (<see cref="PlayedBy.Floors"/>).</summary>
+        public List<PlayedPart> Parts = PlayedParts.Of(null);
+        public List<int> PartFloors = new List<int> { 0 };
         /// <summary>When the run's recording started (header key 8), else the file's time; UTC.</summary>
         public DateTime When;
 
@@ -142,6 +145,8 @@ namespace CairnPlayback.Core
                 row.BranchOf = branch.SourceName;
                 if (index != null && index.Rooms.Any(r => r.Record < branch.Copied)) row.BranchFloor = (int)index.Rooms.Where(r => r.Record < branch.Copied).Max(r => r.Floor);
             }
+            row.Parts = PlayedParts.Of(header);
+            row.PartFloors = PlayedBy.Floors(row.Parts, index);
             row.InProgress = index == null;
             if (index != null)
             {

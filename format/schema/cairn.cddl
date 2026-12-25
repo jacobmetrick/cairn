@@ -18,6 +18,8 @@ branched-from = {                     ; registry 1.2
   ? 5 => tstr,                        ; reason
   ? 6 => uint,                        ; when, Unix s
   ? 7 => [tstr, tstr],                ; branching recorder
+  ? 8 => player-name,                 ; who took over, spec 5.16
+  ? 9 => [1*32 [uint, player-name / ""]],  ; earlier hand-offs: [first live record, name]
   unknown
 }
 
@@ -48,8 +50,11 @@ header = {
   ? 143 => uint,                      ; starts mid-run at this floor
   ? 145 => { * tstr => { * tstr => any } },
   ? 146 => { ? 1 => uint, ? 2 => tstr, unknown },  ; replayed run, spec 5.13, registry 1.3
+  ? 147 => player-name,               ; the recording player's, spec 5.16
   unknown
 }
+
+player-name = tstr .size (1..128)     ; at most 32 code points of plain text, spec 5.16
 
 unlocks = { ? 1 => [* tstr], ? 2 => [* tstr], ? 3 => uint, unknown }
 

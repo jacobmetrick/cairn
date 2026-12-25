@@ -313,9 +313,15 @@ internal static class RunHistoryTapes
         // screen.Visible = true, so Screen (IsVisibleInTree) is still null during that first DisplayRun (0.46.1).
         if ((Screen == null && !_displaying) || _shown == null || _run is not { HasRunFile: false } run || !run.Seats.Any(s => s.IdFree)) return null;
         if (PlayerNames.CachedForRun(run.Seed, run.StartTime, id) is { } cached) return cached;
+        if (PlayerNames.Typed(run.Seats, PagePlayers.ToList(), other => PlayerNames.CachedForRun(run.Seed, run.StartTime, other)).TryGetValue(id, out var typed)) return typed.Shown;
         int n = PlayerNumber(id);
         return n > 0 ? Texts.Get("player.name", n) : null;
     }
+
+    /// <summary>The other tapes of a co-op tape's run (each player's own), for the names their players typed.</summary>
+    public static IEnumerable<TapeRow> SeatsOf(TapeRow tape) =>
+        _runs.FirstOrDefault(r => !r.Branch && r.Seed == tape.Seed && r.Seats.Any(s => s.StartTime == tape.StartTime && s.LocalNetId == tape.LocalNetId))?.Seats
+        ?? Enumerable.Empty<TapeRow>();
 
     /// <summary>The display names shown for the current Run History page's players (for the headless UI check).</summary>
     internal static IReadOnlyList<string> ShownPlayerNames() =>
@@ -584,8 +590,37 @@ internal static class RunHistoryTapes
         if (_seat.BranchedAt is long taken)
             parts.Add(Texts.Of(_seat.BranchFloor > 0 ? "history.taken_over_floor" : "history.taken_over", TapeText.Plain(_seat.BranchOf, 80),
                 $"{DateTimeOffset.FromUnixTimeSeconds(taken).LocalDateTime:yyyy-MM-dd HH:mm}", _seat.BranchFloor));
+        if (PlayedByText() is { } by) parts.Add(by);
         parts.Add(InRun ? Texts.Of("history.in_run") : Refusal() is { } refused ? Texts.Of("history.refused_tip", refused) : Texts.Of("history.click"));
         return UiText.Sentences(parts).Shown;
+    }
+
+    /// <summary>Who says they played the shown run (0.59.0, docs/design/player-name.md), else null.</summary>
+    private static UiText? PlayedByText() => _seat == null || _run == null ? null : PlayedBy.Page(_seat, _run.Seats, s => PlayerNumber(PageId(s)));
+
+    private const string PlayedByName = "CairnPlayedBy";
+    private const float PlayedByWidth = 420;
+    private static Label? _playedBy;
+
+    /// <summary>The line under the charm that says so, there only for a tape with a name.</summary>
+    private static void ShowPlayedBy(NRunHistory screen)
+    {
+        string text = PlayedByText()?.Shown ?? "";
+        if (_playedBy == null || !GodotObject.IsInstanceValid(_playedBy))
+        {
+            if (text.Length == 0) return;
+            _playedBy = UiKit.Label(16, UiKit.Text, width: PlayedByWidth);
+            _playedBy.Name = PlayedByName;
+            _playedBy.HorizontalAlignment = HorizontalAlignment.Center;
+            _playedBy.MouseFilter = Control.MouseFilterEnum.Ignore;
+            _playedBy.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.8f));
+            _playedBy.AddThemeConstantOverride("outline_size", 6);
+            screen.AddChild(_playedBy);
+        }
+        _playedBy.Theme = Cairn.Mods.TextsInGame.Theme();
+        _playedBy.Text = text;
+        _playedBy.Visible = text.Length > 0;
+        _playedBy.ResetSize();
     }
 
     /// <summary>
@@ -654,6 +689,7 @@ internal static class RunHistoryTapes
         }
         _charm.Visible = _seat != null;
         ShowSeatState();
+        ShowPlayedBy(screen);
         Place();
     }
 
@@ -739,6 +775,12 @@ internal static class RunHistoryTapes
                 float y = r.Position.Y + r.Size.Y / 2 - _charm.Size.Y / 2;
                 _charm.GlobalPosition = new Vector2(TextLeft(date, y, y + _charm.Size.Y) - _charm.Size.X - 12, y);
             }
+        }
+        if (_playedBy != null && GodotObject.IsInstanceValid(_playedBy) && _playedBy.Visible && _charm != null && GodotObject.IsInstanceValid(_charm))
+        {
+            float width = screen.GetViewportRect().Size.X;
+            _playedBy.GlobalPosition = new Vector2(Mathf.Clamp(_charm.GlobalPosition.X + _charm.Size.X / 2 - _playedBy.Size.X / 2, 8, Math.Max(8, width - _playedBy.Size.X - 8)),
+                _charm.GlobalPosition.Y + _charm.Size.Y + 2);
         }
         if (ChooserOpen)
         {
@@ -1160,6 +1202,7 @@ internal static class RunHistoryTapes
         return $"history: entry {index + 1}/{count}, {_runs.Count} tape run(s); {tape}; charm {(_charm != null && GodotObject.IsInstanceValid(_charm) && _charm.IsVisibleInTree() ? $"shown at {_charm.GetGlobalRect()}{DateText(screen)}" : "hidden")}; "
             + $"{chooser}; floors {_shown?.MapPointHistory.Sum(a => a.Count) ?? 0}; focus {(focus == null ? "none" : focus.Name)}"
             + (_seat != null && InRun ? "; a run is up" : _seat != null && Refusal() is { } refused ? $"; refused \"{refused.English}\"" : "")
+            + (_playedBy != null && GodotObject.IsInstanceValid(_playedBy) && _playedBy.IsVisibleInTree() ? $"; played by \"{_playedBy.Text}\" at {_playedBy.GetGlobalRect()}" : "")
             + (_status?.Text is { Length: > 0 } st && GodotObject.IsInstanceValid(_status) ? $"; status \"{st}\"" : "") + LinkBox.Describe();
     }
 

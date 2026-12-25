@@ -40,6 +40,13 @@ internal static class StandIns
         catch { return message; }
     }
 
+    /// <summary>Finds the local player's own account ID in the forms the last check knows (nothing known yet: any Steam ID).</summary>
+    public static IdScan OwnScan()
+    {
+        try { return new IdScan(new[] { PlatformUtil.GetLocalPlayerId(PlatformUtil.PrimaryPlatform) }); }
+        catch { return new IdScan(Array.Empty<ulong>()); }
+    }
+
     /// <summary>The map and last check for a session of <paramref name="state"/>, the local player being <paramref name="local"/>.</summary>
     public static (PlayerIdMap Map, IdScan Scan) For(RunState state, ulong local)
     {

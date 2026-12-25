@@ -391,7 +391,9 @@ decodes the whole tape on open anyway (section 4, Seek).
 ### 5.10 Capability flags
 
 Header key 141 lists capability flags (registry 6), the promises a writer makes about which records and keys a tape
-holds. From the first Workshop release on, anything new gets a flag, and readers test flags, not recorder versions.
+holds. From the first Workshop release on, anything new gets a flag, and readers test flags, not recorder versions. The
+one exception is an optional key whose absence says all there is to say, because no reader would do anything else on
+knowing that the writer could have written it: the player names of 5.16 have no flag.
 
 Each flag is of one of two kinds:
 
@@ -426,7 +428,7 @@ Session key 43, Boundary key 41 and the index's references mean the same; supers
 superseded. Key 121 is a map (registry 1.2): 1 the source's file name, 2 the source's content hash (SHA-256 of its
 records' bytes in order, as index key 5), 3 the number of records copied (records from this number on are the live
 play), 4 the source's record count when it was branched, 5 the reason, 6 when (Unix seconds), 7 the recorder that wrote
-the branch `[name, version]`. No Session record marks the hand-off: nothing was reloaded. A recorder never resumes a
+the branch `[name, version]`, 8 and 9 player names (5.16). No Session record marks the hand-off: nothing was reloaded. A recorder never resumes a
 branched tape from a save: its checkpoints are the source's. A source that ends with its run given up is copied up to its
 RunEnd Boundary, not further (Playback 0.36.0). When the player went on past the source's last record, what the game did by
 itself in between (the enemies' turn, a hand dealt) is on no record: a reader lets the game finish before the first live
@@ -533,7 +535,8 @@ and an ID leads to a person's profile. So a tape can be passed on as it is, with
   with the checkpoints (5.6). A tape in progress without capability 14 is not continued: a new tape starts mid-run.
 - **Readers** replay with the stand-ins as net IDs. A reader on the machine of one of the players may match the run's
   history file (`<start_time>.run`, header 146 key 1 or run params key 9, and the seed) and work out each stand-in from
-  its real IDs, to show real names. Names are never written to a tape.
+  its real IDs, to show real names. No name that comes from the platform, the game or a history file is ever written to a
+  tape, a teammate's least of all; the one name a tape can hold is the one its own player typed for it (5.16).
 - **Older tapes** (without capability 14) hold the real IDs and still play; a reader that passes tapes on (reports,
   shares) refuses them.
 
@@ -556,6 +559,34 @@ compares tapes of different games, goes by that version:
   sure to read them (a relic pick, for one, says which round it is for only since v0.114).
 - **What a game never says is left out**, never made up. Before v0.113 there are no teammates' map pings (key 33), and in co-op
   another player's shop purchase has no message or opening of its own, only the messages for what it cost and gave.
+
+### 5.16 Player names (header key 147, key 121 keys 8 and 9)
+
+A player can type a name for their tapes (Cairn Recorder 1.29.0 on, "Name in my tapes"). With none typed the tape has none
+of these keys and is what it would have been before them.
+
+- **What is written.** Header key 147 is the name of the player whose machine recorded the tape; their seat is header key
+  142. A recorder writes no other player's name, never fills one in by itself (from the platform, the game or the system),
+  and writes none while a replayer drives the run (5.13). The header is written once, so a tape has the name that was set
+  when it was started; a resume (5.6) keeps it, whatever is set by then.
+- **Branches** (5.11). Key 147 stays the source's: the copied records are that player's. Key 121 key 8 is the name of the player
+  who took over, for the records from key 121 key 3 on. A branch of a branch lists the hand-offs that lie among its copied
+  records in key 9, `[first live record, name]` each, oldest first, `""` for a player without a name, so nobody's play passes for
+  another's; it is left out when neither key 147 nor any of them has a name. With more than 32 the oldest are written as one
+  without a name. A copied name is written as rule "plain text" below would read it.
+- **A claim.** Anybody can type any name, so a reader shows it as what the player calls themself, never as an account or as
+  checked, and never uses it to tell players or tapes apart. A name the reader has from the player's own machine
+  (5.14) comes before it.
+- **Plain text**, on writing and again on reading, since the file may come from anywhere: every line break, tab and kind of
+  space is one space, none at the ends; no control, format (direction overrides, zero-width), private-use or
+  unassigned character, no unpaired surrogate and no letter that draws nothing; at most three combining marks in a row;
+  `[` and `]` become `(` and `)`, as square brackets are markup in the game's texts; at most 32 code points. The reference is
+  `Cairn.Tape.PlayerName.Clean`. Nothing left means no name.
+- **No account ID.** A name shaped like a Steam ID in any written form (also with signs between its digits), or that is only a number of
+  eight digits or more, is not written, and a reader takes it for no name. The last check of 5.14 covers the header as it
+  did. A recorder looks for the player's own IDs in the name first and leaves the name out on a hit, so that a name never
+  stops a recording.
+- **Later.** A random player ID or a signature would be keys of their own beside these; the name stays a text.
 
 ## 6. Reading
 

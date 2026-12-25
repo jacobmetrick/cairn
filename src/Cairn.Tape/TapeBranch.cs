@@ -24,6 +24,10 @@ namespace Cairn.Tape
         public long Unix;
         /// <summary>7: the recorder that wrote the branch, <c>[name, version]</c>, or null.</summary>
         public string RecorderName, RecorderVersion;
+        /// <summary>8: the name the player who took over typed (spec 5.16), cleaned, or null. The original player's stays in header key 147.</summary>
+        public string PlayerName;
+        /// <summary>9: a branch of a branch: the hand-offs among the copied records, oldest first, each with its player's name or null.</summary>
+        public List<PlayedPart> Earlier = new List<PlayedPart>();
 
         public CborValue ToCbor()
         {
@@ -31,7 +35,24 @@ namespace Cairn.Tape
             if (SourceHash != null) m.Set(2, CborValue.Bin(SourceHash));
             m.Set(3, (ulong)Math.Max(0, Copied)).Set(4, (ulong)Math.Max(0, SourceRecords)).Set(5, Reason ?? "").Set(6, (ulong)Math.Max(0, Unix));
             if (RecorderName != null) m.Set(7, CborValue.Arr(CborValue.Str(RecorderName), CborValue.Str(RecorderVersion ?? "")));
+            if (Cairn.Tape.PlayerName.ToCbor(PlayerName) is CborValue name) m.Set(8, name);
+            if (Earlier.Count > 0)
+                m.Set(9, CborValue.Arr(Earlier.ConvertAll(e => CborValue.Arr(CborValue.UInt((ulong)Math.Max(0, e.First)),
+                    Cairn.Tape.PlayerName.ToCbor(e.Name) ?? CborValue.Str(""))).ToArray()));
             return m;
+        }
+
+        private static List<PlayedPart> EarlierOf(CborValue v)
+        {
+            var list = new List<PlayedPart>();
+            if (v == null || !v.IsArray) return list;
+            foreach (var e in v.Items)
+            {
+                if (list.Count >= PlayedParts.MaxEarlier) break;
+                if (e.IsArray && e.Items.Count >= 2 && e.Items[0].IsUInt && e.Items[0].U <= long.MaxValue)
+                    list.Add(new PlayedPart((long)e.Items[0].U, Cairn.Tape.PlayerName.Read(e.Items[1])));
+            }
+            return list;
         }
 
         /// <summary>The header's key 121, or null when the tape is not a branch.</summary>
@@ -50,6 +71,8 @@ namespace Cairn.Tape
                 Unix = v.GetInt(6) ?? 0,
                 RecorderName = r != null && r.IsArray && r.Items.Count > 0 ? r.Items[0].Text : null,
                 RecorderVersion = r != null && r.IsArray && r.Items.Count > 1 ? r.Items[1].Text : null,
+                PlayerName = Cairn.Tape.PlayerName.Read(v.Get(8)),
+                Earlier = EarlierOf(v.Get(9)),
             };
         }
     }
@@ -79,7 +102,7 @@ namespace Cairn.Tape
     public static class TapeBranch
     {
         public static BranchStart Build(byte[] sourceFile, byte[] sourceTail, string sourceName, long copyEnd, string reason, long unix,
-            string recorderName = null, string recorderVersion = null)
+            string recorderName = null, string recorderVersion = null, string playerName = null)
         {
             var tape = TapeReader.Read(sourceFile ?? throw new ArgumentNullException(nameof(sourceFile)), sourceTail);
             if (tape.Header == null || !tape.Header.IsMap) throw new TapeFormatException("the source has no header");
@@ -108,11 +131,36 @@ namespace Cairn.Tape
                 Unix = unix,
                 RecorderName = recorderName,
                 RecorderVersion = recorderVersion,
+                PlayerName = playerName,
             };
             // A copy of the header (the reader's value is not changed), key 121 set or replaced in its place.
             start.Header = CborDecoder.DecodeOne(tape.Header.Encode());
+            string original = PlayerName.Read(start.Header.Get(PlayerName.HeaderKey));
+            start.Info.Earlier = EarlierHandOffs(BranchInfo.Of(start.Header), original, end);
+            // The name comes from a file: written as it would be read (spec 5.16), or not at all.
+            if (original != null) start.Header.Set(PlayerName.HeaderKey, CborValue.Str(original));
+            else start.Header.Pairs.RemoveAll(p => p.Key.IsUInt && p.Key.U == PlayerName.HeaderKey);
             start.Header.Set(BranchInfo.HeaderKey, start.Info.ToCbor());
             return start;
+        }
+
+        /// <summary>The source's own hand-offs that lie in the copied records, kept only when somebody before the new player gave a name:
+        /// without them a player in the middle would pass for the first.</summary>
+        private static List<PlayedPart> EarlierHandOffs(BranchInfo source, string original, long end)
+        {
+            var list = new List<PlayedPart>();
+            if (source == null) return list;
+            list.AddRange(source.Earlier);
+            list.Add(new PlayedPart(source.Copied, source.PlayerName));
+            list.RemoveAll(e => e.First >= end);
+            if (original == null && list.TrueForAll(e => e.Name == null)) list.Clear();
+            // Too many (nobody does this): the oldest become one part without a name, never one with a wrong name.
+            while (list.Count > PlayedParts.MaxEarlier)
+            {
+                list[0] = new PlayedPart(list[0].First, null);
+                list.RemoveAt(1);
+            }
+            return list;
         }
     }
 }

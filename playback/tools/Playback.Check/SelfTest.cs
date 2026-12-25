@@ -49,6 +49,56 @@ static class SelfTest
         Check(TapeText.Plain("ab\U0001F600", 3) == "ab…", "text: a pair is never split");
     }
 
+    /// <summary>The names players typed (format spec 5.16), as Run History, the overlay and the co-op seats show them. Made-up names.</summary>
+    static void PlayedByNames()
+    {
+        static TapeRow Row(string header, params (int Record, int Floor)[] rooms)
+        {
+            var s = new MemoryTapeStorage();
+            using (var w = TapeWriter.Create(s, "t.cairn", CborDiag.Parse(header)))
+            {
+                for (int i = 0; i < 40; i++)
+                    w.Append(CborDiag.Parse(rooms.Any(r => r.Record == i) ? $"{{0: 3, 2: 1, 5: {rooms.First(r => r.Record == i).Floor}, 6: 0, 7: \"CombatRoom\"}}" : "{0: 5, 2: \"x\"}"));
+                w.Close(CborValue.NewMap());
+            }
+            var row = new TapeRow();
+            var (h, index) = TapeReader.ReadSummary(s.Read("t.cairn"));
+            TapeShelf.Fill(row, h, index, false);
+            return row;
+        }
+        static string Page(TapeRow row) => PlayedBy.Page(row, new[] { row }, _ => 1)?.English;
+        string solo = "1: \"S\", 5: {6: 1}, 142: 1";
+        Check(Page(Row($"{{{solo}}}")) == null && PlayedBy.At(Row($"{{{solo}}}").Parts, 5, 0) == null, "names: an unnamed tape says nothing");
+        var ann = Row($"{{{solo}, 147: \"Ann\"}}", (2, 1), (10, 2));
+        Check(Page(ann) == "Played by “Ann” (the name they typed).", "names: a named one: " + Page(ann));
+        Check(PlayedBy.At(ann.Parts, 5, 0).English == Page(ann), "names: the same in the replay");
+        var took = Row($"{{{solo}, 121: {{1: \"x\", 3: 12, 6: 1765400000, 8: \"Bob\"}}, 147: \"Ann\"}}", (2, 1), (10, 2), (20, 3));
+        Check(Page(took) == "Played by “Ann” (the name they typed). From floor 2 on, played by “Bob” (the name they typed).", "names: a branch: " + Page(took));
+        Check(PlayedBy.At(took.Parts, 11, 0).English.Contains("Ann") && PlayedBy.At(took.Parts, 12, 0).English.Contains("Bob"), "names: the replay changes at the hand-off");
+        var later = Row($"{{{solo}, 121: {{1: \"x\", 3: 12, 6: 1765400000, 8: \"Bob\"}}}}");
+        Check(Page(later) == "Then played on by “Bob” (the name they typed)." && PlayedBy.At(later.Parts, 3, 0).English == "Played by someone who typed no name.", "names: only the later player: " + Page(later));
+        var gone = Row($"{{{solo}, 121: {{1: \"x\", 3: 12, 6: 1765400000}}, 147: \"Ann\"}}", (10, 2));
+        Check(Page(gone).EndsWith("From floor 2 on, played by someone who typed no name."), "names: only the first player: " + Page(gone));
+        var many = Row($"{{{solo}, 121: {{1: \"x\", 3: 12, 6: 1, 8: \"Z\", 9: [{string.Join(", ", Enumerable.Range(1, 8).Select(i => $"[{i}, \"N{i}\"]"))}]}}, 147: \"Ann\"}}");
+        Check(Page(many).Contains("Ann") && Page(many).Contains("6 more") && !Page(many).Contains("N6") && Page(many).Contains("N7") && Page(many).Contains("“Z”") && Page(many).Length < 400, "names: many hand-offs: " + Page(many));
+        var evil = Row($"{{{solo}, 147: \"\\u202e[url=x]{{0}}\\n[/url]\"}}");
+        Check(Page(evil) == "Played by “(url=x){0} (/url)” (the name they typed).", "names: markup, line breaks and places for texts do nothing: " + Page(evil));
+
+        // Co-op: each tape says its own player's name.
+        TapeRow Seat(int n, string name) => Row($"{{1: \"S\", 5: {{6: 3}}, 10: true, 141: [14], 142: {n}{(name == null ? "" : $", 147: \"{name}\"")}}}");
+        var seats = new[] { Seat(2, "Bob"), Seat(1, "Ann"), Seat(3, null) };
+        string coop = PlayedBy.Page(seats[0], seats, s => (int)s.LocalNetId.Value)?.English;
+        Check(coop == "Player 1 goes by “Ann” (the name they typed). Player 2 goes by “Bob” (the name they typed).", "names: co-op: " + coop);
+        Check(PlayedBy.At(seats[0].Parts, 3, 2).English == "Player 2 goes by “Bob” (the name they typed).", "names: a co-op replay");
+        static string Labels(Dictionary<int, string> typed, Dictionary<int, string> known) =>
+            string.Join(", ", PlayedBy.Labels(typed, known, 3).OrderBy(l => l.Key).Select(l => $"{l.Key}={l.Value.English}"));
+        Check(Labels(new() { [1] = "Ann", [2] = "Bob" }, new()) == "1=Ann, 2=Bob", "names: seats");
+        Check(Labels(new() { [1] = "Ann", [2] = "Bob" }, new() { [1] = "Real" }) == "2=Bob", "names: the viewer's own name for a player wins");
+        Check(Labels(new() { [1] = "Ann", [2] = "ann" }, new()) == "1=Ann (Player 1), 2=ann (Player 2)", "names: two with one name");
+        Check(Labels(new() { [2] = "Real" }, new() { [1] = "Real" }) == "2=Real (Player 2)", "names: one that takes a known player's");
+        Check(Labels(new() { [2] = "player 1" }, new()) == "2=player 1 (Player 2)", "names: one that reads as another seat");
+    }
+
     const string Shape = "\"players\":[{\"character_id\":\"CHARACTER.A\",\"net_id\":1,\"deck\":[{\"id\":\"CARD.A\",\"current_upgrade_level\":1}]}],\"acts\":[{}],\"current_act_index\":0,\"rng\":{\"seed\":\"AB12\"}";
 
     static void Saves()
@@ -204,6 +254,7 @@ static class SelfTest
             ResumeScript();
             ConsoleCommands();
             PlainText();
+        PlayedByNames();
             LinkTest.Run(Check);
             Saves();
             Vet();

@@ -109,7 +109,7 @@ internal static class ReplayOverlay
     private static bool _mouseDown;
     private static Control? _keyHint;
     private static NinePatchRect? _shadow;
-    private static Label? _hint, _busy, _divergence, _title, _record, _status, _speedLabel, _tempoNote;
+    private static Label? _playedBy, _hint, _busy, _divergence, _title, _record, _status, _speedLabel, _tempoNote;
     private static HSlider? _speed;
     private static Button? _tempo;
     private static VBoxContainer? _detailsBox, _deckGroove, _lowerBox, _detailsGroove, _bodyBox;
@@ -273,6 +273,13 @@ internal static class ReplayOverlay
         // The line for a load, a Back, a stuck step or a refused move: under the strip (0.18.9, the user's look).
         _busy = UiKit.Label(14, new Color(0.75f, 0.9f, 1f), width: Width - 36);
         _lowerBox.AddChild(_busy);
+        // Whose play this is, by the name they typed (0.59.0, docs/design/player-name.md): there from the start to the end for a tape
+        // with a name, so nothing moves at a hand-off; not there at all for another.
+        _parts = Cairn.Tape.PlayedParts.Of(session.Tape.Tape.Header);
+        _playedBy = UiKit.Label(13, UiKit.Text, width: Width - 36);
+        _playedBy.Name = "CairnPlayedByLine";
+        _playedBy.Visible = _parts.Any(p => p.Name != null);
+        _lowerBox.AddChild(_playedBy);
 
         // Attention (0.28.0, format spec 5.12): what the recording player looked at and was offered before the decision
         // the replay waits at. A section that opens and closes like Floors, closed by default; not there at all on a tape
@@ -1172,6 +1179,13 @@ internal static class ReplayOverlay
         if (divs is { Count: > 0 })
             _divergence.Text = Texts.Get(divs.Count > 1 ? "overlay.divergences" : "overlay.divergence", Shorten(TapeText.Plain(divs[0].Message, 400), 170), divs.Count);
 
+        if (_playedBy is { Visible: true })
+        {
+            long record = c?.PausedAt?.Record.Index ?? c?.Current?.Record.Index ?? (c?.AtEnd == true ? long.MaxValue : _playedAt);
+            _playedAt = record;
+            _playedBy.Text = PlayedBy.At(_parts, record, s.Seats > 1 ? s.RecordingPlayer : 0)?.Shown ?? "";
+        }
+
         if (DetailsShown)
         {
             _title!.Text = c == null ? Texts.Get("overlay.title", s.Tape.Seed, floor) : Texts.Get("overlay.title_decision", s.Tape.Seed, floor, c.CurrentDecision, c.Script.DecisionCount);
@@ -1187,6 +1201,10 @@ internal static class ReplayOverlay
         if (LinksKey() != _linked) LinkFocus();
         UpdateHint();
     }
+
+    private static List<Cairn.Tape.PlayedPart> _parts = new();
+    /// <summary>The record the line was last for: kept while a load has no step to name.</summary>
+    private static long _playedAt;
 
     /// <summary>The lines kept for <see cref="_hint"/> while the details show under it.</summary>
     private const int HintLines = 3;
@@ -1231,6 +1249,7 @@ internal static class ReplayOverlay
         Add("seats", _seatRow);
         Add("floors", _floors);
         Add("strip", _strip?.Root);
+        Add("played by", _playedBy);
         Add("attention", _attention);
         Add("hint", _hint);
         Add("details", _detailsBox);
@@ -1264,6 +1283,7 @@ internal static class ReplayOverlay
             parts.Add(_bezel.DisplayedTurn is { Current: > 0, Total: > 0 } dt ? $"vfd turn {dt.Current}/{dt.Total}" : "vfd turn empty");
         if (NeverShown) parts.Add("never shown");
         if (ReplayLine.Shown is { Length: > 0 } said) parts.Add($"screen line \"{said}\"");
+        if (Shown(_playedBy)) parts.Add($"played by \"{_playedBy!.Text}\"");
         if (_busy?.Visible == true) parts.Add($"line \"{_busy.Text}\"");
         if (Shown(_tempoNote)) parts.Add($"tempo note \"{_tempoNote!.Text}\"");
         if (_divergence?.Visible == true) parts.Add($"divergence \"{_divergence.Text}\"");

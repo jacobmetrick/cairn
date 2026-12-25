@@ -1,0 +1,75 @@
+{
+  "description": "Who played which part of a branch of a branch (spec 5.16): the source's name stays in key 147, key 121 key 8 names the player from record 5 on, key 9 the hand-off at record 3.",
+  "build": [
+    {
+      "op": "create",
+      "header": "{1: \"VECTORSEED01\", 2: \"v0.114.0\", 3: [], 5: {1: [\"CHARACTER.IRONCLAD\"], 2: 0, 3: 1, 4: [], 5: false, 6: 1, 7: false, 9: 1765400000}, 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 8: 1765400000, 10: false, 101: \"a7b9a9c0\", 103: \"net:v0.114.0\", 121: {1: \"VECTORSEED01_CHARACTER_IRONCLAD_1_1765400000.cairn\", 3: 5, 4: 9, 5: \"the player took over\", 6: 1765401000, 7: [\"cairn-recorder\", \"0.0.1-vectors\"], 8: \"安妮\", 9: [[3, \"\"]]}, 140: 1, 141: [1, 2, 3, 4, 5, 7, 14], 142: 1, 147: \"Ann\"}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 0, 5: 0, 6: 0, 7: \"\"}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 20, 1: 1, 2: 1, 3: 0, 4: h'7b22666c6f6f72223a317d', 5: {1: 0, 2: 0, 3: {1: [0, 0]}}, 8: 13}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 1, 5: 1, 6: 0, 7: \"CombatRoom\", 41: 1}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 1, 2: 1, 3: 1, 4: h'0102', 5: \"NetPlayCardAction\", 6: 3}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 1, 2: 1, 3: 1, 4: h'0306', 5: \"NetEndPlayerTurnAction\", 6: 4}"
+    },
+    {
+      "op": "append",
+      "record": "{0: 3, 2: 7, 5: 1, 6: 0, 7: \"\"}"
+    },
+    {
+      "op": "close",
+      "claims": "{1: 2, 2: 1, 3: 0, 4: 0}"
+    }
+  ],
+  "expect": {
+    "status": "closed",
+    "version": "0.1",
+    "header": "{1: \"VECTORSEED01\", 2: \"v0.114.0\", 3: [], 5: {1: [\"CHARACTER.IRONCLAD\"], 2: 0, 3: 1, 4: [], 5: false, 6: 1, 7: false, 9: 1765400000}, 6: [\"cairn-recorder\", \"0.0.0-vectors\"], 8: 1765400000, 10: false, 101: \"a7b9a9c0\", 103: \"net:v0.114.0\", 121: {1: \"VECTORSEED01_CHARACTER_IRONCLAD_1_1765400000.cairn\", 3: 5, 4: 9, 5: \"the player took over\", 6: 1765401000, 7: [\"cairn-recorder\", \"0.0.1-vectors\"], 8: \"安妮\", 9: [[3, \"\"]]}, 140: 1, 141: [1, 2, 3, 4, 5, 7, 14], 142: 1, 147: \"Ann\"}",
+    "played_by": [
+      [
+        0,
+        "Ann"
+      ],
+      [
+        3,
+        null
+      ],
+      [
+        5,
+        "安妮"
+      ]
+    ],
+    "chunks": [
+      "8 header r0 len 287",
+      "311 body+ r0 len 129",
+      "456 index r6 len 101"
+    ],
+    "valid_length": 593,
+    "records": [
+      "0 s0@0 {0: 3, 2: 0, 5: 0, 6: 0, 7: \"\"}",
+      "1 s0@11 {0: 20, 1: 1, 2: 1, 3: 0, 4: h'7b22666c6f6f72223a317d', 5: {1: 0, 2: 0, 3: {1: [0, 0]}}, 8: 13}",
+      "2 s0@47 {0: 3, 2: 1, 5: 1, 6: 0, 7: \"CombatRoom\", 41: 1}",
+      "3 s0@71 {0: 1, 2: 1, 3: 1, 4: h'0102', 5: \"NetPlayCardAction\", 6: 3}",
+      "4 s0@103 {0: 1, 2: 1, 3: 1, 4: h'0306', 5: \"NetEndPlayerTurnAction\", 6: 4}",
+      "5 s0@140 {0: 3, 2: 7, 5: 1, 6: 0, 7: \"\"}"
+    ],
+    "tail_records": 0,
+    "stale_tail_records": 0,
+    "problems": [],
+    "index": "{1: 6, 2: [[311, 0, 151]], 3: [[1, 0, 11, 1, 1]], 4: [[2, 0, 47, 1, \"CombatRoom\", 1]], 5: h'542b22413dc07ae2ccaae9f79242a0f23871ffee99537434ca042ab4ac9e111f', 7: {1: 2, 2: 1, 3: 0, 4: 0}, 9: {1: 1, 2: 0, 3: 0, 4: false, 5: 0, 6: false, 10: 0}}",
+    "index_built_matches": true
+  }
+}

@@ -6,6 +6,12 @@
   "settings.take_over_about": "When you take over a replay in Cairn Playback, record what you play from there as a new tape branched from the replayed one.",
   "settings.attention": "Record what you look at",
   "settings.attention_about": "Record the cards, relics and screens you look at and what each reward, shop and event offered, so Cairn Playback can show them. Adds a few KB to a tape. From the next run.",
+  "settings.name": "Name in my tapes",
+  "settings.name_empty": "No name",
+  "settings.name_about": "Optional. Everyone you give a tape to can read it, and it can't be taken out of a tape later. From the next run.",
+  "settings.name_will": "Your tapes will say: {0}",
+  "settings.name_none": "Your tapes will hold no name.",
+  "settings.name_id": "This looks like a Steam ID or account number, so it is not used. Your tapes will hold no name.",
   "settings.machine_translated": "Translated by a machine. Found a mistake? Tell us on the Cairn Discord: discord.gg/7YFtcpJ8Bk",
   "settings.keep_english": "Keep this mod in English"
 }

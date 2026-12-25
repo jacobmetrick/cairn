@@ -46,6 +46,7 @@ account ID, so tools must not print it. Text model IDs are `CATEGORY.ENTRY`.
 | 143 | starts mid-run | uint | *opt* The floor the tape starts at; absent when it starts at the run's start (spec 5.5). | design 3.4 |
 | 145 | declared mod config | map mod ID → map text → any | *opt* E13 part C's values at recording start (as ModState key 4). | E13 C |
 | 146 | replayed run | map | *opt* A recording of a run a replayer drove (spec 5.13): section 1.3. | new |
+| 147 | player name | text | *opt* The name the recording player typed for their tapes (spec 5.16), at most 32 code points; their seat is key 142. A claim, not checked by anybody. Absent when they typed none. Cairn Recorder 1.29.0 on. | new |
 
 ### 1.1 Run params (header key 5)
 
@@ -73,6 +74,8 @@ account ID, so tools must not print it. Text model IDs are `CATEGORY.ENTRY`.
 | 5 | text | Why the replay handed the run over, e.g. `"the player took over"`. | E11 |
 | 6 | uint | When, Unix seconds. | E11 |
 | 7 | `[name, version]` | The recorder that wrote the branch (header key 6 stays the source's). | new |
+| 8 | text | *opt* The name the player who took over typed (spec 5.16). Header key 147 stays the source's. | new |
+| 9 | array of `[uint, text]` | *opt* A branch of a branch: each earlier hand-off among the copied records, oldest first, at most 32: its first live record, and that player's name (`""`: none). Written only when header key 147 or one of these names is there. | new |
 
 ### 1.3 Replayed run (header key 146, spec 5.13)
 

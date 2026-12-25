@@ -892,3 +892,23 @@ left stick's press played and paused (AB12). Not tried by hand: AD2, AB9 to AB11
 | AD1 | In a run of your own: pause menu, Compendium, Run History, a run with a tape; click the tape icon, then a floor | The icon is dimmed; its tooltip, the line at the bottom and the floor's box say you are in a run; nothing starts. Back in the run, all is as it was |
 | AD2 | The same during a replay, and after Take over | The same |
 | AD3 | Leave the run, open Run History from the main menu | The icon is bright again and the tape replays |
+
+## AE. Names in tapes (Recorder 1.29.0, Playback 0.59.0; `../../docs/design/player-name.md`)
+
+Use made-up names. The Recorder must be on.
+
+| # | Do | Expect |
+|---|---|---|
+| AE1 | Main menu, Mods, Cairn Recorder | "Name in my tapes" is empty, and the line under it says tapes will hold no name |
+| AE2 | Type `Ann`, press Enter; leave the Mods screen and come back | The line says "Your tapes will say: Ann"; the box still holds it |
+| AE3 | Type `[b]Ann[/b]`, Enter; then a 17-digit number that starts with 7656 | Round brackets; then a warning that it looks like a Steam ID and is not used |
+| AE4 | With a Chinese input method, type 安妮 letter by letter and pick it | The composing is not disturbed; the box holds 安妮 |
+| AE5 | Controller: down to the box, A, type with Steam's keyboard, B | Typing starts; B ends the typing and stays on the Mods screen; B again leaves it |
+| AE6 | Set `Ann`, play a few floors, die or give up; Run History | Under the tape icon and in its tooltip: Played by "Ann" (the name they typed) |
+| AE7 | Replay it with the overlay up | The same line in the overlay, without covering anything |
+| AE8 | Start a run as `Ann`, save and quit, change the name to `Bob`, Continue, end the run | The page still says "Ann"; the next run says "Bob" |
+| AE9 | Turn on "Record a taken-over run", set `Bob`, replay Ann's tape, take over, play on, give up; the new entry in Run History | "Ann", then "From floor N on, played by "Bob""; in its replay the line changes at that point |
+| AE10 | Empty the box, play a run | No line on its page or in its replay, as before |
+| AE11 | A co-op run of your own, each player with a name | Steam names on the seats as before; the line says what each recorded player goes by |
+| AE12 | A friend's co-op tape (not your run) | Their seat has the name they typed; the others are "Player N" |
+| AE13 | An old tape | No line |

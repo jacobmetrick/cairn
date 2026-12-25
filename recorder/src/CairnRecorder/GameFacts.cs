@@ -48,10 +48,11 @@ internal static class GameFacts
 
     /// <summary>
     /// The header (format/spec.md 5.2, registry section 1), everything known at recording start.
-    /// <paramref name="capabilities"/> are the flags this session promises (registry 6).
+    /// <paramref name="capabilities"/> are the flags this session promises (registry 6), <paramref name="playerName"/> the name the player typed
+    /// for their tapes, or null (spec 5.16).
     /// </summary>
     public static CborValue Header(RunState state, int? startsMidRunFloor, IReadOnlyList<int> capabilities, ModInventorySnapshot inventory,
-        TMap? declaredConfig)
+        TMap? declaredConfig, string? playerName)
     {
         var h = CborValue.NewMap();
         h.Set(1, state.Rng.StringSeed ?? "");
@@ -90,6 +91,7 @@ internal static class GameFacts
         // A run Cairn Playback drives (a re-record): the replayed run's start beside this one's (spec 5.13).
         if (PlaybackLink.Replayed is { } replayed)
             h.Set(ReplayedRun.HeaderKey, new ReplayedRun { StartTime = replayed.StartTime, TapeName = replayed.Tape }.ToCbor());
+        if (PlayerName.ToCbor(playerName) is { } name) h.Set(PlayerName.HeaderKey, name);
         return h;
     }
 

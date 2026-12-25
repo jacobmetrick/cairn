@@ -97,6 +97,9 @@ static class Vectors
         var may = TapeCapabilities.UnknownMayIgnore(t.Header);
         if (must.Count + may.Count > 0)
             o["unknown_capabilities"] = new JsonObject { ["must"] = new JsonArray(must.Select(x => (JsonNode)JsonValue.Create(x)).ToArray()), ["may"] = new JsonArray(may.Select(x => (JsonNode)JsonValue.Create(x)).ToArray()) };
+        // Who says they played which part (spec 5.16), as a reader may show it; only when the header has a name key.
+        if (t.Header.Get(PlayerName.HeaderKey) != null || t.Header.Get(BranchInfo.HeaderKey)?.Get(8) != null || t.Header.Get(BranchInfo.HeaderKey)?.Get(9) != null)
+            o["played_by"] = new JsonArray(PlayedParts.Of(t.Header).Select(p => (JsonNode)new JsonArray(p.First, p.Name)).ToArray());
         var chunks = new JsonArray();
         foreach (var c in t.Chunks)
         {
