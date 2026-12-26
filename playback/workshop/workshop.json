@@ -5,5 +5,5 @@
     "Utility",
     "QoL"
   ],
-  "changeNote": "- Names in tapes: when a player typed a name for their tapes (Cairn Recorder 1.29.0 or newer), Run History and the replay overlay show it, for example: Played by “Ann” (the name they typed). Anyone can type any name, so it is not checked.\n- A replay that was taken over names both players, each for the part they played.\n- In co-op, players your own game doesn't know show the name they typed in their own tape instead of “Player 2”.\n- Tapes without a name look as before."
+  "changeNote": "- Co-op: a shop that Lord's Parasol buys out no longer shows false differences in the replay.\n- Co-op: no more 5-second pause when a teammate takes a reward that asks them to pick cards.\n- “Show tape file” in Run History now also copies the path of the folder with that run's tape, so you can paste it in the window that opens."
 }
