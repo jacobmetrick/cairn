@@ -158,4 +158,4 @@ The descriptions (`recorder/workshop/description.txt`, `playback/workshop/descri
 - **Recorder 1.29.0 and Playback 0.59.0, uploaded 2026-12-25** (UTC; tags `recorder-v1.29.0` and `playback-v0.59.0` on `f68b0e4`; solomon passed on that commit): a name the player types for their tapes
   (`design/player-name.md`). Both pages, English and Chinese, now say a tape holds a name only if the player entered one. **Both approved** within 30 minutes, no rules named; the pages show the new texts in both languages. Left: both in the real game, `UI-MANUAL-TESTS.md` AE by hand.
 - **Playback 0.59.2, uploaded 2026-12-26** (UTC; tag `playback-v0.59.2` on `354df00`; solomon passed on `cacf75a`, the same mod code): two co-op replay fixes and the tape folder path copied by "Show tape file". 0.59.1 was never uploaded.
-  The Recorder stayed at 1.29.0, the texts are unchanged. Waiting for its review. Left: the button clicked and the path pasted in the real game (`UI-MANUAL-TESTS.md` AC8).
+  The Recorder stayed at 1.29.0, the texts are unchanged. **Approved** within an hour, no rules named. Left: the button clicked and the path pasted in the real game (`UI-MANUAL-TESTS.md` AC8).
