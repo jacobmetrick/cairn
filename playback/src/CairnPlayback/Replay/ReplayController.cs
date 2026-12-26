@@ -743,6 +743,14 @@ internal sealed partial class ReplayController
                     Log.Line($"#{boundary.Index}: {Describe(boundary)} matches {note}.");
                     return true;
                 }
+        // A shop the game itself buys from as it is entered: how much each player had by then is the tape's.
+        if (diffs.Count > 0 && type == BoundaryType.RoomEnter && Cairn.Mods.GameHas.ShopSync && Me is { } shopper
+            && await AutomaticPurchases.EntryAsRecordedAsync(this, snapshot, Script.BoughtBeforeEntry(step, shopper.NetId), boundary.RunRng) is { } asRecorded
+            && StateCheck.Compare(boundary, asRecorded, label, abandonedEnd).Count == 0)
+        {
+            Log.Line($"#{boundary.Index}: {Describe(boundary)} matches the state with as much bought by the game itself as in the recording ({string.Join("; ", diffs)}).");
+            return true;
+        }
         // A loaded fight, entered between two of its first rolls or combat-start relics: the recording's values
         // lie between the two states above.
         if (diffs.Count > 0 && type == BoundaryType.RoomEnter && snapshot.Alternatives.Count > 0 && snapshot.Alternatives.Any(a => ReferenceEquals(a.Snapshot, _combatSetUp))
@@ -843,6 +851,20 @@ internal sealed partial class ReplayController
     private readonly Dictionary<ulong, MegaCrit.Sts2.Core.Rewards.Reward> _openedRewards = new();
 
     internal void RewardOpened(ulong owner, MegaCrit.Sts2.Core.Rewards.Reward reward) => _openedRewards[owner] = reward;
+
+    /// <summary>Teammates whose reward taken last asks them for a pick that is still to come on the tape: it is taken only then.</summary>
+    private readonly HashSet<ulong> _rewardsAwaitingPick = new();
+
+    /// <summary>
+    /// A teammate's reward taken at <paramref name="step"/> is waited for, unless it asks for a pick (a relic that offers cards):
+    /// that is a later record, perhaps with other players' moves before it, and the reward is waited for after it.
+    /// </summary>
+    internal async Task AwaitTeammatesRewardAsync(ReplayStep step, ulong owner)
+    {
+        if (Script.PickFollows(step, owner)) { _rewardsAwaitingPick.Add(owner); return; }
+        _rewardsAwaitingPick.Remove(owner);
+        await AwaitRewardTakenAsync(owner);
+    }
 
     /// <summary>
     /// The reward <paramref name="owner"/> selected last is waited for until taken (at most 5 s): the game takes it after the
@@ -1509,6 +1531,7 @@ internal sealed partial class ReplayController
         _teammateChoices[record.Owner] = id + 1;
         Log.Line($"#{record.Index} step {step.Number}: {PlayerLabel(record.Owner)} chooses {Summarize(decoded.Result!.Value)} (choice {id}, recorded as {record.ChoiceId})");
         host.Deliver(new PlayerChoiceMessage { choiceId = id, result = decoded.Result!.Value }, record.Owner);
+        if (_rewardsAwaitingPick.Contains(record.Owner)) await AwaitTeammatesRewardAsync(step, record.Owner);
         return true;
     }
 

@@ -672,6 +672,26 @@ static class SelfTest
             "room entry: after a load the next one is the loaded room's, not the tape's first");
         Check(PaidAt(3) == null && PaidAt(8) == null, $"shop: no price from another room or of another item ({PaidAt(3)}, {PaidAt(8)})");
 
+        // What the game itself bought as a shop was entered (Lord's Parasol): by player, up to the entry and since the room before.
+        CborValue Buys(ulong owner) => CborValue.NewMap().Set(0, (ulong)Kind.ShopBuy).Set(2, 0).Set(3, 0).Set(4, "CARD.Y").Set(5, 0).Set(8, owner);
+        CborValue Claims(ulong owner) => CborValue.NewMap().Set(0, (ulong)Kind.RewardClaim).Set(2, 0).Set(3, 3).Set(4, "RELIC.R").Set(9, owner);
+        var byItself = ReplayScript.Build(new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Buys(1)), Rec(1, Bnd(2, 3, "")), Rec(2, Buys(2)), Rec(3, Buys(2)), Rec(4, Buys(1)), Rec(5, Bnd(1, 4, "MerchantRoom")), Rec(6, Buys(2)),
+            Rec(7, Bnd(2, 4, "")), Rec(8, Bnd(1, 5, "MerchantRoom")),
+        }, new ulong[] { 1, 2 }, 1);
+        var had = byItself.BoughtBeforeEntry(byItself.Steps.First(s => s.Record.Index == 5), 1);
+        Check(had.Count == 2 && had[1] == 1 && had[2] == 2 && byItself.BoughtBeforeEntry(byItself.Steps.First(s => s.Record.Index == 8), 1).Count == 0,
+            "shop: what the game had bought for each player as the shop was entered");
+        // A reward that asks for a pick, with the other player's move between the two; one that asks for none; a pick of the next reward's.
+        var picks = ReplayScript.Build(new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Bnd(1, 1, "EventRoom")), Rec(1, Claims(1)), Rec(2, Claims(1)), Rec(3, Msg("OptionIndexChosenMessage", 2)), Rec(4, Pick(1, 0)),
+            Rec(5, Claims(1)), Rec(6, Pick(2, 0)), Rec(7, Bnd(2, 1, "")), Rec(8, Pick(1, 1)),
+        }, new ulong[] { 1, 2 }, 1, 2);
+        bool Asks(int record) => picks.PickFollows(picks.Steps.First(s => s.Record.Index == record), 1);
+        Check(!Asks(1) && Asks(2) && !Asks(4) && !Asks(5), $"reward: its pick is looked for past other players' moves only ({Asks(1)}, {Asks(2)}, {Asks(4)}, {Asks(5)})");
+
         // An event's fight with no rewards (Battleworn Dummy, ER0ZY92QYFGU #2772-#2775): the load of its end goes back
         // into the event itself, so the combat room's exit into the event is not waited for; the event's exit is.
         var inEvent = new List<CairnPlayback.Core.TapeRecord>

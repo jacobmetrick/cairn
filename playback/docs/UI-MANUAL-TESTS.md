@@ -877,6 +877,7 @@ In a window, on Run History. You need a link that leads straight to a `.cairn` f
 | AC5 | A link to a web page, an expired link, the internet off | One plain line in the box; Download can be pressed again |
 | AC6 | The same link twice | One tape, not two |
 | AC7 | "Show tape file" on a downloaded run | It names, or opens, `shared/DATE` (0.58.0) |
+| AC8 | "Show tape file" on a recorded run, then paste into the address bar of the window that opened (Mac: Go > Go to Folder) | The mod's folder opens; the pasted path leads to the folder with the tapes (0.59.1) |
 
 **By hand, 2026-12-24** (the user, v0.115.0, Steam off, 0.55.1 to 0.57.1): two Discord links downloaded and opened, the one already there not added again (AC1, AC6). Controller: Step, Next and Previous turn on the
 right stick (part of AB12); Open from link and Import after 0.57.1 (AC4). Not reported: Back on the stick, the left stick's press, AB9 to AB11, AC2, AC3, AC5. Not possible there: AB13.

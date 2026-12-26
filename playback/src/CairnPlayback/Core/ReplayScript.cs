@@ -650,6 +650,36 @@ public sealed class ReplayScript
         }
     }
 
+    /// <summary>
+    /// How many items each player had when the room entry at <paramref name="entry"/> was recorded: the purchases between the
+    /// room before and it, which only the game itself can have made. One with no buyer named is <paramref name="local"/>'s.
+    /// </summary>
+    public IReadOnlyDictionary<ulong, int> BoughtBeforeEntry(ReplayStep entry, ulong local)
+    {
+        var bought = new Dictionary<ulong, int>();
+        for (int i = Position(entry.Record.Index) - 1; i >= 0 && Steps[i].Record is not (BoundaryRecord or SessionRecord); i--)
+            if (Steps[i].Record is ShopBuyRecord buy) bought[buy.Owner ?? local] = bought.GetValueOrDefault(buy.Owner ?? local) + 1;
+        return bought;
+    }
+
+    /// <summary>
+    /// The next thing <paramref name="owner"/> does after <paramref name="step"/> in this room is a pick, with nothing of theirs
+    /// opened or taken before it: it belongs to what they took at that step (Scroll Boxes from Neow's Bones, KL6JNYCGHY8H #13,
+    /// whose bundle #15 comes after the other player's map vote).
+    /// </summary>
+    public bool PickFollows(ReplayStep step, ulong owner)
+    {
+        int at = Position(step.Record.Index);
+        for (int i = at + 1; at >= 0 && i < Steps.Count; i++)
+        {
+            if (Steps[i].Record is BoundaryRecord or SessionRecord) return false;
+            if (OwnerOf(Steps[i].Record) != owner) continue;
+            if (Steps[i].Record is ChoiceRecord) return true;
+            if (Steps[i].Record is OpenedRecord or RewardClaimRecord or AuxRecord or ActionRecord or NetMessageRecord) return false;
+        }
+        return false;
+    }
+
     /// <summary>The watched player's message that chose a rest option, right before its Opened record: that record drives it.</summary>
     private static void MarkMessagesBeforeTheirOpened(IReadOnlyList<TapeRecord> records, StepRole[] roles, ulong? local)
     {

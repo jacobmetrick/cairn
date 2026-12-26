@@ -1169,6 +1169,12 @@ Proof (2026-12-24, envs `cn-rel-111`, `-114`, `-115`): panel scripts `live-run` 
 who played on after a take-over. `Core/PlayedBy.cs` makes the sentences (game-free, self-tested), `Cairn.Tape.PlayedParts` reads who played which part. In co-op the seats take the typed name where neither the `.run` nor the Recorder's cache has one
 (`PlayerNames.Typed`), with the player's number beside it when two could be mixed up. A tape without a name looks as before. New `--cairn-ui` actions (`Ui/UiCheckTyping.cs`): `typein:NODE:TEXT[:cancel]` (a text box on a screen, typed in as a player does) and `labelled:NODE:TEXT`.
 
+0.59.1, from the user's co-op run KL6JNYCGHY8H (v0.115.0; every state checksum equal before too). **A shop the game itself buys out as it is entered** (Lord's Parasol, both players): from v0.114 every machine buys for every player inside the room's entry
+hooks, another player's first item before the room-entered event and the local one's only once the shop has opened, so the state at that event depends on the seat and the speed (7 false differences from the recorder's seat, 12 from the other). Now the entry
+is compared with each player's state after as many of these purchases as the tape has before it (`ReplayScript.BoughtBeforeEntry`, `Game/AutomaticPurchases.cs`): a player's gold, HP, deck, potions, relics and counters must still all match.
+**A teammate's reward that asks for a pick** (Scroll Boxes from Neow's Bones) was waited for at its claim, 5 s for nothing, as the pick is a later record: now after the pick (`ReplayScript.PickFollows`, `AwaitTeammatesRewardAsync`).
+**"Show tape file" also copies the path of the tape's own folder** on v0.115, and says where to paste it: `ModStorage.ShowFolder` opens only the mod's top folder, and the Workshop rules let a mod start no program, a file manager included.
+
 - `src/CairnPlayback/Core/`: game-free (no Godot or game types): `PlaybackTape` (open a copy and its `.tail` sidecar
   through `src/Cairn.Tape`, the room checkpoints, `FindRoom(floor)`: the checkpoint the floor's room entry names
   (Boundary key 41), not the floor written in a map move's checkpoint, which the new Recorder writes as the floor being

@@ -882,8 +882,8 @@ internal static class RunHistoryTapes
     }
 
     /// <summary>
-    /// Opens the storage folder holding the shown seat's tape (v0.115 <c>ModStorage.ShowFolder</c>) or copies its path
-    /// (v0.114), and names the file (plus <c>.tail</c> when in progress) on the status line (reports-and-sharing.md 4.3).
+    /// Copies the path of the folder holding the shown seat's tape and, on v0.115 and later, opens the mod's storage folder
+    /// (<c>ModStorage.ShowFolder</c>, which opens only the top one; the rules let a mod open no other: 0.59.1), and names the file (plus <c>.tail</c> when in progress) on the status line (reports-and-sharing.md 4.3).
     /// </summary>
     public static string? ShowTapeFile(bool openInOs = true)
     {
@@ -894,15 +894,9 @@ internal static class RunHistoryTapes
         bool headless = DisplayServer.GetName() == "headless";
         bool opened = openInOs && !headless && Cairn.Mods.ModFiles.TryShowFolder(modId);
         string msg;
-        if (opened || (Cairn.Mods.ModFiles.CanShowFolder && (!openInOs || headless)))
-        {
-            msg = Texts.Get("history.file_at", subPath, shownFile);
-        }
-        else
-        {
-            if (!headless) DisplayServer.ClipboardSet(folderPath);
-            msg = Texts.Get("history.file_copied", subPath, shownFile);
-        }
+        if (openInOs && !headless) DisplayServer.ClipboardSet(folderPath);
+        if (opened || (Cairn.Mods.ModFiles.CanShowFolder && (!openInOs || headless))) msg = Texts.Get("history.file_at", subPath, shownFile);
+        else msg = Texts.Get("history.file_copied", subPath, shownFile);
         if (_status != null && GodotObject.IsInstanceValid(_status)) _status.Text = _pageStatus = msg;
         ModEntry.Log($"Run History: Show tape file ({subPath}/{file}, inProgress={seat.InProgress}, opened={opened}).");
         return msg;

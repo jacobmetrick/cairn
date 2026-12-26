@@ -354,7 +354,7 @@ internal static class CoopView
         else c.RewardOpened(owner, current.Rewards[index]);
         host.Deliver(new RewardSelectedMessage { setId = current.Id, rewardIndex = index, location = Location }, owner);
         if (refused) return true;
-        if (wait) await c.AwaitRewardTakenAsync(owner);
+        if (wait) await c.AwaitTeammatesRewardAsync(step, owner);
         return true;
     }
 
