@@ -20,6 +20,7 @@ namespace Cairn.Mods
         {
             try { return GameHas.ShopSync ? Synced.InventoryFor(player) : PerRoom.InventoryFor(player); }
             catch (InvalidOperationException) { return null; }
+            catch (ArgumentOutOfRangeException) { return null; } // v0.114+: outside a shop the game's list of stocks is empty
         }
 
         /// <summary>The local player's stock, a Fake Merchant's too; null (or the game's own exception) where there is none.</summary>
