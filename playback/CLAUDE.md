@@ -1169,6 +1169,12 @@ Proof (2026-12-24, envs `cn-rel-111`, `-114`, `-115`): panel scripts `live-run` 
 who played on after a take-over. `Core/PlayedBy.cs` makes the sentences (game-free, self-tested), `Cairn.Tape.PlayedParts` reads who played which part. In co-op the seats take the typed name where neither the `.run` nor the Recorder's cache has one
 (`PlayerNames.Typed`), with the player's number beside it when two could be mixed up. A tape without a name looks as before. New `--cairn-ui` actions (`Ui/UiCheckTyping.cs`): `typein:NODE:TEXT[:cancel]` (a text box on a screen, typed in as a player does) and `labelled:NODE:TEXT`.
 
+0.59.3: **a fast-forward gives the game a frame after each purchase** (`UiDriver.BuyAsync`). A purchase ends at once in a fast-forward, so nothing between two of them waited for a frame, and a
+shop with thousands of them ran in one: the merchant's sounds and the freed card nodes piled up (1 GB to 10 GB), then went off together as the room was left. The game froze for a minute, had about 17,000 handles
+open, could not open its own `.pck` for a sound and crashed (0xC0000005 at `SlayTheSpire2.exe+0xa6f581` on FMOD's thread, v0.115.0: `FileAccessPack` uses the file it failed to open). Found with
+a recreated run of 2,291 purchases on one floor (6GZD7XRM1MAU floor 22, Dread, The Courier and Membership Card): 9 of 9 launches crashed there. With the frame: flat at about 1.1 GB and 2,700 handles, the whole tape clean from the start,
+and through the shop in less time. Play at normal speed waits between purchases anyway; a teammate's purchases come as messages and are left as they were.
+
 0.59.2: 0.59.1's check of a shop the game buys out asked for the players' stocks at any room entry that differs from the tape, and outside a
 shop v0.114+ throws ArgumentOutOfRangeException there: a fight loaded by a seek, whose entry may differ until `StateSnapshot.Between` settles it,
 ended with a replayer error (FGCFM6SHQG8P from floor 46, on solomon every time). `Shops.InventoryFor` now answers null.
