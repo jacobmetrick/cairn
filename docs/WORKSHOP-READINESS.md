@@ -160,4 +160,4 @@ The descriptions (`recorder/workshop/description.txt`, `playback/workshop/descri
 - **Playback 0.59.2, uploaded 2026-12-26** (UTC; tag `playback-v0.59.2` on `354df00`; solomon passed on `cacf75a`, the same mod code): two co-op replay fixes and the tape folder path copied by "Show tape file". 0.59.1 was never uploaded.
   The Recorder stayed at 1.29.0, the texts are unchanged. **Approved** within an hour, no rules named. Left: the button clicked and the path pasted in the real game (`UI-MANUAL-TESTS.md` AC8).
 - **Playback 0.59.3, uploaded 2026-12-27** (UTC; tag `playback-v0.59.3` on `bd3e4ea`; solomon passed on that commit): a replay fast-forwarded through a shop with thousands of purchases no longer freezes and crashes the game.
-  The Recorder stayed at 1.29.0, the texts are unchanged. Waiting for its review.
+  The Recorder stayed at 1.29.0, the texts are unchanged. **Approved** within about half an hour, no rules named.
