@@ -595,33 +595,6 @@ internal static class RunHistoryTapes
         return UiText.Sentences(parts).Shown;
     }
 
-    /// <summary>Who says they played the shown run (0.59.0, docs/design/player-name.md), else null.</summary>
-    private static UiText? PlayedByText() => _seat == null || _run == null ? null : PlayedBy.Page(_seat, _run.Seats, s => PlayerNumber(PageId(s)));
-
-    private const string PlayedByName = "CairnPlayedBy";
-    private const float PlayedByWidth = 1000;
-    private static Label? _playedBy;
-
-    /// <summary>The line under the run's quote that says so, there only for a tape with a name.</summary>
-    private static void ShowPlayedBy(NRunHistory screen)
-    {
-        string text = PlayedByText()?.Shown ?? "";
-        if (_playedBy == null || !GodotObject.IsInstanceValid(_playedBy))
-        {
-            if (text.Length == 0) return;
-            _playedBy = UiKit.Label(16, UiKit.Text, width: PlayedByWidth);
-            _playedBy.Name = PlayedByName;
-            _playedBy.MouseFilter = Control.MouseFilterEnum.Ignore;
-            _playedBy.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.8f));
-            _playedBy.AddThemeConstantOverride("outline_size", 6);
-            screen.AddChild(_playedBy);
-        }
-        _playedBy.Theme = Cairn.Mods.TextsInGame.Theme();
-        _playedBy.Text = text;
-        _playedBy.Visible = text.Length > 0;
-        _playedBy.ResetSize();
-    }
-
     /// <summary>
     /// The shown seat's mod build check (<see cref="ModBuildGate"/>, the user's rules of 2026-12-13): why its tape can't
     /// start in this game (another game version, other gameplay mods), else null. From the tape's header only, once per
@@ -688,7 +661,6 @@ internal static class RunHistoryTapes
         }
         _charm.Visible = _seat != null;
         ShowSeatState();
-        ShowPlayedBy(screen);
         Place();
     }
 
@@ -774,13 +746,6 @@ internal static class RunHistoryTapes
                 float y = r.Position.Y + r.Size.Y / 2 - _charm.Size.Y / 2;
                 _charm.GlobalPosition = new Vector2(TextLeft(date, y, y + _charm.Size.Y) - _charm.Size.X - 12, y);
             }
-        }
-        if (_playedBy != null && GodotObject.IsInstanceValid(_playedBy) && _playedBy.Visible && _charm != null && GodotObject.IsInstanceValid(_charm))
-        {
-            // In the free strip between the run's quote and its floors, from the portraits' left edge on.
-            float x = PortraitsRect(screen)?.Position.X ?? _charm.GlobalPosition.X, y = _charm.GlobalPosition.Y + _charm.Size.Y + 6;
-            if (DeathQuoteField?.GetValue(screen) is RichTextLabel said && said.IsVisibleInTree() && said.Text.Length > 0) y = Math.Max(y, SummaryText(said).MiddleY + 42);
-            _playedBy.GlobalPosition = new Vector2(x, y);
         }
         if (ChooserOpen)
         {
@@ -1196,7 +1161,6 @@ internal static class RunHistoryTapes
         return $"history: entry {index + 1}/{count}, {_runs.Count} tape run(s); {tape}; charm {(_charm != null && GodotObject.IsInstanceValid(_charm) && _charm.IsVisibleInTree() ? $"shown at {_charm.GetGlobalRect()}{DateText(screen)}" : "hidden")}; "
             + $"{chooser}; floors {_shown?.MapPointHistory.Sum(a => a.Count) ?? 0}; focus {(focus == null ? "none" : focus.Name)}"
             + (_seat != null && InRun ? "; a run is up" : _seat != null && Refusal() is { } refused ? $"; refused \"{refused.English}\"" : "")
-            + (_playedBy != null && GodotObject.IsInstanceValid(_playedBy) && _playedBy.IsVisibleInTree() ? $"; played by \"{_playedBy.Text}\" at {_playedBy.GetGlobalRect()}" : "")
             + (_status?.Text is { Length: > 0 } st && GodotObject.IsInstanceValid(_status) ? $"; status \"{st}\"" : "") + LinkBox.Describe();
     }
 

@@ -53,7 +53,7 @@ internal static class PlayerNames
         return plain.Length == 0 ? null : plain;
     }
 
-    /// <summary>The labels of a run's players from the names they typed for their own tapes, by stand-in (<see cref="PlayedBy.Labels"/>).</summary>
+    /// <summary>The labels of a run's players from the names they typed for their own tapes, by stand-in (<see cref="SeatLabels.Of"/>).</summary>
     /// <param name="players">The run's players' stand-ins, in slot order.</param>
     public static Dictionary<ulong, UiText> Typed(IEnumerable<TapeRow> seats, IReadOnlyList<ulong> players, Func<ulong, string?> known)
     {
@@ -65,7 +65,7 @@ internal static class PlayerNames
             if (known(id) is { } k) ours[i + 1] = k;
             if (seats.Where(s => s.IdFree && s.LocalNetId == id).Select(s => s.Parts[0].Name).FirstOrDefault(n => n != null) is { } name) typed[i + 1] = name;
         }
-        return PlayedBy.Labels(typed, ours, players.Count).ToDictionary(kv => players[kv.Key - 1], kv => kv.Value);
+        return SeatLabels.Of(typed, ours, players.Count).ToDictionary(kv => players[kv.Key - 1], kv => kv.Value);
     }
 
     /// <summary>Finds the `.run` and local name cache of <paramref name="tape"/>'s run and the players for each stand-in.</summary>

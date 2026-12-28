@@ -1169,6 +1169,9 @@ Proof (2026-12-24, envs `cn-rel-111`, `-114`, `-115`): panel scripts `live-run` 
 who played on after a take-over. `Core/PlayedBy.cs` makes the sentences (game-free, self-tested), `Cairn.Tape.PlayedParts` reads who played which part. In co-op the seats take the typed name where neither the `.run` nor the Recorder's cache has one
 (`PlayerNames.Typed`), with the player's number beside it when two could be mixed up. A tape without a name looks as before. New `--cairn-ui` actions (`Ui/UiCheckTyping.cs`): `typein:NODE:TEXT[:cancel]` (a text box on a screen, typed in as a player does) and `labelled:NODE:TEXT`.
 
+0.59.4: **the lines that said who played a run are gone** from Run History and the overlay (the user, 2026-12-27: for now the name is only recorded in the tape). A co-op seat is still called by the name typed for its tape
+where this computer knows none (`Core/SeatLabels.cs`, was `PlayedBy`). The format, the Recorder and `Cairn.Tape.PlayedParts` are unchanged.
+
 0.59.3: **a fast-forward gives the game a frame after each purchase** (`UiDriver.BuyAsync`). A purchase ends at once in a fast-forward, so nothing between two of them waited for a frame, and a
 shop with thousands of them ran in one: the merchant's sounds and the freed card nodes piled up (1 GB to 10 GB), then went off together as the room was left. The game froze for a minute, had about 17,000 handles
 open, could not open its own `.pck` for a sound and crashed (0xC0000005 at `SlayTheSpire2.exe+0xa6f581` on FMOD's thread, v0.115.0: `FileAccessPack` uses the file it failed to open). Found with
