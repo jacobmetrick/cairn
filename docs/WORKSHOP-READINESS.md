@@ -162,4 +162,4 @@ The descriptions (`recorder/workshop/description.txt`, `playback/workshop/descri
 - **Playback 0.59.3, uploaded 2026-12-27** (UTC; tag `playback-v0.59.3` on `bd3e4ea`; solomon passed on that commit): a replay fast-forwarded through a shop with thousands of purchases no longer freezes and crashes the game.
   The Recorder stayed at 1.29.0, the texts are unchanged. **Approved** within about half an hour, no rules named.
 - **Playback 0.59.5, uploaded 2026-12-28** (UTC; tag `playback-v0.59.5` on `1b78a23`; solomon passed on that commit): Play at high speed gives the game a frame between decisions, so a shop with thousands of purchases
-  no longer runs in one frame; and no line says who played a run (0.59.4, never uploaded). The Recorder stayed at 1.29.0, the texts are unchanged. Waiting for its review.
+  no longer runs in one frame; and no line says who played a run (0.59.4, never uploaded). The Recorder stayed at 1.29.0, the texts are unchanged. **Approved** within half an hour, no rules named.
