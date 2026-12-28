@@ -10,6 +10,7 @@ using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Multiplayer.Serialization;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Timeline;
 
 namespace CairnRecorder;
@@ -94,6 +95,13 @@ internal static class GameFacts
         if (PlayerName.ToCbor(playerName) is { } name) h.Set(PlayerName.HeaderKey, name);
         return h;
     }
+
+    /// <summary>
+    /// The game's save profile that is open, or null (logged). From the folder the game itself names for it, not from its "running
+    /// modded" flag: any loaded mod sets that, this one included, while a mod can have the game keep its saves in the other set.
+    /// </summary>
+    public static Cairn.Mods.GameProfile? OpenProfile() => Cairn.Mods.GameProfile.Read(
+        () => UserDataPathProvider.GetProfileDir(SaveManager.Instance.CurrentProfileId), ModEntry.LogError);
 
     private static CborValue RunParams(RunState state)
     {

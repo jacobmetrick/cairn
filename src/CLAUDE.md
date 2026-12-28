@@ -50,6 +50,13 @@
   display-name cache (`data/names.json` in Recorder storage, outside `tapes/`, keyed by `seed|startTime` and stand-in
   number, never storing Steam IDs or raw account IDs; sanitized plain text, capped at 500 runs). Written by Recorder
   1.24.0, read by Playback 0.45.0 via `ModFiles.SiblingStorage`.
+- **`TapeProfiles.cs`** and **`GameProfile.cs`** (game-free; the recorder's unit tests compile them): which of the game's save profiles each tape was played on,
+  `data/tape-profiles.json` in Recorder storage, outside `tapes/` (`{"version":1,"tapes":{"<file>.cairn":{"profile":1,"modded":true}}}`; Recorder 1.30.0). Local only: a profile means
+  nothing on another computer, so it is not in the tape. Another Cairn mod reads it with `TapeProfiles.LoadAll(ModFiles.SiblingStorage("CairnRecorder"))`; what is missing or odd is "not known".
+  **Not built like `names.json`:** an entry can't be worked out again once the `.run` is gone, so there is no cap, a file that is not understood is put aside (`tape-profiles.unreadable-N.json`), and one
+  that can't be read now or is from a newer version is left alone.
+  **The game's `ModStorage` hides failures:** `List` gives an empty or partial list and `ReadBytes` null, without a word. So an entry is dropped only when the list holds the tape just
+  started and `Exists` finds no such tape either; do the same in anything else that deletes by a list.
 
 - **`Game/GameGate.cs`** (game-free; the recorder's unit tests compile it) and **`GameGate.Game.cs`**: whether a mod runs
   on the game it finds itself in (2026-12-18, step 1 of `../docs/design/game-versions.md`). Each mod asks

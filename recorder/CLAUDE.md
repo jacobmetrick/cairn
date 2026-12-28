@@ -307,6 +307,15 @@ messages. The console's `fight` keeps its seed there too (`EncounterSeedByClock`
 what goes into a new tape's header (key 147) or, for a taken-over run, on the player's own part (key 121 key 8): the name made plain by `Cairn.Tape.PlayerName`, nothing while a replayer drives the run, nothing when it looks like an ID or the last check would stop on it (logged without the name). A resumed tape keeps the
 name it has. The panel moves the mod's description down under itself (`MakeRoom`). In sts2-envs an env's `recorder-names.json` (`{ "host": "Ann" }`) sets it for each launch, as `config.json` is written anew there.
 
+**The game profile of each tape (1.30.0; `../src/CLAUDE.md`, `TapeProfiles`):** `data/tape-profiles.json`, beside `tapes/` and never in a tape, says which of the game's save profiles a tape was
+played on (number, and whether it is of the set for play with mods). `GameFacts.OpenProfile` reads it as recording starts from the folder the game itself names,
+`UserDataPathProvider.GetProfileDir(SaveManager.Instance.CurrentProfileId)` (the same calls on v0.111, v0.114 and v0.115), and takes only `profileN` and `modded/profileN`. Not from
+`IsRunningModded`: that is true whenever a mod is loaded, so always here, while a mod can keep the saves in the ordinary set. The entry is written on the tape's writer thread once the tape is there
+(`TapeSink.Beside`), so the game waits for nothing but its quit, and a failure is logged and never stops the recording. A resumed tape keeps its entry or gets one, a taken-over run has the new
+player's, a run a replayer drives has none.
+Proof (2026-12-28, driven games in sts2-envs `cn-prof-111`, `-114`, `-115`, each profile as the game's own log named the folder): `modded/profile2` through save and quits, a crash and a gap on v0.111.1;
+`profile1` on v0.114.0 (a test mod kept the saves there) and no entry for its re-record; on v0.115.0 a tape of `modded/profile3` taken over on `modded/profile1`.
+
 ## Not ported yet (later steps of design 11.3)
 
 The run-end patch drift Fault. The old recorder's built-in mod declarations

@@ -18,6 +18,8 @@
     <Compile Include="../../../src/Cairn.Mods/ModFiles.cs" Link="Cairn.Mods/ModFiles.cs" />
     <Compile Include="../../../src/Cairn.Mods/OutsideFiles.cs" Link="Cairn.Mods/OutsideFiles.cs" />
     <Compile Include="../../../src/Cairn.Mods/PlayerNameCache.cs" Link="Cairn.Mods/PlayerNameCache.cs" />
+    <Compile Include="../../../src/Cairn.Mods/GameProfile.cs" Link="Cairn.Mods/GameProfile.cs" />
+    <Compile Include="../../../src/Cairn.Mods/TapeProfiles.cs" Link="Cairn.Mods/TapeProfiles.cs" />
     <Compile Include="../../../src/Cairn.Mods/Game/GameGate.cs" Link="Cairn.Mods/GameGate.cs" />
     <Compile Include="../../../src/Cairn.Mods/Game/GameHas.cs" Link="Cairn.Mods/GameHas.cs" />
     <Compile Include="../../../src/Cairn.Mods/Game/GameLine.cs" Link="Cairn.Mods/GameLine.cs" />
