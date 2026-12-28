@@ -5,5 +5,5 @@
     "Utility",
     "QoL"
   ],
-  "changeNote": "- Fixed: the game could freeze and then crash when a replay fast-forwarded through a shop with a huge number of purchases (seen with about 2,300 in one shop)."
+  "changeNote": "- Fixed: at high speeds, the game could stop responding and use far too much memory while a replay went through a shop with a huge number of purchases. The last update fixed this only for fast-forwarding.\n- Run History and the replay controls no longer show a line saying who played a run. In co-op, a player can still be shown by the name they typed for their tapes."
 }
