@@ -53,12 +53,12 @@ internal sealed class SignInWorld : IAsyncDisposable
     }
 
     /// <summary>The whole way: a token for this person.</summary>
-    public async Task<PollSignInResponse> SignInAsync(string who, StartSignInRequest? ask = null)
+    public async Task<PollSignInResponse> SignInAsync(string who, StartSignInRequest? ask = null, bool asAdmin = true)
     {
         var start = await BeginAsync(ask);
         using var browser = BrowserOf(who);
         await browser.OpenAsync(start.SignInUrl);
-        await browser.PressAsync("connect");
+        await browser.PressAsync("connect", asAdmin);
         return await PollAsync(start);
     }
 
@@ -89,10 +89,11 @@ internal sealed class SignInWorld : IAsyncDisposable
 
         public async Task OpenAsync(string address) => await ReadAsync(await _http.GetAsync(address));
 
-        public async Task PressAsync(string button)
+        public async Task PressAsync(string button, bool asAdmin = false)
         {
             var form = Regex.Matches(Page, "<input type=\"hidden\" name=\"([^\"]+)\" value=\"([^\"]*)\"").ToDictionary(m => m.Groups[1].Value, m => WebUtility.HtmlDecode(m.Groups[2].Value));
             form["do"] = button;
+            if (asAdmin && Page.Contains("id=\"admin\"")) form["admin"] = "yes";
             await PostAsync(form);
         }
 
@@ -229,11 +230,32 @@ public sealed class SignInTests
         Assert.Contains(Right.Admin, alice.TokenInfo.Rights);
         Assert.Equal([Right.Runs], bob.TokenInfo.Rights);
         Assert.Equal((200, 403), (await UsersAsync(alice.Token), await UsersAsync(bob.Token)));
+        Assert.Equal([Right.Runs], (await world.SignInAsync("alice", ask, asAdmin: false)).TokenInfo.Rights); // only with the box ticked
+        alice = await world.SignInAsync("alice", ask);
 
         world.Provider.Groups["alice"] = ["cairn-users"];
         await world.SignInAsync("alice", SignInWorld.Ask("computer-2")); // elsewhere, and without asking for it
         Assert.Equal(403, await UsersAsync(alice.Token)); // the older token has lost it too
         async Task<int> UsersAsync(string token) => (await world.Server.CallAsync(HttpMethod.Get, "/v1/admin/users", null, token)).Status;
+    }
+
+    [PostgresFact]
+    public async Task A_link_from_elsewhere_is_marked_and_ended_sign_ins_give_no_token()
+    {
+        await using var world = await SignInWorld.StartAsync();
+        var start = await world.BeginAsync();
+        using var browser = world.BrowserOf("alice");
+        await browser.OpenAsync(start.SignInUrl);
+        Assert.DoesNotContain("another internet address", browser.Page);
+        await world.Database.SqlAsync("update sign_ins set started_from = '203.0.113.7'");
+        await browser.OpenAsync(start.SignInUrl);
+        Assert.Contains("another internet address", browser.Page);
+
+        await browser.PressAsync("connect"); // approved, and blocked before the client collects it
+        var id = (Guid)(await world.Database.SqlAsync("select user_id from users"))!;
+        await ((Administration)world.Server.App.Services.GetService(typeof(Administration))!).BlockAsync(id.ToString(), true, default);
+        await ((Administration)world.Server.App.Services.GetService(typeof(Administration))!).BlockAsync(id.ToString(), false, default);
+        Assert.Equal(SignInState.Expired, (await world.PollAsync(start)).State);
     }
 
     [PostgresFact]
@@ -312,7 +334,7 @@ public sealed class SignInTests
                     {
                         using var browser = world.BrowserOf("alice");
                         await browser.OpenAsync(address);
-                        await browser.PressAsync("connect");
+                        await browser.PressAsync("connect", asAdmin: true);
                     });
                     return true;
                 });

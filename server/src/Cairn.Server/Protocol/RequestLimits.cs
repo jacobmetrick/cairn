@@ -17,7 +17,7 @@ public sealed class RequestLimits : IDisposable
 
     public bool Allow(HttpContext http, string what)
     {
-        using var lease = _limiter.AttemptAcquire((what, Who(http.Connection.RemoteIpAddress)));
+        using var lease = _limiter.AttemptAcquire((what, Who(http)));
         return lease.IsAcquired;
     }
 
@@ -30,9 +30,9 @@ public sealed class RequestLimits : IDisposable
     }
 
     /// <summary>One household or computer: with IPv6 it has a whole network of addresses, so the first half counts.</summary>
-    private static string Who(IPAddress? address)
+    public static string Who(HttpContext http)
     {
-        if (address == null) return "";
+        if (http.Connection.RemoteIpAddress is not { } address) return "";
         if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
         return address.AddressFamily == AddressFamily.InterNetworkV6 ? Convert.ToHexString(address.GetAddressBytes(), 0, 8) : address.ToString();
     }

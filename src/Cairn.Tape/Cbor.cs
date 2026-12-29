@@ -276,14 +276,14 @@ namespace Cairn.Tape
                 case 4:
                     {
                         if (v > (ulong)(b.Length - p)) throw new CborException("array longer than the data");
-                        var a = new CborValue { Type = CborType.Array, Items = new List<CborValue>((int)Math.Min(v, (ulong)items)) };
+                        var a = new CborValue { Type = CborType.Array, Items = new List<CborValue>(Room(v)) };
                         for (ulong i = 0; i < v; i++) a.Items.Add(Read(b, ref p, depth + 1, ref items));
                         return a;
                     }
                 case 5:
                     {
                         if (v > (ulong)(b.Length - p) / 2) throw new CborException("map longer than the data");
-                        var m = new CborValue { Type = CborType.Map, Pairs = new List<KeyValuePair<CborValue, CborValue>>((int)Math.Min(v, (ulong)items)) };
+                        var m = new CborValue { Type = CborType.Map, Pairs = new List<KeyValuePair<CborValue, CborValue>>(Room(v)) };
                         for (ulong i = 0; i < v; i++)
                         {
                             var k = Read(b, ref p, depth + 1, ref items);
@@ -296,6 +296,10 @@ namespace Cairn.Tape
             }
             throw new CborException("unreachable");
         }
+
+        /// <summary>The places to make at once for a list that says it has <paramref name="count"/> items. It may say so without having them, at each of 96 levels,
+        /// so the rest is made as the items come.</summary>
+        private static int Room(ulong count) => (int)Math.Min(count, 256);
 
         /// <summary>Moves past one well-formed item without building it. <paramref name="items"/>: how many it may hold, less
         /// those it did on return.</summary>

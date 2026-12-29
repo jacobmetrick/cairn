@@ -169,7 +169,7 @@ public sealed class Commands
                     _settings.Tokens[_address] = answer.Token;
                     _settings.Save(_folder);
                     await _output.WriteLineAsync($"You are signed in as {answer.User.DisplayName}.");
-                    if (_switches.Contains("--admin") && !answer.TokenInfo.Rights.Contains(Right.Admin)) await _output.WriteLineAsync("You are no admin of this server.");
+                    if (_switches.Contains("--admin") && !answer.TokenInfo.Rights.Contains(Right.Admin)) await _output.WriteLineAsync("It has no admin rights: you are no admin of this server, or you didn't tick the box.");
                     return 0;
             }
             break;
@@ -221,7 +221,13 @@ public sealed class Commands
     {
         using var server = Connect();
         await server.Account.RevokeTokenAsync(new RevokeTokenRequest { TokenId = id }, cancellationToken: cancel);
-        return await SayAsync("Ended. It stops working at its next call.");
+        await _output.WriteLineAsync("Ended. It stops working at its next call.");
+        // Whoever had that token could have made others with it.
+        var scripts = (await server.Account.ListTokensAsync(new ListTokensRequest(), cancellationToken: cancel)).Tokens.Where(t => t.Client == null).ToList();
+        if (scripts.Count == 0) return 0;
+        await _output.WriteLineAsync("Was that computer lost or stolen? Then look at these too, which could have been made with it:");
+        foreach (var token in scripts) await _output.WriteLineAsync($"{token.TokenId}  token \"{token.Name}\", made {Day(token.CreateTime)}");
+        return 0;
     }
 
     private async Task<int> ExportAsync(string file, CancellationToken cancel)
@@ -413,7 +419,7 @@ public sealed class Commands
         foreach (var (name, file) in files)
         {
             // The server checks names when they come in, and this does again: it is about to write one here.
-            if (Path.GetFileName(name) != name || name is "" or "." or "..") throw new UsageException("The server sent a file name that can't be used.");
+            if (Path.GetFileName(name) != name || !(name.EndsWith(".cairn", StringComparison.Ordinal) || name.EndsWith(".run", StringComparison.Ordinal)) || name.StartsWith('.') || name.IndexOfAny(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) >= 0 || name.Any(char.IsControl)) throw new UsageException("The server sent a file name that can't be used.");
             string path = Path.Combine(folder, name);
             if (File.Exists(path)) { await _output.WriteLineAsync($"{path} is there already"); continue; }
             byte[] bytes = await new JsonServerApi(server.Http, server.Token, ServerConnection.ClientName).GetFileAsync(file.Sha256, cancel);

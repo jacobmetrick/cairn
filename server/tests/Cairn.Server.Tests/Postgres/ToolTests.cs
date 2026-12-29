@@ -102,7 +102,7 @@ public sealed class ToolTests : IDisposable
     [PostgresFact]
     public async Task With_full_storage_nothing_is_lost_and_uploads_go_on_once_there_is_room()
     {
-        int size = new MadeUp { Seed = "ONE" }.Tape().Length;
+        long size = Math.Max(new MadeUp { Seed = "ONE" }.Tape().Length, Files.UserFiles.LeastBytes);
         await using var world = await RunWorld.StartAsync(("Cairn:Limits:DefaultUserBytes", (size * 2 + size / 2).ToString()));
         var alice = await world.PlayerAsync("alice");
         using var http = new HttpClient { BaseAddress = new Uri(world.Server.Address) };

@@ -21,7 +21,7 @@ public sealed class RunStore(IDbContextFactory<CairnDb> databases, IFileStore fi
         RegisterAsync(user, item.Sha256, item.FileName, ".run", reading.ReadRunFileAsync,
             (change, hash, read) => PlaceRunFileAsync(change, hash, ((Inspected.ReadRunFile)read).Facts, item, cancel), cancel);
 
-    private async Task<RegisterResult> RegisterAsync(Guid user, string sha256, string name, string extension, Func<byte[], CancellationToken, Task<Inspected>> read,
+    private async Task<RegisterResult> RegisterAsync(Guid user, string sha256, string name, string extension, Func<Func<Task<byte[]?>>, CancellationToken, Task<Inspected?>> read,
         Func<RunChange, FileHash, Inspected, Task<RegisterResult>> place, CancellationToken cancel)
     {
         if (!FileNames.IsPlain(name, extension)) return Result(RegisterOutcome.BadName, message: $"A file name without folders that ends in {extension} is needed.");
@@ -30,15 +30,16 @@ public sealed class RunStore(IDbContextFactory<CairnDb> databases, IFileStore fi
         if (!await db.UserFiles.AnyAsync(f => f.UserId == user && f.Sha256 == hash.Bytes, cancel)) return Result(RegisterOutcome.NotSent);
         if (await RegisteredAsync(db, user, hash, cancel) is { } there) return there;
 
-        byte[] bytes = await ReadBytesAsync(hash.Bytes, cancel) ?? throw new FileNotFoundException("The database lists a file that is not in the data folder.");
-        var inspected = await read(bytes, cancel);
+        // One that was broken stays so until the readers learn more: asking again costs nothing.
+        if (await db.UploadProblems.Where(p => p.UserId == user && p.Sha256 == hash.Bytes && p.ReadBy == reading.Version).Select(p => p.Message).FirstOrDefaultAsync(cancel) is { } known) return Result(RegisterOutcome.Broken, message: known);
+        var inspected = await read(() => ReadBytesAsync(hash.Bytes, cancel), cancel) ?? throw new FileNotFoundException("The database lists a file that is not in the data folder.");
         switch (inspected)
         {
             case Inspected.Unfinished:
                 return Result(RegisterOutcome.Unfinished);
             case Inspected.Broken broken:
-                db.UploadProblems.Add(new UploadProblemRow { UserId = user, At = Now, Sha256 = hash.Bytes, SizeBytes = bytes.Length, Reason = "BROKEN", Message = broken.Message });
-                await db.SaveChangesAsync(cancel);
+                long size = await db.Files.Where(f => f.Sha256 == hash.Bytes).Select(f => f.SizeBytes).SingleOrDefaultAsync(cancel);
+                await db.Database.ExecuteSqlAsync($"insert into upload_problems (user_id, at, sha256, size_bytes, reason, message, read_by) values ({user}, {Now}, {hash.Bytes}, {size}, 'BROKEN', {broken.Message}, {reading.Version}) on conflict (user_id, sha256) do update set at = excluded.at, message = excluded.message, read_by = excluded.read_by", cancel);
                 return Result(RegisterOutcome.Broken, message: broken.Message);
         }
 
@@ -301,8 +302,8 @@ public sealed class RunStore(IDbContextFactory<CairnDb> databases, IFileStore fi
             var tape = await db.Tapes.Where(t => t.ReadBy < reading.Version && t.TapeId > seen).OrderBy(t => t.TapeId).FirstOrDefaultAsync(cancel);
             if (tape == null) break;
             seen = tape.TapeId;
-            if (await ReadBytesAsync(tape.Sha256, cancel) is not { } bytes) continue;
-            await PlaceAgainAsync(db, tape, await reading.ReadTapeAsync(bytes, cancel), cancel);
+            if (await reading.ReadTapeAsync(() => ReadBytesAsync(tape.Sha256, cancel), cancel) is not { } again) continue;
+            await PlaceAgainAsync(db, tape, again, cancel);
             count++;
         }
         for (var seen = Guid.Empty; ; )
@@ -311,8 +312,7 @@ public sealed class RunStore(IDbContextFactory<CairnDb> databases, IFileStore fi
             var file = await db.RunFiles.Where(f => f.ReadBy < reading.Version && f.RunFileId > seen).OrderBy(f => f.RunFileId).FirstOrDefaultAsync(cancel);
             if (file == null) break;
             seen = file.RunFileId;
-            if (await ReadBytesAsync(file.Sha256, cancel) is not { } bytes) continue;
-            var read = await reading.ReadRunFileAsync(bytes, cancel);
+            if (await reading.ReadRunFileAsync(() => ReadBytesAsync(file.Sha256, cancel), cancel) is not { } read) continue;
             await using var change = await RunChange.BeginAsync(db, file.UserId, read is Inspected.ReadRunFile { Facts.Coop: true } r ? r.Facts.MatchKey() : null, Now, Tolerance, cancel);
             if (await db.RunFiles.AsTracking().SingleOrDefaultAsync(f => f.RunFileId == file.RunFileId, cancel) is not { } row) continue;
             row.ReadBy = reading.Version;

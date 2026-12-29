@@ -48,7 +48,7 @@ public sealed class ProtocolTests
     public async Task A_call_past_the_size_limit_is_413_with_a_reason()
     {
         await using var server = await TestServer.StartAsync(("Cairn:Limits:MaxCallBytes", "2048"));
-        var (status, json) = await server.CallAsync(HttpMethod.Post, "/v1/info", "{\"x\":\"" + new string('x', 5000) + "\"}");
+        var (status, json) = await server.CallAsync(HttpMethod.Post, "/v1/sign-ins", "{\"x\":\"" + new string('x', 5000) + "\"}");
         Assert.Equal(413, status);
         Assert.Equal("CALL_TOO_BIG", TestServer.Reason(json));
     }

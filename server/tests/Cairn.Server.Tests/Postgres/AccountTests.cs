@@ -173,6 +173,23 @@ public sealed class AccountTests
     }
 
     [PostgresFact]
+    public async Task A_stranger_can_not_send_much()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var server = await TestServer.StartAsync(database);
+        string big = "{\"name\":\"" + new string('x', 100_000) + "\"}";
+        Assert.Equal(401, (await server.CallAsync(HttpMethod.Post, "/v1/tokens", big)).Status);
+        Assert.Equal(401, (await server.CallAsync(HttpMethod.Post, "/v1/sign-ins", big)).Status);
+        foreach (string path in new[] { "/v1/tokens", "/v1/sign-ins", "/v1/no-such-address" })
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new StringContent(big, Encoding.UTF8, "application/json") };
+            request.Headers.TransferEncodingChunked = true;
+            using var answer = await server.Http.SendAsync(request);
+            Assert.Equal(path.EndsWith("address") ? 404 : 413, (int)answer.StatusCode);
+        }
+    }
+
+    [PostgresFact]
     public async Task A_body_without_a_length_is_stopped_at_the_limit_too()
     {
         await using var database = await TestDatabase.CreateAsync();

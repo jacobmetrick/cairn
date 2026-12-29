@@ -20,6 +20,7 @@ try {
     await signIn(user);
   }
   if ((await page.textContent('#code')) !== code) throw new Error('the page shows another code');
+  if (process.env.ADMIN) await page.check('#admin');
   await page.screenshot({ path: 'page.png' });
   await page.click('#connect');
   await page.waitForSelector('text=is connected as');

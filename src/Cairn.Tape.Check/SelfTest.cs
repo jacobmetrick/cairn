@@ -15,6 +15,7 @@ static partial class SelfTest
     {
         Crc();
         Cbor();
+        ClaimedSizes();
         WriteRead();
         BigRecords();
         CrashDuringCut();
@@ -143,6 +144,25 @@ static partial class SelfTest
         for (int i = 0; i < t.Records.Count; i++)
             if (!t.Records[i].Bytes.AsSpan().SequenceEqual(run[i].rec)) return false;
         return true;
+    }
+
+    /// <summary>Maps inside one another that each claim as many pairs as the data could hold: reading them makes room for what is there, not for what is claimed
+    /// (a security review of the server, 2026-12-29: 2 MB took 1.5 GB).</summary>
+    static void ClaimedSizes()
+    {
+        var data = new byte[2 << 20];
+        for (int level = 0; level < 90; level++)
+        {
+            int at = level * 6;
+            uint pairs = (uint)Math.Min(990_000, (data.Length - at - 5) / 2 - 10);
+            data[at] = 0xBA; // a map with a 32-bit count, whose first key is 0
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(at + 1), pairs);
+        }
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        try { CborDecoder.DecodeOne(data, 1000); Ok(false, "claimed sizes: more items than allowed were read"); }
+        catch (CborException) { }
+        long took = GC.GetAllocatedBytesForCurrentThread() - before;
+        Ok(took < 8 << 20, $"claimed sizes: {took / 1024} KB for a map of maps that holds nothing");
     }
 
     static void WriteRead()

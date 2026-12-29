@@ -6,7 +6,7 @@ using Grpc.Core;
 
 namespace Cairn.Server.Services;
 
-public sealed class RunCalls(RunStore store, RunReader reader, CairnOptions options) : RunService.RunServiceBase
+public sealed class RunCalls(RunStore store, RunReader reader, OneAtATime turns, CairnOptions options) : RunService.RunServiceBase
 {
     private static Caller Me(ServerCallContext context) => Caller.Of(context.GetHttpContext());
 
@@ -27,6 +27,7 @@ public sealed class RunCalls(RunStore store, RunReader reader, CairnOptions opti
     {
         AtMost(request.Tapes.Count, options.Limits.MaxRegisterItems);
         var (me, answer) = (Me(context), new RegisterFilesResponse());
+        using var turn = await turns.RegisterAsync(me.UserId, context.CancellationToken);
         foreach (var tape in request.Tapes) answer.Results.Add(await store.RegisterTapeAsync(me.UserId, me.ComputerId, tape, context.CancellationToken));
         return answer;
     }
@@ -36,6 +37,7 @@ public sealed class RunCalls(RunStore store, RunReader reader, CairnOptions opti
     {
         AtMost(request.RunFiles.Count, options.Limits.MaxRegisterItems);
         var (me, answer) = (Me(context), new RegisterFilesResponse());
+        using var turn = await turns.RegisterAsync(me.UserId, context.CancellationToken);
         foreach (var file in request.RunFiles) answer.Results.Add(await store.RegisterRunFileAsync(me.UserId, file, context.CancellationToken));
         return answer;
     }

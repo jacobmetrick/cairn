@@ -20,10 +20,17 @@ public sealed class CallRules(CairnOptions options, Tokens tokens)
 
         var right = needs?.GetMetadata<NeedsRightAttribute>();
         if (right == null && needs?.GetMetadata<NeedsTokenAttribute>() == null) throw new RpcException(new Status(StatusCode.Unimplemented, "This server can't do that yet."));
-        var caller = Bearer(http) is { } token ? await tokens.FindAsync(token, http.RequestAborted) : null;
-        if (caller == null) throw CairnError.TokenEnded();
+        if (await FindCallerAsync(http) is not { } caller) throw CairnError.TokenEnded();
         if (right != null && !caller.May(right.Right)) throw CairnError.RightMissing(right.Right);
-        Caller.Set(http, caller);
+    }
+
+    /// <summary>Whose token this request has, looked up once. Null: none, or it has ended.</summary>
+    public async Task<Caller?> FindCallerAsync(HttpContext http)
+    {
+        if (http.Features.Get<Caller>() is { } known) return known;
+        var caller = Bearer(http) is { } token ? await tokens.FindAsync(token, http.RequestAborted) : null;
+        if (caller != null) Caller.Set(http, caller);
+        return caller;
     }
 
     private static string? Bearer(HttpContext http)

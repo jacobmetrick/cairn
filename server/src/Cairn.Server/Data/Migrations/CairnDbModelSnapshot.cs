@@ -394,6 +394,11 @@ namespace Cairn.Server.Data.Migrations
                         .HasColumnType("smallint[]")
                         .HasColumnName("rights");
 
+                    b.Property<string>("StartedFrom")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("started_from");
+
                     b.Property<short>("State")
                         .HasColumnType("smallint")
                         .HasColumnName("state");
@@ -612,6 +617,10 @@ namespace Cairn.Server.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("message");
 
+                    b.Property<int>("ReadBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("read_by");
+
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasColumnType("text")
@@ -635,8 +644,9 @@ namespace Cairn.Server.Data.Migrations
                     b.HasIndex("At")
                         .HasDatabaseName("ix_upload_problems_at");
 
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_upload_problems_user_id");
+                    b.HasIndex("UserId", "Sha256")
+                        .IsUnique()
+                        .HasDatabaseName("ix_upload_problems_user_id_sha256");
 
                     b.ToTable("upload_problems", (string)null);
                 });

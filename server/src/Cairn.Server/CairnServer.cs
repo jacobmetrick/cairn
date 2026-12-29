@@ -30,6 +30,8 @@ public static class CairnServer
         var builder = WebApplication.CreateBuilder(args);
         configure?.Invoke(builder);
 
+        // The cookies' keys are meant to live only as long as the server, which this part of ASP.NET Core warns about.
+        builder.Logging.AddFilter("Microsoft.AspNetCore.DataProtection", LogLevel.Error);
         builder.Services.AddOptions<CairnOptions>().BindConfiguration(CairnOptions.Section).ValidateDataAnnotations().ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<CairnOptions>, SignInCheck>();
         builder.Services.AddSingleton(s => s.GetRequiredService<IOptions<CairnOptions>>().Value);
@@ -44,6 +46,9 @@ public static class CairnServer
         {
             o.ConfigureEndpointDefaults(e => e.Protocols = HttpProtocols.Http1);
             o.AddServerHeader = false;
+            // A connection that hardly sends anything is given up, and there can't be endless ones.
+            o.Limits.MinRequestBodyDataRate = new MinDataRate(bytesPerSecond: 8 * 1024, gracePeriod: TimeSpan.FromSeconds(15));
+            o.Limits.MaxConcurrentConnections = 1000;
         });
         builder.Services.AddOptions<KestrelServerOptions>().Configure<CairnOptions>((k, c) => k.Limits.MaxRequestBodySize = c.Limits.MaxCallBytes);
 
@@ -54,6 +59,7 @@ public static class CairnServer
         Provider.Add(builder.Services);
         builder.Services.AddSingleton<IFileStore, FolderFileStore>();
         builder.Services.AddSingleton<UserFiles>();
+        builder.Services.AddSingleton<OneAtATime>();
         builder.Services.AddSingleton<CleanUp>();
         builder.Services.AddSingleton<FileReading>();
         builder.Services.AddSingleton<RunStore>();

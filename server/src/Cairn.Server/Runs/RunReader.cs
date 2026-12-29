@@ -100,7 +100,7 @@ public sealed class RunReader(IDbContextFactory<CairnDb> databases, ServerIdenti
     {
         var trash = db.Runs.Where(r => r.UserId == user && r.TrashedAt != null).Select(r => r.RunId);
         return await db.Tapes.Where(t => t.UserId == user && trash.Contains(t.RunId)).Select(t => t.Sha256).Concat(db.RunFiles.Where(f => f.UserId == user && trash.Contains(f.RunId)).Select(f => f.Sha256))
-            .Join(db.Files, sha => sha, f => f.Sha256, (_, f) => f.SizeBytes).SumAsync(cancel);
+            .Join(db.Files, sha => sha, f => f.Sha256, (_, f) => f.SizeBytes < UserFiles.LeastBytes ? UserFiles.LeastBytes : f.SizeBytes).SumAsync(cancel);
     }
 
     // ---- As the API shows it ----
@@ -123,7 +123,8 @@ public sealed class RunReader(IDbContextFactory<CairnDb> databases, ServerIdenti
                 run.RunFile = new RunFile { RunFileId = file.File.RunFileId.ToString(), File = new StoredFile { Sha256 = Hex(file.File.Sha256), SizeBytes = file.Size }, FileName = file.File.FileName, Origin = (RunFileOrigin)file.File.Origin, NotMine = file.File.NotMine, UploadTime = Time(file.File.UploadedAt) };
             // A seat the user has too isn't news.
             var had = own.Select(t => t.Tape.Seat).ToHashSet();
-            run.OtherSeats.AddRange(seats[row.RunId].Where(s => !had.Contains(s.Seat)).OrderBy(s => s.Seat).ThenBy(s => s.User.UserId, StringComparer.Ordinal));
+            // And a player has one seat, whatever they upload.
+            run.OtherSeats.AddRange(seats[row.RunId].Where(s => !had.Contains(s.Seat)).GroupBy(s => s.User.UserId).Select(g => g.MinBy(s => s.Seat)).OrderBy(s => s!.Seat).ThenBy(s => s!.User.UserId, StringComparer.Ordinal));
             if (row.BranchTime != null) run.Branch = new Branch { SourceRunId = row.BranchSourceRun?.ToString() ?? "", SourceFileName = row.BranchSourceFile ?? "", BranchTime = Time(row.BranchTime) };
             shown[row.RunId] = run;
         }
@@ -140,7 +141,7 @@ public sealed class RunReader(IDbContextFactory<CairnDb> databases, ServerIdenti
                            join t in db.Tapes on new { r.UserId, r.RunId } equals new { t.UserId, t.RunId }
                            join u in db.Users on r.UserId equals u.UserId
                            where keys.Contains(r.MatchKey!) && r.UserId != user && r.TrashedAt == null && !t.NotMine && t.Seat != null
-                           select new { r.MatchKey, r.StartTime, r.Acts, t.Seat, u.UserId, u.DisplayName }).ToListAsync(cancel);
+                           select new { r.MatchKey, r.StartTime, r.Acts, t.Seat, u.UserId, u.DisplayName }).Distinct().ToListAsync(cancel);
         var tolerance = TimeSpan.FromMinutes(options.CoopStartToleranceMinutes);
         return (from row in coop
                 from f in found

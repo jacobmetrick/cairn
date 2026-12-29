@@ -71,7 +71,7 @@ Settings for the sign-in provider. In the compose file each one starts with `Cai
 
 ## Looking after it
 
-**Users:** for another one, add them to `authelia/users.yml`. As an admin, sign in with `cairn-cli login --admin`, which lasts a day, then see `cairn-cli admin help`.
+**Users:** for another one, add them to `authelia/users.yml`. To keep somebody out, take them out there **and** run `cairn-cli admin block NAME`: computers that are connected already don't ask Authelia again. As an admin, sign in with `cairn-cli login --admin`, which lasts a day, then see `cairn-cli admin help`.
 
 **Backups:** run this every day, for example with a timer, and copy the result to another computer:
 
@@ -87,7 +87,7 @@ It works while the server runs. It leaves out `.env` and `authelia/`, so keep co
 ./restore.sh backups/2027-01-31T120000Z
 ```
 
-Runs that players deleted for good after that backup come back.
+Afterwards everybody has to sign in again, as the backup could hold tokens that were ended since, of a stolen computer for example. Two things come back with an old backup: runs that players deleted for good since then, and users you blocked since then. **Block those again.**
 
 **Updates:** make a backup, build the new image, then `docker compose up -d --wait`. The server changes its database by itself. It can't go back to an older version afterwards, except with the backup.
 
@@ -97,4 +97,6 @@ Runs that players deleted for good after that backup come back.
 
 - **Whoever runs the server can read everything on its disk,** whatever the server itself allows. Tell your friends.
 - Run files of co-op runs hold the Steam IDs of everybody who played. The server never shows them to other users.
+- **Is your server open to everybody your provider lets in?** Then set `UserValue`. Every user may store 5 GB, and can see the names of others who uploaded the same co-op run.
+- With visitors over IPv6, Docker may show the server one address for all of them, and they share the limits for signing in. Turning on IPv6 for the network `web` fixes that.
 - The server's container has no rights beyond its own folder, and nothing but the server reaches the database.

@@ -27,7 +27,7 @@ public sealed class SignIns(IDbContextFactory<CairnDb> databases, Tokens tokens,
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
     private static byte[] Hash(string text) => SHA256.HashData(Encoding.UTF8.GetBytes(text));
 
-    public async Task<StartSignInResponse> StartAsync(StartSignInRequest request, CancellationToken cancel)
+    public async Task<StartSignInResponse> StartAsync(StartSignInRequest request, string from, CancellationToken cancel)
     {
         if (!options.SignIn.IsSetUp) throw CairnError.NoSignIn();
         var (client, computer) = (request.Client ?? new V1.Client(), request.Computer ?? new Computer());
@@ -45,7 +45,7 @@ public sealed class SignIns(IDbContextFactory<CairnDb> databases, Tokens tokens,
         {
             PollSecretHash = Hash(secret), UserCode = NewCode(), ClientName = client.Name, ClientVersion = Plain.Text(client.Version, 40), ComputerId = computer.Id,
             ComputerName = Named(computer.Name, "a computer"), ProfileKey = Plain.Text(request.ProfileKey, 100), ProfileLabel = Plain.Text(request.ProfileLabel, 60),
-            Rights = rights.Select(r => (short)r).ToArray(), State = (short)SignInState.Pending, CreatedAt = now, ExpiresAt = now.AddMinutes(options.SignIn.MinutesToSignIn),
+            Rights = rights.Select(r => (short)r).ToArray(), State = (short)SignInState.Pending, StartedFrom = from, CreatedAt = now, ExpiresAt = now.AddMinutes(options.SignIn.MinutesToSignIn),
         };
         db.SignIns.Add(row);
         await db.SaveChangesAsync(cancel);
@@ -89,7 +89,8 @@ public sealed class SignIns(IDbContextFactory<CairnDb> databases, Tokens tokens,
     }
 
     /// <summary>The person pressed Connect. False: they may not use this server, and the client is told so.</summary>
-    public async Task<bool> ApproveAsync(SignInRow signIn, Person person, CancellationToken cancel)
+    /// <param name="asAdmin">They also ticked that it may manage the server. Without that it gets its other rights.</param>
+    public async Task<bool> ApproveAsync(SignInRow signIn, Person person, bool asAdmin, CancellationToken cancel)
     {
         var now = Now;
         await using var db = await databases.CreateDbContextAsync(cancel);
@@ -107,9 +108,10 @@ public sealed class SignIns(IDbContextFactory<CairnDb> databases, Tokens tokens,
             allowed = !row.Blocked;
             user = row.UserId;
         }
-        short[] rights = signIn.Rights.Where(r => r != (short)Right.Admin || person.IsAdmin).ToArray();
+        short[] rights = signIn.Rights.Where(r => r != (short)Right.Admin || (person.IsAdmin && asAdmin)).ToArray();
         allowed = allowed && rights.Length > 0;
-        await FinishAsync(db, signIn, allowed ? SignInState.Done : SignInState.Refused, allowed ? user : null, rights, cancel);
+        // Somebody else may have answered at the same moment: then it is theirs.
+        allowed = await FinishAsync(db, signIn, allowed ? SignInState.Done : SignInState.Refused, allowed ? user : null, rights, cancel) > 0 && allowed;
         await change.CommitAsync(cancel);
         return allowed;
     }
@@ -120,7 +122,7 @@ public sealed class SignIns(IDbContextFactory<CairnDb> databases, Tokens tokens,
         await FinishAsync(db, signIn, SignInState.Refused, null, signIn.Rights, cancel);
     }
 
-    private static Task FinishAsync(CairnDb db, SignInRow signIn, SignInState state, Guid? user, short[] rights, CancellationToken cancel) =>
+    private static Task<int> FinishAsync(CairnDb db, SignInRow signIn, SignInState state, Guid? user, short[] rights, CancellationToken cancel) =>
         db.SignIns.Where(s => s.PollSecretHash == signIn.PollSecretHash && s.State == (short)SignInState.Pending)
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.State, (short)state).SetProperty(r => r.UserId, user).SetProperty(r => r.Rights, rights), cancel);
 

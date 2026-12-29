@@ -64,7 +64,7 @@ public sealed class RunTests
         Assert.Equal(RunWorld.Player.Hash(better), (await alice.RunAsync(run)).Tapes.Single().File.Sha256);
         Assert.Equal(FileState.Registered, await alice.StateAsync(first)); // not worth sending any more
         Assert.Equal(AlreadyThere, (await alice.TapeAsync(first)).Outcome);
-        Assert.Equal((long)better.Length, await UsedAsync(world, alice)); // the lesser copy no longer counts
+        Assert.Equal(Counted(better), await UsedAsync(world, alice)); // the lesser copy no longer counts
     }
 
     [PostgresFact]
@@ -105,6 +105,22 @@ public sealed class RunTests
         var run = (await alice.ListAsync()).Single().Run; // the two were one run all along
         Assert.Equal((TapeState.Read, "SEED1", 2712), (run.Tapes.Single().State, run.Facts.Seed, run.Facts.RunTimeSeconds));
         Assert.NotNull(run.RunFile);
+    }
+
+    [PostgresFact]
+    public async Task A_broken_file_is_read_once_however_often_it_is_registered()
+    {
+        await using var world = await RunWorld.StartAsync();
+        var alice = await world.PlayerAsync("alice");
+        int reads = 0;
+        world.Server.App.Services.GetRequiredService<FileReading>().Tape = f => { reads++; return TapeInspector.Inspect(f); };
+        await alice.PutAsync([1, 2, 3]);
+        var request = new RegisterTapesRequest();
+        for (int i = 0; i < 50; i++) request.Tapes.Add(new RegisterTape { Sha256 = RunWorld.Player.Hash([1, 2, 3]), FileName = "a.cairn" });
+        var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => alice.Runs.RegisterTapesAsync(request).ResponseAsync));
+        Assert.All(results.SelectMany(r => r.Results), r => Assert.Equal(Broken, r.Outcome));
+        Assert.Equal(1, reads);
+        Assert.Equal(1L, await world.Database.SqlAsync("select count(*) from upload_problems"));
     }
 
     // ---- Grouping ----
@@ -149,6 +165,17 @@ public sealed class RunTests
         var mark = await alice.Runs.SetMineAsync(new SetMineRequest { TapeIds = { tapes.Single(t => t.NotMine).TapeId, Guid.NewGuid().ToString(), "x" }, NotMine = false });
         Assert.Equal(2, mark.NotFoundIds.Count);
         Assert.DoesNotContain((await alice.RunAsync(run)).Tapes, t => t.NotMine);
+    }
+
+    [PostgresFact]
+    public async Task Made_up_seats_do_not_fill_a_teammates_answers()
+    {
+        await using var world = await RunWorld.StartAsync();
+        var (alice, bob) = (await world.PlayerAsync("alice"), await world.PlayerAsync("bob"));
+        string run = (await alice.TapeAsync(MadeUp.Coop(1).Tape())).RunId;
+        for (int seat = 1; seat <= 6; seat++) await bob.TapeAsync((MadeUp.Coop(1) with { Players = [1, 2, 3, 4, 5, 6], Seat = seat, Variant = 20 + seat }).Tape());
+        Assert.Single((await alice.RunAsync(run)).OtherSeats);
+        Assert.All((await bob.ListAsync()).Single().Run.Tapes, t => Assert.True(!t.HasSeat || t.Seat <= 2));
     }
 
     [PostgresFact]
@@ -330,7 +357,7 @@ public sealed class RunTests
         Assert.Equal((FileState.InTrash, InTrash), (await alice.StateAsync(tape), (await alice.TapeAsync(tape)).Outcome));
         Assert.Equal((InTrash, run), Pair(await alice.RunFileAsync(new MadeUp().RunFile()))); // more of the same run goes there too
         var me = (await world.Server.CallAsync(HttpMethod.Get, "/v1/me", null, alice.Token)).Json!["storage"]!;
-        Assert.Equal((tape.Length + new MadeUp().RunFile().Length).ToString(), (string?)me["trashBytes"]);
+        Assert.Equal((Counted(tape) + Counted(new MadeUp().RunFile())).ToString(), (string?)me["trashBytes"]);
 
         await alice.RestoreAsync(run);
         Assert.Equal(2, (await alice.ListAsync()).Length);
@@ -404,6 +431,9 @@ public sealed class RunTests
         Assert.DoesNotContain("7656119", world.Server.Log.Text);
         Assert.DoesNotContain("SEED1", world.Server.Log.Text);
     }
+
+    /// <summary>A small file counts as what it takes on the disk.</summary>
+    private static long Counted(byte[] file) => Math.Max(file.Length, UserFiles.LeastBytes);
 
     private static (V1.RegisterOutcome, string) Pair(RegisterResult result) => (result.Outcome, result.RunId);
 

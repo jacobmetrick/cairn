@@ -31,7 +31,7 @@ public sealed class HostTests
         var users = (await admin.Admin.ListUsersAsync(new ListUsersRequest())).Users;
         Assert.Equal(["alice", "bob", "root"], users.Select(u => u.User.DisplayName).Order());
         var her = users.Single(u => u.User.DisplayName == "alice");
-        Assert.Equal((1, 1, false, (long)MadeUp.Coop(1).Tape().Length), (her.RunCount, her.TokenCount, her.OwnLimit, her.Storage.UsedBytes));
+        Assert.Equal((1, 1, false, Math.Max(MadeUp.Coop(1).Tape().Length, Files.UserFiles.LeastBytes)), (her.RunCount, her.TokenCount, her.OwnLimit, her.Storage.UsedBytes));
         Assert.Equal(StatusCode.NotFound, (await Assert.ThrowsAsync<RpcException>(async () => await admin.Runs.GetRunAsync(new GetRunRequest { RunId = run }))).StatusCode);
         var paged = await admin.Admin.ListUsersAsync(new ListUsersRequest { PageSize = 2 });
         Assert.Single((await admin.Admin.ListUsersAsync(new ListUsersRequest { PageSize = 2, PageToken = paged.NextPageToken })).Users);
@@ -129,6 +129,7 @@ public sealed class HostTests
         object? id = await world.Database.SqlAsync("select server_id from server_state");
         await HostAsync("restored");
         Assert.NotEqual(id, await world.Database.SqlAsync("select server_id from server_state"));
+        Assert.Equal(StatusCode.Unauthenticated, (await Assert.ThrowsAsync<RpcException>(() => alice.ListAsync())).StatusCode); // a token ended since the backup must not come back
         Assert.Equal(2, await HostCommands.RunAsync(["restroed"], world.Server.App.Services, new StringWriter()));
         Assert.Null(await HostCommands.RunAsync([], world.Server.App.Services, new StringWriter()));
 

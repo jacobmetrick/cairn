@@ -148,6 +148,15 @@ public sealed class FileTests
     }
 
     [PostgresFact]
+    public async Task Tiny_files_count_as_what_they_take_on_the_disk()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var server = await TestServer.StartAsync(database, ("Cairn:Limits:DefaultUserBytes", "10000"));
+        string token = await server.TokenAsync(await server.UserAsync("alice"), Right.Runs);
+        foreach (var (file, status) in new[] { (1, 204), (2, 204), (3, 507) }) Assert.Equal(status, (await PutAsync(server, token, Bytes(4, file))).Status);
+    }
+
+    [PostgresFact]
     public async Task The_same_file_sent_many_times_at_once_is_there_once()
     {
         await using var database = await TestDatabase.CreateAsync();

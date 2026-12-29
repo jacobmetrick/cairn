@@ -185,6 +185,8 @@ public sealed class UploadProblemRow
     public long? SizeBytes { get; set; }
     public required string Reason { get; set; }
     public required string Message { get; set; }
+    /// <summary>The readers' version: a newer one may read the file after all.</summary>
+    public int ReadBy { get; set; }
 }
 
 /// <summary>A sign-in under way. Deleted when its client collected the answer, or when it is too old.</summary>
@@ -205,6 +207,8 @@ public sealed class SignInRow
     public short State { get; set; }
     /// <summary>Who approved it.</summary>
     public Guid? UserId { get; set; }
+    /// <summary>The address it was started from, to warn a person who opens it from another. Gone with the row, after minutes.</summary>
+    public string StartedFrom { get; set; } = "";
     public DateTime CreatedAt { get; set; }
     public DateTime ExpiresAt { get; set; }
 }

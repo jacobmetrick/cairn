@@ -62,19 +62,19 @@ public static class TapeInspector
             branch = new BranchFacts(Plain.Text(b.SourceName), b.SourceHash is { Length: 32 } ? b.SourceHash : null, b.Unix);
         }
         string recorder = Plain.Text(branch != null ? BranchInfo.Of(header).RecorderVersion : header.Get(6) is { IsArray: true, Items.Count: > 1 } r ? r.Items[1].Text : "", 40);
-        return new Inspected.ReadTape(facts, hash, repacked, facts.Coop ? Seat(header) : null, PlayerNumbers.Promised(header), recorder, branch);
+        return new Inspected.ReadTape(facts, hash, repacked, facts.Coop ? Seat(header, facts.PlayerCount) : null, PlayerNumbers.Promised(header), recorder, branch);
     }
 
     /// <summary>
     /// The recording player's place among the run's players, sorted by their IDs. Tapes with stand-ins number them so already (spec 5.14), and an
     /// older tape with real IDs gives the same number, which says nothing about who they are.
     /// </summary>
-    private static int? Seat(CborValue header)
+    private static int? Seat(CborValue header, int players)
     {
-        if (header.GetUInt(142) is not ulong own || header.Get(120) is not { IsMap: true } players) return null;
-        var ids = players.Pairs.Where(p => p.Key.IsUInt).Select(p => p.Key.U).Distinct().Order().ToList();
+        if (header.GetUInt(142) is not ulong own || header.Get(120) is not { IsMap: true } known) return null;
+        var ids = known.Pairs.Where(p => p.Key.IsUInt).Select(p => p.Key.U).Distinct().Order().ToList();
         int place = ids.IndexOf(own);
-        return place < 0 ? null : place + 1;
+        return place < 0 || place >= Math.Min(players, 64) ? null : place + 1;
     }
 
     /// <summary>The game renumbered its modes in v0.113: 3 was custom before, and is Dread since (spec 5.15).</summary>

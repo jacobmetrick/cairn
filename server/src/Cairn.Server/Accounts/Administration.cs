@@ -42,14 +42,21 @@ public sealed class Administration(IDbContextFactory<CairnDb> databases, RunStor
     {
         await using var db = await databases.CreateDbContextAsync(cancel);
         if (!Guid.TryParse(user, out var id) || await db.Users.Where(u => u.UserId == id).ExecuteUpdateAsync(s => s.SetProperty(u => u.Blocked, blocked), cancel) == 0) return false;
-        if (blocked) await db.Tokens.Where(t => t.UserId == id).ExecuteDeleteAsync(cancel);
+        if (blocked) await EndAllAsync(db, id, cancel);
         return true;
     }
 
     public async Task<int?> RevokeTokensAsync(string user, CancellationToken cancel)
     {
         await using var db = await databases.CreateDbContextAsync(cancel);
-        return Guid.TryParse(user, out var id) && await db.Users.AnyAsync(u => u.UserId == id, cancel) ? await db.Tokens.Where(t => t.UserId == id).ExecuteDeleteAsync(cancel) : null;
+        return Guid.TryParse(user, out var id) && await db.Users.AnyAsync(u => u.UserId == id, cancel) ? await EndAllAsync(db, id, cancel) : null;
+    }
+
+    /// <summary>Sign-ins that were approved but not collected yet too: they would still become tokens.</summary>
+    private static async Task<int> EndAllAsync(CairnDb db, Guid user, CancellationToken cancel)
+    {
+        await db.SignIns.Where(s => s.UserId == user).ExecuteDeleteAsync(cancel);
+        return await db.Tokens.Where(t => t.UserId == user).ExecuteDeleteAsync(cancel);
     }
 
     /// <summary>Removes a user with everything they stored. Their tokens go first, so that nothing new comes in meanwhile.</summary>
@@ -59,7 +66,7 @@ public sealed class Administration(IDbContextFactory<CairnDb> databases, RunStor
         if (!Guid.TryParse(user, out var id) || await db.Users.Where(u => u.UserId == id).Select(u => u.DisplayName).SingleOrDefaultAsync(cancel) is not { } name) return false;
         if (name != confirm) throw CairnError.BadRequest("The name doesn't match. Nothing was removed.");
         await db.Users.Where(u => u.UserId == id).ExecuteUpdateAsync(s => s.SetProperty(u => u.Blocked, true), cancel);
-        await db.Tokens.Where(t => t.UserId == id).ExecuteDeleteAsync(cancel);
+        await EndAllAsync(db, id, cancel);
         // One by one, as a user would: teammates' clients hear that the seats are gone.
         await runs.PurgeAsync(id, await db.Runs.Where(r => r.UserId == id).Select(r => r.RunId.ToString()).ToListAsync(cancel), cancel);
         var left = await db.UserFiles.Where(f => f.UserId == id).Select(f => f.Sha256).ToListAsync(cancel);

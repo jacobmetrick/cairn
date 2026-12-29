@@ -6,13 +6,14 @@ using Microsoft.EntityFrameworkCore;
 namespace Cairn.Server.Files;
 
 /// <summary>Files as users see them: only their own, and nothing tells them that somebody else has one (design 4.4).</summary>
-public sealed class UserFiles(IDbContextFactory<CairnDb> databases, IFileStore store, CairnOptions options, TimeProvider clock)
+public sealed class UserFiles(IDbContextFactory<CairnDb> databases, IFileStore store, OneAtATime turns, CairnOptions options, TimeProvider clock)
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
     /// <summary>Takes in one file. Sending it again only renews its day, even with full storage.</summary>
     public async Task ReceiveAsync(Guid user, FileHash hash, HttpRequest request, CancellationToken cancel)
     {
+        using var turn = await turns.UploadAsync(user, cancel);
         request.HttpContext.Features.GetRequiredFeature<IHttpMaxRequestBodySizeFeature>().MaxRequestBodySize = options.Limits.MaxFileBytes;
         await using var db = await databases.CreateDbContextAsync(cancel);
         if (await RenewAsync(db, user, hash, cancel))
@@ -69,10 +70,13 @@ public sealed class UserFiles(IDbContextFactory<CairnDb> databases, IFileStore s
     private async Task CheckSpaceAsync(CairnDb db, Guid user, long more, CancellationToken cancel)
     {
         long limit = await db.Users.Where(u => u.UserId == user).Select(u => u.LimitBytes).SingleAsync(cancel) ?? options.Limits.DefaultUserBytes;
-        if (await UsedAsync(db, user, cancel) + more > limit) throw CairnError.StorageFull();
+        if (await UsedAsync(db, user, cancel) + Math.Max(more, LeastBytes) > limit) throw CairnError.StorageFull();
     }
+
+    /// <summary>What the smallest file takes on the disk. Counted so, a million tiny ones can't fill it unnoticed.</summary>
+    public const long LeastBytes = 4096;
 
     /// <summary>Everything a user stores. A file that others store too counts in full.</summary>
     public static Task<long> UsedAsync(CairnDb db, Guid user, CancellationToken cancel) =>
-        db.UserFiles.Where(f => f.UserId == user).Join(db.Files, f => f.Sha256, f => f.Sha256, (_, f) => f.SizeBytes).SumAsync(cancel);
+        db.UserFiles.Where(f => f.UserId == user).Join(db.Files, f => f.Sha256, f => f.Sha256, (_, f) => f.SizeBytes < LeastBytes ? LeastBytes : f.SizeBytes).SumAsync(cancel);
 }

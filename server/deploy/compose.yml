@@ -2,10 +2,16 @@
 # and what to take out if you have a proxy, a database or a sign-in provider already.
 name: cairn
 
+# Docker keeps logs forever unless told otherwise.
+x-logs: &logs
+  driver: json-file
+  options: { max-size: 10m, max-file: "5" }
+
 services:
   cairn:
     image: ${CAIRN_IMAGE:-cairn-server}
     restart: unless-stopped
+    logging: *logs
     depends_on:
       postgres: { condition: service_healthy }
     environment:
@@ -22,6 +28,9 @@ services:
     volumes:
       - data:/data
     networks: [inside, web]
+    # A made-up tape can need most of a gigabyte for a moment. This keeps it from taking more than that from the rest of the computer.
+    mem_limit: 1500m
+    pids_limit: 300
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
@@ -30,6 +39,7 @@ services:
   postgres:
     image: postgres:18
     restart: unless-stopped
+    logging: *logs
     environment:
       POSTGRES_USER: cairn
       POSTGRES_DB: cairn
@@ -45,6 +55,7 @@ services:
   authelia:
     image: authelia/authelia:4.39
     restart: unless-stopped
+    logging: *logs
     volumes:
       - ./authelia:/config
     networks: [web]
@@ -52,6 +63,7 @@ services:
   caddy:
     image: caddy:2
     restart: unless-stopped
+    logging: *logs
     ports: ["80:80", "443:443"]
     environment:
       CAIRN_HOST: ${CAIRN_HOST}

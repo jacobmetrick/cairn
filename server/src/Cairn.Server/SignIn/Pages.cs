@@ -61,20 +61,25 @@ internal static class Pages
             await signIns.RefuseAsync(signIn, http.RequestAborted);
             return Page(http, 200, "Cancelled", "<p>Nothing was connected. You can close this page.</p>");
         }
-        return await signIns.ApproveAsync(signIn, person, http.RequestAborted)
+        return await signIns.ApproveAsync(signIn, person, form["admin"] == "yes", http.RequestAborted)
             ? Page(http, 200, "Connected", $"<p>{Text(What(signIn))} on {Text(signIn.ComputerName)} is connected as <b>{Text(person.Name)}</b>. You can close this page and go back.</p>")
-            : Page(http, 403, "Not allowed", $"<p>You are signed in as <b>{Text(person.Name)}</b>, who may not use this server, or not with these rights. Its host can change that.</p>");
+            : Page(http, 403, "Not allowed", $"<p>You are signed in as <b>{Text(person.Name)}</b>, who may not use this server, or not with these rights, or the code was just used. Its host can change the first two.</p>");
     }
 
     private static IResult Question(HttpContext http, IAntiforgery forgery, Person person, SignInRow signIn)
     {
         var secret = forgery.GetAndStoreTokens(http);
-        string rights = string.Concat(signIn.Rights.Select(r => (Right)r).Where(r => r != Right.Admin || person.IsAdmin).Select(r => $"<li>{Text(Says(r))}</li>"));
+        string rights = string.Concat(signIn.Rights.Select(r => (Right)r).Where(r => r != Right.Admin).Select(r => $"<li>{Text(Says(r))}</li>"));
         string profile = signIn.ProfileLabel.Length > 0 ? $"<tr><th>Profile</th><td>{Text(signIn.ProfileLabel)}</td></tr>" : "";
+        // A link somebody sent was started where they are.
+        string elsewhere = signIn.StartedFrom == RequestLimits.Who(http) ? "" : "<p class=\"problem\" id=\"elsewhere\"><b>This was started from another internet address than yours.</b> That is normal if you opened this page on another device, such as a phone. If you didn't start it, cancel.</p>";
+        string admin = person.IsAdmin && signIn.Rights.Contains((short)Right.Admin)
+            ? "<p class=\"problem\"><label><input type=\"checkbox\" name=\"admin\" value=\"yes\" id=\"admin\"> <b>Also let it manage this whole server and its users, for one day.</b></label> Tick this only if you started <code>cairn-cli login --admin</code> just now.</p>" : "";
         return Page(http, 200, "Connect this computer?", $"""
+            {elsewhere}
             <table>
             <tr><th>Program</th><td>{Text(What(signIn))} {Text(signIn.ClientVersion)}</td></tr>
-            <tr><th>Computer</th><td>{Text(signIn.ComputerName)}</td></tr>
+            <tr><th>Computer</th><td>calls itself “{Text(signIn.ComputerName)}”</td></tr>
             {profile}
             <tr><th>You are</th><td><b id="who">{Text(person.Name)}</b></td></tr>
             </table>
@@ -83,6 +88,7 @@ internal static class Pages
             <p><b>Connect only if you just started this yourself</b> and see the same code there. Did somebody send you this link? Then cancel.</p>
             <form method="post" action="{Path}">
             <input type="hidden" name="code" value="{Text(signIn.UserCode)}"><input type="hidden" name="{Text(secret.FormFieldName)}" value="{Text(secret.RequestToken!)}">
+            {admin}
             <button name="do" value="connect" id="connect" class="main">Connect</button> <button name="do" value="cancel" id="cancel">Cancel</button>
             <p><button name="do" value="other" id="other" class="link">Use another account</button><br><small>This signs you out at your sign-in provider, so also on other sites that use it.</small></p>
             </form>
@@ -111,7 +117,6 @@ internal static class Pages
         Right.Runs => "read and upload your runs, and put them in the trash",
         Right.Purge => "delete your runs for good",
         Right.Tokens => "connect and disconnect your computers and programs",
-        Right.Admin => "manage this server and its users, for one day",
         _ => right.ToString(),
     };
 
@@ -119,7 +124,7 @@ internal static class Pages
 
     private const string Style = """
         :root{color-scheme:light dark}body{font:1rem/1.5 system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem}h1{font-size:1.5rem}th{text-align:left;padding-right:1.5rem;font-weight:normal;opacity:.75;vertical-align:top}
-        .code{font:bold 2rem ui-monospace,monospace;letter-spacing:.1em;margin:.5rem 0}.problem{border-left:4px solid #c33;padding-left:.75rem}button,input{font:inherit;padding:.5rem 1rem}.main{font-weight:bold}.link{background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
+        .code{font:bold 2rem ui-monospace,monospace;letter-spacing:.1em;margin:.5rem 0}.problem{border-left:4px solid #c33;padding-left:.75rem}input[type=checkbox]{padding:0}button,input{font:inherit;padding:.5rem 1rem}.main{font-weight:bold}.link{background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
         """;
 
     private static IResult Page(HttpContext http, int status, string title, string body)
@@ -133,6 +138,6 @@ internal static class Pages
         headers.XContentTypeOptions = "nosniff";
         headers["Referrer-Policy"] = "no-referrer"; // the address holds the code
         string server = Text(http.RequestServices.GetRequiredService<CairnOptions>().DisplayName);
-        return Results.Content($"<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>{Text(title)} · {server}</title><style nonce=\"{nonce}\">{Style}</style></head><body><h1>{Text(title)}</h1>{body}<hr><small>{server}, a Cairn Server</small></body></html>", "text/html; charset=utf-8", null, status);
+        return Results.Content($"<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>{Text(title)} · {server}</title><style nonce=\"{nonce}\">{Style}</style></head><body><h1>{Text(title)}</h1>{body}<hr><small>{server}</small></body></html>", "text/html; charset=utf-8", null, status);
     }
 }

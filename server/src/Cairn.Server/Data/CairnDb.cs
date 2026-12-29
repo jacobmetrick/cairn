@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Cairn.Server.Data;
 
@@ -20,7 +21,8 @@ public sealed class CairnDb(DbContextOptions<CairnDb> options) : DbContext(optio
     public DbSet<UploadProblemRow> UploadProblems => Set<UploadProblemRow>();
 
     public static void Configure(DbContextOptionsBuilder options, string connection) =>
-        options.UseNpgsql(connection).UseSnakeCaseNamingConvention().UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
+        // Asked for Kerberos, Npgsql looks for a library the small image doesn't have, and says so on every connection.
+        options.UseNpgsql(new NpgsqlConnectionStringBuilder(connection) { GssEncryptionMode = GssEncryptionMode.Disable }.ConnectionString).UseSnakeCaseNamingConvention().UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -149,6 +151,7 @@ public sealed class CairnDb(DbContextOptions<CairnDb> options) : DbContext(optio
             t.Property(r => r.ProblemId).UseIdentityAlwaysColumn();
             t.HasOne<UserRow>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
             t.HasIndex(r => r.At);
+            t.HasIndex(r => new { r.UserId, r.Sha256 }).IsUnique(); // the same file again is no news
         });
     }
 }

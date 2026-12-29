@@ -48,7 +48,7 @@ step "Sign in"
 login bob ""
 cli me | grep -q "^bob on"
 if cli admin users > /dev/null 2>&1; then fail "bob is an admin"; fi
-login alice bob --admin
+ADMIN=1 login alice bob --admin
 cli me | grep -q "^alice on"
 cli admin users
 
@@ -75,6 +75,8 @@ step "Lose everything, and restore"
 docker compose stop cairn postgres; docker compose rm -f cairn postgres; docker volume rm cairn-data cairn-database
 ./restore.sh test/backup
 [ "$id_before" != "$(cli info | sed -n 's/^Server ID: *//p')" ] || fail "the server kept its ID"
+if cli me > /dev/null 2>&1; then fail "a token from the backup still works"; fi
+login alice ""
 cli list | sort > test/restored.txt; wc -l < test/restored.txt
 [ -z "$(comm -13 test/before.txt test/restored.txt)" ] || fail "runs that weren't there before"
 # Every file the restored database names is there: each run's files can be fetched.
