@@ -3,14 +3,14 @@ A mod's texts in each language (src\Cairn.Mods\Texts.cs), run by its T0: every l
 empty text, every key the code names exists and every key is named, the manifest's description is the English one, and each
 translation was made from the English as it is now (zhs.from.json: key and a hash of its English).
 
-  powershell -ExecutionPolicy Bypass -File tools\texts-check.ps1 -Mod playback|recorder [-Reviewed]
+  powershell -ExecutionPolicy Bypass -File tools\texts-check.ps1 -Mod playback|recorder|sync [-Reviewed]
 
 -Reviewed: after translating new or changed texts, records that they match today's English.
 #>
-param([Parameter(Mandatory)][ValidateSet('playback', 'recorder')][string]$Mod, [switch]$Reviewed)
+param([Parameter(Mandatory)][ValidateSet('playback', 'recorder', 'sync')][string]$Mod, [switch]$Reviewed)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$name = @{ playback = 'CairnPlayback'; recorder = 'CairnRecorder' }[$Mod]
+$name = @{ playback = 'CairnPlayback'; recorder = 'CairnRecorder'; sync = 'CairnSync' }[$Mod]
 $src = Join-Path $root "$Mod\src\$name"
 $dir = Join-Path $src 'Texts'
 $bad = New-Object Collections.Generic.List[string]

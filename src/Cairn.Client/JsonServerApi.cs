@@ -19,7 +19,7 @@ namespace Cairn.Client
     /// The server's calls as JSON, with nothing but the game's own .NET: the mod's way. The one file here with network code (src/t0.ps1). The caller
     /// makes the <see cref="HttpClient"/>, with the server's address, and decides whether it may go without HTTPS.
     /// </summary>
-    public sealed class JsonServerApi : IServerApi
+    public sealed class JsonServerApi : IServerApi, ISignInApi
     {
         private readonly HttpClient _http;
         private readonly string _token, _client;
@@ -85,6 +85,42 @@ namespace Cairn.Client
             {
                 Outcome = Choice<RegisterOutcome>(r?["outcome"], "REGISTER_OUTCOME_"), RunId = Text(r?["runId"]), Message = Text(r?["message"]),
             }).ToList();
+        }
+
+        public async Task<SignInStarted> StartSignInAsync(SignInRequest request, CancellationToken cancel)
+        {
+            var body = new JsonObject
+            {
+                ["client"] = new JsonObject { ["name"] = request.ClientName, ["version"] = request.ClientVersion },
+                ["computer"] = new JsonObject { ["id"] = request.ComputerId, ["name"] = request.ComputerName },
+                ["profileLabel"] = request.ProfileLabel,
+                ["profileKey"] = request.ProfileKey,
+                // No more than syncing needs: other mods can read this mod's files.
+                ["rights"] = new JsonArray("RIGHT_RUNS"),
+            };
+            var answer = await CallAsync(HttpMethod.Post, "v1/sign-ins", body, cancel).ConfigureAwait(false);
+            return new SignInStarted
+            {
+                UserCode = Text(answer["userCode"]), SignInUrl = Text(answer["signInUrl"]), ShortUrl = Text(answer["shortUrl"]), PollSecret = Text(answer["pollSecret"]),
+                ExpiresInSeconds = (int)Number(answer["expiresInSeconds"]), PollIntervalSeconds = (int)Number(answer["pollIntervalSeconds"]),
+            };
+        }
+
+        public async Task<SignInAnswer> PollSignInAsync(string pollSecret, CancellationToken cancel)
+        {
+            var answer = await CallAsync(HttpMethod.Post, "v1/sign-ins:poll", new JsonObject { ["pollSecret"] = pollSecret }, cancel).ConfigureAwait(false);
+            return new SignInAnswer
+            {
+                State = Choice<SignInOutcome>(answer["state"], "SIGN_IN_STATE_"), Token = Text(answer["token"]),
+                UserId = Text(answer["user"]?["userId"]), UserName = Text(answer["user"]?["displayName"]),
+            };
+        }
+
+        /// <summary>Ends the token on the server. One that had ended already is fine.</summary>
+        public async Task SignOutAsync(CancellationToken cancel)
+        {
+            try { await CallAsync(HttpMethod.Post, "v1/me:signOut", new JsonObject(), cancel).ConfigureAwait(false); }
+            catch (ServerException e) when (e.Status == 401) { }
         }
 
         private async Task<JsonNode> CallAsync(HttpMethod method, string path, JsonNode body, CancellationToken cancel)
