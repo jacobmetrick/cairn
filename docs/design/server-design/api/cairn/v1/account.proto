@@ -53,7 +53,7 @@ message Client {
 message Computer {
   // Random, made once by the client on that computer. It is no secret and no hardware ID.
   string id = 1;
-  // For people, such as "Desk PC". The player can change it.
+  // For people, such as "Desk PC". Updated on next sign-in if the player changes it.
   string name = 2;
 }
 

@@ -54,23 +54,24 @@ own data, and the host has a command on the server, where they can read the disk
 - **Unknown fields** are ignored, both ways. A client takes an unknown value of a list of choices as "unspecified".
 - **The server refuses choices it doesn't know,** with 400. So a client checks `features` before it uses something newer than version 1.
 - **IDs and page tokens** are opaque. A page token only works with the same filter.
+- **File names** on `RegisterTapes` and `RegisterRunFiles` must be plain base names (no `/`, `\`, `..`, control characters, or overlong names); rejected with `BAD_REQUEST` otherwise. Clients also validate file names before writing to disk.
 - **Repeating a call is safe,** except `CreateToken` and `CreateLink`, which make another one.
 
 ## 4. Files
 
 | Call | Details |
 |---|---|
-| `PUT /v1/files/{sha256}` | The bytes as they are, with `Content-Length`. Answers 204, whether or not anyone had the file before |
+| `PUT /v1/files/{sha256}` | The bytes as they are, with `Content-Length` (also enforced while streaming, never trusting the header alone). Answers 204, whether or not anyone had the file before. Retrying a file the caller already uploaded renews its day and answers 204 even at full storage |
 | `GET /v1/files/{sha256}` | Only the caller's own files, else 404. With `ETag`, parts (`Range`), and always as a download |
 | `GET /v1/me/export` | A zip with all tapes and `.run` files, the trash included, and a list as JSON |
-| `GET /s/{token}/{name}.cairn` (1.1) | The public link. No sign-in, limited requests. 404 when withdrawn or ended |
+| `GET /s/{token}/{name}.cairn` (1.1) | The public link. No sign-in, limited requests. 404 when withdrawn, ended, or while the run is in the trash |
 | `GET /healthz` | For Docker. Says nothing but whether the server and its database work |
 
 `{sha256}` is 64 lower-case hexadecimal characters.
 
 **Uploading:**
 
-1. `CheckFiles` with up to `max_check_items` files. For tapes, add the content hash, so that a recording the server has in another compression isn't sent again.
+1. `CheckFiles` with up to `max_check_items` files. For tapes, include `content_hash` and `recompressed`, so a recording the server already holds in equal or better compression isn't sent again, while a newly recompressed copy is still requested (`NEEDED`) if the server only holds an unrecompressed one.
 2. `PUT` the ones marked `NEEDED`.
 3. `RegisterTapes` or `RegisterRunFiles`, within a day.
 4. Look at each result. Only `NOT_SENT` is worth trying again at once.
@@ -96,7 +97,7 @@ own data, and the host has a command on the server, where they can read the disk
 4. Repeat while `more` is true.
 
 - **`run`:** fetch tapes that are missing here. With `trash_time`, remove the copies.
-- **`purged`:** remove the copies. With `merged_into_run_id`, the files are now part of that run.
+- **`purged`:** remove the copies, **unless** `merged_into_run_id` is set (the files moved to that run, so keep any cached file still referenced there). When merging, the server writes the surviving run's updated change number *before* the merged run's `purged` entry so a page boundary never drops and re-downloads the same tape.
 - **`AFTER_TOO_HIGH`:** start again from 0.
 - **After a new `server_id`,** copies the server doesn't mention are kept, and the Recorder's tapes are offered again with `CheckFiles`.
 

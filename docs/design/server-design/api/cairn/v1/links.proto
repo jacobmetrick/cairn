@@ -8,6 +8,7 @@ import "google/protobuf/timestamp.proto";
 // Version 1.1: public links to one tape. Every call needs RIGHT_LINKS. The link itself needs no token: see the API document.
 service LinkService {
   // Refused for tapes that may hold account IDs, are not read yet, or are in the trash.
+  // Trashing a linked run also makes GET /s/{token}/{name}.cairn answer 404 until restored.
   rpc CreateLink(CreateLinkRequest) returns (CreateLinkResponse) {
     option (google.api.http) = { post: "/v1/links" body: "*" };
   }

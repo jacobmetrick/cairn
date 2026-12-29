@@ -152,6 +152,7 @@ enum RunFileOrigin {
 }
 
 message OtherSeat {
+  // On a private server (v1). On a future public instance, gate behind mutual trust or omit to prevent seed-match enumeration.
   User user = 1;
   int32 seat = 2;
 }
@@ -172,6 +173,8 @@ message CheckFile {
   string sha256 = 1;
   // Tapes only, when the client can read it: finds a recording the server has under another file hash.
   string content_hash = 2;
+  // Tapes only: true when this copy is repacked (index key 6). Lets the server ask for a recompressed copy when it only holds an unrecompressed one.
+  bool recompressed = 3;
 }
 message CheckFilesResponse {
   // In the order of the request.
@@ -194,6 +197,7 @@ message RegisterTapesRequest {
 }
 message RegisterTape {
   string sha256 = 1;
+  // Base file name only (no path separators, "..", or control characters).
   string file_name = 2;
   // Somebody else played it.
   bool not_mine = 3;
@@ -206,6 +210,7 @@ message RegisterRunFilesRequest {
 }
 message RegisterRunFile {
   string sha256 = 1;
+  // Base file name only (no path separators, "..", or control characters).
   string file_name = 2;
   RunFileOrigin origin = 3;
   bool not_mine = 4;
@@ -261,7 +266,7 @@ message ListRunsResponse {
 }
 message ListedRun {
   Run run = 1;
-  // Runs taken over from this one, newest first, however deep. A branch whose source isn't listed is a run of its own.
+  // Active (untrashed) runs taken over from this one, newest first, however deep. A branch whose source isn't listed (missing or in the trash) appears as a top-level run of its own.
   repeated Run branches = 2;
 }
 

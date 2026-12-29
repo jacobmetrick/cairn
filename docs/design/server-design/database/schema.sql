@@ -122,16 +122,19 @@ create table runs (
     branch_time        timestamptz,                     -- set: made by Take over
     branch_source_file text,
     branch_source_hash bytea,
-    branch_source_run  uuid references runs on delete set null,
-    branch_root_run    uuid references runs on delete set null, -- the first run of a chain of branches
+    branch_source_run  uuid,
+    branch_root_run    uuid,                            -- the first run of a chain of branches
 
     unique (user_id, change_number),
-    unique (user_id, run_id)
+    unique (user_id, run_id),
+    foreign key (user_id, branch_source_run) references runs (user_id, run_id) on delete set null (branch_source_run),
+    foreign key (user_id, branch_root_run)   references runs (user_id, run_id) on delete set null (branch_root_run)
 );
 create index runs_by_time  on runs (user_id, list_time desc, run_id desc);
 create index runs_by_match on runs (match_key, start_time) where match_key is not null;
 create index runs_by_root  on runs (branch_root_run) where branch_root_run is not null;
 create index runs_by_source on runs (branch_source_run) where branch_source_run is not null;
+create index runs_by_branch_source_hash on runs (user_id, branch_source_hash) where branch_source_hash is not null;
 
 create table tapes (
     tape_id             uuid primary key,
@@ -151,11 +154,13 @@ create table tapes (
     read_by             integer not null,               -- the reader's version: an older one means "read it again"
     foreign key (user_id, run_id) references runs (user_id, run_id) on delete cascade,
     foreign key (user_id, sha256) references user_files (user_id, sha256),
+    unique (user_id, tape_id),
     unique (user_id, sha256),
     unique (user_id, content_hash)                      -- one recording once, however it is compressed
 );
 create index tapes_by_run     on tapes (user_id, run_id);
 create index tapes_to_reread  on tapes (read_by);
+create index tapes_not_read_yet on tapes (uploaded_at desc) where state = 2;
 
 create table run_files (
     run_file_id uuid primary key,
@@ -206,15 +211,17 @@ create table upload_problems (
     reason     text not null,
     message    text not null
 );
+create index upload_problems_by_time on upload_problems (at desc);
 
 -- ---- Version 1.1 ----
 
 create table links (
     link_id    uuid primary key,
     user_id    uuid not null references users on delete cascade,
-    tape_id    uuid not null references tapes on delete cascade,
+    tape_id    uuid not null,
     token      text not null unique,                    -- not hashed: lists show the address again
     created_at timestamptz not null default now(),
-    expires_at timestamptz
+    expires_at timestamptz,
+    foreign key (user_id, tape_id) references tapes (user_id, tape_id) on delete cascade
 );
 create index links_by_tape on links (tape_id);
