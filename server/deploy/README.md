@@ -6,7 +6,7 @@ This folder has an example with everything: the server, its database, [Authelia]
 
 ## What you need
 
-- A computer that is always on, with Docker and its Compose plugin, `openssl` and `bash`. A small one will do.
+- A computer that is always on, with Docker and its Compose and Buildx plugins, `openssl` and `bash`. A small one will do. Some Linux systems have Buildx in a package of its own, such as `docker-buildx` on Arch; without it the build stops at its first step.
 - Two names below one domain, such as `cairn.my.org` and `auth.my.org`, that lead to it. Signing in needs HTTPS, so IP addresses and `localhost` won't do, not even at home.
 
 ## Setting it up
