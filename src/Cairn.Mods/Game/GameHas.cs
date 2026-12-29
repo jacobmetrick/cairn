@@ -30,6 +30,7 @@ namespace Cairn.Mods
             (nameof(EncounterSeedReturned), new GameLine(0, 113)),
             (nameof(TreasureRounds), new GameLine(0, 114)),
             (nameof(ModStorage), new GameLine(0, 115)),
+            (nameof(OpenLink), new GameLine(0, 115)),
             (nameof(DreadStreakInHistory), new GameLine(0, 115)),
             (nameof(ShopExitMessage), new GameLine(0, 115)),
         };
@@ -84,6 +85,9 @@ namespace Cairn.Mods
 
         /// <summary>The game gives each mod a storage of its own (<c>ModStorage</c>); before, plain files in the same folder.</summary>
         public static bool ModStorage => On(nameof(ModStorage), Line);
+
+        /// <summary>The game opens an https page in the browser for a mod.</summary>
+        public static bool OpenLink => On(nameof(OpenLink), Line);
 
         /// <summary>A run's history entry holds the Dread streak, and the game's call that builds it takes one.</summary>
         public static bool DreadStreakInHistory => On(nameof(DreadStreakInHistory), Line);

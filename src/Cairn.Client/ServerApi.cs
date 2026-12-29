@@ -71,6 +71,9 @@ namespace Cairn.Client
     /// <summary>The server refused, or couldn't be reached. Decide by <see cref="Reason"/> (API document, section 7), never by the message.</summary>
     public sealed class ServerException : IOException
     {
+        /// <summary>This client's own reason: something answers at the address, but it is no Cairn Server.</summary>
+        public const string NotCairn = "NOT_A_CAIRN_SERVER";
+
         /// <summary>Such as <c>TOKEN_ENDED</c>; empty when there is none.</summary>
         public string Reason { get; }
         /// <summary>The HTTP status, 0 when there was no answer.</summary>
@@ -83,6 +86,6 @@ namespace Cairn.Client
         }
 
         /// <summary>The same call may work later: no answer, a busy server, or an error of its own.</summary>
-        public bool WorthRetrying => Status == 0 || Status == 429 || (Status >= 500 && Reason != "STORAGE_FULL");
+        public bool WorthRetrying => (Status == 0 && Reason != NotCairn) || Status == 429 || (Status >= 500 && Reason != "STORAGE_FULL");
     }
 }

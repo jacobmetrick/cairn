@@ -87,7 +87,7 @@ namespace Cairn.Client
         {
             var start = await _server.StartSignInAsync(request, cancel).ConfigureAwait(false);
             if (start.PollSecret.Length == 0 || start.UserCode.Length == 0 || !ServerAddress.MayOpen(start.SignInUrl, _allowHttp))
-                throw new ServerException("", 0, "The address answers, but not like a Cairn Server.");
+                throw new ServerException(ServerException.NotCairn, 0, "The address answers, but not like a Cairn Server.");
             show(start);
             var pause = TimeSpan.FromSeconds(Math.Clamp(start.PollIntervalSeconds, 1, 30));
             // By the pauses, not the clock, which a computer that slept or the player can move.

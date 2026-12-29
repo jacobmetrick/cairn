@@ -1,0 +1,140 @@
+using Cairn.Client;
+using Cairn.Mods;
+
+namespace CairnSync;
+
+internal enum ConnectStep { Idle, Starting, Waiting }
+
+/// <summary>What signing in needs of the network, so that tests can do without.</summary>
+internal interface IServers
+{
+    /// <summary>Without HTTPS too: a test setting.</summary>
+    bool AllowHttp { get; }
+    ISignInApi SignIn(string server);
+    Task<string> ServerIdAsync(string server, CancellationToken cancel);
+    Task SignOutAsync(Connection connection, CancellationToken cancel);
+}
+
+/// <summary>
+/// Signing one profile in, one at a time, for the settings panel: what it shows is <see cref="Step"/>, <see cref="Started"/> and
+/// <see cref="Problem"/>, and <see cref="Changed"/> says when to look again, on any thread. Game-free.
+/// </summary>
+internal sealed class Connector(Connections connections, IServers servers, string version, string computerName, Action<string> log)
+{
+    private readonly object _lock = new();
+    private CancellationTokenSource? _running;
+
+    public ConnectStep Step { get; private set; }
+    /// <summary>The profile that is being signed in.</summary>
+    public GameProfile? Profile { get; private set; }
+    /// <summary>While <see cref="ConnectStep.Waiting"/>.</summary>
+    public SignInStarted? Started { get; private set; }
+    /// <summary>The key of the text that says what went wrong last, or null.</summary>
+    public string? Problem { get; private set; }
+    public event Action? Changed;
+
+    /// <summary>Starts signing in. The task ends when that is over, and never fails.</summary>
+    public async Task ConnectAsync(GameProfile profile, string typed)
+    {
+        string? server = ServerAddress.Parse(typed, servers.AllowHttp);
+        CancellationTokenSource mine;
+        lock (_lock)
+        {
+            if (_running != null) return;
+            if (server == null)
+            {
+                Problem = typed.Trim().StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? "connect.no_https" : "connect.bad_address";
+                Tell();
+                return;
+            }
+            _running = mine = new CancellationTokenSource();
+            (Step, Profile, Started, Problem) = (ConnectStep.Starting, profile, null, null);
+        }
+        Tell();
+        string? problem;
+        try { problem = await SignInAsync(profile, server, mine.Token).ConfigureAwait(false); }
+        catch (OperationCanceledException) { problem = null; }
+        catch (ServerException e)
+        {
+            log($"Signing in failed: {(e.Reason.Length > 0 ? e.Reason : "status " + e.Status)}");
+            problem = ProblemOf(e);
+        }
+        catch (Exception e)
+        {
+            log($"Signing in failed: {e.GetType().Name}");
+            problem = "connect.failed";
+        }
+        lock (_lock)
+        {
+            if (_running == mine) _running = null;
+            (Step, Profile, Started, Problem) = (ConnectStep.Idle, null, null, problem);
+        }
+        mine.Dispose();
+        Tell();
+    }
+
+    private async Task<string?> SignInAsync(GameProfile profile, string server, CancellationToken cancel)
+    {
+        // First, as it also says whether there is a Cairn Server at all.
+        string serverId = await servers.ServerIdAsync(server, cancel).ConfigureAwait(false);
+        var request = new SignInRequest
+        {
+            ClientName = "cairn-sync", ClientVersion = version, ComputerId = connections.ComputerId, ComputerName = computerName,
+            ProfileLabel = "Profile " + profile.Number, ProfileKey = Connections.KeyOf(profile),
+        };
+        var answer = await new SignIn(servers.SignIn(server), servers.AllowHttp).RunAsync(request, started =>
+        {
+            lock (_lock) (Step, Started) = (ConnectStep.Waiting, started);
+            Tell();
+        }, cancel).ConfigureAwait(false);
+        if (answer.State == SignInOutcome.Refused) return "connect.refused";
+        if (answer.State != SignInOutcome.Done) return "connect.expired";
+        var made = new Connection(server, serverId, answer.Token, answer.UserId, answer.UserName);
+        // Cancelled in the last moment, or no place to keep it: the token must not stay behind on the server.
+        if (cancel.IsCancellationRequested || !connections.Set(profile, made))
+        {
+            await TrySignOutAsync(made).ConfigureAwait(false);
+            cancel.ThrowIfCancellationRequested();
+            return "connect.not_saved";
+        }
+        log($"{Connections.KeyOf(profile)} is connected.");
+        return null;
+    }
+
+    public void Cancel() { lock (_lock) _running?.Cancel(); }
+
+    /// <summary>Forgets the connection here, whatever the server says, and ends it there.</summary>
+    public async Task DisconnectAsync(GameProfile profile)
+    {
+        if (connections.Of(profile) is not { } old) return;
+        lock (_lock) Problem = connections.Set(profile, null) ? null : "connect.not_saved";
+        Tell();
+        if (Problem != null) return;
+        log($"{Connections.KeyOf(profile)} is disconnected.");
+        if (await TrySignOutAsync(old).ConfigureAwait(false)) return;
+        lock (_lock) Problem = "connect.still_listed";
+        Tell();
+    }
+
+    /// <summary>When the page is opened again, the last problem is old.</summary>
+    public void Forget() { lock (_lock) if (_running == null) Problem = null; }
+
+    private async Task<bool> TrySignOutAsync(Connection connection)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        try { await servers.SignOutAsync(connection, limit.Token).ConfigureAwait(false); return true; }
+        catch (Exception e) { log($"The server was not told of a sign-out: {e.GetType().Name}"); return false; }
+    }
+
+    private static string ProblemOf(ServerException e) => e switch
+    {
+        { Reason: ServerException.NotCairn } or { Reason: "", Status: >= 300 and < 500 and not 429 } => "connect.not_cairn",
+        { Status: 0 } => "connect.unreachable",
+        { Reason: "CLIENT_TOO_OLD" } => "connect.too_old",
+        { Reason: "NO_SIGN_IN" } => "connect.no_sign_in",
+        { Status: 429 } => "connect.too_often",
+        _ => "connect.failed",
+    };
+
+    private void Tell() => Changed?.Invoke();
+}

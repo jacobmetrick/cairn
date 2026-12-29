@@ -128,7 +128,7 @@ namespace Cairn.Client
             using var content = body == null ? null : new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
             string text = await SendAsync(method, path, content, cancel).ConfigureAwait(false);
             try { return JsonNode.Parse(text) as JsonObject ?? throw new JsonException("not an object"); }
-            catch (JsonException e) { throw new ServerException("", 0, "The address answers, but not like a Cairn Server.", e); }
+            catch (JsonException e) { throw new ServerException(ServerException.NotCairn, 0, "The address answers, but not like a Cairn Server.", e); }
         }
 
         private Task<string> SendAsync(HttpMethod method, string path, HttpContent content, CancellationToken cancel) => SendAsync(method, path, content, c => c.ReadAsStringAsync(cancel), cancel);

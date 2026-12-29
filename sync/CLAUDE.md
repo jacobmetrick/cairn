@@ -12,6 +12,11 @@ Sync"; both are final. Design: `../docs/design/server-design/gemini-server-desig
 - **Never touches** the Recorder's files; it reads them through `ModFiles.SiblingStorage`.
 - **Texts:** English and Chinese in `src/CairnSync/Texts/`, as in the other mods.
 
-T0: `powershell -ExecutionPolicy Bypass -File sync\t0.ps1` (about 10 s).
+- **Connections** (`connections.json`): one per profile of the game, by its folder name (`modded/profile1`), with a token that only allows syncing. Not in
+  `config.json`, which players show to others.
+- **Game-free parts** (`Connections`, `Connector`) have unit tests in `tests/CairnSync.Tests`; what needs the game is `Syncing`, `Browser` and the panel.
+- **Test settings** in `config.json`, never written by the mod: `allow_http` (a server without HTTPS), `allow_untested_game_version`.
+
+T0: `powershell -ExecutionPolicy Bypass -File sync\t0.ps1` (about 25 s).
 
 **In a test copy of the game:** `sts2env.ps1 new NAME -World cairn -Sync -CairnRef server-spec -Version v0.115.0` in sts2-envs.

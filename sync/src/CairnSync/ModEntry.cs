@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Cairn.Mods;
 using Godot;
+using HarmonyLib;
 using MegaCrit.Sts2.Core.Modding;
 
 namespace CairnSync;
@@ -8,6 +9,7 @@ namespace CairnSync;
 [ModInitializer(nameof(Initialize))]
 public static class ModEntry
 {
+    public const string HarmonyId = "cairnsync.CairnSync";
     public const string LogPrefix = "[Cairn Sync]";
 
     public static void Initialize()
@@ -30,8 +32,12 @@ public static class ModEntry
             var files = SyncStorage.Files;
             SyncConfig.Load();
             TextsInGame.Start(() => SyncConfig.Current.KeepEnglish);
-            Log($"Loaded {typeof(ModEntry).Assembly.GetName().Version?.ToString(3)} on game {GameGate.RunningVersion ?? "unknown"}. " +
-                $"Files are in {files.Label} in the game's account folder, through {ModFiles.Backend}. No server is connected, so nothing is sent.");
+            string version = typeof(ModEntry).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+            Syncing.Start(version);
+            var harmony = new Harmony(HarmonyId);
+            foreach (var type in GamePatches.Of(typeof(ModEntry).Assembly)) harmony.CreateClassProcessor(type).Patch();
+            Log($"Loaded {version} on game {GameGate.RunningVersion ?? "unknown"}. " +
+                $"Files are in {files.Label} in the game's account folder, through {ModFiles.Backend}. It talks only to servers entered in its settings.");
         }
         catch (Exception ex)
         {

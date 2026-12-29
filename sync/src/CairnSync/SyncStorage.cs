@@ -24,6 +24,9 @@ internal sealed class SyncConfig
     /// <summary>English texts whatever the game's language.</summary>
     [JsonPropertyName("keep_english")] public bool KeepEnglish { get; set; }
 
+    /// <summary>A test setting, off by default and not written: also use a server without HTTPS, where everything can be read on the way.</summary>
+    [JsonPropertyName("allow_http"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool AllowHttp { get; set; }
+
     /// <summary>A test setting, off by default and not written: run on a game version this build is not for. <see cref="GameGate"/> reads it; here so
     /// that a save keeps it.</summary>
     [JsonPropertyName(GameGate.OverrideKey), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool AllowUntestedGameVersion { get; set; }
