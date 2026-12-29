@@ -58,12 +58,37 @@ public sealed class SignInClientTests
     [Theory]
     [InlineData("steam://run/1")]
     [InlineData("http://cairn.my.org/connect")]
+    [InlineData("https://other.example/connect?code=ABCD-EFGH")]
+    [InlineData("https://cairn.my.org:8443/connect?code=ABCD-EFGH")]
+    [InlineData("https://cairn.my.org/elsewhere")]
+    [InlineData("https://user@cairn.my.org/connect")]
     [InlineData("")]
     public async Task It_never_shows_a_page_that_may_not_be_opened(string page)
     {
         var server = new Answers("DONE") { Page = page };
         await Assert.ThrowsAsync<ServerException>(() => server.SignIn().RunAsync(new SignInRequest(), _ => Assert.Fail("shown"), default));
         Assert.Equal(0, server.Polls);
+    }
+
+    [Fact]
+    public async Task It_refuses_a_short_address_on_another_origin()
+    {
+        var server = new Answers("DONE") { ShortPage = "https://other.example/connect" };
+        await Assert.ThrowsAsync<ServerException>(() => server.SignIn().RunAsync(new SignInRequest(), _ => Assert.Fail("shown"), default));
+        Assert.Equal(0, server.Polls);
+    }
+
+    [Fact]
+    public async Task Json_client_caps_downloaded_file_and_error_sizes()
+    {
+        using var bigFile = new HttpClient(new FixedHandler(HttpStatusCode.OK, new byte[2048])) { BaseAddress = new Uri("https://cairn.my.org") };
+        var api = new JsonServerApi(bigFile, "t", "cairn-sync/0.1.0", maxFileBytes: 1024);
+        await Assert.ThrowsAsync<ServerException>(() => api.GetFileAsync(new string('0', 64), default));
+
+        using var bigError = new HttpClient(new FixedHandler(HttpStatusCode.BadGateway, new byte[128 * 1024])) { BaseAddress = new Uri("https://cairn.my.org") };
+        var errApi = new JsonServerApi(bigError, "t", "cairn-sync/0.1.0");
+        var err = await Assert.ThrowsAsync<ServerException>(() => errApi.GetLimitsAsync(default));
+        Assert.Equal(502, err.Status);
     }
 
     [Fact]
@@ -78,17 +103,18 @@ public sealed class SignInClientTests
     {
         public int Polls;
         public string Page = "https://cairn.my.org/connect/ABCD-EFGH";
+        public string ShortPage = "https://cairn.my.org/connect";
         public readonly List<string> Bodies = [];
 
         public Cairn.Client.SignIn SignIn() => new(new JsonServerApi(new HttpClient(this) { BaseAddress = new Uri("https://cairn.my.org") }, "", "cairn-sync/0.1.0"), allowHttp: false,
-            (_, cancel) => { cancel.ThrowIfCancellationRequested(); return Task.CompletedTask; });
+            (_, cancel) => { cancel.ThrowIfCancellationRequested(); return Task.CompletedTask; }, serverAddress: "https://cairn.my.org");
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
         {
             Bodies.Add(await request.Content!.ReadAsStringAsync(cancel));
             JsonObject answer;
             if (request.RequestUri!.AbsolutePath == "/v1/sign-ins")
-                answer = new JsonObject { ["userCode"] = "ABCD-EFGH", ["signInUrl"] = Page, ["pollSecret"] = "secret", ["expiresInSeconds"] = 600, ["pollIntervalSeconds"] = 3, ["shortUrl"] = "https://cairn.my.org/connect" };
+                answer = new JsonObject { ["userCode"] = "ABCD-EFGH", ["signInUrl"] = Page, ["pollSecret"] = "secret", ["expiresInSeconds"] = 600, ["pollIntervalSeconds"] = 3, ["shortUrl"] = ShortPage };
             else
             {
                 Assert.Equal("secret", (string)JsonNode.Parse(Bodies[^1])!["pollSecret"]!);
@@ -98,5 +124,11 @@ public sealed class SignInClientTests
             }
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(answer.ToJsonString(), Encoding.UTF8, "application/json") };
         }
+    }
+
+    private sealed class FixedHandler(HttpStatusCode status, byte[] body) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel) =>
+            Task.FromResult(new HttpResponseMessage(status) { Content = new StreamContent(new MemoryStream(body)) });
     }
 }

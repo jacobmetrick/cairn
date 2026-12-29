@@ -148,8 +148,9 @@ public sealed class Commands
         var request = new StartSignInRequest { Client = new V1.Client { Name = "cairn-cli", Version = ServerConnection.Version }, Computer = new Computer { Id = _settings.ComputerId, Name = Environment.MachineName }, ProfileKey = "", Rights = { Right.Runs, Right.Purge, Right.Tokens } };
         if (_switches.Contains("--admin")) request.Rights.Add(Right.Admin);
         var start = await server.SignIn.StartSignInAsync(request, cancellationToken: cancel);
-        // The server names the page. Another scheme, or another site's program, must not be opened.
-        if (!Uri.TryCreate(start.SignInUrl, UriKind.Absolute, out var page) || (page.Scheme != Uri.UriSchemeHttps && !(page.Scheme == Uri.UriSchemeHttp && _switches.Contains("--allow-http")))) throw new UsageException("The server gave an address that can't be opened. Its host should check PublicUrl.");
+        // The server names the page. Another scheme, or another site's address, must not be opened.
+        if (!ServerAddress.MayOpen(start.SignInUrl, _switches.Contains("--allow-http"), _address)) throw new UsageException("The server gave an address that can't be opened. Its host should check PublicUrl.");
+        var page = new Uri(start.SignInUrl);
         bool opened = !_switches.Contains("--no-browser") && _browser(page.AbsoluteUri);
         await _output.WriteLineAsync($"{(opened ? "Your browser opens" : "Open this address in a browser, here or elsewhere")}: {page}");
         await _output.WriteLineAsync($"Connect only if it shows this code: {start.UserCode}");

@@ -21,15 +21,21 @@ namespace Cairn.Client
     /// </summary>
     public sealed class JsonServerApi : IServerApi, ISignInApi, IChangesApi
     {
+        public const long DefaultMaxFileBytes = 8 * 1024 * 1024;
+        private const long MaxJsonBytes = 4 * 1024 * 1024;
+        private const long MaxErrorBytes = 64 * 1024;
+
         private readonly HttpClient _http;
         private readonly string _token, _client;
+        private readonly long _maxFileBytes;
 
         /// <param name="client">Name and version, such as <c>cairn-sync/1.0.0</c>.</param>
-        public JsonServerApi(HttpClient http, string token, string client)
+        public JsonServerApi(HttpClient http, string token, string client, long maxFileBytes = DefaultMaxFileBytes)
         {
             _http = http;
             _token = token;
             _client = client;
+            _maxFileBytes = maxFileBytes;
         }
 
         public async Task<ServerLimits> GetLimitsAsync(CancellationToken cancel)
@@ -59,10 +65,10 @@ namespace Cairn.Client
             await SendAsync(HttpMethod.Put, "v1/files/" + sha256, content, cancel).ConfigureAwait(false);
         }
 
-        /// <summary>One file, checked against its hash.</summary>
+        /// <summary>One file, checked against its hash and size limit.</summary>
         public async Task<byte[]> GetFileAsync(string sha256, CancellationToken cancel)
         {
-            byte[] bytes = await SendAsync(HttpMethod.Get, "v1/files/" + sha256, null, c => c.ReadAsByteArrayAsync(cancel), cancel).ConfigureAwait(false);
+            byte[] bytes = await SendAsync(HttpMethod.Get, "v1/files/" + sha256, null, c => ReadBoundedAsync(c, _maxFileBytes, cancel), cancel).ConfigureAwait(false);
             if (!string.Equals(Convert.ToHexString(SHA256.HashData(bytes)), sha256, StringComparison.OrdinalIgnoreCase)) throw new ServerException("", 0, "The file didn't arrive whole.");
             return bytes;
         }
@@ -151,7 +157,8 @@ namespace Cairn.Client
             catch (JsonException e) { throw new ServerException(ServerException.NotCairn, 0, "The address answers, but not like a Cairn Server.", e); }
         }
 
-        private Task<string> SendAsync(HttpMethod method, string path, HttpContent content, CancellationToken cancel) => SendAsync(method, path, content, c => c.ReadAsStringAsync(cancel), cancel);
+        private Task<string> SendAsync(HttpMethod method, string path, HttpContent content, CancellationToken cancel) =>
+            SendAsync(method, path, content, async c => Encoding.UTF8.GetString(await ReadBoundedAsync(c, MaxJsonBytes, cancel).ConfigureAwait(false)), cancel);
 
         private async Task<T> SendAsync<T>(HttpMethod method, string path, HttpContent content, Func<HttpContent, Task<T>> read, CancellationToken cancel)
         {
@@ -162,11 +169,28 @@ namespace Cairn.Client
             {
                 using var answer = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
                 if (answer.IsSuccessStatusCode) return await read(answer.Content).ConfigureAwait(false);
-                throw Error((int)answer.StatusCode, await answer.Content.ReadAsStringAsync(cancel).ConfigureAwait(false));
+                string errorText;
+                try { errorText = Encoding.UTF8.GetString(await ReadBoundedAsync(answer.Content, MaxErrorBytes, cancel).ConfigureAwait(false)); }
+                catch (ServerException) { errorText = ""; }
+                throw Error((int)answer.StatusCode, errorText);
             }
             catch (HttpRequestException e) { throw new ServerException("", 0, "The server can't be reached.", e); }
             catch (OperationCanceledException e) when (!cancel.IsCancellationRequested) { throw new ServerException("", 0, "The server didn't answer in time.", e); }
             catch (IOException e) when (e is not ServerException) { throw new ServerException("", 0, "The connection to the server broke off.", e); }
+        }
+
+        private static async Task<byte[]> ReadBoundedAsync(HttpContent content, long max, CancellationToken cancel)
+        {
+            if (content.Headers.ContentLength > max) throw new ServerException("", 0, "The server's answer is larger than allowed.");
+            using var stream = await content.ReadAsStreamAsync(cancel).ConfigureAwait(false);
+            using var memory = new MemoryStream();
+            byte[] buffer = new byte[16 * 1024];
+            for (int read; (read = await stream.ReadAsync(buffer, 0, buffer.Length, cancel).ConfigureAwait(false)) > 0;)
+            {
+                if (memory.Length + read > max) throw new ServerException("", 0, "The server's answer is larger than allowed.");
+                memory.Write(buffer, 0, read);
+            }
+            return memory.ToArray();
         }
 
         /// <summary>The server's error, or the bare status when something else answered, such as a proxy.</summary>

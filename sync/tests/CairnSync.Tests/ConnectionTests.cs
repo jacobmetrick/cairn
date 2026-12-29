@@ -175,9 +175,20 @@ public sealed class ConnectionTests
         Assert.Equal(away ? [] : ["secret-a"], _servers.SignedOut);
     }
 
+    [Fact]
+    public async Task A_sign_in_page_on_another_origin_is_refused()
+    {
+        _servers.SignInUrl = "https://evil.example/connect?code=ABCD-EFGH";
+        var c = Open();
+        var connector = Connector(c);
+        await connector.ConnectAsync(One, "cairn.my.org");
+        Assert.Equal(("connect.not_cairn", null), (connector.Problem, c.Of(One)));
+    }
+
     private sealed class Servers : IServers, ISignInApi
     {
         public ServerException? Fails;
+        public string SignInUrl = "https://cairn.my.org/connect/x";
         public SignInOutcome Ends = SignInOutcome.Done;
         public bool SignOutFails;
         public Action? AsTokenIsGiven;
@@ -195,7 +206,7 @@ public sealed class ConnectionTests
         public Task<SignInStarted> StartSignInAsync(SignInRequest request, CancellationToken cancel)
         {
             Asked = request;
-            return Task.FromResult(new SignInStarted { UserCode = "ABCD-EFGH", SignInUrl = "https://cairn.my.org/connect/x", ShortUrl = "https://cairn.my.org/connect", PollSecret = "p", ExpiresInSeconds = 2, PollIntervalSeconds = 1 });
+            return Task.FromResult(new SignInStarted { UserCode = "ABCD-EFGH", SignInUrl = SignInUrl, ShortUrl = "https://cairn.my.org/connect", PollSecret = "p", ExpiresInSeconds = 2, PollIntervalSeconds = 1 });
         }
 
         public Task<SignInAnswer> PollSignInAsync(string secret, CancellationToken cancel)

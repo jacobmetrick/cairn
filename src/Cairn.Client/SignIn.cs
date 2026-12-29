@@ -21,8 +21,18 @@ namespace Cairn.Client
             return MayOpen(uri, allowHttp) ? uri.GetLeftPart(UriPartial.Authority).ToLowerInvariant() : null;
         }
 
-        /// <summary>Whether a page the server names may be opened: another scheme could start another program.</summary>
-        public static bool MayOpen(string page, bool allowHttp) => Uri.TryCreate(page, UriKind.Absolute, out var uri) && MayOpen(uri, allowHttp);
+        /// <summary>
+        /// Whether a sign-in page the server names may be opened: allowed scheme, no userinfo, path <c>/connect</c>, and (when <paramref name="server"/> is
+        /// given) the exact same origin as the server the player entered.
+        /// </summary>
+        public static bool MayOpen(string page, bool allowHttp, string server = null)
+        {
+            if (!Uri.TryCreate(page, UriKind.Absolute, out var uri) || !MayOpen(uri, allowHttp) || uri.UserInfo.Length > 0) return false;
+            if (uri.AbsolutePath != "/connect" && !uri.AbsolutePath.StartsWith("/connect/", StringComparison.Ordinal)) return false;
+            if (string.IsNullOrEmpty(server)) return true;
+            return Uri.TryCreate(server, UriKind.Absolute, out var own)
+                && string.Equals(uri.GetLeftPart(UriPartial.Authority), own.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase);
+        }
 
         private static bool MayOpen(Uri uri, bool allowHttp) => uri.Scheme == Uri.UriSchemeHttps || (allowHttp && uri.Scheme == Uri.UriSchemeHttp);
     }
@@ -71,13 +81,16 @@ namespace Cairn.Client
     {
         private readonly ISignInApi _server;
         private readonly bool _allowHttp;
+        private readonly string _serverAddress;
         private readonly Func<TimeSpan, CancellationToken, Task> _wait;
 
         /// <param name="wait">For tests; else it really waits.</param>
-        public SignIn(ISignInApi server, bool allowHttp, Func<TimeSpan, CancellationToken, Task> wait = null)
+        /// <param name="serverAddress">The server address the player entered; when set, the sign-in page must share its origin.</param>
+        public SignIn(ISignInApi server, bool allowHttp, Func<TimeSpan, CancellationToken, Task> wait = null, string serverAddress = null)
         {
             _server = server;
             _allowHttp = allowHttp;
+            _serverAddress = serverAddress;
             _wait = wait ?? Task.Delay;
         }
 
@@ -86,7 +99,8 @@ namespace Cairn.Client
         public async Task<SignInAnswer> RunAsync(SignInRequest request, Action<SignInStarted> show, CancellationToken cancel)
         {
             var start = await _server.StartSignInAsync(request, cancel).ConfigureAwait(false);
-            if (start.PollSecret.Length == 0 || start.UserCode.Length == 0 || !ServerAddress.MayOpen(start.SignInUrl, _allowHttp))
+            if (start.PollSecret.Length == 0 || start.UserCode.Length == 0 || !ServerAddress.MayOpen(start.SignInUrl, _allowHttp, _serverAddress)
+                || (start.ShortUrl.Length > 0 && !ServerAddress.MayOpen(start.ShortUrl, _allowHttp, _serverAddress)))
                 throw new ServerException(ServerException.NotCairn, 0, "The address answers, but not like a Cairn Server.");
             show(start);
             var pause = TimeSpan.FromSeconds(Math.Clamp(start.PollIntervalSeconds, 1, 30));

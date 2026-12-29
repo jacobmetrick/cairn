@@ -16,10 +16,10 @@ internal sealed class ServerConnection(string version) : IServers
         {
             if (!_clients.TryGetValue(server, out var http))
             {
-                // No cookies, and no following elsewhere: the token is for this server alone.
+                // No cookies, no redirects, and no web-level decompression (tapes are already Brotli, and responses are byte-capped).
                 var handler = new SocketsHttpHandler
                 {
-                    AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = DecompressionMethods.All,
+                    AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = DecompressionMethods.None,
                     ConnectTimeout = TimeSpan.FromSeconds(15), PooledConnectionLifetime = TimeSpan.FromMinutes(10),
                 };
                 _clients[server] = http = new HttpClient(handler) { BaseAddress = new Uri(server), Timeout = TimeSpan.FromMinutes(5) };

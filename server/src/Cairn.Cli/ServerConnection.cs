@@ -25,10 +25,10 @@ public sealed class ServerConnection : IDisposable
     private ServerConnection(Uri address, string token)
     {
         Token = token;
-        Http = new HttpClient { BaseAddress = address, Timeout = TimeSpan.FromMinutes(5) };
+        Http = new HttpClient(NewHandler()) { BaseAddress = address, Timeout = TimeSpan.FromMinutes(5) };
         Channel = GrpcChannel.ForAddress(address, new GrpcChannelOptions
         {
-            HttpClient = new HttpClient(new Headers(token, new GrpcWebHandler(GrpcWebMode.GrpcWeb, new HttpClientHandler()))),
+            HttpClient = new HttpClient(new Headers(token, new GrpcWebHandler(GrpcWebMode.GrpcWeb, NewHandler()))),
             DisposeHttpClient = true,
             HttpVersion = System.Net.HttpVersion.Version11,
             HttpVersionPolicy = HttpVersionPolicy.RequestVersionExact,
@@ -40,6 +40,14 @@ public sealed class ServerConnection : IDisposable
         Account = new AccountService.AccountServiceClient(Channel);
         Admin = new AdminService.AdminServiceClient(Channel);
     }
+
+    private static SocketsHttpHandler NewHandler() => new()
+    {
+        AllowAutoRedirect = false,
+        UseCookies = false,
+        AutomaticDecompression = System.Net.DecompressionMethods.None,
+        ConnectTimeout = TimeSpan.FromSeconds(15),
+    };
 
     public static ServerConnection Open(string address, bool allowHttp, string token = "")
     {

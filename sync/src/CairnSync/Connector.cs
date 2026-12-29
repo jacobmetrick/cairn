@@ -89,7 +89,7 @@ internal sealed class Connector(Connections connections, IServers servers, strin
             ClientName = "cairn-sync", ClientVersion = version, ComputerId = connections.ComputerId, ComputerName = computerName,
             ProfileLabel = "Profile " + profile.Number, ProfileKey = Connections.KeyOf(profile),
         };
-        var answer = await new SignIn(servers.SignIn(server), servers.AllowHttp).RunAsync(request, started =>
+        var answer = await new SignIn(servers.SignIn(server), servers.AllowHttp, serverAddress: server).RunAsync(request, started =>
         {
             lock (_lock) (Step, Started) = (ConnectStep.Waiting, started);
             Tell();
