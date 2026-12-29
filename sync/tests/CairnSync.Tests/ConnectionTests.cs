@@ -186,6 +186,7 @@ public sealed class ConnectionTests
         public readonly List<string> SignedOut = [];
 
         public bool AllowHttp => false;
+        public IServerApi Files(Connection connection) => throw new NotSupportedException();
         public ISignInApi SignIn(string server) => this;
         public Task<string> ServerIdAsync(string server, CancellationToken cancel) { Calls++; return Fails != null ? throw Fails : Task.FromResult("server-id"); }
         public Task SignOutAsync(Connection c, CancellationToken cancel) { if (SignOutFails) throw new ServerException("", 0, ""); SignedOut.Add(c.Token); return Task.CompletedTask; }

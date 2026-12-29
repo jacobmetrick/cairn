@@ -30,6 +30,8 @@ internal sealed class ServerConnection(string version) : IServers
 
     private readonly Dictionary<string, HttpClient> _clients = new();
 
+    public IServerApi Files(Connection connection) => Open(connection.Server, connection.Token);
+
     public ISignInApi SignIn(string server) => Open(server, "");
 
     public async Task<string> ServerIdAsync(string server, CancellationToken cancel)

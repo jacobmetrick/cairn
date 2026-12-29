@@ -12,6 +12,12 @@
   <ItemGroup>
     <Compile Include="../../src/CairnSync/Connections.cs" Link="Sync/Connections.cs" />
     <Compile Include="../../src/CairnSync/Connector.cs" Link="Sync/Connector.cs" />
+    <!-- Made-up tapes: the server tests' own. -->
+    <Compile Include="../../../server/tests/Cairn.Server.Tests/MadeUp.cs" Link="MadeUp.cs" />
+    <Compile Include="../../src/CairnSync/Ledger.cs" Link="Sync/Ledger.cs" />
+    <Compile Include="../../src/CairnSync/Outbox.cs" Link="Sync/Outbox.cs" />
+    <Compile Include="../../src/CairnSync/Syncer.cs" Link="Sync/Syncer.cs" />
+    <Compile Include="../../../src/Cairn.Mods/TapeProfiles.cs" Link="Cairn.Mods/TapeProfiles.cs" />
     <Compile Include="../../../src/Cairn.Mods/ModFiles.cs" Link="Cairn.Mods/ModFiles.cs" />
     <Compile Include="../../../src/Cairn.Mods/GameProfile.cs" Link="Cairn.Mods/GameProfile.cs" />
   </ItemGroup>

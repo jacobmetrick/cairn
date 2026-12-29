@@ -14,7 +14,7 @@ namespace CairnSync;
 /// </summary>
 internal static class ModsScreenSettings
 {
-    public const string PanelName = "CairnSyncSettings", AddressName = "CairnServerAddress", CodeName = "CairnSignInCode";
+    public const string PanelName = "CairnSyncSettings", AddressName = "CairnServerAddress", CodeName = "CairnSignInCode", StateName = "CairnSyncState", WaitingName = "CairnSyncWaiting";
     public const string ConnectName = "CairnConnect", CancelName = "CairnCancel", DisconnectName = "CairnDisconnect", OpenName = "CairnOpenPage", CopyName = "CairnCopyAddress";
 
     private static readonly Color Warning = new(1f, 0.62f, 0.45f);
@@ -124,8 +124,15 @@ internal static class ModsScreenSettings
         {
             Head(box, Texts.Get("connect.done", profile.Number, connection.UserName));
             box.AddChild(Named(TextsInGame.Label(Texts.Get("connect.server", new Uri(connection.Server).Authority), ModsScreenPanel.Regular, 16, ModsScreenPanel.Cream, wrap: true), "CairnServer"));
+            var state = Syncing.Syncer.StateOf(profile);
+            string? wrong = connection.Ended ? "sync.ended" : state.Problem;
+            if (wrong != null) Named(Line(box, wrong, Warning), StateName);
+            else if (state.Waiting == 0) Named(Line(box, "sync.done", ModsScreenPanel.Cream), StateName);
+            if (state.Waiting > 0) box.AddChild(Named(TextsInGame.Label(Texts.Get("sync.waiting", state.Waiting), ModsScreenPanel.Regular, 16, ModsScreenPanel.Cream, wrap: true), WaitingName));
             Line(box, "connect.other_profiles", ModsScreenPanel.Muted);
-            Row(box).AddChild(Button(DisconnectName, "connect.disconnect", () => _ = connector.DisconnectAsync(profile)));
+            var row = Row(box);
+            if (connection.Ended) row.AddChild(Button(ConnectName, "connect.sign_in", () => { (_opened, _didOpen, _copied) = (null, false, false); _ = connector.ConnectAsync(profile, connection.Server); }));
+            row.AddChild(Button(DisconnectName, "connect.disconnect", () => _ = connector.DisconnectAsync(profile)));
         }
         else
         {

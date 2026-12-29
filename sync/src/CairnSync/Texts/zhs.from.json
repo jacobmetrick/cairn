@@ -31,6 +31,14 @@
   "connect.expired": "e1057f3e",
   "connect.not_saved": "9a4e486e",
   "connect.still_listed": "dadbbdaa",
+  "sync.done": "89bebe21",
+  "sync.waiting": "a5555f73",
+  "sync.away": "71ca1e84",
+  "sync.failed": "19dbcf67",
+  "sync.full": "193f92ac",
+  "sync.ended": "c66dd450",
+  "sync.too_old": "bb3317ee",
+  "sync.storage": "e0a82c8b",
   "settings.machine_translated": "0b92b8ec",
   "settings.keep_english": "37f44e20"
 }

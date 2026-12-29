@@ -31,6 +31,14 @@
   "connect.expired": "代码已过期。请重新登录。",
   "connect.not_saved": "无法在这台电脑上保存连接，因此没有任何更改。",
   "connect.still_listed": "已在此处断开连接。未能通知服务器，因此在你于服务器上移除之前，它仍会列出这台电脑。",
+  "sync.done": "新的游戏记录会在结束时发送。目前没有等待发送的内容。",
+  "sync.waiting": "等待发送的文件：{0}",
+  "sync.away": "目前无法连接到服务器。Cairn Sync 会自动重试。",
+  "sync.failed": "服务器出现问题。Cairn Sync 会自动重试。",
+  "sync.full": "你在服务器上的存储空间已满。游戏记录会保留在这台电脑上，有空间后再发送。",
+  "sync.ended": "服务器已让这台电脑退出登录。请重新登录以继续。",
+  "sync.too_old": "此版本的 Cairn Sync 对该服务器来说太旧。请更新模组。",
+  "sync.storage": "Cairn Sync 目前无法使用自己的文件，或者这些文件来自更新的版本。不会发送任何内容。",
   "settings.machine_translated": "中文由机器翻译，可能有误。如发现错误，请告诉我们：discord.gg/7YFtcpJ8Bk",
   "settings.keep_english": "此模组保持英文界面"
 }

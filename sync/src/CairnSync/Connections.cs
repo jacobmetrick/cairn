@@ -8,6 +8,11 @@ namespace CairnSync;
 /// <summary>One of the game's profiles, connected to a user of a server.</summary>
 internal sealed record Connection(string Server, string ServerId, string Token, string UserId, string UserName)
 {
+    /// <summary>When the profile was connected (Unix seconds): runs recorded from then on are sent without asking.</summary>
+    public long Since { get; init; }
+    /// <summary>The server no longer takes the token: the player has to sign in again, and nothing is sent until then.</summary>
+    public bool Ended { get; init; }
+
     /// <summary>Never the token, should a connection end up in a message.</summary>
     public override string ToString() => "a connection";
 }
@@ -60,9 +65,27 @@ internal sealed class Connections
         lock (_lock)
         {
             if (Profiles[KeyOf(profile)] is not JsonObject p) return null;
-            var c = new Connection(Text(p["server"]), Text(p["server_id"]), Text(p["token"]), Text(p["user_id"]), Text(p["user_name"]));
+            var c = new Connection(Text(p["server"]), Text(p["server_id"]), Text(p["token"]), Text(p["user_id"]), Text(p["user_name"]))
+            {
+                Since = p["since"] is JsonValue s && s.TryGetValue(out long since) ? since : long.MaxValue,
+                Ended = p["ended"] is JsonValue e && e.TryGetValue(out bool ended) && ended,
+            };
             return c.Server.Length > 0 && c.Token.Length > 0 && c.UserId.Length > 0 ? c : null;
         }
+    }
+
+    /// <summary>Every connected profile.</summary>
+    public IReadOnlyList<(GameProfile Profile, Connection Connection)> All()
+    {
+        List<string> keys;
+        lock (_lock) keys = Profiles.Select(p => p.Key).ToList();
+        return keys.Select(GameProfile.FromFolder).Where(p => p != null).Select(p => (p!, Of(p!))).Where(c => c.Item2 != null).Select(c => (c.Item1, c.Item2!)).ToList();
+    }
+
+    /// <summary>Notes that a token has ended, unless the profile has another one by now.</summary>
+    public void MarkEnded(GameProfile profile, string token)
+    {
+        lock (_lock) if (Of(profile) is { } c && c.Token == token) Set(profile, c with { Ended = true });
     }
 
     /// <summary>Connects the profile, or disconnects it with null. False: it could not be saved, and nothing changed.</summary>
@@ -78,6 +101,7 @@ internal sealed class Connections
                 profiles[KeyOf(profile)] = new JsonObject
                 {
                     ["server"] = to.Server, ["server_id"] = to.ServerId, ["token"] = to.Token, ["user_id"] = to.UserId, ["user_name"] = to.UserName,
+                    ["since"] = to.Since, ["ended"] = to.Ended,
                 };
             try { _files.Write(FileName, Encoding.UTF8.GetBytes(next.ToJsonString())); }
             catch (Exception e) when (IsStorage(e))

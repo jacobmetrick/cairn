@@ -13,15 +13,18 @@ internal interface IServers
     ISignInApi SignIn(string server);
     Task<string> ServerIdAsync(string server, CancellationToken cancel);
     Task SignOutAsync(Connection connection, CancellationToken cancel);
+    /// <summary>The calls for sending, with the connection's token.</summary>
+    IServerApi Files(Connection connection);
 }
 
 /// <summary>
 /// Signing one profile in, one at a time, for the settings panel: what it shows is <see cref="Step"/>, <see cref="Started"/> and
 /// <see cref="Problem"/>, and <see cref="Changed"/> says when to look again, on any thread. Game-free.
 /// </summary>
-internal sealed class Connector(Connections connections, IServers servers, string version, string computerName, Action<string> log)
+internal sealed class Connector(Connections connections, IServers servers, string version, string computerName, Action<string> log, Func<long>? now = null)
 {
     private readonly object _lock = new();
+    private readonly Func<long> _now = now ?? (() => DateTimeOffset.UtcNow.ToUnixTimeSeconds());
     private CancellationTokenSource? _running;
 
     public ConnectStep Step { get; private set; }
@@ -32,6 +35,7 @@ internal sealed class Connector(Connections connections, IServers servers, strin
     /// <summary>The key of the text that says what went wrong last, or null.</summary>
     public string? Problem { get; private set; }
     public event Action? Changed;
+    public event Action<GameProfile>? Connected, Disconnected;
 
     /// <summary>Starts signing in. The task ends when that is over, and never fails.</summary>
     public async Task ConnectAsync(GameProfile profile, string typed)
@@ -89,7 +93,10 @@ internal sealed class Connector(Connections connections, IServers servers, strin
         }, cancel).ConfigureAwait(false);
         if (answer.State == SignInOutcome.Refused) return "connect.refused";
         if (answer.State != SignInOutcome.Done) return "connect.expired";
-        var made = new Connection(server, serverId, answer.Token, answer.UserId, answer.UserName);
+        // Signing in again as the same user goes on where it stopped: runs played meanwhile are new too.
+        var before = connections.Of(profile);
+        long since = before != null && before.Server == server && before.UserId == answer.UserId ? before.Since : _now();
+        var made = new Connection(server, serverId, answer.Token, answer.UserId, answer.UserName) { Since = since };
         // Cancelled in the last moment, or no place to keep it: the token must not stay behind on the server.
         if (cancel.IsCancellationRequested || !connections.Set(profile, made))
         {
@@ -98,6 +105,7 @@ internal sealed class Connector(Connections connections, IServers servers, strin
             return "connect.not_saved";
         }
         log($"{Connections.KeyOf(profile)} is connected.");
+        Connected?.Invoke(profile);
         return null;
     }
 
@@ -111,6 +119,7 @@ internal sealed class Connector(Connections connections, IServers servers, strin
         Tell();
         if (Problem != null) return;
         log($"{Connections.KeyOf(profile)} is disconnected.");
+        Disconnected?.Invoke(profile);
         if (await TrySignOutAsync(old).ConfigureAwait(false)) return;
         lock (_lock) Problem = "connect.still_listed";
         Tell();
