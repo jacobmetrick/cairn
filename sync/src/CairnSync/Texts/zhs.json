@@ -25,6 +25,7 @@
   "connect.no_https": "服务器必须使用 HTTPS。请输入不带 http:// 的地址。",
   "connect.unreachable": "无法连接到服务器。请检查地址和网络连接。",
   "connect.not_cairn": "该地址有响应，但不是 Cairn 服务器。",
+  "connect.other_address": "该服务器自己的地址是 {0}。请改为输入这个地址。",
   "connect.too_old": "此版本的 Cairn Sync 过旧，无法用于该服务器。请更新模组。",
   "connect.no_sign_in": "该服务器尚未设置登录功能。请联系服务器管理员。",
   "connect.too_often": "尝试次数过多。请等待一分钟后重试。",

@@ -8,6 +8,7 @@ Sync"; both are final. Design: `../docs/design/server-design/gemini-server-desig
 - **Storage:** `ModFiles.For("CairnSync")`, opened as the mod loads, never later: Playback reads this storage, and the first to open a mod's
   storage in a launch empties its `scratch/`.
 - **It talks only to the server the player enters.** `HttpClient` is made in one file, `ServerConnection.cs`; the calls are in `../src/Cairn.Client/`.
+- **The sign-in page must be at the address the player entered,** so that a server can't pass them on to another one's page. If it isn't, the panel names the address to enter.
 - **Never logged:** tokens, the server's address, user names, full paths (they hold the account's number), an exception's own text when it comes from storage.
 - **Never touches** the Recorder's files; it reads them through `ModFiles.SiblingStorage`.
 - **Texts:** English and Chinese in `src/CairnSync/Texts/`, as in the other mods.

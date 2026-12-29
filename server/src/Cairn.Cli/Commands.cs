@@ -149,7 +149,7 @@ public sealed class Commands
         if (_switches.Contains("--admin")) request.Rights.Add(Right.Admin);
         var start = await server.SignIn.StartSignInAsync(request, cancellationToken: cancel);
         // The server names the page. Another scheme, or another site's address, must not be opened.
-        if (!ServerAddress.MayOpen(start.SignInUrl, _switches.Contains("--allow-http"), _address)) throw new UsageException("The server gave an address that can't be opened. Its host should check PublicUrl.");
+        if (!ServerAddress.MayOpen(start.SignInUrl, _switches.Contains("--allow-http"), _address)) throw new UsageException(ServerAddress.Refusal(start.SignInUrl, _switches.Contains("--allow-http")) is { Reason: ServerException.OtherAddress } other ? other.Message : "The server gave an address that can't be opened. Its host should check PublicUrl.");
         var page = new Uri(start.SignInUrl);
         bool opened = !_switches.Contains("--no-browser") && _browser(page.AbsoluteUri);
         await _output.WriteLineAsync($"{(opened ? "Your browser opens" : "Open this address in a browser, here or elsewhere")}: {page}");

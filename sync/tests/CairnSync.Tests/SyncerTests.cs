@@ -415,6 +415,17 @@ public sealed class SyncerTests
     }
 
     [Fact]
+    public async Task A_tape_too_large_to_fetch_does_not_keep_the_others_away()
+    {
+        _servers.TooLarge.Add(_servers.Other("alice", "r1", "LARGE.cairn", new MadeUp()).Sha256);
+        _servers.Other("alice", "r2", "NEXT.cairn", new MadeUp { Seed = "B" });
+        await Look();
+        Assert.Equal(["NEXT.cairn"], Copied(One));
+        await Look();
+        Assert.Equal(2, _servers.Fetched);
+    }
+
+    [Fact]
     public async Task Names_from_the_server_never_lead_elsewhere()
     {
         _servers.Other("alice", "r1", "../../evil.cairn", new MadeUp());
@@ -492,6 +503,7 @@ public sealed class SyncerTests
         public readonly Dictionary<string, List<ServerChange>> Changed = [];
         public readonly Dictionary<string, byte[]> Bytes = [];
         public string ServerId = "s1";
+        public readonly HashSet<string> TooLarge = [];
         public int Fetched;
         /// <summary>The tokens that asked for changes.</summary>
         public readonly List<string> Asked = [];
@@ -524,6 +536,7 @@ public sealed class SyncerTests
             public Task<byte[]> GetFileAsync(string sha256, CancellationToken cancel)
             {
                 all.Fetched++;
+                if (all.TooLarge.Contains(sha256)) throw new ServerException(ServerException.TooLarge, 0, "");
                 return all.Bytes.TryGetValue(sha256, out var bytes) ? Task.FromResult(bytes) : throw new ServerException("NOT_FOUND", 404, "");
             }
         }

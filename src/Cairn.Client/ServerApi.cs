@@ -106,11 +106,17 @@ namespace Cairn.Client
     {
         /// <summary>This client's own reason: something answers at the address, but it is no Cairn Server.</summary>
         public const string NotCairn = "NOT_A_CAIRN_SERVER";
+        /// <summary>This client's own reason: the answer is larger than it takes.</summary>
+        public const string TooLarge = "ANSWER_TOO_LARGE";
+        /// <summary>This client's own reason: the server signs people in at another address, which is in <see cref="Address"/>.</summary>
+        public const string OtherAddress = "OTHER_ADDRESS";
 
         /// <summary>Such as <c>TOKEN_ENDED</c>; empty when there is none.</summary>
         public string Reason { get; }
         /// <summary>The HTTP status, 0 when there was no answer.</summary>
         public int Status { get; }
+        /// <summary>With <see cref="OtherAddress"/>: the one to enter, such as <c>cairn.my.org</c>. Never logged.</summary>
+        public string Address { get; set; } = "";
 
         public ServerException(string reason, int status, string message, Exception inner = null) : base(message, inner)
         {
@@ -119,6 +125,6 @@ namespace Cairn.Client
         }
 
         /// <summary>The same call may work later: no answer, a busy server, or an error of its own.</summary>
-        public bool WorthRetrying => (Status == 0 && Reason != NotCairn) || Status == 429 || (Status >= 500 && Reason != "STORAGE_FULL");
+        public bool WorthRetrying => (Status == 0 && Reason != NotCairn && Reason != TooLarge) || Status == 429 || (Status >= 500 && Reason != "STORAGE_FULL");
     }
 }

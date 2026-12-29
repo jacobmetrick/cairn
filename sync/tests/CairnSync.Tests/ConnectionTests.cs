@@ -98,6 +98,7 @@ public sealed class ConnectionTests
     [Theory]
     [InlineData("", 0, "connect.unreachable")]
     [InlineData(ServerException.NotCairn, 0, "connect.not_cairn")]
+    [InlineData(ServerException.TooLarge, 0, "connect.not_cairn")]
     [InlineData("", 404, "connect.not_cairn")]
     [InlineData("", 302, "connect.not_cairn")]
     [InlineData("CLIENT_TOO_OLD", 400, "connect.too_old")]
@@ -176,13 +177,19 @@ public sealed class ConnectionTests
     }
 
     [Fact]
-    public async Task A_sign_in_page_on_another_origin_is_refused()
+    public async Task A_server_that_signs_in_at_another_address_is_not_opened_and_the_address_is_told()
     {
-        _servers.SignInUrl = "https://evil.example/connect?code=ABCD-EFGH";
+        _servers.SignInUrl = "https://runs.my.org:8443/connect?code=ABCD-EFGH";
         var c = Open();
         var connector = Connector(c);
+        bool opened = false;
+        connector.Changed += () => opened |= connector.Started != null;
         await connector.ConnectAsync(One, "cairn.my.org");
-        Assert.Equal(("connect.not_cairn", null), (connector.Problem, c.Of(One)));
+        Assert.Equal(("connect.other_address", "runs.my.org:8443", null, false), (connector.Problem, connector.ProblemDetail, c.Of(One), opened));
+        Assert.DoesNotContain(_log, l => l.Contains("my.org"));
+        _servers.SignInUrl = "https://cairn.my.org/connect?code=ABCD-EFGH";
+        await connector.ConnectAsync(One, "cairn.my.org");
+        Assert.Equal((null, ""), (connector.Problem, connector.ProblemDetail));
     }
 
     private sealed class Servers : IServers, ISignInApi

@@ -167,7 +167,7 @@ internal static class ModsScreenSettings
             field.TextSubmitted += _ => Connect();
             Row(box).AddChild(Button(ConnectName, "connect.sign_in", Connect));
         }
-        if (connector.Problem is { } problem) Named(Line(box, problem, Warning), "CairnProblem");
+        if (connector.Problem is { } problem) Named(Line(box, problem, Warning, connector.ProblemDetail), "CairnProblem");
     }
 
     /// <summary>Asked once after connecting. After "Not now" only the button stays.</summary>
@@ -209,9 +209,9 @@ internal static class ModsScreenSettings
 
     private static void Head(Container box, string text) => box.AddChild(TextsInGame.Label(text, ModsScreenPanel.Bold, 18, ModsScreenPanel.Cream, wrap: true));
 
-    private static Label Line(Container box, string key, Color color)
+    private static Label Line(Container box, string key, Color color, string detail = "")
     {
-        var label = TextsInGame.Label(Texts.Get(key), ModsScreenPanel.Regular, color == ModsScreenPanel.Muted ? 14 : 16, color, wrap: true);
+        var label = TextsInGame.Label(Texts.Get(key, detail), ModsScreenPanel.Regular, color == ModsScreenPanel.Muted ? 14 : 16, color, wrap: true);
         box.AddChild(label);
         return label;
     }

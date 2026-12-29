@@ -35,6 +35,8 @@ internal sealed class Connector(Connections connections, IServers servers, strin
     public SignInStarted? Started { get; private set; }
     /// <summary>The key of the text that says what went wrong last, or null.</summary>
     public string? Problem { get; private set; }
+    /// <summary>What goes into that text: with "connect.other_address" the address to enter. Else empty.</summary>
+    public string ProblemDetail { get; private set; } = "";
     public event Action? Changed;
     public event Action? Connected;
     /// <summary>With what the profile was connected to.</summary>
@@ -59,12 +61,13 @@ internal sealed class Connector(Connections connections, IServers servers, strin
         }
         Tell();
         string? problem;
+        string detail = "";
         try { problem = await SignInAsync(profile, server, mine.Token).ConfigureAwait(false); }
         catch (OperationCanceledException) { problem = null; }
         catch (ServerException e)
         {
             log($"Signing in failed: {(e.Reason.Length > 0 ? e.Reason : "status " + e.Status)}");
-            problem = ProblemOf(e);
+            (problem, detail) = (ProblemOf(e), e.Address);
         }
         catch (Exception e)
         {
@@ -74,7 +77,7 @@ internal sealed class Connector(Connections connections, IServers servers, strin
         lock (_lock)
         {
             if (_running == mine) _running = null;
-            (Step, Profile, Started, Problem) = (ConnectStep.Idle, null, null, problem);
+            (Step, Profile, Started, Problem, ProblemDetail) = (ConnectStep.Idle, null, null, problem, detail);
         }
         mine.Dispose();
         Tell();
@@ -140,7 +143,8 @@ internal sealed class Connector(Connections connections, IServers servers, strin
 
     private static string ProblemOf(ServerException e) => e switch
     {
-        { Reason: ServerException.NotCairn } or { Reason: "", Status: >= 300 and < 500 and not 429 } => "connect.not_cairn",
+        { Reason: ServerException.OtherAddress } => "connect.other_address",
+        { Reason: ServerException.NotCairn or ServerException.TooLarge } or { Reason: "", Status: >= 300 and < 500 and not 429 } => "connect.not_cairn",
         { Status: 0 } => "connect.unreachable",
         { Reason: "CLIENT_TOO_OLD" } => "connect.too_old",
         { Reason: "NO_SIGN_IN" } => "connect.no_sign_in",

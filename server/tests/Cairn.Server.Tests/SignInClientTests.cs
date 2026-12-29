@@ -74,7 +74,8 @@ public sealed class SignInClientTests
     public async Task It_refuses_a_short_address_on_another_origin()
     {
         var server = new Answers("DONE") { ShortPage = "https://other.example/connect" };
-        await Assert.ThrowsAsync<ServerException>(() => server.SignIn().RunAsync(new SignInRequest(), _ => Assert.Fail("shown"), default));
+        var e = await Assert.ThrowsAsync<ServerException>(() => server.SignIn().RunAsync(new SignInRequest(), _ => Assert.Fail("shown"), default));
+        Assert.Equal((ServerException.OtherAddress, "other.example"), (e.Reason, e.Address));
         Assert.Equal(0, server.Polls);
     }
 
@@ -83,7 +84,12 @@ public sealed class SignInClientTests
     {
         using var bigFile = new HttpClient(new FixedHandler(HttpStatusCode.OK, new byte[2048])) { BaseAddress = new Uri("https://cairn.my.org") };
         var api = new JsonServerApi(bigFile, "t", "cairn-sync/0.1.0", maxFileBytes: 1024);
-        await Assert.ThrowsAsync<ServerException>(() => api.GetFileAsync(new string('0', 64), default));
+        Assert.Equal(ServerException.TooLarge, (await Assert.ThrowsAsync<ServerException>(() => api.GetFileAsync(new string('0', 64), default))).Reason);
+
+        // A host can let in more than the usual 8 MiB: what was sent must come back.
+        byte[] large = new byte[20 * 1024 * 1024];
+        using var raised = new HttpClient(new FixedHandler(HttpStatusCode.OK, large)) { BaseAddress = new Uri("https://cairn.my.org") };
+        Assert.Equal(large.Length, (await new JsonServerApi(raised, "t", "cairn-sync/0.1.0").GetFileAsync(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(large)).ToLowerInvariant(), default)).Length);
 
         using var bigError = new HttpClient(new FixedHandler(HttpStatusCode.BadGateway, new byte[128 * 1024])) { BaseAddress = new Uri("https://cairn.my.org") };
         var errApi = new JsonServerApi(bigError, "t", "cairn-sync/0.1.0");

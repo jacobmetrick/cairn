@@ -25,6 +25,7 @@
   "connect.no_https": "47ddac17",
   "connect.unreachable": "3329abf8",
   "connect.not_cairn": "7f1d8d7e",
+  "connect.other_address": "689d36d3",
   "connect.too_old": "bb3317ee",
   "connect.no_sign_in": "e5090ed4",
   "connect.too_often": "2c69a672",

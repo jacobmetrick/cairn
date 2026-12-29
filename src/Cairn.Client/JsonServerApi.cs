@@ -21,7 +21,8 @@ namespace Cairn.Client
     /// </summary>
     public sealed class JsonServerApi : IServerApi, ISignInApi, IChangesApi
     {
-        public const long DefaultMaxFileBytes = 8 * 1024 * 1024;
+        /// <summary>Only so that a server can't fill the memory: far above what a server takes in (8 MiB unless its host raised it).</summary>
+        public const long DefaultMaxFileBytes = 64 * 1024 * 1024;
         private const long MaxJsonBytes = 4 * 1024 * 1024;
         private const long MaxErrorBytes = 64 * 1024;
 
@@ -181,13 +182,13 @@ namespace Cairn.Client
 
         private static async Task<byte[]> ReadBoundedAsync(HttpContent content, long max, CancellationToken cancel)
         {
-            if (content.Headers.ContentLength > max) throw new ServerException("", 0, "The server's answer is larger than allowed.");
+            if (content.Headers.ContentLength > max) throw new ServerException(ServerException.TooLarge, 0, "The server's answer is larger than allowed.");
             using var stream = await content.ReadAsStreamAsync(cancel).ConfigureAwait(false);
             using var memory = new MemoryStream();
             byte[] buffer = new byte[16 * 1024];
             for (int read; (read = await stream.ReadAsync(buffer, 0, buffer.Length, cancel).ConfigureAwait(false)) > 0;)
             {
-                if (memory.Length + read > max) throw new ServerException("", 0, "The server's answer is larger than allowed.");
+                if (memory.Length + read > max) throw new ServerException(ServerException.TooLarge, 0, "The server's answer is larger than allowed.");
                 memory.Write(buffer, 0, read);
             }
             return memory.ToArray();

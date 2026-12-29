@@ -179,7 +179,7 @@ public sealed class AccountTests
         await using var server = await TestServer.StartAsync(database);
         string big = "{\"name\":\"" + new string('x', 100_000) + "\"}";
         Assert.Equal(401, (await server.CallAsync(HttpMethod.Post, "/v1/tokens", big)).Status);
-        Assert.Equal(401, (await server.CallAsync(HttpMethod.Post, "/v1/sign-ins", big)).Status);
+        Assert.Equal(413, (await server.CallAsync(HttpMethod.Post, "/v1/sign-ins", big)).Status); // needs no token, so asking for one would lead nowhere
         foreach (string path in new[] { "/v1/tokens", "/v1/sign-ins", "/v1/no-such-address" })
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new StringContent(big, Encoding.UTF8, "application/json") };

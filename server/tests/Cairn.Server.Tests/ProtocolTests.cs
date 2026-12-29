@@ -72,15 +72,13 @@ public sealed class ProtocolTests
     }
 
     [Fact]
-    public void Request_limits_evict_expired_windows_and_bound_memory()
+    public void A_flood_from_many_addresses_locks_nobody_else_out()
     {
-        var clock = new TestClock();
-        using var limits = new Cairn.Server.Protocol.RequestLimits(clock);
+        using var limits = new Cairn.Server.Protocol.RequestLimits();
         for (int i = 0; i < 20; i++) Assert.True(limits.Allow("start", "198.51.100.1"));
         Assert.False(limits.Allow("start", "198.51.100.1"));
-        clock.Now += TimeSpan.FromSeconds(Cairn.Server.Protocol.RequestLimits.Seconds);
-        Assert.True(limits.Allow("start", "198.51.100.2"));
-        Assert.Equal(1, limits.TrackedEntries);
+        for (int i = 0; i < 50_000; i++) limits.Allow("start", "flood " + i);
+        foreach (string what in new[] { "start", "connect", "poll" }) Assert.True(limits.Allow(what, "198.51.100.2"));
     }
 
     [Fact]

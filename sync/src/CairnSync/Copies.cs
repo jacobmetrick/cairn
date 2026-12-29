@@ -74,6 +74,8 @@ internal sealed class Copies
                     try { bytes = await server.GetFileAsync(tape.Sha256, cancel).ConfigureAwait(false); }
                     // Deleted or replaced since the list was made: that is a later change.
                     catch (ServerException e) when (e.Status == 404) { continue; }
+                    // It would be as large the next time, and must not keep the others from coming.
+                    catch (ServerException e) when (e.Reason == ServerException.TooLarge) { continue; }
                     string name = NameFor(tape);
                     _files.Write(_folder + "/" + name, bytes);
                     _tapes[tape.TapeId] = new JsonObject { ["run"] = change.RunId, ["name"] = name };

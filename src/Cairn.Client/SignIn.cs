@@ -34,6 +34,15 @@ namespace Cairn.Client
                 && string.Equals(uri.GetLeftPart(UriPartial.Authority), own.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>What to say when <see cref="MayOpen(string, bool, string)"/> refused a page the server named: it is fine but at another address, or it is no Cairn Server's.</summary>
+        public static ServerException Refusal(string page, bool allowHttp)
+        {
+            if (!MayOpen(page, allowHttp)) return new ServerException(ServerException.NotCairn, 0, "The address answers, but not like a Cairn Server.");
+            var uri = new Uri(page);
+            string own = uri.Scheme == Uri.UriSchemeHttps ? uri.Authority : uri.GetLeftPart(UriPartial.Authority);
+            return new ServerException(ServerException.OtherAddress, 0, $"This server's own address is {own}. Use that one.") { Address = own };
+        }
+
         private static bool MayOpen(Uri uri, bool allowHttp) => uri.Scheme == Uri.UriSchemeHttps || (allowHttp && uri.Scheme == Uri.UriSchemeHttp);
     }
 
@@ -99,9 +108,9 @@ namespace Cairn.Client
         public async Task<SignInAnswer> RunAsync(SignInRequest request, Action<SignInStarted> show, CancellationToken cancel)
         {
             var start = await _server.StartSignInAsync(request, cancel).ConfigureAwait(false);
-            if (start.PollSecret.Length == 0 || start.UserCode.Length == 0 || !ServerAddress.MayOpen(start.SignInUrl, _allowHttp, _serverAddress)
-                || (start.ShortUrl.Length > 0 && !ServerAddress.MayOpen(start.ShortUrl, _allowHttp, _serverAddress)))
-                throw new ServerException(ServerException.NotCairn, 0, "The address answers, but not like a Cairn Server.");
+            if (start.PollSecret.Length == 0 || start.UserCode.Length == 0) throw new ServerException(ServerException.NotCairn, 0, "The address answers, but not like a Cairn Server.");
+            if (!ServerAddress.MayOpen(start.SignInUrl, _allowHttp, _serverAddress)) throw ServerAddress.Refusal(start.SignInUrl, _allowHttp);
+            if (start.ShortUrl.Length > 0 && !ServerAddress.MayOpen(start.ShortUrl, _allowHttp, _serverAddress)) throw ServerAddress.Refusal(start.ShortUrl, _allowHttp);
             show(start);
             var pause = TimeSpan.FromSeconds(Math.Clamp(start.PollIntervalSeconds, 1, 30));
             // By the pauses, not the clock, which a computer that slept or the player can move.

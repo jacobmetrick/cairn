@@ -25,6 +25,7 @@
   "connect.no_https": "The server needs HTTPS. Enter its address without http://.",
   "connect.unreachable": "The server can't be reached. Check the address and your connection.",
   "connect.not_cairn": "Something answers at this address, but it is not a Cairn Server.",
+  "connect.other_address": "This server's own address is {0}. Enter that one instead.",
   "connect.too_old": "This version of Cairn Sync is too old for the server. Please update the mod.",
   "connect.no_sign_in": "This server isn't set up for signing in yet. Ask the person who hosts it.",
   "connect.too_often": "Too many tries. Wait a minute, then try again.",
