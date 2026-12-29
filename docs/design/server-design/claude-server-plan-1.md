@@ -63,7 +63,7 @@ Done on 2026-12-28. Results: [`claude-server-phase0-results.md`](claude-server-p
 
 | Step | Work | Proof |
 |---|---|---|
-| 1.1 | Remove the old server. New `server/` with server, tool and tests, its `t0.ps1`, `CLAUDE.md` and the GitHub workflow. Correct the README | An empty server starts, and both kinds of checks run |
+| 1.1 | New `server/` with server, tool and tests, its `t0.ps1`, `CLAUDE.md` and the GitHub workflow. A line in the README. (The old server was removed on 2026-12-28.) | An empty server starts, and both kinds of checks run |
 | 1.2 | The protocol: `/v1/info`, health address, JSON and gRPC-Web, one form for errors, size limits, clean logs | `cairn-cli info <address>` works. Too large and broken calls get the right errors |
 | 1.3 | The database: users, counters, changes at start | Two servers starting at once change it only once. A server older than its database refuses to start |
 | 1.4 | Tokens and their rights (design 6.3) | Each right is tested both ways: allowed with it, refused without it. Blocking a user stops all their tokens at the next call. No token appears in the database or logs |
@@ -137,7 +137,6 @@ Everything else builds on the step before it. Steps that run side by side need s
 |---|---|
 | Before phase 0 | Agree to this plan. Commit the design documents and bring them to `main`, as each step works from there |
 | 0.1 | Allow installing the .NET 10 SDK on this computer |
-| 1.1 | Allow removing `old-server/`. It was never deployed, so nothing running depends on it |
 | 3.5 | Allow publishing the server's images. Provide a domain with HTTPS, and add Cairn to your own Authelia |
 | 4.6, 4.8 | Allow each Workshop upload |
 | 5.2 | Allow a server that can be reached from the internet, even if only for the test |
