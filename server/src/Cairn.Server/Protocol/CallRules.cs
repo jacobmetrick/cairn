@@ -1,5 +1,6 @@
 using Cairn.Server.Accounts;
 using Cairn.V1;
+using Grpc.Core;
 
 namespace Cairn.Server.Protocol;
 
@@ -8,8 +9,8 @@ public sealed class CallRules(CairnOptions options, Tokens tokens)
 {
     public const string ClientHeader = "Cairn-Client";
 
-    /// <summary>Checks the client and the token against what the called method says it needs. A method that says nothing is refused, so a
-    /// forgotten attribute can't open one.</summary>
+    /// <summary>Checks the client and the token against what the called method says it needs. A method that says nothing isn't written
+    /// yet; if only the attribute was forgotten, it stays shut as well.</summary>
     public async Task CheckAsync(HttpContext http)
     {
         var needs = http.GetEndpoint()?.Metadata;
@@ -18,7 +19,7 @@ public sealed class CallRules(CairnOptions options, Tokens tokens)
         else return;
 
         var right = needs?.GetMetadata<NeedsRightAttribute>();
-        if (right == null && needs?.GetMetadata<NeedsTokenAttribute>() == null) throw new InvalidOperationException("This call doesn't say what it needs.");
+        if (right == null && needs?.GetMetadata<NeedsTokenAttribute>() == null) throw new RpcException(new Status(StatusCode.Unimplemented, "This server can't do that yet."));
         var caller = Bearer(http) is { } token ? await tokens.FindAsync(token, http.RequestAborted) : null;
         if (caller == null) throw CairnError.TokenEnded();
         if (right != null && !caller.May(right.Right)) throw CairnError.RightMissing(right.Right);

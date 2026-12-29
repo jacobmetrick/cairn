@@ -1,5 +1,8 @@
 using Cairn.Cli;
+using Cairn.Server.Accounts;
 using Cairn.V1;
+using Grpc.AspNetCore.Server;
+using Microsoft.AspNetCore.Builder;
 
 namespace Cairn.Server.Tests;
 
@@ -19,6 +22,17 @@ public sealed class ProtocolTests
         Assert.Equal("1.2.0", (string?)json["minClientVersions"]!["cairn-sync"]);
         Assert.Equal((string?)json["serverId"], info.ServerId);
         Assert.Equal(CairnServer.Version, info.ServerVersion);
+    }
+
+    [Fact]
+    public async Task Every_call_says_what_it_needs()
+    {
+        await using var server = await TestServer.StartAsync();
+        var calls = ((Microsoft.AspNetCore.Routing.IEndpointRouteBuilder)server.App).DataSources.SelectMany(s => s.Endpoints).Where(e => e.Metadata.GetMetadata<GrpcMethodMetadata>() != null).ToList();
+        Assert.NotEmpty(calls);
+        // A written method has the attribute; one that only exists in the .proto answers "not written yet" and does nothing.
+        Assert.All(calls.Where(c => c.Metadata.GetMetadata<GrpcMethodMetadata>()!.ServiceType.GetMethod(c.Metadata.GetMetadata<GrpcMethodMetadata>()!.Method.Name)!.DeclaringType!.Namespace == typeof(CairnServer).Namespace + ".Services"),
+            c => Assert.Equal(1, c.Metadata.Count(m => m is NeedsNothingAttribute or NeedsTokenAttribute or NeedsRightAttribute)));
     }
 
     [Fact]

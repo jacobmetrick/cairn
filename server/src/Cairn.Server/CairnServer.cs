@@ -7,6 +7,7 @@ using Google.Rpc;
 using Grpc.AspNetCore.Web;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace Cairn.Server;
@@ -44,7 +45,7 @@ public static class CairnServer
         });
         builder.Services.AddOptions<KestrelServerOptions>().Configure<CairnOptions>((k, c) => k.Limits.MaxRequestBodySize = c.Limits.MaxCallBytes);
 
-        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.TryAddSingleton(TimeProvider.System); // a test brings its own
         builder.Services.AddSingleton<Tokens>();
         builder.Services.AddSingleton<CallRules>();
         builder.Services

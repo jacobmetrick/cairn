@@ -1,3 +1,6 @@
+#if DEBUG
+using Cairn.Server.Accounts;
+#endif
 using Cairn.Server;
 using Cairn.Server.Data;
 
@@ -11,6 +14,14 @@ try
         Console.WriteLine("The database is up to date.");
         return 0;
     }
+#if DEBUG
+    if (args is [DevToken.Command, var name])
+    {
+        await app.Services.GetRequiredService<DatabaseStartup>().StartingAsync(CancellationToken.None);
+        Console.WriteLine(await DevToken.MakeAsync(app.Services, name));
+        return 0;
+    }
+#endif
     await app.RunAsync();
     return 0;
 }
