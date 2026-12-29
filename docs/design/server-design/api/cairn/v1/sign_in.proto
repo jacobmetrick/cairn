@@ -30,13 +30,15 @@ message StartSignInRequest {
 message StartSignInResponse {
   // To show in the client. The page shows the same one.
   string user_code = 1;
-  // https address to open in the browser.
+  // https address to open in the browser. It holds the code already.
   string sign_in_url = 2;
   // Only for PollSignIn. Never shown, logged or stored.
   string poll_secret = 3;
   int32 expires_in_seconds = 4;
   // Wait at least this long between two polls.
   int32 poll_interval_seconds = 5;
+  // Short https address without the code, for players who type it: games before v0.115 can't open a link for a mod.
+  string short_url = 6;
 }
 
 message PollSignInRequest {

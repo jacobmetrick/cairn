@@ -49,6 +49,8 @@ No code is written before the user says so.
 
 ## 4. Phase 0: try the risky parts
 
+Results so far: [`claude-server-phase0-results.md`](claude-server-phase0-results.md).
+
 | Step | Work | Proof |
 |---|---|---|
 | 0.1 | Install the .NET 10 SDK beside .NET 9. Pin versions: `global.json` in the root for .NET 9, another in `server/` for .NET 10, both allowing newer updates of the same version | All existing checks pass and still build with the .NET 9 SDK |
@@ -101,7 +103,7 @@ Until phase 3, test users get their token from a command on the server that only
 | Step | Work | Proof |
 |---|---|---|
 | 4.1 | The mod's skeleton, build and checks. Add it to the release scripts and to the `sts2-envs` test environments | It loads beside the other two mods on every supported game version, and changes nothing |
-| 4.2 | Settings: server address, sign-in, connecting a profile, disconnecting | Two profiles connected to two users on one computer |
+| 4.2 | Settings: server address, sign-in, connecting a profile, disconnecting. Before v0.115 the player types the address and code, as the game can't open a link | Two profiles connected to two users on one computer |
 | 4.3 | Upload new runs, solo and co-op, by the profile that played them | A played run arrives under the user of the profile that played it, **also when another profile is open by the time it is sent.** Offline, it arrives later. The game doesn't stutter or wait |
 | 4.4 | Earlier runs: match them to profiles, ask once, show what was left out | Correct counts for a folder with runs of two profiles, and tapes without a `.run` |
 | 4.5 | Download other computers' tapes into one folder per user, with the file that maps profiles | A soft-deleted run disappears here. Clearing the copies deletes nothing on the server. The Recorder's folder never changes |

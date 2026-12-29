@@ -79,7 +79,8 @@ own data, and the host has a command on the server, where they can read the disk
 ## 5. Signing in
 
 1. `StartSignIn` gives a code for people, an address and a secret.
-2. The client shows the code and opens the address, `https://<server>/connect?code=…`.
+2. The client shows the code and opens the address, `https://<server>/connect?code=…`. Where the game can't open a link (before v0.115), it shows `https://<server>/connect`
+   for the player to type. That page asks for the code. Wrong codes are limited per address.
 3. The browser goes to the provider and comes back to `/signin-oidc`. That is the address to enter at the provider.
 4. The page names the client, computer, profile, user and rights, and shows the code. The buttons are **Connect**, **Cancel** and **Use another account**. Only pressing Connect approves anything.
 5. The client calls `PollSignIn` with the secret, not faster than the server says. With `DONE` it gets the token, once.
