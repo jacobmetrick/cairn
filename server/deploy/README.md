@@ -54,7 +54,7 @@ This folder has an example with everything: the server, its database, [Authelia]
 
 | You have | Then |
 |---|---|
-| **A proxy** | Take out `caddy` and give `cairn` a port only your proxy can reach, such as `ports: ["127.0.0.1:8080:8080"]`. The proxy handles HTTPS, passes on `X-Forwarded-For`, and lets through bodies of at least 8 MB. If its address is a public one, add its network to `Cairn__TrustedProxies__0` |
+| **A proxy** | Take out `caddy` and give `cairn` a port only your proxy can reach, such as `ports: ["127.0.0.1:8080:8080"]`. The proxy handles HTTPS, passes on `X-Forwarded-For`, and lets through bodies of at least 8 MB. It must not limit how long a whole answer may take (in Caddy: `write` under `timeouts`), or big exports are cut off; a limit on stalled ones is fine (`write_idle`). If its address is a public one, add its network to `Cairn__TrustedProxies__0` |
 | **A database** | Take out `postgres` and put your connection string into `Cairn__Database`. It must be Postgres 15 or newer |
 | **Authelia** | Take out `authelia`, add Cairn's client from `setup.sh` to your configuration, and put its secret into `.env`. With LLDAP behind it, make a group `cairn-admins` there |
 | **Another provider** | Any that speaks OpenID Connect. See the next table |
