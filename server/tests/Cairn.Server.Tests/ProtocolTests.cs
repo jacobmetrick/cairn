@@ -8,7 +8,7 @@ namespace Cairn.Server.Tests;
 
 public sealed class ProtocolTests
 {
-    private static readonly Dictionary<string, string> None = [];
+    private static readonly Dictionary<string, string> None = new() { ["CAIRN_CONFIG"] = Path.GetTempPath() }; // not the settings of whoever runs this
 
     [Fact]
     public async Task Info_reads_the_same_as_json_and_over_grpc_web()
@@ -72,7 +72,7 @@ public sealed class ProtocolTests
     public async Task The_tool_says_when_nobody_answers()
     {
         var error = new StringWriter();
-        Assert.Equal(1, await Commands.RunAsync(["info", "--allow-http"], new Dictionary<string, string> { ["CAIRN_SERVER"] = "http://127.0.0.1:9" }, new StringWriter(), error));
+        Assert.Equal(1, await Commands.RunAsync(["info", "--allow-http"], new Dictionary<string, string>(None) { ["CAIRN_SERVER"] = "http://127.0.0.1:9" }, new StringWriter(), error));
         Assert.Contains("can't be reached", error.ToString());
     }
 }

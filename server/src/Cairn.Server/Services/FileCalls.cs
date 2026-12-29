@@ -4,6 +4,7 @@ using Cairn.Server.Files;
 using Cairn.Server.Protocol;
 using Cairn.Server.Runs;
 using Cairn.V1;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Net.Http.Headers;
 
 namespace Cairn.Server.Services;
@@ -43,6 +44,8 @@ public static class FileCalls
     private static Task<IResult> ExportAsync(HttpContext http, Export export)
     {
         var user = Caller.Of(http).UserId;
+        // .NET's zip writer still writes a few bytes directly, which Kestrel refuses otherwise.
+        http.Features.GetRequiredFeature<IHttpBodyControlFeature>().AllowSynchronousIO = true;
         return Task.FromResult(Results.Stream(output => export.WriteAsync(user, output, http.RequestAborted), "application/zip", "cairn-runs.zip"));
     }
 

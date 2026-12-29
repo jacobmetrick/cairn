@@ -96,7 +96,8 @@ public sealed class HostTests
         {
             string file = Path.Combine(folder, "all.zip");
             var text = new StringWriter();
-            Assert.Equal(0, await Commands.RunAsync(["export", file, "--allow-http"], new Dictionary<string, string> { ["CAIRN_SERVER"] = world.Server.Address, ["CAIRN_TOKEN"] = alice.Token, ["CAIRN_CONFIG"] = folder }, text, text));
+            int code = await Commands.RunAsync(["export", file, "--allow-http"], new Dictionary<string, string> { ["CAIRN_SERVER"] = world.Server.Address, ["CAIRN_TOKEN"] = alice.Token, ["CAIRN_CONFIG"] = folder }, text, text);
+            Assert.True(code == 0, text + world.Server.Log.Text);
             string hosts = Path.Combine(folder, "host.zip");
             Assert.Equal(0, await HostCommands.RunAsync(["export", "alice", hosts], world.Server.App.Services, text));
             foreach (string path in new[] { file, hosts })

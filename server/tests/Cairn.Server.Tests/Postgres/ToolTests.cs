@@ -22,7 +22,7 @@ public sealed class ToolTests : IDisposable
     private static async Task<(int Code, string Output)> RunAsync(RunWorld world, string token, params string[] args)
     {
         var text = new StringWriter();
-        int code = await Commands.RunAsync([.. args, "--allow-http"], new Dictionary<string, string> { ["CAIRN_SERVER"] = world.Server.Address, ["CAIRN_TOKEN"] = token }, text, text);
+        int code = await Commands.RunAsync([.. args, "--allow-http"], new Dictionary<string, string> { ["CAIRN_SERVER"] = world.Server.Address, ["CAIRN_TOKEN"] = token, ["CAIRN_CONFIG"] = Path.GetTempPath() }, text, text);
         return (code, text.ToString());
     }
 
@@ -70,7 +70,7 @@ public sealed class ToolTests : IDisposable
     {
         await using var world = await RunWorld.StartAsync();
         Assert.Equal((1, "Sign in first, or again. (TOKEN_ENDED)"), Trim(await RunAsync(world, "cairn_old", "list")));
-        Assert.Equal((2, "Set CAIRN_TOKEN to your token first."), Trim(await RunAsync(world, "", "list")));
+        Assert.Equal((2, $"You are not signed in to {world.Server.Address}. Sign in first: cairn-cli login"), Trim(await RunAsync(world, "", "list")));
         Assert.Equal(2, (await RunAsync(world, "x", "lsit")).Code);
         Assert.Equal(2, (await RunAsync(world, "x", "list", "--trahs")).Code);
         static (int, string) Trim((int Code, string Output) r) => (r.Code, r.Output.Trim());
