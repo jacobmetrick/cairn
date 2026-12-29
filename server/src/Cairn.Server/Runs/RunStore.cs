@@ -113,7 +113,7 @@ public sealed class RunStore(IDbContextFactory<CairnDb> databases, IFileStore fi
         row.RunId = run.RunId;
         db.Tapes.Add(row);
         if (tape != null) Fill(run, row, tape, await db.RunFiles.AnyAsync(f => f.UserId == change.User && f.RunId == run.RunId, cancel));
-        await FinishAsync(change, run, row, cancel);
+        await FinishAsync(change, run, row, tape?.Facts, cancel);
         return Result(run.TrashedAt != null ? RegisterOutcome.InTrash : tape == null ? RegisterOutcome.AddedNotRead : RegisterOutcome.Added, run);
     }
 
@@ -162,7 +162,7 @@ public sealed class RunStore(IDbContextFactory<CairnDb> databases, IFileStore fi
             RunFileId = Guid.NewGuid(), UserId = change.User, RunId = run.RunId, Sha256 = hash.Bytes, FileName = item.FileName, Origin = (short)origin, NotMine = item.NotMine, UploadedAt = change.Now, ReadBy = reading.Version,
         });
         Combine(run, facts, wins: true); // the game's own account of the run
-        await FinishAsync(change, run, null, cancel);
+        await FinishAsync(change, run, null, facts, cancel);
         return Result(run.TrashedAt != null ? RegisterOutcome.InTrash : RegisterOutcome.Added, run);
     }
 
@@ -209,24 +209,25 @@ public sealed class RunStore(IDbContextFactory<CairnDb> databases, IFileStore fi
     }
 
     /// <summary>After a file was added: joins entries that it shows to be one run, connects branches, and lets the clients know.</summary>
-    private async Task FinishAsync(RunChange change, RunRow run, TapeRow? tape, CancellationToken cancel)
+    private async Task FinishAsync(RunChange change, RunRow run, TapeRow? tape, RunFacts? added, CancellationToken cancel)
     {
         await change.TouchAsync(run);
         await change.Db.SaveChangesAsync(cancel);
-        await JoinAsync(change, run, cancel);
+        if (added != null) await JoinAsync(change, run, Time(added.StartTime), cancel);
         if (tape?.ContentHash != null) await ConnectBranchesAsync(change, run, tape, cancel);
         await change.TouchTeammatesAsync(run);
     }
 
-    /// <summary>Takes in the user's other entries that match this one now. A co-op file can lie between two that were too far apart.</summary>
-    private async Task JoinAsync(RunChange change, RunRow run, CancellationToken cancel)
+    /// <summary>Takes in the user's other entries that match this one now. A co-op file (<paramref name="added"/>: its start) can lie between two that were too
+    /// far apart from each other.</summary>
+    private async Task JoinAsync(RunChange change, RunRow run, DateTime added, CancellationToken cancel)
     {
         if (run.MatchKey == null) return;
         var db = change.Db;
         var others = await db.Runs.AsTracking().Where(r => r.UserId == change.User && r.MatchKey == run.MatchKey && r.RunId != run.RunId).ToListAsync(cancel);
         foreach (var other in others)
         {
-            if (run.PlayerCount > 1 && !RunFacts.SameCoopRun(run.StartTime!.Value, run.Acts ?? [], other.StartTime!.Value, other.Acts ?? [], Tolerance)) continue;
+            if (run.PlayerCount > 1 && !new[] { run.StartTime!.Value, added }.Any(start => RunFacts.SameCoopRun(start, run.Acts ?? [], other.StartTime!.Value, other.Acts ?? [], Tolerance))) continue;
             var ids = new[] { run.RunId, other.RunId };
             if (await db.RunFiles.CountAsync(f => f.UserId == change.User && ids.Contains(f.RunId), cancel) > 1) continue; // two run files: two runs
             await MergeAsync(change, from: other, into: run, cancel);
@@ -319,7 +320,7 @@ public sealed class RunStore(IDbContextFactory<CairnDb> databases, IFileStore fi
             {
                 var run = await RunAsync(change, row.RunId, cancel);
                 Combine(run, known.Facts, wins: true);
-                await FinishAsync(change, run, null, cancel);
+                await FinishAsync(change, run, null, known.Facts, cancel);
             }
             await change.CommitAsync();
             count++;
@@ -352,7 +353,7 @@ public sealed class RunStore(IDbContextFactory<CairnDb> databases, IFileStore fi
             else
             {
                 Fill(run, row, tape, await db.RunFiles.AnyAsync(f => f.UserId == change.User && f.RunId == run.RunId, cancel));
-                await FinishAsync(change, run, row, cancel);
+                await FinishAsync(change, run, row, tape.Facts, cancel);
             }
         }
         await change.CommitAsync();

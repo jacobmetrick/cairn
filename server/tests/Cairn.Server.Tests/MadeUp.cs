@@ -59,7 +59,7 @@ internal sealed record MadeUp
     {
         writer.Append(CborDiag.Parse("{0: 3, 2: 0, 5: 0, 6: 0, 7: \"\"}"));
         // Enough that compressing it again makes other bytes.
-        for (int i = 0; i < 40; i++) writer.Append(CborDiag.Parse($"{{0: 7, 2: {i}, 3: {Variant * 1000 + i}, 4: \"finished action {i} of variant {Variant}\"}}"));
+        for (int i = 0; i < 40; i++) writer.Append(CborDiag.Parse($"{{0: 7, 2: {i}, 3: {Variant * 1000 + i}, 4: \"finished action {i} of variant {Variant} of {Seed} at {Start}\"}}"));
         if (closed) writer.Close(CborDiag.Parse($"{{1: 0, 2: {Floor}, 3: 1234, 4: 2}}"));
     }
 
