@@ -2,6 +2,7 @@ using Cairn.Server.Accounts;
 using Cairn.Server.Data;
 using Cairn.Server.Files;
 using Cairn.Server.Protocol;
+using Cairn.Server.Runs;
 using Cairn.Server.Services;
 using Google.Protobuf.Reflection;
 using Google.Rpc;
@@ -51,6 +52,10 @@ public static class CairnServer
         builder.Services.AddSingleton<IFileStore, FolderFileStore>();
         builder.Services.AddSingleton<UserFiles>();
         builder.Services.AddSingleton<CleanUp>();
+        builder.Services.AddSingleton<FileReading>();
+        builder.Services.AddSingleton<RunStore>();
+        builder.Services.AddSingleton<RunReader>();
+        if (!withoutDatabase) builder.Services.AddHostedService<Rereading>();
         if (!withoutDatabase) builder.Services.AddHostedService(s => s.GetRequiredService<CleanUp>());
         builder.Services.AddSingleton<CallRules>();
         builder.Services
@@ -70,6 +75,7 @@ public static class CairnServer
         app.UseGrpcWeb(new GrpcWebOptions { DefaultEnabled = true });
         app.MapGrpcService<InfoCalls>();
         app.MapGrpcService<AccountCalls>();
+        app.MapGrpcService<RunCalls>();
         FileCalls.Map(app);
         app.MapGet("/healthz", Health.CheckAsync);
         return app;

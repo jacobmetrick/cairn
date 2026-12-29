@@ -1,0 +1,140 @@
+#nullable disable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Cairn.Client
+{
+    /// <summary>
+    /// The server's calls as JSON, with nothing but the game's own .NET: the mod's way. The one file here with network code (src/t0.ps1). The caller
+    /// makes the <see cref="HttpClient"/>, with the server's address, and decides whether it may go without HTTPS.
+    /// </summary>
+    public sealed class JsonServerApi : IServerApi
+    {
+        private readonly HttpClient _http;
+        private readonly string _token, _client;
+
+        /// <param name="client">Name and version, such as <c>cairn-sync/1.0.0</c>.</param>
+        public JsonServerApi(HttpClient http, string token, string client)
+        {
+            _http = http;
+            _token = token;
+            _client = client;
+        }
+
+        public async Task<ServerLimits> GetLimitsAsync(CancellationToken cancel)
+        {
+            var info = await CallAsync(HttpMethod.Get, "v1/info", null, cancel).ConfigureAwait(false);
+            var limits = info["limits"];
+            return new ServerLimits
+            {
+                ServerId = Text(info["serverId"]),
+                MaxFileBytes = Number(limits?["maxFileBytes"]),
+                MaxRegisterItems = (int)Number(limits?["maxRegisterItems"]),
+                MaxCheckItems = (int)Number(limits?["maxCheckItems"]),
+            };
+        }
+
+        public async Task<IReadOnlyList<FileState>> CheckFilesAsync(IReadOnlyList<LocalFile> files, CancellationToken cancel)
+        {
+            var list = new JsonArray(files.Select(f => (JsonNode)new JsonObject { ["sha256"] = f.Sha256, ["contentHash"] = f.ContentHash, ["recompressed"] = f.Recompressed }).ToArray());
+            var answer = await CallAsync(HttpMethod.Post, "v1/files:check", new JsonObject { ["files"] = list }, cancel).ConfigureAwait(false);
+            return Items(answer["states"]).Select(s => Choice<FileState>(s, "FILE_STATE_")).ToList();
+        }
+
+        public async Task PutFileAsync(string sha256, byte[] bytes, CancellationToken cancel)
+        {
+            using var content = new ByteArrayContent(bytes);
+            content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+            await SendAsync(HttpMethod.Put, "v1/files/" + sha256, content, cancel).ConfigureAwait(false);
+        }
+
+        /// <summary>One file, checked against its hash.</summary>
+        public async Task<byte[]> GetFileAsync(string sha256, CancellationToken cancel)
+        {
+            byte[] bytes = await SendAsync(HttpMethod.Get, "v1/files/" + sha256, null, c => c.ReadAsByteArrayAsync(cancel), cancel).ConfigureAwait(false);
+            if (!string.Equals(Convert.ToHexString(SHA256.HashData(bytes)), sha256, StringComparison.OrdinalIgnoreCase)) throw new ServerException("", 0, "The file didn't arrive whole.");
+            return bytes;
+        }
+
+        public async Task<IReadOnlyList<RegisterResult>> RegisterAsync(FileKind kind, IReadOnlyList<LocalFile> files, CancellationToken cancel)
+        {
+            bool tapes = kind == FileKind.Tape;
+            var list = new JsonArray(files.Select(f =>
+            {
+                var item = new JsonObject { ["sha256"] = f.Sha256, ["fileName"] = f.Name, ["notMine"] = f.NotMine, ["again"] = f.Again };
+                if (!tapes) item["origin"] = f.FromMod ? "RUN_FILE_ORIGIN_MOD" : "RUN_FILE_ORIGIN_ORIGINAL";
+                return (JsonNode)item;
+            }).ToArray());
+            var answer = await CallAsync(HttpMethod.Post, tapes ? "v1/tapes:register" : "v1/run-files:register", new JsonObject { [tapes ? "tapes" : "runFiles"] = list }, cancel).ConfigureAwait(false);
+            return Items(answer["results"]).Select(r => new RegisterResult
+            {
+                Outcome = Choice<RegisterOutcome>(r?["outcome"], "REGISTER_OUTCOME_"), RunId = Text(r?["runId"]), Message = Text(r?["message"]),
+            }).ToList();
+        }
+
+        private async Task<JsonNode> CallAsync(HttpMethod method, string path, JsonNode body, CancellationToken cancel)
+        {
+            using var content = body == null ? null : new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+            string text = await SendAsync(method, path, content, cancel).ConfigureAwait(false);
+            try { return JsonNode.Parse(text) as JsonObject ?? throw new JsonException("not an object"); }
+            catch (JsonException e) { throw new ServerException("", 0, "The address answers, but not like a Cairn Server.", e); }
+        }
+
+        private Task<string> SendAsync(HttpMethod method, string path, HttpContent content, CancellationToken cancel) => SendAsync(method, path, content, c => c.ReadAsStringAsync(cancel), cancel);
+
+        private async Task<T> SendAsync<T>(HttpMethod method, string path, HttpContent content, Func<HttpContent, Task<T>> read, CancellationToken cancel)
+        {
+            using var request = new HttpRequestMessage(method, path) { Content = content };
+            if (!string.IsNullOrEmpty(_token)) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+            request.Headers.TryAddWithoutValidation("Cairn-Client", _client);
+            try
+            {
+                using var answer = await _http.SendAsync(request, cancel).ConfigureAwait(false);
+                if (answer.IsSuccessStatusCode) return await read(answer.Content).ConfigureAwait(false);
+                throw Error((int)answer.StatusCode, await answer.Content.ReadAsStringAsync(cancel).ConfigureAwait(false));
+            }
+            catch (HttpRequestException e) { throw new ServerException("", 0, "The server can't be reached.", e); }
+            catch (OperationCanceledException e) when (!cancel.IsCancellationRequested) { throw new ServerException("", 0, "The server didn't answer in time.", e); }
+            catch (IOException e) when (e is not ServerException) { throw new ServerException("", 0, "The connection to the server broke off.", e); }
+        }
+
+        /// <summary>The server's error, or the bare status when something else answered, such as a proxy.</summary>
+        internal static ServerException Error(int status, string text)
+        {
+            try
+            {
+                var error = JsonNode.Parse(text);
+                return new ServerException(Text(Items(error?["details"]).FirstOrDefault()?["reason"]), status, Text(error?["message"]));
+            }
+            catch (Exception e) when (e is JsonException || e is InvalidOperationException)
+            {
+                return new ServerException("", status, $"The server answered with status {status}.");
+            }
+        }
+
+        private static IEnumerable<JsonNode> Items(JsonNode list) => list is JsonArray a ? a : Enumerable.Empty<JsonNode>();
+        private static string Text(JsonNode value) => value is JsonValue v && v.TryGetValue(out string s) ? s : "";
+
+        /// <summary>int64 travels as text, int32 as a number.</summary>
+        private static long Number(JsonNode value) =>
+            value is not JsonValue v ? 0 : v.TryGetValue(out long n) ? n : v.TryGetValue(out string s) && long.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out n) ? n : 0;
+
+        /// <summary><c>FILE_STATE_IN_TRASH</c> as <c>InTrash</c>. One this client doesn't know is the first, "unspecified".</summary>
+        private static T Choice<T>(JsonNode value, string prefix) where T : struct, Enum
+        {
+            string name = Text(value);
+            return name.StartsWith(prefix, StringComparison.Ordinal) && Enum.TryParse(name.Substring(prefix.Length).Replace("_", ""), ignoreCase: true, out T choice) ? choice : default;
+        }
+    }
+}

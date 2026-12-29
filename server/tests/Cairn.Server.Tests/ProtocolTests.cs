@@ -8,6 +8,8 @@ namespace Cairn.Server.Tests;
 
 public sealed class ProtocolTests
 {
+    private static readonly Dictionary<string, string> None = [];
+
     [Fact]
     public async Task Info_reads_the_same_as_json_and_over_grpc_web()
     {
@@ -60,9 +62,9 @@ public sealed class ProtocolTests
     {
         await using var server = await TestServer.StartAsync(("Cairn:DisplayName", "Home"));
         var (output, error) = (new StringWriter(), new StringWriter());
-        Assert.Equal(0, await Commands.RunAsync(["info", server.Address, "--allow-http"], output, error));
+        Assert.Equal(0, await Commands.RunAsync(["info", "--server", server.Address, "--allow-http"], None, output, error));
         Assert.StartsWith($"Home, version {CairnServer.Version}", output.ToString());
-        Assert.Equal(2, await Commands.RunAsync(["info", server.Address], output, error));
+        Assert.Equal(2, await Commands.RunAsync(["info", "--server", server.Address], None, output, error));
         Assert.Contains("no HTTPS", error.ToString());
     }
 
@@ -70,7 +72,7 @@ public sealed class ProtocolTests
     public async Task The_tool_says_when_nobody_answers()
     {
         var error = new StringWriter();
-        Assert.Equal(1, await Commands.RunAsync(["info", "http://127.0.0.1:9", "--allow-http"], new StringWriter(), error));
+        Assert.Equal(1, await Commands.RunAsync(["info", "--allow-http"], new Dictionary<string, string> { ["CAIRN_SERVER"] = "http://127.0.0.1:9" }, new StringWriter(), error));
         Assert.Contains("can't be reached", error.ToString());
     }
 }

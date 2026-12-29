@@ -3,7 +3,7 @@ using Cairn.V1;
 namespace Cairn.Server.Accounts;
 
 /// <summary>Whose token a call came with, and what it may do.</summary>
-public sealed record Caller(Guid UserId, Guid TokenId, IReadOnlySet<Right> Rights)
+public sealed record Caller(Guid UserId, Guid TokenId, string? ComputerId, IReadOnlySet<Right> Rights)
 {
     public bool May(Right right) => Rights.Contains(right);
 

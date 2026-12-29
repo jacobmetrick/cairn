@@ -1,0 +1,8 @@
+<Project>
+  <!-- Import this from a mod's or tool's .csproj to compile Cairn.Client in as source, after Cairn.Tape.Sources.props:
+         <Import Project="$(CairnRoot)src\Cairn.Client\Cairn.Client.Sources.props" />
+       Never in the Recorder, which has no network code (src/t0.ps1 checks it). -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)*.cs" LinkBase="Cairn.Client" />
+  </ItemGroup>
+</Project>

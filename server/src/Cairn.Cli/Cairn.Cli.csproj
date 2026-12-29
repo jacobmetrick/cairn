@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Cairn.Api/Cairn.Api.csproj" />
+    <ProjectReference Include="../Cairn.Shared/Cairn.Shared.csproj" />
     <PackageReference Include="Grpc.Net.Client" Version="2.85.0" />
     <PackageReference Include="Grpc.Net.Client.Web" Version="2.85.0" />
     <PackageReference Include="Grpc.StatusProto" Version="2.85.0" />

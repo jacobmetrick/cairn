@@ -18,6 +18,7 @@ public sealed class CairnError(string reason, int http, Code code, string messag
 
     public static CairnError BadRequest(string message) => new("BAD_REQUEST", 400, Code.InvalidArgument, message);
     public static CairnError ClientTooOld(string oldest) => new("CLIENT_TOO_OLD", 400, Code.FailedPrecondition, $"This version is too old for the server. It needs {oldest} or newer.", new Dictionary<string, string> { ["oldest"] = oldest });
+    public static CairnError AfterTooHigh() => new("AFTER_TOO_HIGH", 400, Code.OutOfRange, "The server doesn't have that many changes. Sync from the start.");
     public static CairnError TokenEnded() => new("TOKEN_ENDED", 401, Code.Unauthenticated, "Sign in first, or again.");
     public static CairnError RightMissing(Right right) => new("RIGHT_MISSING", 403, Code.PermissionDenied, "This token may not do that.", new Dictionary<string, string> { ["right"] = RightName(right) });
     public static CairnError NotFound(string message) => new("NOT_FOUND", 404, Code.NotFound, message);

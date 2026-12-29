@@ -1,3 +1,4 @@
+using Cairn.V1;
 using Google.Rpc;
 using Grpc.Core;
 using Grpc.Net.Client;
@@ -8,24 +9,38 @@ namespace Cairn.Cli;
 /// <summary>A connection to one server, over gRPC-Web and HTTP/1.1: the server speaks nothing newer, and asking for HTTP/2 fails on a plain port.</summary>
 public sealed class ServerConnection : IDisposable
 {
+    public static readonly string ClientName = $"cairn-cli/{typeof(ServerConnection).Assembly.GetName().Version!.ToString(3)}";
+
+    /// <summary>For the addresses that are plain HTTP.</summary>
+    public HttpClient Http { get; }
+    public string Token { get; }
     public GrpcChannel Channel { get; }
+    public InfoService.InfoServiceClient Info { get; }
+    public RunService.RunServiceClient Runs { get; }
 
-    private ServerConnection(GrpcChannel channel) => Channel = channel;
+    private ServerConnection(Uri address, string token)
+    {
+        Token = token;
+        Http = new HttpClient { BaseAddress = address, Timeout = TimeSpan.FromMinutes(5) };
+        Channel = GrpcChannel.ForAddress(address, new GrpcChannelOptions
+        {
+            HttpClient = new HttpClient(new Headers(token, new GrpcWebHandler(GrpcWebMode.GrpcWeb, new HttpClientHandler()))),
+            DisposeHttpClient = true,
+            HttpVersion = System.Net.HttpVersion.Version11,
+            HttpVersionPolicy = HttpVersionPolicy.RequestVersionExact,
+            MaxReceiveMessageSize = 64 * 1024 * 1024,
+        });
+        Info = new InfoService.InfoServiceClient(Channel);
+        Runs = new RunService.RunServiceClient(Channel);
+    }
 
-    public static ServerConnection Open(string address, bool allowHttp)
+    public static ServerConnection Open(string address, bool allowHttp, string token = "")
     {
         if (!address.Contains("://")) address = "https://" + address;
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
             throw new UsageException($"This is not a server address: {address}");
         if (uri.Scheme == Uri.UriSchemeHttp && !allowHttp) throw new UsageException("This server has no HTTPS. Add --allow-http if it is only for testing.");
-        var client = new HttpClient(new NamedClient(new GrpcWebHandler(GrpcWebMode.GrpcWeb, new HttpClientHandler())));
-        return new ServerConnection(GrpcChannel.ForAddress(uri, new GrpcChannelOptions
-        {
-            HttpClient = client,
-            DisposeHttpClient = true,
-            HttpVersion = System.Net.HttpVersion.Version11,
-            HttpVersionPolicy = HttpVersionPolicy.RequestVersionExact,
-        }));
+        return new ServerConnection(uri, token);
     }
 
     /// <summary>An error as a sentence for people.</summary>
@@ -38,16 +53,19 @@ public sealed class ServerConnection : IDisposable
             : $"The server answered: {e.StatusCode} {e.Status.Detail}";
     }
 
-    public void Dispose() => Channel.Dispose();
-
-    /// <summary>Tells the server which client this is, so that it can say when it is too old.</summary>
-    private sealed class NamedClient(HttpMessageHandler inner) : DelegatingHandler(inner)
+    public void Dispose()
     {
-        private static readonly string Name = $"cairn-cli/{typeof(NamedClient).Assembly.GetName().Version!.ToString(3)}";
+        Channel.Dispose();
+        Http.Dispose();
+    }
 
+    /// <summary>The token, and which client this is, so that the server can say when it is too old.</summary>
+    private sealed class Headers(string token, HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
         {
-            request.Headers.TryAddWithoutValidation("Cairn-Client", Name);
+            request.Headers.TryAddWithoutValidation("Cairn-Client", ClientName);
+            if (token.Length > 0) request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token);
             return base.SendAsync(request, cancel);
         }
     }

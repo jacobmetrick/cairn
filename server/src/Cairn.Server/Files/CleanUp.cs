@@ -28,8 +28,8 @@ public sealed class CleanUp(IDbContextFactory<CairnDb> databases, IFileStore sto
         var old = clock.GetUtcNow().UtcDateTime - TimeToRegister;
         await using var db = await databases.CreateDbContextAsync(cancel);
         if (await PausedAsync(db, cancel)) return 0;
-        // Phase 2 adds tapes and run files: only files that neither names are unregistered. Their foreign keys refuse anything else.
-        await db.UserFiles.Where(f => f.SentAt < old).ExecuteDeleteAsync(cancel);
+        await db.UserFiles.Where(f => f.SentAt < old && !db.Tapes.Any(t => t.UserId == f.UserId && t.Sha256 == f.Sha256) && !db.RunFiles.Any(r => r.UserId == f.UserId && r.Sha256 == f.Sha256)).ExecuteDeleteAsync(cancel);
+        await db.UploadProblems.Where(p => p.At < old.AddDays(-29)).ExecuteDeleteAsync(cancel);
 
         int deleted = 0;
         foreach (byte[] sha in await db.Files.Where(f => !db.UserFiles.Any(u => u.Sha256 == f.Sha256)).Select(f => f.Sha256).ToListAsync(cancel))
@@ -40,6 +40,13 @@ public sealed class CleanUp(IDbContextFactory<CairnDb> databases, IFileStore sto
             if (!await db.Files.AnyAsync(f => f.Sha256 == hash.Bytes, cancel) && await DeleteAsync(db, hash, cancel)) deleted++;
         if (deleted > 0) log.LogInformation("Cleaned up {Count} file(s)", deleted);
         return deleted;
+    }
+
+    /// <summary>Deletes these at once if no user has them any more. While a backup is made they stay for the next round.</summary>
+    public async Task DeleteUnusedAsync(IEnumerable<byte[]> hashes, CancellationToken cancel)
+    {
+        await using var db = await databases.CreateDbContextAsync(cancel);
+        foreach (byte[] sha in hashes) await DeleteAsync(db, new FileHash(sha), cancel);
     }
 
     private async Task<bool> DeleteAsync(CairnDb db, FileHash hash, CancellationToken cancel)

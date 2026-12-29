@@ -1,6 +1,8 @@
 # src/: Cairn.Tape, the one `.cairn` reader and writer, and Cairn.Mods
 
 - `Cairn.Mods/`: the mods' shared storage and game-build symbols (below).
+- `Cairn.Client/`: sending files to a Cairn Server (`Uploader`, over `IServerApi`), compiled in as source by the sync mod and cairn-cli, never by the
+  Recorder. Network code only in `JsonServerApi.cs`. The same rules as Cairn.Tape's; its tests are in `../server/tests`.
 - `Cairn.Tape/`: the reader (`TapeReader`), writer (`TapeWriter`, `TapeRepack`), index (`TapeIndex`, `IndexBuilder`),
   CBOR (`Cbor.cs`: value model, decoder, encoder, diagnostic notation), player stand-ins (`PlayerIds.cs`: `PlayerNumbers`, `PlayerIdMap`, `IdScan`; format spec 5.14), the name a player typed (`PlayerName.cs`: made plain on writing and on reading, whose part of a branch is whose; format spec 5.16), decision timing (`TapeTiming.cs`: each record's
   time, `RunClock` the time the recording took, `ReplayedRun` header key 146; `RecordedTime.cs`: the run's time, from the saves'

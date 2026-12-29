@@ -31,11 +31,11 @@ public sealed class Tokens(IDbContextFactory<CairnDb> databases, TimeProvider cl
         var now = Now;
         await using var db = await databases.CreateDbContextAsync(cancel);
         var found = await db.Tokens.Where(t => t.TokenHash == hash && t.ExpiresAt > now && !t.User!.Blocked)
-            .Select(t => new { t.TokenId, t.UserId, t.Rights, t.AdminUntil, t.LastUsedAt }).SingleOrDefaultAsync(cancel);
+            .Select(t => new { t.TokenId, t.UserId, t.ComputerId, t.Rights, t.AdminUntil, t.LastUsedAt }).SingleOrDefaultAsync(cancel);
         if (found == null) return null;
         if (now - found.LastUsedAt >= UseStep)
             await db.Tokens.Where(t => t.TokenId == found.TokenId).ExecuteUpdateAsync(s => s.SetProperty(t => t.LastUsedAt, now).SetProperty(t => t.ExpiresAt, now + IdleLife), cancel);
-        return new Caller(found.UserId, found.TokenId, Rights(found.Rights, found.AdminUntil, now).ToHashSet());
+        return new Caller(found.UserId, found.TokenId, found.ComputerId, Rights(found.Rights, found.AdminUntil, now).ToHashSet());
     }
 
     /// <summary>A token's rights now: the admin right ends by itself, the others stay.</summary>
@@ -87,7 +87,7 @@ public sealed class Tokens(IDbContextFactory<CairnDb> databases, TimeProvider cl
             CreateTime = Time(row.CreatedAt), LastUsedTime = Time(row.LastUsedAt), ExpireTime = Time(row.ExpiresAt),
             Rights = { Rights(row.Rights, row.AdminUntil, now) },
         };
-        if (row.ClientName != null) info.Client = new Client { Name = row.ClientName, Version = row.ClientVersion ?? "" };
+        if (row.ClientName != null) info.Client = new V1.Client { Name = row.ClientName, Version = row.ClientVersion ?? "" };
         if (row.Computer != null) info.Computer = new Computer { Id = row.Computer.ComputerId, Name = row.Computer.Name };
         if (row.AdminUntil > now) info.AdminUntilTime = Time(row.AdminUntil.Value);
         return info;

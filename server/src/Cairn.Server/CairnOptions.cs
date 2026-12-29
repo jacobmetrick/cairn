@@ -23,6 +23,9 @@ public sealed class CairnOptions
     /// <summary>How long to wait for the database when starting.</summary>
     [Range(0, 3600)] public int DatabaseWaitSeconds { get; set; } = 60;
 
+    /// <summary>Recordings of a co-op run whose starts are at most this far apart are one run: each computer has its own clock.</summary>
+    [Range(0, 24 * 60)] public int CoopStartToleranceMinutes { get; set; } = 15;
+
     /// <summary>Client name to the oldest version that still works. A client that isn't listed is not limited.</summary>
     public Dictionary<string, string> MinClientVersions { get; set; } = new(StringComparer.Ordinal);
 

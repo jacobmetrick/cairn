@@ -77,3 +77,112 @@ public sealed class UserFileRow
     public DateTime SentAt { get; set; }
     public string? ComputerId { get; set; }
 }
+
+/// <summary>One user's entry for one run: <see cref="V1.Run"/>. All but the trash and the number is worked out from its files.</summary>
+public sealed class RunRow
+{
+    public Guid RunId { get; set; }
+    public Guid UserId { get; set; }
+    public long ChangeNumber { get; set; }
+    public DateTime? TrashedAt { get; set; }
+
+    // Null while none of the run's files can be read.
+    public string? Seed { get; set; }
+    public DateTime? StartTime { get; set; }
+    public string[]? Characters { get; set; }
+    public int? PlayerCount { get; set; }
+    public int? Ascension { get; set; }
+    public string? GameMode { get; set; }
+    public bool? Custom { get; set; }
+    public string[]? Acts { get; set; }
+    public string[]? Modifiers { get; set; }
+    /// <summary><see cref="V1.RunResult"/>.</summary>
+    public short? Result { get; set; }
+    public int? Floor { get; set; }
+    public long? Score { get; set; }
+    public int? RunTimeSeconds { get; set; }
+    public string? GameVersion { get; set; }
+
+    /// <summary>What lists sort by: the start, a branch's own time, else the upload.</summary>
+    public DateTime ListTime { get; set; }
+    /// <summary>Null for branches and runs not read yet: they match nothing.</summary>
+    public byte[]? MatchKey { get; set; }
+
+    /// <summary>Set: made by Take over.</summary>
+    public DateTime? BranchTime { get; set; }
+    public string? BranchSourceFile { get; set; }
+    public byte[]? BranchSourceHash { get; set; }
+    public Guid? BranchSourceRun { get; set; }
+    /// <summary>The first run of a chain of branches.</summary>
+    public Guid? BranchRootRun { get; set; }
+}
+
+public sealed class TapeRow
+{
+    public Guid TapeId { get; set; }
+    public Guid UserId { get; set; }
+    public Guid RunId { get; set; }
+    public required byte[] Sha256 { get; set; }
+    public required string FileName { get; set; }
+    /// <summary>Null while not read.</summary>
+    public byte[]? ContentHash { get; set; }
+    /// <summary><see cref="V1.TapeState"/>.</summary>
+    public short State { get; set; }
+    public bool Recompressed { get; set; }
+    public int? Seat { get; set; }
+    public bool NotMine { get; set; }
+    public bool WithoutAccountIds { get; set; }
+    public string RecorderVersion { get; set; } = "";
+    public string? ComputerId { get; set; }
+    public DateTime UploadedAt { get; set; }
+    /// <summary>The reader's version: an older one means "read it again".</summary>
+    public int ReadBy { get; set; }
+}
+
+public sealed class RunFileRow
+{
+    public Guid RunFileId { get; set; }
+    public Guid UserId { get; set; }
+    public Guid RunId { get; set; }
+    public required byte[] Sha256 { get; set; }
+    public required string FileName { get; set; }
+    /// <summary><see cref="V1.RunFileOrigin"/>.</summary>
+    public short Origin { get; set; }
+    public bool NotMine { get; set; }
+    public DateTime UploadedAt { get; set; }
+    public int ReadBy { get; set; }
+}
+
+/// <summary>A run that is gone, for clients that sync.</summary>
+public sealed class PurgedRunRow
+{
+    public Guid UserId { get; set; }
+    public long ChangeNumber { get; set; }
+    public Guid RunId { get; set; }
+    /// <summary>Set: not deleted, but joined with another run.</summary>
+    public Guid? MergedInto { get; set; }
+    public DateTime PurgedAt { get; set; }
+}
+
+/// <summary>What not to take again.</summary>
+public sealed class PurgeMarkRow
+{
+    public const short TapeContent = 1, TapeFile = 2, RunFile = 3;
+
+    public Guid UserId { get; set; }
+    public short Kind { get; set; }
+    public required byte[] Mark { get; set; }
+    public DateTime PurgedAt { get; set; }
+}
+
+/// <summary>A refused upload, for admins. Kept for 30 days.</summary>
+public sealed class UploadProblemRow
+{
+    public long ProblemId { get; set; }
+    public Guid UserId { get; set; }
+    public DateTime At { get; set; }
+    public byte[]? Sha256 { get; set; }
+    public long? SizeBytes { get; set; }
+    public required string Reason { get; set; }
+    public required string Message { get; set; }
+}

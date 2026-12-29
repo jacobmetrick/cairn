@@ -70,6 +70,258 @@ namespace Cairn.Server.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Cairn.Server.Data.PurgeMarkRow", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<short>("Kind")
+                        .HasColumnType("smallint")
+                        .HasColumnName("kind");
+
+                    b.Property<byte[]>("Mark")
+                        .HasColumnType("bytea")
+                        .HasColumnName("mark");
+
+                    b.Property<DateTime>("PurgedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("purged_at");
+
+                    b.HasKey("UserId", "Kind", "Mark")
+                        .HasName("pk_purge_marks");
+
+                    b.ToTable("purge_marks", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_purge_marks_kind", "kind in (1, 2, 3)");
+
+                            t.HasCheckConstraint("ck_purge_marks_mark", "length(mark) = 32");
+                        });
+                });
+
+            modelBuilder.Entity("Cairn.Server.Data.PurgedRunRow", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<long>("ChangeNumber")
+                        .HasColumnType("bigint")
+                        .HasColumnName("change_number");
+
+                    b.Property<Guid?>("MergedInto")
+                        .HasColumnType("uuid")
+                        .HasColumnName("merged_into");
+
+                    b.Property<DateTime>("PurgedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("purged_at");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.HasKey("UserId", "ChangeNumber")
+                        .HasName("pk_purged_runs");
+
+                    b.ToTable("purged_runs", (string)null);
+                });
+
+            modelBuilder.Entity("Cairn.Server.Data.RunFileRow", b =>
+                {
+                    b.Property<Guid>("RunFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_file_id");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("file_name");
+
+                    b.Property<bool>("NotMine")
+                        .HasColumnType("boolean")
+                        .HasColumnName("not_mine");
+
+                    b.Property<short>("Origin")
+                        .HasColumnType("smallint")
+                        .HasColumnName("origin");
+
+                    b.Property<int>("ReadBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("read_by");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<byte[]>("Sha256")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("sha256");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("RunFileId")
+                        .HasName("pk_run_files");
+
+                    b.HasIndex("ReadBy")
+                        .HasDatabaseName("ix_run_files_read_by");
+
+                    b.HasIndex("UserId", "RunId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_run_files_user_id_run_id");
+
+                    b.HasIndex("UserId", "Sha256")
+                        .IsUnique()
+                        .HasDatabaseName("ix_run_files_user_id_sha256");
+
+                    b.ToTable("run_files", (string)null);
+                });
+
+            modelBuilder.Entity("Cairn.Server.Data.RunRow", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.PrimitiveCollection<string[]>("Acts")
+                        .HasColumnType("text[]")
+                        .HasColumnName("acts");
+
+                    b.Property<int?>("Ascension")
+                        .HasColumnType("integer")
+                        .HasColumnName("ascension");
+
+                    b.Property<Guid?>("BranchRootRun")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_root_run");
+
+                    b.Property<string>("BranchSourceFile")
+                        .HasColumnType("text")
+                        .HasColumnName("branch_source_file");
+
+                    b.Property<byte[]>("BranchSourceHash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("branch_source_hash");
+
+                    b.Property<Guid?>("BranchSourceRun")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_source_run");
+
+                    b.Property<DateTime?>("BranchTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("branch_time");
+
+                    b.Property<long>("ChangeNumber")
+                        .HasColumnType("bigint")
+                        .HasColumnName("change_number");
+
+                    b.PrimitiveCollection<string[]>("Characters")
+                        .HasColumnType("text[]")
+                        .HasColumnName("characters");
+
+                    b.Property<bool?>("Custom")
+                        .HasColumnType("boolean")
+                        .HasColumnName("custom");
+
+                    b.Property<int?>("Floor")
+                        .HasColumnType("integer")
+                        .HasColumnName("floor");
+
+                    b.Property<string>("GameMode")
+                        .HasColumnType("text")
+                        .HasColumnName("game_mode");
+
+                    b.Property<string>("GameVersion")
+                        .HasColumnType("text")
+                        .HasColumnName("game_version");
+
+                    b.Property<DateTime>("ListTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("list_time");
+
+                    b.Property<byte[]>("MatchKey")
+                        .HasColumnType("bytea")
+                        .HasColumnName("match_key");
+
+                    b.PrimitiveCollection<string[]>("Modifiers")
+                        .HasColumnType("text[]")
+                        .HasColumnName("modifiers");
+
+                    b.Property<int?>("PlayerCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("player_count");
+
+                    b.Property<short?>("Result")
+                        .HasColumnType("smallint")
+                        .HasColumnName("result");
+
+                    b.Property<int?>("RunTimeSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("run_time_seconds");
+
+                    b.Property<long?>("Score")
+                        .HasColumnType("bigint")
+                        .HasColumnName("score");
+
+                    b.Property<string>("Seed")
+                        .HasColumnType("text")
+                        .HasColumnName("seed");
+
+                    b.Property<DateTime?>("StartTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start_time");
+
+                    b.Property<DateTime?>("TrashedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("trashed_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("RunId")
+                        .HasName("pk_runs");
+
+                    b.HasAlternateKey("UserId", "RunId")
+                        .HasName("ak_runs_user_id_run_id");
+
+                    b.HasIndex("BranchRootRun")
+                        .HasDatabaseName("ix_runs_branch_root_run")
+                        .HasFilter("branch_root_run is not null");
+
+                    b.HasIndex("BranchSourceRun")
+                        .HasDatabaseName("ix_runs_branch_source_run")
+                        .HasFilter("branch_source_run is not null");
+
+                    b.HasIndex("MatchKey", "StartTime")
+                        .HasDatabaseName("ix_runs_match_key_start_time")
+                        .HasFilter("match_key is not null");
+
+                    b.HasIndex("UserId", "BranchSourceHash")
+                        .HasDatabaseName("ix_runs_user_id_branch_source_hash")
+                        .HasFilter("branch_source_hash is not null");
+
+                    b.HasIndex("UserId", "ChangeNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_runs_user_id_change_number");
+
+                    b.HasIndex("UserId", "ListTime", "RunId")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_runs_user_id_list_time_run_id");
+
+                    b.ToTable("runs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_runs_match_key", "length(match_key) = 32");
+                        });
+                });
+
             modelBuilder.Entity("Cairn.Server.Data.ServerStateRow", b =>
                 {
                     b.Property<bool>("OnlyRow")
@@ -90,6 +342,94 @@ namespace Cairn.Server.Data.Migrations
                     b.ToTable("server_state", null, t =>
                         {
                             t.HasCheckConstraint("ck_server_state_only_row", "only_row");
+                        });
+                });
+
+            modelBuilder.Entity("Cairn.Server.Data.TapeRow", b =>
+                {
+                    b.Property<Guid>("TapeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tape_id");
+
+                    b.Property<string>("ComputerId")
+                        .HasColumnType("text")
+                        .HasColumnName("computer_id");
+
+                    b.Property<byte[]>("ContentHash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("content_hash");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("file_name");
+
+                    b.Property<bool>("NotMine")
+                        .HasColumnType("boolean")
+                        .HasColumnName("not_mine");
+
+                    b.Property<int>("ReadBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("read_by");
+
+                    b.Property<bool>("Recompressed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("recompressed");
+
+                    b.Property<string>("RecorderVersion")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("recorder_version");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<int?>("Seat")
+                        .HasColumnType("integer")
+                        .HasColumnName("seat");
+
+                    b.Property<byte[]>("Sha256")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("sha256");
+
+                    b.Property<short>("State")
+                        .HasColumnType("smallint")
+                        .HasColumnName("state");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<bool>("WithoutAccountIds")
+                        .HasColumnType("boolean")
+                        .HasColumnName("without_account_ids");
+
+                    b.HasKey("TapeId")
+                        .HasName("pk_tapes");
+
+                    b.HasIndex("ReadBy")
+                        .HasDatabaseName("ix_tapes_read_by");
+
+                    b.HasIndex("UserId", "ContentHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tapes_user_id_content_hash");
+
+                    b.HasIndex("UserId", "RunId")
+                        .HasDatabaseName("ix_tapes_user_id_run_id");
+
+                    b.HasIndex("UserId", "Sha256")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tapes_user_id_sha256");
+
+                    b.ToTable("tapes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tapes_content_hash", "length(content_hash) = 32");
                         });
                 });
 
@@ -174,6 +514,53 @@ namespace Cairn.Server.Data.Migrations
 
                             t.HasCheckConstraint("ck_tokens_token_hash", "length(token_hash) = 32");
                         });
+                });
+
+            modelBuilder.Entity("Cairn.Server.Data.UploadProblemRow", b =>
+                {
+                    b.Property<long>("ProblemId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("problem_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("ProblemId"));
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("message");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<byte[]>("Sha256")
+                        .HasColumnType("bytea")
+                        .HasColumnName("sha256");
+
+                    b.Property<long?>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("ProblemId")
+                        .HasName("pk_upload_problems");
+
+                    b.HasIndex("At")
+                        .HasDatabaseName("ix_upload_problems_at");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_upload_problems_user_id");
+
+                    b.ToTable("upload_problems", (string)null);
                 });
 
             modelBuilder.Entity("Cairn.Server.Data.UserFileRow", b =>
@@ -275,6 +662,72 @@ namespace Cairn.Server.Data.Migrations
                         .HasConstraintName("fk_computers_users_user_id");
                 });
 
+            modelBuilder.Entity("Cairn.Server.Data.PurgeMarkRow", b =>
+                {
+                    b.HasOne("Cairn.Server.Data.UserRow", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_purge_marks_users_user_id");
+                });
+
+            modelBuilder.Entity("Cairn.Server.Data.PurgedRunRow", b =>
+                {
+                    b.HasOne("Cairn.Server.Data.UserRow", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_purged_runs_users_user_id");
+                });
+
+            modelBuilder.Entity("Cairn.Server.Data.RunFileRow", b =>
+                {
+                    b.HasOne("Cairn.Server.Data.RunRow", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "RunId")
+                        .HasPrincipalKey("UserId", "RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_run_files_runs_user_id_run_id");
+
+                    b.HasOne("Cairn.Server.Data.UserFileRow", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "Sha256")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_run_files_user_files_user_id_sha256");
+                });
+
+            modelBuilder.Entity("Cairn.Server.Data.RunRow", b =>
+                {
+                    b.HasOne("Cairn.Server.Data.UserRow", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_runs_users_user_id");
+                });
+
+            modelBuilder.Entity("Cairn.Server.Data.TapeRow", b =>
+                {
+                    b.HasOne("Cairn.Server.Data.RunRow", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "RunId")
+                        .HasPrincipalKey("UserId", "RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tapes_runs_user_id_run_id");
+
+                    b.HasOne("Cairn.Server.Data.UserFileRow", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "Sha256")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_tapes_user_files_user_id_sha256");
+                });
+
             modelBuilder.Entity("Cairn.Server.Data.TokenRow", b =>
                 {
                     b.HasOne("Cairn.Server.Data.UserRow", "User")
@@ -293,6 +746,16 @@ namespace Cairn.Server.Data.Migrations
                     b.Navigation("Computer");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Cairn.Server.Data.UploadProblemRow", b =>
+                {
+                    b.HasOne("Cairn.Server.Data.UserRow", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_upload_problems_users_user_id");
                 });
 
             modelBuilder.Entity("Cairn.Server.Data.UserFileRow", b =>

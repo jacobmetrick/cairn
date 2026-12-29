@@ -11,6 +11,12 @@ public sealed class CairnDb(DbContextOptions<CairnDb> options) : DbContext(optio
     public DbSet<TokenRow> Tokens => Set<TokenRow>();
     public DbSet<FileRow> Files => Set<FileRow>();
     public DbSet<UserFileRow> UserFiles => Set<UserFileRow>();
+    public DbSet<RunRow> Runs => Set<RunRow>();
+    public DbSet<TapeRow> Tapes => Set<TapeRow>();
+    public DbSet<RunFileRow> RunFiles => Set<RunFileRow>();
+    public DbSet<PurgedRunRow> PurgedRuns => Set<PurgedRunRow>();
+    public DbSet<PurgeMarkRow> PurgeMarks => Set<PurgeMarkRow>();
+    public DbSet<UploadProblemRow> UploadProblems => Set<UploadProblemRow>();
 
     public static void Configure(DbContextOptionsBuilder options, string connection) =>
         options.UseNpgsql(connection).UseSnakeCaseNamingConvention().UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
@@ -72,6 +78,69 @@ public sealed class CairnDb(DbContextOptions<CairnDb> options) : DbContext(optio
             t.HasIndex(r => r.Sha256);
             t.HasOne<UserRow>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
             t.HasOne<FileRow>().WithMany().HasForeignKey(r => r.Sha256).OnDelete(DeleteBehavior.NoAction);
+        });
+        model.Entity<RunRow>(t =>
+        {
+            t.ToTable("runs", b => b.HasCheckConstraint("ck_runs_match_key", "length(match_key) = 32"));
+            t.HasKey(r => r.RunId);
+            t.Property(r => r.RunId).ValueGeneratedNever();
+            t.HasOne<UserRow>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+            t.HasIndex(r => new { r.UserId, r.ChangeNumber }).IsUnique();
+            t.HasAlternateKey(r => new { r.UserId, r.RunId });
+            t.HasIndex(r => new { r.UserId, r.ListTime, r.RunId }).IsDescending(false, true, true);
+            t.HasIndex(r => new { r.MatchKey, r.StartTime }).HasFilter("match_key is not null");
+            t.HasIndex(r => r.BranchRootRun).HasFilter("branch_root_run is not null");
+            t.HasIndex(r => r.BranchSourceRun).HasFilter("branch_source_run is not null");
+            t.HasIndex(r => new { r.UserId, r.BranchSourceHash }).HasFilter("branch_source_hash is not null");
+            // The two foreign keys to a branch's source and root are written by hand in the migration: EF Core can't say
+            // "on delete set null (one column)".
+        });
+        model.Entity<TapeRow>(t =>
+        {
+            t.ToTable("tapes", b => b.HasCheckConstraint("ck_tapes_content_hash", "length(content_hash) = 32"));
+            t.HasKey(r => r.TapeId);
+            t.Property(r => r.TapeId).ValueGeneratedNever();
+            t.HasOne<RunRow>().WithMany().HasForeignKey(r => new { r.UserId, r.RunId }).HasPrincipalKey(r => new { r.UserId, r.RunId }).OnDelete(DeleteBehavior.Cascade);
+            t.HasOne<UserFileRow>().WithMany().HasForeignKey(r => new { r.UserId, r.Sha256 }).OnDelete(DeleteBehavior.NoAction);
+            t.HasIndex(r => new { r.UserId, r.Sha256 }).IsUnique();
+            t.HasIndex(r => new { r.UserId, r.ContentHash }).IsUnique(); // one recording once, however it is compressed
+            t.HasIndex(r => new { r.UserId, r.RunId });
+            t.HasIndex(r => r.ReadBy);
+        });
+        model.Entity<RunFileRow>(t =>
+        {
+            t.ToTable("run_files");
+            t.HasKey(r => r.RunFileId);
+            t.Property(r => r.RunFileId).ValueGeneratedNever();
+            t.HasOne<RunRow>().WithMany().HasForeignKey(r => new { r.UserId, r.RunId }).HasPrincipalKey(r => new { r.UserId, r.RunId }).OnDelete(DeleteBehavior.Cascade);
+            t.HasOne<UserFileRow>().WithMany().HasForeignKey(r => new { r.UserId, r.Sha256 }).OnDelete(DeleteBehavior.NoAction);
+            t.HasIndex(r => new { r.UserId, r.RunId }).IsUnique(); // at most one
+            t.HasIndex(r => new { r.UserId, r.Sha256 }).IsUnique();
+            t.HasIndex(r => r.ReadBy);
+        });
+        model.Entity<PurgedRunRow>(t =>
+        {
+            t.ToTable("purged_runs");
+            t.HasKey(r => new { r.UserId, r.ChangeNumber });
+            t.HasOne<UserRow>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        model.Entity<PurgeMarkRow>(t =>
+        {
+            t.ToTable("purge_marks", b =>
+            {
+                b.HasCheckConstraint("ck_purge_marks_kind", "kind in (1, 2, 3)");
+                b.HasCheckConstraint("ck_purge_marks_mark", "length(mark) = 32");
+            });
+            t.HasKey(r => new { r.UserId, r.Kind, r.Mark });
+            t.HasOne<UserRow>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        model.Entity<UploadProblemRow>(t =>
+        {
+            t.ToTable("upload_problems");
+            t.HasKey(r => r.ProblemId);
+            t.Property(r => r.ProblemId).UseIdentityAlwaysColumn();
+            t.HasOne<UserRow>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+            t.HasIndex(r => r.At);
         });
     }
 }

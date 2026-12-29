@@ -1,0 +1,88 @@
+#nullable disable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Cairn.Client
+{
+    /// <summary>
+    /// The calls of a Cairn Server that sending and syncing need, without saying how they travel: JSON in the mod (<see cref="JsonServerApi"/>),
+    /// gRPC-Web in cairn-cli. The names and numbers are those of <c>server/proto</c>. Every call throws <see cref="ServerException"/> when the server says no.
+    /// </summary>
+    public interface IServerApi
+    {
+        Task<ServerLimits> GetLimitsAsync(CancellationToken cancel);
+        /// <summary>In the order of the files.</summary>
+        Task<IReadOnlyList<FileState>> CheckFilesAsync(IReadOnlyList<LocalFile> files, CancellationToken cancel);
+        Task PutFileAsync(string sha256, byte[] bytes, CancellationToken cancel);
+        /// <summary>In the order of the files, which are all of one kind.</summary>
+        Task<IReadOnlyList<RegisterResult>> RegisterAsync(FileKind kind, IReadOnlyList<LocalFile> files, CancellationToken cancel);
+    }
+
+    public sealed class ServerLimits
+    {
+        public string ServerId = "";
+        public long MaxFileBytes;
+        public int MaxRegisterItems, MaxCheckItems;
+    }
+
+    public enum FileKind { Tape, RunFile }
+
+    /// <summary>A file on this computer that could be sent.</summary>
+    public sealed class LocalFile
+    {
+        public FileKind Kind;
+        /// <summary>The name it keeps on the server, without folders.</summary>
+        public string Name = "";
+        /// <summary>Reads the bytes when they are needed, so that a long list doesn't fill the memory.</summary>
+        public Func<byte[]> Read;
+
+        /// <summary>Somebody else played it.</summary>
+        public bool NotMine;
+        /// <summary>Send it although it was once deleted for good.</summary>
+        public bool Again;
+        /// <summary>Run files: written by the mod from what the game told it, not the game's own bytes.</summary>
+        public bool FromMod;
+
+        // Filled in by the uploader.
+        public string Sha256 = "";
+        /// <summary>Tapes: the hash of the recording itself, the same however it is compressed. Empty when it can't be read here.</summary>
+        public string ContentHash = "";
+        public bool Recompressed;
+    }
+
+    /// <summary><c>cairn.v1.FileState</c>.</summary>
+    public enum FileState { Unspecified = 0, Needed = 1, Sent = 2, Registered = 3, InTrash = 4, Purged = 5 }
+
+    /// <summary><c>cairn.v1.RegisterOutcome</c>.</summary>
+    public enum RegisterOutcome
+    {
+        Unspecified = 0, Added = 1, AlreadyThere = 2, Replaced = 3, AddedNotRead = 4, InTrash = 5, Purged = 6, NotSent = 7, Broken = 8, Unfinished = 9, BadName = 10,
+    }
+
+    public sealed class RegisterResult
+    {
+        public RegisterOutcome Outcome;
+        public string RunId = "", Message = "";
+    }
+
+    /// <summary>The server refused, or couldn't be reached. Decide by <see cref="Reason"/> (API document, section 7), never by the message.</summary>
+    public sealed class ServerException : IOException
+    {
+        /// <summary>Such as <c>TOKEN_ENDED</c>; empty when there is none.</summary>
+        public string Reason { get; }
+        /// <summary>The HTTP status, 0 when there was no answer.</summary>
+        public int Status { get; }
+
+        public ServerException(string reason, int status, string message, Exception inner = null) : base(message, inner)
+        {
+            Reason = reason ?? "";
+            Status = status;
+        }
+
+        /// <summary>The same call may work later: no answer, a busy server, or an error of its own.</summary>
+        public bool WorthRetrying => Status == 0 || Status == 429 || (Status >= 500 && Reason != "STORAGE_FULL");
+    }
+}

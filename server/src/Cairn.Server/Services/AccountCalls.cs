@@ -2,6 +2,7 @@ using Cairn.Server.Accounts;
 using Cairn.Server.Data;
 using Cairn.Server.Files;
 using Cairn.Server.Protocol;
+using Cairn.Server.Runs;
 using Cairn.V1;
 using Grpc.Core;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +21,7 @@ public sealed class AccountCalls(IDbContextFactory<CairnDb> databases, Tokens to
         return new GetMeResponse
         {
             User = new User { UserId = caller.UserId.ToString(), DisplayName = user.DisplayName },
-            Storage = new Storage { UsedBytes = used, LimitBytes = user.LimitBytes ?? options.Limits.DefaultUserBytes },
+            Storage = new Storage { UsedBytes = used, TrashBytes = await RunReader.TrashBytesAsync(db, caller.UserId, context.CancellationToken), LimitBytes = user.LimitBytes ?? options.Limits.DefaultUserBytes },
             Token = await tokens.GetAsync(caller.UserId, caller.TokenId, context.CancellationToken),
         };
     }
