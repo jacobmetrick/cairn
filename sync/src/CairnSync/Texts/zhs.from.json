@@ -15,6 +15,7 @@
   "connect.copied": "8d525e5f",
   "connect.cancel": "19766ed6",
   "connect.done": "fb8e0927",
+  "connect.was": "4477fd2f",
   "connect.server": "8b5edbc0",
   "connect.other_profiles": "562cb08e",
   "connect.copies": "1e7a5a98",
@@ -37,7 +38,7 @@
   "sync.away": "71ca1e84",
   "sync.failed": "19dbcf67",
   "sync.full": "193f92ac",
-  "sync.ended": "c66dd450",
+  "sync.ended": "7ac62771",
   "sync.too_old": "bb3317ee",
   "sync.storage": "e0a82c8b",
   "earlier.ask": "891545e1",
@@ -45,6 +46,7 @@
   "earlier.send": "8a6d8b2e",
   "earlier.not_now": "a0e63d7c",
   "earlier.unmatched": "691866eb",
+  "notice.open": "00678194",
   "settings.machine_translated": "0b92b8ec",
   "settings.keep_english": "37f44e20"
 }

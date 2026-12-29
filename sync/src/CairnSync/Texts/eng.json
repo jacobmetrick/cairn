@@ -15,6 +15,7 @@
   "connect.copied": "Copied",
   "connect.cancel": "Cancel",
   "connect.done": "Profile {0} is connected as {1}",
+  "connect.was": "Profile {0} was connected as {1}",
   "connect.server": "Server: {0}",
   "connect.other_profiles": "To connect another profile, switch to it in the main menu and come back here.",
   "connect.copies": "Runs of your other computers appear in Run History with Cairn Playback. Disconnecting removes these copies here, never from the server.",
@@ -37,7 +38,7 @@
   "sync.away": "The server can't be reached now. Cairn Sync tries again by itself.",
   "sync.failed": "The server had a problem. Cairn Sync tries again by itself.",
   "sync.full": "Your storage on the server is full. Your runs stay on this computer and are sent once there is room.",
-  "sync.ended": "The server has signed this computer out. Sign in again to go on.",
+  "sync.ended": "The server has signed this computer out. Your new runs stay here and are sent once you sign in again.",
   "sync.too_old": "This version of Cairn Sync is too old for the server. Please update the mod.",
   "sync.storage": "Cairn Sync can't use its own files now, or they are from a newer version. Nothing is sent.",
   "earlier.ask": "Runs of this profile from before you connected it: {0}. Send them too?",
@@ -45,6 +46,7 @@
   "earlier.send": "Send them",
   "earlier.not_now": "Not now",
   "earlier.unmatched": "Tapes on this computer that fit none of the game's profiles, so they are left out: {0}",
+  "notice.open": "Open Cairn Sync",
   "settings.machine_translated": "Translated by a machine. Found a mistake? Tell us on the Cairn Discord: discord.gg/7YFtcpJ8Bk",
   "settings.keep_english": "Keep this mod in English"
 }

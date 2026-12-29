@@ -5,9 +5,28 @@ using MegaCrit.Sts2.Core.Saves;
 
 namespace CairnPlayback;
 
-/// <summary>Switching the game's profile, for what differs by profile (Cairn Sync's connections and synced tapes).</summary>
+/// <summary>What Cairn Sync's settings need: switching the game's profile, and a real click.</summary>
 internal static partial class UiCheck
 {
+    /// <summary><c>click:NODE</c>: the mouse moved over the control, pressed and let go, through the game's input as a window's mouse is.</summary>
+    private static async Task<string?> ClickAsync(string name)
+    {
+        if (Find<Control>(name) is not { } c) return $"no control {name}";
+        bool forced = FocusKeeper.ForceFocus;
+        FocusKeeper.ForceFocus = false;
+        MegaCrit.Sts2.Core.Nodes.CommonUi.NControllerManager.Instance?.ForceMouseMode();
+        Vector2 at = WindowPoint(c, c.Size * 0.5f);
+        Mouse(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+        await Frames(3);
+        foreach (bool down in new[] { true, false })
+        {
+            Mouse(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at, ButtonMask = down ? MouseButtonMask.Left : 0 });
+            await Frames(3);
+        }
+        FocusKeeper.ForceFocus = forced;
+        return null;
+    }
+
     /// <summary><c>profile:N</c>: the profile screen from the main menu, and what its button N does when it is let go.</summary>
     private static async Task<string?> SwitchProfileAsync(string arg)
     {

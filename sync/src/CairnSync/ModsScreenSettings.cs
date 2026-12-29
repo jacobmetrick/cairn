@@ -93,6 +93,7 @@ internal static class ModsScreenSettings
     {
         try
         {
+            Notice.Refresh();
             if (_container is not { } container || !GodotObject.IsInstanceValid(container)) return;
             if (container.GetNodeOrNull<Control>(PanelName) is not { Visible: true } panel || panel.FindChild("CairnConnection", true, false) is not VBoxContainer box) return;
             // Not under the player's typing: another profile may be syncing.
@@ -130,7 +131,7 @@ internal static class ModsScreenSettings
         }
         if (Syncing.Connections.Of(profile) is { } connection)
         {
-            Head(box, Texts.Get("connect.done", profile.Number, connection.UserName));
+            Head(box, Texts.Get(connection.Ended ? "connect.was" : "connect.done", profile.Number, connection.UserName));
             box.AddChild(Named(TextsInGame.Label(Texts.Get("connect.server", new Uri(connection.Server).Authority), ModsScreenPanel.Regular, 16, ModsScreenPanel.Cream, wrap: true), "CairnServer"));
             var state = Syncing.Syncer.StateOf(profile);
             string? wrong = connection.Ended ? "sync.ended" : state.Problem;
@@ -158,11 +159,13 @@ internal static class ModsScreenSettings
             field.AddThemeFontSizeOverride("font_size", 18);
             field.TextChanged += text => _typed = text;
             box.AddChild(field);
-            Row(box).AddChild(Button(ConnectName, "connect.sign_in", () =>
+            void Connect()
             {
                 (_opened, _didOpen, _copied, _typed) = (null, false, false, field.Text);
                 _ = connector.ConnectAsync(profile, field.Text);
-            }));
+            }
+            field.TextSubmitted += _ => Connect();
+            Row(box).AddChild(Button(ConnectName, "connect.sign_in", Connect));
         }
         if (connector.Problem is { } problem) Named(Line(box, problem, Warning), "CairnProblem");
     }
@@ -216,7 +219,7 @@ internal static class ModsScreenSettings
     private static Button? FirstButton(Node node) => node is Button b ? b : node.GetChildren().Select(FirstButton).FirstOrDefault(b => b != null);
 
     /// <summary>Pressed by the mouse, and by the game's confirm (a controller, the keyboard) as ui_accept is Godot's own.</summary>
-    private static Button Button(string name, string key, Action pressed)
+    internal static Button Button(string name, string key, Action pressed)
     {
         var button = new Button { Name = name, Text = Texts.Get(key), AccessibilityName = Texts.Get(key), FocusMode = Control.FocusModeEnum.All, CustomMinimumSize = new Vector2(120, 36) };
         if (ModsScreenPanel.Bold is { } bold) button.AddThemeFontOverride("font", bold);
@@ -235,7 +238,7 @@ internal static class ModsScreenSettings
         return button;
     }
 
-    private static StyleBoxFlat Style(Color back, Color border, int sides, int ends)
+    internal static StyleBoxFlat Style(Color back, Color border, int sides, int ends)
     {
         var style = new StyleBoxFlat { BgColor = back, BorderColor = border, ContentMarginLeft = sides, ContentMarginRight = sides, ContentMarginTop = ends, ContentMarginBottom = ends };
         style.SetBorderWidthAll(1);

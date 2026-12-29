@@ -15,6 +15,7 @@
   "connect.copied": "已复制",
   "connect.cancel": "取消",
   "connect.done": "存档 {0} 已连接，用户：{1}",
+  "connect.was": "存档 {0} 曾连接，用户：{1}",
   "connect.server": "服务器：{0}",
   "connect.other_profiles": "要连接其他存档，请在主菜单中切换到该存档，然后回到这里。",
   "connect.copies": "安装 Cairn Playback 后，你其他电脑上的游戏记录会显示在历史记录中。断开连接只会移除这台电脑上的副本，不会从服务器上删除。",
@@ -37,7 +38,7 @@
   "sync.away": "目前无法连接到服务器。Cairn Sync 会自动重试。",
   "sync.failed": "服务器出现问题。Cairn Sync 会自动重试。",
   "sync.full": "你在服务器上的存储空间已满。游戏记录会保留在这台电脑上，有空间后再发送。",
-  "sync.ended": "服务器已让这台电脑退出登录。请重新登录以继续。",
+  "sync.ended": "服务器已让这台电脑退出登录。新的游戏记录会保留在这里，重新登录后再发送。",
   "sync.too_old": "此版本的 Cairn Sync 对该服务器来说太旧。请更新模组。",
   "sync.storage": "Cairn Sync 目前无法使用自己的文件，或者这些文件来自更新的版本。不会发送任何内容。",
   "earlier.ask": "此存档在连接之前的游戏记录：{0}。要一并发送吗？",
@@ -45,6 +46,7 @@
   "earlier.send": "发送",
   "earlier.not_now": "暂不发送",
   "earlier.unmatched": "这台电脑上不属于任何游戏存档、因此不会发送的录像：{0}",
+  "notice.open": "打开 Cairn Sync",
   "settings.machine_translated": "中文由机器翻译，可能有误。如发现错误，请告诉我们：discord.gg/7YFtcpJ8Bk",
   "settings.keep_english": "此模组保持英文界面"
 }

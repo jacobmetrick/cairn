@@ -22,6 +22,8 @@ Sync"; both are final. Design: `../docs/design/server-design/gemini-server-desig
 - **`sent/<user>.json`** (`Ledger`): what was sent. Only a shortcut, as the server takes nothing twice.
 - **Copies** (`Copies`): other computers' tapes in `s/<user>/`, with `synced.json` for Playback (`../src/Cairn.Mods/SyncedTapes.cs`). Names are short, as the game's
   storage takes 72 characters. A server's file name is never used unchecked.
+- **The notice** (`Notice`): in the main menu while the open profile's runs can't be sent without the player (signed out, storage full, mod too old). A server that is away
+  is only on the panel, as that passes by itself.
 - **Game-free parts** have unit tests in `tests/CairnSync.Tests`; what needs the game is `Syncing`, `Browser` and the panel.
 - **Test settings** in `config.json`, never written by the mod: `allow_http` (a server without HTTPS), `allow_untested_game_version`.
 
