@@ -108,7 +108,9 @@ It also runs on solomon since 2026-12-29, built from the repository, behind a Ca
 
 ## 8. Phase 4: CairnSync
 
-**State, 2026-12-29:** 4.1 to 4.6 are built (`sync/`, and one more tape source in Playback), and 4.7 for what they need. Tried on game v0.111.1, v0.114.0 and v0.115.0 against a stand-in server: two profiles as two users, a run played while the server was away that arrived with the other profile open, a run sent while the game stayed open, and a tape of another computer that Run History lists and replays for the right profile only. The question about earlier runs works there too. Not yet tried: a real sign-in from the game, a co-op run with two users. Runs are sent as the game's own `.run` bytes, not written again as the design expected. The release scripts take the mod in with 4.8, when it has a Workshop page.
+**State, 2026-12-29:** 4.1 to 4.7 are built (`sync/`, and one more tape source in Playback). Tried on game v0.111.1, v0.114.0 and v0.115.0 against a stand-in server: two profiles as two users, a run played while the server was away that arrived with the other profile open, a run sent while the game stayed open, the question about earlier runs, the notices, and a tape of another computer that Run History lists and replays for the right profile only. On v0.115.0 against the real server's code: a co-op run of two users, and a second computer that fetched and replayed it. The user signed in from the game with their own server and tried sending, earlier runs and the notices. Frame times after a run's end are the same with and without the mod (two runs each, 45 s: mean 16.67 ms, none above 25 ms with it).
+
+**Left of 4.8:** the thumbnail (`sync/workshop/image.png`), the merge into `main`, and the uploads of the mod and of Playback, each with the user's yes. The page's texts and the release scripts are ready. Runs are sent as the game's own `.run` bytes, not written again as the design expected.
 
 | Step | Work | Proof |
 |---|---|---|

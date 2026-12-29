@@ -114,7 +114,6 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
         lock (_gone) { gone = _gone.Except(connected.Select(c => c.Connection.UserId)).ToList(); _gone.Clear(); }
         foreach (string user in gone) Copies.Clear(own, user);
         if (connected.Count == 0) return Next.Nothing;
-        var fetched = new HashSet<string>(StringComparer.Ordinal);
         bool all = _all;
         _all = false;
         var tapes = recorder();
@@ -125,7 +124,7 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
         foreach (var (profile, connection) in connected)
         {
             if (connection.Ended) { Say(profile, StateOf(profile) with { Problem = "sync.ended" }); continue; }
-            var its = await SyncAsync(profile, connection, tapes, names.Where(n => profile.Equals(owners.GetValueOrDefault(n))).ToList(), unmatched, all, fetched.Add(connection.UserId), cancel).ConfigureAwait(false);
+            var its = await SyncAsync(profile, connection, tapes, names.Where(n => profile.Equals(owners.GetValueOrDefault(n))).ToList(), unmatched, all, cancel).ConfigureAwait(false);
             if (its > next) next = its;
         }
         // Those that failed are looked at again as they were.
@@ -133,7 +132,7 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
         return next;
     }
 
-    private async Task<Next> SyncAsync(GameProfile profile, Connection connection, IModFiles? tapes, List<string> names, int unmatched, bool all, bool fetch, CancellationToken cancel)
+    private async Task<Next> SyncAsync(GameProfile profile, Connection connection, IModFiles? tapes, List<string> names, int unmatched, bool all, CancellationToken cancel)
     {
         if (Ledger.Open(own, connection.UserId) is not { } ledger)
         {
@@ -190,12 +189,10 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
             }, cancel).ConfigureAwait(false);
             // What could not be read, or has no room there, may work later.
             if (left > 0) next = Next.Retry;
-            if (fetch)
-            {
-                if (Copies.Open(own, connection.UserId) is not { } copies) problem ??= "sync.storage";
-                else if (await copies.UpdateAsync(servers.Changes(connection), tapes, Tapes, cancel).ConfigureAwait(false) is var (came, went) && came + went > 0)
-                    log($"{came} tape(s) of other computers came, {went} went, for {Connections.KeyOf(profile)}.");
-            }
+            // Also for a second profile of the same user, where nothing is left to do: a token ends after 90 days without use.
+            if (Copies.Open(own, connection.UserId) is not { } copies) problem ??= "sync.storage";
+            else if (await copies.UpdateAsync(servers.Changes(connection), tapes, Tapes, cancel).ConfigureAwait(false) is var (came, went) && came + went > 0)
+                log($"{came} tape(s) of other computers came, {went} went, for {Connections.KeyOf(profile)}.");
         }
         catch (ServerException e) when (e.Status == 401)
         {

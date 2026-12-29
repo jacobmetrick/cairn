@@ -67,7 +67,7 @@ internal static class Notice
         var buttons = new List<Button>
         {
             ModsScreenSettings.Button(OpenName, "notice.open", OpenSettings),
-            ModsScreenSettings.Button(LaterName, "earlier.not_now", () => { Syncing.Dismissals.PutOff(key); ModsScreenSettings.Later(); }),
+            ModsScreenSettings.Button(LaterName, "notice.not_now", () => { Syncing.Dismissals.PutOff(key); ModsScreenSettings.Later(); }),
         };
         // Not connecting can be a choice. Runs that stay behind without a word can't, so the others only wait.
         if (key == Dismissals.First) buttons.Add(ModsScreenSettings.Button(NeverName, "notice.never", () => { Syncing.Dismissals.Never(key); ModsScreenSettings.Later(); }));

@@ -1,10 +1,10 @@
 <#
-Builds both mods and lays out one workspace each for Mega Crit's ModUploader, then checks them. It never uploads.
+Builds the mods and lays out one workspace each for Mega Crit's ModUploader, then checks them. It never uploads.
 
   powershell -ExecutionPolicy Bypass -File tools\stage-workshop.ps1 [-OutDir DIR]
 
--OutDir: default workshop-upload\ in the checkout (git-ignored). Each run remakes <OutDir>\recorder and
-<OutDir>\playback: content\<ModId>\ (DLL, manifest, license), workshop.json, description.txt, image.png, and mod_id.txt
+-OutDir: default workshop-upload\ in the checkout (git-ignored). Each run remakes <OutDir>\recorder,
+<OutDir>\playback and <OutDir>\sync (once it has a thumbnail): content\<ModId>\ (DLL, manifest, license), workshop.json, description.txt, image.png, and mod_id.txt
 when <mod>\workshop\mod_id.txt is in git, so an upload updates the existing item. uploaded_content.txt (which the
 uploader's status command reads) is kept from the last upload.
 
@@ -19,8 +19,9 @@ $OutDir = (Resolve-Path $OutDir).Path
 $problems = @()
 
 if (git -C $root status --porcelain) { $problems += 'uncommitted changes: the build would match no commit' }
-foreach ($mod in @(@{ Folder = 'recorder'; Id = 'CairnRecorder' }, @{ Folder = 'playback'; Id = 'CairnPlayback' })) {
+foreach ($mod in @(@{ Folder = 'recorder'; Id = 'CairnRecorder' }, @{ Folder = 'playback'; Id = 'CairnPlayback' }, @{ Folder = 'sync'; Id = 'CairnSync' })) {
     $source = Join-Path $root "$($mod.Folder)\workshop"
+    if ($mod.Folder -eq 'sync' -and -not (Test-Path (Join-Path $source 'image.png'))) { Write-Host 'Cairn Sync: left out, it has no thumbnail yet (sync\workshop\image.png)'; continue }
     $space = Join-Path $OutDir $mod.Folder
     $content = Join-Path $space 'content'
     New-Item -ItemType Directory -Force $space | Out-Null

@@ -1,0 +1,50 @@
+Keeps the runs recorded by [b]Cairn Recorder[/b] on a Cairn Server, and brings them to your other computers, where [b]Cairn Playback[/b] replays them.
+
+[b]This mod needs a Cairn Server that you or a friend hosts.[/b] There is no public server. Without one, the mod does nothing. Hosting takes a computer that is always on, Docker, and a web address of your own: [url=https://github.com/jacobmetrick/cairn/blob/main/server/deploy/README.md]how to host a Cairn Server[/url].
+
+[h2]Features[/h2]
+[list]
+[*]Sends each finished run by itself, in the background. If the server can't be reached, runs wait on your computer and are sent later.
+[*][b]Your runs on all your computers:[/b] runs from your other computers appear in Run History with Cairn Playback installed.
+[*][b]Several people, one computer:[/b] each of the game's profiles connects to its own user, so everybody's runs stay apart.
+[*][b]Your earlier runs too:[/b] after you connect a profile, the mod asks once whether to send the runs you already have.
+[*][b]Co-op:[/b] each player sends their own recording. If you use the same server, it shows who else has the run.
+[*]Deleting a run on the server also removes its copies from your other computers. On the computer that recorded it, the original stays.
+[/list]
+
+[h2]How to start[/h2]
+[list]
+[*]In the main menu, open the Mods screen and select Cairn Sync.
+[*]Enter the server's address and sign in. The sign-in happens in your browser, so the game never sees your password. On game versions before v0.115, the mod shows an address and a code to type in.
+[/list]
+
+[h2]Requirements & Compatibility[/h2]
+[list]
+[*]Needs [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3858283570]Cairn Recorder[/url] to record runs. [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3858288988]Cairn Playback[/url] is needed to watch them.
+[*]Works with Slay the Spire 2 v0.111, v0.114 and v0.115: the game's default version on Steam and the public-beta branch.
+[*]Marked as not affecting gameplay: teammates don't need it. Safe to add or remove at any time.
+[*]Runs that you never finish are not sent.
+[*]In English and Simplified Chinese (machine-translated), following the game's language.
+[*]After a game update, the mod switches itself off until a new version of it is uploaded.
+[/list]
+
+[h2]Privacy[/h2]
+[list]
+[*]The mod talks only to the server whose address you enter. Nothing is sent before you sign in. No telemetry and no analytics.
+[*][b]What is sent:[/b] your finished tapes, the game's run history files, this computer's name and a random number made up for it, the number of the game profile, and the mod's version.
+[*][b]The game's run history files hold Steam IDs:[/b] yours, and in co-op your teammates' too. The server never shows them to other users. The tapes hold none.
+[*][b]Whoever hosts the server can read everything stored on it.[/b] Connect only to servers of people you trust.
+[*]A key for your sign-in, not your password, is stored in the mod's folder on this computer. It allows syncing, but not deleting runs for good. You can end it at any time: press Disconnect in the mod's settings.
+[/list]
+
+[h2]Bug Reports & Community[/h2]
+[list]
+[*]Report problems and share feedback on the [url=https://discord.gg/7YFtcpJ8Bk]Cairn Discord server[/url].
+[*]Source code of the mod and the server: [url=https://github.com/jacobmetrick/cairn]Cairn on GitHub[/url]
+[/list]
+
+[h2]Disclaimer[/h2]
+[list]
+[*]Cairn Sync is an unofficial, free, open-source community mod (MIT license) and is not affiliated with, endorsed by, or sponsored by Mega Crit.
+[*]Made with AI: Cairn's code and documentation were written mostly with Anthropic's Claude (through Claude Code), with some code from Google's Gemini 4. All of it was directed, reviewed and tested by its author.
+[/list]

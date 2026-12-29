@@ -1,7 +1,7 @@
 <#
 A Workshop release of the mods: the scripted steps of docs\RELEASE-CHECKLIST.md, which says what else to do.
 
-  powershell -ExecutionPolicy Bypass -File tools\release.ps1 [-Mod recorder|playback] [-Upload [-Rehearse]] [-Review]
+  powershell -ExecutionPolicy Bypass -File tools\release.ps1 [-Mod recorder|playback|sync] [-Upload [-Rehearse]] [-Review]
                                                              [-SkipRegression REASON]
 
 Without a switch it only checks: the commit is on origin/main, the versions and change notes are new, every T0 passes,
@@ -17,10 +17,15 @@ would go up.
 A mod whose version has a tag already is left out, so after a failure half way the same command goes on with the rest.
 The workspaces and the uploader are in the main checkout's workshop-upload\ (git-ignored), whichever worktree this runs in.
 #>
-param([ValidateSet('recorder', 'playback')][string[]]$Mod = @('recorder', 'playback'), [switch]$Upload, [switch]$Rehearse,
+param([ValidateSet('recorder', 'playback', 'sync')][string[]]$Mod = @('recorder', 'playback', 'sync'), [switch]$Upload, [switch]$Rehearse,
     [switch]$Review, [string]$SkipRegression)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+# Cairn Sync takes part once it has a thumbnail; asked for by name, it is an error without one.
+if (-not (Test-Path (Join-Path $root 'sync\workshop\image.png'))) {
+    if ($PSBoundParameters.ContainsKey('Mod') -and $Mod -contains 'sync') { throw 'Cairn Sync has no thumbnail yet: sync\workshop\image.png' }
+    $Mod = @($Mod | Where-Object { $_ -ne 'sync' })
+}
 $space = Join-Path (Split-Path (git -C $root rev-parse --path-format=absolute --git-common-dir) -Parent) 'workshop-upload'
 $uploader = Join-Path $space 'uploader-v0.4.0\ModUploader.exe'
 $uploaderHash = 'e4ea133ccd20f6ee0ecd9bf1618d6f75c0bcdc98ff03566fa9bad93f87e4018d'   # in v0.4.0's ModUploader-win-x64.zip
@@ -52,7 +57,7 @@ $commit = git -C $root rev-parse HEAD
 # The versions: a mod goes up when its version has no tag yet.
 $going = @()
 foreach ($m in $Mod) {
-    $name = @{ recorder = 'CairnRecorder'; playback = 'CairnPlayback' }[$m]
+    $name = @{ recorder = 'CairnRecorder'; playback = 'CairnPlayback'; sync = 'CairnSync' }[$m]
     $version = [string](@(([xml](Get-Content (Join-Path $root "$m\src\$name\$name.csproj") -Raw)).Project.PropertyGroup.Version) -ne $null)[0]
     $tag = "$m-v$version"
     $last = @(git -C $root tag --list "$m-v*" --sort=-v:refname)[0]
@@ -94,7 +99,7 @@ try {
     $tested = $Matches[1]
     Write-Host "  $($result.when), $($result.tier), $(if ($result.pass) { 'passed' } else { 'FAILED' }): $($result.builds)"
     Write-Host "  $($run.url)"
-    $newer = @(git -C $root log --oneline "$tested..HEAD" -- src recorder/src playback/src)
+    $newer = @(git -C $root log --oneline "$tested..HEAD" -- src recorder/src playback/src sync/src)
     if ($LASTEXITCODE) { throw "commit $tested is not in this repository" }
     if ($run.conclusion -ne 'success' -or -not $result.pass -or $result.tier -ne 'cairn-full') { throw 'the last run is not a passed full one' }
     if ($newer) { throw "$($newer.Count) commits to the mods' code since it. Run it on this one: gh workflow run solomon-cairn.yml -R $envsRepo -f sha=$commit" }

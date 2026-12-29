@@ -347,6 +347,15 @@ public sealed class SyncerTests
     }
 
     [Fact]
+    public async Task Every_profiles_token_is_used_at_a_launch_so_that_none_runs_out()
+    {
+        _connections.Set(Two, new Connection("https://cairn.my.org", "s1", "token-alice", "u-alice", "alice") { Since = Connected });
+        _connections.Set(GameProfile.Create(3, true), new Connection("https://cairn.my.org", "s1", "token-bob", "u-bob", "bob") { Since = Connected });
+        await Look();
+        Assert.Equal(["token-alice", "token-alice", "token-bob"], _servers.Asked);
+    }
+
+    [Fact]
     public async Task What_the_Recorder_has_here_is_not_copied()
     {
         string name = Tape(Connected + 100, One);
@@ -476,13 +485,16 @@ public sealed class SyncerTests
         public Task<string> ServerIdAsync(string server, CancellationToken cancel) => throw new NotSupportedException();
         public Task SignOutAsync(Connection connection, CancellationToken cancel) => throw new NotSupportedException();
         public IServerApi Files(Connection connection) => new Api(this, connection.Token["token-".Length..]);
-        public IChangesApi Changes(Connection connection) => new List(this, connection.Token["token-".Length..]);
+        public IChangesApi Changes(Connection connection) { Asked.Add(connection.Token); return ChangesOf(connection); }
+        private List ChangesOf(Connection connection) => new(this, connection.Token["token-".Length..]);
 
         /// <summary>What each user's other computers did, the n-th change having the number n.</summary>
         public readonly Dictionary<string, List<ServerChange>> Changed = [];
         public readonly Dictionary<string, byte[]> Bytes = [];
         public string ServerId = "s1";
         public int Fetched;
+        /// <summary>The tokens that asked for changes.</summary>
+        public readonly List<string> Asked = [];
 
         public ServerTape Other(string user, string run, string name, MadeUp made)
         {

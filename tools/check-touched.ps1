@@ -24,7 +24,7 @@ $changed = @(git -C $root diff --name-only "$Base...$Head")
 if ($Head -eq 'HEAD') { $changed += @(git -C $root diff --name-only HEAD); $changed += @(git -C $root ls-files --others --exclude-standard) }
 $top = $changed | Where-Object { $_ -match '/' } | ForEach-Object { ($_ -split '/')[0] } | Sort-Object -Unique
 # The Workshop texts are checked by tools\workshop-text, in tools' T0.
-if ($changed -match '^(recorder|playback)/workshop/') { $top = @($top) + 'tools' }
+if ($changed -match '^(recorder|playback|sync)/workshop/') { $top = @($top) + 'tools' }
 $withCheck = Get-ChildItem $root -Directory | Where-Object { Test-Path (Join-Path $_.FullName 't0.ps1') } | ForEach-Object Name
 $run = if ($All -or ($top -contains 'src')) { $withCheck } else { $withCheck | Where-Object { $top -contains $_ } }
 
