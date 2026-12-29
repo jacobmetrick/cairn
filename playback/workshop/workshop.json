@@ -5,5 +5,5 @@
     "Utility",
     "QoL"
   ],
-  "changeNote": "- Co-op: a shop that Lord's Parasol buys out no longer shows false differences in the replay.\n- Co-op: no more 5-second pause when a teammate takes a reward that asks them to pick cards.\n- “Show tape file” in Run History now also copies the path of the folder with that run's tape, so you can paste it in the window that opens."
+  "changeNote": "- Fixed: at high speeds, the game could stop responding and use far too much memory while a replay went through a shop with a huge number of purchases. The last update fixed this only for fast-forwarding.\n- Run History and the replay controls no longer show a line saying who played a run. In co-op, a player can still be shown by the name they typed for their tapes."
 }

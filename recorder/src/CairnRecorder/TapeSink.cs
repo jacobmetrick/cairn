@@ -21,6 +21,7 @@ internal sealed class TapeSink : IDisposable
     private abstract record Op;
     private sealed record AppendOp(byte[] Record) : Op;
     private sealed record CutOp : Op;
+    private sealed record BesideOp(string What, Action Do) : Op;
     private sealed record CloseOp(CborValue? Claims, bool Repack) : Op;
     private sealed record DrainOp(ManualResetEventSlim Done) : Op;
 
@@ -128,6 +129,12 @@ internal sealed class TapeSink : IDisposable
     /// <summary>Ends a body chunk (spec 3.2, at room entry before the room's checkpoint).</summary>
     public void Cut() => _queue.Add(new CutOp());
 
+    /// <summary>
+    /// Work beside the tape, on the writer thread, once the tape's file is there (a tape that could not be written gets none), and
+    /// waited for at the game's quit. If it fails, that is logged and the tape goes on.
+    /// </summary>
+    public void Beside(string what, Action work) => _queue.Add(new BesideOp(what, work));
+
     /// <summary>Closes the tape (the run ended) with its claims, then repacks it at quality 11 (spec 3.4).</summary>
     public void Close(CborValue? claims, bool repack)
     {
@@ -229,6 +236,10 @@ internal sealed class TapeSink : IDisposable
                         break;
                     case CutOp:
                         _writer.Cut();
+                        break;
+                    case BesideOp b:
+                        try { b.Do(); }
+                        catch (Exception ex) { _log($"{b.What} failed; the recording goes on. {ex.GetType().Name}"); }
                         break;
                     case CloseOp c:
                         _writer.Close(c.Claims);

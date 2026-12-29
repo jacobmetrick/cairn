@@ -126,6 +126,8 @@ internal sealed class ReplaySession
     public ReplayScript WholeScript => _lookup ??= Lookup();
     private List<FightSpan>? _fights;
     private ulong _lastGo;
+    /// <summary>The frame Play's last decision began in: the next one waits for another frame (<see cref="Next"/>).</summary>
+    private ulong _lastGoFrame;
     private SeekSpeed? _fast;
 
     private ReplaySession(string copy, PlaybackTape tape, IReadOnlyList<RoomGlyph> rooms)
@@ -678,6 +680,10 @@ internal sealed class ReplaySession
         if (rc.AtEnd) return Command.Wait;
         ulong now = Time.GetTicksMsec();
         if (_steps > 0) { _steps--; _lastGo = now; _tempo = null; RunTimer.StopRunOn(); return Command.Go; }
+        // The game gets a frame between two decisions, however late the next one is. A shop purchase that takes the game longer than the
+        // speed's wait made each next one due at once, so a big shop ran in one frame (0.59.5, 6GZD7XRM1MAU floor 22 at 16/s: 12 GB).
+        ulong frame = Engine.GetProcessFrames();
+        if (Playing && frame == _lastGoFrame) return Command.Wait;
         if (Playing && RecordedTempo && rc.PausedAt is { } at)
         {
             // Recorded tempo: from the last Go (or from Play), as long as the player took before this decision.
@@ -685,10 +691,11 @@ internal sealed class ReplaySession
             var wait = TempoFor(rc, at.Record.Index);
             if (now - _lastGo < (ulong)wait.WaitMs) return Command.Wait;
             _lastGo = now;
+            _lastGoFrame = frame;
             _tempo = null;
             return Command.Go;
         }
-        if (Playing && now - _lastGo >= (ulong)(1000 / Math.Max(SpeedScale.Min, Speed))) { _lastGo = now; return Command.Go; }
+        if (Playing && now - _lastGo >= (ulong)(1000 / Math.Max(SpeedScale.Min, Speed))) { _lastGo = now; _lastGoFrame = frame; return Command.Go; }
         return Command.Wait;
     }
 

@@ -226,6 +226,8 @@ internal sealed partial class RecordingSession
         // with real IDs keeps them: its copied records hold them, so it promises nothing (header key 141 is the source's).
         _starting = PlayerNumbers.Promised(start.Header) ? StandIns.For(state, GameFacts.LocalOwner(state)) : (PlayerIdMap.None, (IdScan?)null);
         var sink = TapeSink.CreateBranch(RecorderStorage.Tapes, name, start.Header, start.Records, ModEntry.LogError, _starting.Map, _starting.Scan);
+        // From here on it is this player's run, whoever's the source was.
+        NoteProfile(sink, GameFacts.OpenProfile(), resumed: false);
         var session = new RecordingSession(state, sink, incomplete: false)
         {
             _branch = true,
@@ -373,6 +375,8 @@ internal sealed partial class RecordingSession
         {
             sink = TapeSink.Resume(RecorderStorage.Tapes, name, ModEntry.LogError, _starting.Map, _starting.Scan);
         }
+        // Nobody plays a run that a replayer drives (record_replays), on this profile or any.
+        NoteProfile(sink, PlaybackLink.DrivesRun ? null : GameFacts.OpenProfile(), resumed: resume != null);
         var session = new RecordingSession(state, sink, incomplete: startsMidRun != null || resume?.Action == ResumeAction.Gap)
         {
             _tapeStart = resume?.TapeStart ?? GameFacts.RunStartTime() ?? 0,
@@ -394,6 +398,10 @@ internal sealed partial class RecordingSession
         session.StartSideData();
         return session;
     }
+
+    /// <summary>Notes which of the game's profiles the tape is played on, in the Recorder's own <c>tape-profiles.json</c> (1.30.0), never in the tape.</summary>
+    private static void NoteProfile(TapeSink sink, Cairn.Mods.GameProfile? profile, bool resumed) =>
+        sink.Beside("Noting the tape's profile", () => Cairn.Mods.TapeProfiles.Note(RecorderStorage.Files, RecorderStorage.TapesFolder, sink.Name, profile, resumed, ModEntry.LogError));
 
     private void Subscribe()
     {

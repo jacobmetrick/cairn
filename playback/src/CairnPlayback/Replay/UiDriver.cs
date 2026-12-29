@@ -570,6 +570,9 @@ internal static class UiDriver
         if (!await WaitForPurchaseSlotAsync(c, step)) return false;
         c.Log.Line($"#{buy.Index} step {step.Number}: buy {buy.Which} {buy.Model}");
         _ = TaskHelper.RunSafely(GameBuild.PurchaseLocal(entry));
+        // A fast-forwarded purchase ends at once. Without a frame after it a shop with thousands of them ran in one: their sounds and freed cards
+        // piled up, then went off together, and the game ran out of open files and crashed (0.59.3, 6GZD7XRM1MAU floor 22, 2,291 purchases).
+        if (c.Seeking) await c.NextFrameAsync();
         return true;
     }
 
