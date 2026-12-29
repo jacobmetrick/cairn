@@ -1,0 +1,23 @@
+# server/: Cairn Server and cairn-cli
+
+A server people host themselves to keep and sync their runs. Design: `docs/design/server-design/` (`gemini-server-design-3.md` the
+design, `claude-server-plan-1.md` the plan, `claude-server-api-1.md` the API, `claude-server-database-1.md` the database). Nothing is released yet.
+
+- `proto/`: the API. **It is the contract with released mods:** within `v1` only add; never reuse or change a number or a name.
+- `src/Cairn.Api/`: C# generated from it, nothing else.
+- `src/Cairn.Server/`: the server. `Protocol/` holds what is around every call (rules, errors, limits), `Services/` the calls.
+- `src/Cairn.Cli/`: `cairn-cli`, over gRPC-Web. It must ask for HTTP/1.1.
+- `tests/`: they start the real server on a free port.
+
+## Rules
+
+- **.NET 10** here (`global.json`), .NET 9 in the rest of the repository. `dotnet` picks by the current folder, so run it from here.
+- **Errors:** throw `CairnError`, one method per reason; a new reason also goes into the API document, section 7. Its message holds no name, ID or token.
+- **Logs** never hold tokens, Steam IDs, player names or file names.
+- The server speaks plain HTTP/1.1; a proxy in front handles HTTPS.
+
+## Checks
+
+- `t0.ps1`: builds and runs the tests that need nothing but .NET.
+- Tests marked `[Trait("Needs", "Postgres")]` run on GitHub (`.github/workflows/server.yml`), or here with `CAIRN_TEST_POSTGRES` set to a
+  connection string whose user may create databases.

@@ -1,0 +1,36 @@
+# Cairn Server's tests with a real Postgres (server/CLAUDE.md). Made-up data only.
+name: Server
+on:
+  push:
+    paths: ['server/**', 'src/**', 'format/vectors/**', '.github/workflows/server.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 20
+    env:
+      CAIRN_TEST_POSTGRES: Host=127.0.0.1;Username=postgres;Password=test
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: server/global.json
+      - run: dotnet build Cairn.Server.slnx -c Release --nologo -v q
+      - run: dotnet test Cairn.Server.slnx -c Release --no-build --nologo

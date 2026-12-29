@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/Cairn.Api/Cairn.Api.csproj" />
+  <Project Path="src/Cairn.Cli/Cairn.Cli.csproj" />
+  <Project Path="src/Cairn.Server/Cairn.Server.csproj" />
+  <Project Path="tests/Cairn.Server.Tests/Cairn.Server.Tests.csproj" />
+</Solution>

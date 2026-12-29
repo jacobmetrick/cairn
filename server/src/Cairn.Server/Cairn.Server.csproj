@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <AssemblyName>cairn-server</AssemblyName>
+    <RootNamespace>Cairn.Server</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cairn.Api/Cairn.Api.csproj" />
+    <PackageReference Include="Grpc.AspNetCore.Server" Version="2.85.0" />
+    <PackageReference Include="Grpc.AspNetCore.Web" Version="2.85.0" />
+    <PackageReference Include="Grpc.StatusProto" Version="2.85.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Grpc.JsonTranscoding" Version="10.0.16" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Cairn.Server.Tests" />
+  </ItemGroup>
+</Project>

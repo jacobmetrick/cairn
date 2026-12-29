@@ -25,7 +25,8 @@ No code is written before the user says so.
 
 | Place | Contents |
 |---|---|
-| `server/proto/` | The API. The files start in [`api/`](api/) beside this plan and move here in step 1.2 |
+| `server/proto/` | The API. The files are in [`server/proto/`](../../../server/proto/) |
+| `server/src/Cairn.Api/` | C# generated from the API, for the server and the tool |
 | `server/src/Cairn.Server/` | The server, with its two sign-in pages |
 | `server/src/Cairn.Cli/` | `cairn-cli` |
 | `server/tests/` | Fast tests, and tests that need Postgres or a sign-in provider |

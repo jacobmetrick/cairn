@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The API as C#, generated from proto/: the server's base classes and the clients. Nothing else goes in here. -->
+  <PropertyGroup>
+    <RootNamespace>Cairn.V1</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Google.Api.CommonProtos" Version="2.17.0" GeneratePathProperty="true" />
+    <PackageReference Include="Google.Protobuf" Version="3.37.1" />
+    <PackageReference Include="Grpc.Core.Api" Version="2.85.0" />
+    <PackageReference Include="Grpc.Tools" Version="2.85.0" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Protobuf Include="$(ProtoRoot)/cairn/v1/*.proto" ProtoRoot="$(ProtoRoot)" GrpcServices="Both" AdditionalImportDirs="$(PkgGoogle_Api_CommonProtos)/content/protos" />
+  </ItemGroup>
+</Project>

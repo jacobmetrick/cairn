@@ -7,12 +7,12 @@ Written by Claude on 2026-12-28 for version 1 and the public links of 1.1. It fo
 
 | File | Contents |
 |---|---|
-| [`info.proto`](api/cairn/v1/info.proto) | Version, limits, server ID |
-| [`sign_in.proto`](api/cairn/v1/sign_in.proto) | Starting a sign-in and waiting for it |
-| [`account.proto`](api/cairn/v1/account.proto) | Who am I, storage, tokens and their rights |
-| [`runs.proto`](api/cairn/v1/runs.proto) | Runs, uploading, deleting, syncing |
-| [`admin.proto`](api/cairn/v1/admin.proto) | Users, limits, blocking |
-| [`links.proto`](api/cairn/v1/links.proto) | Public links (1.1) |
+| [`info.proto`](../../../server/proto/cairn/v1/info.proto) | Version, limits, server ID |
+| [`sign_in.proto`](../../../server/proto/cairn/v1/sign_in.proto) | Starting a sign-in and waiting for it |
+| [`account.proto`](../../../server/proto/cairn/v1/account.proto) | Who am I, storage, tokens and their rights |
+| [`runs.proto`](../../../server/proto/cairn/v1/runs.proto) | Runs, uploading, deleting, syncing |
+| [`admin.proto`](../../../server/proto/cairn/v1/admin.proto) | Users, limits, blocking |
+| [`links.proto`](../../../server/proto/cairn/v1/links.proto) | Public links (1.1) |
 
 ## 1. All calls
 
@@ -126,6 +126,8 @@ A client decides by `reason`, never by `message`. If there is no reason, for exa
 | `RIGHT_MISSING` | 403 | PermissionDenied | Say which right is missing (`metadata.right`) |
 | `NOT_FOUND` | 404 | NotFound | Also for things that belong to others |
 | `FILE_TOO_BIG` | 413 | – | Don't try again |
+| `CALL_TOO_BIG` | 413 | ResourceExhausted | Send fewer items at once |
+| `INTERNAL` | 500 | Internal | Try again later. The server's log says more |
 | `TOO_MANY_REQUESTS` | 429 | ResourceExhausted | Wait as long as `Retry-After` says |
 | `STORAGE_FULL` | 507 | – | Keep the file, tell the player once, try again later |
 | `UNAVAILABLE` | 503 | Unavailable | Try again later, with growing pauses |

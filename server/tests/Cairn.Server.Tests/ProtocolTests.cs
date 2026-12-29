@@ -1,0 +1,62 @@
+using Cairn.Cli;
+using Cairn.V1;
+
+namespace Cairn.Server.Tests;
+
+public sealed class ProtocolTests
+{
+    [Fact]
+    public async Task Info_reads_the_same_as_json_and_over_grpc_web()
+    {
+        await using var server = await TestServer.StartAsync(("Cairn:DisplayName", "Home"), ("Cairn:MinClientVersions:cairn-sync", "1.2.0"));
+        var (status, json) = await server.CallAsync(HttpMethod.Get, "/v1/info");
+        using var grpc = server.Grpc();
+        var info = await new InfoService.InfoServiceClient(grpc.Channel).GetInfoAsync(new GetInfoRequest());
+
+        Assert.Equal(200, status);
+        Assert.Equal("Home", (string?)json!["displayName"]);
+        Assert.Equal("8388608", (string?)json["limits"]!["maxFileBytes"]); // int64 is text
+        Assert.Equal("1.2.0", (string?)json["minClientVersions"]!["cairn-sync"]);
+        Assert.Equal((string?)json["serverId"], info.ServerId);
+        Assert.Equal(CairnServer.Version, info.ServerVersion);
+    }
+
+    [Fact]
+    public async Task An_unknown_address_is_404()
+    {
+        await using var server = await TestServer.StartAsync();
+        Assert.Equal(404, (await server.CallAsync(HttpMethod.Get, "/v1/nothing")).Status);
+    }
+
+    [Fact]
+    public async Task A_call_past_the_size_limit_is_413_with_a_reason()
+    {
+        await using var server = await TestServer.StartAsync(("Cairn:Limits:MaxCallBytes", "2048"));
+        var (status, json) = await server.CallAsync(HttpMethod.Post, "/v1/info", "{\"x\":\"" + new string('x', 5000) + "\"}");
+        Assert.Equal(413, status);
+        Assert.Equal("CALL_TOO_BIG", TestServer.Reason(json));
+    }
+
+    [Fact]
+    public async Task The_server_refuses_to_start_with_wrong_settings() =>
+        await Assert.ThrowsAnyAsync<Exception>(() => TestServer.StartAsync(("Cairn:Limits:MaxPageSize", "0")));
+
+    [Fact]
+    public async Task The_tool_shows_the_server()
+    {
+        await using var server = await TestServer.StartAsync(("Cairn:DisplayName", "Home"));
+        var (output, error) = (new StringWriter(), new StringWriter());
+        Assert.Equal(0, await Commands.RunAsync(["info", server.Address, "--allow-http"], output, error));
+        Assert.StartsWith($"Home, version {CairnServer.Version}", output.ToString());
+        Assert.Equal(2, await Commands.RunAsync(["info", server.Address], output, error));
+        Assert.Contains("no HTTPS", error.ToString());
+    }
+
+    [Fact]
+    public async Task The_tool_says_when_nobody_answers()
+    {
+        var error = new StringWriter();
+        Assert.Equal(1, await Commands.RunAsync(["info", "http://127.0.0.1:9", "--allow-http"], new StringWriter(), error));
+        Assert.Contains("can't be reached", error.ToString());
+    }
+}
