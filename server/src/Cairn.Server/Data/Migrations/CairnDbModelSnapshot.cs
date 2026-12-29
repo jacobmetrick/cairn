@@ -345,6 +345,84 @@ namespace Cairn.Server.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Cairn.Server.Data.SignInRow", b =>
+                {
+                    b.Property<byte[]>("PollSecretHash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("poll_secret_hash");
+
+                    b.Property<string>("ClientName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("client_name");
+
+                    b.Property<string>("ClientVersion")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("client_version");
+
+                    b.Property<string>("ComputerId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("computer_id");
+
+                    b.Property<string>("ComputerName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("computer_name");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("ProfileKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("profile_key");
+
+                    b.Property<string>("ProfileLabel")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("profile_label");
+
+                    b.PrimitiveCollection<short[]>("Rights")
+                        .IsRequired()
+                        .HasColumnType("smallint[]")
+                        .HasColumnName("rights");
+
+                    b.Property<short>("State")
+                        .HasColumnType("smallint")
+                        .HasColumnName("state");
+
+                    b.Property<string>("UserCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("user_code");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("PollSecretHash")
+                        .HasName("pk_sign_ins");
+
+                    b.HasIndex("UserCode")
+                        .IsUnique()
+                        .HasDatabaseName("ix_sign_ins_user_code");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_sign_ins_user_id");
+
+                    b.ToTable("sign_ins", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_sign_ins_poll_secret_hash", "length(poll_secret_hash) = 32");
+                        });
+                });
+
             modelBuilder.Entity("Cairn.Server.Data.TapeRow", b =>
                 {
                     b.Property<Guid>("TapeId")
@@ -708,6 +786,15 @@ namespace Cairn.Server.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_runs_users_user_id");
+                });
+
+            modelBuilder.Entity("Cairn.Server.Data.SignInRow", b =>
+                {
+                    b.HasOne("Cairn.Server.Data.UserRow", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_sign_ins_users_user_id");
                 });
 
             modelBuilder.Entity("Cairn.Server.Data.TapeRow", b =>

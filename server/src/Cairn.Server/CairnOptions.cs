@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Cairn.Server.SignIn;
 using Microsoft.Extensions.Options;
 
 namespace Cairn.Server;
@@ -10,6 +11,17 @@ public sealed class CairnOptions
 
     /// <summary>The name shown to players.</summary>
     [Required] public string DisplayName { get; set; } = "Cairn Server";
+
+    /// <summary>The server's address as players see it, such as <c>https://cairn.example.com</c>. Needed for signing in.</summary>
+    public string PublicUrl { get; set; } = "";
+
+    /// <summary>For testing only: sign-in works without HTTPS. Tokens can then be read on the way.</summary>
+    public bool AllowHttp { get; set; }
+
+    /// <summary>The networks a proxy in front may be in. Only it may say where a request came from, which only the limits per address use.</summary>
+    public string[] TrustedProxies { get; set; } = ["127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"];
+
+    [ValidateObjectMembers] public SignInOptions SignIn { get; set; } = new();
 
     /// <summary>The Postgres connection string.</summary>
     [Required] public string Database { get; set; } = "";

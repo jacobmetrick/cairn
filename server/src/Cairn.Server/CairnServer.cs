@@ -4,9 +4,11 @@ using Cairn.Server.Files;
 using Cairn.Server.Protocol;
 using Cairn.Server.Runs;
 using Cairn.Server.Services;
+using Cairn.Server.SignIn;
 using Google.Protobuf.Reflection;
 using Google.Rpc;
 using Grpc.AspNetCore.Web;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -17,9 +19,6 @@ namespace Cairn.Server;
 /// <summary>Puts the server together. The tests build the same one, on a free port.</summary>
 public static class CairnServer
 {
-    /// <summary>Only brings the database up to date, then ends.</summary>
-    public const string MigrateOnly = "--migrate-only";
-
     public static string Version { get; } = typeof(CairnServer).Assembly.GetName().Version!.ToString(3);
 
     /// <summary>The types an error's details can have. JSON calls fail with an empty 500 if one is missing.</summary>
@@ -32,6 +31,7 @@ public static class CairnServer
         configure?.Invoke(builder);
 
         builder.Services.AddOptions<CairnOptions>().BindConfiguration(CairnOptions.Section).ValidateDataAnnotations().ValidateOnStart();
+        builder.Services.AddSingleton<IValidateOptions<CairnOptions>, SignInCheck>();
         builder.Services.AddSingleton(s => s.GetRequiredService<IOptions<CairnOptions>>().Value);
 
         builder.Services.AddDbContextFactory<CairnDb>((s, o) => CairnDb.Configure(o, s.GetRequiredService<CairnOptions>().Database));
@@ -49,12 +49,17 @@ public static class CairnServer
 
         builder.Services.TryAddSingleton(TimeProvider.System); // a test brings its own
         builder.Services.AddSingleton<Tokens>();
+        builder.Services.AddSingleton<SignIns>();
+        builder.Services.AddSingleton<RequestLimits>();
+        Provider.Add(builder.Services);
         builder.Services.AddSingleton<IFileStore, FolderFileStore>();
         builder.Services.AddSingleton<UserFiles>();
         builder.Services.AddSingleton<CleanUp>();
         builder.Services.AddSingleton<FileReading>();
         builder.Services.AddSingleton<RunStore>();
         builder.Services.AddSingleton<RunReader>();
+        builder.Services.AddSingleton<Export>();
+        builder.Services.AddSingleton<Administration>();
         if (!withoutDatabase) builder.Services.AddHostedService<Rereading>();
         if (!withoutDatabase) builder.Services.AddHostedService(s => s.GetRequiredService<CleanUp>());
         builder.Services.AddSingleton<CallRules>();
@@ -71,13 +76,38 @@ public static class CairnServer
             });
 
         var app = builder.Build();
+        UseProxy(app);
         app.UseMiddleware<CallSizeLimit>();
+        app.UseAuthentication(); // the provider's answers arrive here
         app.UseGrpcWeb(new GrpcWebOptions { DefaultEnabled = true });
         app.MapGrpcService<InfoCalls>();
+        app.MapGrpcService<SignInCalls>();
         app.MapGrpcService<AccountCalls>();
         app.MapGrpcService<RunCalls>();
+        app.MapGrpcService<AdminCalls>();
         FileCalls.Map(app);
+        Pages.Map(app);
         app.MapGet("/healthz", Health.CheckAsync);
         return app;
+    }
+
+    /// <summary>
+    /// The proxy in front talks plain HTTP to this server under another name. The address players see is a setting, so no request can make one up; where a
+    /// request came from is only believed if a trusted proxy says it.
+    /// </summary>
+    private static void UseProxy(WebApplication app)
+    {
+        var options = app.Services.GetRequiredService<CairnOptions>();
+        var headers = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor, ForwardLimit = 1 };
+        headers.KnownProxies.Clear();
+        headers.KnownIPNetworks.Clear();
+        foreach (string network in options.TrustedProxies) headers.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+        app.UseForwardedHeaders(headers);
+        if (!Uri.TryCreate(options.PublicUrl, UriKind.Absolute, out var address)) return;
+        app.Use((http, next) =>
+        {
+            (http.Request.Scheme, http.Request.Host) = (address.Scheme, new HostString(address.Authority));
+            return next(http);
+        });
     }
 }

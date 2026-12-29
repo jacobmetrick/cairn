@@ -186,3 +186,25 @@ public sealed class UploadProblemRow
     public required string Reason { get; set; }
     public required string Message { get; set; }
 }
+
+/// <summary>A sign-in under way. Deleted when its client collected the answer, or when it is too old.</summary>
+public sealed class SignInRow
+{
+    public required byte[] PollSecretHash { get; set; }
+    /// <summary>For people, stored without the dash.</summary>
+    public required string UserCode { get; set; }
+    public required string ClientName { get; set; }
+    public required string ClientVersion { get; set; }
+    public required string ComputerId { get; set; }
+    public required string ComputerName { get; set; }
+    public required string ProfileKey { get; set; }
+    public required string ProfileLabel { get; set; }
+    /// <summary>What was asked for; once approved, what was given.</summary>
+    public required short[] Rights { get; set; }
+    /// <summary><see cref="V1.SignInState"/>.</summary>
+    public short State { get; set; }
+    /// <summary>Who approved it.</summary>
+    public Guid? UserId { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime ExpiresAt { get; set; }
+}

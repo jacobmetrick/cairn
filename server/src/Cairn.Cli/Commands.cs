@@ -11,7 +11,11 @@ public sealed class Commands
     private const string Help = """
         cairn-cli: the command-line tool for a Cairn Server.
 
-          cairn-cli info                        What the server is, and its limits
+          cairn-cli login [ADDRESS]             Sign in, in the browser. Later commands use this server
+          cairn-cli logout                      Sign this computer out
+          cairn-cli info [ADDRESS]              What the server is, and its limits
+          cairn-cli me                          Who you are, and how much you store
+
           cairn-cli import PATH...              Send tapes (.cairn) and run files (.run), whole folders too
           cairn-cli list [--trash]              Your runs, newest first
           cairn-cli get RUN FOLDER              Download a run's files
@@ -19,24 +23,48 @@ public sealed class Commands
           cairn-cli restore RUN...              Take them out again
           cairn-cli purge RUN... --yes          Delete runs for good
           cairn-cli empty-trash --yes           Delete everything in the trash for good
+          cairn-cli export FILE.zip             Download everything you store
 
-        --server ADDRESS    The server, or set CAIRN_SERVER
+          cairn-cli tokens                      Your connected computers, programs and tokens
+          cairn-cli tokens new NAME             A token for a script. With --purge it may delete for good
+          cairn-cli tokens revoke TOKEN-ID      End one
+
+          cairn-cli admin ...                   For the server's admins: see cairn-cli admin help
+
+        --server ADDRESS    Another server than the last one, or set CAIRN_SERVER
+        --no-browser        login: only show the address, to open it elsewhere
+        --admin             login: also ask for admin rights, for one day
         --not-mine          import: somebody else played these
         --again             import: also what you once deleted for good
         --allow-http        Also use a server without HTTPS. For testing only: everything can be read on the way.
 
-        The token is read from CAIRN_TOKEN, as other programs can see a command's words.
+        In scripts, set CAIRN_TOKEN instead of signing in. A token is never a word of the command: other programs can see those.
         """;
 
-    private static readonly string[] Switches = ["--not-mine", "--again", "--allow-http", "--trash", "--yes"];
+    private const string AdminHelp = """
+        For admins. Sign in with cairn-cli login --admin first. USER is a user ID, or a name only one user has.
+
+          cairn-cli admin users                 All users, and what they store
+          cairn-cli admin limit USER SIZE       What a user may store, such as 500M or 20G, or: default
+          cairn-cli admin block USER            End their tokens and keep them out
+          cairn-cli admin unblock USER
+          cairn-cli admin revoke USER           End their tokens. They can sign in again
+          cairn-cli admin remove USER --yes     Delete a user and everything they store
+          cairn-cli admin problems              Refused uploads, and tapes not read yet
+        """;
+
+    private static readonly string[] Switches = ["--not-mine", "--again", "--allow-http", "--trash", "--yes", "--no-browser", "--admin", "--purge"];
 
     private readonly HashSet<string> _switches = [];
     private readonly List<string> _words = [];
     private readonly string _address;
     private readonly string _token;
     private readonly TextWriter _output;
+    private readonly Settings _settings;
+    private readonly string? _folder;
+    private readonly Func<string, bool> _browser;
 
-    private Commands(string[] args, IReadOnlyDictionary<string, string> environment, TextWriter output)
+    private Commands(string[] args, IReadOnlyDictionary<string, string> environment, TextWriter output, Func<string, bool> browser)
     {
         string? address = null;
         for (int i = 0; i < args.Length; i++)
@@ -46,14 +74,17 @@ public sealed class Commands
             else if (args[i].StartsWith("--", StringComparison.Ordinal) && args[i] != "--help") throw new UsageException($"There is no {args[i]}. See cairn-cli help.");
             else _words.Add(args[i]);
         }
-        _address = address ?? environment.GetValueOrDefault("CAIRN_SERVER", "");
-        _token = environment.GetValueOrDefault("CAIRN_TOKEN", "").Trim();
-        _output = output;
+        (_output, _browser, _folder) = (output, browser, environment.GetValueOrDefault("CAIRN_CONFIG"));
+        _settings = Settings.Load(_folder);
+        // login ADDRESS and info ADDRESS
+        if (address == null && _words is ["login" or "info", var word]) { address = word; _words.RemoveAt(1); }
+        _address = ServerConnection.Plain(address ?? environment.GetValueOrDefault("CAIRN_SERVER") ?? _settings.Server);
+        _token = environment.GetValueOrDefault("CAIRN_TOKEN")?.Trim() ?? _settings.Tokens.GetValueOrDefault(_address, "");
     }
 
-    public static async Task<int> RunAsync(string[] args, IReadOnlyDictionary<string, string> environment, TextWriter output, TextWriter error, CancellationToken cancel = default)
+    public static async Task<int> RunAsync(string[] args, IReadOnlyDictionary<string, string> environment, TextWriter output, TextWriter error, Func<string, bool>? browser = null, CancellationToken cancel = default)
     {
-        try { return await new Commands(args, environment, output).RunAsync(cancel); }
+        try { return await new Commands(args, environment, output, browser ?? (_ => false)).RunAsync(cancel); }
         catch (UsageException e)
         {
             await error.WriteLineAsync(e.Message);
@@ -74,6 +105,9 @@ public sealed class Commands
     private Task<int> RunAsync(CancellationToken cancel) => _words switch
     {
         [] or ["help"] or ["--help"] => SayAsync(Help),
+        ["login"] => LoginAsync(cancel),
+        ["logout"] => LogoutAsync(cancel),
+        ["me"] => MeAsync(cancel),
         ["info"] => InfoAsync(cancel),
         ["import", _, ..] => ImportAsync(_words[1..], cancel),
         ["list"] => ListAsync(cancel),
@@ -81,6 +115,12 @@ public sealed class Commands
         ["trash", _, ..] => ChangeAsync(async (s, ids) => (await s.Runs.TrashRunsAsync(new TrashRunsRequest { RunIds = { ids } }, cancellationToken: cancel)).NotFoundIds, "in the trash"),
         ["restore", _, ..] => ChangeAsync(async (s, ids) => (await s.Runs.RestoreRunsAsync(new RestoreRunsRequest { RunIds = { ids } }, cancellationToken: cancel)).NotFoundIds, "restored"),
         ["purge", _, ..] => Sure("This deletes the runs for good, on the server and on your computers that sync.", () => ChangeAsync(async (s, ids) => (await s.Runs.PurgeRunsAsync(new PurgeRunsRequest { RunIds = { ids } }, cancellationToken: cancel)).NotFoundIds, "deleted for good")),
+        ["export", var file] => ExportAsync(file, cancel),
+        ["tokens"] => TokensAsync(cancel),
+        ["tokens", "new", var name] => NewTokenAsync(name, cancel),
+        ["tokens", "revoke", var id] => RevokeAsync(id, cancel),
+        ["admin"] or ["admin", "help"] => SayAsync(AdminHelp),
+        ["admin", ..] => AdminAsync(cancel),
         ["empty-trash"] => Sure("This deletes everything in the trash for good.", () => EmptyTrashAsync(cancel)),
         _ => throw new UsageException("That isn't a command. See cairn-cli help."),
     };
@@ -95,9 +135,189 @@ public sealed class Commands
 
     private ServerConnection Connect(bool withToken = true)
     {
-        if (_address.Length == 0) throw new UsageException("Which server? Add --server ADDRESS, or set CAIRN_SERVER.");
-        if (withToken && _token.Length == 0) throw new UsageException("Set CAIRN_TOKEN to your token first.");
+        if (_address.Length == 0) throw new UsageException("Which server? Sign in first: cairn-cli login ADDRESS");
+        if (withToken && _token.Length == 0) throw new UsageException($"You are not signed in to {_address}. Sign in first: cairn-cli login");
         return ServerConnection.Open(_address, _switches.Contains("--allow-http"), withToken ? _token : "");
+    }
+
+    // ---- Signing in, and tokens ----
+
+    private async Task<int> LoginAsync(CancellationToken cancel)
+    {
+        using var server = Connect(withToken: false);
+        var request = new StartSignInRequest { Client = new V1.Client { Name = "cairn-cli", Version = ServerConnection.Version }, Computer = new Computer { Id = _settings.ComputerId, Name = Environment.MachineName }, ProfileKey = "", Rights = { Right.Runs, Right.Purge, Right.Tokens } };
+        if (_switches.Contains("--admin")) request.Rights.Add(Right.Admin);
+        var start = await server.SignIn.StartSignInAsync(request, cancellationToken: cancel);
+        // The server names the page. Another scheme, or another site's program, must not be opened.
+        if (!Uri.TryCreate(start.SignInUrl, UriKind.Absolute, out var page) || (page.Scheme != Uri.UriSchemeHttps && !(page.Scheme == Uri.UriSchemeHttp && _switches.Contains("--allow-http")))) throw new UsageException("The server gave an address that can't be opened. Its host should check PublicUrl.");
+        bool opened = !_switches.Contains("--no-browser") && _browser(page.AbsoluteUri);
+        await _output.WriteLineAsync($"{(opened ? "Your browser opens" : "Open this address in a browser, here or elsewhere")}: {page}");
+        await _output.WriteLineAsync($"Connect only if it shows this code: {start.UserCode}");
+        var wait = TimeSpan.FromSeconds(Math.Clamp(start.PollIntervalSeconds, 1, 30));
+        for (var until = DateTime.UtcNow.AddSeconds(start.ExpiresInSeconds); DateTime.UtcNow < until;)
+        {
+            await Task.Delay(wait, cancel);
+            PollSignInResponse answer;
+            try { answer = await server.SignIn.PollSignInAsync(new PollSignInRequest { PollSecret = start.PollSecret }, cancellationToken: cancel); }
+            catch (RpcException e) when (e.StatusCode is StatusCode.Unavailable or StatusCode.ResourceExhausted) { continue; } // a moment without network, or too fast
+            switch (answer.State)
+            {
+                case SignInState.Pending: continue;
+                case SignInState.Refused: throw new ServerException("", 0, "The sign-in was cancelled or refused.");
+                case SignInState.Done:
+                    _settings.Server = _address;
+                    _settings.Tokens[_address] = answer.Token;
+                    _settings.Save(_folder);
+                    await _output.WriteLineAsync($"You are signed in as {answer.User.DisplayName}.");
+                    if (_switches.Contains("--admin") && !answer.TokenInfo.Rights.Contains(Right.Admin)) await _output.WriteLineAsync("You are no admin of this server.");
+                    return 0;
+            }
+            break;
+        }
+        throw new ServerException("", 0, "The code ran out. Please try again.");
+    }
+
+    private async Task<int> LogoutAsync(CancellationToken cancel)
+    {
+        using var server = Connect();
+        try { await server.Account.SignOutAsync(new SignOutRequest(), cancellationToken: cancel); }
+        catch (RpcException e) when (e.StatusCode == StatusCode.Unauthenticated) { } // it had ended already
+        _settings.Tokens.Remove(_address);
+        _settings.Save(_folder);
+        return await SayAsync("Signed out.");
+    }
+
+    private async Task<int> MeAsync(CancellationToken cancel)
+    {
+        using var server = Connect();
+        var me = await server.Account.GetMeAsync(new GetMeRequest(), cancellationToken: cancel);
+        await _output.WriteLineAsync($"{me.User.DisplayName} on {_address}");
+        return await SayAsync($"{Size(me.Storage.UsedBytes)} of {Size(me.Storage.LimitBytes)} used, {Size(me.Storage.TrashBytes)} of it in the trash");
+    }
+
+    private async Task<int> TokensAsync(CancellationToken cancel)
+    {
+        using var server = Connect();
+        var mine = (await server.Account.GetMeAsync(new GetMeRequest(), cancellationToken: cancel)).Token.TokenId;
+        foreach (var token in (await server.Account.ListTokensAsync(new ListTokensRequest(), cancellationToken: cancel)).Tokens)
+        {
+            string what = token.Client == null ? $"token \"{token.Name}\"" : string.Join(", ", new[] { token.Client.Name, token.Computer?.Name, token.ProfileLabel }.Where(t => !string.IsNullOrEmpty(t)));
+            await _output.WriteLineAsync($"{token.TokenId}  {what}, last used {Day(token.LastUsedTime)}{(token.TokenId == mine ? " (this one)" : "")}");
+        }
+        return 0;
+    }
+
+    private async Task<int> NewTokenAsync(string name, CancellationToken cancel)
+    {
+        using var server = Connect();
+        var request = new CreateTokenRequest { Name = name, Rights = { Right.Runs } };
+        if (_switches.Contains("--purge")) request.Rights.Add(Right.Purge);
+        var made = await server.Account.CreateTokenAsync(request, cancellationToken: cancel);
+        await _output.WriteLineAsync("Keep this token safe. It is shown only now:");
+        return await SayAsync(made.Token);
+    }
+
+    private async Task<int> RevokeAsync(string id, CancellationToken cancel)
+    {
+        using var server = Connect();
+        await server.Account.RevokeTokenAsync(new RevokeTokenRequest { TokenId = id }, cancellationToken: cancel);
+        return await SayAsync("Ended. It stops working at its next call.");
+    }
+
+    private async Task<int> ExportAsync(string file, CancellationToken cancel)
+    {
+        if (File.Exists(file)) throw new UsageException($"{file} is there already.");
+        using var server = Connect();
+        string part = file + ".part";
+        try
+        {
+            await using (var output = new FileStream(part, FileMode.Create)) await new JsonServerApi(server.Http, server.Token, ServerConnection.ClientName).ExportAsync(output, cancel);
+            using (var zip = System.IO.Compression.ZipFile.OpenRead(part)) await _output.WriteLineAsync($"{zip.Entries.Count - 1} files"); // whole, or this throws
+            File.Move(part, file);
+        }
+        catch (InvalidDataException) { throw new ServerException("", 0, "The download broke off. Please try again."); }
+        finally { File.Delete(part); }
+        return await SayAsync(file);
+    }
+
+    // ---- For admins ----
+
+    private async Task<int> AdminAsync(CancellationToken cancel)
+    {
+        using var server = Connect();
+        switch (_words[1..])
+        {
+            case ["users"]:
+                foreach (var u in await UsersAsync())
+                    await _output.WriteLineAsync($"{u.User.UserId}  {u.User.DisplayName}{(u.Admin ? " (admin)" : "")}{(u.Blocked ? " (blocked)" : "")}: {u.RunCount} runs, {Size(u.Storage.UsedBytes)} of {Size(u.Storage.LimitBytes)}{(u.OwnLimit ? " (own limit)" : "")}, last sign-in {Day(u.LastSignInTime)}");
+                return 0;
+            case ["limit", var who, var size]:
+                var limit = new SetUserLimitRequest { UserId = await IdAsync(who) };
+                if (size != "default") limit.LimitBytes = Bytes(size);
+                var set = (await server.Admin.SetUserLimitAsync(limit, cancellationToken: cancel)).User;
+                return await SayAsync($"{set.User.DisplayName} may store {Size(set.Storage.LimitBytes)}.");
+            case ["block", var who]:
+                await server.Admin.BlockUserAsync(new BlockUserRequest { UserId = await IdAsync(who) }, cancellationToken: cancel);
+                return await SayAsync("Blocked. Their computers are signed out.");
+            case ["unblock", var who]:
+                await server.Admin.UnblockUserAsync(new UnblockUserRequest { UserId = await IdAsync(who) }, cancellationToken: cancel);
+                return await SayAsync("They can sign in again.");
+            case ["revoke", var who]:
+                var ended = await server.Admin.RevokeUserTokensAsync(new RevokeUserTokensRequest { UserId = await IdAsync(who) }, cancellationToken: cancel);
+                return await SayAsync($"{ended.RevokedTokens} tokens ended. They can sign in again.");
+            case ["remove", var who]:
+                string id = await IdAsync(who);
+                var user = (await server.Admin.GetUserAsync(new GetUserRequest { UserId = id }, cancellationToken: cancel)).User;
+                if (!_switches.Contains("--yes")) throw new UsageException($"This deletes {user.User.DisplayName} and their {user.RunCount} runs for good. Add --yes if you want that.");
+                await server.Admin.RemoveUserAsync(new RemoveUserRequest { UserId = id, ConfirmDisplayName = user.User.DisplayName }, cancellationToken: cancel);
+                return await SayAsync($"{user.User.DisplayName} is removed. If they sign in again, they start anew: block them at the sign-in provider to keep them out.");
+            case ["problems"]:
+                var ask = new ListUploadProblemsRequest();
+                do
+                {
+                    var page = await server.Admin.ListUploadProblemsAsync(ask, cancellationToken: cancel);
+                    foreach (var p in page.Problems) await _output.WriteLineAsync($"{Day(p.Time)}  {p.User.DisplayName}  {Size(p.SizeBytes)}  {(p.Reason == "ADDED_NOT_READ" ? "from a newer Recorder, not read yet" : p.Message)}");
+                    ask.PageToken = page.NextPageToken;
+                } while (ask.PageToken.Length > 0);
+                return 0;
+            default:
+                throw new UsageException("That isn't a command. See cairn-cli admin help.");
+        }
+
+        async Task<List<AdminUser>> UsersAsync()
+        {
+            var all = new List<AdminUser>();
+            var request = new ListUsersRequest { PageSize = 200 };
+            do
+            {
+                var page = await server.Admin.ListUsersAsync(request, cancellationToken: cancel);
+                all.AddRange(page.Users);
+                request.PageToken = page.NextPageToken;
+            } while (request.PageToken.Length > 0);
+            return all;
+        }
+
+        async Task<string> IdAsync(string who)
+        {
+            if (Guid.TryParse(who, out _)) return who;
+            var found = (await UsersAsync()).Where(u => string.Equals(u.User.DisplayName, who, StringComparison.OrdinalIgnoreCase)).ToList();
+            return found.Count == 1 ? found[0].User.UserId : throw new UsageException(found.Count == 0 ? $"There is no user {who}." : $"{found.Count} users are called {who}. Use the ID.");
+        }
+    }
+
+    private static string Day(Timestamp? time) => time == null ? "never" : time.ToDateTime().ToLocalTime().ToString("yyyy-MM-dd");
+
+    private static string Size(long bytes) => bytes switch
+    {
+        >= 1L << 30 => $"{bytes / (double)(1L << 30):0.#} GB",
+        >= 1L << 20 => $"{bytes / (double)(1L << 20):0.#} MB",
+        _ => $"{(bytes + 1023) / 1024} KB",
+    };
+
+    private static long Bytes(string size)
+    {
+        long unit = char.ToUpperInvariant(size[^1]) switch { 'G' => 1L << 30, 'M' => 1L << 20, _ => throw new UsageException("Give a size such as 500M or 20G, or: default") };
+        return double.TryParse(size[..^1], System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out double n) && n < 1e6 ? (long)(n * unit) : throw new UsageException("Give a size such as 500M or 20G, or: default");
     }
 
     private async Task<int> InfoAsync(CancellationToken cancel)

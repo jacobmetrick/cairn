@@ -1,31 +1,21 @@
-#if DEBUG
-using Cairn.Server.Accounts;
-#endif
 using Cairn.Server;
 using Cairn.Server.Data;
+using Microsoft.Extensions.Options;
 
-bool migrateOnly = args.Contains(CairnServer.MigrateOnly);
-var app = CairnServer.Build(args.Where(a => a != CairnServer.MigrateOnly).ToArray(), migrateOnly ? b => b.Configuration["Cairn:AutoMigrate"] = "true" : null);
 try
 {
-    if (migrateOnly)
+    bool migrate = args is [HostCommands.Migrate];
+    // Commands beside a running server log only what goes wrong. --migrate-only is the host's yes to the changes.
+    await using var app = CairnServer.Build(args, b =>
     {
-        await app.Services.GetRequiredService<DatabaseStartup>().StartingAsync(CancellationToken.None);
-        Console.WriteLine("The database is up to date.");
-        return 0;
-    }
-#if DEBUG
-    if (args is [DevToken.Command, var name])
-    {
-        await app.Services.GetRequiredService<DatabaseStartup>().StartingAsync(CancellationToken.None);
-        Console.WriteLine(await DevToken.MakeAsync(app.Services, name));
-        return 0;
-    }
-#endif
+        if (migrate) b.Configuration["Cairn:AutoMigrate"] = "true";
+        else if (args.Length > 0 && !args[0].StartsWith('-')) b.Logging.SetMinimumLevel(LogLevel.Warning).AddFilter(null, LogLevel.Warning);
+    });
+    if (await HostCommands.RunAsync(args, app.Services, Console.Out) is { } code) return code;
     await app.RunAsync();
     return 0;
 }
-catch (StartupException e)
+catch (Exception e) when (e is StartupException or OptionsValidationException or IOException)
 {
     Console.Error.WriteLine(e.Message);
     return 1;

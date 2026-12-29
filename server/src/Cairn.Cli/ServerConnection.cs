@@ -9,7 +9,8 @@ namespace Cairn.Cli;
 /// <summary>A connection to one server, over gRPC-Web and HTTP/1.1: the server speaks nothing newer, and asking for HTTP/2 fails on a plain port.</summary>
 public sealed class ServerConnection : IDisposable
 {
-    public static readonly string ClientName = $"cairn-cli/{typeof(ServerConnection).Assembly.GetName().Version!.ToString(3)}";
+    public static readonly string Version = typeof(ServerConnection).Assembly.GetName().Version!.ToString(3);
+    public static readonly string ClientName = "cairn-cli/" + Version;
 
     /// <summary>For the addresses that are plain HTTP.</summary>
     public HttpClient Http { get; }
@@ -17,6 +18,9 @@ public sealed class ServerConnection : IDisposable
     public GrpcChannel Channel { get; }
     public InfoService.InfoServiceClient Info { get; }
     public RunService.RunServiceClient Runs { get; }
+    public SignInService.SignInServiceClient SignIn { get; }
+    public AccountService.AccountServiceClient Account { get; }
+    public AdminService.AdminServiceClient Admin { get; }
 
     private ServerConnection(Uri address, string token)
     {
@@ -32,16 +36,22 @@ public sealed class ServerConnection : IDisposable
         });
         Info = new InfoService.InfoServiceClient(Channel);
         Runs = new RunService.RunServiceClient(Channel);
+        SignIn = new SignInService.SignInServiceClient(Channel);
+        Account = new AccountService.AccountServiceClient(Channel);
+        Admin = new AdminService.AdminServiceClient(Channel);
     }
 
     public static ServerConnection Open(string address, bool allowHttp, string token = "")
     {
-        if (!address.Contains("://")) address = "https://" + address;
+        address = Plain(address);
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
             throw new UsageException($"This is not a server address: {address}");
         if (uri.Scheme == Uri.UriSchemeHttp && !allowHttp) throw new UsageException("This server has no HTTPS. Add --allow-http if it is only for testing.");
         return new ServerConnection(uri, token);
     }
+
+    /// <summary>The address in the form tokens are kept under.</summary>
+    public static string Plain(string address) => address.Length == 0 ? "" : (address.Contains("://") ? address : "https://" + address).TrimEnd('/').ToLowerInvariant();
 
     /// <summary>An error as a sentence for people.</summary>
     public static string Explain(RpcException e)

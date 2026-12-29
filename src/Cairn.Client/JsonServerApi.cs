@@ -67,6 +67,10 @@ namespace Cairn.Client
             return bytes;
         }
 
+        /// <summary>Everything the user stores, as a zip written to <paramref name="output"/> while it arrives.</summary>
+        public Task ExportAsync(Stream output, CancellationToken cancel) =>
+            SendAsync(HttpMethod.Get, "v1/me/export", null, async c => { await c.CopyToAsync(output, cancel).ConfigureAwait(false); return true; }, cancel);
+
         public async Task<IReadOnlyList<RegisterResult>> RegisterAsync(FileKind kind, IReadOnlyList<LocalFile> files, CancellationToken cancel)
         {
             bool tapes = kind == FileKind.Tape;
@@ -100,7 +104,7 @@ namespace Cairn.Client
             request.Headers.TryAddWithoutValidation("Cairn-Client", _client);
             try
             {
-                using var answer = await _http.SendAsync(request, cancel).ConfigureAwait(false);
+                using var answer = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
                 if (answer.IsSuccessStatusCode) return await read(answer.Content).ConfigureAwait(false);
                 throw Error((int)answer.StatusCode, await answer.Content.ReadAsStringAsync(cancel).ConfigureAwait(false));
             }

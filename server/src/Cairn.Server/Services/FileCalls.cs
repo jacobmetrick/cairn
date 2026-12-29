@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Cairn.Server.Accounts;
 using Cairn.Server.Files;
 using Cairn.Server.Protocol;
+using Cairn.Server.Runs;
 using Cairn.V1;
 using Microsoft.Net.Http.Headers;
 
@@ -15,6 +16,7 @@ public static class FileCalls
         var files = app.MapGroup("/v1/files").AddEndpointFilter(AroundAsync);
         files.MapPut("/{sha256}", PutAsync).WithMetadata(new OwnBodyLimit());
         files.MapGet("/{sha256}", GetAsync);
+        app.MapGet("/v1/me/export", ExportAsync).AddEndpointFilter(AroundAsync);
     }
 
     private sealed class OwnBodyLimit : IOwnBodyLimit;
@@ -34,6 +36,14 @@ public static class FileCalls
         http.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
         http.Response.Headers.XContentTypeOptions = "nosniff";
         return Results.File(bytes, "application/octet-stream", hash.Text, entityTag: new EntityTagHeaderValue($"\"{hash.Text}\""), enableRangeProcessing: true);
+    }
+
+    /// <summary>Written while it is sent: it can be larger than the memory. If it breaks off, so does the download.</summary>
+    [NeedsRight(Right.Runs)]
+    private static Task<IResult> ExportAsync(HttpContext http, Export export)
+    {
+        var user = Caller.Of(http).UserId;
+        return Task.FromResult(Results.Stream(output => export.WriteAsync(user, output, http.RequestAborted), "application/zip", "cairn-runs.zip"));
     }
 
     private static FileHash Hash(string text) => FileHash.TryParse(text, out var hash) ? hash : throw CairnError.BadRequest("A file's address ends in its SHA-256: 64 lower-case hexadecimal characters.");

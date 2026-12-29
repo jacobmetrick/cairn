@@ -34,7 +34,7 @@ public sealed class CallRules(CairnOptions options, Tokens tokens)
     }
 
     /// <summary>Refuses a client older than the host allows. No header, or one that doesn't read, is let through: scripts have none.</summary>
-    private void CheckClient(HttpContext http)
+    public void CheckClient(HttpContext http)
     {
         string[] parts = http.Request.Headers[ClientHeader].ToString().Split('/', 2);
         if (parts.Length != 2 || !options.MinClientVersions.TryGetValue(parts[0], out string? oldest)) return;

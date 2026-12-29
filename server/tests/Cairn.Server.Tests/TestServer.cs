@@ -49,7 +49,7 @@ public sealed class TestServer : IAsyncDisposable
         {
             b.Configuration.AddInMemoryCollection(settings.Select(s => KeyValuePair.Create(s.Key, s.Value)));
             b.Configuration["Cairn:DataFolder"] = data;
-            b.Configuration["urls"] = "http://127.0.0.1:0";
+            b.Configuration["urls"] ??= "http://127.0.0.1:0";
             b.Configuration["Cairn:Database"] = database?.Connection ?? "Host=none";
             b.Services.AddSingleton<TimeProvider>(clock);
             b.Logging.ClearProviders().AddProvider(log);

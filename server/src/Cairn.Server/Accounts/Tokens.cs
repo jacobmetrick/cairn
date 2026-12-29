@@ -13,6 +13,8 @@ public sealed class Tokens(IDbContextFactory<CairnDb> databases, TimeProvider cl
 {
     public const string Prefix = "cairn_";
     public static readonly TimeSpan IdleLife = TimeSpan.FromDays(90);
+    /// <summary>Admin rights are asked for anew each day, so that somebody who is no admin any more at the provider isn't one here for long.</summary>
+    public static readonly TimeSpan AdminLife = TimeSpan.FromDays(1);
 
     /// <summary>The last use is written at most this often, so that reading runs doesn't write each time.</summary>
     private static readonly TimeSpan UseStep = TimeSpan.FromHours(1);
@@ -31,7 +33,7 @@ public sealed class Tokens(IDbContextFactory<CairnDb> databases, TimeProvider cl
         var now = Now;
         await using var db = await databases.CreateDbContextAsync(cancel);
         var found = await db.Tokens.Where(t => t.TokenHash == hash && t.ExpiresAt > now && !t.User!.Blocked)
-            .Select(t => new { t.TokenId, t.UserId, t.ComputerId, t.Rights, t.AdminUntil, t.LastUsedAt }).SingleOrDefaultAsync(cancel);
+            .Select(t => new { t.TokenId, t.UserId, t.ComputerId, t.Rights, AdminUntil = t.User!.IsAdmin ? t.AdminUntil : null, t.LastUsedAt }).SingleOrDefaultAsync(cancel);
         if (found == null) return null;
         if (now - found.LastUsedAt >= UseStep)
             await db.Tokens.Where(t => t.TokenId == found.TokenId).ExecuteUpdateAsync(s => s.SetProperty(t => t.LastUsedAt, now).SetProperty(t => t.ExpiresAt, now + IdleLife), cancel);
@@ -55,6 +57,24 @@ public sealed class Tokens(IDbContextFactory<CairnDb> databases, TimeProvider cl
         await using var db = await databases.CreateDbContextAsync(cancel);
         db.Tokens.Add(row);
         await db.SaveChangesAsync(cancel);
+        return (token, Describe(row, now));
+    }
+
+    /// <summary>The token of an approved sign-in. It takes the place of an older one of the same program, computer and profile.</summary>
+    public async Task<(string Token, TokenInfo Info)> CreateForClientAsync(CairnDb db, Guid user, SignInRow signIn, CancellationToken cancel)
+    {
+        string token = NewToken();
+        var now = Now;
+        await db.Database.ExecuteSqlAsync($"insert into computers (user_id, computer_id, name) values ({user}, {signIn.ComputerId}, {signIn.ComputerName}) on conflict (user_id, computer_id) do update set name = excluded.name", cancel);
+        await db.Tokens.Where(t => t.UserId == user && t.ComputerId == signIn.ComputerId && t.ClientName == signIn.ClientName && t.ProfileKey == signIn.ProfileKey).ExecuteDeleteAsync(cancel);
+        var row = new TokenRow
+        {
+            TokenId = Guid.NewGuid(), UserId = user, TokenHash = Hash(token), ClientName = signIn.ClientName, ClientVersion = signIn.ClientVersion, ComputerId = signIn.ComputerId, ProfileKey = signIn.ProfileKey, ProfileLabel = signIn.ProfileLabel,
+            Rights = signIn.Rights, AdminUntil = signIn.Rights.Contains((short)Right.Admin) ? now + AdminLife : null, CreatedAt = now, LastUsedAt = now, ExpiresAt = now + IdleLife,
+        };
+        db.Tokens.Add(row);
+        await db.SaveChangesAsync(cancel);
+        row.Computer = new ComputerRow { UserId = user, ComputerId = signIn.ComputerId, Name = signIn.ComputerName };
         return (token, Describe(row, now));
     }
 

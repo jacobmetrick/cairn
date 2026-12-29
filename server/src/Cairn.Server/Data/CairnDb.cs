@@ -11,6 +11,7 @@ public sealed class CairnDb(DbContextOptions<CairnDb> options) : DbContext(optio
     public DbSet<TokenRow> Tokens => Set<TokenRow>();
     public DbSet<FileRow> Files => Set<FileRow>();
     public DbSet<UserFileRow> UserFiles => Set<UserFileRow>();
+    public DbSet<SignInRow> SignIns => Set<SignInRow>();
     public DbSet<RunRow> Runs => Set<RunRow>();
     public DbSet<TapeRow> Tapes => Set<TapeRow>();
     public DbSet<RunFileRow> RunFiles => Set<RunFileRow>();
@@ -78,6 +79,13 @@ public sealed class CairnDb(DbContextOptions<CairnDb> options) : DbContext(optio
             t.HasIndex(r => r.Sha256);
             t.HasOne<UserRow>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
             t.HasOne<FileRow>().WithMany().HasForeignKey(r => r.Sha256).OnDelete(DeleteBehavior.NoAction);
+        });
+        model.Entity<SignInRow>(t =>
+        {
+            t.ToTable("sign_ins", b => b.HasCheckConstraint("ck_sign_ins_poll_secret_hash", "length(poll_secret_hash) = 32"));
+            t.HasKey(r => r.PollSecretHash);
+            t.HasIndex(r => r.UserCode).IsUnique();
+            t.HasOne<UserRow>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         model.Entity<RunRow>(t =>
         {

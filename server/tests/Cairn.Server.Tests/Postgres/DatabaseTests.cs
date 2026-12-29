@@ -52,7 +52,7 @@ public sealed class DatabaseTests
     {
         await using var database = await TestDatabase.CreateAsync();
         var e = await Assert.ThrowsAsync<StartupException>(() => TestServer.StartAsync(database, ("Cairn:AutoMigrate", "false")));
-        Assert.Contains(CairnServer.MigrateOnly, e.Message);
+        Assert.Contains(HostCommands.Migrate, e.Message);
         await (await TestServer.StartAsync(database)).DisposeAsync();
         await (await TestServer.StartAsync(database, ("Cairn:AutoMigrate", "false"))).DisposeAsync();
     }
