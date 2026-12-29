@@ -1,0 +1,6 @@
+# Linux reads these, wherever they were checked out.
+*.sh text eol=lf
+Caddyfile text eol=lf
+*.yml text eol=lf
+.env.example text eol=lf
+Dockerfile* text eol=lf

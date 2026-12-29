@@ -1,0 +1,11 @@
+# On top of ../compose.yml: Caddy's own certificates, and a server that trusts them.
+services:
+  caddy:
+    volumes: !override
+      - ./test/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+  cairn:
+    environment:
+      SSL_CERT_FILE: /certs/root.crt
+    volumes:
+      - ./test/certs:/certs:ro

@@ -1,0 +1,9 @@
+**
+!src/Cairn.Tape
+!src/Cairn.Client
+!server/global.json
+!server/Directory.Build.props
+!server/proto
+!server/src
+**/bin
+**/obj

@@ -1,0 +1,4 @@
+# What setup.sh and backup.sh make: passwords, and the players' runs.
+.env
+authelia/
+backups/

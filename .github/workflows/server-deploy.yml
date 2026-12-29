@@ -1,0 +1,39 @@
+# The hosting example, as a host would use it: the image, setup.sh, Authelia, a scripted browser, backup and restore. Made-up users only.
+name: Server hosting
+on:
+  push:
+    paths: ['server/**', 'src/Cairn.Tape/**', 'src/Cairn.Client/**', '.github/workflows/server-deploy.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: server-deploy-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: server/global.json
+      - name: Image and tool
+        run: |
+          docker build -f server/Dockerfile -t cairn-server .
+          docker image ls cairn-server
+          cd server && dotnet publish src/Cairn.Cli -c Release -o /tmp/cairn-cli --nologo -v q
+          cd deploy/test && npm install --ignore-scripts --no-audit --no-fund
+      - name: As a host would
+        run: CLI=/tmp/cairn-cli/cairn-cli server/deploy/test/run.sh
+      - name: Logs
+        if: failure()
+        run: cd server/deploy && docker compose logs --no-color --tail 60 cairn caddy postgres; cat test/*.txt | tail -40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pages
+          path: server/deploy/test/*.png
+          if-no-files-found: ignore

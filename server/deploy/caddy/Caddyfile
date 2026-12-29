@@ -1,0 +1,8 @@
+# Caddy gets certificates by itself if both names can be reached from the internet. Only at home? See README.md, "Certificates".
+{$CAIRN_HOST} {
+	reverse_proxy cairn:8080
+}
+
+{$AUTH_HOST} {
+	reverse_proxy authelia:9091
+}

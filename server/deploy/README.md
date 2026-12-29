@@ -1,0 +1,100 @@
+# Hosting a Cairn Server
+
+A Cairn Server keeps the tapes and run files of a few people, and syncs them between their computers. **Nothing is released yet:** there is no finished image, and the mod that uses the server is still to come.
+
+This folder has an example with everything: the server, its database, [Authelia](https://www.authelia.com/) for signing in, and [Caddy](https://caddyserver.com/) for HTTPS.
+
+## What you need
+
+- A computer that is always on, with Docker and its Compose plugin, `openssl` and `bash`. A small one will do.
+- Two names below one domain, such as `cairn.my.org` and `auth.my.org`, that lead to it. Signing in needs HTTPS, so IP addresses and `localhost` won't do, not even at home.
+
+## Setting it up
+
+1. Get the repository and build the server's image, from its main folder:
+
+   ```bash
+   docker build -f server/Dockerfile -t cairn-server .
+   ```
+
+2. In `server/deploy`, copy the settings and put in your two names:
+
+   ```bash
+   cp .env.example .env
+   nano .env
+   ```
+
+3. Make the passwords and Authelia's settings. It asks for your own user name and password, and makes you the admin:
+
+   ```bash
+   ./setup.sh
+   ```
+
+4. Start everything:
+
+   ```bash
+   docker compose up -d --wait
+   ```
+
+5. On your PC, sign in. A browser opens and asks whether to connect it:
+
+   ```bash
+   cairn-cli login cairn.my.org
+   ```
+
+**Keep `.env` and `authelia/` to yourself.** They hold all the passwords.
+
+## Certificates
+
+- **Both names can be reached from the internet, on ports 80 and 443:** Caddy gets certificates by itself.
+- **Only at home:** the names must still be real ones, but may lead to a home address. Caddy then needs a [DNS challenge](https://caddyserver.com/docs/automatic-https#dns-challenge), for which it needs the plugin of your DNS provider.
+- A certificate you made yourself works only if every computer that uses the server trusts it, and the server's container too.
+
+## You have some of this already
+
+| You have | Then |
+|---|---|
+| **A proxy** | Take out `caddy` and give `cairn` a port only your proxy can reach, such as `ports: ["127.0.0.1:8080:8080"]`. The proxy handles HTTPS, passes on `X-Forwarded-For`, and lets through bodies of at least 8 MB. If its address is a public one, add its network to `Cairn__TrustedProxies__0` |
+| **A database** | Take out `postgres` and put your connection string into `Cairn__Database`. It must be Postgres 15 or newer |
+| **Authelia** | Take out `authelia`, add Cairn's client from `setup.sh` to your configuration, and put its secret into `.env`. With LLDAP behind it, make a group `cairn-admins` there |
+| **Another provider** | Any that speaks OpenID Connect. See the next table |
+
+Settings for the sign-in provider. In the compose file each one starts with `Cairn__SignIn__`:
+
+| Setting | Meaning |
+|---|---|
+| `Provider`, `ClientId`, `ClientSecret` | Its address, and what it calls this server. Tell it to send people back to `https://YOUR-SERVER/signin-oidc`, and after signing out to `https://YOUR-SERVER/signout-callback-oidc` |
+| `Scopes` | What to ask it for: `openid profile groups`. Keycloak needs `openid profile` and a mapper that adds the groups |
+| `AdminClaim`, `AdminValue` | Who is an admin: whoever's `groups` has `cairn-admins` |
+| `UserClaim`, `UserValue` | Who may use the server. Without a value, everyone the provider lets in |
+| `LogoutUrl` | Only if the provider announces no sign-out address, like Authelia |
+
+## Looking after it
+
+**Users:** for another one, add them to `authelia/users.yml`. As an admin, sign in with `cairn-cli login --admin`, which lasts a day, then see `cairn-cli admin help`.
+
+**Backups:** run this every day, for example with a timer, and copy the result to another computer:
+
+```bash
+./backup.sh
+```
+
+It works while the server runs. It leaves out `.env` and `authelia/`, so keep copies of those too, somewhere safe.
+
+**Restoring** works only into an empty setup, so that it can't overwrite anything:
+
+```bash
+./restore.sh backups/2027-01-31T120000Z
+```
+
+Runs that players deleted for good after that backup come back.
+
+**Updates:** make a backup, build the new image, then `docker compose up -d --wait`. The server changes its database by itself. It can't go back to an older version afterwards, except with the backup.
+
+**Something is wrong?** `docker compose logs cairn` never holds tokens, names of players or Steam IDs, so you can show it to others.
+
+## Good to know
+
+- **Whoever runs the server can read everything on its disk,** whatever the server itself allows. Tell your friends.
+- Run files of co-op runs hold the Steam IDs of everybody who played. The server never shows them to other users.
+- The server's container has no rights beyond its own folder, and nothing but the server reaches the database.

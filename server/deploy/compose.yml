@@ -1,0 +1,76 @@
+# Cairn Server at home: the server, its database, Authelia for signing in, and Caddy for HTTPS. README.md says how to set it up,
+# and what to take out if you have a proxy, a database or a sign-in provider already.
+name: cairn
+
+services:
+  cairn:
+    image: ${CAIRN_IMAGE:-cairn-server}
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      Cairn__DisplayName: ${CAIRN_NAME:-Cairn Server}
+      Cairn__PublicUrl: https://${CAIRN_HOST:?Set it in .env}
+      Cairn__Database: Host=postgres;Username=cairn;Password=${POSTGRES_PASSWORD:?Run setup.sh first};Database=cairn
+      Cairn__SignIn__Provider: https://${AUTH_HOST:?Set it in .env}
+      Cairn__SignIn__ClientId: cairn
+      Cairn__SignIn__ClientSecret: ${CAIRN_CLIENT_SECRET:?Run setup.sh first}
+      # Authelia announces no sign-out address of its own.
+      Cairn__SignIn__LogoutUrl: https://${AUTH_HOST}/logout?rd={return}
+      Cairn__SignIn__AdminValue: ${CAIRN_ADMIN_GROUP:-cairn-admins}
+      Cairn__Limits__DefaultUserBytes: ${CAIRN_USER_BYTES:-5368709120}
+    volumes:
+      - data:/data
+    networks: [inside, web]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cairn
+      POSTGRES_DB: cairn
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - database:/var/lib/postgresql
+    networks: [inside]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "cairn", "-h", "127.0.0.1"]
+      interval: 5s
+      retries: 20
+
+  authelia:
+    image: authelia/authelia:4.39
+    restart: unless-stopped
+    volumes:
+      - ./authelia:/config
+    networks: [web]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      CAIRN_HOST: ${CAIRN_HOST}
+      AUTH_HOST: ${AUTH_HOST}
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      - caddy:/data
+    networks:
+      web:
+        # The server reaches the provider under its public name, through Caddy, as a browser does.
+        aliases: ["${AUTH_HOST}"]
+
+networks:
+  # Only the server gets to the database, and the database gets nowhere.
+  inside: { internal: true }
+  web: {}
+
+volumes:
+  # Fixed names: restore.sh needs the first.
+  data: { name: cairn-data }
+  database: { name: cairn-database }
+  caddy: { name: cairn-caddy }

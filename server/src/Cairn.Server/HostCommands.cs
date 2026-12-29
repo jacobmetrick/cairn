@@ -14,6 +14,7 @@ internal static class HostCommands
     private const string Help = """
         cairn-server                       Start the server
         cairn-server --migrate-only        Bring the database up to date, then end
+        cairn-server healthy               Whether the running server works, for Docker
         cairn-server pause-cleanup [HOURS] Before a backup: delete no files for a while (6 hours)
         cairn-server resume-cleanup        After it
         cairn-server restored              After restoring a backup: clients will sync from the start
@@ -31,6 +32,14 @@ internal static class HostCommands
             case [Migrate]:
                 await StartAsync();
                 return await SayAsync("The database is up to date.");
+            case ["healthy"]:
+                // The image has no other program that could ask.
+                using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) })
+                {
+                    string port = services.GetRequiredService<IConfiguration>()["HTTP_PORTS"]?.Split(';')[0] ?? "8080";
+                    try { return await SayAsync(await http.GetStringAsync($"http://127.0.0.1:{port}/healthz")); }
+                    catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { return await SayAsync("The server doesn't answer, or can't reach its database.", 1); }
+                }
             case ["pause-cleanup", .. var rest] when rest.Length <= 1:
                 if (!double.TryParse(rest.FirstOrDefault() ?? "6", out double hours) || hours is <= 0 or > 240) return await SayAsync("Give a number of hours, up to 240.", 2);
                 await ChangeAsync(DateTime.UtcNow.AddHours(hours), null);

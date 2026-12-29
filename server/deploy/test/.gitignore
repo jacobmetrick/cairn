@@ -1,0 +1,10 @@
+node_modules/
+certs/
+config/
+runs/
+backup/
+back/
+*.txt
+*.png
+*.zip
+package-lock.json

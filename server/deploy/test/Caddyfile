@@ -1,0 +1,10 @@
+# Like ../caddy/Caddyfile, with certificates Caddy makes itself.
+{
+	local_certs
+}
+{$CAIRN_HOST} {
+	reverse_proxy cairn:8080
+}
+{$AUTH_HOST} {
+	reverse_proxy authelia:9091
+}
