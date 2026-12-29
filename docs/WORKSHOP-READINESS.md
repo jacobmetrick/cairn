@@ -163,3 +163,5 @@ The descriptions (`recorder/workshop/description.txt`, `playback/workshop/descri
   The Recorder stayed at 1.29.0, the texts are unchanged. **Approved** within about half an hour, no rules named.
 - **Playback 0.59.5, uploaded 2026-12-28** (UTC; tag `playback-v0.59.5` on `1b78a23`; solomon passed on that commit): Play at high speed gives the game a frame between decisions, so a shop with thousands of purchases
   no longer runs in one frame; and no line says who played a run (0.59.4, never uploaded). The Recorder stayed at 1.29.0, the texts are unchanged. **Approved** within half an hour, no rules named.
+- **Recorder 1.30.0, uploaded 2026-12-29** (UTC; tag `recorder-v1.30.0` on `94dd7d5`; solomon passed on that commit): it notes on the player's computer which game profile each new tape was played on
+  (`data/tape-profiles.json`, `../src/CLAUDE.md`). Playback stayed at 0.59.5, the texts are unchanged. **Approved** within 35 minutes, no rules named. Left: seen in the real game, and in co-op.
