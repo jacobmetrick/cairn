@@ -78,10 +78,11 @@ internal static class TapeFiles
         return target;
     }
 
-    /// <summary>The working copy a replay reads (in the scratch storage): the player's tape is never opened again.</summary>
+    /// <summary>The working copy a replay reads (in the scratch storage): the player's tape is never opened again. A tape Cairn Sync brought belongs to
+    /// one of the game's profiles, and working copies are listed for all of them, so its copy is kept where none is listed.</summary>
     public static string CopyTape(string location) =>
         location.StartsWith(PlaybackStorage.Scratch.Label + "/", StringComparison.Ordinal) ? location
-            : CopyInto(location, PlaybackStorage.Scratch, PlaybackStorage.TapesFolder);
+            : CopyInto(location, PlaybackStorage.Scratch, PlaybackStorage.IsSynced(location) ? PlaybackStorage.SyncedCopies : PlaybackStorage.TapesFolder);
 }
 
 /// <summary>A folder of a mod's storage as a tape browser source.</summary>

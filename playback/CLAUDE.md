@@ -1171,7 +1171,8 @@ who played on after a take-over. `Core/PlayedBy.cs` makes the sentences (game-fr
 
 0.60.0: **the runs of the player's other computers are listed** when Cairn Sync brought them (`PlaybackStorage.Sources`, the source "synced"; `../src/Cairn.Mods/SyncedTapes.cs`): only those of the user the game's open profile is connected as,
 asked at every listing, as the profile can change in the main menu. Without Cairn Sync nothing changes. **And a tape can't make the reader set aside memory for items it only claims to hold** (`Cbor.Room`). New `--cairn-ui` actions (`Ui/UiCheckProfile.cs`):
-`profile:N` (switches the game's profile) and `click:NODE` (a real click). Known: a tape of a newer game version can't be opened on an older one's Run History page, which computers of different versions now meet more easily.
+`profile:N` (switches the game's profile), `click:NODE` (a real click) and `unlisted:TEXT` (no such tape in Run History). Working copies are listed for every profile, so a synced
+tape's goes to `scratch/sync/`, which is not listed: before, a synced run that was replayed showed for the other profiles until the next launch. Known: a tape of a newer game version can't be opened on an older one's Run History page, which computers of different versions now meet more easily.
 Proof (2026-12-29): tapes synced for one profile listed and replayed there and not on the other, on v0.111.1, v0.114.0 and v0.115.0; a co-op run through the real server fetched and replayed on a second computer's copy (v0.115.0).
 
 0.59.5: **Play gives the game a frame between two decisions** (`ReplaySession.Next`, `_lastGoFrame`). At 16/s a decision is due every 62 ms; a purchase in a shop with thousands of them takes the game about 200 ms, so each next
@@ -1230,7 +1231,7 @@ is compared with each player's state after as many of these purchases as the tap
   `ModStorage` gives this mod, `mod_data/cairnplayback-8a6aec4b9f503a61/` in the account folder, through
   `src/Cairn.Mods` (the game's `ModStorage` on v0.115 and later, plain files in the same folder on v0.111 and v0.114):
   `data/tapes/` (imported tapes), `data/shared/DATE/` (downloaded ones), `data/config.json` (`PlaybackConfig`), `data/checks/` (results: `check-`, `seek-`, `replay-`, `back-`, `ui-TIME`, state
-  dumps), `data/logs/` (each replay's log), and `scratch/tapes/` (the working copy of each tape a replay reads; the
+  dumps), `data/logs/` (each replay's log), and `scratch/tapes/` (the working copy of each tape a replay reads, `scratch/sync/` for one of Cairn Sync's; the
   game empties `scratch/` at each start). `Ui/PlaybackStorage.cs` (the folders, the browser's sources, imports and the
   move of 0.9.0-0.13.3's imports and `config.json` from `mod_data/CairnPlayback/` at start, copy-verify-delete as the Recorder's),
   `WorkDir.cs` (`TapeFiles`: a tape's location is `mod_data/<folder>/data/<name>` for a file in a mod's storage, else an

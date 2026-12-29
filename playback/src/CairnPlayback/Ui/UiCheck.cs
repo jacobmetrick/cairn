@@ -308,6 +308,8 @@ internal static partial class UiCheck
             case "historyvs":// historyvs:TEXT: the tape's own page against the game's .run, field by field (after open)
                 if (RunHistoryTapes.Screen == null) return "open Run History first";
                 return RunHistoryTapes.CompareWithRunFile(arg, Write);
+            case "unlisted": // unlisted:TEXT: Run History is open and lists no tape whose file name holds TEXT (0.60.0)
+                return RunHistoryTapes.Screen == null ? "open Run History first" : RunHistoryTapes.SourceOf(arg) is { } source ? $"{arg} is listed, from {source}" : null;
             case "pick":
             {
                 // pick:TEXT: the run whose tape's file name holds TEXT (pick:TEXT@SOURCE: the source part is ignored now).

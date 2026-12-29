@@ -104,6 +104,13 @@ internal static class PlaybackStorage
 
     private const string Downloaded = "downloaded", Synced = "synced";
 
+    /// <summary>The working copies of tapes Cairn Sync brought, which <see cref="Sources"/> leaves out. No longer than <see cref="TapesFolder"/>, as a name may
+    /// have 72 characters.</summary>
+    public const string SyncedCopies = "sync";
+
+    /// <summary>Whether the tape at this location is one Cairn Sync brought.</summary>
+    public static bool IsSynced(string location) => location.StartsWith(ModFiles.LabelFor(SyncedTapes.ModId) + "/", StringComparison.Ordinal);
+
     /// <summary>The names of the tapes the player brought in, by Import or a link.</summary>
     public static List<string> Kept() => new[] { TapesFolder, TapeLink.SharedFolder }.SelectMany(f => Files.List(f)).Where(n => n.EndsWith(TapeShelf.Extension, StringComparison.OrdinalIgnoreCase)).ToList();
 

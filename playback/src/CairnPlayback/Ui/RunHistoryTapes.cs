@@ -497,6 +497,9 @@ internal static class RunHistoryTapes
         return null;
     }
 
+    /// <summary>For the UI check (<c>unlisted:TEXT</c>): the source of a listed tape whose file name holds TEXT, or null when there is none.</summary>
+    public static string? SourceOf(string text) => _runs.SelectMany(r => r.Seats).FirstOrDefault(s => s.FileName.Contains(text, StringComparison.OrdinalIgnoreCase))?.Source;
+
     /// <summary>The run whose tape's file name contains <paramref name="text"/> (any seat), shown.</summary>
     public static string? ShowTape(string text)
     {
