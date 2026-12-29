@@ -15,8 +15,20 @@ internal static class Pages
 
     public static void Map(WebApplication app)
     {
-        app.MapGet(Path, AskAsync);
-        app.MapPost(Path, AnswerAsync);
+        app.MapGet(Path, AskAsync).AddEndpointFilter(ShowErrorsAsync);
+        app.MapPost(Path, AnswerAsync).AddEndpointFilter(ShowErrorsAsync);
+    }
+
+    /// <summary>A person sees a page, not a blank screen, whatever goes wrong, and the log says what it was.</summary>
+    private static async ValueTask<object?> ShowErrorsAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    {
+        var http = context.HttpContext;
+        try { return await next(context); }
+        catch (Exception e) when (!http.RequestAborted.IsCancellationRequested)
+        {
+            http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(Pages)).LogError(e, "The sign-in page failed");
+            return Page(http, 500, "Something went wrong", "<p>Please try again in a moment. If it stays like this, tell the server's host: its log says more.</p>");
+        }
     }
 
     private static async Task<IResult> AskAsync(HttpContext http, SignIns signIns, CairnOptions options, RequestLimits limits, IAntiforgery forgery, string? code)

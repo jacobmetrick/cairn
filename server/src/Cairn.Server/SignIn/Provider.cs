@@ -48,6 +48,7 @@ internal static class Provider
             o.SignedOutCallbackPath = SignedOutCallback;
             o.Scope.Clear();
             foreach (string scope in set.Scopes.Split(' ', StringSplitOptions.RemoveEmptyEntries)) o.Scope.Add(scope);
+            o.ClaimActions.Remove("iss"); // the handler would drop it, and with the ID it says who somebody is
             foreach (string claim in new[] { set.AdminClaim, set.UserClaim }.Distinct().Where(c => c.Length > 0)) o.ClaimActions.MapJsonKey(claim, claim);
             foreach (string claim in new[] { "name", "preferred_username" }) o.ClaimActions.MapUniqueJsonKey(claim, claim);
             o.CorrelationCookie.SameSite = o.NonceCookie.SameSite = SameSiteMode.Lax;
