@@ -12,9 +12,10 @@ internal static partial class UiCheck
 {
     private static async Task<string?> TypeInAsync(string arg)
     {
-        var a = arg.Split(':');
+        // TEXT may hold colons (an address with a port), so only the first one and a last ":cancel" count.
+        bool cancel = arg.EndsWith(":cancel", StringComparison.Ordinal);
+        var a = (cancel ? arg[..^7] : arg).Split(':', 2);
         if (Find<LineEdit>(a[0]) is not { } field) return $"no text box {a[0]}";
-        bool cancel = a.ElementAtOrDefault(2) == "cancel";
         string text = (a.ElementAtOrDefault(1) ?? "").Replace('+', ' ');
         field.GrabFocus();
         await Frames(2);

@@ -10,7 +10,7 @@
   "connect.opened": "Your browser opens. Sign in there and compare the code:",
   "connect.open_yourself": "Open this address in a browser, on this computer or another, and enter the code:",
   "connect.only_this_code": "Connect only if the page shows this same code.",
-  "connect.open": "Open the page again",
+  "connect.open": "Open the page",
   "connect.copy": "Copy the address",
   "connect.copied": "Copied",
   "connect.cancel": "Cancel",

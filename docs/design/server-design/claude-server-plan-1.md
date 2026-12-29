@@ -108,6 +108,8 @@ It also runs on solomon since 2026-12-29, built from the repository, behind a Ca
 
 ## 8. Phase 4: CairnSync
 
+**State, 2026-12-29:** 4.1 and 4.2 are built (`sync/`). The panel was tried on game v0.111.1, v0.114.0 and v0.115.0 against a stand-in server, with two profiles and two users; not yet with a real sign-in. The release scripts take the mod in with 4.8, when it has a Workshop page.
+
 | Step | Work | Proof |
 |---|---|---|
 | 4.1 | The mod's skeleton, build and checks. Add it to the release scripts and to the `sts2-envs` test environments | It loads beside the other two mods on every supported game version, and changes nothing |

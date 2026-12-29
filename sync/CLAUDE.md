@@ -20,3 +20,6 @@ Sync"; both are final. Design: `../docs/design/server-design/gemini-server-desig
 T0: `powershell -ExecutionPolicy Bypass -File sync\t0.ps1` (about 25 s).
 
 **In a test copy of the game:** `sts2env.ps1 new NAME -World cairn -Sync -CairnRef server-spec -Version v0.115.0` in sts2-envs.
+- **The panel:** Playback's UI script drives it: `check NAME -NoSim -PlaybackArgs "--cairn-ui=mods:CairnSync,typein:CairnServerAddress:ADDRESS,focus:CairnConnect,nav:ui_select,…"`
+  (`profile:N` switches the game's profile; `-Windowed` with `picture` takes pictures). Tried so on v0.111.1, v0.114.0 and v0.115.0 against a stand-in server.
+  Never give a headless test an https sign-in page: v0.115 opens it in the browser of whoever sits there.

@@ -10,7 +10,7 @@
   "connect.opened": "浏览器即将打开。请在其中登录，并核对代码：",
   "connect.open_yourself": "请在这台或其他设备的浏览器中打开此地址，并输入代码：",
   "connect.only_this_code": "只有当页面显示相同的代码时才可连接。",
-  "connect.open": "重新打开页面",
+  "connect.open": "打开页面",
   "connect.copy": "复制地址",
   "connect.copied": "已复制",
   "connect.cancel": "取消",

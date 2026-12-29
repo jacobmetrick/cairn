@@ -266,6 +266,7 @@ internal static partial class UiCheck
                         .Select(c => $"{c.Name} {(c.Visible ? "shown" : "hidden")} at ({c.GlobalPosition.X:0},{c.GlobalPosition.Y:0}) size ({c.Size.X:0},{c.Size.Y:0})")));
                 return null;
             }
+            case "profile": return await SwitchProfileAsync(arg); // profile:N: the game's own button of profile N pressed (UiCheckProfile.cs)
             case "tick": // tick:NODE: press the check box of that name (a mod's settings panel), as a click does
             {
                 if (Find<CheckBox>(arg) is not { } box) return $"no check box {arg}";
