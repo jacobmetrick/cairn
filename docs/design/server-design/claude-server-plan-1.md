@@ -94,7 +94,7 @@ Built on 2026-12-28. `cairn-cli` reads its token from `CAIRN_TOKEN` until step 3
 ## 7. Phase 3: sign-in and hosting
 
 Built on 2026-12-28, with the hosting example in [`server/deploy/`](../../../server/deploy/README.md). GitHub tests it as a host would use it, with a real Authelia. A security review followed, and its findings are fixed.
-Still open: no image is published, and the server hasn't run with LLDAP or on solomon yet.
+It also runs on solomon since 2026-12-29, built from the repository, behind a Caddy and an Authelia with LLDAP that were there already. The same test passed there with a real sign-in: 813 files imported, an export of 77 seconds, backup, emptying and restore, each with the same files afterwards. Still open: no image is published.
 
 | Step | Work | Proof |
 |---|---|---|
