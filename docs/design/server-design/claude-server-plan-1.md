@@ -93,6 +93,8 @@ Built on 2026-12-28. `cairn-cli` reads its token from `CAIRN_TOKEN` until step 3
 
 ## 7. Phase 3: sign-in and hosting
 
+Built on 2026-12-28: 3.1 to 3.3, and the server's part of 3.4 (`pause-cleanup`, `resume-cleanup`, `restored`). Still open: the scripts of 3.4, and 3.5.
+
 | Step | Work | Proof |
 |---|---|---|
 | 3.1 | Sign-in through the server, with its two pages (design 6.1, 6.2) | The scripted sign-in from 0.2, now for real. Wrong, used and expired codes are refused. Opening the link alone approves nothing. The page names the right user and the rights |

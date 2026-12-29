@@ -88,7 +88,8 @@ own data, and the host has a command on the server, where they can read the disk
    **Use another account** signs the user out at the provider first, by its standard address or one from the settings, and the page says so.
 5. The client calls `PollSignIn` with the secret, not faster than the server says. With `DONE` it gets the token, once.
 
-- A sign-in ends after 10 minutes.
+- A sign-in ends after 10 minutes. The code is eight letters that are hard to confuse; small letters, spaces and a missing dash are fine.
+- The limits per address and minute: 20 sign-ins started, 300 polls, 40 page views.
 - Connecting the same profile on the same computer again replaces its token.
 - A blocked user, or one the settings don't let in, sees that on the page, and the client gets `REFUSED`.
 - **Admin rights** are asked for as a right, for example by `cairn-cli login --admin`. They end after a day. The rest of the token stays.
@@ -124,6 +125,7 @@ A client decides by `reason`, never by `message`. If there is no reason, for exa
 | `AFTER_TOO_HIGH` | 400 | OutOfRange | Sync from the start |
 | `CLIENT_TOO_OLD` | 400 | FailedPrecondition | Tell the player to update, then stop |
 | `NOT_SHAREABLE` (1.1) | 400 | FailedPrecondition | Say why |
+| `NO_SIGN_IN` | 400 | FailedPrecondition | Say that the server's host hasn't set up signing in yet |
 | `TOKEN_ENDED` | 401 | Unauthenticated | Ask for a new sign-in. Also when the token was revoked or the user blocked |
 | `RIGHT_MISSING` | 403 | PermissionDenied | Say which right is missing (`metadata.right`) |
 | `NOT_FOUND` | 404 | NotFound | Also for things that belong to others |
@@ -151,7 +153,7 @@ This gave three points for the implementation:
 
 - **Register the error type** (`TypeRegistry` with `ErrorInfo`). Without it, an error with details becomes an empty 500.
 - **The gRPC-Web client must ask for HTTP/1.1.** Otherwise it tries HTTP/2 and fails on a plain port.
-- **Limits, tokens and rights** exist since phase 1, and the runs since phase 2, with their own tests. Sign-in comes in phase 3.
+- **Limits, tokens and rights** exist since phase 1, the runs since phase 2, and sign-in, admins and the export since phase 3, all with their own tests.
 
 ## 10. To confirm
 

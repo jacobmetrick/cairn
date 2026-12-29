@@ -6,7 +6,7 @@ design, `claude-server-plan-1.md` the plan, `claude-server-api-1.md` the API, `c
 - `proto/`: the API. **It is the contract with released mods:** within `v1` only add; never reuse or change a number or a name.
 - `src/Cairn.Api/`: C# generated from it, nothing else.
 - `src/Cairn.Server/`: the server. `Protocol/` holds what is around every call (rules, errors, limits), `Services/` the calls,
-  `Accounts/` tokens and rights, `Files/` the bytes and the clean-up,
+  `Accounts/` tokens, rights and what admins do, `SignIn/` the sign-in, `Files/` the bytes and the clean-up,
   `Runs/` reading tapes and run files, grouping, the trash and syncing, `Data/` the tables. After a change to them: `dotnet ef migrations add NAME --project src/Cairn.Server --output-dir Data/Migrations`.
 - `src/Cairn.Cli/`: `cairn-cli`, over gRPC-Web. It must ask for HTTP/1.1.
 - `tests/`: they start the real server on a free port.
@@ -19,7 +19,10 @@ design, `claude-server-plan-1.md` the plan, `claude-server-api-1.md` the API, `c
 - **Files:** an upload and the clean-up take the same database lock on the hash, and an upload the user's row before it. Keep that order.
 - **A change to runs** goes through `RunChange`, which takes the locks in one order and gives every run whose answer changes a new number. Teammates' runs count too.
 - **When the readers learn more,** raise `TapeInspector.Version`: stored files are then read again at the next start.
-- **Until the sign-in exists,** `dotnet run --project src/Cairn.Server -- dev-token NAME` makes a user and a token (Debug builds only).
+- **Sign-in** (`SignIn/`): the server is the provider's client, and its pages at `/connect` ask before a computer is connected. Settings: `SignInOptions.cs`. ASP.NET Core drops the `iss` claim
+  unless told to keep it, and users are recognised by it. The tests bring a small provider (`TestProvider`).
+- **The pages** have no scripts and escape everything a client says. Whatever they accept needs the form's own secret.
+- **Host commands** (`HostCommands.cs`): `cairn-server help`. Without a provider, `dotnet run --project src/Cairn.Server -- dev-token NAME` makes a user and a token (Debug builds only).
 - **Errors:** throw `CairnError`, one method per reason; a new reason also goes into the API document, section 7. Its message holds no name, ID or token.
 - **Logs** never hold tokens, Steam IDs, player names or file names.
 - The server speaks plain HTTP/1.1; a proxy in front handles HTTPS.
