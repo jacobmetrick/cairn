@@ -54,7 +54,7 @@ own data, and the host has a command on the server, where they can read the disk
 - **Unknown fields** are ignored, both ways. A client takes an unknown value of a list of choices as "unspecified".
 - **The server refuses choices it doesn't know,** with 400. So a client checks `features` before it uses something newer than version 1.
 - **IDs and page tokens** are opaque. A page token only works with the same filter.
-- **File names** on `RegisterTapes` and `RegisterRunFiles` must be plain base names (no `/`, `\`, `..`, control characters, or overlong names); rejected with `BAD_REQUEST` otherwise. Clients also validate file names before writing to disk.
+- **File names** on `RegisterTapes` and `RegisterRunFiles` must be plain base names (no `/`, `\`, `..`, control characters, or overlong names). Otherwise that one item gets `BAD_NAME`, and the rest of the call still counts. Clients also validate file names before writing to disk.
 - **Repeating a call is safe,** except `CreateToken` and `CreateLink`, which make another one.
 
 ## 4. Files
@@ -97,7 +97,8 @@ own data, and the host has a command on the server, where they can read the disk
 4. Repeat while `more` is true.
 
 - **`run`:** fetch tapes that are missing here. With `trash_time`, remove the copies.
-- **`purged`:** remove the copies, **unless** `merged_into_run_id` is set (the files moved to that run, so keep any cached file still referenced there). When merging, the server writes the surviving run's updated change number *before* the merged run's `purged` entry so a page boundary never drops and re-downloads the same tape.
+- **`purged`:** remove the copies, **unless** `merged_into_run_id` is set. Then move them to that run and delete nothing. The surviving run's own entry says which files it has. That entry usually comes first, but not always: if the run changes again before the client asks, it moves behind the `purged` one.
+- **Same `content_hash`, other `sha256`:** the server now has a better compressed copy. A client that has the recording needn't fetch it again.
 - **`AFTER_TOO_HIGH`:** start again from 0.
 - **After a new `server_id`,** copies the server doesn't mention are kept, and the Recorder's tapes are offered again with `CheckFiles`.
 

@@ -247,6 +247,8 @@ enum RegisterOutcome {
   REGISTER_OUTCOME_BROKEN = 8;
   // Refused: the tape isn't closed.
   REGISTER_OUTCOME_UNFINISHED = 9;
+  // Refused: file_name is not a plain base name. The other items still count.
+  REGISTER_OUTCOME_BAD_NAME = 10;
 }
 
 // ---- Reading and deleting ----
@@ -342,6 +344,7 @@ message Change {
 // Deleted for good, or merged into another run.
 message PurgedRun {
   string run_id = 1;
-  // The run that has its files now. Empty when it was deleted.
+  // The run that has its files now: move local copies there and delete nothing. That run may be listed before or after this.
+  // Empty when it was deleted.
   string merged_into_run_id = 2;
 }

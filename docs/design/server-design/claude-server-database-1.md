@@ -47,6 +47,9 @@ erDiagram
 2. It writes the new number into the run, or into `purged_runs`, in the same transaction.
 3. `ListChanges` reads both tables in number order.
 
+**Every run whose answer changes gets a new number,** not only the one the user touched: a teammate's run when a seat appears, goes into the trash or is marked "not mine", and a branch when its source arrives, is deleted or is merged. The database clears
+`branch_source_run` by itself when a source is deleted, but doesn't raise the number, so the code does both before deleting.
+
 If a change affects several users, as when a teammate uploads their seat, their rows are locked in the order of their IDs. Otherwise two such changes could block each other.
 
 ## 3. Matching
@@ -60,8 +63,8 @@ If a change affects several users, as when a teammate uploads their seat, their 
 
 - **Teammates' seats aren't stored.** They are looked up when a run is read, so changing the 15 minutes needs no work on old data. For a user's own files, "work it all out again" does it. *(Note for v4 public instances: gate `other_seats` behind mutual trust or omit it so matching Daily seeds can't enumerate other users.)*
 - "Not mine" tapes and runs in the trash never show up as a teammate's seat.
-- If a new file shows that two entries are one run, they are joined. The surviving run gets its updated `change_number` *first*, then the merged ID goes into `purged_runs` with `merged_into` at the next `change_number` so a `ListChanges` page boundary never makes a client delete and re-download the moved tape.
-- **Branch chains:** when a source run is uploaded *after* its branch, `runs_by_branch_source_hash` lets registration backfill `branch_source_run` and `branch_root_run`. When a root run is purged, direct child branches are reparented as the new `branch_root_run` of their descendants so multi-level chains stay intact. `ListRuns(trash=false)` filters trashed branches out of `branches`, and surfaces untrashed branches as top-level runs whenever their root is in the trash.
+- If a new file shows that two entries are one run, they are joined. The surviving run gets its updated `change_number` *first*, then the merged ID goes into `purged_runs` with `merged_into` at the next `change_number` so a client usually reads them in that order. It can't rely on it, as a later change moves the surviving run behind. So a client never deletes files because of a merge ([API](claude-server-api-1.md), section 6). If only one of the two was in the trash, the joined run isn't.
+- **Branch chains:** when a source run is uploaded *after* its branch, `runs_by_branch_source_hash` lets registration backfill `branch_source_run` and `branch_root_run`. The hash covers the source as it was when the player took over, so it doesn't match if that tape grew afterwards. Then the source's file name together with the seed decides. When a root run is purged, direct child branches are reparented as the new `branch_root_run` of their descendants so multi-level chains stay intact. `ListRuns(trash=false)` filters trashed branches out of `branches`, and surfaces untrashed branches as top-level runs whenever their root is in the trash.
 
 ## 4. Files on disk
 
@@ -69,6 +72,8 @@ If a change affects several users, as when a teammate uploads their seat, their 
 - **Both take the same lock on the hash.** Otherwise a clean-up could delete a file that is just being sent again.
 - Storage used is the sum of a user's files. It is checked under the same lock on the user's row as the counter, so two uploads at once can't pass the limit together. Retrying a file already present in `user_files` renews `sent_at` and returns 204 before the limit check, so retries never fail at full storage. When `RegisterTapes` or `RegisterRunFiles` replaces a lesser copy (`REPLACED`), the superseded `user_files` row is deleted in the same transaction (if unreferenced by the user's other rows) so quota frees immediately.
 - **Removing a user:** first runs, then tokens, then the user. The database refuses any other order.
+
+**For EF Core:** `on delete set null (one column)` needs Postgres 15, and I found no way to express it in EF Core's model. Those two foreign keys probably need hand-written SQL in the migration.
 
 ## 5. Later versions
 
@@ -84,6 +89,8 @@ I ran the file in a Postgres 19 that works inside Node.js, with made-up rows. Al
 - the same recording twice, another user's run and another user's file are refused
 - deleting for good leaves the teammate's files and the branches
 - with 20,000 runs, the list and the changes use their indexes
+
+After Gemini's review I ran the changed file again: branches and links to another user's rows are refused, chains of branches survive when their first run is deleted, and removing a user still works.
 
 **Not tried:** several connections at once, so neither the locks nor the counter under load. Steps 1.5 and 2.6 of the [plan](claude-server-plan-1.md) test that against an ordinary Postgres.
 
