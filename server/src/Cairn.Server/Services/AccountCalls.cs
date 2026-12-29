@@ -1,5 +1,6 @@
 using Cairn.Server.Accounts;
 using Cairn.Server.Data;
+using Cairn.Server.Files;
 using Cairn.Server.Protocol;
 using Cairn.V1;
 using Grpc.Core;
@@ -15,7 +16,7 @@ public sealed class AccountCalls(IDbContextFactory<CairnDb> databases, Tokens to
         var caller = Caller.Of(context.GetHttpContext());
         await using var db = await databases.CreateDbContextAsync(context.CancellationToken);
         var user = await db.Users.Where(u => u.UserId == caller.UserId).Select(u => new { u.DisplayName, u.LimitBytes }).SingleAsync(context.CancellationToken);
-        long used = await db.UserFiles.Where(f => f.UserId == caller.UserId).Join(db.Files, f => f.Sha256, f => f.Sha256, (_, f) => f.SizeBytes).SumAsync(context.CancellationToken);
+        long used = await UserFiles.UsedAsync(db, caller.UserId, context.CancellationToken);
         return new GetMeResponse
         {
             User = new User { UserId = caller.UserId.ToString(), DisplayName = user.DisplayName },

@@ -21,6 +21,10 @@ public sealed class CairnError(string reason, int http, Code code, string messag
     public static CairnError TokenEnded() => new("TOKEN_ENDED", 401, Code.Unauthenticated, "Sign in first, or again.");
     public static CairnError RightMissing(Right right) => new("RIGHT_MISSING", 403, Code.PermissionDenied, "This token may not do that.", new Dictionary<string, string> { ["right"] = RightName(right) });
     public static CairnError NotFound(string message) => new("NOT_FOUND", 404, Code.NotFound, message);
+    public static CairnError LengthMissing() => new("BAD_REQUEST", 411, Code.InvalidArgument, "Say how long the file is, with Content-Length.");
+    public static CairnError WrongHash() => new("WRONG_HASH", 400, Code.InvalidArgument, "The bytes that arrived don't have the SHA-256 in the address.");
+    public static CairnError FileTooBig(long limit) => new("FILE_TOO_BIG", 413, Code.ResourceExhausted, $"The file is larger than {limit} bytes.");
+    public static CairnError StorageFull() => new("STORAGE_FULL", 507, Code.ResourceExhausted, "Your storage on this server is full.");
     public static CairnError CallTooBig(long limit) => new("CALL_TOO_BIG", 413, Code.ResourceExhausted, $"The call is larger than {limit} bytes.");
     public static CairnError Internal() => new("INTERNAL", 500, Code.Internal, "Something went wrong on the server. Its log says more.");
 

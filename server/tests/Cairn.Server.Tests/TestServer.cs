@@ -23,8 +23,14 @@ public sealed class TestServer : IAsyncDisposable
     public LogLines Log { get; }
     public TestClock Clock { get; }
 
-    private TestServer(WebApplication app, LogLines log, TestClock clock)
+    private readonly string _data;
+
+    public string[] StoredFiles() => Directory.GetFiles(Path.Combine(_data, "files"), "*", SearchOption.AllDirectories);
+    public string[] IncomingFiles() => Directory.GetFiles(Path.Combine(_data, "incoming"));
+
+    private TestServer(WebApplication app, LogLines log, TestClock clock, string data)
     {
+        _data = data;
         App = app;
         Log = log;
         Clock = clock;
@@ -38,17 +44,24 @@ public sealed class TestServer : IAsyncDisposable
     public static async Task<TestServer> StartAsync(TestDatabase? database, params (string Key, string? Value)[] settings)
     {
         var (log, clock) = (new LogLines(), new TestClock());
+        string data = Directory.CreateTempSubdirectory("cairn-test-").FullName;
         var app = CairnServer.Build([], b =>
         {
             b.Configuration.AddInMemoryCollection(settings.Select(s => KeyValuePair.Create(s.Key, s.Value)));
+            b.Configuration["Cairn:DataFolder"] = data;
             b.Configuration["urls"] = "http://127.0.0.1:0";
             b.Configuration["Cairn:Database"] = database?.Connection ?? "Host=none";
             b.Services.AddSingleton<TimeProvider>(clock);
             b.Logging.ClearProviders().AddProvider(log);
         }, database == null);
         try { await app.StartAsync(); }
-        catch { await app.DisposeAsync(); throw; }
-        return new TestServer(app, log, clock);
+        catch
+        {
+            await app.DisposeAsync();
+            Directory.Delete(data, recursive: true);
+            throw;
+        }
+        return new TestServer(app, log, clock, data);
     }
 
     public ServerConnection Grpc() => ServerConnection.Open(Address, allowHttp: true);
@@ -83,6 +96,7 @@ public sealed class TestServer : IAsyncDisposable
     {
         Http.Dispose();
         await App.DisposeAsync();
+        Directory.Delete(_data, recursive: true);
     }
 }
 

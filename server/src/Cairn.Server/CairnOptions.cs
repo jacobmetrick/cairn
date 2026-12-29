@@ -14,6 +14,9 @@ public sealed class CairnOptions
     /// <summary>The Postgres connection string.</summary>
     [Required] public string Database { get; set; } = "";
 
+    /// <summary>Where the files are kept. The server needs it for itself.</summary>
+    [Required] public string DataFolder { get; set; } = "";
+
     /// <summary>Change the database when the server starts. Off: the server only starts once <c>--migrate-only</c> was run.</summary>
     public bool AutoMigrate { get; set; } = true;
 

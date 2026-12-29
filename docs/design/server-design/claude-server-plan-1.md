@@ -62,6 +62,8 @@ Done on 2026-12-28. Results: [`claude-server-phase0-results.md`](claude-server-p
 
 ## 5. Phase 1: foundation
 
+Built on 2026-12-28.
+
 | Step | Work | Proof |
 |---|---|---|
 | 1.1 | New `server/` with server, tool and tests, its `t0.ps1`, `CLAUDE.md` and the GitHub workflow. A line in the README. (The old server was removed on 2026-12-28.) | An empty server starts, and both kinds of checks run |

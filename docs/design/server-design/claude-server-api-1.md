@@ -61,7 +61,7 @@ own data, and the host has a command on the server, where they can read the disk
 
 | Call | Details |
 |---|---|
-| `PUT /v1/files/{sha256}` | The bytes as they are, with `Content-Length` (also enforced while streaming, never trusting the header alone). Answers 204, whether or not anyone had the file before. Retrying a file the caller already uploaded renews its day and answers 204 even at full storage |
+| `PUT /v1/files/{sha256}` | The bytes as they are, with `Content-Length`, else 411 (also enforced while streaming, never trusting the header alone). Answers 204, whether or not anyone had the file before. Retrying a file the caller already uploaded renews its day and answers 204 even at full storage |
 | `GET /v1/files/{sha256}` | Only the caller's own files, else 404. With `ETag`, parts (`Range`), and always as a download |
 | `GET /v1/me/export` | A zip with all tapes and `.run` files, the trash included, and a list as JSON |
 | `GET /s/{token}/{name}.cairn` (1.1) | The public link. No sign-in, limited requests. 404 when withdrawn, ended, or while the run is in the trash |

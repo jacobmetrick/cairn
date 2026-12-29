@@ -1,5 +1,6 @@
 using Cairn.Server.Accounts;
 using Cairn.Server.Data;
+using Cairn.Server.Files;
 using Cairn.Server.Protocol;
 using Cairn.Server.Services;
 using Google.Protobuf.Reflection;
@@ -47,6 +48,10 @@ public static class CairnServer
 
         builder.Services.TryAddSingleton(TimeProvider.System); // a test brings its own
         builder.Services.AddSingleton<Tokens>();
+        builder.Services.AddSingleton<IFileStore, FolderFileStore>();
+        builder.Services.AddSingleton<UserFiles>();
+        builder.Services.AddSingleton<CleanUp>();
+        if (!withoutDatabase) builder.Services.AddHostedService(s => s.GetRequiredService<CleanUp>());
         builder.Services.AddSingleton<CallRules>();
         builder.Services
             .AddGrpc(o =>
@@ -65,6 +70,7 @@ public static class CairnServer
         app.UseGrpcWeb(new GrpcWebOptions { DefaultEnabled = true });
         app.MapGrpcService<InfoCalls>();
         app.MapGrpcService<AccountCalls>();
+        FileCalls.Map(app);
         app.MapGet("/healthz", Health.CheckAsync);
         return app;
     }

@@ -6,7 +6,7 @@ design, `claude-server-plan-1.md` the plan, `claude-server-api-1.md` the API, `c
 - `proto/`: the API. **It is the contract with released mods:** within `v1` only add; never reuse or change a number or a name.
 - `src/Cairn.Api/`: C# generated from it, nothing else.
 - `src/Cairn.Server/`: the server. `Protocol/` holds what is around every call (rules, errors, limits), `Services/` the calls,
-  `Accounts/` tokens and rights, `Data/` the tables. After a change to them: `dotnet ef migrations add NAME --project src/Cairn.Server --output-dir Data/Migrations`.
+  `Accounts/` tokens and rights, `Files/` the bytes and the clean-up, `Data/` the tables. After a change to them: `dotnet ef migrations add NAME --project src/Cairn.Server --output-dir Data/Migrations`.
 - `src/Cairn.Cli/`: `cairn-cli`, over gRPC-Web. It must ask for HTTP/1.1.
 - `tests/`: they start the real server on a free port.
 
@@ -14,6 +14,8 @@ design, `claude-server-plan-1.md` the plan, `claude-server-api-1.md` the API, `c
 
 - **.NET 10** here (`global.json`), .NET 9 in the rest of the repository. `dotnet` picks by the current folder, so run it from here.
 - **Every call says what it needs** with `[NeedsNothing]`, `[NeedsToken]` or `[NeedsRight(...)]` (`Accounts/Caller.cs`). Without one it is refused.
+- **Settings** are in `CairnOptions.cs` (section `Cairn`, or `Cairn__Name` as an environment variable). `Database` and `DataFolder` are needed.
+- **Files:** an upload and the clean-up take the same database lock on the hash, and an upload the user's row before it. Keep that order.
 - **Until the sign-in exists,** `dotnet run --project src/Cairn.Server -- dev-token NAME` makes a user and a token (Debug builds only).
 - **Errors:** throw `CairnError`, one method per reason; a new reason also goes into the API document, section 7. Its message holds no name, ID or token.
 - **Logs** never hold tokens, Steam IDs, player names or file names.
