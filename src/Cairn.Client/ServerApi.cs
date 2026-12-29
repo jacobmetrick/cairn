@@ -68,6 +68,39 @@ namespace Cairn.Client
         public string RunId = "", Message = "";
     }
 
+    /// <summary>The calls for keeping copies of the user's tapes on this computer.</summary>
+    public interface IChangesApi
+    {
+        /// <summary>What changed after that number, oldest first: 0 for everything.</summary>
+        Task<ServerChanges> ListChangesAsync(long after, CancellationToken cancel);
+        /// <summary>One file, checked against its hash.</summary>
+        Task<byte[]> GetFileAsync(string sha256, CancellationToken cancel);
+    }
+
+    public sealed class ServerChanges
+    {
+        /// <summary>Another one than before: the server was put back from a backup, and the numbers start over.</summary>
+        public string ServerId = "";
+        public List<ServerChange> Changes = new List<ServerChange>();
+        public long NextAfter;
+        public bool More;
+    }
+
+    /// <summary>A run as it is now, or one that is gone.</summary>
+    public sealed class ServerChange
+    {
+        public string RunId = "";
+        public bool Purged, InTrash;
+        /// <summary>With <see cref="Purged"/>: the run that has its files now. Empty when it was deleted.</summary>
+        public string MergedInto = "";
+        public List<ServerTape> Tapes = new List<ServerTape>();
+    }
+
+    public sealed class ServerTape
+    {
+        public string TapeId = "", Sha256 = "", ContentHash = "", FileName = "";
+    }
+
     /// <summary>The server refused, or couldn't be reached. Decide by <see cref="Reason"/> (API document, section 7), never by the message.</summary>
     public sealed class ServerException : IOException
     {

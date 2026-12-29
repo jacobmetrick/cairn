@@ -25,13 +25,14 @@ internal static class Syncing
         Syncer = new Syncer(SyncStorage.Files, () => ModFiles.SiblingStorage("CairnRecorder"), new GameHistory(), Connections, servers, ModEntry.Log);
         Connector.Changed += ModsScreenSettings.Later;
         Syncer.Changed += ModsScreenSettings.Later;
-        Connector.Connected += _ => Syncer.Look(all: true);
+        Connector.Connected += () => Syncer.Look(all: true);
+        Connector.Disconnected += old => Syncer.Forget(old.UserId);
         // Once the game has loaded: the mods load before it does, in any order.
         _ = Task.Run(() => Syncer.RunAsync(TimeSpan.FromSeconds(20), CancellationToken.None));
     }
 
-    /// <summary>The game's profile that is open, or null (logged). From the folder the game names for it, as the Recorder does.</summary>
-    public static GameProfile? OpenProfile() => GameProfile.Read(() => UserDataPathProvider.GetProfileDir(SaveManager.Instance.CurrentProfileId), ModEntry.LogError);
+    /// <summary>The game's profile that is open, or null (logged).</summary>
+    public static GameProfile? OpenProfile() => Cairn.Mods.OpenProfile.Now(ModEntry.LogError);
 
     /// <summary>The game has written a run's <c>.run</c>, of the open profile.</summary>
     public static void OnHistorySaved(RunHistory run)

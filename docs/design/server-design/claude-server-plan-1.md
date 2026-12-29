@@ -108,7 +108,7 @@ It also runs on solomon since 2026-12-29, built from the repository, behind a Ca
 
 ## 8. Phase 4: CairnSync
 
-**State, 2026-12-29:** 4.1 and 4.2 are built (`sync/`). The panel was tried on game v0.111.1, v0.114.0 and v0.115.0 against a stand-in server, with two profiles and two users; not yet with a real sign-in. The release scripts take the mod in with 4.8, when it has a Workshop page.
+**State, 2026-12-29:** 4.1 to 4.6 are built (`sync/`, and one more tape source in Playback), and 4.7 for what they need. Tried on game v0.111.1, v0.114.0 and v0.115.0 against a stand-in server: two profiles as two users, a run played while the server was away that arrived with the other profile open, a run sent while the game stayed open, and a tape of another computer that Run History lists and replays for the right profile only. Not yet tried: a real sign-in from the game, the question about earlier runs in the game, a co-op run with two users. Runs are sent as the game's own `.run` bytes, not written again as the design expected. The release scripts take the mod in with 4.8, when it has a Workshop page.
 
 | Step | Work | Proof |
 |---|---|---|

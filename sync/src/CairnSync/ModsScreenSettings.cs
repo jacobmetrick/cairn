@@ -139,6 +139,7 @@ internal static class ModsScreenSettings
             if (state.Waiting > 0) box.AddChild(Named(TextsInGame.Label(Texts.Get("sync.waiting", state.Waiting), ModsScreenPanel.Regular, 16, ModsScreenPanel.Cream, wrap: true), WaitingName));
             if (state.Earlier > 0) Earlier(box, profile, state);
             if (state.Unmatched > 0) box.AddChild(Named(TextsInGame.Label(Texts.Get("earlier.unmatched", state.Unmatched), ModsScreenPanel.Regular, 14, ModsScreenPanel.Muted, wrap: true), UnmatchedName));
+            Line(box, "connect.copies", ModsScreenPanel.Muted);
             Line(box, "connect.other_profiles", ModsScreenPanel.Muted);
             var row = Row(box);
             if (connection.Ended) row.AddChild(Button(ConnectName, "connect.sign_in", () => { (_opened, _didOpen, _copied) = (null, false, false); _ = connector.ConnectAsync(profile, connection.Server); }));

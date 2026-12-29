@@ -17,6 +17,9 @@ namespace Cairn.Mods
         /// <summary>Its folder is <c>modded/profile1</c>, not <c>profile1</c>.</summary>
         public bool Modded { get; }
 
+        /// <summary>The game's name of its folder, which <see cref="FromFolder"/> takes: <c>modded/profile1</c>.</summary>
+        public string Folder => (Modded ? "modded/" : "") + "profile" + Number;
+
         private GameProfile(int number, bool modded) { Number = number; Modded = modded; }
 
         /// <summary>The profile, or null when the number is none a profile can have.</summary>

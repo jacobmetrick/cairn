@@ -60,6 +60,9 @@
   **The game's `ModStorage` hides failures:** `List` gives an empty or partial list and `ReadBytes` null, without a word. So an entry is dropped only when the list holds the tape just
   started and `Exists` finds no such tape either; do the same in anything else that deletes by a list.
 
+- **`SyncedTapes.cs`** (game-free) and **`OpenProfile.Game.cs`**: where Cairn Sync keeps other computers' tapes and which profile sees whose; Playback lists only the open
+  profile's. `SiblingStorage("CairnSync")` is safe for the same reason as the Recorder's: that mod opens its storage as it loads.
+
 - **`Game/GameGate.cs`** (game-free; the recorder's unit tests compile it) and **`GameGate.Game.cs`**: whether a mod runs
   on the game it finds itself in (2026-12-18, step 1 of `../docs/design/game-versions.md`). Each mod asks
   `GameGate.For(modId)` first thing in its initializer: only the lines it is for (`CairnGameLines`; a patch release

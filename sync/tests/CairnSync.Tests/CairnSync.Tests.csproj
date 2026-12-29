@@ -14,6 +14,8 @@
     <Compile Include="../../src/CairnSync/Connector.cs" Link="Sync/Connector.cs" />
     <!-- Made-up tapes: the server tests' own. -->
     <Compile Include="../../../server/tests/Cairn.Server.Tests/MadeUp.cs" Link="MadeUp.cs" />
+    <Compile Include="../../src/CairnSync/Copies.cs" Link="Sync/Copies.cs" />
+    <Compile Include="../../../src/Cairn.Mods/SyncedTapes.cs" Link="Cairn.Mods/SyncedTapes.cs" />
     <Compile Include="../../src/CairnSync/Ledger.cs" Link="Sync/Ledger.cs" />
     <Compile Include="../../src/CairnSync/Owners.cs" Link="Sync/Owners.cs" />
     <Compile Include="../../src/CairnSync/Syncer.cs" Link="Sync/Syncer.cs" />

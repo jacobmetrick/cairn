@@ -15,7 +15,7 @@ namespace CairnSync;
 internal sealed record SyncState(int Waiting, string? Problem, int Earlier = 0, bool Asked = false, int Unmatched = 0);
 
 /// <summary>
-/// Sends what is new, for every connected profile and not only the open one: the Recorder's finished tapes, by the profile that played them
+/// Sends what is new and fetches what other computers sent (<see cref="Copies"/>), for every connected profile and not only the open one: the Recorder's finished tapes, by the profile that played them
 /// (<see cref="Owners"/>), and the game's <c>.run</c> files. It looks when it is told to (<see cref="Look"/>), never
 /// all the time, on a background thread, and goes on later when the server is away. Game-free.
 /// </summary>
@@ -39,6 +39,7 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
     private readonly Owners _owners = new(own, log);
     private readonly HashSet<(GameProfile, string)> _justEnded = new();
     private readonly Dictionary<GameProfile, bool> _answers = new();
+    private readonly HashSet<string> _gone = new(StringComparer.Ordinal);
 
     public event Action? Changed;
 
@@ -58,6 +59,13 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
         lock (_answers) _answers[profile] = send;
         Say(profile, StateOf(profile) with { Asked = true });
         Look(all: true);
+    }
+
+    /// <summary>A profile was disconnected: the user's copies here go, unless another profile is connected to them.</summary>
+    public void Forget(string userId)
+    {
+        lock (_gone) _gone.Add(userId);
+        Look();
     }
 
     /// <summary>A run has just ended: the Recorder closes its tape, and compresses it once more, in the moments after.</summary>
@@ -101,7 +109,12 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
     internal async Task<Next> LookNowAsync(CancellationToken cancel)
     {
         var connected = connections.All();
+        SyncedTapes.Map(own, connected.Select(c => (c.Profile, c.Connection.UserId)));
+        List<string> gone;
+        lock (_gone) { gone = _gone.Except(connected.Select(c => c.Connection.UserId)).ToList(); _gone.Clear(); }
+        foreach (string user in gone) Copies.Clear(own, user);
         if (connected.Count == 0) return Next.Nothing;
+        var fetched = new HashSet<string>(StringComparer.Ordinal);
         bool all = _all;
         _all = false;
         var tapes = recorder();
@@ -112,7 +125,7 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
         foreach (var (profile, connection) in connected)
         {
             if (connection.Ended) { Say(profile, StateOf(profile) with { Problem = "sync.ended" }); continue; }
-            var its = await SyncAsync(profile, connection, tapes, names.Where(n => profile.Equals(owners.GetValueOrDefault(n))).ToList(), unmatched, all, cancel).ConfigureAwait(false);
+            var its = await SyncAsync(profile, connection, tapes, names.Where(n => profile.Equals(owners.GetValueOrDefault(n))).ToList(), unmatched, all, fetched.Add(connection.UserId), cancel).ConfigureAwait(false);
             if (its > next) next = its;
         }
         // Those that failed are looked at again as they were.
@@ -120,7 +133,7 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
         return next;
     }
 
-    private async Task<Next> SyncAsync(GameProfile profile, Connection connection, IModFiles? tapes, List<string> names, int unmatched, bool all, CancellationToken cancel)
+    private async Task<Next> SyncAsync(GameProfile profile, Connection connection, IModFiles? tapes, List<string> names, int unmatched, bool all, bool fetch, CancellationToken cancel)
     {
         if (Ledger.Open(own, connection.UserId) is not { } ledger)
         {
@@ -157,19 +170,13 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
         // A tape and its .run are one run.
         int old = names.Where(n => ledger[FileKind.Tape, n] == Mark.Earlier).Concat(runs.Where(n => ledger[FileKind.RunFile, n] == Mark.Earlier)).Select(Number).Distinct().Count();
         SyncState State(int waiting, string? problem) => new(waiting, problem, earlier ? 0 : old, ledger.SendsEarlier(profile) != null, unmatched);
-        if (files.Count == 0)
-        {
-            Say(profile, State(0, null));
-            return soon ? Next.Soon : Next.Nothing;
-        }
-
         int left = files.Count, sent = 0;
         Say(profile, State(left, null));
         string? problem = null;
         var next = soon ? Next.Soon : Next.Nothing;
         try
         {
-            await new Uploader(servers.Files(connection)).UploadAsync(files, r =>
+            if (files.Count > 0) await new Uploader(servers.Files(connection)).UploadAsync(files, r =>
             {
                 if (MarkOf(r) is not { } mark)
                 {
@@ -183,6 +190,12 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
             }, cancel).ConfigureAwait(false);
             // What could not be read, or has no room there, may work later.
             if (left > 0) next = Next.Retry;
+            if (fetch)
+            {
+                if (Copies.Open(own, connection.UserId) is not { } copies) problem ??= "sync.storage";
+                else if (await copies.UpdateAsync(servers.Changes(connection), tapes, Tapes, cancel).ConfigureAwait(false) is var (came, went) && came + went > 0)
+                    log($"{came} tape(s) of other computers came, {went} went, for {Connections.KeyOf(profile)}.");
+            }
         }
         catch (ServerException e) when (e.Status == 401)
         {
@@ -195,6 +208,12 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
             // A newer version comes with the next launch at the earliest.
             if (e.Reason != "CLIENT_TOO_OLD") next = Next.Retry;
             log($"Sending stopped: {(e.Reason.Length > 0 ? e.Reason : "status " + e.Status)}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            problem = "sync.storage";
+            next = Next.Retry;
+            log($"Copies could not be kept: {e.GetType().Name}");
         }
         finally { ledger.Save(); }
         if (sent > 0) log($"Sent {sent} file(s) of {Connections.KeyOf(profile)}{(left > 0 ? $", {left} wait" : "")}.");

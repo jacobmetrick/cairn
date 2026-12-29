@@ -58,7 +58,7 @@ internal sealed class Connections
     public string ComputerId { get { lock (_lock) return Text(_root["computer"]); } }
 
     /// <summary>The key of a profile here and on the server: the game's own name of its folder.</summary>
-    public static string KeyOf(GameProfile profile) => (profile.Modded ? "modded/" : "") + "profile" + profile.Number;
+    public static string KeyOf(GameProfile profile) => profile.Folder;
 
     public Connection? Of(GameProfile profile)
     {

@@ -14,7 +14,15 @@ Sync"; both are final. Design: `../docs/design/server-design/gemini-server-desig
 
 - **Connections** (`connections.json`): one per profile of the game, by its folder name (`modded/profile1`), with a token that only allows syncing. Not in
   `config.json`, which players show to others.
-- **Game-free parts** (`Connections`, `Connector`) have unit tests in `tests/CairnSync.Tests`; what needs the game is `Syncing`, `Browser` and the panel.
+- **Sending** (`Syncer`): on a background thread, after a launch (20 s), a finished run and a new connection; never by polling. Every connected profile, not only the
+  open one. A tape is new when its recording began after the connection, or was going on then; older ones are `earlier` and wait for the player's yes. A finished tape
+  waits 30 s once for the Recorder to compress it again. Unfinished ones are never sent.
+- **Whose tape** (`Owners`): the Recorder's `tape-profiles.json`, else the one profile with a `.run` of the same start and seed (kept in `matched.json`), else nobody's.
+- **The game's `.run` files** (`GameHistory`): through the game's own store by a private field, as the game's call for mods gives only the open profile's, not the bytes.
+- **`sent/<user>.json`** (`Ledger`): what was sent. Only a shortcut, as the server takes nothing twice.
+- **Copies** (`Copies`): other computers' tapes in `s/<user>/`, with `synced.json` for Playback (`../src/Cairn.Mods/SyncedTapes.cs`). Names are short, as the game's
+  storage takes 72 characters. A server's file name is never used unchecked.
+- **Game-free parts** have unit tests in `tests/CairnSync.Tests`; what needs the game is `Syncing`, `Browser` and the panel.
 - **Test settings** in `config.json`, never written by the mod: `allow_http` (a server without HTTPS), `allow_untested_game_version`.
 
 T0: `powershell -ExecutionPolicy Bypass -File sync\t0.ps1` (about 25 s).

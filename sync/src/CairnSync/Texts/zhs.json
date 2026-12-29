@@ -17,6 +17,7 @@
   "connect.done": "存档 {0} 已连接，用户：{1}",
   "connect.server": "服务器：{0}",
   "connect.other_profiles": "要连接其他存档，请在主菜单中切换到该存档，然后回到这里。",
+  "connect.copies": "安装 Cairn Playback 后，你其他电脑上的游戏记录会显示在历史记录中。断开连接只会移除这台电脑上的副本，不会从服务器上删除。",
   "connect.disconnect": "断开连接",
   "connect.no_profile": "无法读取游戏存档，因此目前无法连接。",
   "connect.bad_address": "这不是服务器地址。地址的格式类似 cairn.example.com。",

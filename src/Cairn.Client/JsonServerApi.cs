@@ -19,7 +19,7 @@ namespace Cairn.Client
     /// The server's calls as JSON, with nothing but the game's own .NET: the mod's way. The one file here with network code (src/t0.ps1). The caller
     /// makes the <see cref="HttpClient"/>, with the server's address, and decides whether it may go without HTTPS.
     /// </summary>
-    public sealed class JsonServerApi : IServerApi, ISignInApi
+    public sealed class JsonServerApi : IServerApi, ISignInApi, IChangesApi
     {
         private readonly HttpClient _http;
         private readonly string _token, _client;
@@ -65,6 +65,26 @@ namespace Cairn.Client
             byte[] bytes = await SendAsync(HttpMethod.Get, "v1/files/" + sha256, null, c => c.ReadAsByteArrayAsync(cancel), cancel).ConfigureAwait(false);
             if (!string.Equals(Convert.ToHexString(SHA256.HashData(bytes)), sha256, StringComparison.OrdinalIgnoreCase)) throw new ServerException("", 0, "The file didn't arrive whole.");
             return bytes;
+        }
+
+        public async Task<ServerChanges> ListChangesAsync(long after, CancellationToken cancel)
+        {
+            var answer = await CallAsync(HttpMethod.Get, "v1/changes?after=" + after.ToString(CultureInfo.InvariantCulture), null, cancel).ConfigureAwait(false);
+            return new ServerChanges
+            {
+                ServerId = Text(answer["serverId"]), NextAfter = Number(answer["nextAfter"]), More = answer["more"] is JsonValue more && more.TryGetValue(out bool b) && b,
+                // A kind of change this version doesn't know is left out.
+                Changes = Items(answer["changes"]).Where(c => c?["run"] != null || c?["purged"] != null).Select(c => c["run"] is JsonNode run
+                    ? new ServerChange
+                    {
+                        RunId = Text(run["runId"]), InTrash = Text(run["trashTime"]).Length > 0,
+                        Tapes = Items(run["tapes"]).Select(t => new ServerTape
+                        {
+                            TapeId = Text(t?["tapeId"]), Sha256 = Text(t?["file"]?["sha256"]), ContentHash = Text(t?["contentHash"]), FileName = Text(t?["fileName"]),
+                        }).ToList(),
+                    }
+                    : new ServerChange { RunId = Text(c["purged"]["runId"]), Purged = true, MergedInto = Text(c["purged"]["mergedIntoRunId"]) }).ToList(),
+            };
         }
 
         /// <summary>Everything the user stores, as a zip written to <paramref name="output"/> while it arrives.</summary>

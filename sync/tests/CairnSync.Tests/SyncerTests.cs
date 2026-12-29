@@ -327,6 +327,119 @@ public sealed class SyncerTests
         Assert.DoesNotContain(_log, l => l.Contains("alice") || l.Contains("SEED") || l.Contains("my.org") || l.Contains("token"));
     }
 
+    // ---- Copies of other computers' tapes ----
+
+    private List<string> Copied(GameProfile profile) => SyncedTapes.Of(_own, profile).Select(n => n[(n.LastIndexOf('/') + 1)..]).ToList();
+
+    [Fact]
+    public async Task Each_profile_gets_its_own_users_tapes_from_other_computers()
+    {
+        for (int i = 1; i <= 5; i++) _servers.Other("alice", "a" + i, $"A{i}_CHARACTER_SILENT_1_176545{i}000.cairn", new MadeUp { Seed = "A" + i });
+        _servers.Other("bob", "b1", "B_CHARACTER_SILENT_1_1765450000.cairn", new MadeUp { Seed = "B" });
+        await Look();
+        Assert.Equal(5, Copied(One).Count);
+        Assert.Equal(["B_CHARACTER_SILENT_1_1765450000.cairn"], Copied(Two));
+        Assert.Empty(Copied(GameProfile.Create(3, true)));
+        Assert.Empty(_recorder.All);
+        await Look(Start());
+        Assert.Equal(6, _servers.Fetched);
+        Assert.All(SyncedTapes.Of(_own, One), n => Assert.NotNull(Cairn.Tape.TapeReader.Read(_own.Read(n)!).Index));
+    }
+
+    [Fact]
+    public async Task What_the_Recorder_has_here_is_not_copied()
+    {
+        string name = Tape(Connected + 100, One);
+        _servers.Other("alice", "mine", name, new MadeUp { Seed = "SEED", Start = Connected + 100 });
+        _servers.Other("alice", "namesake", Tape(Connected + 200, One), new MadeUp { Seed = "ANOTHER" });
+        await Look();
+        Assert.Single(Copied(One));
+        Assert.Equal(1, _servers.Fetched);
+    }
+
+    [Fact]
+    public async Task A_copy_goes_when_the_run_is_deleted_and_comes_back_when_it_is_restored()
+    {
+        var tape = _servers.Other("alice", "r1", "A_CHARACTER_SILENT_1_1765450000.cairn", new MadeUp());
+        _servers.Other("alice", "r2", "B_CHARACTER_SILENT_1_1765460000.cairn", new MadeUp { Seed = "B" });
+        await Look();
+        _servers.Change("alice", new ServerChange { RunId = "r1", InTrash = true, Tapes = [tape] });
+        await Look();
+        Assert.Equal(["B_CHARACTER_SILENT_1_1765460000.cairn"], Copied(One));
+        _servers.Change("alice", new ServerChange { RunId = "r1", Tapes = [tape] });
+        await Look();
+        Assert.Equal(2, Copied(One).Count);
+        _servers.Change("alice", new ServerChange { RunId = "r1", Purged = true });
+        _servers.Change("alice", new ServerChange { RunId = "r2", Purged = true });
+        await Look();
+        Assert.Empty(Copied(One));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Merged_runs_keep_their_copies(bool purgeFirst)
+    {
+        var tape = _servers.Other("alice", "r1", "A_CHARACTER_SILENT_1_1765450000.cairn", new MadeUp());
+        await Look();
+        var gone = new ServerChange { RunId = "r1", Purged = true, MergedInto = "r2" };
+        var into = new ServerChange { RunId = "r2", Tapes = [tape] };
+        foreach (var c in purgeFirst ? new[] { gone, into } : [into, gone]) _servers.Change("alice", c);
+        await Look();
+        Assert.Single(Copied(One));
+        Assert.Equal(1, _servers.Fetched);
+        _servers.Change("alice", new ServerChange { RunId = "r2", Purged = true });
+        await Look();
+        Assert.Empty(Copied(One));
+    }
+
+    [Fact]
+    public async Task A_server_put_back_from_a_backup_deletes_no_copy()
+    {
+        _servers.Other("alice", "r1", "A_CHARACTER_SILENT_1_1765450000.cairn", new MadeUp());
+        await Look();
+        _servers.Changed.Clear();
+        _servers.ServerId = "s2";
+        _servers.Other("alice", "r9", "N_CHARACTER_SILENT_1_1765470000.cairn", new MadeUp { Seed = "N" });
+        await Look();
+        Assert.Equal(2, Copied(One).Count);
+    }
+
+    [Fact]
+    public async Task Names_from_the_server_never_lead_elsewhere()
+    {
+        _servers.Other("alice", "r1", "../../evil.cairn", new MadeUp());
+        _servers.Other("alice", "r2", "CON:x.cairn", new MadeUp { Seed = "B" });
+        _servers.Other("alice", "r3", new string('n', 90) + ".cairn", new MadeUp { Seed = "C" });
+        _servers.Other("alice", "r4", "SAME.cairn", new MadeUp { Seed = "D" });
+        _servers.Other("alice", "r5", "same.cairn", new MadeUp { Seed = "E" });
+        await Look();
+        Assert.Equal(["SAME.cairn", "taper1.cairn", "taper2.cairn", "taper3.cairn", "taper5.cairn"], Copied(One).Order(StringComparer.Ordinal));
+        Assert.All(_own.All.Keys, k => Assert.Null(ModFileNames.Check(k)));
+    }
+
+    [Fact]
+    public async Task Disconnecting_clears_the_copies_of_a_user_nobody_is_connected_to()
+    {
+        _servers.Other("alice", "r1", "A_CHARACTER_SILENT_1_1765450000.cairn", new MadeUp());
+        var three = GameProfile.Create(3, true);
+        Connect(three, "alice");
+        await Look();
+        Assert.Single(Copied(three));
+        _connections.Set(One, null);
+        _syncer.Forget("u-alice");
+        await Look();
+        Assert.Empty(Copied(One));
+        Assert.Single(Copied(three));
+        _connections.Set(three, null);
+        _syncer.Forget("u-alice");
+        await Look();
+        Assert.DoesNotContain(_own.All.Keys, k => k.StartsWith("s/" + SyncedTapes.FolderOf("u-alice")));
+        Connect(One, "alice");
+        await Look();
+        Assert.Single(Copied(One)); // it was only a copy
+    }
+
     /// <summary>The game's run history in memory.</summary>
     private sealed class History : IRunHistory
     {
@@ -363,6 +476,45 @@ public sealed class SyncerTests
         public Task<string> ServerIdAsync(string server, CancellationToken cancel) => throw new NotSupportedException();
         public Task SignOutAsync(Connection connection, CancellationToken cancel) => throw new NotSupportedException();
         public IServerApi Files(Connection connection) => new Api(this, connection.Token["token-".Length..]);
+        public IChangesApi Changes(Connection connection) => new List(this, connection.Token["token-".Length..]);
+
+        /// <summary>What each user's other computers did, the n-th change having the number n.</summary>
+        public readonly Dictionary<string, List<ServerChange>> Changed = [];
+        public readonly Dictionary<string, byte[]> Bytes = [];
+        public string ServerId = "s1";
+        public int Fetched;
+
+        public ServerTape Other(string user, string run, string name, MadeUp made)
+        {
+            byte[] bytes = made.Tape(recompressed: true);
+            var tape = new ServerTape { TapeId = "tape-" + run, FileName = name, Sha256 = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), ContentHash = Convert.ToHexString(Cairn.Tape.TapeReader.ReadSummary(bytes).index.Sha256).ToLowerInvariant() };
+            Bytes[tape.Sha256] = bytes;
+            Change(user, new ServerChange { RunId = run, Tapes = [tape] });
+            return tape;
+        }
+
+        public void Change(string user, ServerChange change)
+        {
+            if (!Changed.TryGetValue(user, out var all)) Changed[user] = all = [];
+            all.Add(change);
+        }
+
+        private sealed class List(Servers all, string user) : IChangesApi
+        {
+            public Task<ServerChanges> ListChangesAsync(long after, CancellationToken cancel)
+            {
+                if (all.Fails != null) throw all.Fails;
+                var its = all.Changed.GetValueOrDefault(user) ?? [];
+                var page = its.Skip((int)after).Take(2).ToList();
+                return Task.FromResult(new ServerChanges { ServerId = all.ServerId, Changes = page, NextAfter = after + page.Count, More = after + page.Count < its.Count });
+            }
+
+            public Task<byte[]> GetFileAsync(string sha256, CancellationToken cancel)
+            {
+                all.Fetched++;
+                return all.Bytes.TryGetValue(sha256, out var bytes) ? Task.FromResult(bytes) : throw new ServerException("NOT_FOUND", 404, "");
+            }
+        }
 
         private sealed class Api(Servers all, string user) : IServerApi
         {

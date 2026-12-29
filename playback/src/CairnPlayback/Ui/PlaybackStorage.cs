@@ -41,6 +41,11 @@ internal static class PlaybackStorage
         }
         if (string.Equals(seat.Source, "Playback's copies", StringComparison.Ordinal))
             return (ModId, Path.Combine(ModFiles.ModDataDir, ModFileNames.FolderNameFor(ModId), "scratch", TapesFolder), "scratch/" + TapesFolder);
+        if (string.Equals(seat.Source, Synced, StringComparison.Ordinal))
+        {
+            string folder = seat.Path[(ModFiles.LabelFor(SyncedTapes.ModId).Length + 1)..seat.Path.LastIndexOf('/')];
+            return (SyncedTapes.ModId, Path.Combine(ModFiles.ModDataDir, ModFileNames.FolderNameFor(SyncedTapes.ModId), "data", folder.Replace('/', Path.DirectorySeparatorChar)), "data/" + folder);
+        }
         return (RecorderModId, Path.Combine(ModFiles.ModDataDir, ModFileNames.FolderNameFor(RecorderModId), "data", TapesFolder), "data/" + TapesFolder);
     }
 
@@ -50,7 +55,7 @@ internal static class PlaybackStorage
 
     /// <summary>
     /// The browser's sources, Playback's own first (the same tape found twice is listed from the first): the imports, the downloaded ones, the
-    /// Recorder's tapes when the Recorder is loaded, and the working copies. No other mod's storage is listed: on v0.115
+    /// Recorder's tapes when the Recorder is loaded, those Cairn Sync brought for the open profile, and the working copies. No other mod's storage is listed: on v0.115
     /// the game's <c>ModStorage.For</c> of a mod that has not opened its storage yet makes it, which empties its
     /// <c>scratch/</c>, and the game has no call that reads a mod's storage, or tells whether it is open, without that.
     /// Tapes anywhere else come in by Import (the game's file dialog).
@@ -64,6 +69,10 @@ internal static class PlaybackStorage
         };
         if (ModFiles.SiblingStorage(RecorderModId) is { } recorder)
             list.Add(new StoreTapeSource(recorder, TapesFolder, recorder.Label.Split('/')[1] + "/tapes", own: false));
+        // Tapes from the player's other computers: only those of the user the open profile is connected as, since several people can share this one.
+        // Asked at every listing, as the profile can change in the main menu.
+        if (ModFiles.SiblingStorage(SyncedTapes.ModId) is { } sync && SyncedTapes.FolderFor(sync, OpenProfile.Now(ModEntry.LogError)) is { } synced)
+            list.Add(new StoreTapeSource(sync, synced, Synced, own: false));
         list.Add(new StoreTapeSource(Scratch, TapesFolder, "Playback's copies", own: true));
         return list;
     }
@@ -93,7 +102,7 @@ internal static class PlaybackStorage
         return copy;
     }
 
-    private const string Downloaded = "downloaded";
+    private const string Downloaded = "downloaded", Synced = "synced";
 
     /// <summary>The names of the tapes the player brought in, by Import or a link.</summary>
     public static List<string> Kept() => new[] { TapesFolder, TapeLink.SharedFolder }.SelectMany(f => Files.List(f)).Where(n => n.EndsWith(TapeShelf.Extension, StringComparison.OrdinalIgnoreCase)).ToList();

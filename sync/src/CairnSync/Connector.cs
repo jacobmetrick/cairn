@@ -15,6 +15,7 @@ internal interface IServers
     Task SignOutAsync(Connection connection, CancellationToken cancel);
     /// <summary>The calls for sending, with the connection's token.</summary>
     IServerApi Files(Connection connection);
+    IChangesApi Changes(Connection connection);
 }
 
 /// <summary>
@@ -35,7 +36,9 @@ internal sealed class Connector(Connections connections, IServers servers, strin
     /// <summary>The key of the text that says what went wrong last, or null.</summary>
     public string? Problem { get; private set; }
     public event Action? Changed;
-    public event Action<GameProfile>? Connected, Disconnected;
+    public event Action? Connected;
+    /// <summary>With what the profile was connected to.</summary>
+    public event Action<Connection>? Disconnected;
 
     /// <summary>Starts signing in. The task ends when that is over, and never fails.</summary>
     public async Task ConnectAsync(GameProfile profile, string typed)
@@ -105,7 +108,7 @@ internal sealed class Connector(Connections connections, IServers servers, strin
             return "connect.not_saved";
         }
         log($"{Connections.KeyOf(profile)} is connected.");
-        Connected?.Invoke(profile);
+        Connected?.Invoke();
         return null;
     }
 
@@ -119,7 +122,7 @@ internal sealed class Connector(Connections connections, IServers servers, strin
         Tell();
         if (Problem != null) return;
         log($"{Connections.KeyOf(profile)} is disconnected.");
-        Disconnected?.Invoke(profile);
+        Disconnected?.Invoke(old);
         if (await TrySignOutAsync(old).ConfigureAwait(false)) return;
         lock (_lock) Problem = "connect.still_listed";
         Tell();

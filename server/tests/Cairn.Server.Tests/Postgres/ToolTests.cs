@@ -100,6 +100,35 @@ public sealed class ToolTests : IDisposable
     }
 
     [PostgresFact]
+    public async Task The_mod_learns_what_changed_and_fetches_it()
+    {
+        await using var world = await RunWorld.StartAsync();
+        var alice = await world.PlayerAsync("alice");
+        using var http = new HttpClient { BaseAddress = new Uri(world.Server.Address) };
+        IChangesApi mod = new JsonServerApi(http, alice.Token, "cairn-sync/1.0.0");
+        byte[] tape = new MadeUp().Tape(recompressed: true);
+        string run = (await alice.TapeAsync(tape, "SEED1_CHARACTER_IRONCLAD_1_1765454400.cairn")).RunId;
+
+        var first = await mod.ListChangesAsync(0, default);
+        var its = Assert.Single(first.Changes);
+        Assert.Equal((run, false, false, false), (its.RunId, its.InTrash, its.Purged, first.More));
+        Assert.True(Guid.TryParse(first.ServerId, out _));
+        var one = Assert.Single(its.Tapes);
+        Assert.Equal(("SEED1_CHARACTER_IRONCLAD_1_1765454400.cairn", RunWorld.Player.Hash(tape), Convert.ToHexStringLower(Cairn.Tape.TapeReader.ReadSummary(tape).index.Sha256)), (one.FileName, one.Sha256, one.ContentHash));
+        Assert.NotEmpty(one.TapeId);
+        Assert.Equal(tape, await mod.GetFileAsync(one.Sha256, default));
+        Assert.Empty((await mod.ListChangesAsync(first.NextAfter, default)).Changes);
+
+        await alice.TrashAsync(run);
+        var second = await mod.ListChangesAsync(first.NextAfter, default);
+        Assert.True(Assert.Single(second.Changes).InTrash);
+        await alice.PurgeAsync(run);
+        var gone = Assert.Single((await mod.ListChangesAsync(second.NextAfter, default)).Changes);
+        Assert.Equal((run, true, ""), (gone.RunId, gone.Purged, gone.MergedInto));
+        Assert.Equal(404, (await Assert.ThrowsAsync<ServerException>(() => mod.GetFileAsync(one.Sha256, default))).Status);
+    }
+
+    [PostgresFact]
     public async Task With_full_storage_nothing_is_lost_and_uploads_go_on_once_there_is_room()
     {
         long size = Math.Max(new MadeUp { Seed = "ONE" }.Tape().Length, Files.UserFiles.LeastBytes);
