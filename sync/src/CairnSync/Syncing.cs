@@ -1,5 +1,9 @@
+using System.Globalization;
+using System.Text;
 using Cairn.Mods;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Exceptions;
+using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Saves.Managers;
 
@@ -18,11 +22,10 @@ internal static class Syncing
         Connections = new Connections(SyncStorage.Files, ModEntry.LogError);
         // The PC's name is what the server's page and its list of computers show, so that the player knows which is which.
         Connector = new Connector(Connections, servers, version, System.Environment.MachineName, ModEntry.Log);
-        Syncer = new Syncer(SyncStorage.Files, () => ModFiles.SiblingStorage("CairnRecorder"), Connections, servers, ModEntry.Log);
+        Syncer = new Syncer(SyncStorage.Files, () => ModFiles.SiblingStorage("CairnRecorder"), new GameHistory(), Connections, servers, ModEntry.Log);
         Connector.Changed += ModsScreenSettings.Later;
         Syncer.Changed += ModsScreenSettings.Later;
         Connector.Connected += _ => Syncer.Look(all: true);
-        Connector.Disconnected += profile => Outbox.Clear(SyncStorage.Files, profile);
         // Once the game has loaded: the mods load before it does, in any order.
         _ = Task.Run(() => Syncer.RunAsync(TimeSpan.FromSeconds(20), CancellationToken.None));
     }
@@ -31,21 +34,47 @@ internal static class Syncing
     public static GameProfile? OpenProfile() => GameProfile.Read(() => UserDataPathProvider.GetProfileDir(SaveManager.Instance.CurrentProfileId), ModEntry.LogError);
 
     /// <summary>The game has written a run's <c>.run</c>, of the open profile.</summary>
-    public static void OnHistorySaved(string path, string content)
+    public static void OnHistorySaved(RunHistory run)
     {
-        if (OpenProfile() is not { } profile || Connections.Of(profile) == null) return;
-        Outbox.Put(SyncStorage.Files, profile, path[(path.LastIndexOfAny(['/', '\\']) + 1)..], content);
-        Syncer.RunEnded();
+        if (OpenProfile() is { } profile && Connections.Of(profile) != null) Syncer.RunEnded(profile, run.StartTime.ToString(CultureInfo.InvariantCulture) + ".run");
     }
 }
 
-/// <summary>Where the game writes a finished run's text, whatever ended the run. Only the text is taken.</summary>
-[HarmonyPatch(typeof(RunHistorySaveManager), "SaveHistoryInternal")]
+/// <summary>
+/// The game's run history through the game's own store, for each of its profiles. The game gives a mod only the open profile's, and those read and
+/// written again; the server wants the file as it is.
+/// </summary>
+internal sealed class GameHistory : IRunHistory
+{
+    /// <summary>The game has three.</summary>
+    private const int Count = 3;
+
+    private static ISaveStore Store => (ISaveStore)AccessTools.Field(typeof(SaveManager), "_saveStore").GetValue(SaveManager.Instance)!;
+
+    public IReadOnlyList<GameProfile> Profiles => Enumerable.Range(1, Count).Select(n => GameProfile.FromFolder(UserDataPathProvider.GetProfileDir(n))).Where(p => p != null).ToList()!;
+
+    /// <summary>Empty also for a profile of the set (with or without mods) that isn't in use now.</summary>
+    public IReadOnlyList<string> Names(GameProfile profile) => FolderOf(profile) is { } folder && Store.DirectoryExists(folder)
+        ? Store.GetFilesInDirectory(folder).Where(n => n.EndsWith(".run", StringComparison.Ordinal)).ToList() : [];
+
+    public byte[]? Read(GameProfile profile, string name)
+    {
+        if (FolderOf(profile) is not { } folder) return null;
+        try { return Store.ReadFile(folder + "/" + name) is { } text ? new UTF8Encoding(false).GetBytes(text) : null; }
+        catch (SaveException) { return null; }
+    }
+
+    private static string? FolderOf(GameProfile profile) =>
+        UserDataPathProvider.GetProfileDir(profile.Number) == Connections.KeyOf(profile) ? RunHistorySaveManager.GetHistoryPath(profile.Number) : null;
+}
+
+/// <summary>Where the game writes a finished run's history, whatever ended the run.</summary>
+[HarmonyPatch(typeof(RunHistorySaveManager), nameof(RunHistorySaveManager.SaveHistory))]
 internal static class HistorySavedPatch
 {
-    private static void Postfix(string path, string content)
+    private static void Postfix(RunHistory history)
     {
-        try { Syncing.OnHistorySaved(path, content); }
-        catch (Exception ex) { ModEntry.LogError($"A finished run's .run could not be kept for sending: {ex.GetType().Name}"); }
+        try { Syncing.OnHistorySaved(history); }
+        catch (Exception ex) { ModEntry.LogError($"The end of a run was not noticed: {ex.GetType().Name}"); }
     }
 }

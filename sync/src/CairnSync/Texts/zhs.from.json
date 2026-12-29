@@ -39,6 +39,11 @@
   "sync.ended": "c66dd450",
   "sync.too_old": "bb3317ee",
   "sync.storage": "e0a82c8b",
+  "earlier.ask": "891545e1",
+  "earlier.kept": "a3824903",
+  "earlier.send": "8a6d8b2e",
+  "earlier.not_now": "a0e63d7c",
+  "earlier.unmatched": "691866eb",
   "settings.machine_translated": "0b92b8ec",
   "settings.keep_english": "37f44e20"
 }

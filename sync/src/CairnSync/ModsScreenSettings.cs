@@ -14,7 +14,7 @@ namespace CairnSync;
 /// </summary>
 internal static class ModsScreenSettings
 {
-    public const string PanelName = "CairnSyncSettings", AddressName = "CairnServerAddress", CodeName = "CairnSignInCode", StateName = "CairnSyncState", WaitingName = "CairnSyncWaiting";
+    public const string PanelName = "CairnSyncSettings", AddressName = "CairnServerAddress", CodeName = "CairnSignInCode", StateName = "CairnSyncState", WaitingName = "CairnSyncWaiting", EarlierName = "CairnEarlierRuns", SendEarlierName = "CairnSendEarlier", NotNowName = "CairnNotNow", UnmatchedName = "CairnUnmatched";
     public const string ConnectName = "CairnConnect", CancelName = "CairnCancel", DisconnectName = "CairnDisconnect", OpenName = "CairnOpenPage", CopyName = "CairnCopyAddress";
 
     private static readonly Color Warning = new(1f, 0.62f, 0.45f);
@@ -48,7 +48,13 @@ internal static class ModsScreenSettings
     }
 
     /// <summary>Called on any thread when the sign-in goes on, or another profile is opened.</summary>
-    public static void Later() => Callable.From(Refresh).CallDeferred();
+    public static void Later()
+    {
+        // Sending hundreds of files says so for each.
+        if (Interlocked.Exchange(ref _queued, 1) == 0)
+            Callable.From(() => ((SceneTree)Engine.GetMainLoop()).CreateTimer(0.1).Timeout += () => { _queued = 0; Refresh(); }).CallDeferred();
+    }
+    private static int _queued;
 
     private static Control Build(NModInfoContainer container)
     {
@@ -89,6 +95,8 @@ internal static class ModsScreenSettings
         {
             if (_container is not { } container || !GodotObject.IsInstanceValid(container)) return;
             if (container.GetNodeOrNull<Control>(PanelName) is not { Visible: true } panel || panel.FindChild("CairnConnection", true, false) is not VBoxContainer box) return;
+            // Not under the player's typing: another profile may be syncing.
+            if (Syncing.Connector is { Step: ConnectStep.Idle, Problem: null } && box.FindChild(AddressName, true, false) is LineEdit field && field.IsEditing()) return;
             string? focused = panel.GetViewport()?.GuiGetFocusOwner() is { } owner && box.IsAncestorOf(owner) ? owner.Name : null;
             foreach (var old in box.GetChildren()) { box.RemoveChild(old); old.QueueFree(); }
             Fill(box);
@@ -129,6 +137,8 @@ internal static class ModsScreenSettings
             if (wrong != null) Named(Line(box, wrong, Warning), StateName);
             else if (state.Waiting == 0) Named(Line(box, "sync.done", ModsScreenPanel.Cream), StateName);
             if (state.Waiting > 0) box.AddChild(Named(TextsInGame.Label(Texts.Get("sync.waiting", state.Waiting), ModsScreenPanel.Regular, 16, ModsScreenPanel.Cream, wrap: true), WaitingName));
+            if (state.Earlier > 0) Earlier(box, profile, state);
+            if (state.Unmatched > 0) box.AddChild(Named(TextsInGame.Label(Texts.Get("earlier.unmatched", state.Unmatched), ModsScreenPanel.Regular, 14, ModsScreenPanel.Muted, wrap: true), UnmatchedName));
             Line(box, "connect.other_profiles", ModsScreenPanel.Muted);
             var row = Row(box);
             if (connection.Ended) row.AddChild(Button(ConnectName, "connect.sign_in", () => { (_opened, _didOpen, _copied) = (null, false, false); _ = connector.ConnectAsync(profile, connection.Server); }));
@@ -154,6 +164,15 @@ internal static class ModsScreenSettings
             }));
         }
         if (connector.Problem is { } problem) Named(Line(box, problem, Warning), "CairnProblem");
+    }
+
+    /// <summary>Asked once after connecting. After "Not now" only the button stays.</summary>
+    private static void Earlier(VBoxContainer box, GameProfile profile, SyncState state)
+    {
+        box.AddChild(Named(TextsInGame.Label(Texts.Get(state.Asked ? "earlier.kept" : "earlier.ask", state.Earlier), ModsScreenPanel.Regular, 16, ModsScreenPanel.Cream, wrap: true), EarlierName));
+        var row = Row(box);
+        row.AddChild(Button(SendEarlierName, "earlier.send", () => Syncing.Syncer.Answer(profile, true)));
+        if (!state.Asked) row.AddChild(Button(NotNowName, "earlier.not_now", () => Syncing.Syncer.Answer(profile, false)));
     }
 
     private static void Waiting(VBoxContainer box, Cairn.Client.SignInStarted started)

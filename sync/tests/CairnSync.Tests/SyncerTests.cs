@@ -16,6 +16,7 @@ public sealed class SyncerTests
     private readonly MemoryFiles _own = new(), _recorder = new();
     private readonly List<string> _log = [];
     private readonly Servers _servers = new();
+    private readonly History _history = new();
     private readonly Connections _connections;
     private readonly Syncer _syncer;
 
@@ -31,7 +32,7 @@ public sealed class SyncerTests
         Assert.True(_connections.Set(profile, new Connection("https://cairn.my.org", "s1", "token-" + user, "u-" + user, user) { Since = since }));
 
     /// <summary>The mod as a new launch of the game has it.</summary>
-    private Syncer Start() => new(_own, () => _recorder, _connections, _servers, _log.Add);
+    private Syncer Start() => new(_own, () => _recorder, _history, _connections, _servers, _log.Add);
 
     /// <summary>A tape as the Recorder leaves it, with its note of the profile.</summary>
     private string Tape(long start, GameProfile? profile, bool closed = true, bool recompressed = true, string seed = "SEED")
@@ -53,7 +54,7 @@ public sealed class SyncerTests
         Assert.Equal(Nothing, await Look());
         Assert.Equal([a], _servers.Has("alice"));
         Assert.Equal([b], _servers.Has("bob"));
-        Assert.Equal(new SyncState(0, null), _syncer.StateOf(One));
+        Assert.Equal(new SyncState(0, null, Unmatched: 1), _syncer.StateOf(One));
     }
 
     [Fact]
@@ -104,13 +105,13 @@ public sealed class SyncerTests
     public async Task Without_a_connection_it_is_kept_and_arrives_later()
     {
         string name = Tape(Connected + 100, One);
-        Outbox.Put(_own, One, "1765454500.run", "{}");
+        _history.Add(One, Connected + 100);
         _servers.Fails = new ServerException("", 0, "");
         Assert.Equal(Retry, await Look());
         Assert.Equal(new SyncState(2, "sync.away"), _syncer.StateOf(One));
         _servers.Fails = null;
         Assert.Equal(Nothing, await Look(Start()));
-        Assert.Equal(["1765454500.run", name], _servers.Has("alice"));
+        Assert.Equal([$"{Connected + 100}.run", name], _servers.Has("alice"));
     }
 
     [Fact]
@@ -194,23 +195,99 @@ public sealed class SyncerTests
     }
 
     [Fact]
-    public async Task The_games_run_file_goes_by_its_profile_and_leaves_the_outbox()
+    public async Task The_games_run_file_is_sent_as_it_is_to_its_profiles_user()
     {
-        Assert.True(Outbox.Put(_own, One, "1765454500.run", "{\"a\":1}"));
-        Assert.True(Outbox.Put(_own, Two, "1765454600.run", "{}"));
-        Assert.False(Outbox.Put(_own, One, "../x.run", "{}"));
-        Assert.False(Outbox.Put(_own, One, "1765454500.save", "{}"));
+        string a = _history.Add(One, Connected + 100), b = _history.Add(Two, Connected + 200);
+        _history.Add(GameProfile.Create(3, true), Connected + 300);
         await Look();
-        Assert.Equal(["1765454500.run"], _servers.Has("alice"));
-        Assert.Equal(["1765454600.run"], _servers.Has("bob"));
-        Assert.Equal("{\"a\":1}", Encoding.UTF8.GetString(_servers.Stored.Single(s => s.Name == "1765454500.run").Bytes));
-        Assert.Empty(_own.List("outbox"));
+        Assert.Equal([a], _servers.Has("alice"));
+        Assert.Equal([b], _servers.Has("bob"));
+        Assert.Equal(_history.Read(One, a), _servers.Stored.Single(s => s.Name == a).Bytes);
+        int calls = _servers.Calls;
+        await Look(Start());
+        Assert.Equal(calls, _servers.Calls);
+    }
+
+    [Fact]
+    public async Task The_run_file_of_a_run_that_began_before_the_connection_is_new_when_it_ends()
+    {
+        await Look();
+        string name = _history.Add(One, Connected - 100);
+        _syncer.RunEnded(One, name);
+        _servers.Fails = new ServerException("", 0, "");
+        await Look();
+        _servers.Fails = null;
+        await Look(Start()); // remembered over a launch without a server
+        Assert.Equal([name], _servers.Has("alice"));
+    }
+
+    [Fact]
+    public async Task Earlier_runs_are_counted_by_profile_and_sent_only_after_a_yes()
+    {
+        string old = Tape(Connected - 300, One);
+        string oldRun = _history.Add(One, Connected - 300); // the same run
+        string runOnly = _history.Add(One, Connected - 200);
+        string bobs = Tape(Connected - 100, Two);
+        await Look();
+        Assert.Equal(new SyncState(0, null, Earlier: 2), _syncer.StateOf(One));
+        Assert.Equal(new SyncState(0, null, Earlier: 1), _syncer.StateOf(Two));
+
+        _syncer.Answer(One, true);
+        _syncer.Answer(Two, false);
+        await Look();
+        Assert.Equal(new[] { old, oldRun, runOnly }.Order(StringComparer.Ordinal), _servers.Has("alice"));
+        Assert.Empty(_servers.Has("bob"));
+        Assert.Equal(new SyncState(0, null, 0, Asked: true), _syncer.StateOf(One));
+        Assert.Equal(new SyncState(0, null, 1, Asked: true), _syncer.StateOf(Two));
+
+        var later = Start();
+        await Look(later);
+        Assert.Equal(new SyncState(0, null, 1, Asked: true), later.StateOf(Two));
+        later.Answer(Two, true); // changed their mind
+        await Look(later);
+        Assert.Equal([bobs], _servers.Has("bob"));
+    }
+
+    [Fact]
+    public async Task A_tape_without_a_note_goes_by_the_run_file_that_fits_it()
+    {
+        string a = Tape(Connected + 100, null), b = Tape(Connected + 200, null, seed: "OTHER");
+        Tape(Connected + 300, null); // no .run
+        Tape(Connected + 400, null); // a .run of another seed
+        Tape(Connected + 500, null, closed: false);
+        Tape(Connected + 600, null); // in both profiles
+        Tape(Connected + 700, null); // of a profile that isn't connected
+        _history.Add(One, Connected + 100);
+        _history.Add(Two, Connected + 200, "OTHER");
+        _history.Add(One, Connected + 400, "ELSE");
+        _history.Add(One, Connected + 600);
+        _history.Add(Two, Connected + 600);
+        _history.Add(GameProfile.Create(3, true), Connected + 700);
+        await Look();
+        Assert.Equal([a], _servers.Has("alice").Where(n => n.EndsWith(".cairn")));
+        Assert.Equal([b], _servers.Has("bob").Where(n => n.EndsWith(".cairn")));
+        Assert.Equal(3, _syncer.StateOf(One).Unmatched);
+    }
+
+    [Fact]
+    public async Task What_fitted_once_is_kept_after_the_run_file_is_gone()
+    {
+        string name = Tape(Connected - 100, null);
+        string run = _history.Add(One, Connected - 100);
+        await Look();
+        _history.Remove(One, run);
+        var later = Start();
+        await Look(later);
+        Assert.Equal(new SyncState(0, null, Earlier: 1), later.StateOf(One));
+        later.Answer(One, true);
+        await Look(later);
+        Assert.Equal([name], _servers.Has("alice"));
     }
 
     [Fact]
     public async Task Without_the_Recorder_there_is_nothing_to_do()
     {
-        Assert.Equal(Nothing, await new Syncer(_own, () => null, _connections, _servers, _log.Add).LookNowAsync(default));
+        Assert.Equal(Nothing, await new Syncer(_own, () => null, _history, _connections, _servers, _log.Add).LookNowAsync(default));
         Assert.Equal(0, _servers.Calls);
     }
 
@@ -248,6 +325,24 @@ public sealed class SyncerTests
         await Look();
         Assert.NotEmpty(_log);
         Assert.DoesNotContain(_log, l => l.Contains("alice") || l.Contains("SEED") || l.Contains("my.org") || l.Contains("token"));
+    }
+
+    /// <summary>The game's run history in memory.</summary>
+    private sealed class History : IRunHistory
+    {
+        private readonly Dictionary<(GameProfile, string), byte[]> _all = [];
+
+        public string Add(GameProfile profile, long start, string seed = "SEED")
+        {
+            string name = start + ".run";
+            _all[(profile, name)] = new MadeUp { Seed = seed, Start = start }.RunFile();
+            return name;
+        }
+
+        public void Remove(GameProfile profile, string name) => _all.Remove((profile, name));
+        public IReadOnlyList<GameProfile> Profiles { get; } = [One, Two, GameProfile.Create(3, true)];
+        public IReadOnlyList<string> Names(GameProfile profile) => _all.Keys.Where(k => k.Item1.Equals(profile)).Select(k => k.Item2).ToList();
+        public byte[]? Read(GameProfile profile, string name) => _all.GetValueOrDefault((profile, name));
     }
 
     /// <summary>A server that keeps each user's files apart, by the token.</summary>
