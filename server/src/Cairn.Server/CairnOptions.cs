@@ -11,6 +11,15 @@ public sealed class CairnOptions
     /// <summary>The name shown to players.</summary>
     [Required] public string DisplayName { get; set; } = "Cairn Server";
 
+    /// <summary>The Postgres connection string.</summary>
+    [Required] public string Database { get; set; } = "";
+
+    /// <summary>Change the database when the server starts. Off: the server only starts once <c>--migrate-only</c> was run.</summary>
+    public bool AutoMigrate { get; set; } = true;
+
+    /// <summary>How long to wait for the database when starting.</summary>
+    [Range(0, 3600)] public int DatabaseWaitSeconds { get; set; } = 60;
+
     /// <summary>Client name to the oldest version that still works. A client that isn't listed is not limited.</summary>
     public Dictionary<string, string> MinClientVersions { get; set; } = new(StringComparer.Ordinal);
 
@@ -24,6 +33,9 @@ public sealed class LimitOptions
 
     /// <summary>The body of any other call.</summary>
     [Range(1024, 64 * 1024 * 1024)] public long MaxCallBytes { get; set; } = 1024 * 1024;
+
+    /// <summary>What a user may store, unless an admin gave them another limit.</summary>
+    [Range(0, long.MaxValue)] public long DefaultUserBytes { get; set; } = 5L * 1024 * 1024 * 1024;
 
     [Range(1, 10_000)] public int MaxRegisterItems { get; set; } = 100;
     [Range(1, 100_000)] public int MaxCheckItems { get; set; } = 1000;

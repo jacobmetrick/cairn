@@ -1,3 +1,4 @@
+using Cairn.Server.Accounts;
 using Cairn.V1;
 using Grpc.Core;
 
@@ -5,6 +6,7 @@ namespace Cairn.Server.Services;
 
 public sealed class InfoCalls(CairnOptions options, ServerIdentity identity) : InfoService.InfoServiceBase
 {
+    [NeedsNothing]
     public override Task<GetInfoResponse> GetInfo(GetInfoRequest request, ServerCallContext context)
     {
         var limits = options.Limits;

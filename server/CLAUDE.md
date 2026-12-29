@@ -20,4 +20,4 @@ design, `claude-server-plan-1.md` the plan, `claude-server-api-1.md` the API, `c
 
 - `t0.ps1`: builds and runs the tests that need nothing but .NET.
 - Tests marked `[Trait("Needs", "Postgres")]` run on GitHub (`.github/workflows/server.yml`), or here with `CAIRN_TEST_POSTGRES` set to a
-  connection string whose user may create databases.
+  connection string whose user may create schemas.

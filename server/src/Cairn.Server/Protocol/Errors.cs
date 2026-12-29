@@ -1,3 +1,4 @@
+using Cairn.V1;
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
 using Google.Rpc;
@@ -17,9 +18,14 @@ public sealed class CairnError(string reason, int http, Code code, string messag
 
     public static CairnError BadRequest(string message) => new("BAD_REQUEST", 400, Code.InvalidArgument, message);
     public static CairnError ClientTooOld(string oldest) => new("CLIENT_TOO_OLD", 400, Code.FailedPrecondition, $"This version is too old for the server. It needs {oldest} or newer.", new Dictionary<string, string> { ["oldest"] = oldest });
+    public static CairnError TokenEnded() => new("TOKEN_ENDED", 401, Code.Unauthenticated, "Sign in first, or again.");
+    public static CairnError RightMissing(Right right) => new("RIGHT_MISSING", 403, Code.PermissionDenied, "This token may not do that.", new Dictionary<string, string> { ["right"] = RightName(right) });
     public static CairnError NotFound(string message) => new("NOT_FOUND", 404, Code.NotFound, message);
     public static CairnError CallTooBig(long limit) => new("CALL_TOO_BIG", 413, Code.ResourceExhausted, $"The call is larger than {limit} bytes.");
     public static CairnError Internal() => new("INTERNAL", 500, Code.Internal, "Something went wrong on the server. Its log says more.");
+
+    /// <summary>The name in the API, such as RIGHT_PURGE.</summary>
+    private static string RightName(Right right) => TokenInfo.Descriptor.File.EnumTypes.Single(e => e.Name == nameof(Right)).FindValueByNumber((int)right)?.Name ?? right.ToString();
 
     public RpcStatus ToStatus()
     {

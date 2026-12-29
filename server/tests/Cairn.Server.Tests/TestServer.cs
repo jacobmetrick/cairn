@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
 using Cairn.Cli;
+using Cairn.Server.Tests.Postgres;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -25,16 +25,21 @@ public sealed class TestServer : IAsyncDisposable
         Http = new HttpClient { BaseAddress = new Uri(Address) };
     }
 
-    public static async Task<TestServer> StartAsync(params (string Key, string? Value)[] settings)
+    /// <summary>Without a database: only what needs none works.</summary>
+    public static Task<TestServer> StartAsync(params (string Key, string? Value)[] settings) => StartAsync(null, settings);
+
+    public static async Task<TestServer> StartAsync(TestDatabase? database, params (string Key, string? Value)[] settings)
     {
         var log = new LogLines();
         var app = CairnServer.Build([], b =>
         {
             b.Configuration.AddInMemoryCollection(settings.Select(s => KeyValuePair.Create(s.Key, s.Value)));
             b.Configuration["urls"] = "http://127.0.0.1:0";
+            b.Configuration["Cairn:Database"] = database?.Connection ?? "Host=none";
             b.Logging.ClearProviders().AddProvider(log);
-        });
-        await app.StartAsync();
+        }, database == null);
+        try { await app.StartAsync(); }
+        catch { await app.DisposeAsync(); throw; }
         return new TestServer(app, log);
     }
 

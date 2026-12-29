@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Cairn.V1;
 using Grpc.Core;
 using Grpc.Core.Interceptors;
 
@@ -9,16 +8,13 @@ namespace Cairn.Server.Protocol;
 /// errors with HTTP 200, so the log names the real status.</summary>
 public sealed class CallInterceptor(CallRules rules, ILogger<CallInterceptor> log) : Interceptor
 {
-    private static readonly string GetInfo = $"/{InfoService.Descriptor.FullName}/{nameof(InfoService.InfoServiceBase.GetInfo)}";
-
     public override async Task<TResponse> UnaryServerHandler<TRequest, TResponse>(TRequest request, ServerCallContext context, UnaryServerMethod<TRequest, TResponse> next)
     {
         long start = Stopwatch.GetTimestamp();
         string outcome = "OK";
         try
         {
-            // An old client must still be able to ask which version it needs.
-            if (context.Method != GetInfo) rules.CheckClient(context.GetHttpContext());
+            await rules.CheckAsync(context.GetHttpContext());
             return await next(request, context);
         }
         catch (CairnError e)
