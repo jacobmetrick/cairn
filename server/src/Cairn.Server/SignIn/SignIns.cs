@@ -36,6 +36,7 @@ public sealed class SignIns(IDbContextFactory<CairnDb> databases, Tokens tokens,
         if (request.ProfileKey.Length > 100) throw CairnError.BadRequest("The profile's key is too long.");
         var rights = request.Rights.Distinct().Order().ToArray();
         if (rights.Length == 0 || rights.Except(Known).Any()) throw CairnError.BadRequest("Ask for at least one right, and only for ones this server knows.");
+        if (rights.All(r => r == Right.Admin)) throw CairnError.BadRequest("Ask for at least one right besides admin.");
 
         string secret = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
         var now = Now;
@@ -65,17 +66,25 @@ public sealed class SignIns(IDbContextFactory<CairnDb> databases, Tokens tokens,
         if (found == null) return new PollSignInResponse { State = SignInState.Expired };
         if (found.State == (short)SignInState.Pending) return new PollSignInResponse { State = SignInState.Pending };
         // Whoever deletes the row gets the token: two polls at once don't get two.
+        // Lock the user's row first so BlockUser / RevokeTokens strictly serializes with token issuance.
         await using var change = await db.Database.BeginTransactionAsync(cancel);
+        if (found.State == (short)SignInState.Done && found.UserId is { } user)
+            await db.Database.ExecuteSqlAsync($"select 1 from users where user_id = {user} for update", cancel);
         if (await db.SignIns.Where(s => s.PollSecretHash == hash).ExecuteDeleteAsync(cancel) == 0) return new PollSignInResponse { State = SignInState.Expired };
-        if (found.State != (short)SignInState.Done || found.UserId is not { } user)
+        if (found.State != (short)SignInState.Done || found.UserId is not { } owner)
         {
             await change.CommitAsync(cancel);
             return new PollSignInResponse { State = SignInState.Refused };
         }
-        var (token, info) = await tokens.CreateForClientAsync(db, user, found, cancel);
-        string name = await db.Users.Where(u => u.UserId == user).Select(u => u.DisplayName).SingleAsync(cancel);
+        var account = await db.Users.Where(u => u.UserId == owner).Select(u => new { u.DisplayName, u.Blocked }).SingleOrDefaultAsync(cancel);
+        if (account == null || account.Blocked)
+        {
+            await change.CommitAsync(cancel);
+            return new PollSignInResponse { State = SignInState.Refused };
+        }
+        var (token, info) = await tokens.CreateForClientAsync(db, owner, found, cancel);
         await change.CommitAsync(cancel);
-        return new PollSignInResponse { State = SignInState.Done, Token = token, TokenInfo = info, User = new User { UserId = user.ToString(), DisplayName = name } };
+        return new PollSignInResponse { State = SignInState.Done, Token = token, TokenInfo = info, User = new User { UserId = owner.ToString(), DisplayName = account.DisplayName } };
     }
 
     /// <summary>The sign-in a person's code stands for, while it waits for them. Null: wrong, used or too late.</summary>
@@ -110,8 +119,8 @@ public sealed class SignIns(IDbContextFactory<CairnDb> databases, Tokens tokens,
         }
         short[] rights = signIn.Rights.Where(r => r != (short)Right.Admin || (person.IsAdmin && asAdmin)).ToArray();
         allowed = allowed && rights.Length > 0;
-        // Somebody else may have answered at the same moment: then it is theirs.
-        allowed = await FinishAsync(db, signIn, allowed ? SignInState.Done : SignInState.Refused, allowed ? user : null, rights, cancel) > 0 && allowed;
+        // Somebody else may have answered at the same moment, or the code may just have expired.
+        allowed = await FinishAsync(db, signIn, allowed ? SignInState.Done : SignInState.Refused, allowed ? user : null, rights, now, cancel) > 0 && allowed;
         await change.CommitAsync(cancel);
         return allowed;
     }
@@ -119,11 +128,11 @@ public sealed class SignIns(IDbContextFactory<CairnDb> databases, Tokens tokens,
     public async Task RefuseAsync(SignInRow signIn, CancellationToken cancel)
     {
         await using var db = await databases.CreateDbContextAsync(cancel);
-        await FinishAsync(db, signIn, SignInState.Refused, null, signIn.Rights, cancel);
+        await FinishAsync(db, signIn, SignInState.Refused, null, signIn.Rights, Now, cancel);
     }
 
-    private static Task<int> FinishAsync(CairnDb db, SignInRow signIn, SignInState state, Guid? user, short[] rights, CancellationToken cancel) =>
-        db.SignIns.Where(s => s.PollSecretHash == signIn.PollSecretHash && s.State == (short)SignInState.Pending)
+    private static Task<int> FinishAsync(CairnDb db, SignInRow signIn, SignInState state, Guid? user, short[] rights, DateTime now, CancellationToken cancel) =>
+        db.SignIns.Where(s => s.PollSecretHash == signIn.PollSecretHash && s.State == (short)SignInState.Pending && s.ExpiresAt > now)
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.State, (short)state).SetProperty(r => r.UserId, user).SetProperty(r => r.Rights, rights), cancel);
 
     private static string NewCode() => RandomNumberGenerator.GetString(CodeLetters, 8);

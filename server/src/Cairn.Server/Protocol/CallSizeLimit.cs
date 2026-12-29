@@ -25,8 +25,13 @@ public sealed class CallSizeLimit(RequestDelegate next, CairnOptions options, Ca
         if (http.Request.ContentLength > max) { await CairnError.CallTooBig(max).WriteAsync(http); return; }
         if (http.Request.ContentLength is null or > MostForStrangers)
         {
-            bool known = endpoint.Metadata.GetMetadata<NeedsNothingAttribute>() == null && await rules.FindCallerAsync(http) != null;
-            if (http.Request.ContentLength != null && !known) { await CairnError.TokenEnded().WriteAsync(http); return; }
+            bool open = endpoint.Metadata.GetMetadata<NeedsNothingAttribute>() != null;
+            bool known = !open && await rules.FindCallerAsync(http) != null;
+            if (http.Request.ContentLength != null && !known)
+            {
+                await (open ? CairnError.CallTooBig(Math.Min(max, MostForStrangers)) : CairnError.TokenEnded()).WriteAsync(http);
+                return;
+            }
             if (http.Request.ContentLength == null && !await ReadWithoutLengthAsync(http, known ? max : Math.Min(max, MostForStrangers))) { await CairnError.CallTooBig(known ? max : MostForStrangers).WriteAsync(http); return; }
         }
         await next(http);

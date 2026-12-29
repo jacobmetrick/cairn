@@ -80,7 +80,7 @@ flowchart LR
 - **A tape keeps its original file name.** Playback uses the name to recognise duplicates, and branches refer to their source by it.
 - **The same recording can have two file hashes,** because the Recorder compresses a finished tape again. Two finished tapes with the same content hash (index key 5) are one recording, and the recompressed one is kept.
 - **Different recordings are never merged or overwritten.** If one run was continued on two computers, both tapes stay.
-- **The mod can't send the original `.run` bytes,** as the game only gives it the parsed content. If the command-line tool later uploads the original, that one wins.
+- **Original `.run` bytes win over re-serialized ones.** `CairnSync` currently reads the game's raw `.run` text directly through `SaveManager`'s save store (marking them `ORIGINAL`); if a future Workshop R5 restriction forces a mod to fall back to re-serializing parsed `RunHistory` objects (`MOD`), an original `.run` uploaded by the command-line tool still takes precedence.
 
 ### 4.2 Which files belong to one run
 

@@ -40,16 +40,27 @@ public sealed class Administration(IDbContextFactory<CairnDb> databases, RunStor
 
     public async Task<bool> BlockAsync(string user, bool blocked, CancellationToken cancel)
     {
+        if (!Guid.TryParse(user, out var id)) return false;
         await using var db = await databases.CreateDbContextAsync(cancel);
-        if (!Guid.TryParse(user, out var id) || await db.Users.Where(u => u.UserId == id).ExecuteUpdateAsync(s => s.SetProperty(u => u.Blocked, blocked), cancel) == 0) return false;
+        await using var change = await db.Database.BeginTransactionAsync(cancel);
+        // Lock the user's row so a concurrent PollSignIn cannot issue a token after tokens are ended.
+        await db.Database.ExecuteSqlAsync($"select 1 from users where user_id = {id} for update", cancel);
+        if (await db.Users.Where(u => u.UserId == id).ExecuteUpdateAsync(s => s.SetProperty(u => u.Blocked, blocked), cancel) == 0) return false;
         if (blocked) await EndAllAsync(db, id, cancel);
+        await change.CommitAsync(cancel);
         return true;
     }
 
     public async Task<int?> RevokeTokensAsync(string user, CancellationToken cancel)
     {
+        if (!Guid.TryParse(user, out var id)) return null;
         await using var db = await databases.CreateDbContextAsync(cancel);
-        return Guid.TryParse(user, out var id) && await db.Users.AnyAsync(u => u.UserId == id, cancel) ? await EndAllAsync(db, id, cancel) : null;
+        await using var change = await db.Database.BeginTransactionAsync(cancel);
+        await db.Database.ExecuteSqlAsync($"select 1 from users where user_id = {id} for update", cancel);
+        if (!await db.Users.AnyAsync(u => u.UserId == id, cancel)) return null;
+        int ended = await EndAllAsync(db, id, cancel);
+        await change.CommitAsync(cancel);
+        return ended;
     }
 
     /// <summary>Sign-ins that were approved but not collected yet too: they would still become tokens.</summary>

@@ -54,7 +54,11 @@ internal static class Pages
         var form = await http.Request.ReadFormAsync(http.RequestAborted);
         string code = form["code"].ToString();
         var person = Person.Of(signedIn.Principal, options.SignIn);
-        if (form["do"] == "other") return await Provider.SignOutAsync(http, $"{Path}?code={Uri.EscapeDataString(code)}");
+        if (form["do"] == "other")
+        {
+            string clean = new(code.Where(c => char.IsAsciiLetterOrDigit(c) || c == '-').Take(16).ToArray());
+            return await Provider.SignOutAsync(http, clean.Length == 0 ? Path : $"{Path}?code={Uri.EscapeDataString(clean)}");
+        }
         if (await signIns.FindAsync(code, http.RequestAborted) is not { } signIn) return EnterCode(http, person, "This code is not valid any more. Start again in the game or the tool.");
         if (form["do"] != "connect")
         {

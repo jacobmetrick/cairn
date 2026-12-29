@@ -54,8 +54,41 @@ public sealed class ProtocolTests
     }
 
     [Fact]
-    public async Task The_server_refuses_to_start_with_wrong_settings() =>
+    public async Task The_server_refuses_to_start_with_wrong_settings()
+    {
         await Assert.ThrowsAnyAsync<Exception>(() => TestServer.StartAsync(("Cairn:Limits:MaxPageSize", "0")));
+        await Assert.ThrowsAnyAsync<Exception>(() => TestServer.StartAsync(
+            ("Cairn:PublicUrl", "https://cairn.my.org"), ("Cairn:SignIn:Provider", "https://auth.my.org"), ("Cairn:SignIn:ClientSecret", "secret"),
+            ("Cairn:SignIn:LogoutUrl", "http://auth.my.org/logout?rd={return}")));
+    }
+
+    [Fact]
+    public async Task An_oversized_anonymous_call_gets_413_even_below_max_call_bytes()
+    {
+        await using var server = await TestServer.StartAsync();
+        var (status, json) = await server.CallAsync(HttpMethod.Post, "/v1/sign-ins", "{\"x\":\"" + new string('x', 20_000) + "\"}");
+        Assert.Equal(413, status);
+        Assert.Equal("CALL_TOO_BIG", TestServer.Reason(json));
+    }
+
+    [Fact]
+    public void Request_limits_evict_expired_windows_and_bound_memory()
+    {
+        var clock = new TestClock();
+        using var limits = new Cairn.Server.Protocol.RequestLimits(clock);
+        for (int i = 0; i < 20; i++) Assert.True(limits.Allow("start", "198.51.100.1"));
+        Assert.False(limits.Allow("start", "198.51.100.1"));
+        clock.Now += TimeSpan.FromSeconds(Cairn.Server.Protocol.RequestLimits.Seconds);
+        Assert.True(limits.Allow("start", "198.51.100.2"));
+        Assert.Equal(1, limits.TrackedEntries);
+    }
+
+    [Fact]
+    public void Default_trusted_proxies_are_loopback_only()
+    {
+        var options = new CairnOptions();
+        Assert.Equal(["127.0.0.0/8", "::1/128"], options.TrustedProxies);
+    }
 
     [Fact]
     public async Task The_tool_shows_the_server()

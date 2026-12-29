@@ -25,6 +25,13 @@ services:
       Cairn__SignIn__LogoutUrl: https://${AUTH_HOST}/logout?rd={return}
       Cairn__SignIn__AdminValue: ${CAIRN_ADMIN_GROUP:-cairn-admins}
       Cairn__Limits__DefaultUserBytes: ${CAIRN_USER_BYTES:-5368709120}
+      # Caddy reaches cairn over Docker's private bridge network (port 8080 is not published to the host).
+      Cairn__TrustedProxies__0: 127.0.0.0/8
+      Cairn__TrustedProxies__1: ::1/128
+      Cairn__TrustedProxies__2: 10.0.0.0/8
+      Cairn__TrustedProxies__3: 172.16.0.0/12
+      Cairn__TrustedProxies__4: 192.168.0.0/16
+      Cairn__TrustedProxies__5: fc00::/7
     volumes:
       - data:/data
     networks: [inside, web]
@@ -51,6 +58,9 @@ services:
       test: ["CMD", "pg_isready", "-U", "cairn", "-h", "127.0.0.1"]
       interval: 5s
       retries: 20
+    mem_limit: 1g
+    pids_limit: 300
+    security_opt: ["no-new-privileges:true"]
 
   authelia:
     image: authelia/authelia:4.39
@@ -59,6 +69,9 @@ services:
     volumes:
       - ./authelia:/config
     networks: [web]
+    mem_limit: 512m
+    pids_limit: 200
+    security_opt: ["no-new-privileges:true"]
 
   caddy:
     image: caddy:2
@@ -75,6 +88,9 @@ services:
       web:
         # The server reaches the provider under its public name, through Caddy, as a browser does.
         aliases: ["${AUTH_HOST}"]
+    mem_limit: 512m
+    pids_limit: 200
+    security_opt: ["no-new-privileges:true"]
 
 networks:
   # Only the server gets to the database, and the database gets nowhere.

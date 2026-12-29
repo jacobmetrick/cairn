@@ -18,8 +18,8 @@ public sealed class CairnOptions
     /// <summary>For testing only: sign-in works without HTTPS. Tokens can then be read on the way.</summary>
     public bool AllowHttp { get; set; }
 
-    /// <summary>The networks a proxy in front may be in. Only it may say where a request came from, which only the limits per address use.</summary>
-    public string[] TrustedProxies { get; set; } = ["127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"];
+    /// <summary>The networks a proxy in front may be in. Only it may say where a request came from, which the limits per address and sign-in warnings use. Loopback by default; compose.yml adds Docker's private networks.</summary>
+    public string[] TrustedProxies { get; set; } = ["127.0.0.0/8", "::1/128"];
 
     [ValidateObjectMembers] public SignInOptions SignIn { get; set; } = new();
 

@@ -15,22 +15,36 @@ public sealed class Export(IDbContextFactory<CairnDb> databases, RunReader reade
 
     public async Task WriteAsync(Guid user, Stream output, CancellationToken cancel)
     {
-        // The list first, so that the zip is whole even if runs change while it is written: a file that is gone by then is left out.
-        var all = new List<Run>();
+        // The list first, deduplicated by run ID in case a run changes between pages: a file that is gone by then is left out.
+        var byId = new Dictionary<string, Run>(StringComparer.Ordinal);
         for (long after = 0; ;)
         {
             var part = await reader.ChangesAsync(user, after, int.MaxValue, cancel);
-            all.AddRange(part.Changes.Where(c => c.WhatCase == Change.WhatOneofCase.Run).Select(c => c.Run));
+            foreach (var change in part.Changes)
+            {
+                if (change.WhatCase == Change.WhatOneofCase.Run) byId[change.Run.RunId] = change.Run;
+                else if (change.WhatCase == Change.WhatOneofCase.Purged) byId.Remove(change.Purged.RunId);
+            }
             after = part.NextAfter;
             if (!part.More) break;
         }
+        var all = byId.Values.OrderBy(r => r.Facts?.StartTime).ToList();
         await using var zip = await ZipArchive.CreateAsync(output, ZipArchiveMode.Create, leaveOpen: true, Encoding.UTF8, cancel);
-        var list = new StringBuilder("[\n");
-        foreach (var run in all) list.Append(list.Length > 2 ? ",\n" : "").Append(Json.Format(run));
-        await using (var entry = await zip.CreateEntry("runs.json").OpenAsync(cancel)) await entry.WriteAsync(Encoding.UTF8.GetBytes(list.Append("\n]\n").ToString()), cancel);
+        await using (var entry = await zip.CreateEntry("runs.json").OpenAsync(cancel))
+        await using (var writer = new StreamWriter(entry, new UTF8Encoding(false), 16 * 1024, leaveOpen: true))
+        {
+            await writer.WriteAsync("[\n");
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (i > 0) await writer.WriteAsync(",\n");
+                await writer.WriteAsync(Json.Format(all[i]));
+            }
+            await writer.WriteAsync("\n]\n");
+            await writer.FlushAsync(cancel);
+        }
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var run in all.OrderBy(r => r.Facts?.StartTime))
+        foreach (var run in all)
         {
             string folder = run.TrashTime != null ? "trash/" : "";
             foreach (var tape in run.Tapes) await AddAsync(folder + "tapes/", tape.FileName, tape.File.Sha256);

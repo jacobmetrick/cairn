@@ -39,14 +39,19 @@ public static class FileCalls
         return Results.File(bytes, "application/octet-stream", hash.Text, entityTag: new EntityTagHeaderValue($"\"{hash.Text}\""), enableRangeProcessing: true);
     }
 
-    /// <summary>Written while it is sent: it can be larger than the memory. If it breaks off, so does the download.</summary>
+    /// <summary>Written while it is sent: it can be larger than the memory. One export at a time per user. If it breaks off, so does the download.</summary>
     [NeedsRight(Right.Runs)]
-    private static Task<IResult> ExportAsync(HttpContext http, Export export)
+    private static async Task<IResult> ExportAsync(HttpContext http, Export export, OneAtATime turns)
     {
         var user = Caller.Of(http).UserId;
+        var turn = await turns.ExportAsync(user, http.RequestAborted);
+        http.Response.RegisterForDispose(turn);
         // .NET's zip writer still writes a few bytes directly, which Kestrel refuses otherwise.
         http.Features.GetRequiredFeature<IHttpBodyControlFeature>().AllowSynchronousIO = true;
-        return Task.FromResult(Results.Stream(output => export.WriteAsync(user, output, http.RequestAborted), "application/zip", "cairn-runs.zip"));
+        return Results.Stream(async output =>
+        {
+            using (turn) await export.WriteAsync(user, output, http.RequestAborted);
+        }, "application/zip", "cairn-runs.zip");
     }
 
     private static FileHash Hash(string text) => FileHash.TryParse(text, out var hash) ? hash : throw CairnError.BadRequest("A file's address ends in its SHA-256: 64 lower-case hexadecimal characters.");
@@ -68,6 +73,12 @@ public static class FileCalls
             // Only for users: a stranger's bytes aren't worth waiting for.
             if (http.Features.Get<Caller>() != null) await http.RequestServices.GetRequiredService<UserFiles>().TakeRestAsync(http.Request, http.RequestAborted);
             await e.WriteAsync(http);
+        }
+        catch (BadHttpRequestException e) when (e.StatusCode == StatusCodes.Status413PayloadTooLarge)
+        {
+            var err = CairnError.FileTooBig(http.RequestServices.GetRequiredService<CairnOptions>().Limits.MaxFileBytes);
+            outcome = err.Reason;
+            await err.WriteAsync(http);
         }
         catch (Exception e) when (http.RequestAborted.IsCancellationRequested || e is BadHttpRequestException)
         {

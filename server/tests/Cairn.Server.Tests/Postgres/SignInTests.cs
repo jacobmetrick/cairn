@@ -290,7 +290,7 @@ public sealed class SignInTests
     public async Task Odd_requests_and_a_server_without_a_provider_are_answered_plainly()
     {
         await using var world = await SignInWorld.StartAsync();
-        foreach (var ask in new[] { new StartSignInRequest(), SignInWorld.Ask("x"), SignInWorld.Ask(rights: [Right.Links]), SignInWorld.Ask(rights: [(Right)77]) })
+        foreach (var ask in new[] { new StartSignInRequest(), SignInWorld.Ask("x"), SignInWorld.Ask(rights: [Right.Links]), SignInWorld.Ask(rights: [(Right)77]), SignInWorld.Ask(rights: [Right.Admin]) })
             Assert.Equal(StatusCode.InvalidArgument, (await Assert.ThrowsAsync<RpcException>(() => world.BeginAsync(ask))).StatusCode);
 
         await using var database = await TestDatabase.CreateAsync();
