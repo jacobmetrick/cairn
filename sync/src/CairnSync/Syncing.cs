@@ -15,16 +15,20 @@ internal static class Syncing
     public static Connections Connections { get; private set; } = null!;
     public static Connector Connector { get; private set; } = null!;
     public static Syncer Syncer { get; private set; } = null!;
+    public static Dismissals Dismissals { get; private set; } = null!;
 
     public static void Start(string version)
     {
         var servers = new ServerConnection(version);
         Connections = new Connections(SyncStorage.Files, ModEntry.LogError);
+        Dismissals = new Dismissals(SyncStorage.Files, ModEntry.LogError);
+        if (Connections.All().Count > 0) Dismissals.Connected();
         // The PC's name is what the server's page and its list of computers show, so that the player knows which is which.
         Connector = new Connector(Connections, servers, version, System.Environment.MachineName, ModEntry.Log);
         Syncer = new Syncer(SyncStorage.Files, () => ModFiles.SiblingStorage("CairnRecorder"), new GameHistory(), Connections, servers, ModEntry.Log);
         Connector.Changed += ModsScreenSettings.Later;
         Syncer.Changed += ModsScreenSettings.Later;
+        Connector.Connected += Dismissals.Connected;
         Connector.Connected += () => Syncer.Look(all: true);
         Connector.Disconnected += old => Syncer.Forget(old.UserId);
         // Once the game has loaded: the mods load before it does, in any order.

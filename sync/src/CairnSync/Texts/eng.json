@@ -46,6 +46,8 @@
   "earlier.send": "Send them",
   "earlier.not_now": "Not now",
   "earlier.unmatched": "Tapes on this computer that fit none of the game's profiles, so they are left out: {0}",
+  "notice.first": "Cairn Sync isn't connected to a Cairn Server yet, so your runs stay on this computer.",
+  "notice.never": "Don't show again",
   "notice.open": "Open Cairn Sync",
   "settings.machine_translated": "Translated by a machine. Found a mistake? Tell us on the Cairn Discord: discord.gg/7YFtcpJ8Bk",
   "settings.keep_english": "Keep this mod in English"

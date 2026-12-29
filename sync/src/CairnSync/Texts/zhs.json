@@ -46,6 +46,8 @@
   "earlier.send": "发送",
   "earlier.not_now": "暂不发送",
   "earlier.unmatched": "这台电脑上不属于任何游戏存档、因此不会发送的录像：{0}",
+  "notice.first": "Cairn Sync 尚未连接到 Cairn 服务器，因此你的游戏记录只保存在这台电脑上。",
+  "notice.never": "不再显示",
   "notice.open": "打开 Cairn Sync",
   "settings.machine_translated": "中文由机器翻译，可能有误。如发现错误，请告诉我们：discord.gg/7YFtcpJ8Bk",
   "settings.keep_english": "此模组保持英文界面"
