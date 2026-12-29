@@ -17,7 +17,7 @@ services:
     environment:
       Cairn__DisplayName: ${CAIRN_NAME:-Cairn Server}
       Cairn__PublicUrl: https://${CAIRN_HOST:?Set it in .env}
-      Cairn__Database: Host=postgres;Username=cairn;Password=${POSTGRES_PASSWORD:?Run setup.sh first};Database=cairn
+      Cairn__Database: Host=postgres;Username=cairn;Password=${POSTGRES_PASSWORD:?Run setup.sh first};Database=cairn;Maximum Pool Size=50
       Cairn__SignIn__Provider: https://${AUTH_HOST:?Set it in .env}
       Cairn__SignIn__ClientId: cairn
       Cairn__SignIn__ClientSecret: ${CAIRN_CLIENT_SECRET:?Run setup.sh first}

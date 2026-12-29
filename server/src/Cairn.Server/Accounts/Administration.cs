@@ -100,9 +100,9 @@ public sealed class Administration(IDbContextFactory<CairnDb> databases, RunStor
     private sealed record Row(UserRow User, long Used, long Trash, int Runs, int Tokens);
 
     private static IQueryable<Row> Show(CairnDb db, IQueryable<UserRow> users) => users.Select(u => new Row(u,
-        db.UserFiles.Where(f => f.UserId == u.UserId).Join(db.Files, f => f.Sha256, f => f.Sha256, (_, f) => f.SizeBytes).Sum(),
-        db.Tapes.Where(t => t.UserId == u.UserId && db.Runs.Any(r => r.RunId == t.RunId && r.TrashedAt != null)).Join(db.Files, t => t.Sha256, f => f.Sha256, (_, f) => f.SizeBytes).Sum()
-        + db.RunFiles.Where(t => t.UserId == u.UserId && db.Runs.Any(r => r.RunId == t.RunId && r.TrashedAt != null)).Join(db.Files, t => t.Sha256, f => f.Sha256, (_, f) => f.SizeBytes).Sum(),
+        db.UserFiles.Where(f => f.UserId == u.UserId).Join(db.Files, f => f.Sha256, f => f.Sha256, (_, f) => f.SizeBytes < UserFiles.LeastBytes ? UserFiles.LeastBytes : f.SizeBytes).Sum(),
+        db.Tapes.Where(t => t.UserId == u.UserId && db.Runs.Any(r => r.RunId == t.RunId && r.TrashedAt != null)).Join(db.Files, t => t.Sha256, f => f.Sha256, (_, f) => f.SizeBytes < UserFiles.LeastBytes ? UserFiles.LeastBytes : f.SizeBytes).Sum()
+        + db.RunFiles.Where(t => t.UserId == u.UserId && db.Runs.Any(r => r.RunId == t.RunId && r.TrashedAt != null)).Join(db.Files, t => t.Sha256, f => f.Sha256, (_, f) => f.SizeBytes < UserFiles.LeastBytes ? UserFiles.LeastBytes : f.SizeBytes).Sum(),
         db.Runs.Count(r => r.UserId == u.UserId), db.Tokens.Count(t => t.UserId == u.UserId)));
 
     private AdminUser Shown(Row row) => new()

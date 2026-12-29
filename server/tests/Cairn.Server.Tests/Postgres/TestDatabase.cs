@@ -1,3 +1,4 @@
+using Cairn.Server.Data;
 using Npgsql;
 
 namespace Cairn.Server.Tests.Postgres;
@@ -20,7 +21,7 @@ public sealed class TestDatabase : IAsyncDisposable
     private readonly string _schema = "t_" + Guid.NewGuid().ToString("N");
     public string Connection { get; }
 
-    private TestDatabase() => Connection = new NpgsqlConnectionStringBuilder(Server!) { SearchPath = _schema }.ConnectionString;
+    private TestDatabase() => Connection = CairnDb.Plain(new NpgsqlConnectionStringBuilder(Server!) { SearchPath = _schema }.ConnectionString); // the same text as the server's, so that its connections are closed too
 
     public static async Task<TestDatabase> CreateAsync()
     {

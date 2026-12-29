@@ -20,9 +20,11 @@ public sealed class CairnDb(DbContextOptions<CairnDb> options) : DbContext(optio
     public DbSet<PurgeMarkRow> PurgeMarks => Set<PurgeMarkRow>();
     public DbSet<UploadProblemRow> UploadProblems => Set<UploadProblemRow>();
 
+    /// <summary>Without Kerberos: asked for it, Npgsql looks for a library the small image doesn't have, and says so on every connection.</summary>
+    internal static string Plain(string connection) => new NpgsqlConnectionStringBuilder(connection) { GssEncryptionMode = GssEncryptionMode.Disable }.ConnectionString;
+
     public static void Configure(DbContextOptionsBuilder options, string connection) =>
-        // Asked for Kerberos, Npgsql looks for a library the small image doesn't have, and says so on every connection.
-        options.UseNpgsql(new NpgsqlConnectionStringBuilder(connection) { GssEncryptionMode = GssEncryptionMode.Disable }.ConnectionString).UseSnakeCaseNamingConvention().UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
+        options.UseNpgsql(Plain(connection)).UseSnakeCaseNamingConvention().UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
 
     protected override void OnModelCreating(ModelBuilder model)
     {
