@@ -1169,6 +1169,11 @@ Proof (2026-12-24, envs `cn-rel-111`, `-114`, `-115`): panel scripts `live-run` 
 who played on after a take-over. `Core/PlayedBy.cs` makes the sentences (game-free, self-tested), `Cairn.Tape.PlayedParts` reads who played which part. In co-op the seats take the typed name where neither the `.run` nor the Recorder's cache has one
 (`PlayerNames.Typed`), with the player's number beside it when two could be mixed up. A tape without a name looks as before. New `--cairn-ui` actions (`Ui/UiCheckTyping.cs`): `typein:NODE:TEXT[:cancel]` (a text box on a screen, typed in as a player does) and `labelled:NODE:TEXT`.
 
+0.60.0: **the runs of the player's other computers are listed** when Cairn Sync brought them (`PlaybackStorage.Sources`, the source "synced"; `../src/Cairn.Mods/SyncedTapes.cs`): only those of the user the game's open profile is connected as,
+asked at every listing, as the profile can change in the main menu. Without Cairn Sync nothing changes. **And a tape can't make the reader set aside memory for items it only claims to hold** (`Cbor.Room`). New `--cairn-ui` actions (`Ui/UiCheckProfile.cs`):
+`profile:N` (switches the game's profile) and `click:NODE` (a real click). Known: a tape of a newer game version can't be opened on an older one's Run History page, which computers of different versions now meet more easily.
+Proof (2026-12-29): tapes synced for one profile listed and replayed there and not on the other, on v0.111.1, v0.114.0 and v0.115.0; a co-op run through the real server fetched and replayed on a second computer's copy (v0.115.0).
+
 0.59.5: **Play gives the game a frame between two decisions** (`ReplaySession.Next`, `_lastGoFrame`). At 16/s a decision is due every 62 ms; a purchase in a shop with thousands of them takes the game about 200 ms, so each next
 one was due at once, nothing in between waited, and the whole shop ran in one frame: the window did not answer and the sounds and freed nodes piled up as in 0.59.3 (12 GB and 14,711 handles at the exit; that time it did not
 crash). 0.59.3 had fixed only the fast-forward, which goes past `Next`. The frame is in the pacing, so it holds for every kind of decision, at any speed and in recorded tempo.
