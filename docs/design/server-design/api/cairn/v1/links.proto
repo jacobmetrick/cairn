@@ -1,0 +1,50 @@
+syntax = "proto3";
+package cairn.v1;
+option csharp_namespace = "Cairn.V1";
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+// Version 1.1: public links to one tape. Every call needs RIGHT_LINKS. The link itself needs no token: see the API document.
+service LinkService {
+  // Refused for tapes that may hold account IDs, are not read yet, or are in the trash.
+  rpc CreateLink(CreateLinkRequest) returns (CreateLinkResponse) {
+    option (google.api.http) = { post: "/v1/links" body: "*" };
+  }
+  rpc ListLinks(ListLinksRequest) returns (ListLinksResponse) {
+    option (google.api.http) = { get: "/v1/links" };
+  }
+  // Works at once.
+  rpc WithdrawLink(WithdrawLinkRequest) returns (WithdrawLinkResponse) {
+    option (google.api.http) = { delete: "/v1/links/{link_id}" };
+  }
+}
+
+message Link {
+  string link_id = 1;
+  string tape_id = 2;
+  string run_id = 3;
+  // Shown again in lists, so that it can be sent to more people.
+  string url = 4;
+  google.protobuf.Timestamp create_time = 5;
+  // Not set: until withdrawn.
+  google.protobuf.Timestamp expire_time = 6;
+}
+
+message CreateLinkRequest {
+  string tape_id = 1;
+  google.protobuf.Timestamp expire_time = 2;
+}
+message CreateLinkResponse {
+  Link link = 1;
+}
+
+message ListLinksRequest {}
+message ListLinksResponse {
+  repeated Link links = 1;
+}
+
+message WithdrawLinkRequest {
+  string link_id = 1;
+}
+message WithdrawLinkResponse {}

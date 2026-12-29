@@ -1,0 +1,151 @@
+# Cairn Server: API (draft 1)
+
+Written by Claude on 2026-12-28 for version 1 and the public links of 1.1. It follows [`gemini-server-design-3.md`](gemini-server-design-3.md) ("the design").
+
+**The `.proto` files are the spec.** This document covers what they can't say: files, sign-in pages, errors and rules for clients. The database is described in
+[`claude-server-database-1.md`](claude-server-database-1.md). Clients never depend on it.
+
+| File | Contents |
+|---|---|
+| [`info.proto`](api/cairn/v1/info.proto) | Version, limits, server ID |
+| [`sign_in.proto`](api/cairn/v1/sign_in.proto) | Starting a sign-in and waiting for it |
+| [`account.proto`](api/cairn/v1/account.proto) | Who am I, storage, tokens and their rights |
+| [`runs.proto`](api/cairn/v1/runs.proto) | Runs, uploading, deleting, syncing |
+| [`admin.proto`](api/cairn/v1/admin.proto) | Users, limits, blocking |
+| [`links.proto`](api/cairn/v1/links.proto) | Public links (1.1) |
+
+## 1. All calls
+
+| Call | Address | Right |
+|---|---|---|
+| `GetInfo` | `GET /v1/info` | No token |
+| `StartSignIn`, `PollSignIn` | `POST /v1/sign-ins`, `POST /v1/sign-ins:poll` | No token |
+| `GetMe`, `SignOut` | `GET /v1/me`, `POST /v1/me:signOut` | Any token |
+| `ListTokens`, `CreateToken`, `RevokeToken` | `GET`, `POST /v1/tokens`, `DELETE /v1/tokens/{id}` | Tokens |
+| `CheckFiles` | `POST /v1/files:check` | Runs |
+| Send, fetch a file | `PUT`, `GET /v1/files/{sha256}` | Runs |
+| `RegisterTapes`, `RegisterRunFiles` | `POST /v1/tapes:register`, `POST /v1/run-files:register` | Runs |
+| `ListRuns`, `GetRun` | `GET /v1/runs`, `GET /v1/runs/{id}` | Runs |
+| `SetMine`, `TrashRuns`, `RestoreRuns` | `POST /v1/runs:setMine`, `:trash`, `:restore` | Runs |
+| `PurgeRuns`, `EmptyTrash` | `POST /v1/runs:purge`, `POST /v1/trash:empty` | Purge |
+| `ListChanges` | `GET /v1/changes` | Runs |
+| Export all of my data | `GET /v1/me/export` | Runs |
+| `ListUsers`, `GetUser` | `GET /v1/admin/users`, `GET /v1/admin/users/{id}` | Admin |
+| `SetUserLimit`, `BlockUser`, `UnblockUser`, `RevokeUserTokens`, `RemoveUser` | `POST /v1/admin/users/{id}:setLimit`, `:block`, `:unblock`, `:revokeTokens`, `:remove` | Admin |
+| `ListUploadProblems` | `GET /v1/admin/upload-problems` | Admin |
+| `CreateLink`, `ListLinks`, `WithdrawLink` (1.1) | `POST`, `GET /v1/links`, `DELETE /v1/links/{id}` | Links |
+
+The command-line tool calls the same methods over gRPC-Web. The mod's token has only the "Runs" right.
+
+## 2. Two choices to know about
+
+**A run ID belongs to one user.** The design says a run has no owner. Here each user has their own entry for a run, with its own ID. Two players of one co-op run get two IDs and see each other under
+`other_seats`. So "delete this run" can only mean the caller's files.
+
+**Admins can't export someone's data over the API.** The design lets admins export a user's data, but also says they can't open other users' runs. An export would be a way around that. So users export their
+own data, and the host has a command on the server, where they can read the disk anyway.
+
+## 3. Rules for every call
+
+- **Token:** `Authorization: Bearer <token>`. Never in an address.
+- **Client:** `Cairn-Client: cairn-sync/1.0.0`. The server refuses versions older than `min_client_versions`, except for `GetInfo`.
+- **JSON:** names are written `likeThis`. Large numbers (`int64`) are text: `"43000"`. Times look like `2026-12-12T18:26:40Z`.
+- **A POST always has a body,** at least `{}`.
+- **Unknown fields** are ignored, both ways. A client takes an unknown value of a list of choices as "unspecified".
+- **The server refuses choices it doesn't know,** with 400. So a client checks `features` before it uses something newer than version 1.
+- **IDs and page tokens** are opaque. A page token only works with the same filter.
+- **Repeating a call is safe,** except `CreateToken` and `CreateLink`, which make another one.
+
+## 4. Files
+
+| Call | Details |
+|---|---|
+| `PUT /v1/files/{sha256}` | The bytes as they are, with `Content-Length`. Answers 204, whether or not anyone had the file before |
+| `GET /v1/files/{sha256}` | Only the caller's own files, else 404. With `ETag`, parts (`Range`), and always as a download |
+| `GET /v1/me/export` | A zip with all tapes and `.run` files, the trash included, and a list as JSON |
+| `GET /s/{token}/{name}.cairn` (1.1) | The public link. No sign-in, limited requests. 404 when withdrawn or ended |
+| `GET /healthz` | For Docker. Says nothing but whether the server and its database work |
+
+`{sha256}` is 64 lower-case hexadecimal characters.
+
+**Uploading:**
+
+1. `CheckFiles` with up to `max_check_items` files. For tapes, add the content hash, so that a recording the server has in another compression isn't sent again.
+2. `PUT` the ones marked `NEEDED`.
+3. `RegisterTapes` or `RegisterRunFiles`, within a day.
+4. Look at each result. Only `NOT_SENT` is worth trying again at once.
+
+## 5. Signing in
+
+1. `StartSignIn` gives a code for people, an address and a secret.
+2. The client shows the code and opens the address, `https://<server>/connect?code=…`.
+3. The browser goes to the provider and comes back to `/signin-oidc`. That is the address to enter at the provider.
+4. The page names the client, computer, profile, user and rights, and shows the code. The buttons are **Connect**, **Cancel** and **Use another account**. Only pressing Connect approves anything.
+5. The client calls `PollSignIn` with the secret, not faster than the server says. With `DONE` it gets the token, once.
+
+- A sign-in ends after 10 minutes.
+- Connecting the same profile on the same computer again replaces its token.
+- A blocked user, or one the settings don't let in, sees that on the page, and the client gets `REFUSED`.
+- **Admin rights** are asked for as a right, for example by `cairn-cli login --admin`. They end after a day. The rest of the token stays.
+
+## 6. Syncing
+
+1. `GetInfo`. If `server_id` is new, set `after` to 0.
+2. `ListChanges(after)`. Check `server_id` again, as the server may have been restored in between.
+3. Apply the changes, **then** remember `next_after`. If the client stops in between, it only does some work twice.
+4. Repeat while `more` is true.
+
+- **`run`:** fetch tapes that are missing here. With `trash_time`, remove the copies.
+- **`purged`:** remove the copies. With `merged_into_run_id`, the files are now part of that run.
+- **`AFTER_TOO_HIGH`:** start again from 0.
+- **After a new `server_id`,** copies the server doesn't mention are kept, and the Recorder's tapes are offered again with `CheckFiles`.
+
+## 7. Errors
+
+JSON and plain HTTP calls answer errors in the same form:
+
+```json
+{"code": 5, "message": "No such run.", "details": [
+  {"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "NOT_FOUND", "domain": "cairn", "metadata": {}}]}
+```
+
+A client decides by `reason`, never by `message`. If there is no reason, for example for broken JSON or an unknown address, it goes by the HTTP status.
+
+| Reason | HTTP | gRPC | What a client does |
+|---|---|---|---|
+| `BAD_REQUEST` | 400 | InvalidArgument | It is a bug: write it to the log |
+| `WRONG_HASH` | 400 | – | Read the file again and send it once more |
+| `AFTER_TOO_HIGH` | 400 | OutOfRange | Sync from the start |
+| `CLIENT_TOO_OLD` | 400 | FailedPrecondition | Tell the player to update, then stop |
+| `NOT_SHAREABLE` (1.1) | 400 | FailedPrecondition | Say why |
+| `TOKEN_ENDED` | 401 | Unauthenticated | Ask for a new sign-in. Also when the token was revoked or the user blocked |
+| `RIGHT_MISSING` | 403 | PermissionDenied | Say which right is missing (`metadata.right`) |
+| `NOT_FOUND` | 404 | NotFound | Also for things that belong to others |
+| `FILE_TOO_BIG` | 413 | – | Don't try again |
+| `TOO_MANY_REQUESTS` | 429 | ResourceExhausted | Wait as long as `Retry-After` says |
+| `STORAGE_FULL` | 507 | – | Keep the file, tell the player once, try again later |
+| `UNAVAILABLE` | 503 | Unavailable | Try again later, with growing pauses |
+
+## 8. Changing the API later
+
+- **Within `v1` things are only added.** Numbers and names are never reused or given another meaning.
+- **Version 2 fits in:** search becomes a filter field in `ListRunsRequest`, statistics a new call, and sharing with teammates a new service.
+- **Game versions and mods** use the same two steps, with their own `Register…` calls, and get resumable uploads.
+
+## 9. What was tried
+
+I compiled the files into a throwaway server on .NET 9 and called it:
+
+- All 30 calls are reachable under the addresses above, and none gets in another's way.
+- Files, JSON forms, lists, unknown fields and the error form behave as described, the error's reason also over gRPC-Web.
+
+This gave three points for the implementation:
+
+- **Register the error type** (`TypeRegistry` with `ErrorInfo`). Without it, an error with details becomes an empty 500.
+- **The gRPC-Web client must ask for HTTP/1.1.** Otherwise it tries HTTP/2 and fails on a plain port.
+- **Limits, tokens, rights and sign-in** don't exist yet, so nothing about them was tried.
+
+## 10. To confirm
+
+1. The two choices in section 2.
+2. **Numbers,** all changeable by the host: 8 MiB for a file (the format's own limit), 100 files per registration, 1,000 per check, 200 runs per page.

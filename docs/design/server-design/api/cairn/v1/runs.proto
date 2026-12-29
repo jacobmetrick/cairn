@@ -1,0 +1,342 @@
+syntax = "proto3";
+package cairn.v1;
+option csharp_namespace = "Cairn.V1";
+
+import "cairn/v1/account.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+// The caller's own runs. Every call needs RIGHT_RUNS, PurgeRuns and EmptyTrash RIGHT_PURGE.
+// The bytes go through PUT and GET /v1/files/{sha256}, see the API document.
+service RunService {
+  // Which files are worth sending. Answers only for the caller.
+  rpc CheckFiles(CheckFilesRequest) returns (CheckFilesResponse) {
+    option (google.api.http) = { post: "/v1/files:check" body: "*" };
+  }
+  // Says that files the caller has sent are tapes. Calling it again with the same items is harmless.
+  rpc RegisterTapes(RegisterTapesRequest) returns (RegisterFilesResponse) {
+    option (google.api.http) = { post: "/v1/tapes:register" body: "*" };
+  }
+  // The same for the game's .run files.
+  rpc RegisterRunFiles(RegisterRunFilesRequest) returns (RegisterFilesResponse) {
+    option (google.api.http) = { post: "/v1/run-files:register" body: "*" };
+  }
+
+  // Newest first.
+  rpc ListRuns(ListRunsRequest) returns (ListRunsResponse) {
+    option (google.api.http) = { get: "/v1/runs" };
+  }
+  rpc GetRun(GetRunRequest) returns (GetRunResponse) {
+    option (google.api.http) = { get: "/v1/runs/{run_id}" };
+  }
+  // Changes the "not mine" mark of tapes and .run files.
+  rpc SetMine(SetMineRequest) returns (SetMineResponse) {
+    option (google.api.http) = { post: "/v1/runs:setMine" body: "*" };
+  }
+
+  rpc TrashRuns(TrashRunsRequest) returns (TrashRunsResponse) {
+    option (google.api.http) = { post: "/v1/runs:trash" body: "*" };
+  }
+  rpc RestoreRuns(RestoreRunsRequest) returns (RestoreRunsResponse) {
+    option (google.api.http) = { post: "/v1/runs:restore" body: "*" };
+  }
+  // Deletes for good, whether or not the runs are in the trash. The server remembers them, so that no other computer sends them again.
+  rpc PurgeRuns(PurgeRunsRequest) returns (PurgeRunsResponse) {
+    option (google.api.http) = { post: "/v1/runs:purge" body: "*" };
+  }
+  rpc EmptyTrash(EmptyTrashRequest) returns (EmptyTrashResponse) {
+    option (google.api.http) = { post: "/v1/trash:empty" body: "*" };
+  }
+
+  // What is new since a number the client remembers.
+  rpc ListChanges(ListChangesRequest) returns (ListChangesResponse) {
+    option (google.api.http) = { get: "/v1/changes" };
+  }
+}
+
+// ---- What a run looks like ----
+
+// One play of the game, as the caller has it. Two users who upload their seats of one co-op run each have their own Run
+// with its own ID. Everything done to a Run touches only the caller's files.
+message Run {
+  string run_id = 1;
+  // Not set while none of the run's files can be read yet.
+  RunFacts facts = 2;
+  repeated Tape tapes = 3;
+  // Not set when there is none.
+  RunFile run_file = 4;
+  // Seats of this co-op run that other users have uploaded. The caller can't open them.
+  repeated OtherSeat other_seats = 5;
+  // Set on a run made by Take over.
+  Branch branch = 6;
+  // Set while the run is in the trash.
+  google.protobuf.Timestamp trash_time = 7;
+  // The number of the run's last change, as in ListChanges.
+  int64 change_number = 8;
+}
+
+message RunFacts {
+  string seed = 1;
+  google.protobuf.Timestamp start_time = 2;
+  // The game's model IDs, in seat order.
+  repeated string characters = 3;
+  int32 player_count = 4;
+  int32 ascension = 5;
+  // "standard", "daily", "dread", "blitz", or "mode-N" for one the server doesn't know.
+  string game_mode = 6;
+  bool custom = 7;
+  // The game's model IDs.
+  repeated string acts = 8;
+  repeated string modifiers = 9;
+  RunResult result = 10;
+  optional int32 floor = 11;
+  optional int64 score = 12;
+  optional int32 run_time_seconds = 13;
+  string game_version = 14;
+}
+
+enum RunResult {
+  RUN_RESULT_UNSPECIFIED = 0;
+  RUN_RESULT_VICTORY = 1;
+  RUN_RESULT_DEFEAT = 2;
+  RUN_RESULT_ABANDONED = 3;
+}
+
+message StoredFile {
+  // 64 lower-case hexadecimal characters.
+  string sha256 = 1;
+  int64 size_bytes = 2;
+}
+
+message Tape {
+  string tape_id = 1;
+  StoredFile file = 2;
+  // The name it had on the computer that recorded it. Clients keep it.
+  string file_name = 3;
+  // Index key 5 as hexadecimal characters: the same for a tape and its recompressed copy. Empty while not read.
+  string content_hash = 4;
+  TapeState state = 5;
+  // The recording player's seat, starting at 1. Not set for solo runs.
+  optional int32 seat = 6;
+  bool not_mine = 7;
+  // The tape promises to hold no account IDs (capability 14).
+  bool without_account_ids = 8;
+  string recorder_version = 9;
+  google.protobuf.Timestamp upload_time = 10;
+  // The computer it was sent from.
+  Computer computer = 11;
+}
+
+enum TapeState {
+  TAPE_STATE_UNSPECIFIED = 0;
+  TAPE_STATE_READ = 1;
+  // From a Recorder newer than the server. Kept, and read after a server update.
+  TAPE_STATE_NOT_READ_YET = 2;
+}
+
+message RunFile {
+  string run_file_id = 1;
+  StoredFile file = 2;
+  string file_name = 3;
+  RunFileOrigin origin = 4;
+  bool not_mine = 5;
+  google.protobuf.Timestamp upload_time = 6;
+}
+
+enum RunFileOrigin {
+  RUN_FILE_ORIGIN_UNSPECIFIED = 0;
+  // The game's own bytes. Wins over MOD.
+  RUN_FILE_ORIGIN_ORIGINAL = 1;
+  // Written again by the mod, from what the game told it.
+  RUN_FILE_ORIGIN_MOD = 2;
+}
+
+message OtherSeat {
+  User user = 1;
+  int32 seat = 2;
+}
+
+message Branch {
+  // The caller's run it was taken over from. Empty when the server doesn't have that one.
+  string source_run_id = 1;
+  string source_file_name = 2;
+  google.protobuf.Timestamp branch_time = 3;
+}
+
+// ---- Uploading ----
+
+message CheckFilesRequest {
+  repeated CheckFile files = 1;
+}
+message CheckFile {
+  string sha256 = 1;
+  // Tapes only, when the client can read it: finds a recording the server has under another file hash.
+  string content_hash = 2;
+}
+message CheckFilesResponse {
+  // In the order of the request.
+  repeated FileState states = 1;
+}
+enum FileState {
+  FILE_STATE_UNSPECIFIED = 0;
+  // Send it. Also the answer when only other users have it.
+  FILE_STATE_NEEDED = 1;
+  // Sent, but not registered.
+  FILE_STATE_SENT = 2;
+  FILE_STATE_REGISTERED = 3;
+  FILE_STATE_IN_TRASH = 4;
+  // The caller deleted it for good. Don't send it unless the player asks for it again.
+  FILE_STATE_PURGED = 5;
+}
+
+message RegisterTapesRequest {
+  repeated RegisterTape tapes = 1;
+}
+message RegisterTape {
+  string sha256 = 1;
+  string file_name = 2;
+  // Somebody else played it.
+  bool not_mine = 3;
+  // Take it although the caller once deleted it for good, and forget that deletion.
+  bool again = 4;
+}
+
+message RegisterRunFilesRequest {
+  repeated RegisterRunFile run_files = 1;
+}
+message RegisterRunFile {
+  string sha256 = 1;
+  string file_name = 2;
+  RunFileOrigin origin = 3;
+  bool not_mine = 4;
+  bool again = 5;
+}
+
+message RegisterFilesResponse {
+  // In the order of the request.
+  repeated RegisterResult results = 1;
+}
+message RegisterResult {
+  RegisterOutcome outcome = 1;
+  // Set when the file is now, or already was, part of a run.
+  string run_id = 2;
+  // For people and logs, when the file was refused.
+  string message = 3;
+}
+enum RegisterOutcome {
+  REGISTER_OUTCOME_UNSPECIFIED = 0;
+  REGISTER_OUTCOME_ADDED = 1;
+  // Nothing to do: the server has this file, or a better copy of the same recording or .run.
+  REGISTER_OUTCOME_ALREADY_THERE = 2;
+  // It took the place of a lesser copy: a tape not yet recompressed, or a .run from the mod.
+  REGISTER_OUTCOME_REPLACED = 3;
+  // Added, but not read yet: the tape is from a newer Recorder.
+  REGISTER_OUTCOME_ADDED_NOT_READ = 4;
+  // The run is in the trash. The file was kept there.
+  REGISTER_OUTCOME_IN_TRASH = 5;
+  // Refused: the caller deleted it for good.
+  REGISTER_OUTCOME_PURGED = 6;
+  // Refused: PUT it first. Also the answer when only other users have it.
+  REGISTER_OUTCOME_NOT_SENT = 7;
+  // Refused: damaged, not such a file, or past the format's limits.
+  REGISTER_OUTCOME_BROKEN = 8;
+  // Refused: the tape isn't closed.
+  REGISTER_OUTCOME_UNFINISHED = 9;
+}
+
+// ---- Reading and deleting ----
+
+message ListRunsRequest {
+  // 0: the server's default.
+  int32 page_size = 1;
+  // Empty for the first page, else next_page_token of the page before.
+  string page_token = 2;
+  // Only the trash. Otherwise runs in the trash are left out.
+  bool trash = 3;
+}
+message ListRunsResponse {
+  repeated ListedRun runs = 1;
+  // Empty on the last page.
+  string next_page_token = 2;
+}
+message ListedRun {
+  Run run = 1;
+  // Runs taken over from this one, newest first, however deep. A branch whose source isn't listed is a run of its own.
+  repeated Run branches = 2;
+}
+
+message GetRunRequest {
+  string run_id = 1;
+}
+message GetRunResponse {
+  Run run = 1;
+}
+
+message SetMineRequest {
+  repeated string tape_ids = 1;
+  repeated string run_file_ids = 2;
+  bool not_mine = 3;
+}
+message SetMineResponse {
+  repeated string not_found_ids = 1;
+}
+
+message TrashRunsRequest {
+  repeated string run_ids = 1;
+}
+message TrashRunsResponse {
+  repeated string not_found_ids = 1;
+}
+
+message RestoreRunsRequest {
+  repeated string run_ids = 1;
+}
+message RestoreRunsResponse {
+  repeated string not_found_ids = 1;
+}
+
+message PurgeRunsRequest {
+  repeated string run_ids = 1;
+}
+message PurgeRunsResponse {
+  repeated string not_found_ids = 1;
+}
+
+message EmptyTrashRequest {
+  // Only runs put there before this time, so that nothing the user hasn't seen is deleted. Not set: refused.
+  google.protobuf.Timestamp trashed_before = 1;
+}
+message EmptyTrashResponse {
+  int32 purged_runs = 1;
+}
+
+// ---- Syncing ----
+
+message ListChangesRequest {
+  // next_after of the last answer. 0 the first time, and after a new server_id.
+  int64 after = 1;
+  int32 page_size = 2;
+}
+message ListChangesResponse {
+  // Compare it before using anything in the answer.
+  string server_id = 1;
+  // Oldest change first. A run that changed several times is listed once, as it is now.
+  repeated Change changes = 2;
+  int64 next_after = 3;
+  // Ask again at once.
+  bool more = 4;
+}
+message Change {
+  int64 number = 1;
+  oneof what {
+    // New or changed. trash_time says whether it is in the trash.
+    Run run = 2;
+    PurgedRun purged = 3;
+  }
+}
+// Deleted for good, or merged into another run.
+message PurgedRun {
+  string run_id = 1;
+  // The run that has its files now. Empty when it was deleted.
+  string merged_into_run_id = 2;
+}

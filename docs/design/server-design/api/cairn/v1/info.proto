@@ -1,0 +1,43 @@
+syntax = "proto3";
+package cairn.v1;
+option csharp_namespace = "Cairn.V1";
+
+import "google/api/annotations.proto";
+
+// What a client asks before anything else. Needs no token.
+service InfoService {
+  rpc GetInfo(GetInfoRequest) returns (GetInfoResponse) {
+    option (google.api.http) = { get: "/v1/info" };
+  }
+}
+
+message GetInfoRequest {}
+
+message GetInfoResponse {
+  string server_version = 1;
+
+  // Random. Changes when the server was restored from a backup: a client that sees a new one syncs from the start.
+  string server_id = 2;
+
+  // The name the host gave this server, to show to the player.
+  string display_name = 3;
+
+  // Client name ("cairn-sync", "cairn-cli") to the oldest version that still works. A name that is missing is not limited.
+  map<string, string> min_client_versions = 4;
+
+  Limits limits = 5;
+
+  // Optional parts that are switched on, such as "links". Clients ignore names they don't know.
+  repeated string features = 6;
+}
+
+message Limits {
+  // One file sent with PUT /v1/files/{sha256}.
+  int64 max_file_bytes = 1;
+  // Items in one RegisterTapes or RegisterRunFiles.
+  int32 max_register_items = 2;
+  // Items in one CheckFiles.
+  int32 max_check_items = 3;
+  // page_size of lists. A bigger one is lowered to this, not refused.
+  int32 max_page_size = 4;
+}

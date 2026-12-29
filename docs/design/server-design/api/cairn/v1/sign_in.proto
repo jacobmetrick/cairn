@@ -1,0 +1,62 @@
+syntax = "proto3";
+package cairn.v1;
+option csharp_namespace = "Cairn.V1";
+
+import "cairn/v1/account.proto";
+import "google/api/annotations.proto";
+
+// Signing in through the browser. Neither call needs a token; both are limited per address.
+service SignInService {
+  rpc StartSignIn(StartSignInRequest) returns (StartSignInResponse) {
+    option (google.api.http) = { post: "/v1/sign-ins" body: "*" };
+  }
+  // Asked again and again until the state is no longer PENDING.
+  rpc PollSignIn(PollSignInRequest) returns (PollSignInResponse) {
+    option (google.api.http) = { post: "/v1/sign-ins:poll" body: "*" };
+  }
+}
+
+message StartSignInRequest {
+  Client client = 1;
+  Computer computer = 2;
+  // What is being connected, for people: "Profile 1", "Modded profile 2". Empty for the command-line tool.
+  string profile_label = 3;
+  // The client's own key for that profile, such as "modded/profile2". With the computer it decides which older token is replaced.
+  string profile_key = 4;
+  // The page shows these. RIGHT_ADMIN is only given to an admin; anybody else gets the others.
+  repeated Right rights = 5;
+}
+
+message StartSignInResponse {
+  // To show in the client. The page shows the same one.
+  string user_code = 1;
+  // https address to open in the browser.
+  string sign_in_url = 2;
+  // Only for PollSignIn. Never shown, logged or stored.
+  string poll_secret = 3;
+  int32 expires_in_seconds = 4;
+  // Wait at least this long between two polls.
+  int32 poll_interval_seconds = 5;
+}
+
+message PollSignInRequest {
+  string poll_secret = 1;
+}
+
+message PollSignInResponse {
+  SignInState state = 1;
+  // Only with DONE, and only once: the server keeps a hash of it.
+  string token = 2;
+  TokenInfo token_info = 3;
+  User user = 4;
+}
+
+enum SignInState {
+  SIGN_IN_STATE_UNSPECIFIED = 0;
+  SIGN_IN_STATE_PENDING = 1;
+  SIGN_IN_STATE_DONE = 2;
+  // The user pressed Cancel, or this server doesn't let them in.
+  SIGN_IN_STATE_REFUSED = 3;
+  // Too late, already collected, or never existed.
+  SIGN_IN_STATE_EXPIRED = 4;
+}

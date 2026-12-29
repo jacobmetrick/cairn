@@ -1,0 +1,121 @@
+syntax = "proto3";
+package cairn.v1;
+option csharp_namespace = "Cairn.V1";
+
+import "cairn/v1/account.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+// For admins. Every call needs RIGHT_ADMIN. None of them shows another user's runs.
+service AdminService {
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {
+    option (google.api.http) = { get: "/v1/admin/users" };
+  }
+  rpc GetUser(GetUserRequest) returns (GetUserResponse) {
+    option (google.api.http) = { get: "/v1/admin/users/{user_id}" };
+  }
+  rpc SetUserLimit(SetUserLimitRequest) returns (SetUserLimitResponse) {
+    option (google.api.http) = { post: "/v1/admin/users/{user_id}:setLimit" body: "*" };
+  }
+  // Ends all their tokens at once and refuses new sign-ins.
+  rpc BlockUser(BlockUserRequest) returns (BlockUserResponse) {
+    option (google.api.http) = { post: "/v1/admin/users/{user_id}:block" body: "*" };
+  }
+  rpc UnblockUser(UnblockUserRequest) returns (UnblockUserResponse) {
+    option (google.api.http) = { post: "/v1/admin/users/{user_id}:unblock" body: "*" };
+  }
+  // Ends their tokens. They can sign in again.
+  rpc RevokeUserTokens(RevokeUserTokensRequest) returns (RevokeUserTokensResponse) {
+    option (google.api.http) = { post: "/v1/admin/users/{user_id}:revokeTokens" body: "*" };
+  }
+  // Deletes the user and everything they stored. Can't be undone.
+  rpc RemoveUser(RemoveUserRequest) returns (RemoveUserResponse) {
+    option (google.api.http) = { post: "/v1/admin/users/{user_id}:remove" body: "*" };
+  }
+  // Uploads that were refused, and tapes that are not read yet. Newest first.
+  rpc ListUploadProblems(ListUploadProblemsRequest) returns (ListUploadProblemsResponse) {
+    option (google.api.http) = { get: "/v1/admin/upload-problems" };
+  }
+}
+
+message AdminUser {
+  User user = 1;
+  Storage storage = 2;
+  // They have their own limit, not the server's default.
+  bool own_limit = 3;
+  int32 run_count = 4;
+  int32 token_count = 5;
+  bool blocked = 6;
+  // Whether their last sign-in made them an admin.
+  bool admin = 7;
+  google.protobuf.Timestamp create_time = 8;
+  google.protobuf.Timestamp last_sign_in_time = 9;
+}
+
+message ListUsersRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+message ListUsersResponse {
+  repeated AdminUser users = 1;
+  string next_page_token = 2;
+}
+
+message GetUserRequest {
+  string user_id = 1;
+}
+message GetUserResponse {
+  AdminUser user = 1;
+}
+
+message SetUserLimitRequest {
+  string user_id = 1;
+  // Not set: the server's default.
+  optional int64 limit_bytes = 2;
+}
+message SetUserLimitResponse {
+  AdminUser user = 1;
+}
+
+message BlockUserRequest {
+  string user_id = 1;
+}
+message BlockUserResponse {}
+
+message UnblockUserRequest {
+  string user_id = 1;
+}
+message UnblockUserResponse {}
+
+message RevokeUserTokensRequest {
+  string user_id = 1;
+}
+message RevokeUserTokensResponse {
+  int32 revoked_tokens = 1;
+}
+
+message RemoveUserRequest {
+  string user_id = 1;
+  // Must be the user's display name as the server has it now, against mistakes.
+  string confirm_display_name = 2;
+}
+message RemoveUserResponse {}
+
+message ListUploadProblemsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+message ListUploadProblemsResponse {
+  repeated UploadProblem problems = 1;
+  string next_page_token = 2;
+}
+message UploadProblem {
+  User user = 1;
+  google.protobuf.Timestamp time = 2;
+  string sha256 = 3;
+  int64 size_bytes = 4;
+  // A RegisterOutcome without its prefix, such as "BROKEN" or "ADDED_NOT_READ".
+  string reason = 5;
+  // What the reader said. Never names, seeds or IDs from the file.
+  string message = 6;
+}

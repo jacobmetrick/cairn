@@ -1,0 +1,119 @@
+syntax = "proto3";
+package cairn.v1;
+option csharp_namespace = "Cairn.V1";
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+// The caller's own account and tokens.
+service AccountService {
+  // Any token.
+  rpc GetMe(GetMeRequest) returns (GetMeResponse) {
+    option (google.api.http) = { get: "/v1/me" };
+  }
+  // Ends the token this call is made with. Any token.
+  rpc SignOut(SignOutRequest) returns (SignOutResponse) {
+    option (google.api.http) = { post: "/v1/me:signOut" body: "*" };
+  }
+  // RIGHT_TOKENS.
+  rpc ListTokens(ListTokensRequest) returns (ListTokensResponse) {
+    option (google.api.http) = { get: "/v1/tokens" };
+  }
+  // A personal token, for scripts. RIGHT_TOKENS, and only rights the caller's own token has. Never RIGHT_ADMIN.
+  rpc CreateToken(CreateTokenRequest) returns (CreateTokenResponse) {
+    option (google.api.http) = { post: "/v1/tokens" body: "*" };
+  }
+  // RIGHT_TOKENS.
+  rpc RevokeToken(RevokeTokenRequest) returns (RevokeTokenResponse) {
+    option (google.api.http) = { delete: "/v1/tokens/{token_id}" };
+  }
+}
+
+// What a token may do. A client treats a number it doesn't know as a right it can't use.
+enum Right {
+  RIGHT_UNSPECIFIED = 0;
+  // Read, upload, put in the trash and restore the user's own runs.
+  RIGHT_RUNS = 1;
+  // Delete them for good.
+  RIGHT_PURGE = 2;
+  // List, create and revoke the user's tokens.
+  RIGHT_TOKENS = 3;
+  // AdminService. Ends a day after the sign-in, the token's other rights stay.
+  RIGHT_ADMIN = 4;
+  // Version 1.1: make and withdraw public links.
+  RIGHT_LINKS = 5;
+}
+
+message Client {
+  // "cairn-sync", "cairn-cli".
+  string name = 1;
+  string version = 2;
+}
+
+message Computer {
+  // Random, made once by the client on that computer. It is no secret and no hardware ID.
+  string id = 1;
+  // For people, such as "Desk PC". The player can change it.
+  string name = 2;
+}
+
+message User {
+  string user_id = 1;
+  string display_name = 2;
+}
+
+message TokenInfo {
+  string token_id = 1;
+  // Personal tokens: the name the user gave it. Others: empty.
+  string name = 2;
+  // Not set on personal tokens.
+  Client client = 3;
+  Computer computer = 4;
+  string profile_label = 5;
+  repeated Right rights = 6;
+  google.protobuf.Timestamp create_time = 7;
+  // Exact to about an hour.
+  google.protobuf.Timestamp last_used_time = 8;
+  // When it ends if it isn't used again.
+  google.protobuf.Timestamp expire_time = 9;
+  // Only with RIGHT_ADMIN: when that right ends.
+  google.protobuf.Timestamp admin_until_time = 10;
+}
+
+message GetMeRequest {}
+message GetMeResponse {
+  User user = 1;
+  Storage storage = 2;
+  // The token this call was made with.
+  TokenInfo token = 3;
+}
+
+message Storage {
+  // Everything the user stores, the trash included. A file that others store too counts in full.
+  int64 used_bytes = 1;
+  int64 trash_bytes = 2;
+  int64 limit_bytes = 3;
+}
+
+message SignOutRequest {}
+message SignOutResponse {}
+
+message ListTokensRequest {}
+message ListTokensResponse {
+  repeated TokenInfo tokens = 1;
+}
+
+message CreateTokenRequest {
+  string name = 1;
+  repeated Right rights = 2;
+}
+message CreateTokenResponse {
+  // Shown once.
+  string token = 1;
+  TokenInfo token_info = 2;
+}
+
+message RevokeTokenRequest {
+  string token_id = 1;
+}
+message RevokeTokenResponse {}

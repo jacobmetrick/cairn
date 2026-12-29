@@ -1,0 +1,91 @@
+# Cairn Server: database (draft 1)
+
+Written by Claude on 2026-12-28, for version 1. It proposes the tables behind [the API](claude-server-api-1.md). The tables are in [`database/schema.sql`](database/schema.sql).
+
+**This is internal.** Clients only see the API, so the tables can change at any time. In the code they come from EF Core's migrations. The SQL file is the plan they are checked against.
+
+## 1. Tables
+
+| Table | One row is | From the files again? |
+|---|---|---|
+| `server_state` | The server's ID, and whether cleaning up is paused | No |
+| `users` | A user, by the provider's address and their ID there | No |
+| `computers`, `tokens` | A computer, and a token as a hash | No |
+| `sign_ins` | A sign-in under way | Not needed |
+| `files` | A file on disk | No |
+| `user_files` | "This user sent this file" | No |
+| `runs` | One user's entry for one run | Yes, except the trash and the change number |
+| `tapes`, `run_files` | A registered file, and what was read from it | Partly: not the name, the "not mine" mark and the upload time |
+| `purged_runs`, `purge_marks` | What was deleted for good: for syncing, and for refusing new uploads | No |
+| `upload_problems` | A refused upload, kept for 30 days | No |
+| `links` (1.1) | A public link | No |
+
+```mermaid
+erDiagram
+    users ||--o{ computers : has
+    users ||--o{ tokens : has
+    users ||--o{ user_files : sent
+    files ||--o{ user_files : "sent by"
+    users ||--o{ runs : has
+    runs ||--o{ tapes : has
+    runs ||--o| run_files : has
+    user_files ||--o| tapes : "registered as"
+    user_files ||--o| run_files : "registered as"
+    runs ||--o{ runs : "taken over from"
+    users ||--o{ purged_runs : deleted
+    users ||--o{ purge_marks : deleted
+    tapes ||--o{ links : "shared by"
+```
+
+**The database itself enforces two things:** a tape can only be in a run of the same user, and only from a file that user sent. A mistake in the code can't mix up users there.
+
+## 2. The counter
+
+`ListChanges` relies on `users.change_counter`:
+
+1. A change first raises the counter of its user. This locks the user's row, so a user's changes happen one after another.
+2. It writes the new number into the run, or into `purged_runs`, in the same transaction.
+3. `ListChanges` reads both tables in number order.
+
+If a change affects several users, as when a teammate uploads their seat, their rows are locked in the order of their IDs. Otherwise two such changes could block each other.
+
+## 3. Matching
+
+`match_key` is a hash, so that runs can be found quickly:
+
+| Run | In the key | Compared as well |
+|---|---|---|
+| Solo | Seed, character, game mode, start time | – |
+| Co-op | Seed, characters, ascension, number of players | Start times at most 15 minutes apart, and the acts if both name them |
+
+- **Teammates' seats aren't stored.** They are looked up when a run is read, so changing the 15 minutes needs no work on old data. For a user's own files, "work it all out again" does it.
+- "Not mine" tapes and runs in the trash never show up as a teammate's seat.
+- If a new file shows that two entries are one run, they are joined. The other ID goes into `purged_runs` with `merged_into`.
+
+## 4. Files on disk
+
+- **Order:** when uploading, first the bytes, then the row. When cleaning up, first check that no user has the file, then delete the bytes and the row.
+- **Both take the same lock on the hash.** Otherwise a clean-up could delete a file that is just being sent again.
+- Storage used is the sum of a user's files. It is checked under the same lock on the user's row as the counter, so two uploads at once can't pass the limit together.
+- **Removing a user:** first runs, then tokens, then the user. The database refuses any other order.
+
+## 5. Later versions
+
+- **Search and statistics (2):** new tables per seat for cards, relics and floors, filled by reading the stored files again. `read_by` says which files an older reader has read.
+- **Sharing with teammates (2):** tables for Steam accounts, trust and single permissions.
+- **Game versions and mods (3):** they use `files` and `user_files` as they are.
+
+## 6. What was tried
+
+I ran the file in a Postgres 19 that works inside Node.js, with made-up rows. All checks passed, among them:
+
+- a co-op seat is found 4 minutes apart, and another group with the same seed 8 hours later isn't
+- the same recording twice, another user's run and another user's file are refused
+- deleting for good leaves the teammate's files and the branches
+- with 20,000 runs, the list and the changes use their indexes
+
+**Not tried:** several connections at once, so neither the locks nor the counter under load. Steps 1.5 and 2.6 of the [plan](claude-server-plan-1.md) test that against an ordinary Postgres.
+
+## 7. To confirm
+
+- **Postgres version:** I suggest 18 or newer.
