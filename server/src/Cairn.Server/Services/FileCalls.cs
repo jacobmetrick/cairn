@@ -52,6 +52,8 @@ public static class FileCalls
         catch (CairnError e)
         {
             outcome = e.Reason;
+            // Only for users: a stranger's bytes aren't worth waiting for.
+            if (http.Features.Get<Caller>() != null) await http.RequestServices.GetRequiredService<UserFiles>().TakeRestAsync(http.Request, http.RequestAborted);
             await e.WriteAsync(http);
         }
         catch (Exception e) when (http.RequestAborted.IsCancellationRequested || e is BadHttpRequestException)

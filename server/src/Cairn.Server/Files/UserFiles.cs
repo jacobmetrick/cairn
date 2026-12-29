@@ -13,14 +13,18 @@ public sealed class UserFiles(IDbContextFactory<CairnDb> databases, IFileStore s
     /// <summary>Takes in one file. Sending it again only renews its day, even with full storage.</summary>
     public async Task ReceiveAsync(Guid user, FileHash hash, HttpRequest request, CancellationToken cancel)
     {
+        request.HttpContext.Features.GetRequiredFeature<IHttpMaxRequestBodySizeFeature>().MaxRequestBodySize = options.Limits.MaxFileBytes;
         await using var db = await databases.CreateDbContextAsync(cancel);
-        if (await RenewAsync(db, user, hash, cancel)) return;
+        if (await RenewAsync(db, user, hash, cancel))
+        {
+            await TakeRestAsync(request, cancel);
+            return;
+        }
 
         if (request.ContentLength is not long length) throw CairnError.LengthMissing();
         if (length > options.Limits.MaxFileBytes) throw CairnError.FileTooBig(options.Limits.MaxFileBytes);
         // A first look, to refuse before the bytes are sent. What counts is the one under the lock below.
         await CheckSpaceAsync(db, user, length, cancel);
-        request.HttpContext.Features.GetRequiredFeature<IHttpMaxRequestBodySizeFeature>().MaxRequestBodySize = options.Limits.MaxFileBytes;
 
         using var file = await store.ReceiveAsync(request.Body, cancel);
         if (file.Hash.Text != hash.Text) throw CairnError.WrongHash();
@@ -40,6 +44,12 @@ public sealed class UserFiles(IDbContextFactory<CairnDb> databases, IFileStore s
         await db.Database.ExecuteSqlAsync($"insert into files (sha256, size_bytes, created_at) values ({hash.Bytes}, {file.Size}, {now}) on conflict do nothing", cancel);
         await db.Database.ExecuteSqlAsync($"insert into user_files (user_id, sha256, sent_at) values ({user}, {hash.Bytes}, {now})", cancel);
         await change.CommitAsync(cancel);
+    }
+
+    /// <summary>Reads what is left of an upload whose bytes aren't needed. Hanging up instead would reach the client as a broken connection, not as the answer.</summary>
+    public async Task TakeRestAsync(HttpRequest request, CancellationToken cancel)
+    {
+        if (request.ContentLength <= options.Limits.MaxFileBytes) await request.Body.CopyToAsync(Stream.Null, cancel);
     }
 
     /// <summary>Null: this user has no such file.</summary>

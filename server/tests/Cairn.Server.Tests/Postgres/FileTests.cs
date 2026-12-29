@@ -64,6 +64,21 @@ public sealed class FileTests
     }
 
     [PostgresFact]
+    public async Task An_answer_that_needs_no_bytes_arrives_whole()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var server = await TestServer.StartAsync(database, ("Cairn:Limits:DefaultUserBytes", "8000000"));
+        string token = await server.TokenAsync(await server.UserAsync("alice"), Right.Runs);
+        byte[] there = Bytes(7_000_000), more = Bytes(7_500_000, 2);
+        await PutAsync(server, token, there);
+        for (int i = 0; i < 15; i++)
+        {
+            Assert.Equal((204, null), await PutAsync(server, token, there));
+            Assert.Equal((507, "STORAGE_FULL"), await PutAsync(server, token, more));
+        }
+    }
+
+    [PostgresFact]
     public async Task Nobody_learns_what_others_have()
     {
         await using var database = await TestDatabase.CreateAsync();
