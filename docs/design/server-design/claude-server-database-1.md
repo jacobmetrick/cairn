@@ -58,10 +58,11 @@ If a change affects several users, as when a teammate uploads their seat, their 
 
 | Run | In the key | Compared as well |
 |---|---|---|
-| Solo | Seed, character, game mode, start time | – |
+| Solo | Seed, character, start time (to the second, which the game writes into tape and `.run` alike) | – |
 | Co-op | Seed, characters, ascension, number of players | Start times at most 15 minutes apart, and the acts if both name them |
 
 - **Teammates' seats aren't stored.** They are looked up when a run is read, so changing the 15 minutes needs no work on old data. For a user's own files, "work it all out again" does it. *(Note for v4 public instances: gate `other_seats` behind mutual trust or omit it so matching Daily seeds can't enumerate other users.)*
+- **Two `.run` files are one run only with the same start time,** as every computer writes one per run. So two entries that each have one are never joined.
 - "Not mine" tapes and runs in the trash never show up as a teammate's seat.
 - If a new file shows that two entries are one run, they are joined. The surviving run gets its updated `change_number` *first*, then the merged ID goes into `purged_runs` with `merged_into` at the next `change_number` so a client usually reads them in that order. It can't rely on it, as a later change moves the surviving run behind. So a client never deletes files because of a merge ([API](claude-server-api-1.md), section 6). If only one of the two was in the trash, the joined run isn't.
 - **Branch chains:** when a source run is uploaded *after* its branch, `runs_by_branch_source_hash` lets registration backfill `branch_source_run` and `branch_root_run`. The hash covers the source as it was when the player took over, so it doesn't match if that tape grew afterwards. Then the source's file name together with the seed decides. When a root run is purged, direct child branches are reparented as the new `branch_root_run` of their descendants so multi-level chains stay intact. `ListRuns(trash=false)` filters trashed branches out of `branches`, and surfaces untrashed branches as top-level runs whenever their root is in the trash.
@@ -92,7 +93,7 @@ I ran the file in a Postgres 19 that works inside Node.js, with made-up rows. Al
 
 After Gemini's review I ran the changed file again: branches and links to another user's rows are refused, chains of branches survive when their first run is deleted, and removing a user still works.
 
-**Not tried:** several connections at once, so neither the locks nor the counter under load. Steps 1.5 and 2.6 of the [plan](claude-server-plan-1.md) test that against an ordinary Postgres.
+**Since phase 2,** the real tables are EF Core's, and the server's tests check them with an ordinary Postgres 18, locks and counter under load included.
 
 ## 7. To confirm
 

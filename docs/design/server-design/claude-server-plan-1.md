@@ -76,6 +76,8 @@ Until phase 3, test users get their token from a command on the server that only
 
 ## 6. Phase 2: runs
 
+Built on 2026-12-28. `cairn-cli` reads its token from `CAIRN_TOKEN` until step 3.2.
+
 | Step | Work | Proof |
 |---|---|---|
 | 2.1 | `Cairn.Client`: uploading, asking what is already there | It compiles for the game and for the tool |

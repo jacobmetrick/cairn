@@ -76,6 +76,8 @@ own data, and the host has a command on the server, where they can read the disk
 3. `RegisterTapes` or `RegisterRunFiles`, within a day.
 4. Look at each result. Only `NOT_SENT` is worth trying again at once.
 
+`src/Cairn.Client` does all of this for the mod and the command-line tool.
+
 ## 5. Signing in
 
 1. `StartSignIn` gives a code for people, an address and a secret.
@@ -149,7 +151,7 @@ This gave three points for the implementation:
 
 - **Register the error type** (`TypeRegistry` with `ErrorInfo`). Without it, an error with details becomes an empty 500.
 - **The gRPC-Web client must ask for HTTP/1.1.** Otherwise it tries HTTP/2 and fails on a plain port.
-- **Limits, tokens, rights and sign-in** don't exist yet, so nothing about them was tried.
+- **Limits, tokens and rights** exist since phase 1, and the runs since phase 2, with their own tests. Sign-in comes in phase 3.
 
 ## 10. To confirm
 
