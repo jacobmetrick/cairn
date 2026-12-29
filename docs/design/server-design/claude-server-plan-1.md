@@ -49,7 +49,7 @@ No code is written before the user says so.
 
 ## 4. Phase 0: try the risky parts
 
-Results so far: [`claude-server-phase0-results.md`](claude-server-phase0-results.md).
+Done on 2026-12-28. Results: [`claude-server-phase0-results.md`](claude-server-phase0-results.md).
 
 | Step | Work | Proof |
 |---|---|---|

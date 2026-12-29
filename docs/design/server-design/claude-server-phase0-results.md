@@ -5,7 +5,7 @@ Written by Claude on 2026-12-28. Phase 0 of the [plan](claude-server-plan-1.md) 
 | Step | Result |
 |---|---|
 | 0.1 .NET 10 beside .NET 9 | Done. All existing checks pass |
-| 0.2 Sign-in through the server | Works with a small stand-in provider. **Real Authelia and Keycloak: not run yet** |
+| 0.2 Sign-in through the server | Works with Authelia and Keycloak. "Use another account" needed another way |
 | 0.3 CairnSync beside Playback | Works on v0.111.1 and v0.115.0 |
 
 ## 0.1 .NET 10 beside .NET 9
@@ -18,21 +18,33 @@ Written by Claude on 2026-12-28. Phase 0 of the [plan](claude-server-plan-1.md) 
 
 ## 0.2 Sign-in through the server
 
-A small ASP.NET Core server on .NET 10 with the two pages of design 6.1, and a headless browser as the user. The provider was `oidc-provider`, a Node.js library, on this computer. It gives groups only at the user info address, as Authelia does. All 16 checks passed:
+A small ASP.NET Core server on .NET 10 with the two pages of design 6.1, and a scripted browser as the user. Real Authelia 4.39.28 and Keycloak 26.8.4 ran on GitHub Actions, over HTTPS and behind a proxy (Caddy), with made-up users.
+**The same program works with both, by settings alone.** All 16 checks pass with each ([run](https://github.com/jacobmetrick/cairn/actions/runs/52441149167)):
 
 - Opening the link approves nothing, and neither does a request without the page's own secret.
-- "Use another account" (`prompt=login`) asks for a new login and gives the other user.
 - The token comes once. Groups arrive, and only the user in the admin group is an admin.
+- "Use another account" gives the other user, after the change below.
 - A second profile needs only a click, no new login. Cancel, wrong codes and missing tokens are refused.
+
+**The design's "Use another account" did not work.** It sent the user back with `prompt=login`. Both providers then ask the *same* user to log in again, with no way to be someone else. What works is signing out at the provider first:
+
+| Provider | How |
+|---|---|
+| Announces a sign-out address (`end_session_endpoint`), like Keycloak | The standard sign-out. The host enters `https://<server>/signout-callback-oidc` there |
+| Doesn't, like Authelia | A setting with the provider's logout page: `https://auth.example.com/logout?rd={return}` |
+| Neither | `prompt=login`, with a hint to sign out at the provider first |
+
+This also signs the user out of other sites that use the same provider, so the page should say so.
 
 **For the implementation:**
 
-- Groups need `ClaimActions.MapJsonKey`. Without a mapping, ASP.NET Core drops what comes from the user info address.
-- The sign-in cookies need `SameSite=Lax` and the answer as a query, so that plain `http://` works for testing.
-- ASP.NET Core sends the client secret in the request body. Authelia needs `token_endpoint_auth_method: client_secret_post` for that, so it belongs in the example.
+- Groups need `ClaimActions.MapJsonKey`. Without a mapping, ASP.NET Core drops what comes from the user info address. Keycloak sends groups in two places, so remove doubles.
+- The standard sign-out needs the ID token, so `SaveTokens` must be on.
+- Authelia's entry for Cairn needs `token_endpoint_auth_method: client_secret_post`, as ASP.NET Core sends the secret in the request body. The test also used `consent_mode: implicit`, as Cairn's own page asks already.
+- Keycloak has no permission called `groups` unless the host makes one. There, Cairn asks for `openid profile` only, and a "group membership" mapper adds the claim.
 - The OpenID Connect package brings in `Microsoft.Bcl.Cryptography` 10.0.2, which has a [known vulnerability](https://github.com/advisories/GHSA-jhxf-6qff-p2jg). Phase 1 must use a fixed version.
 
-**Still open:** the same checks with real Authelia and Keycloak, over HTTPS and behind a proxy. The test is written and waits for the user's yes, as it needs a temporary branch in the public repository.
+**Not tried:** LLDAP behind Authelia, passkeys, and a proxy other than Caddy.
 
 ## 0.3 CairnSync beside Playback
 

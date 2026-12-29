@@ -111,7 +111,7 @@ Knowing a file's hash gives nothing. The server only confirms, registers or retu
 
 Name "Cairn Sync", ID `CairnSync`. Both are final. It uploads, downloads and holds the sign-in. The Recorder never touches the network.
 
-**Profiles.** Each game profile of each Steam account, modded ones included, can be connected to its own Cairn user. A profile that isn't connected uploads nothing. Connecting it to another user only affects later uploads. Switching profiles live inside the game (without restarting) immediately switches which Cairn user `CairnSync` uploads to.
+**Profiles.** Each game profile of each Steam account, modded ones included, can be connected to its own Cairn user. A profile that isn't connected uploads nothing. Connecting it to another user only affects later uploads. Switching profiles live inside the game (without restarting) takes effect at once for new runs. A run waiting to be uploaded still goes to the user of the profile that played it.
 
 **Which profile played a tape?** Tapes don't say, and the Recorder keeps the tapes of all profiles in one folder. So:
 
@@ -155,7 +155,7 @@ The actual login always happens at the provider, for example Authelia. The Cairn
 1. The mod or tool asks the server for a sign-in and gets a high-entropy polling secret (stored hashed on the server), a short user code, and a web address.
 2. It opens that address in the browser. On a computer without a browser, the user opens it elsewhere.
 3. The user signs in at their provider. Passkeys work, as this is a normal browser.
-4. The server's confirmation page shows: *"Connect Cairn Sync on Desk PC, profile 1, as alice?"*, displays the matching short code and exact rights being granted, and offers **"Use another account"** (clearing Cairn Server's session cookie and redirecting to the provider with `prompt=login`). Approval requires an explicit `POST` with CSRF protection (never auto-approved by visiting a link), and pending codes expire quickly (e.g., 10 minutes).
+4. The server's confirmation page shows: *"Connect Cairn Sync on Desk PC, profile 1, as alice?"*, displays the matching short code and exact rights being granted, and offers **"Use another account"** (clearing Cairn Server's session cookie and signing out at the provider first; phase 0 showed that `prompt=login` only asks the same user again, see [the results](claude-server-phase0-results.md)). Approval requires an explicit `POST` with CSRF protection (never auto-approved by visiting a link), and pending codes expire quickly (e.g., 10 minutes).
 5. The mod or tool, polling meanwhile, receives its token once approved.
 
 **Why server-mediated OIDC?** Making Cairn Server the single confidential OIDC web client (ASP.NET Core's built-in OIDC web authentication) works with **any** standard OIDC provider — no provider-side Device Flow, JWT access tokens, or custom scopes required. It also gives instant per-device revocation on the server, unifies sign-in across the mod and CLI, and prevents silent browser-cookie mix-ups across multiple profiles on one PC.
@@ -169,6 +169,7 @@ Authelia is the documented example. Any provider with standard OIDC should work 
 | Provider address, client ID, client secret | `https://auth.example.com`, `cairn`, … |
 | Permissions to ask for | `openid profile groups` |
 | Which claim makes an admin | Claim `groups` contains `cairn-admins` |
+| Logout page, only if the provider announces none (Authelia) | `https://auth.example.com/logout?rd={return}` |
 | Who may use the server (optional) | Claim `groups` contains `cairn-users`. Left out: everyone the provider lets in |
 
 - The server reads claims from the ID token and also asks the provider's userinfo endpoint (Authelia returns `groups` only there by default).
