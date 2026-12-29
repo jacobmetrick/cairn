@@ -21,7 +21,7 @@ public sealed class CairnDb(DbContextOptions<CairnDb> options) : DbContext(optio
         {
             t.ToTable("server_state", b => b.HasCheckConstraint("ck_server_state_only_row", "only_row"));
             t.HasKey(r => r.OnlyRow);
-            t.Property(r => r.OnlyRow).HasDefaultValue(true).ValueGeneratedNever();
+            t.Property(r => r.OnlyRow).ValueGeneratedNever();
         });
         model.Entity<UserRow>(t =>
         {

@@ -111,7 +111,7 @@ public sealed class FileTests
         Assert.Empty(server.IncomingFiles());
         Assert.Empty(server.StoredFiles());
         Assert.Equal(0L, await database.SqlAsync("select count(*) from user_files"));
-        Assert.DoesNotContain("Error:", server.Log.Text);
+        Assert.DoesNotMatch("(?m)^(Error|Critical): ", server.Log.Text);
     }
 
     [PostgresFact]

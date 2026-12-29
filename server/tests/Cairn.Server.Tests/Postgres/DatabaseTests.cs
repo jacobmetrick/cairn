@@ -11,7 +11,11 @@ public sealed class DatabaseTests
     {
         await using var database = await TestDatabase.CreateAsync();
         string? first, second;
-        await using (var server = await TestServer.StartAsync(database)) first = (string?)(await server.CallAsync(HttpMethod.Get, "/v1/info")).Json!["serverId"];
+        await using (var server = await TestServer.StartAsync(database))
+        {
+            first = (string?)(await server.CallAsync(HttpMethod.Get, "/v1/info")).Json!["serverId"];
+            Assert.DoesNotMatch("(?m)^(Warning|Error|Critical): ", server.Log.Text); // nothing to worry a host at the first start
+        }
         await using (var server = await TestServer.StartAsync(database)) second = (string?)(await server.CallAsync(HttpMethod.Get, "/v1/info")).Json!["serverId"];
         Assert.True(Guid.TryParse(first, out var id) && id != Guid.Empty);
         Assert.Equal(first, second);

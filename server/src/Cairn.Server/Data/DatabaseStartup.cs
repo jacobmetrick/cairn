@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 
 namespace Cairn.Server.Data;
@@ -20,6 +22,8 @@ public sealed class DatabaseStartup(IDbContextFactory<CairnDb> databases, CairnO
         await db.Database.ExecuteSqlAsync($"select pg_advisory_lock({LockNumber})", cancel);
         try
         {
+            // EF Core's list of changes. Made first: looking for it in an empty database would write errors to the log that are none.
+            await db.GetService<IHistoryRepository>().CreateIfNotExistsAsync(cancel);
             string[] known = db.Database.GetMigrations().ToArray();
             string[] applied = (await db.Database.GetAppliedMigrationsAsync(cancel)).ToArray();
             string[] unknown = applied.Except(known).ToArray();

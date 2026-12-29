@@ -30,7 +30,7 @@ namespace Cairn.Server.Data.Migrations
                 name: "server_state",
                 columns: table => new
                 {
-                    only_row = table.Column<bool>(type: "boolean", nullable: false, defaultValue: true),
+                    only_row = table.Column<bool>(type: "boolean", nullable: false),
                     server_id = table.Column<Guid>(type: "uuid", nullable: false),
                     cleanup_paused_until = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
                 },

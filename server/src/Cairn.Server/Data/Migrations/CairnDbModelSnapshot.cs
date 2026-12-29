@@ -74,7 +74,6 @@ namespace Cairn.Server.Data.Migrations
                 {
                     b.Property<bool>("OnlyRow")
                         .HasColumnType("boolean")
-                        .HasDefaultValue(true)
                         .HasColumnName("only_row");
 
                     b.Property<DateTime?>("CleanupPausedUntil")

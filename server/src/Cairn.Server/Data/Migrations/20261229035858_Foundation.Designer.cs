@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Cairn.Server.Data.Migrations
 {
     [DbContext(typeof(CairnDb))]
-    [Migration("20261229034839_Foundation")]
+    [Migration("20261229035858_Foundation")]
     partial class Foundation
     {
         /// <inheritdoc />
@@ -77,7 +77,6 @@ namespace Cairn.Server.Data.Migrations
                 {
                     b.Property<bool>("OnlyRow")
                         .HasColumnType("boolean")
-                        .HasDefaultValue(true)
                         .HasColumnName("only_row");
 
                     b.Property<DateTime?>("CleanupPausedUntil")
