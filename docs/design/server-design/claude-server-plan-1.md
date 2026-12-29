@@ -93,7 +93,8 @@ Built on 2026-12-28. `cairn-cli` reads its token from `CAIRN_TOKEN` until step 3
 
 ## 7. Phase 3: sign-in and hosting
 
-Built on 2026-12-28: 3.1 to 3.3, and the server's part of 3.4 (`pause-cleanup`, `resume-cleanup`, `restored`). Still open: the scripts of 3.4, and 3.5.
+Built on 2026-12-28, with the hosting example in [`server/deploy/`](../../../server/deploy/README.md). GitHub tests it as a host would use it, with a real Authelia. A security review followed, and its findings are fixed.
+Still open: no image is published, and the server hasn't run with LLDAP or on solomon yet.
 
 | Step | Work | Proof |
 |---|---|---|

@@ -22,6 +22,8 @@ design, `claude-server-plan-1.md` the plan, `claude-server-api-1.md` the API, `c
 - **Sign-in** (`SignIn/`): the server is the provider's client, and its pages at `/connect` ask before a computer is connected. Settings: `SignInOptions.cs`. ASP.NET Core drops the `iss` claim
   unless told to keep it, and users are recognised by it. The tests bring a small provider (`TestProvider`).
 - **The pages** have no scripts and escape everything a client says. Whatever they accept needs the form's own secret.
+- **Assume every caller means harm.** Strangers may send 16 KB at most; larger bodies need a token before they are read. One file is read at a time (`FileReading`), and `OneAtATime` limits what a user has under way.
+  A file counts as at least 4 KB. Whatever ends tokens also ends approved sign-ins (`Administration.EndAllAsync`).
 - **Host commands** (`HostCommands.cs`): `cairn-server help`. Without a provider, `dotnet run --project src/Cairn.Server -- dev-token NAME` makes a user and a token (Debug builds only).
 - **Errors:** throw `CairnError`, one method per reason; a new reason also goes into the API document, section 7. Its message holds no name, ID or token.
 - **Logs** never hold tokens, Steam IDs, player names or file names.
@@ -30,5 +32,6 @@ design, `claude-server-plan-1.md` the plan, `claude-server-api-1.md` the API, `c
 ## Checks
 
 - `t0.ps1`: builds and runs the tests that need nothing but .NET.
+- `deploy/` is the hosting example. `.github/workflows/server-deploy.yml` uses it as a host would: image, `setup.sh`, real Authelia, a scripted browser, backup and restore. `deploy/test/run.sh` is only for a throwaway computer.
 - Tests marked `[Trait("Needs", "Postgres")]` run on GitHub (`.github/workflows/server.yml`), or here with `CAIRN_TEST_POSTGRES` set to a
   connection string whose user may create schemas.
