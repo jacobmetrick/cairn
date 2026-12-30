@@ -101,7 +101,8 @@ Left out on purpose: saved searches, a seed finder, deck archetypes and a chart 
 
 ## 5. Phase 8: statistics
 
-**State, 2026-12-30: built** (`RunStatistics.cs`; the API document's section 11), except the release. All numbers are the same as a slow and simple count over the same files: 40 random made-up runs, and 200 real ones. STATE8
+**State, 2026-12-30: built** (`RunStatistics.cs`; the API document's section 11), except the release. All numbers are the same as a slow and simple count over the same files: 40 random made-up runs, and 200 real ones.
+GitHub's computer counts 20,800 runs in 60 to 80 ms by character, month and the like, and in 0.4 to 0.7 s by card, relic, potion or fight. Not tried yet: on the user's own runs, on their server.
 
 | Step | Work | Proof |
 |---|---|---|
