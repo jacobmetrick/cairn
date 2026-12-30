@@ -135,7 +135,7 @@ The descriptions (`recorder/workshop/description.txt`, `playback/workshop/descri
 - [ ] **Screenshots and a short video** (shot list: `docs/WORKSHOP-SHOTS.md`; the eight screenshots are taken and chosen, retaken with Playback 0.53.1, 2026-12-19; the video, recorded again with 0.53.1, is cut and approved the same day, `tapes\shots\video\cairn-video-2.mp4`, on YouTube as https://youtu.be/yXJHNveBl3I, unlisted: make it public with the items). Add them with the item page's "Add/edit images & videos": Run History with the
   tape icon and Show tape file; the overlay mid-fight (both skins); the floor strip; Back and turn seeks; Watch as in
   co-op; the Attention panel. Steam takes images and YouTube videos there; record a short clip of a seek and a Back.
-- [ ] **A pinned "Report problems here" discussion** on each item, pointing to the Discord server's #bug-reports and
+- [x] (done 2026-12-19, Cairn Sync 2026-12-29) **A pinned "Report problems here" discussion** on each item, pointing to the Discord server's #bug-reports and
   saying how to attach a tape, for players who stay on Steam.
 - [x] **Check the description's claims in the Steam test** (2026-12-18, Recorder 1.27.2, Playback 0.50.8). Over Steam, v0.115.0, a Mac hosting
   with the Recorder: a PC with no mods at all joined and played two fights; Cairn was added on the PC mid-run and it rejoined; then taken out, and it rejoined
