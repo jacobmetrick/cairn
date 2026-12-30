@@ -1,0 +1,161 @@
+# Cairn Server: plan for version 2 (draft 1)
+
+Written by Claude on 2026-12-30. It covers search, statistics, browsing in the game and sharing with teammates, from section 12.2 of
+[`gemini-server-design-3.md`](gemini-server-design-3.md) ("the design"). Version 1 and the public links are in [`claude-server-plan-1.md`](claude-server-plan-1.md), whose phases this plan continues.
+
+No code is written before the user says so. Section 10 lists what the user has to decide.
+
+## 1. How the work is cut
+
+| Phase | At its end | Released as (suggested) |
+|---|---|---|
+| 6. Read more | The server knows the cards, relics and floors of every run it stores | with phase 8 |
+| 7. Search | `cairn-cli list "char:ironclad relic:burning_blood result:win"` | with phase 8 |
+| 8. Statistics | Win rates, card picks, deadliest fights, from `cairn-cli` | Server 1.2 |
+| 9. In the game | A Cairn Sync screen to search the server and play a run from it | Cairn Sync 0.2, a new Playback |
+| 10. Teammates | One tape for one user, or all runs played together | Server 1.3, Cairn Sync 0.3 |
+| 11. Web pages (optional) | Search and statistics in a browser, also on a phone | Server 1.4 |
+
+- **The version stays 1.x.** Hosts follow the image tag `:1`. A server called 2.0 would stop their updates, and nothing here breaks what exists.
+- **The API stays `v1`.** Things are only added, so Cairn Sync 0.1.0 keeps working with every server below.
+- **Released database changes are never edited,** only added to. 1.1.0 is the first release that counts.
+- **Branch:** `server-v2`, in its own worktree. Fixes for 1.1.0 are made on `server-spec` and brought over. `server-v2` reaches `main` only after 1.1.0 is published.
+
+## 2. What was found out first
+
+Looked at on 2026-12-30: about 670 `.run` files in the test folders, game v0.103 to v0.115, and the tape format.
+
+| Found | Follows |
+|---|---|
+| A tape made by Recorder 1.13.0 or newer holds the same run entry that the game writes as `.run` (format spec 5.9) | One reader for both. Runs without a `.run` can be searched just as well |
+| Older tapes don't hold it | Without a `.run`, they are found by character, seed, date and result, but not by cards |
+| A run has about 31 cards and 18 relics at its end, and about 90 cards, 24 relics and 22 potions offered on the way (medians, co-op players together) | About 200 small rows per run. 20,000 runs are 4 million rows, which is little for Postgres |
+| Co-op `.run` files name players by Steam ID only, and not always in ID order (28 of 39 were) | The position in the file doesn't say which player is you: step 6.2 |
+| Each floor has damage taken, gold, the choices made, and which fight or event it was | Statistics by fight and by event are possible without reading the recording itself |
+| Runs are listed with `GET`, whose address can't carry a nested filter | Search becomes a call of its own, with `POST` |
+
+## 3. Phase 6: read more
+
+| Step | Work | Proof |
+|---|---|---|
+| 6.1 | One reader for the run entry, from a `.run` or from a tape: deck, relics, potions, badges, floors, choices, what ended the run. Limits on every list, as the file comes from anybody | Files of every game version from v0.103 on. A run with both gives the same facts from either. Made-up files with huge lists are cut or refused |
+| 6.2 | **Which player is you** in co-op. A tape says it: its player number is the place among the sorted Steam IDs. From one such run the server learns which ID is yours and finds it in the others | A co-op `.run` without a tape gets the right player once another run has shown it. Until then it is found by its run facts only, and counts in no card statistics |
+| 6.3 | New tables for your own seat: end of run, offers and choices, floors. Teammates' cards aren't stored | Reading everything again gives the same rows. Deleting a run deletes them |
+| 6.4 | Stored files are read again after the update, in the background, beside the calls | Measured with 20,000 made-up runs and on a copy of real ones. Search says when it isn't complete yet: "812 of 1,340 runs read" |
+
+- **If a run has both files,** the game's own `.run` counts, then the tape.
+- **Your Steam ID** is kept only as a keyed hash until phase 10, and never shown or logged. The `.run` files on the server's disk hold it anyway.
+- **IDs of cards and relics are kept as the game writes them,** mods' ones included. No list of known cards is built in. Step 6.1 also checks whether the game ever renamed any between versions.
+
+## 4. Phase 7: search
+
+| Step | Work | Proof |
+|---|---|---|
+| 7.1 | The filter in the `.proto`, and `SearchRuns` | The API document first, as in version 1. Old clients aren't affected |
+| 7.2 | Filters and sorting (below), in pages | Each filter against a slow, simple check over made-up runs. 20,000 runs: an answer within 200 ms on solomon |
+| 7.3 | Text search, read by the server, so that every client has the same one | `char:ironclad asc:15-20 relic:burning_blood -card:bash`. A mistake names the word that isn't understood |
+| 7.4 | `cairn-cli list` with filters, and output as JSON or CSV | Used on your own runs |
+
+**What can be asked for:**
+
+| Filter | |
+|---|---|
+| The run | Result, character, mode, custom, number of players, ascension, dates, game version, seed, modifiers, run time, floor reached |
+| Your cards, relics, potions | All of these, any of these, none of these. **At the end of the run,** or picked, offered and left, removed. Cards also with their upgrade |
+| What happened | What ended the run, a fight or event met on the way, badges |
+| Files | Has a tape, is a branch, not mine, from which computer |
+| **Sorting** | Date, run time, floor, score, number of relics, cards or badges |
+
+This covers everything [Run History Plus](https://github.com/MaT1g3R/sts2-mods/tree/master/run-history-plus) can filter and sort by.
+
+- **Only your own seat counts,** as decided. "With this relic" never finds a run in which only your teammate had it. For characters there are two filters: yours, and anyone's in the run.
+- **A search is a question about data, never a piece of SQL.** Its size is limited, it is stopped after a few seconds, and each user has one at a time.
+
+## 5. Phase 8: statistics
+
+| Step | Work | Proof |
+|---|---|---|
+| 8.1 | `GetStatistics`: a filter from phase 7, one grouping, a fixed set of numbers | Compared with a slow, simple count over the same files. 20,000 runs within a second on solomon |
+| 8.2 | `cairn-cli stats`, with JSON and CSV | Used on your own runs |
+| 8.3 | Release 1.2 | The server's release checklist |
+
+| Table | Numbers |
+|---|---|
+| Overview, also by character, ascension, mode, game version or month | Runs, wins, win rate, run time, floor reached, streaks |
+| Cards | Offered, picked, win rate when picked, win rate when left, in the final deck |
+| Relics, potions | Offered, picked, win rate with it; potions also used or thrown away |
+| Fights | How often, damage taken, turns, runs ended |
+| Events, rest sites | What you chose, and the win rate after it |
+
+- **Every rate comes with its number of runs** and the range it could really lie in. Three wins out of three isn't "100 %".
+- **What counts (suggested):** your own finished runs. Left out unless asked for: branches made by Take over, custom games, runs marked "not mine", the trash. Abandoned runs are counted, but apart from wins and losses.
+- **Only your own numbers.** Nothing compares users of a server, or shows one user's numbers to another.
+
+## 6. Phase 9: in the game
+
+| Step | Work | Proof |
+|---|---|---|
+| 9.1 | **Throwaway test first:** Cairn Sync hands a tape to Playback, which plays it, or opens its page. Through one public method with a version number, found by name, as the Recorder and Playback already work together | Both load orders, on every supported game version. Without Playback, or with an old one, the button says what is missing |
+| 9.2 | Pictures of the screen for the user to choose from, before it is built | The user picks one |
+| 9.3 | The screen: list, filters, text search, sorting. Mouse and controller | 1,000 runs without a stutter. The server away, slow, or too old for search: one plain sentence |
+| 9.4 | A tape is fetched when it is opened | Checked by its hash, as synced ones. Playing one from another computer works |
+| 9.5 | Setting: keep copies of all runs, or only of the newest | Runs not sent yet, and the Recorder's folder, are never touched |
+| 9.6 | Make, copy and withdraw a public link | Needs a new permission, so the player signs in once more, and the page names it |
+| 9.7 | English and Chinese texts, whole test, Workshop release | As in phase 4 |
+
+- **The screen belongs to Cairn Sync.** Playback stays free of network code apart from its links, and players without a server see nothing new.
+- **It shows the game's own names and pictures** for cards and relics. The tool and web pages have only IDs, so they turn `BURNING_BLOOD` into "Burning Blood".
+- **Statistics stay out of the game at first.** They need tables and charts, which a browser does better.
+- **Runs with only a `.run`** are listed too. Whether they can be shown as a full page, without a tape, is part of 9.1.
+
+## 7. Phase 10: teammates
+
+| Step | Work | Proof |
+|---|---|---|
+| 10.1 | Share one tape with one user of the server, and take it back. A list "shared with me" | The other user can open that tape and nothing else. Taken back: refused at the next call |
+| 10.2 | Prove your Steam account, by signing in at Steam's own page | A forged or repeated answer is refused. The ID is never shown or logged. The host can switch this off |
+| 10.3 | **Trusted teammate:** "this user may open my tapes of runs we both played", old and new ones | Only if **the owner's own** `.run` names the teammate's proven account. A matching seed and time alone gives nothing |
+| 10.4 | Both in `cairn-cli` and in the game's screen: next to a teammate's seat, "Play their view" | Two users, one co-op run, both directions |
+| 10.5 | A security review of all of it, then release | Everything found is fixed first |
+
+- **Shared runs aren't yours.** They don't appear among your runs, in your statistics or in your storage.
+- **Only tapes, never a `.run`,** as it holds Steam IDs. To someone who didn't play in the run, only tapes that promise to hold none (capability 14), like public links.
+- **It stops** when the owner takes it back, moves the run to the trash or is blocked. A tape already downloaded can't be taken back, and the sharing page says so.
+- **Finding a user:** by their exact name, or from a run you both uploaded. There is no list of the server's users.
+- **10.2 is the server's first connection to the outside** besides the sign-in provider. It happens only when a user presses the button.
+
+## 8. Phase 11: web pages (optional)
+
+| Step | Work | Proof |
+|---|---|---|
+| 11.1 | Sign-in for the browser, with a session of its own that may only read | Ends by itself, on sign-out, and when the user is blocked. A security review, as this is a new way in |
+| 11.2 | Search, one run's page, statistics. Made by the server, without scripts, like the sign-in pages | On a computer and a phone. Texts from tapes can't break the page |
+
+It comes last because it adds a new way in, and nothing else needs it.
+
+## 9. What can run side by side
+
+- **9.1 at any time,** also beside phase 6. It is the riskiest unknown, so the earlier the better.
+- **8.1 and 9.2** once 7.1 is settled.
+- **10.1** once phase 6 is done. It doesn't need search.
+
+Everything else builds on the step before it. Steps side by side need separate worktrees and may not touch the same files.
+
+**Checks run where they did:** fast tests in `server/t0.ps1`, Postgres and hosting on GitHub, the game in `sts2-envs` with at most four games at once.
+
+## 10. For the user to decide
+
+| # | Question | Suggested |
+|---|---|---|
+| 1 | Web pages for search and statistics? | Yes, but last. Until then statistics come from `cairn-cli` only |
+| 2 | The order: statistics before the game screen, or after it? | Before. They build on search directly, and are quick to try on your real runs |
+| 3 | What counts in statistics by default (section 5)? | Finished runs of your own, without branches and custom games. Abandoned ones counted apart |
+| 4 | Copies on each computer: all runs, as now, or only the newest? | All by default, as 1,000 runs take about 43 MB and play without a connection. "Only the newest" as a setting |
+| 5 | Teammates: single tapes and trusted teammates, or single tapes only at first? | Both. Trust needs the Steam sign-in, so it is the larger half |
+
+**Also needs a yes each time,** as before: merging into `main`, a server release, updating solomon, and each Workshop upload.
+
+## 11. Not in this plan
+
+Everything of version 3 (design 12.3): the standalone app, loadouts, game versions, Steam downloads, unfinished runs, mid-run saves, meta progress, sts2env, MCP and local accounts.
+MCP can use the filter of phase 7 as it is. Comparing players, rankings and public profiles aren't planned at all.
