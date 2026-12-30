@@ -135,7 +135,7 @@ It also runs on solomon since 2026-12-29, built from the repository, behind a Ca
 
 Making a link inside the game waits for version 2. Until then, `cairn-cli share` does it.
 
-**State, 2026-12-30:** 5.1 is built, with `cairn-cli share`, `links` and `unshare`. Decided while building: a link also stops while its user is blocked; the host can switch links off (`Cairn__PublicLinks`); restoring a backup ends all links, as withdrawn ones could come back; 60 requests a minute from one address, and 1000 links per user; a sign-in from before has to be made again, as it lacks the right. 5.2 waits for the new version on a server that can be reached from the internet.
+**State, 2026-12-30:** 5.1 is built, with `cairn-cli share`, `links` and `unshare`. Decided while building: a link also stops while its user is blocked; the host can switch links off (`Cairn__PublicLinks`); restoring a backup ends all links, as withdrawn ones could come back; 60 requests a minute from one address, and 1000 links per user; a sign-in from before has to be made again, as it lacks the right. **5.2 is done too:** on the user's own server, a link to a real run opened and played in the game with Playback's "Open from link…", gave a stranger the same bytes, and answered 404 right after it was withdrawn.
 
 ## 10. What can run side by side
 
