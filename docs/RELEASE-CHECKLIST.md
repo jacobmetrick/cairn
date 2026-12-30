@@ -1,7 +1,7 @@
 # Release checklist
 
-For every upload of Cairn Recorder, Cairn Playback or Cairn Sync to the Steam Workshop, private or public. Cairn Sync is left out until it has a thumbnail
-(`sync\workshop\image.png`); its first upload makes the item, whose number then goes into `sync\workshop\mod_id.txt` in git, before its Chinese page can be set. `tools\release.ps1` does
+For every upload of Cairn Recorder, Cairn Playback or Cairn Sync to the Steam Workshop, private or public. A mod's first upload
+makes its item and is done by hand (`docs/WORKSHOP-READINESS.md`, "A new item"). `tools\release.ps1` does
 the steps that can be scripted; this list is what makes a release complete. Background on the uploader, the review and the
 item pages: `docs/WORKSHOP-READINESS.md`. **Every upload needs the user's yes, each time.**
 

@@ -48,11 +48,12 @@ with rule numbers). The sources are in `recorder/workshop/` and `playback/worksh
 |---|---|
 | Cairn Recorder | [3858283570](https://steamcommunity.com/sharedfiles/filedetails/?id=3858283570) |
 | Cairn Playback | [3858288988](https://steamcommunity.com/sharedfiles/filedetails/?id=3858288988) |
+| Cairn Sync (private) | [3866212214](https://steamcommunity.com/sharedfiles/filedetails/?id=3866212214) |
 
 **The steps of a release are in `docs/RELEASE-CHECKLIST.md`** (`tools\release.ps1` does the scripted ones). An upload needs the
 user's yes each time. What is particular to this stage:
 
-- **A new item** (a first upload, not in `release.ps1`): stage with `tools\stage-workshop.ps1`, `ModUploader.exe upload -w
+- **A new item** (a first upload, not in `release.ps1`, which reads the item's number for the tag before it uploads and stops): stage with `tools\stage-workshop.ps1`, `ModUploader.exe upload -w
   <workspace>`, then copy the new `mod_id.txt` into `<mod>/workshop/` and commit it.
 - **Before going public**, delete all GitHub releases but the newest of each mod and tidy the items' old change notes (`docs/RELEASE-CHECKLIST.md`, "Going public").
 - **Go public** only after both mods are `approved`, private Workshop subscription testing passes in
@@ -165,3 +166,5 @@ The descriptions (`recorder/workshop/description.txt`, `playback/workshop/descri
   no longer runs in one frame; and no line says who played a run (0.59.4, never uploaded). The Recorder stayed at 1.29.0, the texts are unchanged. **Approved** within half an hour, no rules named.
 - **Recorder 1.30.0, uploaded 2026-12-29** (UTC; tag `recorder-v1.30.0` on `94dd7d5`; solomon passed on that commit): it notes on the player's computer which game profile each new tape was played on
   (`data/tape-profiles.json`, `../src/CLAUDE.md`). Playback stayed at 0.59.5, the texts are unchanged. **Approved** within 35 minutes, no rules named. Left: seen in the real game, and in co-op.
+- **Cairn Sync 0.1.0, uploaded 2026-12-30** (UTC; tag `sync-v0.1.0` on `0b6a87a`; solomon passed on that commit): the first version, a new **private** item. Uploaded and tagged by hand, as every first upload. Left: the review,
+  the subscribed copy in the real game, Playback 0.60.0 (0.59.5 doesn't list synced runs), then public.

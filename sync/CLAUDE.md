@@ -2,7 +2,7 @@
 
 The mod that keeps the Recorder's tapes on a Cairn Server and brings them to the player's other computers. Mod ID `CairnSync`, name "Cairn
 Sync"; both are final. Design: `../docs/design/server-design/gemini-server-design-3.md` 5.1; plan and state:
-`../docs/design/server-design/claude-server-plan-1.md` section 8. **Not released.**
+`../docs/design/server-design/claude-server-plan-1.md` section 8. **On the Workshop as a private item** since 2026-12-30 (0.1.0).
 
 - **One build for every supported game version,** built, checked and packaged as the Recorder (`../src/CLAUDE.md`, "What differs between game versions").
 - **Storage:** `ModFiles.For("CairnSync")`, opened as the mod loads, never later: Playback reads this storage, and the first to open a mod's
