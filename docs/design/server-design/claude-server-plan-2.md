@@ -1,8 +1,8 @@
-# Cairn Server: plan for version 2 (draft 5)
+# Cairn Server: plan for version 2 (draft 6)
 
 Written by Claude on 2026-12-30. It covers search, statistics and browsing in the game, from section 12.2 of
 [`gemini-server-design-3.md`](gemini-server-design-3.md) ("the design"). Version 1 and the public links are in [`claude-server-plan-1.md`](claude-server-plan-1.md), whose phases this plan continues.
-Draft 5 takes in [Gemini's review](gemini-server-plan-2-response.md) of draft 1.
+It takes in Gemini's [first](gemini-server-plan-2-response.md) and [second](gemini-server-plan-2-response-2.md) review; [my answer](claude-server-plan-2-response.md) to the first says why some points were solved differently.
 
 No code is written before the user says so. Section 9 lists what the user decided on 2026-12-30.
 
@@ -43,10 +43,11 @@ Looked at on 2026-12-30: about 670 `.run` files in the test folders, game v0.103
 | 6.3 | New tables for your own seat: end of run, offers and choices, floors. Teammates' cards aren't stored | Reading everything again gives the same rows. Nothing doubled or left over when a `.run` arrives after its tape, an original `.run` replaces one from the mod, two entries turn out to be one run, or a run is deleted |
 | 6.4 | Stored files are read again after the update, in the background, beside the calls | Measured with 20,000 made-up runs and on a copy of real ones. Uploads meanwhile don't wait noticeably. Search says when it isn't complete yet: "812 of 1,340 runs read" |
 
-- **Reading again is silent.** Today it gives each run a new change number, so every computer would fetch the whole list again. From now on only a run whose answer in the API really changed gets one.
+- **Reading again is silent.** Today it gives each run a new change number, so every computer would fetch the whole list again. From now on the run as the API shows it is compared before and after, and only one that differs gets a new number. The same goes for teammates' runs.
 - **One bad file doesn't stop the rest.** Today an unexpected error ends the reading until the next start, which then fails at the same file. It is logged and left out instead.
-- **Rules for 6.2:** nothing is learned from files marked "not mine" or from Take over branches. Somebody may play on more than one Steam account, so a user can have several IDs. If none or more than one of them is in a run, it stays undecided.
-  When an ID is learned, or a mark changes, the user's undecided runs are looked at again.
+- **Rules for 6.2:** a run teaches an ID only through its own tape. It must not be a Take over branch or in the trash, and neither its tape nor its `.run` marked "not mine". A run without a tape never teaches one, so the order of uploads doesn't matter.
+  The hash of the ID is stored with each tape or `.run` when it is read, so nothing has to be read from disk again. Tapes from before capability 14 name the ID themselves. Somebody may play on more than one Steam account, so a user can have several IDs. If none or more than one of them is in a run, it stays undecided.
+  When a run arrives, goes into the trash or is deleted, or a mark changes, the known IDs are worked out again, and the user's undecided runs are looked at again.
 - **If a run has both files,** the game's own `.run` counts, then the tape.
 - **Your Steam IDs** are kept only as keyed hashes, and never shown or logged. The key lies in the database, so that a restored backup still knows them. The `.run` files on the server's disk hold the IDs anyway.
 - **IDs are kept as the game writes them,** mods' ones included. No list of known cards is built in. Step 6.1 also checks whether the game ever renamed any between versions. `NONE.…`, which the game writes when no fight or event ended the run, counts as nothing.
@@ -58,8 +59,8 @@ Looked at on 2026-12-30: about 670 `.run` files in the test folders, game v0.103
 | 7.1 | The filter in the `.proto`, and `SearchRuns`. It takes a filter, a search text, or both, and then both must fit | The API document first, as in version 1. Old clients aren't affected |
 | 7.2 | Filters and sorting (below), in pages | Each filter against a slow, simple check over made-up runs. 20,000 runs: an answer within 200 ms on solomon |
 | 7.3 | Text search, read by the server, so that every client has the same one | `char:ironclad asc:15-20 relic:burning_blood -card:bash`. A mistake names the word that isn't understood |
-| 7.4 | **Which floor.** An answer names the floors that fit: where the card was picked, the fight was met or the run ended | The floors of a search for a fight are those of the `.run` |
-| 7.5 | A star and a short note on a run, to find it again: `star:yes`, `note:"comeback"` | They survive a merge, the trash, a backup, and reading everything again. Nobody else sees them |
+| 7.4 | **Which floor.** An answer names the floors that fit: where the card was picked, the fight was met or the run ended. For each it says which of the run's tapes can be played from there, if any | Against Playback's own list of floors, on tapes that start mid-run, have a gap, or are a branch |
+| 7.5 | A star and a short note on a run, to find it again: `star:yes`, `note:"comeback"` | They survive the trash, a backup, and reading everything again, and are in the export. If two entries turn out to be one run, it keeps the star and both notes. Nobody else sees them |
 | 7.6 | `cairn-cli list` with filters, and output as JSON or CSV | Used on your own runs |
 
 **What can be asked for:**
@@ -84,8 +85,9 @@ Looked at on 2026-12-30: about 670 `.run` files in the test folders, game v0.103
 
 Left out on purpose: saved searches, a seed finder, deck archetypes and a chart builder. They can follow if they are missed.
 
-- **Short names:** `relic:burning_blood` means `RELIC.BURNING_BLOOD`, in capitals or not. What holds a dot is taken as it is. Badges and rest-site choices have no such prefix in the game's files. `card:strike*` finds every card that begins so.
+- **Short names:** `relic:burning_blood` means `RELIC.BURNING_BLOOD`, in capitals or not. What holds a dot is taken as it is. Badges and rest-site choices have no such prefix in the game's files. `card:strike*` finds every card that begins so. A star works only at the end, and other signs mean themselves.
 - **Upgrades:** `card:bash+` is upgraded at least once, `card:bash+4` at least four times, as a few cards go that far. Enchantments are stored from the start. Filters for them, and for "at least three of this card", can follow.
+- **Floors are counted as the game does,** from 1 through all acts. An event's fight is on the event's floor, so playing from there starts with the event. A floor is missing on a tape that starts mid-run, or if it was played on a computer without the Recorder. A branch holds all floors, as Take over copies the tape so far.
 - **A flat list.** A branch is an answer of its own, not listed below the run it came from, as it may fit when that one doesn't.
 - **Sorting is stable:** runs without a value, such as a score, come last, and equal ones are ordered by their ID, so that no page repeats or skips a run.
 - **Only your own seat counts,** as decided. "With this relic" never finds a run in which only your teammate had it. For characters there are two filters: yours, and anyone's in the run.
