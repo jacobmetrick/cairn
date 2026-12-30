@@ -16,6 +16,7 @@ Written by Claude on 2026-12-28, for version 1. It proposes the tables behind [t
 | `user_files` | "This user sent this file" | No |
 | `runs` | One user's entry for one run | Yes, except the trash and the change number |
 | `tapes`, `run_files` | A registered file, and what was read from it | Partly: not the name, the "not mine" mark and the upload time |
+| `run_details`, `run_items`, `run_rooms` (plan 2) | What the game's own account of a run says: the user's own seat, each card, relic, potion and choice, each room. For search and statistics | Yes |
 | `purged_runs`, `purge_marks` | What was deleted for good: for syncing, and for refusing new uploads | No |
 | `upload_problems` | A refused upload, kept for 30 days | No |
 | `links` (1.1) | A public link | No |
@@ -78,7 +79,9 @@ If a change affects several users, as when a teammate uploads their seat, their 
 
 ## 5. Later versions
 
-- **Search and statistics (2):** new tables per seat for cards, relics and floors, filled by reading the stored files again. `read_by` says which files an older reader has read.
+- **Search and statistics (2),** phase 6 built on 2026-12-30: `run_details`, `run_items` and `run_rooms` hold the user's own seat only. A worker fills them from the stored files, beside the calls.
+  `runs.details_by` says which version of the reader did it; a change to a run's files or marks sets it to 0. None of it is part of what clients sync, so it never raises a change number.
+  `run_files.players` holds the players as keyed hashes, sorted by their account IDs, and `server_state.player_key` the key. Which of them a user is isn't stored: it is worked out from the runs with a tape of their own.
 - **Sharing with teammates (2):** tables for Steam accounts, trust and single permissions.
 - **Game versions and mods (3):** they use `files` and `user_files` as they are.
 

@@ -20,7 +20,10 @@ design, `claude-server-plan-1.md` the plan, `claude-server-plan-2.md` the plan f
 - **Settings** are in `CairnOptions.cs` (section `Cairn`, or `Cairn__Name` as an environment variable). `Database` and `DataFolder` are needed.
 - **Files:** an upload and the clean-up take the same database lock on the hash, and an upload the user's row before it. Keep that order.
 - **A change to runs** goes through `RunChange`, which takes the locks in one order and gives every run whose answer changes a new number. Teammates' runs count too.
-- **When the readers learn more,** raise `TapeInspector.Version`: stored files are then read again at the next start.
+- **When the readers learn more,** raise `TapeInspector.Version`: stored files are then read again at the next start. Clients only hear of runs whose answer changed.
+- **Cards, relics and floors** (`RunEntry.cs` reads them, `RunDetails.cs` stores them, in the background): only the user's own seat. If it reads more, raise `RunEntry.Version`. Whatever changes a run's files or marks sets `DetailsBy` to 0.
+  With each new game version, look at the game's `RunHistory` migrations for renamed IDs (`RunEntry.Names`).
+- **Steam IDs** are in the database only as `ServerIdentity.PlayerHash`.
 - **Sign-in** (`SignIn/`): the server is the provider's client, and its pages at `/connect` ask before a computer is connected. Settings: `SignInOptions.cs`. ASP.NET Core drops the `iss` claim
   unless told to keep it, and users are recognised by it. The tests bring a small provider (`TestProvider`).
 - **The pages** have no scripts and escape everything a client says. Whatever they accept needs the form's own secret.
@@ -38,4 +41,4 @@ design, `claude-server-plan-1.md` the plan, `claude-server-plan-2.md` the plan f
 - `t0.ps1`: builds and runs the tests that need nothing but .NET.
 - `deploy/` is the hosting example. `.github/workflows/server-deploy.yml` uses it as a host would: image, `setup.sh`, real Authelia, a scripted browser, backup and restore. `deploy/test/run.sh` is only for a throwaway computer.
 - Tests marked `[Trait("Needs", "Postgres")]` run on GitHub (`.github/workflows/server.yml`), or here with `CAIRN_TEST_POSTGRES` set to a
-  connection string whose user may create schemas.
+  connection string whose user may create schemas. How long things take with many runs: `gh workflow run server.yml --ref BRANCH -f measure=20000`.

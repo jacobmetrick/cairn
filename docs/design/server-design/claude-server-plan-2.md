@@ -36,6 +36,9 @@ Looked at on 2026-12-30: about 670 `.run` files in the test folders, game v0.103
 
 ## 3. Phase 6: read more
 
+**State, 2026-12-30: built** (`RunEntry.cs`, `RunDetails.cs`). The reader took 4,000 real `.run` files of game v0.103 to v0.115. On GitHub's computer, 20,710 runs were worked out in 202 s, 10 ms each, while uploads went on at a median of 29 ms; the tables then take about 750 MB with their indexes.
+It became a worker beside the calls instead of a part of registering, so none of it can give a run a new change number. That search says how many runs are read comes with phase 7.
+
 | Step | Work | Proof |
 |---|---|---|
 | 6.1 | One reader for the run entry, from a `.run` or from a tape: deck, relics, potions, badges, floors, choices, what ended the run. Limits on every list, as the file comes from anybody | Files of every game version from v0.103 on. A run with both gives the same facts from either. Made-up files with huge lists are cut or refused |
@@ -50,9 +53,11 @@ Looked at on 2026-12-30: about 670 `.run` files in the test folders, game v0.103
   When a run arrives, goes into the trash or is deleted, or a mark changes, the known IDs are worked out again, and the user's undecided runs are looked at again.
 - **If a run has both files,** the game's own `.run` counts, then the tape.
 - **Your Steam IDs** are kept only as keyed hashes, and never shown or logged. The key lies in the database, so that a restored backup still knows them. The `.run` files on the server's disk hold the IDs anyway.
-- **IDs are kept as the game writes them,** mods' ones included. No list of known cards is built in. Step 6.1 also checks whether the game ever renamed any between versions. `NONE.…`, which the game writes when no fight or event ended the run, counts as nothing.
+- **IDs are kept as the game writes them,** mods' ones included. No list of known cards is built in. **Renamed ones become today's,** by the version of the file: the game does the same when it loads an old `.run`, and had renamed three cards and one fight up to v0.115. Each new game version has to be looked at for more. `NONE.…`, which the game writes when no fight or event ended the run, counts as nothing.
 
 ## 4. Phase 7: search
+
+**State, 2026-12-30: begun.** Written so far: the API only (`server/proto/cairn/v1/search.proto`, `AnnotateRun` and two fields in `runs.proto`). Next: `Runs/RunSearch.cs` (filter, sorting, pages, floors), the search text, `tapes.floors`, stars and notes, `features: search`, `cairn-cli list`, then the API document's section 10.
 
 | Step | Work | Proof |
 |---|---|---|
