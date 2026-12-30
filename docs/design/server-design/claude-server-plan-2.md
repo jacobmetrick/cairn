@@ -1,4 +1,4 @@
-# Cairn Server: plan for version 2 (draft 2)
+# Cairn Server: plan for version 2 (draft 3)
 
 Written by Claude on 2026-12-30. It covers search, statistics, browsing in the game and sharing with teammates, from section 12.2 of
 [`gemini-server-design-3.md`](gemini-server-design-3.md) ("the design"). Version 1 and the public links are in [`claude-server-plan-1.md`](claude-server-plan-1.md), whose phases this plan continues.
@@ -13,7 +13,7 @@ No code is written before the user says so. Section 10 lists what the user decid
 | 7. Search | `cairn-cli list "char:ironclad relic:burning_blood result:win"` | with phase 8 |
 | 8. Statistics | Win rates, card picks, deadliest fights, from `cairn-cli` | Server 1.2 |
 | 9. In the game | A Cairn Sync screen to search the server and play a run from it | Cairn Sync 0.2, a new Playback |
-| 10. Sharing on the server | One tape for one user | Server 1.3, Cairn Sync 0.3 |
+| 10. Sharing on the server | One tape, or all your co-op tapes, for one user | Server 1.3, Cairn Sync 0.3 |
 | 11. Web pages (optional) | Search and statistics in a browser, also on a phone | Server 1.4 |
 
 - **The version stays 1.x.** Hosts follow the image tag `:1`. A server called 2.0 would stop their updates, and nothing here breaks what exists.
@@ -98,10 +98,11 @@ Left out on purpose: saved searches, a seed finder, deck archetypes and a chart 
 | Relics, potions | Offered, picked, win rate with it; potions also used or thrown away |
 | Fights | How often, damage taken, turns, runs ended |
 | Events, rest sites | What you chose, and the win rate after it |
+| Teammates | Runs, wins and win rate with each user of this server who has uploaded the same runs |
 
 - **Every rate comes with its number of runs** and the range it could really lie in. Three wins out of three isn't "100 %".
 - **What counts (suggested):** your own finished runs. Left out unless asked for: branches made by Take over, custom games, runs marked "not mine", the trash. Abandoned runs are counted, but apart from wins and losses.
-- **Only your own numbers.** Nothing compares users of a server, or shows one user's numbers to another.
+- **Only your own numbers.** The table of teammates is counted from your own runs too. Nobody sees another user's numbers, unless that user allows it (phase 10).
 
 ## 6. Phase 9: in the game
 
@@ -130,15 +131,17 @@ So sharing is mostly for people who **have no tape of the run:** a teammate who 
 | Step | Work | Proof |
 |---|---|---|
 | 10.1 | Share one tape with one user of the server, and take it back. A list "shared with me" | The other user can open that tape and nothing else. Taken back: refused at the next call |
-| 10.2 | In `cairn-cli` and in the game's screen | Two users, both directions. Next to a run that a teammate has uploaded too: "Share my tape with them" |
-| 10.3 | A security review, then release | Everything found is fixed first |
+| 10.2 | **Trusted teammate:** "this user may open the tapes of all my co-op runs", old and new ones. Separately: "and see my statistics" | Solo runs stay closed. A new co-op run is open to them without doing anything. Taken back: all of it is refused at once |
+| 10.3 | In `cairn-cli` and in the game's screen | Two users, both directions. Next to a run that a teammate has uploaded too: "Share my tape with them" |
+| 10.4 | A security review, then release | Everything found is fixed first |
 
 - **Shared runs aren't yours.** They don't appear among your runs, in your statistics or in your storage.
 - **Only tapes that promise to hold no Steam IDs** (capability 14), like public links. Never a `.run`.
 - **It stops** when the owner takes it back, moves the run to the trash or is blocked. A tape already downloaded can't be taken back, and the sharing page says so.
 - **Finding a user:** by their exact name, or from a run you both uploaded. There is no list of the server's users.
 
-**Suggested to leave out: trusted teammates** ("may open all my tapes of runs we both played", design 12.2). It needs proof of each user's Steam account, a sign-in at Steam, and the server's first connection to the outside, and mostly gives what everybody's own tape shows already. It can be added later without changing anything here.
+**No Steam sign-in.** The design (12.2) let a trusted teammate open only runs that both had played, which needed proof of each user's Steam account. Here the owner picks a user and trusts them with all co-op tapes, so there is nothing to prove, and the server needs no connection to Steam.
+The price: with several groups of friends, each trusted user can also open the runs with the others.
 
 ## 8. Phase 11: web pages (optional)
 
@@ -169,13 +172,13 @@ Decided by the user on 2026-12-30:
 | 2 | Statistics before the game screen, or after it? | Before |
 | 3 | What counts in statistics by default (section 5)? | Finished runs of your own, without branches and custom games. Abandoned ones counted apart |
 | 4 | Copies on each computer | All by default. "Only the newest" as a setting |
+| 6 | Beyond Run History Plus: naming the floor and playing from it (7.4, 9.4), stars and notes (7.5) | Yes. Saved searches, a seed finder, archetypes and a chart builder can wait |
 
 Suggested since, and not decided yet:
 
 | # | Question | Suggested |
 |---|---|---|
-| 5 | Teammates: single tapes and trusted teammates, or single tapes only? | Single tapes only. Draft 1 suggested both, but forgot that one's own tape shows every seat |
-| 6 | Beyond Run History Plus: naming the floor and playing from it (7.4, 9.4), and stars and notes (7.5)? | Both |
+| 5 | Trusted teammates (10.2)? | Yes, in this simpler form: all co-op tapes for a chosen user, without a Steam sign-in |
 
 **Also needs a yes each time,** as before: merging into `main`, a server release, updating solomon, and each Workshop upload.
 
