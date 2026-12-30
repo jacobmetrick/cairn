@@ -4,20 +4,28 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
-const names = { recorder: 'Cairn Recorder', playback: 'Cairn Playback' };
+const names = { recorder: 'Cairn Recorder', playback: 'Cairn Playback', sync: 'Cairn Sync' };
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
 
-/** What a release tag holds: the change note and the Workshop item, as they were uploaded. */
-export function readRelease(tag, show = path => git('show', `refs/tags/${path}`)) {
-  const m = /^(recorder|playback)-v(\d+\.\d+\.\d+)$/.exec(tag);
+/**
+ * What a release tag holds: the change note and the Workshop item, as they were uploaded. A mod's first version was uploaded as a private item, so its
+ * tag has no item number: then the item is the one of the checked out commit, and first/MOD.txt says what the mod is, in place of "First version.".
+ */
+export function readRelease(tag, show = path => git('show', path.startsWith('HEAD:') ? path : `refs/tags/${path}`)) {
+  const m = /^(recorder|playback|sync)-v(\d+\.\d+\.\d+)$/.exec(tag);
   if (!m) throw new Error(`"${tag}" is not a release tag, such as playback-v0.59.0`);
   const [, mod, version] = m;
-  const { changeNote, visibility } = JSON.parse(show(`${tag}:${mod}/workshop/workshop.json`));
-  const item = show(`${tag}:${mod}/workshop/mod_id.txt`).trim();
+  let { changeNote, visibility } = JSON.parse(show(`${tag}:${mod}/workshop/workshop.json`));
+  const first = changeNote?.trim() === 'First version.';
+  if (first) {
+    changeNote = show(`HEAD:tools/announce/first/${mod}.txt`);
+    ({ visibility } = JSON.parse(show(`HEAD:${mod}/workshop/workshop.json`)));
+  }
+  const item = show(`${first ? 'HEAD' : tag}:${mod}/workshop/mod_id.txt`).trim();
   if (visibility !== 'public') throw new Error(`${tag}: its Workshop item is not public`);
   if (!changeNote?.trim()) throw new Error(`${tag} has no change note`);
   if (!/^\d+$/.test(item)) throw new Error(`${tag}: no Workshop item number`);
-  return { title: `${names[mod]} ${version}`, note: changeNote.trim(), url: `https://steamcommunity.com/sharedfiles/filedetails/?id=${item}` };
+  return { title: `${names[mod]} ${version}`, note: changeNote.trim(), url: `https://steamcommunity.com/sharedfiles/filedetails/?id=${item}`, ...(first && { first }) };
 }
 
 /** The Discord message: one box per mod, linking only to the Workshop. */
@@ -29,7 +37,7 @@ export function buildMessage(releases) {
     throw new Error('the change notes are too long for one Discord message: announce the mods one at a time');
   return {
     username: 'Cairn',
-    content: `${releases.map(r => `**${r.title}**`).join(' and ')} ${releases.length > 1 ? 'are' : 'is'} out on the Steam Workshop. Steam updates subscribed mods by itself.`,
+    content: `${releases.map(r => `**${r.first ? 'New mod: ' : ''}${r.title}**`).join(releases.some(r => r.first) ? ', and ' : ' and ')} ${releases.length > 1 ? 'are' : 'is'} out on the Steam Workshop. Steam updates subscribed mods by itself.`,
     embeds,
     allowed_mentions: { parse: [] },   // a note can never ping anyone
   };

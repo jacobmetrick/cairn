@@ -11,6 +11,14 @@ for (const bad of ['main', 'playback-v1', '--post', 'recorder-v1.2.3;ls']) asser
 assert.throws(() => readRelease('recorder-v1.0.0', files({ visibility: 'private' })), /not public/);
 assert.throws(() => readRelease('recorder-v1.0.0', files({ changeNote: ' ' })), /no change note/);
 
+// A mod's first version: its tag is of the private item, so what is public now counts.
+const first = (visibility = 'public') => path => path.startsWith('HEAD:') ? path.endsWith('mod_id.txt') ? '456\n' : path.endsWith('.txt') ? 'What it is.\n' : JSON.stringify({ visibility })
+  : path.endsWith('workshop.json') ? JSON.stringify({ visibility: 'private', changeNote: 'First version.' }) : assert.fail(path);
+const born = readRelease('sync-v0.1.0', first());
+assert.deepEqual(born, { title: 'Cairn Sync 0.1.0', note: 'What it is.', url: 'https://steamcommunity.com/sharedfiles/filedetails/?id=456', first: true });
+assert.throws(() => readRelease('sync-v0.1.0', first('private')), /not public/);
+assert.match(buildMessage([born, one]).content, /^\*\*New mod: Cairn Sync 0\.1\.0\*\*, and \*\*Cairn Playback 0\.59\.0\*\* are out/);
+
 const two = buildMessage([readRelease('recorder-v1.29.0', files()), one]);
 assert.match(two.content, /^\*\*Cairn Recorder 1\.29\.0\*\* and \*\*Cairn Playback 0\.59\.0\*\* are out/);
 assert.match(buildMessage([one]).content, / is out/);

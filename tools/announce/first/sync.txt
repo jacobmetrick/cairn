@@ -1,0 +1,1 @@
+Keeps the runs recorded by Cairn Recorder on a Cairn Server, and brings them to your other computers. It needs a server that you or a friend hosts: there is no public one. The mod's page links to the hosting guide.

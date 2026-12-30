@@ -11,6 +11,8 @@ gh workflow run announce.yml -R jacobmetrick/cairn -f tags="recorder-v1.29.0 pla
 gh workflow run announce.yml -R jacobmetrick/cairn -f tags="recorder-v1.29.0 playback-v0.59.0" -f post=true
 ```
 
+A mod's first version, whose change note is only "First version.", is announced as a new mod with the text in `first/MOD.txt`.
+
 The same preview here: `node tools/announce/announce.mjs playback-v0.59.0`. Running it twice with `post=true` posts twice.
 If a run says "no answer from Discord", look in the channel before running it again. In a Discord "Announcement" channel that other
 servers follow, someone still has to click Publish there.
