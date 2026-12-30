@@ -24,6 +24,7 @@ design, `claude-server-plan-1.md` the plan, `claude-server-plan-2.md` the plan f
 - **Cards, relics and floors** (`RunEntry.cs` reads them, `RunDetails.cs` stores them, in the background): only the user's own seat. If it reads more, raise `RunEntry.Version`. Whatever changes a run's files or marks sets `DetailsBy` to 0.
   With each new game version, look at the game's `RunHistory` migrations for renamed IDs (`RunEntry.Names`).
 - **Search** (`RunSearch.cs`; `SearchText.cs` reads what people type): a condition becomes an expression with its values as parameters, never SQL text. A new one goes into `search.proto`, `Fits`, `Needs` (what must be known for it), the API document's section 10 and the tool's help.
+- **Statistics** (`RunStatistics.cs`): which runs count is a search question. `StatisticsTests` counts the same slowly from the files; with `CAIRN_RUN_FILES` set to a folder of `.run` files, also over real ones.
 - **Steam IDs** are in the database only as `ServerIdentity.PlayerHash`.
 - **Sign-in** (`SignIn/`): the server is the provider's client, and its pages at `/connect` ask before a computer is connected. Settings: `SignInOptions.cs`. ASP.NET Core drops the `iss` claim
   unless told to keep it, and users are recognised by it. The tests bring a small provider (`TestProvider`).

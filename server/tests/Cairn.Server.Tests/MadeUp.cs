@@ -35,6 +35,8 @@ internal sealed record MadeUp
     /// <summary>Another name for CARD.LEFT_ONE of the second floor, and for the fight there.</summary>
     public string Offered { get; init; } = "CARD.LEFT_ONE";
     public string Fight { get; init; } = "ENCOUNTER.SLIMES";
+    public bool TakesOffered { get; init; }
+    public bool GivenUp { get; init; }
     /// <summary>The floors that the tape has a room and a checkpoint for.</summary>
     public int[] Rooms { get; init; } = [];
     public long[] Capabilities { get; init; } = [1, 2, 3, 4, 5, 7, 14];
@@ -106,7 +108,7 @@ internal sealed record MadeUp
         };
         return JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, object>
         {
-            ["schema_version"] = Schema, ["game_mode"] = "standard", ["win"] = Win, ["seed"] = Seed, ["start_time"] = Start, ["run_time"] = RunTime, ["ascension"] = Ascension, ["build_id"] = Game, ["was_abandoned"] = false,
+            ["schema_version"] = Schema, ["game_mode"] = "standard", ["win"] = Win, ["seed"] = Seed, ["start_time"] = Start, ["run_time"] = RunTime, ["ascension"] = Ascension, ["build_id"] = Game, ["was_abandoned"] = GivenUp,
             ["acts"] = Acts, ["modifiers"] = Array.Empty<object>(), ["note"] = note, ["killed_by_encounter"] = Win ? "NONE.NONE" : "ENCOUNTER.BIG_BOSS", ["killed_by_event"] = "NONE.NONE",
             ["players"] = seats.Select(s => new
             {
@@ -120,7 +122,7 @@ internal sealed record MadeUp
                     Point("ancient", [("event", "EVENT.NEOW", 0)], s => new() { ["relic_choices"] = new[] { new { choice = $"RELIC.MINE_{s}", was_picked = true } }, ["ancient_choice"] = new[] { Ancient($"MINE_{s}", true), Ancient("NOT_TAKEN", false) } }),
                     Point("monster", [("monster", Fight, 3)], s => new()
                     {
-                        ["card_choices"] = new object[] { new { card = Card($"CARD.MINE_{s}"), was_picked = true }, new { card = Card(Offered), was_picked = false } }, ["cards_gained"] = new[] { Card($"CARD.MINE_{s}") }, ["potion_used"] = new[] { "POTION.BLOCK_POTION" },
+                        ["card_choices"] = new object[] { new { card = Card($"CARD.MINE_{s}"), was_picked = true }, new { card = Card(Offered), was_picked = TakesOffered } }, ["cards_gained"] = TakesOffered ? new[] { Card(Offered), Card($"CARD.MINE_{s}") } : new[] { Card($"CARD.MINE_{s}") }, ["potion_used"] = new[] { "POTION.BLOCK_POTION" },
                     }),
                     Point("shop", [("shop", "", 0)], s => new() { ["card_choices"] = new object[] { new { card = Card("CARD.TOO_DEAR"), was_picked = false } }, ["cards_gained"] = new[] { Card("CARD.SCARE") }, ["cards_removed"] = new[] { Card("CARD.CURSE") } }),
                 },

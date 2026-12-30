@@ -67,6 +67,7 @@ public static class CairnServer
         if (!withoutDatabase) builder.Services.AddHostedService(s => s.GetRequiredService<RunDetails>());
         builder.Services.AddSingleton<RunReader>();
         builder.Services.AddSingleton<RunSearch>();
+        builder.Services.AddSingleton<RunStatistics>();
         builder.Services.AddSingleton<Export>();
         builder.Services.AddSingleton<Links>();
         builder.Services.AddSingleton<Administration>();

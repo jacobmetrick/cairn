@@ -2,6 +2,7 @@ syntax = "proto3";
 package cairn.v1;
 option csharp_namespace = "Cairn.V1";
 
+import "cairn/v1/account.proto";
 import "cairn/v1/runs.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
@@ -11,6 +12,10 @@ service SearchService {
   // Runs that fit a filter, a search text, or both. A POST only because an address can't hold a filter: it changes nothing.
   rpc SearchRuns(SearchRunsRequest) returns (SearchRunsResponse) {
     option (google.api.http) = { post: "/v1/runs:search" body: "*" };
+  }
+  // Counts over the caller's own runs. "statistics" in GetInfo's features.
+  rpc GetStatistics(GetStatisticsRequest) returns (GetStatisticsResponse) {
+    option (google.api.http) = { post: "/v1/runs:statistics" body: "*" };
   }
 }
 
@@ -80,6 +85,100 @@ enum RunSort {
   RUN_SORT_CARDS = 5;
   RUN_SORT_RELICS = 6;
   RUN_SORT_BADGES = 7;
+}
+
+// ---- Statistics ----
+
+message GetStatisticsRequest {
+  // Which runs count, as in SearchRunsRequest.
+  RunFilter filter = 1;
+  string query = 2;
+  int32 utc_offset_minutes = 3;
+  StatisticsBy by = 4;
+  // Left out unless this is set or the question names them (branch, custom, not_mine): runs made by Take over, custom games, and runs that somebody
+  // else played.
+  bool every_kind = 5;
+}
+
+enum StatisticsBy {
+  // One group for all.
+  STATISTICS_BY_UNSPECIFIED = 0;
+  STATISTICS_BY_ALL = 1;
+  STATISTICS_BY_CHARACTER = 2;
+  STATISTICS_BY_ASCENSION = 3;
+  STATISTICS_BY_MODE = 4;
+  STATISTICS_BY_GAME_VERSION = 5;
+  // "2026-12", in the caller's time zone.
+  STATISTICS_BY_MONTH = 6;
+  STATISTICS_BY_PLAYERS = 7;
+  STATISTICS_BY_CARD = 8;
+  STATISTICS_BY_RELIC = 9;
+  STATISTICS_BY_POTION = 10;
+  STATISTICS_BY_FIGHT = 11;
+  // What was chosen in events, by the game's text key.
+  STATISTICS_BY_EVENT_CHOICE = 12;
+  STATISTICS_BY_REST_SITE = 13;
+  // The other users who have uploaded their seat of the same run.
+  STATISTICS_BY_TEAMMATE = 14;
+}
+
+message GetStatisticsResponse {
+  // The most runs first. At most 1000: rarer ones are left out.
+  repeated StatisticsGroup groups = 1;
+  // The runs that fit the question.
+  int32 runs = 2;
+  // Those of them whose cards, relics and choices are known. Only they count for everything from STATISTICS_BY_CARD to STATISTICS_BY_REST_SITE.
+  int32 known_runs = 3;
+  // As in SearchRunsResponse.
+  int32 runs_read = 4;
+  int32 runs_total = 5;
+}
+
+// Solo and co-op are never counted together: each has a group of its own.
+message StatisticsGroup {
+  // The game's model ID, the number, month or whatever else it is by. Empty for STATISTICS_BY_ALL and STATISTICS_BY_TEAMMATE.
+  string name = 1;
+  bool coop = 2;
+  // Only for STATISTICS_BY_TEAMMATE.
+  User teammate = 3;
+  // The runs of the group. By card, relic or potion: those in which it was taken. By fight: those that met it.
+  Outcomes runs = 4;
+
+  // By card, relic or potion: how often it was offered, and taken then. Bought counts as both.
+  optional int32 offered = 5;
+  optional int32 picked = 6;
+  // The runs in which it was offered and never taken.
+  Outcomes left = 7;
+  // The runs that had it at the end.
+  Outcomes at_end = 8;
+  // By potion.
+  optional int32 used = 9;
+  optional int32 thrown_away = 10;
+
+  // By fight, choice or rest site: how often it came or was chosen.
+  optional int32 times = 11;
+  // By fight, on average.
+  optional double damage_taken = 12;
+  optional double turns = 13;
+  optional int32 runs_ended = 14;
+
+  // For the groups of whole runs, up to STATISTICS_BY_PLAYERS. Averages over the runs won or lost.
+  optional double run_time_seconds = 15;
+  optional double floor = 16;
+  // Wins in a row, by date. Abandoned runs neither count nor break it.
+  optional int32 best_streak = 17;
+  optional int32 current_streak = 18;
+}
+
+message Outcomes {
+  int32 wins = 1;
+  int32 losses = 2;
+  // Counted apart: no part of the rate.
+  int32 abandoned = 3;
+  // Wins among the runs won or lost, from 0 to 1, and the range in which the true rate lies with 95 % certainty. Not set without such runs.
+  optional double win_rate = 4;
+  optional double win_rate_low = 5;
+  optional double win_rate_high = 6;
 }
 
 // ---- The filter ----

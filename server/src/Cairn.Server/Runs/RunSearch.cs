@@ -35,12 +35,8 @@ public sealed class RunSearch(IDbContextFactory<CairnDb> databases, RunReader re
     {
         var conditions = Conditions(request.Filter, request.Query, request.UtcOffsetMinutes);
         byte[] question = Question(conditions, request);
-        await using var db = await databases.CreateDbContextAsync(cancel);
-        try
+        return await AskAsync(async db =>
         {
-            // One view of the database for the page and what belongs to it.
-            await using var view = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancel);
-            await db.Database.ExecuteSqlAsync($"select set_config('statement_timeout', {$"{options.Limits.MostSearchSeconds}s"}, true)", cancel); // for this transaction only
             int size = reader.Page(request.PageSize);
             var page = await PageAsync(Where(db, user, conditions), request, question, size + 1, cancel);
             string next = page.Count > size ? PageToken(request, page[size - 1], question) : "";
@@ -52,6 +48,19 @@ public sealed class RunSearch(IDbContextFactory<CairnDb> databases, RunReader re
             var answer = new SearchRunsResponse { NextPageToken = next, RunsRead = read, RunsTotal = all };
             foreach (var row in page) answer.Runs.Add(new FoundRun { Run = shown[row.Run.RunId], Details = Details(row.Details), Floors = { floors[row.Run.RunId] } });
             return answer;
+        }, cancel);
+    }
+
+    /// <summary>Asks the database with one view of it for all questions, and gives up on one that takes too long.</summary>
+    internal async Task<T> AskAsync<T>(Func<CairnDb, Task<T>> ask, CancellationToken cancel)
+    {
+        await using var db = await databases.CreateDbContextAsync(cancel);
+        try
+        {
+            await using var view = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancel);
+            // For this transaction only. More memory than usual keeps large counts off the disk.
+            await db.Database.ExecuteSqlAsync($"select set_config('statement_timeout', {$"{options.Limits.MostSearchSeconds}s"}, true), set_config('work_mem', '64MB', true)", cancel);
+            return await ask(db);
         }
         catch (Exception e) when (!cancel.IsCancellationRequested && (e as PostgresException ?? e.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.QueryCanceled) { throw CairnError.TooSlow(); }
     }

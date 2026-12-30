@@ -17,7 +17,7 @@ public sealed class InfoCalls(CairnOptions options, ServerIdentity identity, Lin
             ServerId = identity.Id.ToString(),
             DisplayName = options.DisplayName,
             MinClientVersions = { options.MinClientVersions },
-            Features = { links.On ? [Links.Feature, RunSearch.Feature] : [RunSearch.Feature] },
+            Features = { links.On ? [Links.Feature, RunSearch.Feature, RunStatistics.Feature] : [RunSearch.Feature, RunStatistics.Feature] },
             Limits = new Limits
             {
                 MaxFileBytes = limits.MaxFileBytes,

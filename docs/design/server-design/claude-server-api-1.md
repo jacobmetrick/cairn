@@ -13,7 +13,7 @@ Written by Claude on 2026-12-28 for version 1 and the public links of 1.1. It fo
 | [`runs.proto`](../../../server/proto/cairn/v1/runs.proto) | Runs, uploading, deleting, syncing |
 | [`admin.proto`](../../../server/proto/cairn/v1/admin.proto) | Users, limits, blocking |
 | [`links.proto`](../../../server/proto/cairn/v1/links.proto) | Public links (1.1) |
-| [`search.proto`](../../../server/proto/cairn/v1/search.proto) | Search (1.2) |
+| [`search.proto`](../../../server/proto/cairn/v1/search.proto) | Search and statistics (1.2) |
 
 ## 1. All calls
 
@@ -35,6 +35,7 @@ Written by Claude on 2026-12-28 for version 1 and the public links of 1.1. It fo
 | `SetUserLimit`, `BlockUser`, `UnblockUser`, `RevokeUserTokens`, `RemoveUser` | `POST /v1/admin/users/{id}:setLimit`, `:block`, `:unblock`, `:revokeTokens`, `:remove` | Admin |
 | `ListUploadProblems` | `GET /v1/admin/upload-problems` | Admin |
 | `SearchRuns` (1.2) | `POST /v1/runs:search` | Runs |
+| `GetStatistics` (1.2) | `POST /v1/runs:statistics` | Runs |
 | `AnnotateRun` (1.2) | `POST /v1/runs/{id}:annotate` | Runs |
 | `CreateLink`, `ListLinks`, `WithdrawLink` (1.1) | `POST`, `GET /v1/links`, `DELETE /v1/links/{id}` | Links |
 
@@ -194,7 +195,20 @@ A word that isn't understood gives `BAD_REQUEST`, and the message names it and s
 
 **Stars and notes:** `AnnotateRun` sets them, and `Run` has them everywhere, so that they sync and are in the export. A note has at most 1000 characters; if two entries turn out to be one run, both notes stay, one below the other.
 
-## 11. To confirm
+## 11. Statistics (1.2)
+
+A client looks for `statistics` in `features`. `GetStatistics` counts the runs that fit a filter or a query, as in section 10, and groups them `by` one thing. The numbers are described in
+[`search.proto`](../../../server/proto/cairn/v1/search.proto).
+
+- **What counts:** the caller's own runs that are over. Runs made by Take over, custom games and runs marked "not mine" are left out, unless `every_kind` is set or the question itself names them, as `custom:yes` does.
+- **Solo and co-op** are never counted together: each has a group of its own. **Abandoned runs** are counted, but are no part of a win rate.
+- **A win rate has a range** (Wilson's, 95 %). A client should show it, or at least the number of runs: three wins of three is a rate of 100 % and a range of 44 to 100 %.
+- **By card, relic or potion,** `runs` are those in which it was taken, `left` those in which it was offered and never taken, `at_end` those that had it at the end. A card can be taken twice in a run: `offered` and `picked` count each time.
+- **`known_runs`** are those whose cards and choices the server knows. A co-op run is only known once it is clear which player the caller is.
+- **By teammate:** the users of this server who uploaded their seat of the same run. Counted from the caller's runs alone.
+- **Limits:** those of a search, and both share the one that a user may have under way. At most 1000 groups.
+
+## 12. To confirm
 
 1. The two choices in section 2.
 2. **Numbers,** all changeable by the host: 8 MiB for a file (the format's own limit), 100 files per registration, 1,000 per check, 200 runs per page.

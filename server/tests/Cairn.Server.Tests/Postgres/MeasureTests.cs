@@ -74,6 +74,20 @@ public sealed class MeasureTests(ITestOutputHelper output)
                 times.Sort();
                 output.WriteLine($"{times[2],6:0} ms  {sort,-6} {query} ({found!.Runs.Count}{(found.NextPageToken.Length > 0 ? "+" : "")})");
             }
+        foreach (string query in new[] { "", "asc:20" })
+            foreach (var by in Enum.GetValues<V1.StatisticsBy>().Skip(1))
+            {
+                var request = new V1.GetStatisticsRequest { By = by, Query = query };
+                var times = new List<double>();
+                for (int i = 0; i < 4; i++)
+                {
+                    var one = Stopwatch.StartNew();
+                    await search.GetStatisticsAsync(request);
+                    if (i > 0) times.Add(one.Elapsed.TotalMilliseconds);
+                }
+                times.Sort();
+                output.WriteLine($"{times[1],6:0} ms  statistics by {by} {query}");
+            }
     }
 }
 

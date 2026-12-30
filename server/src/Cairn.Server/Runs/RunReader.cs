@@ -135,7 +135,7 @@ public sealed class RunReader(IDbContextFactory<CairnDb> databases, ServerIdenti
     }
 
     /// <summary>Teammates' own seats of these co-op runs. Only that they exist, and whose they are: nothing here opens them (design 4.4).</summary>
-    private async Task<ILookup<Guid, OtherSeat>> OtherSeatsAsync(CairnDb db, Guid user, IReadOnlyList<RunRow> rows, CancellationToken cancel)
+    internal async Task<ILookup<Guid, OtherSeat>> OtherSeatsAsync(CairnDb db, Guid user, IReadOnlyList<RunRow> rows, CancellationToken cancel)
     {
         var coop = rows.Where(r => r.MatchKey != null && r.PlayerCount > 1).ToList();
         if (coop.Count == 0) return Array.Empty<(Guid, OtherSeat)>().ToLookup(x => x.Item1, x => x.Item2);
@@ -146,9 +146,10 @@ public sealed class RunReader(IDbContextFactory<CairnDb> databases, ServerIdenti
                            where keys.Contains(r.MatchKey!) && r.UserId != user && r.TrashedAt == null && !t.NotMine && t.Seat != null
                            select new { r.MatchKey, r.StartTime, r.Acts, t.Seat, u.UserId, u.DisplayName }).Distinct().ToListAsync(cancel);
         var tolerance = TimeSpan.FromMinutes(options.CoopStartToleranceMinutes);
+        var byKey = found.ToLookup(f => Hex(f.MatchKey!)); // statistics ask for thousands of runs at once
         return (from row in coop
-                from f in found
-                where f.MatchKey!.AsSpan().SequenceEqual(row.MatchKey) && RunFacts.SameCoopRun(row.StartTime!.Value, row.Acts ?? [], f.StartTime!.Value, f.Acts ?? [], tolerance)
+                from f in byKey[Hex(row.MatchKey!)]
+                where RunFacts.SameCoopRun(row.StartTime!.Value, row.Acts ?? [], f.StartTime!.Value, f.Acts ?? [], tolerance)
                 select (row.RunId, f.UserId, f.DisplayName, Seat: f.Seat!.Value)).Distinct().ToLookup(x => x.RunId, x => new OtherSeat { User = new User { UserId = x.UserId.ToString(), DisplayName = x.DisplayName }, Seat = x.Seat });
     }
 

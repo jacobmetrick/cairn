@@ -57,7 +57,7 @@ It became a worker beside the calls instead of a part of registering, so none of
 
 ## 4. Phase 7: search
 
-**State, 2026-12-30: built** (`RunSearch.cs`, `SearchText.cs`; the API document's section 10). STATE7 The floors a tape can be played from are the same as Playback's own on 435 real tapes, 20 branches among them.
+**State, 2026-12-30: built** (`RunSearch.cs`, `SearchText.cs`; the API document's section 10). GitHub's computer answers from 20,700 runs in 8 to 60 ms. Asked for a fight that every single run met, and sorted by relics, it takes 267 ms, more than planned. The floors a tape can be played from are the same as Playback's own on 435 real tapes, 20 branches among them.
 Not tried yet: on the user's own runs, which needs their server to run it.
 
 | Step | Work | Proof |
@@ -100,6 +100,8 @@ Left out on purpose: saved searches, a seed finder, deck archetypes and a chart 
 - **A search is a question about data, never a piece of SQL.** Its size is limited, it is stopped after a few seconds, and each user has one at a time.
 
 ## 5. Phase 8: statistics
+
+**State, 2026-12-30: built** (`RunStatistics.cs`; the API document's section 11), except the release. All numbers are the same as a slow and simple count over the same files: 40 random made-up runs, and 200 real ones. STATE8
 
 | Step | Work | Proof |
 |---|---|---|

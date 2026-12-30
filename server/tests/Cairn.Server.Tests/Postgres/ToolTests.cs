@@ -58,6 +58,40 @@ public sealed class ToolTests : IDisposable
     }
 
     [PostgresFact]
+    public async Task Statistics_are_shown_in_tables()
+    {
+        await using var world = await RunWorld.StartAsync();
+        var alice = await world.PlayerAsync("alice");
+        for (int i = 0; i < 4; i++) await alice.RunFileAsync(new MadeUp { Story = true, Seed = "S" + i, Start = MadeUp.Noon + i * 9000, Win = i > 1, GivenUp = i == 0 }.RunFile());
+        await alice.RunFileAsync((MadeUp.Coop(1) with { Story = true }).RunFile());
+        await world.Server.App.Services.GetRequiredService<Cairn.Server.Runs.RunDetails>().CatchUpAsync(default);
+        async Task<string> StatsAsync(params string[] words) => (await RunAsync(world, alice.Token, ["stats", .. words])).Output.ReplaceLineEndings("\n");
+        // One space is as good as many: the columns are as wide as they have to be.
+        async Task<string[]> LinesAsync(params string[] words) => (await StatsAsync(words)).Split('\n').Select(l => Regex.Replace(l.Trim(), " +", " ")).ToArray();
+
+        string[] all = await LinesAsync();
+        Assert.Equal(["Solo", "Runs Won Abandoned Best streak Now Floor Minutes", "All 4 67% of 3 (21-94) 1 2 2 5.0 45", "", "Co-op"], all[..5]);
+        Assert.Contains("Character Runs Won Abandoned Best streak Now Floor Minutes", all);
+        Assert.Contains("Ironclad 4 67% of 3 (21-94) 1 2 2 5.0 45", all);
+        Assert.Equal("5 runs counted. Of 1, the server doesn't know your cards and choices", all[^2]);
+
+        string[] cards = await LinesAsync("cards", "players:1", "--sort", "rate");
+        Assert.Equal("Card Offered Taken Won when taken Won when left Won with it at the end", cards[1]);
+        Assert.Contains("Mine 1 4 4 (100%) 67% of 3 (21-94) 67% of 3 (21-94)", cards);
+        Assert.Contains("Left One 4 0 (0%) 67% of 3 (21-94)", cards);
+        Assert.Contains("Ambushers 4 10.0 5.0 0 4 67% of 3 (21-94) 1", await LinesAsync("fights", "players:1"));
+        Assert.Contains("Ambush: Fight 4 4 67% of 3 (21-94) 1", await LinesAsync("choices", "players:1"));
+        Assert.Contains("4 more: --limit 5", await LinesAsync("cards", "players:1", "--limit", "1"));
+
+        string[] table = (await StatsAsync("relics", "--csv")).Trim().Split('\n');
+        Assert.Contains("relics,RELIC.MINE_1,no,4,2,1,1,0.6667,0.2077,0.9385,4,4,0,0,,2,1,0.6667,,,,,,,,,,", table);
+        Assert.All(table, l => Assert.Equal(table[0].Count(c => c == ','), l.Count(c => c == ',')));
+        Assert.Equal((2, 2), ((await RunAsync(world, alice.Token, "stats", "luck")).Code, (await RunAsync(world, alice.Token, "stats", "cards", "--sort", "date")).Code));
+        Assert.Contains("0 runs counted", await StatsAsync("asc:1"));
+        if (Environment.GetEnvironmentVariable("SHOW") is { } file) File.WriteAllText(file, await StatsAsync() + await StatsAsync("cards", "players:1") + await StatsAsync("fights", "players:1"));
+    }
+
+    [PostgresFact]
     public async Task A_folder_is_imported_listed_downloaded_and_deleted()
     {
         await using var world = await RunWorld.StartAsync();

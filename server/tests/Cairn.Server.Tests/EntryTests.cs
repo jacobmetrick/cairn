@@ -104,3 +104,18 @@ public sealed class EntryTests
         RunEntry.Read(Encoding.UTF8.GetBytes("{\"players\":[{\"character\":\"\\ud800\"}]}"), _ => 0);
     }
 }
+
+public sealed class OutcomeTests
+{
+    [Theory]
+    [InlineData(3, 0, 1.0, 0.438, 1.0)] // three of three is no certainty
+    [InlineData(0, 3, 0.0, 0.0, 0.562)]
+    [InlineData(50, 50, 0.5, 0.404, 0.596)]
+    [InlineData(1, 0, 1.0, 0.207, 1.0)]
+    public void A_win_rate_says_how_sure_it_is(int wins, int losses, double rate, double low, double high)
+    {
+        var o = RunStatistics.Of(wins, losses, 7);
+        Assert.Equal((rate, low, high, 7), (Math.Round(o.WinRate, 3), Math.Round(o.WinRateLow, 3), Math.Round(o.WinRateHigh, 3), o.Abandoned));
+        Assert.False(RunStatistics.Of(0, 0, 7).HasWinRate);
+    }
+}

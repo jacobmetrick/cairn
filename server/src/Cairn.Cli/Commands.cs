@@ -21,6 +21,7 @@ public sealed class Commands
           cairn-cli list [--trash]              Your runs, newest first
           cairn-cli list WORD...                Those that fit, such as: char:ironclad result:win relic:burning_blood -card:bash
                                                 cairn-cli list help shows what can be asked for
+          cairn-cli stats [WHAT] [WORD...]      Win rates, cards, fights. cairn-cli stats help shows more
           cairn-cli star RUN...                 Mark runs, to find them again with star:yes. unstar takes it back
           cairn-cli note RUN TEXT               A note to a run, for you alone. Without TEXT, it goes
           cairn-cli get RUN FOLDER              Download a run's files
@@ -74,6 +75,24 @@ public sealed class Commands
         --json, --csv         For other programs
         """;
 
+    private const string StatisticsHelp = """
+        cairn-cli stats [WHAT] [WORD...]
+
+        WHAT: characters, ascensions, modes, versions, months, players, cards, relics, potions, fights, choices (in events), rest (sites), teammates
+        WORD: only runs that fit, as in cairn-cli list help: cairn-cli stats cards char:ironclad asc:20
+
+        Only your own finished runs count, solo and co-op apart. Left out: runs made by Take over, custom games and other people's runs, unless a WORD asks
+        for them (branch:yes, custom:yes, mine:no). Abandoned runs are no part of a win rate.
+        33% of 120 (25-42): 40 of 120 runs were won, and the true rate lies between 25 and 42%. Few runs say little.
+
+        --all                 Count every kind of run
+        --sort WHAT           runs, rate, offered, damage or ended, the largest first
+        --ascending           The other way round
+        --least N             Only with at least N runs
+        --limit N             So many lines instead of 25
+        --json, --csv         For other programs, all lines
+        """;
+
     private const string AdminHelp = """
         For admins. Sign in with cairn-cli login --admin first. USER is a user ID, or a name only one user has.
 
@@ -86,7 +105,7 @@ public sealed class Commands
           cairn-cli admin problems              Refused uploads, and tapes not read yet
         """;
 
-    private static readonly string[] Switches = ["--not-mine", "--again", "--allow-http", "--trash", "--yes", "--no-browser", "--admin", "--purge", "--ascending", "--json", "--csv"];
+    private static readonly string[] Switches = ["--not-mine", "--again", "--allow-http", "--trash", "--yes", "--no-browser", "--admin", "--purge", "--ascending", "--json", "--csv", "--all"];
 
     private static readonly Dictionary<string, RunSort> Sorts = new()
     {
@@ -97,7 +116,8 @@ public sealed class Commands
     private readonly List<string> _words = [];
     private readonly int? _days;
     private readonly int _limit = int.MaxValue;
-    private readonly RunSort _sort;
+    private readonly string? _sort;
+    private readonly int _least = 1;
     private readonly string _address;
     private readonly string _token;
     private readonly TextWriter _output;
@@ -113,7 +133,8 @@ public sealed class Commands
             if (args[i] == "--server") address = i + 1 < args.Length ? args[++i] : throw new UsageException("--server needs an address.");
             else if (args[i] == "--days") _days = i + 1 < args.Length && int.TryParse(args[++i], System.Globalization.NumberStyles.None, null, out int days) && days is > 0 and <= 3650 ? days : throw new UsageException("--days needs a number of days, up to 3650.");
             else if (args[i] == "--limit") _limit = i + 1 < args.Length && int.TryParse(args[++i], System.Globalization.NumberStyles.None, null, out int most) && most > 0 ? most : throw new UsageException("--limit needs a number of runs.");
-            else if (args[i] == "--sort") _sort = i + 1 < args.Length && Sorts.TryGetValue(args[++i], out var sort) ? sort : throw new UsageException($"--sort needs one of: {string.Join(", ", Sorts.Keys)}.");
+            else if (args[i] == "--sort") _sort = i + 1 < args.Length ? args[++i] : "";
+            else if (args[i] == "--least") _least = i + 1 < args.Length && int.TryParse(args[++i], System.Globalization.NumberStyles.None, null, out int least) ? least : throw new UsageException("--least needs a number of runs.");
             else if (Switches.Contains(args[i])) _switches.Add(args[i]);
             else if (args[i].StartsWith("--", StringComparison.Ordinal) && args[i] is not ("--help" or "--version")) throw new UsageException($"There is no {args[i]}. See cairn-cli help.");
             else _words.Add(args[i]);
@@ -157,6 +178,8 @@ public sealed class Commands
         ["import", _, ..] => ImportAsync(_words[1..], cancel),
         ["list", "help"] => SayAsync(SearchHelp),
         ["list", ..] => ListAsync(_words[1..], cancel),
+        ["stats", "help"] => SayAsync(StatisticsHelp),
+        ["stats", ..] => StatisticsAsync(_words[1..], cancel),
         ["star" or "unstar", _, ..] => StarAsync(_words[0] == "star", cancel),
         ["note", var run, ..] => NoteAsync(run, string.Join(' ', _words[2..]), cancel),
         ["get", var run, var folder] => GetAsync(run, folder, cancel),
@@ -483,7 +506,7 @@ public sealed class Commands
     private async Task<int> ListAsync(List<string> words, CancellationToken cancel)
     {
         using var server = Connect();
-        bool plain = words.Count == 0 && _sort == RunSort.Unspecified && _limit == int.MaxValue && !_switches.Overlaps(["--json", "--csv", "--ascending"]);
+        bool plain = words.Count == 0 && _sort == null && _limit == int.MaxValue && !_switches.Overlaps(["--json", "--csv", "--ascending"]);
         if (!plain) return await SearchAsync(server, words, cancel);
         var request = new ListRunsRequest { Trash = _switches.Contains("--trash"), PageSize = 200 };
         do
@@ -504,11 +527,12 @@ public sealed class Commands
         if (_switches.Contains("--trash")) throw new UsageException("The trash can't be searched. cairn-cli list --trash shows it.");
         bool json = _switches.Contains("--json"), csv = _switches.Contains("--csv");
         if (json && csv) throw new UsageException("--json or --csv, not both.");
-        await NeedsSearchAsync(server, cancel);
+        var sort = _sort == null ? RunSort.Unspecified : Sorts.TryGetValue(_sort, out var known) ? known : throw new UsageException($"--sort needs one of: {string.Join(", ", Sorts.Keys)}.");
+        await NeedsAsync(server, "search", cancel);
         var request = new SearchRunsRequest
         {
-            Query = string.Join(' ', words.Select(Quoted)), Sort = _sort, Ascending = _switches.Contains("--ascending"), PageSize = Math.Min(_limit, 200),
-            UtcOffsetMinutes = (int)TimeZoneInfo.Local.GetUtcOffset(DateTimeOffset.Now).TotalMinutes,
+            Query = string.Join(' ', words.Select(Quoted)), Sort = sort, Ascending = _switches.Contains("--ascending"), PageSize = Math.Min(_limit, 200),
+            UtcOffsetMinutes = OffsetMinutes,
         };
         int count = 0;
         (int Read, int All) runs = default;
@@ -535,6 +559,46 @@ public sealed class Commands
         static string Floors(FoundRun found) => found.Floors.Count == 0 ? "" : "  on floor " + string.Join(", ", found.Floors.Select(f => f.Floor));
     }
 
+    private static int OffsetMinutes => (int)TimeZoneInfo.Local.GetUtcOffset(DateTimeOffset.Now).TotalMinutes;
+
+    private async Task<int> StatisticsAsync(List<string> words, CancellationToken cancel)
+    {
+        string? what = words.Count > 0 && !words[0].Contains(':') ? words[0] : null;
+        if (what != null && !StatisticsTable.Kinds.ContainsKey(what)) throw new UsageException($"There are no statistics of {what}. What there is: {string.Join(", ", StatisticsTable.Kinds.Keys)}.");
+        if (_sort != null && !StatisticsTable.Sorts.ContainsKey(_sort)) throw new UsageException($"--sort needs one of: {string.Join(", ", StatisticsTable.Sorts.Keys)}.");
+        bool json = _switches.Contains("--json"), csv = _switches.Contains("--csv");
+        if (json && csv) throw new UsageException("--json or --csv, not both.");
+        using var server = Connect();
+        await NeedsAsync(server, "statistics", cancel);
+        if (csv) await _output.WriteLineAsync(StatisticsTable.Head);
+        string query = string.Join(' ', words.Skip(what == null ? 0 : 1).Select(Quoted));
+        // Without a word: everything together, then by character.
+        GetStatisticsResponse? answer = null;
+        foreach (var (name, (by, title)) in what == null ? [("all", (StatisticsBy.All, "")), ("characters", StatisticsTable.Kinds["characters"])] : new[] { (what, StatisticsTable.Kinds[what]) })
+        {
+            answer = await server.Search.GetStatisticsAsync(new GetStatisticsRequest { By = by, Query = query, UtcOffsetMinutes = OffsetMinutes, EveryKind = _switches.Contains("--all") }, cancellationToken: cancel);
+            var groups = StatisticsTable.Sorted(answer.Groups.Where(g => StatisticsTable.Runs(g) >= _least), _sort, _switches.Contains("--ascending")).ToList();
+            if (json || csv)
+            {
+                foreach (var group in groups.Take(_limit)) await _output.WriteLineAsync(json ? Google.Protobuf.JsonFormatter.Default.Format(group) : StatisticsTable.Csv(name, group));
+                continue;
+            }
+            int most = _limit == int.MaxValue ? 25 : _limit;
+            foreach (var game in groups.GroupBy(g => g.Coop).OrderBy(g => g.Key))
+            {
+                var lines = game.ToList();
+                await _output.WriteLineAsync(game.Key ? "Co-op" : "Solo");
+                foreach (string line in StatisticsTable.Lines(title, lines[..Math.Min(most, lines.Count)])) await _output.WriteLineAsync(line);
+                if (lines.Count > most) await _output.WriteLineAsync($"  {lines.Count - most} more: --limit {lines.Count}");
+                await _output.WriteLineAsync();
+            }
+        }
+        if (json || csv) return 0;
+        await _output.WriteLineAsync($"{answer!.Runs} {(answer.Runs == 1 ? "run" : "runs")} counted" + (answer.KnownRuns < answer.Runs ? $". Of {answer.Runs - answer.KnownRuns}, the server doesn't know your cards and choices" : ""));
+        if (answer.RunsRead < answer.RunsTotal) await _output.WriteLineAsync($"The server has read {answer.RunsRead} of your {answer.RunsTotal} runs so far. Ask again later for the rest.");
+        return 0;
+    }
+
     /// <summary>The shell takes the quotation marks away: <c>relic:"burning blood"</c> arrives as one word with a space.</summary>
     private static string Quoted(string word)
     {
@@ -542,15 +606,15 @@ public sealed class Commands
         return colon < 0 || word.Contains('"') || !word.Any(char.IsWhiteSpace) ? word : $"{word[..(colon + 1)]}\"{word[(colon + 1)..]}\"";
     }
 
-    private static async Task NeedsSearchAsync(ServerConnection server, CancellationToken cancel)
+    private static async Task NeedsAsync(ServerConnection server, string feature, CancellationToken cancel)
     {
-        if (!(await server.Info.GetInfoAsync(new GetInfoRequest(), cancellationToken: cancel)).Features.Contains("search")) throw new UsageException("This server is too old for that. Its host can update it.");
+        if (!(await server.Info.GetInfoAsync(new GetInfoRequest(), cancellationToken: cancel)).Features.Contains(feature)) throw new UsageException("This server is too old for that. Its host can update it.");
     }
 
     private async Task<int> StarAsync(bool star, CancellationToken cancel)
     {
         using var server = Connect();
-        await NeedsSearchAsync(server, cancel);
+        await NeedsAsync(server, "search", cancel);
         foreach (string run in _words[1..].Distinct()) await _output.WriteLineAsync(Line((await server.Runs.AnnotateRunAsync(new AnnotateRunRequest { RunId = run, Starred = star }, cancellationToken: cancel)).Run));
         return 0;
     }
@@ -558,7 +622,7 @@ public sealed class Commands
     private async Task<int> NoteAsync(string run, string note, CancellationToken cancel)
     {
         using var server = Connect();
-        await NeedsSearchAsync(server, cancel);
+        await NeedsAsync(server, "search", cancel);
         await _output.WriteLineAsync(Line((await server.Runs.AnnotateRunAsync(new AnnotateRunRequest { RunId = run, Note = note }, cancellationToken: cancel)).Run));
         return 0;
     }
@@ -579,14 +643,14 @@ public sealed class Commands
                 string.Join(' ', found.Floors.Select(f => f.Floor)), run.RunId,
             }.Select(Cell));
         }
+    }
 
-        /// <summary>Texts come from files that anybody can make: one that begins like a formula would be run by a spreadsheet.</summary>
-        private static string Cell(object? value)
-        {
-            string text = Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? "";
-            if (value is string && text.Length > 0 && "=+-@\t\r".Contains(text[0])) text = "'" + text;
-            return text.AsSpan().IndexOfAny(",\"\n\r") < 0 ? text : $"\"{text.Replace("\"", "\"\"")}\"";
-        }
+    /// <summary>Texts come from files that anybody can make: one that begins like a formula would be run by a spreadsheet.</summary>
+    internal static string Cell(object? value)
+    {
+        string text = Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? "";
+        if (value is string && text.Length > 0 && "=+-@\t\r".Contains(text[0])) text = "'" + text;
+        return text.AsSpan().IndexOfAny(",\"\n\r") < 0 ? text : $"\"{text.Replace("\"", "\"\"")}\"";
     }
 
     private static string Result(RunFacts facts) => facts.Result switch { RunResult.Victory => "victory", RunResult.Defeat => "defeat", RunResult.Abandoned => "abandoned", _ => "ended" };
@@ -612,7 +676,7 @@ public sealed class Commands
     }
 
     /// <summary><c>CHARACTER.THE_FOOL</c> as <c>The Fool</c>.</summary>
-    private static string Name(string id) => string.Join(' ', id[(id.LastIndexOf('.') + 1)..].Split('_', StringSplitOptions.RemoveEmptyEntries).Select(w => char.ToUpperInvariant(w[0]) + w[1..].ToLowerInvariant()));
+    internal static string Name(string id) => string.Join(' ', id[(id.LastIndexOf('.') + 1)..].Split('_', StringSplitOptions.RemoveEmptyEntries).Select(w => char.ToUpperInvariant(w[0]) + w[1..].ToLowerInvariant()));
 
     private async Task<int> GetAsync(string id, string folder, CancellationToken cancel)
     {

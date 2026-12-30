@@ -220,7 +220,7 @@ public sealed class LinkTests
         string url = (string)(await world.CreateAsync(token, tape)).Json!["link"]!["url"]!;
         await using (var off = await TestServer.StartAsync(world.Runs.Database, ("Cairn:PublicUrl", Site), ("Cairn:PublicLinks", "false")))
         {
-            Assert.Equal("[\"search\"]", (await off.CallAsync(HttpMethod.Get, "/v1/info")).Json!["features"]?.ToJsonString());
+            Assert.Equal("[\"search\",\"statistics\"]", (await off.CallAsync(HttpMethod.Get, "/v1/info")).Json!["features"]?.ToJsonString());
             Assert.Equal(404, (await off.CallAsync(HttpMethod.Get, url[Site.Length..])).Status);
             Assert.Equal("NOT_SHAREABLE", TestServer.Reason((await off.CallAsync(HttpMethod.Post, "/v1/links", new JsonObject { ["tapeId"] = tape }.ToJsonString(), token)).Json));
             Assert.Single((await off.CallAsync(HttpMethod.Get, "/v1/links", null, token)).Json!["links"]!.AsArray()); // to see and withdraw them
