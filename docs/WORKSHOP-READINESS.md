@@ -48,7 +48,7 @@ with rule numbers). The sources are in `recorder/workshop/` and `playback/worksh
 |---|---|
 | Cairn Recorder | [3858283570](https://steamcommunity.com/sharedfiles/filedetails/?id=3858283570) |
 | Cairn Playback | [3858288988](https://steamcommunity.com/sharedfiles/filedetails/?id=3858288988) |
-| Cairn Sync (private) | [3866212214](https://steamcommunity.com/sharedfiles/filedetails/?id=3866212214) |
+| Cairn Sync | [3866212214](https://steamcommunity.com/sharedfiles/filedetails/?id=3866212214) |
 
 **The steps of a release are in `docs/RELEASE-CHECKLIST.md`** (`tools\release.ps1` does the scripted ones). An upload needs the
 user's yes each time. What is particular to this stage:
@@ -167,6 +167,6 @@ The descriptions (`recorder/workshop/description.txt`, `playback/workshop/descri
 - **Recorder 1.30.0, uploaded 2026-12-29** (UTC; tag `recorder-v1.30.0` on `94dd7d5`; solomon passed on that commit): it notes on the player's computer which game profile each new tape was played on
   (`data/tape-profiles.json`, `../src/CLAUDE.md`). Playback stayed at 0.59.5, the texts are unchanged. **Approved** within 35 minutes, no rules named. Left: seen in the real game, and in co-op.
 - **Cairn Sync 0.1.0, uploaded 2026-12-30** (UTC; tag `sync-v0.1.0` on `0b6a87a`; solomon passed on that commit): the first version, a new **private** item. Uploaded and tagged by hand, as every first upload. **Approved** within 40 minutes, no rules named.
-  Tried by the user in the real game against their own server the same day: it works. Left: public, after Playback 0.60.0 is approved.
+  Tried by the user in the real game against their own server the same day: it works. **Public** since 2026-12-30, after Playback 0.60.0 was approved.
 - **Playback 0.60.0, uploaded 2026-12-30** (UTC; tag `playback-v0.60.0` on `5b2bd38`; solomon passed on `0b6a87a`, the same mod code): runs Cairn Sync brought are listed in Run History, and a made-up tape can no longer take up memory.
-  The page names Cairn Sync, in both languages. Left: the review, and seen in the real game with a run from another computer.
+  The page names Cairn Sync, in both languages. **Approved** within half an hour, no rules named. Left: seen in the real game with a run from another computer.
