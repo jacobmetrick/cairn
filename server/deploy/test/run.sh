@@ -21,13 +21,7 @@ printf "  bob:\n    displayname: 'bob'\n    password: '%s'\n    email: 'bob@exam
 
 step "Start"
 mkdir -p test/certs
-# Something on GitHub's computers sometimes holds port 443 at first. Say what it is, and wait for it.
-for try in $(seq 12); do
-  if docker compose up -d caddy; then break; fi
-  sudo ss -tanp '( sport = :443 or sport = :80 )' || true
-  [ "$try" -lt 12 ] || fail "ports 80 and 443 are not free"
-  sleep 5
-done
+docker compose up -d caddy
 for _ in $(seq 30); do docker compose exec -T caddy test -f /data/caddy/pki/authorities/local/root.crt && break; sleep 1; done
 docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt test/certs/root.crt
 chmod 755 test/certs; chmod 644 test/certs/root.crt

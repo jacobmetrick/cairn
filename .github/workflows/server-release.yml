@@ -92,7 +92,7 @@ jobs:
           version=$(sed -n 's/.*<Version>\(.*\)<\/Version>.*/\1/p' Directory.Build.props)
           ./cairn-cli/cairn-cli version | tr -d '\r' | tee version.txt
           grep -qF "$version" version.txt
-          if ./cairn-cli/cairn-cli info http://127.0.0.1:9 > no-server.txt 2>&1; then echo "It found a server where there is none."; exit 1; fi
+          if ./cairn-cli/cairn-cli info http://127.0.0.1:9 --allow-http > no-server.txt 2>&1; then echo "It found a server where there is none."; exit 1; fi
           cat no-server.txt; grep -q "can't be reached" no-server.txt
       - name: Pack
         run: |

@@ -1,6 +1,8 @@
 # On top of ../compose.yml: Caddy's own certificates, and a server that trusts them.
 services:
   caddy:
+    # Only here: a program of GitHub's own computers sometimes listens on 127.0.0.2:443.
+    ports: !override ["127.0.0.1:80:80", "127.0.0.1:443:443"]
     volumes: !override
       - ./test/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy:/data
