@@ -20,7 +20,7 @@ internal static class DevToken
             db.Users.Add(new UserRow { UserId = user.Value, Issuer = "dev", Subject = name, DisplayName = name });
             await db.SaveChangesAsync();
         }
-        return (await services.GetRequiredService<Tokens>().CreatePersonalAsync(user.Value, "dev", [Right.Runs, Right.Purge, Right.Tokens], CancellationToken.None)).Token;
+        return (await services.GetRequiredService<Tokens>().CreatePersonalAsync(user.Value, "dev", [Right.Runs, Right.Purge, Right.Tokens, Right.Links], CancellationToken.None)).Token;
     }
 }
 #endif

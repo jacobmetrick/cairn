@@ -54,7 +54,7 @@ cli admin users
 
 step "Import"
 mkdir -p test/runs
-cp ../../format/vectors/{branched,player-name}.cairn test/runs/
+cp ../../format/vectors/player-name.cairn test/runs/ # the only example without account IDs; the others hold the same recording
 for i in $(seq 1 60); do printf '{"seed":"MADEUP%s","start_time":%s,"run_time":60,"ascension":%s,"win":true,"build_id":"v0.115.0","game_mode":"standard","players":[{"id":1,"character":"CHARACTER.IRONCLAD"}],"acts":[],"modifiers":[],"map_point_history":[]}' "$i" $((1765454400 + i * 3600)) $((i % 10)) > "test/runs/$i.run"; done
 cli import test/runs/{1..9}.run test/runs/*.cairn
 

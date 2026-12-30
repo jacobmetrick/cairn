@@ -292,7 +292,7 @@ public sealed class Commands
         if (_days is { } days) request.ExpireTime = Timestamp.FromDateTime(DateTime.UtcNow.AddDays(days));
         var link = (await server.Links.CreateLinkAsync(request, cancellationToken: cancel)).Link;
         await _output.WriteLineAsync(link.Url);
-        await _output.WriteLineAsync($"Anybody with this address can watch the run, {(link.ExpireTime == null ? "until you withdraw it" : $"until {Day(link.ExpireTime)}")}: in Cairn Playback, Run History, \"Open from link…\". It works only if this server can be reached from the internet.");
+        await _output.WriteLineAsync($"Anybody with this address can watch the run, {(link.ExpireTime == null ? "until you withdraw it" : $"until {Day(link.ExpireTime)}")}: in Cairn Playback, Run History, \"Open from link\". It works only if this server can be reached from the internet.");
         if (coop) await _output.WriteLineAsync("It shows what your teammates did too, so ask them first.");
         return await SayAsync($"To withdraw it: cairn-cli unshare {link.LinkId}");
     }
