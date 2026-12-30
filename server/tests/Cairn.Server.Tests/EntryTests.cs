@@ -19,7 +19,7 @@ public sealed class EntryTests
         Assert.Equal((0, "CHARACTER.IRONCLAD", null), (run.Own, run.Character, run.EndedBy));
         Assert.Equal(["CARD.STRIKE@1", "CARD.STRIKE@1", "CARD.MINE_1+1@2", "CARD.SCARE@3", "RELIC.MINE_1@1", "POTION.FIRE_POTION@", "SPEEDY@"], Show(run, ItemHow.AtEnd));
         Assert.Equal(["RELIC.MINE_1@1", "CARD.MINE_1@2", "AMBUSH.pages.INITIAL.options.FIGHT.title@4", "SMITH@5"], Show(run, ItemHow.Picked));
-        Assert.Equal(["RELIC.NOT_TAKEN@1", "CARD.LEFT_ONE@2", "CARD.TOO_DEAR@3"], Show(run, ItemHow.Left));
+        Assert.Equal(["RELIC.NOT_TAKEN@1", "CARD.LEFT_ONE@2", "CARD.TOO_DEAR@3"], Show(run, ItemHow.Skipped));
         Assert.Equal(["CARD.SCARE@3"], Show(run, ItemHow.Bought));
         Assert.Empty(Show(run, ItemHow.Gained)); // the picked card isn't counted again
         Assert.Equal(["CARD.CURSE@3"], Show(run, ItemHow.Removed));

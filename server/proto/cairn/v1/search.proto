@@ -96,7 +96,7 @@ message GetStatisticsRequest {
   int32 utc_offset_minutes = 3;
   StatisticsBy by = 4;
   // Left out unless this is set or the question names them (branch, custom, not_mine): runs made by Take over, custom games, and runs that somebody
-  // else played.
+  // else played. Asking for a mode, or by mode, names custom games too.
   bool every_kind = 5;
 }
 
@@ -106,6 +106,7 @@ enum StatisticsBy {
   STATISTICS_BY_ALL = 1;
   STATISTICS_BY_CHARACTER = 2;
   STATISTICS_BY_ASCENSION = 3;
+  // As in Condition.mode, with custom games as "custom".
   STATISTICS_BY_MODE = 4;
   STATISTICS_BY_GAME_VERSION = 5;
   // "2026-12", in the caller's time zone.
@@ -148,7 +149,7 @@ message StatisticsGroup {
   optional int32 offered = 5;
   optional int32 picked = 6;
   // The runs in which it was offered and never taken.
-  Outcomes left = 7;
+  Outcomes skipped = 7;
   // The runs that had it at the end.
   Outcomes at_end = 8;
   // By potion.
@@ -198,7 +199,7 @@ message Condition {
     Names character = 3;
     // A character of anybody in the run.
     Names any_character = 4;
-    // "standard", "daily", "dread", "blitz".
+    // "standard", "daily", "dread", "blitz", or "custom": a custom game is only that here, whatever RunFacts.game_mode says.
     Names mode = 5;
     bool custom = 6;
     NumberRange players = 7;
@@ -279,8 +280,8 @@ enum ItemHow {
   ITEM_HOW_AT_END = 1;
   // Offered and taken, or bought.
   ITEM_HOW_PICKED = 2;
-  // Offered and left.
-  ITEM_HOW_LEFT = 3;
+  // Offered and not taken.
+  ITEM_HOW_SKIPPED = 3;
   // Paid for. The game says so of cards only; relics and potions from a shop count as picked.
   ITEM_HOW_BOUGHT = 4;
   // Removed from the deck, or turned into another card.

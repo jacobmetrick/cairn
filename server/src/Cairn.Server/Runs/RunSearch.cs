@@ -86,6 +86,9 @@ public sealed class RunSearch(IDbContextFactory<CairnDb> databases, RunReader re
         return all;
     }
 
+    /// <summary>To search and statistics, a custom game is a mode of its own, whichever mode it is based on: it says nothing about ordinary runs.</summary>
+    internal const string CustomMode = "custom";
+
     internal static IQueryable<Row> Where(CairnDb db, Guid user, IEnumerable<Condition> conditions)
     {
         var rows = from r in db.Runs
@@ -126,7 +129,7 @@ public sealed class RunSearch(IDbContextFactory<CairnDb> databases, RunReader re
                 return r => results.Contains(r.Run.Result!.Value);
             case Condition.WhatOneofCase.Character: return Is(r => r.Details!.Character!, condition.Character, "CHARACTER.");
             case Condition.WhatOneofCase.AnyCharacter: return AnyIs(r => r.Run.Characters!, condition.AnyCharacter, "CHARACTER.");
-            case Condition.WhatOneofCase.Mode: return Is(r => r.Run.GameMode!, condition.Mode, lower: true);
+            case Condition.WhatOneofCase.Mode: return Is(r => r.Run.Custom == true ? CustomMode : r.Run.GameMode!, condition.Mode, lower: true);
             case Condition.WhatOneofCase.Custom: bool custom = condition.Custom; return r => r.Run.Custom == custom;
             case Condition.WhatOneofCase.Players: return Between(r => r.Run.PlayerCount, condition.Players);
             case Condition.WhatOneofCase.Ascension: return Between(r => r.Run.Ascension, condition.Ascension);
@@ -167,7 +170,7 @@ public sealed class RunSearch(IDbContextFactory<CairnDb> databases, RunReader re
     {
         [V1.ItemHow.AtEnd] = [(short)ItemHow.AtEnd],
         [V1.ItemHow.Picked] = [(short)ItemHow.Picked, (short)ItemHow.Bought],
-        [V1.ItemHow.Left] = [(short)ItemHow.Left],
+        [V1.ItemHow.Skipped] = [(short)ItemHow.Skipped],
         [V1.ItemHow.Bought] = [(short)ItemHow.Bought],
         [V1.ItemHow.Removed] = [(short)ItemHow.Removed, (short)ItemHow.Transformed],
         [V1.ItemHow.Upgraded] = [(short)ItemHow.Upgraded],

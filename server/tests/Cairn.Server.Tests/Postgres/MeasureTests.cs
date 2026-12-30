@@ -57,7 +57,7 @@ public sealed class MeasureTests(ITestOutputHelper output)
         var search = Cairn.Cli.ServerConnection.Open(world.Server.Address, true, alice.Token).Search;
         foreach (string query in new[]
         {
-            "", "char:ironclad", "asc:15-20 result:win", "card:rare", "-card:rare", "card:strike", "card:nothing", "left:left*", "picked:mine_1 -card:rare asc:20 met:slimes", "met:ambush*", "endedby:big_boss", "note:x", "tape:no", "had:mine_1,rare", "seed:m123*",
+            "", "char:ironclad", "asc:15-20 result:win", "card:rare", "-card:rare", "card:strike", "card:nothing", "skipped:left*", "picked:mine_1 -card:rare asc:20 met:slimes", "met:ambush*", "endedby:big_boss", "note:x", "tape:no", "had:mine_1,rare", "seed:m123*",
         })
             foreach (var sort in new[] { V1.RunSort.Date, V1.RunSort.Relics })
             {

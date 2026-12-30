@@ -20,7 +20,7 @@ public sealed class StatisticsTests
 
     private static string Show(Outcomes? o) => o == null ? "-" : $"{o.Wins}/{o.Losses}/{o.Abandoned}";
     private static string Show(StatisticsGroup g) => $"{g.Name} {(g.Coop ? "co-op" : "solo")} {Show(g.Runs)}"
-        + (g.HasOffered ? $" offered {g.Offered} picked {g.Picked} left {Show(g.Left)} end {Show(g.AtEnd)}" : "") + (g.HasUsed ? $" used {g.Used} thrown {g.ThrownAway}" : "")
+        + (g.HasOffered ? $" offered {g.Offered} picked {g.Picked} skipped {Show(g.Skipped)} end {Show(g.AtEnd)}" : "") + (g.HasUsed ? $" used {g.Used} thrown {g.ThrownAway}" : "")
         + (g.HasTimes ? $" times {g.Times}" : "") + (g.HasTurns ? $" turns {g.Turns:0.000} damage {(g.HasDamageTaken ? g.DamageTaken.ToString("0.000") : "-")} ended {g.RunsEnded}" : "")
         + (g.HasBestStreak ? $" streak {g.BestStreak}/{g.CurrentStreak} floor {(g.HasFloor ? g.Floor.ToString("0.000") : "-")} time {(g.HasRunTimeSeconds ? g.RunTimeSeconds.ToString("0.000") : "-")}" : "");
 
@@ -70,9 +70,9 @@ public sealed class StatisticsTests
                         if (game.Any(r => Times(r, ItemHow.Picked) > 0)) lines.Add($"{what} {coop} {Count(game.Where(r => Times(r, ItemHow.Picked) > 0))} times {game.Sum(r => Times(r, ItemHow.Picked))}");
                         continue;
                     }
-                    if (!game.Any(r => Times(r, ItemHow.AtEnd, ItemHow.Picked, ItemHow.Bought, ItemHow.Left, ItemHow.Used, ItemHow.ThrownAway) > 0)) continue; // only gained or removed
-                    lines.Add($"{what} {coop} {Count(game.Where(r => Times(r, ItemHow.Picked, ItemHow.Bought) > 0))} offered {game.Sum(r => Times(r, ItemHow.Picked, ItemHow.Bought, ItemHow.Left))} picked {game.Sum(r => Times(r, ItemHow.Picked, ItemHow.Bought))}"
-                        + $" left {Count(game.Where(r => Times(r, ItemHow.Left) > 0 && Times(r, ItemHow.Picked, ItemHow.Bought) == 0))} end {Count(game.Where(r => Times(r, ItemHow.AtEnd) > 0))}"
+                    if (!game.Any(r => Times(r, ItemHow.AtEnd, ItemHow.Picked, ItemHow.Bought, ItemHow.Skipped, ItemHow.Used, ItemHow.ThrownAway) > 0)) continue; // only gained or removed
+                    lines.Add($"{what} {coop} {Count(game.Where(r => Times(r, ItemHow.Picked, ItemHow.Bought) > 0))} offered {game.Sum(r => Times(r, ItemHow.Picked, ItemHow.Bought, ItemHow.Skipped))} picked {game.Sum(r => Times(r, ItemHow.Picked, ItemHow.Bought))}"
+                        + $" skipped {Count(game.Where(r => Times(r, ItemHow.Skipped) > 0 && Times(r, ItemHow.Picked, ItemHow.Bought) == 0))} end {Count(game.Where(r => Times(r, ItemHow.AtEnd) > 0))}"
                         + (kind == ItemKind.Potion ? $" used {game.Sum(r => Times(r, ItemHow.Used))} thrown {game.Sum(r => Times(r, ItemHow.ThrownAway))}" : ""));
                 }
             }
@@ -97,7 +97,8 @@ public sealed class StatisticsTests
         var search = Of(world, player);
         foreach (var by in Enum.GetValues<StatisticsBy>().Except([StatisticsBy.Unspecified, StatisticsBy.Teammate]))
         {
-            var answer = await search.GetStatisticsAsync(new GetStatisticsRequest { By = by });
+            // By mode, custom games count too: a test of their own.
+            var answer = await search.GetStatisticsAsync(new GetStatisticsRequest { By = by, Query = by == StatisticsBy.Mode ? "custom:no" : "" });
             Assert.Equal((runs.Count, runs.Count), (answer.Runs, answer.KnownRuns));
             Assert.Equal(Expect(by, runs).Order(StringComparer.Ordinal), answer.Groups.Select(Show).Order(StringComparer.Ordinal));
         }
@@ -138,6 +139,13 @@ public sealed class StatisticsTests
         Assert.Equal((40, 43), (await RunsAsync(""), await RunsAsync("", every: true)));
         Assert.Equal((1, 1, 1), (await RunsAsync("branch:yes"), await RunsAsync("custom:yes"), await RunsAsync("mine:no")));
         Assert.Equal(runs.Count(r => r.Facts.Ascension == 20), await RunsAsync("asc:20"));
+        // A custom game is a mode of its own, and nobody has to know that it is left out elsewhere.
+        Assert.Equal((1, 41, 40, 40), (await RunsAsync("mode:custom"), await RunsAsync("mode:custom,standard"), await RunsAsync("mode:standard"), await RunsAsync("-mode:daily")));
+        async Task<string[]> GroupsAsync(StatisticsBy by, string query) => (await search.GetStatisticsAsync(new GetStatisticsRequest { By = by, Query = query })).Groups.Select(g => $"{g.Name} {(g.Coop ? "co-op" : "solo")} {g.Runs.Wins + g.Runs.Losses + g.Runs.Abandoned}").Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(["custom solo 1", "standard co-op 10", "standard solo 30"], await GroupsAsync(StatisticsBy.Mode, ""));
+        Assert.Equal(["standard co-op 10", "standard solo 30"], await GroupsAsync(StatisticsBy.Mode, "-mode:custom"));
+        Assert.Equal(runs.GroupBy(r => (r.Facts.Ascension, r.Coop)).Select(g => $"{g.Key.Ascension} {(g.Key.Coop ? "co-op" : "solo")} {g.Count()}").Order(StringComparer.Ordinal), await GroupsAsync(StatisticsBy.Ascension, "mode:standard"));
+        Assert.Single(await GroupsAsync(StatisticsBy.Ascension, "mode:custom"));
         var month = await search.GetStatisticsAsync(new GetStatisticsRequest { Query = "seed:r0", By = StatisticsBy.Month, UtcOffsetMinutes = 60 * 14 });
         Assert.Equal("2025-12", month.Groups.Single().Name);
     }

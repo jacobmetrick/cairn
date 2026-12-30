@@ -183,10 +183,11 @@ Words with a space between them must all fit. A comma means "or", a minus in fro
 | `result:` | `win`, `loss`, `abandoned` |
 | `asc:`, `players:`, `floor:`, `score:`, `time:` (minutes) | `15`, `15-20`, `15-`, `-20` |
 | `date:` | `2026`, `2026-12`, `2026-12-24`, or two of them with `..` between, in the time zone of `utc_offset_minutes` |
-| `mode:`, `version:`, `seed:`, `modifier:` | A name |
+| `mode:` | `standard`, `daily`, `dread`, `blitz` or `custom`. A custom game is only `custom`, whichever mode it is based on |
+| `version:`, `seed:`, `modifier:` | A name |
 | `card:`, `relic:`, `potion:`, `badge:` | There at the end. `card:bash+` is upgraded at least once, `card:bash+4` at least four times |
 | `rest:` | Chosen at a rest site |
-| `picked:`, `left:`, `bought:`, `removed:`, `upgraded:`, `used:`, `had:` | A card, relic or potion on the way. Bought ones are picked too; `had:` is at any time, however it came |
+| `picked:`, `skipped:`, `bought:`, `removed:`, `upgraded:`, `used:`, `had:` | A card, relic or potion on the way. Bought ones are picked too; `had:` is at any time, however it came |
 | `endedby:`, `met:` | The fight or event that ended the run, or one on the way |
 | `custom:`, `tape:`, `branch:`, `mine:`, `star:` | `yes` or `no` |
 | `computer:`, `note:` | The name of a computer, a part of the note |
@@ -200,10 +201,10 @@ A word that isn't understood gives `BAD_REQUEST`, and the message names it and s
 A client looks for `statistics` in `features`. `GetStatistics` counts the runs that fit a filter or a query, as in section 10, and groups them `by` one thing. The numbers are described in
 [`search.proto`](../../../server/proto/cairn/v1/search.proto).
 
-- **What counts:** the caller's own runs that are over. Runs made by Take over, custom games and runs marked "not mine" are left out, unless `every_kind` is set or the question itself names them, as `custom:yes` does.
+- **What counts:** the caller's own runs that are over. Runs made by Take over, custom games and runs marked "not mine" are left out, unless `every_kind` is set or the question itself names them, as `custom:yes` and `mode:custom` do. By mode, custom games are always counted, as a mode of their own.
 - **Solo and co-op** are never counted together: each has a group of its own. **Abandoned runs** are counted, but are no part of a win rate.
 - **A win rate has a range** (Wilson's, 95 %). A client should show it, or at least the number of runs: three wins of three is a rate of 100 % and a range of 44 to 100 %.
-- **By card, relic or potion,** `runs` are those in which it was taken, `left` those in which it was offered and never taken, `at_end` those that had it at the end. A card can be taken twice in a run: `offered` and `picked` count each time.
+- **By card, relic or potion,** `runs` are those in which it was taken, `skipped` those in which it was offered and never taken, `at_end` those that had it at the end. A card can be taken twice in a run: `offered` and `picked` count each time.
 - **`known_runs`** are those whose cards and choices the server knows. A co-op run is only known once it is clear which player the caller is.
 - **By teammate:** the users of this server who uploaded their seat of the same run. Counted from the caller's runs alone.
 - **Limits:** those of a search, and both share the one that a user may have under way. At most 1000 groups.

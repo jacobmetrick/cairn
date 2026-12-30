@@ -16,7 +16,7 @@ internal static class SearchText
 {
     public const int Longest = 1000;
 
-    private const string Keys = "char, anychar, result, mode, custom, players, asc, date, version, seed, modifier, time, floor, score, card, relic, potion, badge, rest, had, picked, left, bought, removed, upgraded, used, endedby, met, tape, branch, mine, computer, star, note";
+    private const string Keys = "char, anychar, result, mode, custom, players, asc, date, version, seed, modifier, time, floor, score, card, relic, potion, badge, rest, had, picked, skipped, bought, removed, upgraded, used, endedby, met, tape, branch, mine, computer, star, note";
 
     /// <param name="offset">The time zone dates are meant in.</param>
     public static List<Condition> Read(string text, TimeSpan offset)
@@ -86,7 +86,7 @@ internal static class SearchText
             "rest" => Item(word, Kind.RestSite),
             "had" => Item(word, how: How.Ever),
             "picked" => Item(word, how: How.Picked),
-            "left" => Item(word, how: How.Left),
+            "skipped" => Item(word, how: How.Skipped),
             "bought" => Item(word, how: How.Bought),
             "removed" => Item(word, how: How.Removed),
             "upgraded" => Item(word, how: How.Upgraded),

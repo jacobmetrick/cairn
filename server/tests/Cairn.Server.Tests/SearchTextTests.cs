@@ -15,7 +15,7 @@ public sealed class SearchTextTests
     [InlineData("-card:bash,strike*", "{'not':true,'item':{'kind':'ITEM_KIND_CARD','any':['bash','strike*']}}")]
     [InlineData("card:bash+", "{'item':{'kind':'ITEM_KIND_CARD','any':['bash'],'upgrades':1}}")]
     [InlineData("card:bash+4", "{'item':{'kind':'ITEM_KIND_CARD','any':['bash'],'upgrades':4}}")]
-    [InlineData("left:\"burning blood\",anger", "{'item':{'any':['burningblood','anger'],'how':'ITEM_HOW_LEFT'}}")]
+    [InlineData("skipped:\"burning blood\",anger", "{'item':{'any':['burningblood','anger'],'how':'ITEM_HOW_SKIPPED'}}")]
     [InlineData("asc:15-20", "{'ascension':{'from':'15','to':'20'}}")]
     [InlineData("asc:15-", "{'ascension':{'from':'15'}}")]
     [InlineData("players:-2", "{'players':{'to':'2'}}")]

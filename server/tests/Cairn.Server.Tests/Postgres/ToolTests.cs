@@ -35,7 +35,7 @@ public sealed class ToolTests : IDisposable
         string won = (await alice.RunFileAsync(new MadeUp { Story = true, Seed = "WON" }.RunFile())).RunId;
         await alice.RunFileAsync(new MadeUp { Story = true, Seed = "=LOST()", Win = false, Start = MadeUp.Noon + 9000 }.RunFile());
         await world.Server.App.Services.GetRequiredService<Cairn.Server.Runs.RunDetails>().CatchUpAsync(default);
-        var search = await RunAsync(world, alice.Token, "list", "result:win", "left:left one", "-card:bash");
+        var search = await RunAsync(world, alice.Token, "list", "result:win", "skipped:left one", "-card:bash");
         Assert.Equal(0, search.Code);
         Assert.Matches($@"^.* Ironclad A5  victory, floor 5  WON  \.run  {won}  on floor 2\r?\n1 run\s*$", search.Output);
 
@@ -76,9 +76,9 @@ public sealed class ToolTests : IDisposable
         Assert.Equal("5 runs counted. Of 1, the server doesn't know your cards and choices", all[^2]);
 
         string[] cards = await LinesAsync("cards", "players:1", "--sort", "rate");
-        Assert.Equal("Card Offered Taken Won when taken Won when left Won with it at the end", cards[1]);
-        Assert.Contains("Mine 1 4 4 (100%) 67% of 3 (21-94) 67% of 3 (21-94)", cards);
-        Assert.Contains("Left One 4 0 (0%) 67% of 3 (21-94)", cards);
+        Assert.Equal("Card Offered Taken Won when taken Won when skipped Won with it at the end", cards[1]);
+        Assert.Contains("Mine 1 4 4 (100%) 67% of 3 (21-94) no runs 67% of 3 (21-94)", cards);
+        Assert.Contains("Left One 4 0 (0%) no runs 67% of 3 (21-94) no runs", cards);
         Assert.Contains("Ambushers 4 10.0 5.0 0 4 67% of 3 (21-94) 1", await LinesAsync("fights", "players:1"));
         Assert.Contains("Ambush: Fight 4 4 67% of 3 (21-94) 1", await LinesAsync("choices", "players:1"));
         Assert.Contains("4 more: --limit 5", await LinesAsync("cards", "players:1", "--limit", "1"));

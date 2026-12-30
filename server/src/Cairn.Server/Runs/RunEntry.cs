@@ -13,8 +13,8 @@ public enum ItemHow : short
     AtEnd = 1,
     /// <summary>Offered and taken.</summary>
     Picked = 2,
-    /// <summary>Offered and left.</summary>
-    Left = 3,
+    /// <summary>Offered and not taken.</summary>
+    Skipped = 3,
     /// <summary>Paid for. A card only: relics and potions from a shop are <see cref="Picked"/> in the game's own account.</summary>
     Bought = 4,
     /// <summary>Came without a choice, from an event for example.</summary>
@@ -139,21 +139,21 @@ public sealed record RunEntry
         foreach (var choice in ListOf(stats, "card_choices").Take(MaxItems))
         {
             if (Get(choice, "card") is not { } offered) continue;
-            var card = Card(offered, True(choice, "was_picked") ? ItemHow.Picked : ItemHow.Left, floor, names);
+            var card = Card(offered, True(choice, "was_picked") ? ItemHow.Picked : ItemHow.Skipped, floor, names);
             Add(items, card);
             if (card.How == ItemHow.Picked && gained.FindIndex(g => g.What == card.What) is >= 0 and var same) gained.RemoveAt(same);
         }
         foreach (var card in gained) Add(items, card);
 
         foreach (var (list, kind) in new[] { ("relic_choices", ItemKind.Relic), ("potion_choices", ItemKind.Potion) })
-            foreach (var choice in ListOf(stats, list).Take(MaxItems)) Add(items, new(kind, True(choice, "was_picked") ? ItemHow.Picked : ItemHow.Left, names.Of(Text(choice, "choice")), floor));
+            foreach (var choice in ListOf(stats, list).Take(MaxItems)) Add(items, new(kind, True(choice, "was_picked") ? ItemHow.Picked : ItemHow.Skipped, names.Of(Text(choice, "choice")), floor));
         // An Ancient's offers. A relic that was taken is among the relics already.
         foreach (var choice in ListOf(stats, "ancient_choice").Take(100))
         {
             bool taken = True(choice, "was_chosen");
             var title = Get(choice, "title") ?? default;
-            if (Text(title, "table") != "relics") Add(items, new(ItemKind.Choice, taken ? ItemHow.Picked : ItemHow.Left, Plain.Text(Text(title, "key")), floor));
-            else if (!taken) Add(items, new(ItemKind.Relic, ItemHow.Left, names.Of("RELIC." + Text(choice, "TextKey")), floor));
+            if (Text(title, "table") != "relics") Add(items, new(ItemKind.Choice, taken ? ItemHow.Picked : ItemHow.Skipped, Plain.Text(Text(title, "key")), floor));
+            else if (!taken) Add(items, new(ItemKind.Relic, ItemHow.Skipped, names.Of("RELIC." + Text(choice, "TextKey")), floor));
         }
         foreach (var choice in ListOf(stats, "event_choices").Take(100))
             if (Get(choice, "title") is { } title && Text(title, "table") == "events") Add(items, new(ItemKind.Choice, ItemHow.Picked, Plain.Text(Text(title, "key")), floor));

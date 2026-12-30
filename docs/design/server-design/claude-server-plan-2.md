@@ -74,7 +74,7 @@ Not tried yet: on the user's own runs, which needs their server to run it.
 | Filter | |
 |---|---|
 | The run | Result, character, mode, custom, number of players, ascension, dates, game version, seed, modifiers, run time, floor reached |
-| Your cards, relics, potions | All of these, any of these, none of these. **At the end of the run,** or picked, offered and left, removed. Cards also with their upgrade |
+| Your cards, relics, potions | All of these, any of these, none of these. **At the end of the run,** or picked, skipped, removed. Cards also with their upgrade |
 | What happened | What ended the run, a fight or event met on the way, badges |
 | Files | Has a tape, is a branch, not mine, from which computer |
 | **Sorting** | Date, run time, floor, score, number of relics, cards or badges |
@@ -83,7 +83,7 @@ Not tried yet: on the user's own runs, which needs their server to run it.
 
 | New | Why |
 |---|---|
-| Cards, also "offered and left" | The most common question about old runs, and it has no answer in the game |
+| Cards, also "offered and skipped" | The most common question about old runs, and it has no answer in the game |
 | What ended the run, and fights met on the way | "Show me every time I met this boss" |
 | **Which floor, and later playing the tape from there (phase 9)** | Only Cairn can do this, as it has the tapes. It turns a search into a list of moments |
 | A star and a note | For finding a run again that nothing in its data sets apart |
@@ -101,7 +101,7 @@ Left out on purpose: saved searches, a seed finder, deck archetypes and a chart 
 
 ## 5. Phase 8: statistics
 
-**State, 2026-12-30: built** (`RunStatistics.cs`; the API document's section 11), except the release. All numbers are the same as a slow and simple count over the same files: 40 random made-up runs, and 200 real ones.
+**State, 2026-12-30: built** (`RunStatistics.cs`; the API document's section 11), except the release. All numbers are the same as a slow and simple count over the same files: 40 random made-up runs, and 200 real ones. After the user's first try on their own runs, custom games are a mode of their own, always shown by mode, and "left" is called "skipped".
 GitHub's computer counts 20,800 runs in 60 to 80 ms by character, month and the like, and in 0.4 to 0.7 s by card, relic, potion or fight. Not tried yet: on the user's own runs, on their server.
 
 | Step | Work | Proof |
@@ -113,7 +113,7 @@ GitHub's computer counts 20,800 runs in 60 to 80 ms by character, month and the 
 | Table | Numbers |
 |---|---|
 | Overview, also by character, ascension, mode, game version or month | Runs, wins, win rate, run time, floor reached, streaks |
-| Cards | Offered, picked, win rate when picked, win rate when left, in the final deck |
+| Cards | Offered, picked, win rate when picked, win rate when skipped, in the final deck |
 | Relics, potions | Offered, picked, win rate with it; potions also used or thrown away |
 | Fights | How often, damage taken, turns, runs ended |
 | Events, rest sites | What you chose, and the win rate after it |

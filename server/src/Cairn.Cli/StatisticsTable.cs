@@ -23,8 +23,8 @@ internal static class StatisticsTable
 
     public static int Count(Outcomes? o) => o == null ? 0 : o.Wins + o.Losses + o.Abandoned;
 
-    /// <summary>How many runs a line is about: for a card, those it was taken in, left in, or there at the end, whichever is most.</summary>
-    public static int Runs(StatisticsGroup g) => Math.Max(Count(g.Runs), Math.Max(Count(g.Left), Count(g.AtEnd)));
+    /// <summary>How many runs a line is about: for a card, those it was taken in, skipped in, or there at the end, whichever is most.</summary>
+    public static int Runs(StatisticsGroup g) => Math.Max(Count(g.Runs), Math.Max(Count(g.Skipped), Count(g.AtEnd)));
 
     public static IEnumerable<StatisticsGroup> Sorted(IEnumerable<StatisticsGroup> groups, string? sort, bool ascending)
     {
@@ -44,7 +44,7 @@ internal static class StatisticsTable
             columns.Add(("Taken", g => g.Offered == 0 ? "" : $"{Number(g.Picked)} ({Percent((double)g.Picked / g.Offered)})"));
             if (first.HasUsed) columns.Add(("Used", g => Number(g.Used)));
             columns.Add(("Won when taken", g => Rate(g.Runs)));
-            columns.Add(("Won when left", g => Rate(g.Left)));
+            columns.Add(("Won when skipped", g => Rate(g.Skipped)));
             if (!first.HasUsed) columns.Add(("Won with it at the end", g => Rate(g.AtEnd)));
         }
         else
@@ -72,12 +72,12 @@ internal static class StatisticsTable
         return rows.Select(r => ("  " + string.Join("  ", r.Select((cell, i) => i == 0 ? cell.PadRight(widths[i]) : cell.PadLeft(widths[i])))).TrimEnd());
     }
 
-    public const string Head = "by,name,co_op,runs,wins,losses,abandoned,win_rate,win_rate_low,win_rate_high,offered,taken,left_wins,left_losses,left_win_rate,end_wins,end_losses,end_win_rate,used,thrown_away,times,damage_taken,turns,runs_ended,run_time_seconds,floor,best_streak,current_streak";
+    public const string Head = "by,name,co_op,runs,wins,losses,abandoned,win_rate,win_rate_low,win_rate_high,offered,taken,skipped_wins,skipped_losses,skipped_win_rate,end_wins,end_losses,end_win_rate,used,thrown_away,times,damage_taken,turns,runs_ended,run_time_seconds,floor,best_streak,current_streak";
 
     public static string Csv(string by, StatisticsGroup g) => string.Join(',', new object?[]
     {
         by, g.Teammate?.DisplayName ?? g.Name, g.Coop ? "yes" : "no", Count(g.Runs), g.Runs.Wins, g.Runs.Losses, g.Runs.Abandoned, Rounded(g.Runs.HasWinRate, g.Runs.WinRate), Rounded(g.Runs.HasWinRate, g.Runs.WinRateLow), Rounded(g.Runs.HasWinRate, g.Runs.WinRateHigh),
-        g.HasOffered ? g.Offered : null, g.HasPicked ? g.Picked : null, g.Left?.Wins, g.Left?.Losses, Rounded(g.Left?.HasWinRate == true, g.Left?.WinRate ?? 0), g.AtEnd?.Wins, g.AtEnd?.Losses, Rounded(g.AtEnd?.HasWinRate == true, g.AtEnd?.WinRate ?? 0),
+        g.HasOffered ? g.Offered : null, g.HasPicked ? g.Picked : null, g.Skipped?.Wins, g.Skipped?.Losses, Rounded(g.Skipped?.HasWinRate == true, g.Skipped?.WinRate ?? 0), g.AtEnd?.Wins, g.AtEnd?.Losses, Rounded(g.AtEnd?.HasWinRate == true, g.AtEnd?.WinRate ?? 0),
         g.HasUsed ? g.Used : null, g.HasThrownAway ? g.ThrownAway : null, g.HasTimes ? g.Times : null, Rounded(g.HasDamageTaken, g.DamageTaken), Rounded(g.HasTurns, g.Turns), g.HasRunsEnded ? g.RunsEnded : null,
         Rounded(g.HasRunTimeSeconds, g.RunTimeSeconds), Rounded(g.HasFloor, g.Floor), g.HasBestStreak ? g.BestStreak : null, g.HasCurrentStreak ? g.CurrentStreak : null,
     }.Select(Commands.Cell));
@@ -97,6 +97,6 @@ internal static class StatisticsTable
     private static string Number(int n) => n.ToString("N0", CultureInfo.InvariantCulture);
     private static string One(double n) => n.ToString("0.0", CultureInfo.InvariantCulture);
     private static string Percent(double rate) => $"{Math.Round(rate * 100):0}%";
-    /// <summary>Such as <c>38% of 21 (21-59)</c>: the range in brackets is where the true rate lies.</summary>
-    private static string Rate(Outcomes? o) => o is not { HasWinRate: true } ? "" : $"{Percent(o.WinRate)} of {Number(o.Wins + o.Losses)} ({Math.Round(o.WinRateLow * 100):0}-{Math.Round(o.WinRateHigh * 100):0})";
+    /// <summary>Such as <c>38% of 21 (21-59)</c>: the range in brackets is where the true rate lies. An empty cell would look like a mistake.</summary>
+    private static string Rate(Outcomes? o) => o is not { HasWinRate: true } ? (Count(o) == 0 ? "no runs" : "all abandoned") : $"{Percent(o.WinRate)} of {Number(o.Wins + o.Losses)} ({Math.Round(o.WinRateLow * 100):0}-{Math.Round(o.WinRateHigh * 100):0})";
 }

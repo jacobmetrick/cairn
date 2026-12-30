@@ -58,10 +58,11 @@ public sealed class Commands
           result:win            Or loss, abandoned
           asc:15-20             Ascension. Also asc:15 or asc:15-, and the same for players: floor: score: time: (minutes)
           date:2026-12          Also a year, a day, or date:2026-12-01..2026-12-24
-          mode:daily  version:v0.115*  seed:ABC  modifier:NAME  custom:yes
+          mode:daily            Or standard, blitz, dread, custom
+          version:v0.115*  seed:ABC  modifier:NAME
 
           card:bash             In your deck at the end. card:bash+ is upgraded. Also relic: potion: badge: rest:
-          picked:bash           Taken or bought on the way. Also left: bought: removed: upgraded: used: had: (at any time)
+          picked:bash           Taken or bought on the way. Also skipped: bought: removed: upgraded: used: had: (at any time)
           endedby:NAME          The fight or event that ended the run
           met:NAME              A fight or event on the way
 
@@ -80,9 +81,11 @@ public sealed class Commands
 
         WHAT: characters, ascensions, modes, versions, months, players, cards, relics, potions, fights, choices (in events), rest (sites), teammates
         WORD: only runs that fit, as in cairn-cli list help: cairn-cli stats cards char:ironclad asc:20
+              Both together break down twice: cairn-cli stats ascensions mode:daily
 
         Only your own finished runs count, solo and co-op apart. Left out: runs made by Take over, custom games and other people's runs, unless a WORD asks
-        for them (branch:yes, custom:yes, mine:no). Abandoned runs are no part of a win rate.
+        for them (branch:yes, mode:custom, mine:no). "modes" always shows custom games. Abandoned runs are no part of a win rate.
+        "Won when skipped" counts runs in which it was offered and never taken. Skipped once and taken later counts as taken.
         33% of 120 (25-42): 40 of 120 runs were won, and the true rate lies between 25 and 42%. Few runs say little.
 
         --all                 Count every kind of run

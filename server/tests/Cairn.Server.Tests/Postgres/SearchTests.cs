@@ -68,6 +68,7 @@ public sealed class SearchTests
             ("result:win", "WON LOST OLD MODDED COOP PLAIN", "OPEN"), // the tape's own account counts for the result, and it claims a victory
             ("mode:standard", All, ""),
             ("custom:yes", "", All),
+            ("mode:custom", "", All),
             ("players:2-", "COOP OPEN", "WON LOST OLD MODDED PLAIN"),
             ("asc:10-15", "LOST MODDED COOP", "WON OLD OPEN PLAIN"),
             ("asc:0", "OLD", "WON LOST MODDED COOP OPEN PLAIN"),
@@ -86,15 +87,15 @@ public sealed class SearchTests
             ("card:mine_1+2", "", "WON LOST OLD MODDED COOP"),
             ("card:sidestep", "OLD", "WON LOST MODDED COOP"), // by today's name
             ("card:left_one", "", "WON LOST OLD MODDED COOP"),
-            ("left:left_one", "WON LOST COOP", "OLD MODDED"),
-            ("left:left*", "WON LOST COOP", "OLD MODDED"),
-            ("left:\"bash them\"", "OLD", "WON LOST MODDED COOP"),
-            ("left:card.bash_them", "OLD", "WON LOST MODDED COOP"),
-            ("left:relic.not_taken", "WON LOST OLD MODDED COOP", ""),
-            ("left:100%_Pure", "MODDED", "WON LOST OLD COOP"), // as it was typed, though not all in capitals
-            ("left:100%*", "MODDED", "WON LOST OLD COOP"),
-            ("left:%*", "", "WON LOST OLD MODDED COOP"),
-            ("left:1__%*", "", "WON LOST OLD MODDED COOP"),
+            ("skipped:left_one", "WON LOST COOP", "OLD MODDED"),
+            ("skipped:left*", "WON LOST COOP", "OLD MODDED"),
+            ("skipped:\"bash them\"", "OLD", "WON LOST MODDED COOP"),
+            ("skipped:card.bash_them", "OLD", "WON LOST MODDED COOP"),
+            ("skipped:relic.not_taken", "WON LOST OLD MODDED COOP", ""),
+            ("skipped:100%_Pure", "MODDED", "WON LOST OLD COOP"), // as it was typed, though not all in capitals
+            ("skipped:100%*", "MODDED", "WON LOST OLD COOP"),
+            ("skipped:%*", "", "WON LOST OLD MODDED COOP"),
+            ("skipped:1__%*", "", "WON LOST OLD MODDED COOP"),
             ("picked:mine_2", "COOP", "WON LOST OLD MODDED"),
             ("picked:scare", "WON LOST MODDED COOP", "OLD"), // bought is picked
             ("bought:mine_1", "", "WON LOST OLD MODDED COOP"),
