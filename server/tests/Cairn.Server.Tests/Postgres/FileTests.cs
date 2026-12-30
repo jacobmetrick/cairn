@@ -101,7 +101,8 @@ public sealed class FileTests
         await using var server = await TestServer.StartAsync(database, ("Cairn:Limits:MaxFileBytes", "100000"));
         var user = await server.UserAsync("alice");
         string token = await server.TokenAsync(user, Right.Runs), other = await server.TokenAsync(user, Right.Tokens);
-        Assert.Equal((413, "FILE_TOO_BIG"), await PutAsync(server, token, Bytes(100_001)));
+        // Every time: the answer must not get lost because the server hangs up on what is still being sent.
+        foreach (int size in Enumerable.Repeat(new[] { 100_001, 400_000 }, 20).SelectMany(s => s)) Assert.Equal((413, "FILE_TOO_BIG"), await PutAsync(server, token, Bytes(size)));
         Assert.Equal((400, "BAD_REQUEST"), await PutAsync(server, token, Bytes(10), Hash(Bytes(10)).ToUpperInvariant()));
         Assert.Equal((403, "RIGHT_MISSING"), await PutAsync(server, other, Bytes(10)));
         Assert.Equal((401, "TOKEN_ENDED"), await PutAsync(server, "nothing", Bytes(10)));

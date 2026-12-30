@@ -47,10 +47,14 @@ public sealed class UserFiles(IDbContextFactory<CairnDb> databases, IFileStore s
         await change.CommitAsync(cancel);
     }
 
-    /// <summary>Reads what is left of an upload whose bytes aren't needed. Hanging up instead would reach the client as a broken connection, not as the answer.</summary>
+    /// <summary>Reads what is left of an upload whose bytes aren't needed. Hanging up instead would reach the client as a broken connection, not as the answer.
+    /// So also for one that is too large, as long as it is not much too large.</summary>
     public async Task TakeRestAsync(HttpRequest request, CancellationToken cancel)
     {
-        if (request.ContentLength <= options.Limits.MaxFileBytes) await request.Body.CopyToAsync(Stream.Null, cancel);
+        if (request.ContentLength is not long length || length > 4 * Math.Min(options.Limits.MaxFileBytes, long.MaxValue / 4)) return;
+        if (request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } most && most.MaxRequestBodySize < length) most.MaxRequestBodySize = length;
+        else if (length > options.Limits.MaxFileBytes) return;
+        await request.Body.CopyToAsync(Stream.Null, cancel);
     }
 
     /// <summary>Null: this user has no such file.</summary>

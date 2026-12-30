@@ -14,6 +14,7 @@ public sealed class Commands
           cairn-cli login [ADDRESS]             Sign in, in the browser. Later commands use this server
           cairn-cli logout                      Sign this computer out
           cairn-cli info [ADDRESS]              What the server is, and its limits
+          cairn-cli version                     Which version this tool is
           cairn-cli me                          Who you are, and how much you store
 
           cairn-cli import PATH...              Send tapes (.cairn) and run files (.run), whole folders too
@@ -77,7 +78,7 @@ public sealed class Commands
             if (args[i] == "--server") address = i + 1 < args.Length ? args[++i] : throw new UsageException("--server needs an address.");
             else if (args[i] == "--days") _days = i + 1 < args.Length && int.TryParse(args[++i], System.Globalization.NumberStyles.None, null, out int days) && days is > 0 and <= 3650 ? days : throw new UsageException("--days needs a number of days, up to 3650.");
             else if (Switches.Contains(args[i])) _switches.Add(args[i]);
-            else if (args[i].StartsWith("--", StringComparison.Ordinal) && args[i] != "--help") throw new UsageException($"There is no {args[i]}. See cairn-cli help.");
+            else if (args[i].StartsWith("--", StringComparison.Ordinal) && args[i] is not ("--help" or "--version")) throw new UsageException($"There is no {args[i]}. See cairn-cli help.");
             else _words.Add(args[i]);
         }
         (_output, _browser, _folder) = (output, browser, environment.GetValueOrDefault("CAIRN_CONFIG"));
@@ -111,6 +112,7 @@ public sealed class Commands
     private Task<int> RunAsync(CancellationToken cancel) => _words switch
     {
         [] or ["help"] or ["--help"] => SayAsync(Help),
+        ["version"] or ["--version"] => SayAsync($"cairn-cli {ServerConnection.Version}"),
         ["login"] => LoginAsync(cancel),
         ["logout"] => LogoutAsync(cancel),
         ["me"] => MeAsync(cancel),

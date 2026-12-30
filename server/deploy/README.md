@@ -1,6 +1,6 @@
 # Hosting a Cairn Server
 
-A Cairn Server keeps the tapes and run files of a few people, and syncs them between their computers. **Nothing is released yet:** there is no finished image, and the mod that uses the server is still to come.
+A Cairn Server keeps the tapes and run files of a few people, and syncs them between their computers. Players use it with the mod [Cairn Sync](https://steamcommunity.com/sharedfiles/filedetails/?id=3866212214). There is no finished image to download yet, so you build it yourself (step 1).
 
 This folder has an example with everything: the server, its database, [Authelia](https://www.authelia.com/) for signing in, and [Caddy](https://caddyserver.com/) for HTTPS.
 
@@ -36,11 +36,19 @@ This folder has an example with everything: the server, its database, [Authelia]
    docker compose up -d --wait
    ```
 
-5. On your PC, sign in. A browser opens and asks whether to connect it:
+5. On your PC, sign in with `cairn-cli`, the command-line tool. A browser opens and asks whether to connect it:
 
    ```bash
    cairn-cli login cairn.my.org
    ```
+
+   There is no download of the tool yet either. With the [.NET 10 SDK](https://dotnet.microsoft.com/download), build it in the repository's folder `server`, and find it in `server/cairn-cli`:
+
+   ```bash
+   dotnet publish src/Cairn.Cli -c Release -o cairn-cli
+   ```
+
+   You don't need it to play: Cairn Sync connects by itself, from its settings on the game's Mods screen.
 
 **Keep `.env` and `authelia/` to yourself.** They hold all the passwords.
 
@@ -91,7 +99,7 @@ It works while the server runs. It leaves out `.env` and `authelia/`, so keep co
 
 Afterwards everybody has to sign in again, as the backup could hold tokens that were ended since, of a stolen computer for example. Public links all end for the same reason. Two things come back with an old backup: runs that players deleted for good since then, and users you blocked since then. **Block those again.**
 
-**Updates:** make a backup, build the new image, then `docker compose up -d --wait`. The server changes its database by itself. It can't go back to an older version afterwards, except with the backup.
+**Updates:** make a backup, get the repository's new state, build the image again, then `docker compose up -d --wait`. The server changes its database by itself. It can't go back to an older version afterwards, except with the backup.
 
 **Something is wrong?** `docker compose logs cairn` never holds tokens, names of players or Steam IDs, so you can show it to others.
 

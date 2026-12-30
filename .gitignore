@@ -23,3 +23,6 @@ playback/artifacts/
 
 # Workspaces for the Workshop uploader (tools\stage-workshop.ps1)
 workshop-upload/
+
+# cairn-cli, built as the hosting guide says
+/server/cairn-cli/

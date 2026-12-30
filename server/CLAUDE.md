@@ -1,7 +1,7 @@
 # server/: Cairn Server and cairn-cli
 
 A server people host themselves to keep and sync their runs. Design: `docs/design/server-design/` (`gemini-server-design-3.md` the
-design, `claude-server-plan-1.md` the plan, `claude-server-api-1.md` the API, `claude-server-database-1.md` the database). Nothing is released yet.
+design, `claude-server-plan-1.md` the plan, `claude-server-api-1.md` the API, `claude-server-database-1.md` the database). There is no released image or tool yet: hosts build them (`deploy/README.md`).
 
 - `proto/`: the API. **It is the contract with released mods:** within `v1` only add; never reuse or change a number or a name.
 - `src/Cairn.Api/`: C# generated from it, nothing else.

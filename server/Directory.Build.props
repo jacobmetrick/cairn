@@ -6,7 +6,8 @@
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <Version>0.1.0</Version>
+    <!-- The server and cairn-cli together. -->
+    <Version>1.1.0</Version>
     <Authors>Nidre</Authors>
     <Company>Nidre</Company>
     <Deterministic>true</Deterministic>
