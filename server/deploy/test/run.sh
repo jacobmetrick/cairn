@@ -58,6 +58,23 @@ cp ../../format/vectors/{minimal-closed,branched,player-name}.cairn test/runs/
 for i in $(seq 1 60); do printf '{"seed":"MADEUP%s","start_time":%s,"run_time":60,"ascension":%s,"win":true,"build_id":"v0.115.0","game_mode":"standard","players":[{"id":1,"character":"CHARACTER.IRONCLAD"}],"acts":[],"modifiers":[],"map_point_history":[]}' "$i" $((1765454400 + i * 3600)) $((i % 10)) > "test/runs/$i.run"; done
 cli import test/runs/{1..9}.run test/runs/*.cairn
 
+step "Public links"
+address() { sed -n '/^https:/p'; }
+# The first tape that can be shared: a run's only one, or one of its several, which the tool then lists.
+shared=""
+for run in $(cli list | grep tape | grep -o '[0-9a-f-]\{36\}$'); do
+  for tape in "$run" $(cli share "$run" 2>&1 | sed -n 's/^\([0-9a-f-]\{36\}\)  .*/\1/p'); do
+    shared=$(cli share "$tape" 2> /dev/null | address || true)
+    [ -z "$shared" ] || break 2
+  done
+done
+[ -n "$shared" ] || fail "no tape could be shared"
+curl -fsS "$shared" -o test/shared.cairn # as a stranger, through the proxy
+for file in test/runs/*.cairn; do if cmp -s "$file" test/shared.cairn; then same=1; fi; done
+[ "${same:-}" = 1 ] || fail "the link gave another file"
+second=$(cli share "$tape" | address); cli unshare "$second"
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$second")" = 404 ] || fail "a withdrawn link still works"
+
 step "Back up while files arrive"
 cli import test/runs > test/import.txt & importing=$!
 ./backup.sh test/backup
@@ -76,6 +93,7 @@ docker compose stop cairn postgres; docker compose rm -f cairn postgres; docker 
 ./restore.sh test/backup
 [ "$id_before" != "$(cli info | sed -n 's/^Server ID: *//p')" ] || fail "the server kept its ID"
 if cli me > /dev/null 2>&1; then fail "a token from the backup still works"; fi
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$shared")" = 404 ] || fail "a link from the backup still works"
 login alice ""
 cli list | sort > test/restored.txt; wc -l < test/restored.txt
 [ -z "$(comm -13 test/before.txt test/restored.txt)" ] || fail "runs that weren't there before"
@@ -86,6 +104,6 @@ cli import test/runs | tee test/again.txt
 
 step "The logs"
 docker compose logs --no-color > test/logs.txt 2>&1
-if docker compose logs cairn 2>&1 | grep -E "cairn_[A-Za-z0-9_-]{20}|MADEUP|alice|bob|$FIRST_PASSWORD"; then fail "the server's log holds something it must not"; fi
+if docker compose logs cairn 2>&1 | grep -E "cairn_[A-Za-z0-9_-]{20}|/s/[A-Za-z0-9_-]{22}|MADEUP|alice|bob|$FIRST_PASSWORD"; then fail "the server's log holds something it must not"; fi
 docker compose logs cairn 2>&1 | grep -E "fail:|crit:|warn:" || true
 echo; echo "ALL OK"

@@ -4,7 +4,7 @@ using System.Threading.RateLimiting;
 namespace Cairn.Server.Protocol;
 
 /// <summary>
-/// Limits what one address may ask of the parts that need no token: starting a sign-in, polling, and the pages. .NET's limiter forgets an address soon after
+/// Limits what one address may ask of the parts that need no token: starting a sign-in, polling, the pages, and public links. .NET's limiter forgets an address soon after
 /// its minute, so a flood takes no lasting memory. There is no limit on how many addresses are known: past it, everybody else would be locked out.
 /// </summary>
 public sealed class RequestLimits : IDisposable
@@ -12,7 +12,7 @@ public sealed class RequestLimits : IDisposable
     public const int Seconds = 60;
 
     /// <summary>Per address and minute. Several players behind one address must fit, polling every two seconds.</summary>
-    private static readonly Dictionary<string, int> Most = new() { ["start"] = 20, ["poll"] = 300, ["connect"] = 40 };
+    private static readonly Dictionary<string, int> Most = new() { ["start"] = 20, ["poll"] = 300, ["connect"] = 40, ["link"] = 60 };
 
     private readonly PartitionedRateLimiter<(string What, string Who)> _limiter = PartitionedRateLimiter.Create<(string What, string Who), (string, string)>(
         key => RateLimitPartition.GetFixedWindowLimiter(key, k => new FixedWindowRateLimiterOptions { PermitLimit = Most[k.Item1], Window = TimeSpan.FromSeconds(Seconds), QueueLimit = 0 }));

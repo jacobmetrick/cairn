@@ -17,7 +17,7 @@ internal static class HostCommands
         cairn-server healthy               Whether the running server works, for Docker
         cairn-server pause-cleanup [HOURS] Before a backup: delete no files for a while (6 hours)
         cairn-server resume-cleanup        After it
-        cairn-server restored              After restoring a backup: clients sync from the start, and everybody signs in again
+        cairn-server restored              After restoring a backup: clients sync from the start, everybody signs in again, and public links end
         cairn-server export USER FILE.zip  Write everything a user stores into a file. USER is an ID or a name
         """;
 
@@ -55,9 +55,10 @@ internal static class HostCommands
                     // The backup may hold tokens that were ended since, of a stolen computer for one, and admins who are none any more.
                     await db.SignIns.ExecuteDeleteAsync();
                     await db.Tokens.ExecuteDeleteAsync();
+                    await db.Links.ExecuteDeleteAsync(); // and links that were withdrawn since
                     await db.Users.ExecuteUpdateAsync(s => s.SetProperty(u => u.IsAdmin, false));
                 }
-                return await SayAsync("The server has a new ID, so clients will sync from the start, and everybody has to sign in again. Users you blocked since the backup are not blocked now. Restart the server if it is running.");
+                return await SayAsync("The server has a new ID, so clients will sync from the start, everybody has to sign in again, and all public links have ended. Users you blocked since the backup are not blocked now. Restart the server if it is running.");
             case ["export", var who, var file]:
                 await StartAsync();
                 var export = services.GetRequiredService<Export>();

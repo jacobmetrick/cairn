@@ -16,6 +16,7 @@ public sealed class CairnDb(DbContextOptions<CairnDb> options) : DbContext(optio
     public DbSet<RunRow> Runs => Set<RunRow>();
     public DbSet<TapeRow> Tapes => Set<TapeRow>();
     public DbSet<RunFileRow> RunFiles => Set<RunFileRow>();
+    public DbSet<LinkRow> Links => Set<LinkRow>();
     public DbSet<PurgedRunRow> PurgedRuns => Set<PurgedRunRow>();
     public DbSet<PurgeMarkRow> PurgeMarks => Set<PurgeMarkRow>();
     public DbSet<UploadProblemRow> UploadProblems => Set<UploadProblemRow>();
@@ -129,6 +130,16 @@ public sealed class CairnDb(DbContextOptions<CairnDb> options) : DbContext(optio
             t.HasIndex(r => new { r.UserId, r.RunId }).IsUnique(); // at most one
             t.HasIndex(r => new { r.UserId, r.Sha256 }).IsUnique();
             t.HasIndex(r => r.ReadBy);
+        });
+        model.Entity<LinkRow>(t =>
+        {
+            t.ToTable("links");
+            t.HasKey(r => r.LinkId);
+            t.Property(r => r.LinkId).ValueGeneratedNever();
+            t.Property(r => r.CreatedAt).HasDefaultValueSql("now()");
+            t.HasIndex(r => r.Token).IsUnique();
+            // Only to a tape of the same user, whatever the code does.
+            t.HasOne<TapeRow>().WithMany().HasForeignKey(r => new { r.UserId, r.TapeId }).HasPrincipalKey(r => new { r.UserId, r.TapeId }).OnDelete(DeleteBehavior.Cascade);
         });
         model.Entity<PurgedRunRow>(t =>
         {

@@ -290,7 +290,7 @@ public sealed class SignInTests
     public async Task Odd_requests_and_a_server_without_a_provider_are_answered_plainly()
     {
         await using var world = await SignInWorld.StartAsync();
-        foreach (var ask in new[] { new StartSignInRequest(), SignInWorld.Ask("x"), SignInWorld.Ask(rights: [Right.Links]), SignInWorld.Ask(rights: [(Right)77]), SignInWorld.Ask(rights: [Right.Admin]) })
+        foreach (var ask in new[] { new StartSignInRequest(), SignInWorld.Ask("x"), SignInWorld.Ask(rights: [(Right)77]), SignInWorld.Ask(rights: [Right.Admin]) })
             Assert.Equal(StatusCode.InvalidArgument, (await Assert.ThrowsAsync<RpcException>(() => world.BeginAsync(ask))).StatusCode);
 
         await using var database = await TestDatabase.CreateAsync();
@@ -310,6 +310,7 @@ public sealed class SignInTests
             Assert.Equal(0, (await RunAsync("login", world.Server.Address, "--admin")).Code);
             Assert.StartsWith("Alice on ", (await RunAsync("me")).Output);
             Assert.Contains("cairn-cli", (await RunAsync("tokens")).Output);
+            Assert.Contains("no public links", (await RunAsync("links")).Output); // the sign-in asked for that right too
             string made = (await RunAsync("tokens", "new", "script")).Output.Trim().Split('\n')[^1].Trim();
             Assert.StartsWith(Tokens.Prefix, made);
             var script = new StringWriter();

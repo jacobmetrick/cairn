@@ -38,6 +38,9 @@ public sealed class CairnOptions
     /// <summary>Recordings of a co-op run whose starts are at most this far apart are one run: each computer has its own clock.</summary>
     [Range(0, 24 * 60)] public int CoopStartToleranceMinutes { get; set; } = 15;
 
+    /// <summary>Users may make public links to their tapes, which anybody can open without signing in. Off: none can be made, and those there are stop working.</summary>
+    public bool PublicLinks { get; set; } = true;
+
     /// <summary>Client name to the oldest version that still works. A client that isn't listed is not limited.</summary>
     public Dictionary<string, string> MinClientVersions { get; set; } = new(StringComparer.Ordinal);
 

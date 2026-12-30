@@ -30,6 +30,7 @@ public sealed class CleanUp(IDbContextFactory<CairnDb> databases, IFileStore sto
         if (await PausedAsync(db, cancel)) return 0;
         await db.UserFiles.Where(f => f.SentAt < old && !db.Tapes.Any(t => t.UserId == f.UserId && t.Sha256 == f.Sha256) && !db.RunFiles.Any(r => r.UserId == f.UserId && r.Sha256 == f.Sha256)).ExecuteDeleteAsync(cancel);
         await db.SignIns.Where(s => s.ExpiresAt < old).ExecuteDeleteAsync(cancel);
+        await db.Links.Where(l => l.ExpiresAt < old).ExecuteDeleteAsync(cancel);
         await db.UploadProblems.Where(p => p.At < old.AddDays(-29)).ExecuteDeleteAsync(cancel);
 
         int deleted = 0;

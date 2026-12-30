@@ -25,6 +25,10 @@ public sealed class Commands
           cairn-cli empty-trash --yes           Delete everything in the trash for good
           cairn-cli export FILE.zip             Download everything you store
 
+          cairn-cli share RUN [--days N]        Make a public link to a run's tape, which works until you withdraw it, or for N days
+          cairn-cli links                       Your public links
+          cairn-cli unshare LINK                Withdraw one, by its ID or its address
+
           cairn-cli tokens                      Your connected computers, programs and tokens
           cairn-cli tokens new NAME             A token for a script. With --purge it may delete for good
           cairn-cli tokens revoke TOKEN-ID      End one
@@ -57,6 +61,7 @@ public sealed class Commands
 
     private readonly HashSet<string> _switches = [];
     private readonly List<string> _words = [];
+    private readonly int? _days;
     private readonly string _address;
     private readonly string _token;
     private readonly TextWriter _output;
@@ -70,6 +75,7 @@ public sealed class Commands
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--server") address = i + 1 < args.Length ? args[++i] : throw new UsageException("--server needs an address.");
+            else if (args[i] == "--days") _days = i + 1 < args.Length && int.TryParse(args[++i], System.Globalization.NumberStyles.None, null, out int days) && days is > 0 and <= 3650 ? days : throw new UsageException("--days needs a number of days, up to 3650.");
             else if (Switches.Contains(args[i])) _switches.Add(args[i]);
             else if (args[i].StartsWith("--", StringComparison.Ordinal) && args[i] != "--help") throw new UsageException($"There is no {args[i]}. See cairn-cli help.");
             else _words.Add(args[i]);
@@ -116,6 +122,9 @@ public sealed class Commands
         ["restore", _, ..] => ChangeAsync(async (s, ids) => (await s.Runs.RestoreRunsAsync(new RestoreRunsRequest { RunIds = { ids } }, cancellationToken: cancel)).NotFoundIds, "restored"),
         ["purge", _, ..] => Sure("This deletes the runs for good, on the server and on your computers that sync.", () => ChangeAsync(async (s, ids) => (await s.Runs.PurgeRunsAsync(new PurgeRunsRequest { RunIds = { ids } }, cancellationToken: cancel)).NotFoundIds, "deleted for good")),
         ["export", var file] => ExportAsync(file, cancel),
+        ["share", var run] => LinkAsync(s => ShareAsync(s, run, cancel)),
+        ["links"] => LinkAsync(s => LinksAsync(s, cancel)),
+        ["unshare", var link] => LinkAsync(s => UnshareAsync(s, link, cancel)),
         ["tokens"] => TokensAsync(cancel),
         ["tokens", "new", var name] => NewTokenAsync(name, cancel),
         ["tokens", "revoke", var id] => RevokeAsync(id, cancel),
@@ -147,6 +156,8 @@ public sealed class Commands
         using var server = Connect(withToken: false);
         var request = new StartSignInRequest { Client = new V1.Client { Name = "cairn-cli", Version = ServerConnection.Version }, Computer = new Computer { Id = _settings.ComputerId, Name = Environment.MachineName }, ProfileKey = "", Rights = { Right.Runs, Right.Purge, Right.Tokens } };
         if (_switches.Contains("--admin")) request.Rights.Add(Right.Admin);
+        // An older server refuses rights it doesn't know.
+        if ((await server.Info.GetInfoAsync(new GetInfoRequest(), cancellationToken: cancel)).Features.Contains("links")) request.Rights.Add(Right.Links);
         var start = await server.SignIn.StartSignInAsync(request, cancellationToken: cancel);
         // The server names the page. Another scheme, or another site's address, must not be opened.
         if (!ServerAddress.MayOpen(start.SignInUrl, _switches.Contains("--allow-http"), _address)) throw new UsageException(ServerAddress.Refusal(start.SignInUrl, _switches.Contains("--allow-http")) is { Reason: ServerException.OtherAddress } other ? other.Message : "The server gave an address that can't be opened. Its host should check PublicUrl.");
@@ -245,6 +256,61 @@ public sealed class Commands
         catch (InvalidDataException) { throw new ServerException("", 0, "The download broke off. Please try again."); }
         finally { File.Delete(part); }
         return await SayAsync(file);
+    }
+
+    // ---- Public links ----
+
+    private async Task<int> LinkAsync(Func<ServerConnection, Task<int>> act)
+    {
+        using var server = Connect();
+        try { return await act(server); }
+        catch (RpcException e) when (e.StatusCode == StatusCode.Unimplemented) { throw new ServerException("", 0, "This server is too old for public links."); }
+        catch (RpcException e) when (ServerConnection.ReasonOf(e) == "RIGHT_MISSING") { throw new ServerException("", 0, "This sign-in may not make public links. Sign in again: cairn-cli login"); }
+    }
+
+    /// <param name="what">A run's ID, or a tape's if the run has several.</param>
+    private async Task<int> ShareAsync(ServerConnection server, string what, CancellationToken cancel)
+    {
+        string tape = what;
+        bool coop = false;
+        try
+        {
+            var run = (await server.Runs.GetRunAsync(new GetRunRequest { RunId = what }, cancellationToken: cancel)).Run;
+            coop = run.Facts?.PlayerCount > 1;
+            if (run.Tapes.Count == 0) throw new UsageException("This run has no tape, only the game's .run file. That one can't be shared, as it holds Steam IDs.");
+            if (run.Tapes.Count > 1)
+            {
+                await _output.WriteLineAsync("This run has several tapes. Share one of them, by its ID:");
+                foreach (var t in run.Tapes) await _output.WriteLineAsync($"{t.TapeId}  {t.FileName}{(t.HasSeat ? $", seat {t.Seat}" : "")}{(t.WithoutAccountIds ? "" : " (can't be shared: it may hold account IDs)")}");
+                return 2;
+            }
+            tape = run.Tapes[0].TapeId;
+        }
+        catch (RpcException e) when (e.StatusCode == StatusCode.NotFound) { } // then it is a tape's
+
+        var request = new CreateLinkRequest { TapeId = tape };
+        if (_days is { } days) request.ExpireTime = Timestamp.FromDateTime(DateTime.UtcNow.AddDays(days));
+        var link = (await server.Links.CreateLinkAsync(request, cancellationToken: cancel)).Link;
+        await _output.WriteLineAsync(link.Url);
+        await _output.WriteLineAsync($"Anybody with this address can watch the run, {(link.ExpireTime == null ? "until you withdraw it" : $"until {Day(link.ExpireTime)}")}: in Cairn Playback, Run History, \"Open from link…\". It works only if this server can be reached from the internet.");
+        if (coop) await _output.WriteLineAsync("It shows what your teammates did too, so ask them first.");
+        return await SayAsync($"To withdraw it: cairn-cli unshare {link.LinkId}");
+    }
+
+    private async Task<int> LinksAsync(ServerConnection server, CancellationToken cancel)
+    {
+        var links = (await server.Links.ListLinksAsync(new ListLinksRequest(), cancellationToken: cancel)).Links;
+        if (links.Count == 0) return await SayAsync("You have no public links.");
+        foreach (var link in links) await _output.WriteLineAsync($"{link.LinkId}  {link.Url}  made {Day(link.CreateTime)}, {(link.ExpireTime == null ? "no end" : $"until {Day(link.ExpireTime)}")}");
+        return 0;
+    }
+
+    private async Task<int> UnshareAsync(ServerConnection server, string what, CancellationToken cancel)
+    {
+        // The address is what people have at hand.
+        if (what.Contains("://")) what = (await server.Links.ListLinksAsync(new ListLinksRequest(), cancellationToken: cancel)).Links.FirstOrDefault(l => l.Url == what.Trim())?.LinkId ?? throw new UsageException("You have no link with this address. See cairn-cli links.");
+        await server.Links.WithdrawLinkAsync(new WithdrawLinkRequest { LinkId = what }, cancellationToken: cancel);
+        return await SayAsync("Withdrawn. The address doesn't work any more. Whoever downloaded the tape before still has it.");
     }
 
     // ---- For admins ----

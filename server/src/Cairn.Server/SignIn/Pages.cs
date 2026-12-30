@@ -121,6 +121,7 @@ internal static class Pages
         Right.Runs => "read and upload your runs, and put them in the trash",
         Right.Purge => "delete your runs for good",
         Right.Tokens => "connect and disconnect your computers and programs",
+        Right.Links => "make public links to your tapes, which anybody can open, and withdraw them",
         _ => right.ToString(),
     };
 

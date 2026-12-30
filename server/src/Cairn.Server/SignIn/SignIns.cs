@@ -22,7 +22,7 @@ public sealed class SignIns(IDbContextFactory<CairnDb> databases, Tokens tokens,
     /// <summary>Letters that can't be mistaken for each other or make words (RFC 8628, 6.1): eight of them are 25 billion codes.</summary>
     private const string CodeLetters = "BCDFGHJKLMNPQRSTVWXZ";
 
-    private static readonly Right[] Known = [Right.Runs, Right.Purge, Right.Tokens, Right.Admin];
+    private static readonly Right[] Known = [Right.Runs, Right.Purge, Right.Tokens, Right.Admin, Right.Links];
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
     private static byte[] Hash(string text) => SHA256.HashData(Encoding.UTF8.GetBytes(text));

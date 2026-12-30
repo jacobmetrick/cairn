@@ -20,4 +20,4 @@ docker run --rm -v cairn-data:/data -v "$from/files:/from:ro" --entrypoint sh po
 # A new ID for the server: clients that sync start from the beginning.
 docker compose run --rm -T cairn restored
 docker compose up -d --wait
-echo "Restored from $from. Everybody has to sign in again. Block those again whom you blocked since that backup."
+echo "Restored from $from. Everybody has to sign in again, and public links have ended. Block those again whom you blocked since that backup."

@@ -56,7 +56,7 @@ public static class FileCalls
 
     private static FileHash Hash(string text) => FileHash.TryParse(text, out var hash) ? hash : throw CairnError.BadRequest("A file's address ends in its SHA-256: 64 lower-case hexadecimal characters.");
 
-    private static async ValueTask<object?> AroundAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    internal static async ValueTask<object?> AroundAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         var http = context.HttpContext;
         var log = http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(FileCalls));

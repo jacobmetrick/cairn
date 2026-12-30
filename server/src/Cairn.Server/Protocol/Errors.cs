@@ -21,6 +21,7 @@ public sealed class CairnError(string reason, int http, Code code, string messag
     public static CairnError AfterTooHigh() => new("AFTER_TOO_HIGH", 400, Code.OutOfRange, "The server doesn't have that many changes. Sync from the start.");
     public static CairnError TooManyRequests() => new("TOO_MANY_REQUESTS", 429, Code.ResourceExhausted, "Too many requests. Wait a minute.");
     public static CairnError NoSignIn() => new("NO_SIGN_IN", 400, Code.FailedPrecondition, "This server has no sign-in provider yet. Its host can add one.");
+    public static CairnError NotShareable(string message) => new("NOT_SHAREABLE", 400, Code.FailedPrecondition, message);
     public static CairnError TokenEnded() => new("TOKEN_ENDED", 401, Code.Unauthenticated, "Sign in first, or again.");
     public static CairnError RightMissing(Right right) => new("RIGHT_MISSING", 403, Code.PermissionDenied, "This token may not do that.", new Dictionary<string, string> { ["right"] = RightName(right) });
     public static CairnError NotFound(string message) => new("NOT_FOUND", 404, Code.NotFound, message);

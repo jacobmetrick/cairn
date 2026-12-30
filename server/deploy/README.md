@@ -73,6 +73,8 @@ Settings for the sign-in provider. In the compose file each one starts with `Cai
 
 **Users:** for another one, add them to `authelia/users.yml`. To keep somebody out, take them out there **and** run `cairn-cli admin block NAME`: computers that are connected already don't ask Authelia again. As an admin, sign in with `cairn-cli login --admin`, which lasts a day, then see `cairn-cli admin help`.
 
+**Public links:** with `cairn-cli share RUN`, a user makes an address for one tape. Anybody who has it can open it in Cairn Playback ("Open from link…" in Run History), without signing in, if your server can be reached from the internet. `cairn-cli links` lists them and `cairn-cli unshare` withdraws one, at once. A run file can't be shared, as it holds Steam IDs. Don't want this on your server? Set `CAIRN_PUBLIC_LINKS=false` in `.env`: existing links stop too. If your proxy puts its own sign-in in front of Cairn, leave out `/s/`, or links won't open.
+
 **Backups:** run this every day, for example with a timer, and copy the result to another computer:
 
 ```bash
@@ -87,7 +89,7 @@ It works while the server runs. It leaves out `.env` and `authelia/`, so keep co
 ./restore.sh backups/2027-01-31T120000Z
 ```
 
-Afterwards everybody has to sign in again, as the backup could hold tokens that were ended since, of a stolen computer for example. Two things come back with an old backup: runs that players deleted for good since then, and users you blocked since then. **Block those again.**
+Afterwards everybody has to sign in again, as the backup could hold tokens that were ended since, of a stolen computer for example. Public links all end for the same reason. Two things come back with an old backup: runs that players deleted for good since then, and users you blocked since then. **Block those again.**
 
 **Updates:** make a backup, build the new image, then `docker compose up -d --wait`. The server changes its database by itself. It can't go back to an older version afterwards, except with the backup.
 

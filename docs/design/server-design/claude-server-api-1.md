@@ -64,7 +64,7 @@ own data, and the host has a command on the server, where they can read the disk
 | `PUT /v1/files/{sha256}` | The bytes as they are, with `Content-Length`, else 411 (also enforced while streaming, never trusting the header alone). Answers 204, whether or not anyone had the file before. Retrying a file the caller already uploaded renews its day and answers 204 even at full storage |
 | `GET /v1/files/{sha256}` | Only the caller's own files, else 404. With `ETag`, parts (`Range`), and always as a download |
 | `GET /v1/me/export` | A zip with all tapes and `.run` files, the trash included, and a list as JSON |
-| `GET /s/{token}/{name}.cairn` (1.1) | The public link. No sign-in, limited requests. 404 when withdrawn, ended, or while the run is in the trash |
+| `GET /s/{token}/{name}.cairn` (1.1) | The public link. No sign-in, 60 requests a minute from one address. Only the token counts, the name is for the program that saves the file. `Cache-Control: no-store`, so that withdrawing works at once. 404 when withdrawn or ended, while the run is in the trash or the user blocked, and when the host switched links off |
 | `GET /healthz` | For Docker. Says nothing but whether the server and its database work |
 
 `{sha256}` is 64 lower-case hexadecimal characters.
@@ -124,7 +124,7 @@ A client decides by `reason`, never by `message`. If there is no reason, for exa
 | `WRONG_HASH` | 400 | – | Read the file again and send it once more |
 | `AFTER_TOO_HIGH` | 400 | OutOfRange | Sync from the start |
 | `CLIENT_TOO_OLD` | 400 | FailedPrecondition | Tell the player to update, then stop |
-| `NOT_SHAREABLE` (1.1) | 400 | FailedPrecondition | Say why |
+| `NOT_SHAREABLE` (1.1) | 400 | FailedPrecondition | Say why: the tape may hold account IDs, can't be read yet or is in the trash, the user has 1000 links, or the host switched links off |
 | `NO_SIGN_IN` | 400 | FailedPrecondition | Say that the server's host hasn't set up signing in yet |
 | `TOKEN_ENDED` | 401 | Unauthenticated | Ask for a new sign-in. Also when the token was revoked or the user blocked |
 | `RIGHT_MISSING` | 403 | PermissionDenied | Say which right is missing (`metadata.right`) |
@@ -153,7 +153,7 @@ This gave three points for the implementation:
 
 - **Register the error type** (`TypeRegistry` with `ErrorInfo`). Without it, an error with details becomes an empty 500.
 - **The gRPC-Web client must ask for HTTP/1.1.** Otherwise it tries HTTP/2 and fails on a plain port.
-- **Limits, tokens and rights** exist since phase 1, the runs since phase 2, and sign-in, admins and the export since phase 3, all with their own tests.
+- **Limits, tokens and rights** exist since phase 1, the runs since phase 2, and sign-in, admins and the export since phase 3, all with their own tests. Public links exist since phase 5. A client asks for the right `LINKS` only if `features` has `links`.
 
 ## 10. To confirm
 

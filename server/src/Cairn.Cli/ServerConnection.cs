@@ -21,6 +21,7 @@ public sealed class ServerConnection : IDisposable
     public SignInService.SignInServiceClient SignIn { get; }
     public AccountService.AccountServiceClient Account { get; }
     public AdminService.AdminServiceClient Admin { get; }
+    public LinkService.LinkServiceClient Links { get; }
 
     private ServerConnection(Uri address, string token)
     {
@@ -39,6 +40,7 @@ public sealed class ServerConnection : IDisposable
         SignIn = new SignInService.SignInServiceClient(Channel);
         Account = new AccountService.AccountServiceClient(Channel);
         Admin = new AdminService.AdminServiceClient(Channel);
+        Links = new LinkService.LinkServiceClient(Channel);
     }
 
     private static SocketsHttpHandler NewHandler() => new()
@@ -60,6 +62,9 @@ public sealed class ServerConnection : IDisposable
 
     /// <summary>The address in the form tokens are kept under.</summary>
     public static string Plain(string address) => address.Length == 0 ? "" : (address.Contains("://") ? address : "https://" + address).TrimEnd('/').ToLowerInvariant();
+
+    /// <summary>Such as <c>TOKEN_ENDED</c>, or null.</summary>
+    public static string? ReasonOf(RpcException e) => e.GetRpcStatus()?.GetDetail<ErrorInfo>()?.Reason;
 
     /// <summary>An error as a sentence for people.</summary>
     public static string Explain(RpcException e)

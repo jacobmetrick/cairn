@@ -1,10 +1,11 @@
 using Cairn.Server.Accounts;
+using Cairn.Server.Runs;
 using Cairn.V1;
 using Grpc.Core;
 
 namespace Cairn.Server.Services;
 
-public sealed class InfoCalls(CairnOptions options, ServerIdentity identity) : InfoService.InfoServiceBase
+public sealed class InfoCalls(CairnOptions options, ServerIdentity identity, Links links) : InfoService.InfoServiceBase
 {
     [NeedsNothing]
     public override Task<GetInfoResponse> GetInfo(GetInfoRequest request, ServerCallContext context)
@@ -16,6 +17,7 @@ public sealed class InfoCalls(CairnOptions options, ServerIdentity identity) : I
             ServerId = identity.Id.ToString(),
             DisplayName = options.DisplayName,
             MinClientVersions = { options.MinClientVersions },
+            Features = { links.On ? [Links.Feature] : Array.Empty<string>() },
             Limits = new Limits
             {
                 MaxFileBytes = limits.MaxFileBytes,

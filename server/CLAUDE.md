@@ -22,6 +22,8 @@ design, `claude-server-plan-1.md` the plan, `claude-server-api-1.md` the API, `c
 - **Sign-in** (`SignIn/`): the server is the provider's client, and its pages at `/connect` ask before a computer is connected. Settings: `SignInOptions.cs`. ASP.NET Core drops the `iss` claim
   unless told to keep it, and users are recognised by it. The tests bring a small provider (`TestProvider`).
 - **The pages** have no scripts and escape everything a client says. Whatever they accept needs the form's own secret.
+- **Public links** (`Runs/Links.cs`, `GET /s/…`) are the only thing a stranger gets. Whether one works is looked up at each request: the tape still promises no account IDs, its run isn't in the trash, its
+  user isn't blocked. Nothing about the user goes out with it, and no answer may be kept on the way. A restored backup ends them all, as it could bring withdrawn ones back.
 - **Assume every caller means harm.** Strangers may send 16 KB at most; larger bodies need a token before they are read. One file is read at a time (`FileReading`), and `OneAtATime` limits what a user has under way.
   A file counts as at least 4 KB. Whatever ends tokens also ends approved sign-ins (`Administration.EndAllAsync`).
 - **Host commands** (`HostCommands.cs`): `cairn-server help`. Without a provider, `dotnet run --project src/Cairn.Server -- dev-token NAME` makes a user and a token (Debug builds only).

@@ -153,6 +153,19 @@ public sealed class RunFileRow
     public int ReadBy { get; set; }
 }
 
+/// <summary>A public link to one tape. Withdrawn is deleted, and it goes with its tape.</summary>
+public sealed class LinkRow
+{
+    public Guid LinkId { get; set; }
+    public Guid UserId { get; set; }
+    public Guid TapeId { get; set; }
+    /// <summary>What the address holds. Not hashed: lists show the address again.</summary>
+    public required string Token { get; set; }
+    public DateTime CreatedAt { get; set; }
+    /// <summary>Null: until withdrawn.</summary>
+    public DateTime? ExpiresAt { get; set; }
+}
+
 /// <summary>A run that is gone, for clients that sync.</summary>
 public sealed class PurgedRunRow
 {

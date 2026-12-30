@@ -70,6 +70,48 @@ namespace Cairn.Server.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Cairn.Server.Data.LinkRow", b =>
+                {
+                    b.Property<Guid>("LinkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("link_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("TapeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tape_id");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("token");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("LinkId")
+                        .HasName("pk_links");
+
+                    b.HasIndex("Token")
+                        .IsUnique()
+                        .HasDatabaseName("ix_links_token");
+
+                    b.HasIndex("UserId", "TapeId")
+                        .HasDatabaseName("ix_links_user_id_tape_id");
+
+                    b.ToTable("links", (string)null);
+                });
+
             modelBuilder.Entity("Cairn.Server.Data.PurgeMarkRow", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -496,6 +538,9 @@ namespace Cairn.Server.Data.Migrations
                     b.HasKey("TapeId")
                         .HasName("pk_tapes");
 
+                    b.HasAlternateKey("UserId", "TapeId")
+                        .HasName("ak_tapes_user_id_tape_id");
+
                     b.HasIndex("ReadBy")
                         .HasDatabaseName("ix_tapes_read_by");
 
@@ -748,6 +793,17 @@ namespace Cairn.Server.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_computers_users_user_id");
+                });
+
+            modelBuilder.Entity("Cairn.Server.Data.LinkRow", b =>
+                {
+                    b.HasOne("Cairn.Server.Data.TapeRow", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "TapeId")
+                        .HasPrincipalKey("UserId", "TapeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_links_tapes_user_id_tape_id");
                 });
 
             modelBuilder.Entity("Cairn.Server.Data.PurgeMarkRow", b =>

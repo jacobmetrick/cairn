@@ -25,6 +25,7 @@ services:
       Cairn__SignIn__LogoutUrl: https://${AUTH_HOST}/logout?rd={return}
       Cairn__SignIn__AdminValue: ${CAIRN_ADMIN_GROUP:-cairn-admins}
       Cairn__Limits__DefaultUserBytes: ${CAIRN_USER_BYTES:-5368709120}
+      Cairn__PublicLinks: ${CAIRN_PUBLIC_LINKS:-true}
       # Caddy reaches cairn over Docker's private bridge network (port 8080 is not published to the host).
       Cairn__TrustedProxies__0: 127.0.0.0/8
       Cairn__TrustedProxies__1: ::1/128
