@@ -105,6 +105,9 @@ public sealed class RunReader(IDbContextFactory<CairnDb> databases, ServerIdenti
 
     // ---- As the API shows it ----
 
+    /// <summary>One run as it is in this change, for comparing. Its own unsaved facts count, those of its files don't.</summary>
+    internal async Task<Run> ShowAsync(CairnDb db, RunRow run, CancellationToken cancel) => (await ShowAsync(db, run.UserId, [run], cancel))[run.RunId];
+
     private async Task<Dictionary<Guid, Run>> ShowAsync(CairnDb db, Guid user, IReadOnlyList<RunRow> rows, CancellationToken cancel)
     {
         var ids = rows.Select(r => r.RunId).ToList();

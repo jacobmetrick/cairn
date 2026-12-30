@@ -15,27 +15,27 @@ public sealed class FileReading : IDisposable
     internal Func<byte[], Inspected> RunFile { get; set; } = RunFileInspector.Inspect;
     internal int Version { get; set; } = TapeInspector.Version;
 
-    public Task<Inspected?> ReadTapeAsync(Func<Task<byte[]?>> load, CancellationToken cancel) => ReadAsync(f => Tape(f), load, cancel);
-    public Task<Inspected?> ReadRunFileAsync(Func<Task<byte[]?>> load, CancellationToken cancel) => ReadAsync(f => RunFile(f), load, cancel);
+    public Task<Inspected?> ReadTapeAsync(Func<Task<byte[]?>> load, CancellationToken cancel) => ReadAsync(f => Tape(f), load, cancel, m => new Inspected.Broken(m));
+    public Task<Inspected?> ReadRunFileAsync(Func<Task<byte[]?>> load, CancellationToken cancel) => ReadAsync(f => RunFile(f), load, cancel, m => new Inspected.Broken(m));
 
-    /// <summary>Null: there are no bytes.</summary>
-    private async Task<Inspected?> ReadAsync(Func<byte[], Inspected> read, Func<Task<byte[]?>> load, CancellationToken cancel)
+    /// <summary>Null: there are no bytes, or reading them took too much without <paramref name="broken"/> to say so.</summary>
+    internal async Task<T?> ReadAsync<T>(Func<byte[], T> read, Func<Task<byte[]?>> load, CancellationToken cancel, Func<string, T>? broken = null) where T : class
     {
         await _place.WaitAsync(cancel);
-        Task<Inspected?>? work = null;
+        Task<T?>? work = null;
         try
         {
             if (await load() is not { } file) return null;
             work = Task.Run(() =>
             {
-                try { return (Inspected?)read(file); }
-                catch (OutOfMemoryException) { return new Inspected.Broken("Reading the file takes too much memory."); }
+                try { return (T?)read(file); }
+                catch (OutOfMemoryException) { return broken?.Invoke("Reading the file takes too much memory."); }
                 finally { _place.Release(); }
             }, CancellationToken.None);
         }
         finally { if (work == null) _place.Release(); }
         try { return await work.WaitAsync(MostTime, cancel); }
-        catch (TimeoutException) { return new Inspected.Broken("Reading the file took too long."); }
+        catch (TimeoutException) { return broken?.Invoke("Reading the file took too long."); }
     }
 
     public void Dispose() => _place.Dispose();

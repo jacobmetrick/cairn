@@ -169,6 +169,57 @@ namespace Cairn.Server.Data.Migrations
                     b.ToTable("purged_runs", (string)null);
                 });
 
+            modelBuilder.Entity("Cairn.Server.Data.RunDetailRow", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<int?>("Badges")
+                        .HasColumnType("integer")
+                        .HasColumnName("badges");
+
+                    b.Property<int?>("Cards")
+                        .HasColumnType("integer")
+                        .HasColumnName("cards");
+
+                    b.Property<string>("Character")
+                        .HasColumnType("text")
+                        .HasColumnName("character");
+
+                    b.Property<string>("EndedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("ended_by");
+
+                    b.Property<bool>("NotMine")
+                        .HasColumnType("boolean")
+                        .HasColumnName("not_mine");
+
+                    b.Property<byte[]>("OwnPlayer")
+                        .HasColumnType("bytea")
+                        .HasColumnName("own_player");
+
+                    b.Property<int?>("Relics")
+                        .HasColumnType("integer")
+                        .HasColumnName("relics");
+
+                    b.Property<short>("SeatFrom")
+                        .HasColumnType("smallint")
+                        .HasColumnName("seat_from");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("RunId")
+                        .HasName("pk_run_details");
+
+                    b.HasAlternateKey("UserId", "RunId")
+                        .HasName("ak_run_details_user_id_run_id");
+
+                    b.ToTable("run_details", (string)null);
+                });
+
             modelBuilder.Entity("Cairn.Server.Data.RunFileRow", b =>
                 {
                     b.Property<Guid>("RunFileId")
@@ -187,6 +238,10 @@ namespace Cairn.Server.Data.Migrations
                     b.Property<short>("Origin")
                         .HasColumnType("smallint")
                         .HasColumnName("origin");
+
+                    b.PrimitiveCollection<byte[][]>("Players")
+                        .HasColumnType("bytea[]")
+                        .HasColumnName("players");
 
                     b.Property<int>("ReadBy")
                         .HasColumnType("integer")
@@ -224,6 +279,120 @@ namespace Cairn.Server.Data.Migrations
                         .HasDatabaseName("ix_run_files_user_id_sha256");
 
                     b.ToTable("run_files", (string)null);
+                });
+
+            modelBuilder.Entity("Cairn.Server.Data.RunItemRow", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<string>("Extra")
+                        .HasColumnType("text")
+                        .HasColumnName("extra");
+
+                    b.Property<int?>("Floor")
+                        .HasColumnType("integer")
+                        .HasColumnName("floor");
+
+                    b.Property<short>("How")
+                        .HasColumnType("smallint")
+                        .HasColumnName("how");
+
+                    b.Property<short>("Kind")
+                        .HasColumnType("smallint")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("Upgrade")
+                        .HasColumnType("integer")
+                        .HasColumnName("upgrade");
+
+                    b.Property<string>("What")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("what");
+
+                    b.HasKey("UserId", "RunId", "Number")
+                        .HasName("pk_run_items");
+
+                    b.HasIndex("UserId", "Kind", "What", "How", "RunId")
+                        .HasDatabaseName("ix_run_items_user_id_kind_what_how_run_id");
+
+                    b.ToTable("run_items", (string)null);
+                });
+
+            modelBuilder.Entity("Cairn.Server.Data.RunRoomRow", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<int>("Act")
+                        .HasColumnType("integer")
+                        .HasColumnName("act");
+
+                    b.Property<int?>("DamageTaken")
+                        .HasColumnType("integer")
+                        .HasColumnName("damage_taken");
+
+                    b.Property<int>("Floor")
+                        .HasColumnType("integer")
+                        .HasColumnName("floor");
+
+                    b.Property<int?>("Gold")
+                        .HasColumnType("integer")
+                        .HasColumnName("gold");
+
+                    b.Property<int?>("Hp")
+                        .HasColumnType("integer")
+                        .HasColumnName("hp");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<int?>("MaxHp")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_hp");
+
+                    b.Property<string>("Point")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("point");
+
+                    b.Property<int>("Turns")
+                        .HasColumnType("integer")
+                        .HasColumnName("turns");
+
+                    b.Property<string>("What")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("what");
+
+                    b.HasKey("UserId", "RunId", "Number")
+                        .HasName("pk_run_rooms");
+
+                    b.HasIndex("UserId", "What", "RunId")
+                        .HasDatabaseName("ix_run_rooms_user_id_what_run_id");
+
+                    b.ToTable("run_rooms", (string)null);
                 });
 
             modelBuilder.Entity("Cairn.Server.Data.RunRow", b =>
@@ -271,6 +440,10 @@ namespace Cairn.Server.Data.Migrations
                     b.Property<bool?>("Custom")
                         .HasColumnType("boolean")
                         .HasColumnName("custom");
+
+                    b.Property<int>("DetailsBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("details_by");
 
                     b.Property<int?>("Floor")
                         .HasColumnType("integer")
@@ -342,6 +515,9 @@ namespace Cairn.Server.Data.Migrations
                         .HasDatabaseName("ix_runs_branch_source_run")
                         .HasFilter("branch_source_run is not null");
 
+                    b.HasIndex("DetailsBy")
+                        .HasDatabaseName("ix_runs_details_by");
+
                     b.HasIndex("MatchKey", "StartTime")
                         .HasDatabaseName("ix_runs_match_key_start_time")
                         .HasFilter("match_key is not null");
@@ -373,6 +549,10 @@ namespace Cairn.Server.Data.Migrations
                     b.Property<DateTime?>("CleanupPausedUntil")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("cleanup_paused_until");
+
+                    b.Property<byte[]>("PlayerKey")
+                        .HasColumnType("bytea")
+                        .HasColumnName("player_key");
 
                     b.Property<Guid>("ServerId")
                         .HasColumnType("uuid")
@@ -492,6 +672,10 @@ namespace Cairn.Server.Data.Migrations
                     b.Property<bool>("NotMine")
                         .HasColumnType("boolean")
                         .HasColumnName("not_mine");
+
+                    b.Property<byte[]>("OwnPlayer")
+                        .HasColumnType("bytea")
+                        .HasColumnName("own_player");
 
                     b.Property<int>("ReadBy")
                         .HasColumnType("integer")
@@ -826,6 +1010,17 @@ namespace Cairn.Server.Data.Migrations
                         .HasConstraintName("fk_purged_runs_users_user_id");
                 });
 
+            modelBuilder.Entity("Cairn.Server.Data.RunDetailRow", b =>
+                {
+                    b.HasOne("Cairn.Server.Data.RunRow", null)
+                        .WithOne()
+                        .HasForeignKey("Cairn.Server.Data.RunDetailRow", "UserId", "RunId")
+                        .HasPrincipalKey("Cairn.Server.Data.RunRow", "UserId", "RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_run_details_runs_user_id_run_id");
+                });
+
             modelBuilder.Entity("Cairn.Server.Data.RunFileRow", b =>
                 {
                     b.HasOne("Cairn.Server.Data.RunRow", null)
@@ -842,6 +1037,28 @@ namespace Cairn.Server.Data.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("fk_run_files_user_files_user_id_sha256");
+                });
+
+            modelBuilder.Entity("Cairn.Server.Data.RunItemRow", b =>
+                {
+                    b.HasOne("Cairn.Server.Data.RunDetailRow", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "RunId")
+                        .HasPrincipalKey("UserId", "RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_run_items_run_details_user_id_run_id");
+                });
+
+            modelBuilder.Entity("Cairn.Server.Data.RunRoomRow", b =>
+                {
+                    b.HasOne("Cairn.Server.Data.RunDetailRow", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "RunId")
+                        .HasPrincipalKey("UserId", "RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_run_rooms_run_details_user_id_run_id");
                 });
 
             modelBuilder.Entity("Cairn.Server.Data.RunRow", b =>

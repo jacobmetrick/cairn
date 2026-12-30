@@ -8,6 +8,8 @@ public sealed class ServerStateRow
     public bool OnlyRow { get; set; } = true;
     public Guid ServerId { get; set; }
     public DateTime? CleanupPausedUntil { get; set; }
+    /// <summary>What players' account IDs are hashed with (<see cref="ServerIdentity.PlayerHash"/>). In the database, so that a restored one still knows them.</summary>
+    public byte[]? PlayerKey { get; set; }
 }
 
 public sealed class UserRow
@@ -115,6 +117,9 @@ public sealed class RunRow
     public Guid? BranchSourceRun { get; set; }
     /// <summary>The first run of a chain of branches.</summary>
     public Guid? BranchRootRun { get; set; }
+
+    /// <summary>The <see cref="Runs.RunEntry.Version"/> its details were worked out by. 0: they have to be, as a file came, went or got another mark.</summary>
+    public int DetailsBy { get; set; }
 }
 
 public sealed class TapeRow
@@ -137,6 +142,8 @@ public sealed class TapeRow
     public DateTime UploadedAt { get; set; }
     /// <summary>The reader's version: an older one means "read it again".</summary>
     public int ReadBy { get; set; }
+    /// <summary>The recording player's hash, from a tape made before stand-ins, which names them. Null for all others.</summary>
+    public byte[]? OwnPlayer { get; set; }
 }
 
 public sealed class RunFileRow
@@ -151,6 +158,60 @@ public sealed class RunFileRow
     public bool NotMine { get; set; }
     public DateTime UploadedAt { get; set; }
     public int ReadBy { get; set; }
+    /// <summary>The hashes of its players, sorted by their IDs, as tapes number the seats. Null: not looked at yet, or the file doesn't tell them apart.</summary>
+    public byte[][]? Players { get; set; }
+}
+
+/// <summary>What the game's own account of a run says, for search and statistics (<see cref="Runs.RunEntry"/>). Worked out from the files, and again at any time.</summary>
+public sealed class RunDetailRow
+{
+    public Guid RunId { get; set; }
+    public Guid UserId { get; set; }
+    /// <summary><see cref="Runs.SeatFrom"/>: how the user's own seat is known.</summary>
+    public short SeatFrom { get; set; }
+    /// <summary>The hash that decided it, for <see cref="Runs.SeatFrom.KnownPlayer"/>.</summary>
+    public byte[]? OwnPlayer { get; set; }
+    /// <summary>All its files are marked "not mine": somebody else's run.</summary>
+    public bool NotMine { get; set; }
+    /// <summary>The user's own. Null: not known.</summary>
+    public string? Character { get; set; }
+    public string? EndedBy { get; set; }
+    /// <summary>At the run's end. Null: not known.</summary>
+    public int? Cards { get; set; }
+    public int? Relics { get; set; }
+    public int? Badges { get; set; }
+}
+
+/// <summary>A card, relic or whatever of the user's own seat: <see cref="Runs.RunItem"/>.</summary>
+public sealed class RunItemRow
+{
+    public Guid RunId { get; set; }
+    public int Number { get; set; }
+    public Guid UserId { get; set; }
+    public short Kind { get; set; }
+    public short How { get; set; }
+    public required string What { get; set; }
+    public int? Floor { get; set; }
+    public int Upgrade { get; set; }
+    public string? Extra { get; set; }
+}
+
+/// <summary>A room of a run: <see cref="Runs.RunRoom"/>.</summary>
+public sealed class RunRoomRow
+{
+    public Guid RunId { get; set; }
+    public int Number { get; set; }
+    public Guid UserId { get; set; }
+    public int Floor { get; set; }
+    public int Act { get; set; }
+    public required string Point { get; set; }
+    public required string Kind { get; set; }
+    public required string What { get; set; }
+    public int Turns { get; set; }
+    public int? DamageTaken { get; set; }
+    public int? Hp { get; set; }
+    public int? MaxHp { get; set; }
+    public int? Gold { get; set; }
 }
 
 /// <summary>A public link to one tape. Withdrawn is deleted, and it goes with its tape.</summary>

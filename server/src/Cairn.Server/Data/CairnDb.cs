@@ -16,6 +16,9 @@ public sealed class CairnDb(DbContextOptions<CairnDb> options) : DbContext(optio
     public DbSet<RunRow> Runs => Set<RunRow>();
     public DbSet<TapeRow> Tapes => Set<TapeRow>();
     public DbSet<RunFileRow> RunFiles => Set<RunFileRow>();
+    public DbSet<RunDetailRow> RunDetails => Set<RunDetailRow>();
+    public DbSet<RunItemRow> RunItems => Set<RunItemRow>();
+    public DbSet<RunRoomRow> RunRooms => Set<RunRoomRow>();
     public DbSet<LinkRow> Links => Set<LinkRow>();
     public DbSet<PurgedRunRow> PurgedRuns => Set<PurgedRunRow>();
     public DbSet<PurgeMarkRow> PurgeMarks => Set<PurgeMarkRow>();
@@ -105,6 +108,7 @@ public sealed class CairnDb(DbContextOptions<CairnDb> options) : DbContext(optio
             t.HasIndex(r => r.BranchRootRun).HasFilter("branch_root_run is not null");
             t.HasIndex(r => r.BranchSourceRun).HasFilter("branch_source_run is not null");
             t.HasIndex(r => new { r.UserId, r.BranchSourceHash }).HasFilter("branch_source_hash is not null");
+            t.HasIndex(r => r.DetailsBy);
             // The two foreign keys to a branch's source and root are written by hand in the migration: EF Core can't say
             // "on delete set null (one column)".
         });
@@ -130,6 +134,28 @@ public sealed class CairnDb(DbContextOptions<CairnDb> options) : DbContext(optio
             t.HasIndex(r => new { r.UserId, r.RunId }).IsUnique(); // at most one
             t.HasIndex(r => new { r.UserId, r.Sha256 }).IsUnique();
             t.HasIndex(r => r.ReadBy);
+        });
+        // Everything below a run's details goes with the run, and can't belong to another user's.
+        model.Entity<RunDetailRow>(t =>
+        {
+            t.ToTable("run_details");
+            t.HasKey(r => r.RunId);
+            t.Property(r => r.RunId).ValueGeneratedNever();
+            t.HasOne<RunRow>().WithOne().HasForeignKey<RunDetailRow>(r => new { r.UserId, r.RunId }).HasPrincipalKey<RunRow>(r => new { r.UserId, r.RunId }).OnDelete(DeleteBehavior.Cascade);
+        });
+        model.Entity<RunItemRow>(t =>
+        {
+            t.ToTable("run_items");
+            t.HasKey(r => new { r.UserId, r.RunId, r.Number });
+            t.HasOne<RunDetailRow>().WithMany().HasForeignKey(r => new { r.UserId, r.RunId }).HasPrincipalKey(r => new { r.UserId, r.RunId }).OnDelete(DeleteBehavior.Cascade);
+            t.HasIndex(r => new { r.UserId, r.Kind, r.What, r.How, r.RunId });
+        });
+        model.Entity<RunRoomRow>(t =>
+        {
+            t.ToTable("run_rooms");
+            t.HasKey(r => new { r.UserId, r.RunId, r.Number });
+            t.HasOne<RunDetailRow>().WithMany().HasForeignKey(r => new { r.UserId, r.RunId }).HasPrincipalKey(r => new { r.UserId, r.RunId }).OnDelete(DeleteBehavior.Cascade);
+            t.HasIndex(r => new { r.UserId, r.What, r.RunId });
         });
         model.Entity<LinkRow>(t =>
         {

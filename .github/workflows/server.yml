@@ -4,6 +4,10 @@ on:
   push:
     paths: ['server/**', 'src/**', 'format/vectors/**', '.github/workflows/server.yml']
   workflow_dispatch:
+    inputs:
+      measure:
+        description: Also measure with this many runs, such as 20000
+        default: ''
   workflow_call: # by server-release.yml
 permissions:
   contents: read
@@ -35,3 +39,8 @@ jobs:
           global-json-file: server/global.json
       - run: dotnet build Cairn.Server.slnx -c Release --nologo -v q
       - run: dotnet test Cairn.Server.slnx -c Release --no-build --nologo
+      - name: Measure
+        if: inputs.measure
+        env:
+          CAIRN_MEASURE: ${{ inputs.measure }}
+        run: dotnet test Cairn.Server.slnx -c Release --no-build --nologo --filter MeasureTests --logger 'console;verbosity=detailed'

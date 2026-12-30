@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -36,7 +37,10 @@ public sealed class DatabaseStartup(IDbContextFactory<CairnDb> databases, CairnO
                 await db.Database.MigrateAsync(cancel);
             }
             await db.Database.ExecuteSqlAsync($"insert into server_state (only_row, server_id) values (true, {Guid.NewGuid()}) on conflict do nothing", cancel);
-            identity.Id = await db.ServerState.Select(s => s.ServerId).SingleAsync(cancel);
+            byte[] key = RandomNumberGenerator.GetBytes(32);
+            await db.Database.ExecuteSqlAsync($"update server_state set player_key = {key} where player_key is null", cancel);
+            var state = await db.ServerState.SingleAsync(cancel);
+            (identity.Id, identity.PlayerKey) = (state.ServerId, state.PlayerKey!);
         }
         finally
         {
