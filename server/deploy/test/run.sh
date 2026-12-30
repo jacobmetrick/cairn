@@ -103,8 +103,32 @@ grep -o '[0-9a-f-]\{36\}$' test/restored.txt | while read -r run; do cli get "$r
 cli import test/runs | tee test/again.txt
 [ "$(cli list | wc -l)" = "$(wc -l < test/before.txt)" ] || fail "not all runs are back after importing again"
 
+# Of the containers there are now: a new one starts with an empty log.
+check_logs() {
+  docker compose logs --no-color > test/logs.txt 2>&1
+  if docker compose logs cairn 2>&1 | grep -E "cairn_[A-Za-z0-9_-]{20}|/s/[A-Za-z0-9_-]{22}|MADEUP|alice|bob|$FIRST_PASSWORD"; then fail "the server's log holds something it must not"; fi
+  docker compose logs cairn 2>&1 | grep -E "fail:|crit:|warn:" || true
+}
 step "The logs"
-docker compose logs --no-color > test/logs.txt 2>&1
-if docker compose logs cairn 2>&1 | grep -E "cairn_[A-Za-z0-9_-]{20}|/s/[A-Za-z0-9_-]{22}|MADEUP|alice|bob|$FIRST_PASSWORD"; then fail "the server's log holds something it must not"; fi
-docker compose logs cairn 2>&1 | grep -E "fail:|crit:|warn:" || true
+check_logs
+
+step "Update from the released version"
+docker compose stop cairn postgres; docker compose rm -f cairn postgres; docker volume rm cairn-data cairn-database
+released=ghcr.io/jacobmetrick/cairn-server:1
+docker pull -q "$released"
+CAIRN_IMAGE="$released" docker compose up -d --wait
+cli info | head -1
+login alice ""
+cli import test/runs > test/import.txt || { cat test/import.txt; fail "the import into the released version"; }
+cli list | sort > test/before.txt
+[ "$(wc -l < test/before.txt)" -gt 60 ] || fail "the released version has too few runs"
+docker compose up -d --wait # the one just built
+cli info | head -1
+cli me | grep -q "^alice on" || fail "the update ended the sign-in"
+cli list | sort | cmp - test/before.txt || fail "the runs aren't the same after the update"
+# The runs that were there already are read for the statistics. Nothing stands behind the number once all of them are.
+for _ in $(seq 30); do counted=$(cli stats 'seed:madeup*' | tail -1); [ "$counted" = "60 runs counted" ] && break; sleep 1; done
+[ "$counted" = "60 runs counted" ] || fail "statistics after the update: $counted"
+
+check_logs
 echo; echo "ALL OK"

@@ -14,7 +14,7 @@ This folder has an example with everything: the server, its database, [Authelia]
 1. Get the setup files, this folder:
 
    ```bash
-   curl -fL https://github.com/jacobmetrick/cairn/releases/download/server-v1.1.0/cairn-server-setup.tar.gz | tar -xz
+   curl -fL https://github.com/jacobmetrick/cairn/releases/download/server-v1.2.0/cairn-server-setup.tar.gz | tar -xz
    cd cairn-server
    ```
 
@@ -53,9 +53,9 @@ Download the file for your computer and unpack it. It needs nothing else install
 
 | Computer | Download |
 |---|---|
-| Windows | [cairn-cli-win-x64.zip](https://github.com/jacobmetrick/cairn/releases/download/server-v1.1.0/cairn-cli-win-x64.zip) |
-| Linux | [cairn-cli-linux-x64.tar.gz](https://github.com/jacobmetrick/cairn/releases/download/server-v1.1.0/cairn-cli-linux-x64.tar.gz), or [for ARM](https://github.com/jacobmetrick/cairn/releases/download/server-v1.1.0/cairn-cli-linux-arm64.tar.gz) |
-| Mac | [cairn-cli-osx-arm64.tar.gz](https://github.com/jacobmetrick/cairn/releases/download/server-v1.1.0/cairn-cli-osx-arm64.tar.gz), or [for one with an Intel processor](https://github.com/jacobmetrick/cairn/releases/download/server-v1.1.0/cairn-cli-osx-x64.tar.gz) |
+| Windows | [cairn-cli-win-x64.zip](https://github.com/jacobmetrick/cairn/releases/download/server-v1.2.0/cairn-cli-win-x64.zip) |
+| Linux | [cairn-cli-linux-x64.tar.gz](https://github.com/jacobmetrick/cairn/releases/download/server-v1.2.0/cairn-cli-linux-x64.tar.gz), or [for ARM](https://github.com/jacobmetrick/cairn/releases/download/server-v1.2.0/cairn-cli-linux-arm64.tar.gz) |
+| Mac | [cairn-cli-osx-arm64.tar.gz](https://github.com/jacobmetrick/cairn/releases/download/server-v1.2.0/cairn-cli-osx-arm64.tar.gz), or [for one with an Intel processor](https://github.com/jacobmetrick/cairn/releases/download/server-v1.2.0/cairn-cli-osx-x64.tar.gz) |
 
 The files aren't signed, so Windows and macOS may warn you the first time. On Windows, choose "More info", then "Run anyway". On a Mac, allow it once, in its folder:
 
@@ -63,7 +63,9 @@ The files aren't signed, so Windows and macOS may warn you the first time. On Wi
 xattr -d com.apple.quarantine cairn-cli
 ```
 
-To check a download, compare its SHA-256 with `SHA256SUMS` on the [release's page](https://github.com/jacobmetrick/cairn/releases/tag/server-v1.1.0).
+It imports and exports runs, and it searches and counts them: `cairn-cli list result:win card:bash` finds runs, `cairn-cli stats` shows your win rates. `cairn-cli help` has everything it can do.
+
+To check a download, compare its SHA-256 with `SHA256SUMS` on the [release's page](https://github.com/jacobmetrick/cairn/releases/tag/server-v1.2.0).
 
 ## Building it yourself
 
@@ -131,7 +133,7 @@ docker compose pull
 docker compose up -d --wait
 ```
 
-The server changes its database by itself. It can't go back to an older version afterwards, except with the backup. If the setup files change too, the [changelog](https://github.com/jacobmetrick/cairn/blob/main/server/CHANGELOG.md) says what to do.
+If you use `cairn-cli`, download the new one too. The server changes its database by itself. It can't go back to an older version afterwards, except with the backup. If the setup files change too, the [changelog](https://github.com/jacobmetrick/cairn/blob/main/server/CHANGELOG.md) says what to do.
 
 **Something is wrong?** `docker compose logs cairn` never holds tokens, names of players or Steam IDs, so you can show it to others.
 

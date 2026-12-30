@@ -74,8 +74,8 @@ a tag is pushed. **Every such tag needs the user's yes, each time.**
 - [ ] Merged to `main` and pushed, with the user's yes to the release. From then on the guide names files that aren't there yet, so go on at once.
 - [ ] The tag, on that commit of `main`:
       ```powershell
-      git tag -a server-v1.1.0 -m "Cairn Server 1.1.0"
-      git push origin server-v1.1.0
+      git tag -a server-vX.Y.Z -m "Cairn Server X.Y.Z"
+      git push origin server-vX.Y.Z
       ```
 - [ ] The workflow passed, its last job too. If that one failed half way, run it again; a release that is there already has to be deleted first
       (only the release, never the tag).

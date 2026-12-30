@@ -2,6 +2,18 @@
 
 For people who host a Cairn Server. The server and `cairn-cli` have the same version. Make a backup before every update: the server can't go back to an older version without one.
 
+## 1.2.0
+
+Search and statistics over your own runs, with `cairn-cli`. Cairn Sync doesn't show them yet; it goes on working as before.
+
+- **Search:** `cairn-cli list char:ironclad result:win card:bash` finds runs by character, result, ascension, mode, date, cards, relics, potions, fights and more, and says from which floor a tape can be played. `cairn-cli list help` has all words.
+- **Statistics:** `cairn-cli stats` shows win rates and streaks by character, ascension, mode, game version or month; `cairn-cli stats cards` which cards you were offered, took and won with. The same goes for relics, potions, fights, event choices, rest sites and teammates. `cairn-cli stats help` explains the numbers.
+- **Stars and notes** on runs: `cairn-cli star`, `cairn-cli note`.
+- Tables for a spreadsheet: `--csv` or `--json` behind `list` and `stats`.
+- Everybody sees only their own runs, as before.
+
+**When you update:** there is nothing to change in your setup files or settings. After its first start, the server reads all stored runs once more, in the background; that takes about a minute for 5,000 runs, and it can be used meanwhile. The database grows by about 40 KB per run. Everybody who wants to search needs the new `cairn-cli`.
+
 ## 1.1.0
 
 The first released version.
