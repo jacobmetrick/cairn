@@ -1,7 +1,8 @@
-# Cairn Server: plan for version 2 (draft 4)
+# Cairn Server: plan for version 2 (draft 5)
 
 Written by Claude on 2026-12-30. It covers search, statistics and browsing in the game, from section 12.2 of
 [`gemini-server-design-3.md`](gemini-server-design-3.md) ("the design"). Version 1 and the public links are in [`claude-server-plan-1.md`](claude-server-plan-1.md), whose phases this plan continues.
+Draft 5 takes in [Gemini's review](gemini-server-plan-2-response.md) of draft 1.
 
 No code is written before the user says so. Section 9 lists what the user decided on 2026-12-30.
 
@@ -38,19 +39,23 @@ Looked at on 2026-12-30: about 670 `.run` files in the test folders, game v0.103
 | Step | Work | Proof |
 |---|---|---|
 | 6.1 | One reader for the run entry, from a `.run` or from a tape: deck, relics, potions, badges, floors, choices, what ended the run. Limits on every list, as the file comes from anybody | Files of every game version from v0.103 on. A run with both gives the same facts from either. Made-up files with huge lists are cut or refused |
-| 6.2 | **Which player is you** in co-op. A tape says it: its player number is the place among the sorted Steam IDs. From one such run the server learns which ID is yours and finds it in the others | A co-op `.run` without a tape gets the right player once another run has shown it. Until then it is found by its run facts only, and counts in no card statistics |
-| 6.3 | New tables for your own seat: end of run, offers and choices, floors. Teammates' cards aren't stored | Reading everything again gives the same rows. Deleting a run deletes them |
-| 6.4 | Stored files are read again after the update, in the background, beside the calls | Measured with 20,000 made-up runs and on a copy of real ones. Search says when it isn't complete yet: "812 of 1,340 runs read" |
+| 6.2 | **Which player is you** in co-op. A tape says it: its player number is the place among the Steam IDs, sorted as numbers. From such a run the server learns which ID is yours and finds it in the others. Rules below | A co-op `.run` without a tape gets the right player once another run has shown it. Until then it is found by its run facts only, and counts in no card statistics |
+| 6.3 | New tables for your own seat: end of run, offers and choices, floors. Teammates' cards aren't stored | Reading everything again gives the same rows. Nothing doubled or left over when a `.run` arrives after its tape, an original `.run` replaces one from the mod, two entries turn out to be one run, or a run is deleted |
+| 6.4 | Stored files are read again after the update, in the background, beside the calls | Measured with 20,000 made-up runs and on a copy of real ones. Uploads meanwhile don't wait noticeably. Search says when it isn't complete yet: "812 of 1,340 runs read" |
 
+- **Reading again is silent.** Today it gives each run a new change number, so every computer would fetch the whole list again. From now on only a run whose answer in the API really changed gets one.
+- **One bad file doesn't stop the rest.** Today an unexpected error ends the reading until the next start, which then fails at the same file. It is logged and left out instead.
+- **Rules for 6.2:** nothing is learned from files marked "not mine" or from Take over branches. Somebody may play on more than one Steam account, so a user can have several IDs. If none or more than one of them is in a run, it stays undecided.
+  When an ID is learned, or a mark changes, the user's undecided runs are looked at again.
 - **If a run has both files,** the game's own `.run` counts, then the tape.
-- **Your Steam ID** is kept only as a keyed hash, and never shown or logged. The `.run` files on the server's disk hold it anyway.
-- **IDs of cards and relics are kept as the game writes them,** mods' ones included. No list of known cards is built in. Step 6.1 also checks whether the game ever renamed any between versions.
+- **Your Steam IDs** are kept only as keyed hashes, and never shown or logged. The key lies in the database, so that a restored backup still knows them. The `.run` files on the server's disk hold the IDs anyway.
+- **IDs are kept as the game writes them,** mods' ones included. No list of known cards is built in. Step 6.1 also checks whether the game ever renamed any between versions. `NONE.…`, which the game writes when no fight or event ended the run, counts as nothing.
 
 ## 4. Phase 7: search
 
 | Step | Work | Proof |
 |---|---|---|
-| 7.1 | The filter in the `.proto`, and `SearchRuns` | The API document first, as in version 1. Old clients aren't affected |
+| 7.1 | The filter in the `.proto`, and `SearchRuns`. It takes a filter, a search text, or both, and then both must fit | The API document first, as in version 1. Old clients aren't affected |
 | 7.2 | Filters and sorting (below), in pages | Each filter against a slow, simple check over made-up runs. 20,000 runs: an answer within 200 ms on solomon |
 | 7.3 | Text search, read by the server, so that every client has the same one | `char:ironclad asc:15-20 relic:burning_blood -card:bash`. A mistake names the word that isn't understood |
 | 7.4 | **Which floor.** An answer names the floors that fit: where the card was picked, the fight was met or the run ended | The floors of a search for a fight are those of the `.run` |
@@ -79,6 +84,10 @@ Looked at on 2026-12-30: about 670 `.run` files in the test folders, game v0.103
 
 Left out on purpose: saved searches, a seed finder, deck archetypes and a chart builder. They can follow if they are missed.
 
+- **Short names:** `relic:burning_blood` means `RELIC.BURNING_BLOOD`, in capitals or not. What holds a dot is taken as it is. Badges and rest-site choices have no such prefix in the game's files. `card:strike*` finds every card that begins so.
+- **Upgrades:** `card:bash+` is upgraded at least once, `card:bash+4` at least four times, as a few cards go that far. Enchantments are stored from the start. Filters for them, and for "at least three of this card", can follow.
+- **A flat list.** A branch is an answer of its own, not listed below the run it came from, as it may fit when that one doesn't.
+- **Sorting is stable:** runs without a value, such as a score, come last, and equal ones are ordered by their ID, so that no page repeats or skips a run.
 - **Only your own seat counts,** as decided. "With this relic" never finds a run in which only your teammate had it. For characters there are two filters: yours, and anyone's in the run.
 - **A search is a question about data, never a piece of SQL.** Its size is limited, it is stopped after a few seconds, and each user has one at a time.
 
@@ -86,7 +95,7 @@ Left out on purpose: saved searches, a seed finder, deck archetypes and a chart 
 
 | Step | Work | Proof |
 |---|---|---|
-| 8.1 | `GetStatistics`: a filter from phase 7, one grouping, a fixed set of numbers | Compared with a slow, simple count over the same files. 20,000 runs within a second on solomon |
+| 8.1 | `GetStatistics`: a filter or search text from phase 7, one grouping, a fixed set of numbers. The same limits on size, time and number at once as a search | Compared with a slow, simple count over the same files. 20,000 runs within a second on solomon |
 | 8.2 | `cairn-cli stats`, with JSON and CSV | Used on your own runs |
 | 8.3 | Release 1.2 | The server's release checklist |
 
@@ -101,6 +110,7 @@ Left out on purpose: saved searches, a seed finder, deck archetypes and a chart 
 
 - **Every rate comes with its number of runs** and the range it could really lie in. Three wins out of three isn't "100 %".
 - **What counts (suggested):** your own finished runs. Left out unless asked for: branches made by Take over, custom games, runs marked "not mine", the trash. Abandoned runs are counted, but apart from wins and losses.
+- **Solo and co-op are shown side by side,** never as one win rate, as they are different games. Standard, Daily, Dread and Blitz count together, and can be split.
 - **Only your own numbers.** The table of teammates is counted from your own runs too. Nobody sees another user's numbers.
 
 ## 6. Phase 9: in the game
@@ -111,8 +121,8 @@ Left out on purpose: saved searches, a seed finder, deck archetypes and a chart 
 | 9.2 | Pictures of the screen for the user to choose from, before it is built | The user picks one |
 | 9.3 | The screen: list, filters, text search, sorting. Mouse and controller | 1,000 runs without a stutter. The server away, slow, or too old for search: one plain sentence |
 | 9.4 | A tape is fetched when it is opened. After a search for a card or a fight, "Play from floor 23" | Checked by its hash, as synced ones. Playing one from another computer works |
-| 9.5 | Setting: keep copies of all runs, or only of the newest | Runs not sent yet, and the Recorder's folder, are never touched |
-| 9.6 | Make, copy and withdraw a public link | Needs a new permission, so the player signs in once more, and the page names it |
+| 9.5 | Setting: keep copies of all runs, or only of the newest. Then opened tapes are kept up to a fixed size, and the ones not used for longest go first | Opening hundreds of runs doesn't fill the disk. Runs not sent yet, and the Recorder's folder, are never touched |
+| 9.6 | Make, copy and withdraw a public link | Needs a new permission. **Only a player who presses "Make a link" signs in once more,** and the page names it. Syncing and searching go on with the old sign-in |
 | 9.7 | English and Chinese texts, whole test, Workshop release | As in phase 4 |
 
 - **The screen belongs to Cairn Sync.** Playback stays free of network code apart from its links, and players without a server see nothing new.
@@ -124,7 +134,7 @@ Left out on purpose: saved searches, a seed finder, deck archetypes and a chart 
 
 | Step | Work | Proof |
 |---|---|---|
-| 10.1 | Sign-in for the browser, with a session of its own that may only read | Ends by itself, on sign-out, and when the user is blocked. A security review, as this is a new way in |
+| 10.1 | Sign-in for the browser, with a session of its own that may only read. Apart from the one that connects a computer, so that staying signed in here never makes approving a computer easier | Ends by itself, on sign-out, and at the next page when the user is blocked. A security review, as this is a new way in |
 | 10.2 | Search, one run's page, statistics. Made by the server, without scripts, like the sign-in pages | On a computer and a phone. Texts from tapes can't break the page |
 
 It comes last because it adds a new way in, and nothing else needs it.
@@ -173,6 +183,12 @@ So sharing is mostly for people who **have no tape of the run:** a teammate who 
 - **Only tapes that promise to hold no Steam IDs** (capability 14), like public links. Never a `.run`.
 - **It stops** when the owner takes it back, moves the run to the trash or is blocked. A tape already downloaded can't be taken back, and the sharing page says so.
 - **Finding a user:** by their exact name, or from a run you both uploaded. There is no list of the server's users.
+
+**From Gemini's review, for when it is built:**
+
+- A permission of its own, as sharing opens the user's runs to somebody else, like public links do. Reading what was shared needs none.
+- Names aren't unique, as they come from the sign-in provider. If two users have the same one, the server refuses to guess.
+- Shared tapes get an address of their own, as public links have. The address for one's own files stays as strict as it is. At each download everything is checked again.
 
 **No Steam sign-in.** The design (12.2) let a trusted teammate open only runs that both had played, which needed proof of each user's Steam account. Here the owner picks a user and trusts them with all co-op tapes, so there is nothing to prove, and the server needs no connection to Steam.
 The price: with several groups of friends, each trusted user can also open the runs with the others.
