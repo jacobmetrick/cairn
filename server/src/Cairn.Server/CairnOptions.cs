@@ -61,4 +61,7 @@ public sealed class LimitOptions
     [Range(1, 10_000)] public int MaxRegisterItems { get; set; } = 100;
     [Range(1, 100_000)] public int MaxCheckItems { get; set; } = 1000;
     [Range(1, 10_000)] public int MaxPageSize { get; set; } = 200;
+
+    /// <summary>A search that takes the database longer is given up.</summary>
+    [Range(1, 600)] public int MostSearchSeconds { get; set; } = 5;
 }

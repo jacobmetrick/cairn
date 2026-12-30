@@ -51,7 +51,7 @@ public sealed record BranchFacts(string SourceFile, byte[]? SourceHash, long Tim
 public abstract record Inspected
 {
     /// <summary>A finished tape.</summary>
-    public sealed record ReadTape(RunFacts Facts, byte[] ContentHash, bool Recompressed, int? Seat, bool WithoutAccountIds, string RecorderVersion, BranchFacts? Branch) : Inspected;
+    public sealed record ReadTape(RunFacts Facts, byte[] ContentHash, bool Recompressed, int? Seat, bool WithoutAccountIds, string RecorderVersion, BranchFacts? Branch, int[] Floors) : Inspected;
 
     /// <summary>The game's history of a run.</summary>
     public sealed record ReadRunFile(RunFacts Facts) : Inspected;
@@ -82,6 +82,9 @@ internal static class Plain
         }
         return kept.ToString();
     }
+
+    /// <summary>What a user wrote themselves: with its new lines.</summary>
+    public static string Note(string text, int most) => string.Join('\n', text.ReplaceLineEndings("\n").Split('\n').Select(line => Text(line, most))).Trim();
 
     public static int Number(long? value, int least = 0, int most = 1_000_000) => (int)Math.Clamp(value ?? 0, least, most);
 

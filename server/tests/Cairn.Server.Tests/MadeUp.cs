@@ -31,6 +31,12 @@ internal sealed record MadeUp
     /// <summary>The story's five floors this often, for a run as long as real ones.</summary>
     public int Repeats { get; init; } = 1;
     public bool Win { get; init; } = true;
+    public int RunTime { get; init; } = 2712;
+    /// <summary>Another name for CARD.LEFT_ONE of the second floor, and for the fight there.</summary>
+    public string Offered { get; init; } = "CARD.LEFT_ONE";
+    public string Fight { get; init; } = "ENCOUNTER.SLIMES";
+    /// <summary>The floors that the tape has a room and a checkpoint for.</summary>
+    public int[] Rooms { get; init; } = [];
     public long[] Capabilities { get; init; } = [1, 2, 3, 4, 5, 7, 14];
 
     /// <summary>A co-op run of Ironclad and Silent, seen from one seat.</summary>
@@ -67,6 +73,11 @@ internal sealed record MadeUp
     private void Finish(TapeWriter writer, bool closed)
     {
         writer.Append(CborDiag.Parse("{0: 3, 2: 0, 5: 0, 6: 0, 7: \"\"}"));
+        foreach (int floor in Rooms)
+        {
+            writer.Append(CborDiag.Parse($"{{0: 20, 1: 1, 2: {floor}, 3: 0, 4: h'7b7d', 5: {{1: 0, 2: 0, 3: {{1: [0, 0]}}}}, 8: 13}}"));
+            writer.Append(CborDiag.Parse($"{{0: 3, 2: 1, 5: {floor}, 6: 0, 7: \"CombatRoom\"}}"));
+        }
         // Enough that compressing it again makes other bytes.
         for (int i = 0; i < 40; i++) writer.Append(CborDiag.Parse($"{{0: 7, 2: {i}, 3: {Variant * 1000 + i}, 4: \"finished action {i} of variant {Variant} of {Seed} at {Start}\"}}"));
         if (Story) writer.Append(CborDiag.Parse($"{{0: 23, 1: 0, 11: h'{Convert.ToHexString(Entry(Players))}'}}"));
@@ -95,7 +106,7 @@ internal sealed record MadeUp
         };
         return JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, object>
         {
-            ["schema_version"] = Schema, ["game_mode"] = "standard", ["win"] = Win, ["seed"] = Seed, ["start_time"] = Start, ["run_time"] = 2712, ["ascension"] = Ascension, ["build_id"] = Game, ["was_abandoned"] = false,
+            ["schema_version"] = Schema, ["game_mode"] = "standard", ["win"] = Win, ["seed"] = Seed, ["start_time"] = Start, ["run_time"] = RunTime, ["ascension"] = Ascension, ["build_id"] = Game, ["was_abandoned"] = false,
             ["acts"] = Acts, ["modifiers"] = Array.Empty<object>(), ["note"] = note, ["killed_by_encounter"] = Win ? "NONE.NONE" : "ENCOUNTER.BIG_BOSS", ["killed_by_event"] = "NONE.NONE",
             ["players"] = seats.Select(s => new
             {
@@ -107,9 +118,9 @@ internal sealed record MadeUp
                 new[]
                 {
                     Point("ancient", [("event", "EVENT.NEOW", 0)], s => new() { ["relic_choices"] = new[] { new { choice = $"RELIC.MINE_{s}", was_picked = true } }, ["ancient_choice"] = new[] { Ancient($"MINE_{s}", true), Ancient("NOT_TAKEN", false) } }),
-                    Point("monster", [("monster", "ENCOUNTER.SLIMES", 3)], s => new()
+                    Point("monster", [("monster", Fight, 3)], s => new()
                     {
-                        ["card_choices"] = new object[] { new { card = Card($"CARD.MINE_{s}"), was_picked = true }, new { card = Card("CARD.LEFT_ONE"), was_picked = false } }, ["cards_gained"] = new[] { Card($"CARD.MINE_{s}") }, ["potion_used"] = new[] { "POTION.BLOCK_POTION" },
+                        ["card_choices"] = new object[] { new { card = Card($"CARD.MINE_{s}"), was_picked = true }, new { card = Card(Offered), was_picked = false } }, ["cards_gained"] = new[] { Card($"CARD.MINE_{s}") }, ["potion_used"] = new[] { "POTION.BLOCK_POTION" },
                     }),
                     Point("shop", [("shop", "", 0)], s => new() { ["card_choices"] = new object[] { new { card = Card("CARD.TOO_DEAR"), was_picked = false } }, ["cards_gained"] = new[] { Card("CARD.SCARE") }, ["cards_removed"] = new[] { Card("CARD.CURSE") } }),
                 },

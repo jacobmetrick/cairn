@@ -15,7 +15,7 @@ public sealed class RunReader(IDbContextFactory<CairnDb> databases, ServerIdenti
 {
     private const int DefaultPage = 50;
 
-    private int Page(int asked) => Math.Clamp(asked <= 0 ? DefaultPage : asked, 1, options.Limits.MaxPageSize);
+    internal int Page(int asked) => Math.Clamp(asked <= 0 ? DefaultPage : asked, 1, options.Limits.MaxPageSize);
 
     public async Task<ListRunsResponse> ListAsync(Guid user, ListRunsRequest request, CancellationToken cancel)
     {
@@ -108,7 +108,7 @@ public sealed class RunReader(IDbContextFactory<CairnDb> databases, ServerIdenti
     /// <summary>One run as it is in this change, for comparing. Its own unsaved facts count, those of its files don't.</summary>
     internal async Task<Run> ShowAsync(CairnDb db, RunRow run, CancellationToken cancel) => (await ShowAsync(db, run.UserId, [run], cancel))[run.RunId];
 
-    private async Task<Dictionary<Guid, Run>> ShowAsync(CairnDb db, Guid user, IReadOnlyList<RunRow> rows, CancellationToken cancel)
+    internal async Task<Dictionary<Guid, Run>> ShowAsync(CairnDb db, Guid user, IReadOnlyList<RunRow> rows, CancellationToken cancel)
     {
         var ids = rows.Select(r => r.RunId).ToList();
         var tapes = (await db.Tapes.Where(t => t.UserId == user && ids.Contains(t.RunId))
@@ -119,7 +119,7 @@ public sealed class RunReader(IDbContextFactory<CairnDb> databases, ServerIdenti
         var shown = new Dictionary<Guid, Run>();
         foreach (var row in rows)
         {
-            var run = new Run { RunId = row.RunId.ToString(), Facts = Facts(row), ChangeNumber = row.ChangeNumber, TrashTime = Time(row.TrashedAt) };
+            var run = new Run { RunId = row.RunId.ToString(), Facts = Facts(row), ChangeNumber = row.ChangeNumber, TrashTime = Time(row.TrashedAt), Starred = row.Starred, Note = row.Note };
             var own = tapes[row.RunId].OrderByDescending(t => t.Size).ThenBy(t => t.Tape.TapeId).ToList();
             run.Tapes.AddRange(own.Select(t => Show(t.Tape, t.Size, t.Computer)));
             if (runFiles.TryGetValue(row.RunId, out var file))

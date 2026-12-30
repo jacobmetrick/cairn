@@ -19,6 +19,10 @@ public sealed class Commands
 
           cairn-cli import PATH...              Send tapes (.cairn) and run files (.run), whole folders too
           cairn-cli list [--trash]              Your runs, newest first
+          cairn-cli list WORD...                Those that fit, such as: char:ironclad result:win relic:burning_blood -card:bash
+                                                cairn-cli list help shows what can be asked for
+          cairn-cli star RUN...                 Mark runs, to find them again with star:yes. unstar takes it back
+          cairn-cli note RUN TEXT               A note to a run, for you alone. Without TEXT, it goes
           cairn-cli get RUN FOLDER              Download a run's files
           cairn-cli trash RUN...                Put runs in the trash
           cairn-cli restore RUN...              Take them out again
@@ -46,6 +50,30 @@ public sealed class Commands
         In scripts, set CAIRN_TOKEN instead of signing in. A token is never a word of the command: other programs can see those.
         """;
 
+    private const string SearchHelp = """
+        cairn-cli list WORD...  All words must fit. A comma means or, a minus in front means not, a star at the end stands for anything.
+
+          char:ironclad         Your character. anychar: anybody's in the run
+          result:win            Or loss, abandoned
+          asc:15-20             Ascension. Also asc:15 or asc:15-, and the same for players: floor: score: time: (minutes)
+          date:2026-12          Also a year, a day, or date:2026-12-01..2026-12-24
+          mode:daily  version:v0.115*  seed:ABC  modifier:NAME  custom:yes
+
+          card:bash             In your deck at the end. card:bash+ is upgraded. Also relic: potion: badge: rest:
+          picked:bash           Taken or bought on the way. Also left: bought: removed: upgraded: used: had: (at any time)
+          endedby:NAME          The fight or event that ended the run
+          met:NAME              A fight or event on the way
+
+          star:yes  note:TEXT  tape:yes  branch:yes  mine:no  computer:NAME
+
+        Names are the game's own, such as BURNING_BLOOD. In quotes, spaces are fine: relic:"burning blood"
+
+        --sort WHAT           date, time, floor, score, cards, relics or badges, the largest or newest first
+        --ascending           The other way round
+        --limit N             At most so many runs
+        --json, --csv         For other programs
+        """;
+
     private const string AdminHelp = """
         For admins. Sign in with cairn-cli login --admin first. USER is a user ID, or a name only one user has.
 
@@ -58,11 +86,18 @@ public sealed class Commands
           cairn-cli admin problems              Refused uploads, and tapes not read yet
         """;
 
-    private static readonly string[] Switches = ["--not-mine", "--again", "--allow-http", "--trash", "--yes", "--no-browser", "--admin", "--purge"];
+    private static readonly string[] Switches = ["--not-mine", "--again", "--allow-http", "--trash", "--yes", "--no-browser", "--admin", "--purge", "--ascending", "--json", "--csv"];
+
+    private static readonly Dictionary<string, RunSort> Sorts = new()
+    {
+        ["date"] = RunSort.Date, ["time"] = RunSort.RunTime, ["floor"] = RunSort.Floor, ["score"] = RunSort.Score, ["cards"] = RunSort.Cards, ["relics"] = RunSort.Relics, ["badges"] = RunSort.Badges,
+    };
 
     private readonly HashSet<string> _switches = [];
     private readonly List<string> _words = [];
     private readonly int? _days;
+    private readonly int _limit = int.MaxValue;
+    private readonly RunSort _sort;
     private readonly string _address;
     private readonly string _token;
     private readonly TextWriter _output;
@@ -77,6 +112,8 @@ public sealed class Commands
         {
             if (args[i] == "--server") address = i + 1 < args.Length ? args[++i] : throw new UsageException("--server needs an address.");
             else if (args[i] == "--days") _days = i + 1 < args.Length && int.TryParse(args[++i], System.Globalization.NumberStyles.None, null, out int days) && days is > 0 and <= 3650 ? days : throw new UsageException("--days needs a number of days, up to 3650.");
+            else if (args[i] == "--limit") _limit = i + 1 < args.Length && int.TryParse(args[++i], System.Globalization.NumberStyles.None, null, out int most) && most > 0 ? most : throw new UsageException("--limit needs a number of runs.");
+            else if (args[i] == "--sort") _sort = i + 1 < args.Length && Sorts.TryGetValue(args[++i], out var sort) ? sort : throw new UsageException($"--sort needs one of: {string.Join(", ", Sorts.Keys)}.");
             else if (Switches.Contains(args[i])) _switches.Add(args[i]);
             else if (args[i].StartsWith("--", StringComparison.Ordinal) && args[i] is not ("--help" or "--version")) throw new UsageException($"There is no {args[i]}. See cairn-cli help.");
             else _words.Add(args[i]);
@@ -118,7 +155,10 @@ public sealed class Commands
         ["me"] => MeAsync(cancel),
         ["info"] => InfoAsync(cancel),
         ["import", _, ..] => ImportAsync(_words[1..], cancel),
-        ["list"] => ListAsync(cancel),
+        ["list", "help"] => SayAsync(SearchHelp),
+        ["list", ..] => ListAsync(_words[1..], cancel),
+        ["star" or "unstar", _, ..] => StarAsync(_words[0] == "star", cancel),
+        ["note", var run, ..] => NoteAsync(run, string.Join(' ', _words[2..]), cancel),
         ["get", var run, var folder] => GetAsync(run, folder, cancel),
         ["trash", _, ..] => ChangeAsync(async (s, ids) => (await s.Runs.TrashRunsAsync(new TrashRunsRequest { RunIds = { ids } }, cancellationToken: cancel)).NotFoundIds, "in the trash"),
         ["restore", _, ..] => ChangeAsync(async (s, ids) => (await s.Runs.RestoreRunsAsync(new RestoreRunsRequest { RunIds = { ids } }, cancellationToken: cancel)).NotFoundIds, "restored"),
@@ -440,9 +480,11 @@ public sealed class Commands
         }
     }
 
-    private async Task<int> ListAsync(CancellationToken cancel)
+    private async Task<int> ListAsync(List<string> words, CancellationToken cancel)
     {
         using var server = Connect();
+        bool plain = words.Count == 0 && _sort == RunSort.Unspecified && _limit == int.MaxValue && !_switches.Overlaps(["--json", "--csv", "--ascending"]);
+        if (!plain) return await SearchAsync(server, words, cancel);
         var request = new ListRunsRequest { Trash = _switches.Contains("--trash"), PageSize = 200 };
         do
         {
@@ -457,6 +499,98 @@ public sealed class Commands
         return 0;
     }
 
+    private async Task<int> SearchAsync(ServerConnection server, List<string> words, CancellationToken cancel)
+    {
+        if (_switches.Contains("--trash")) throw new UsageException("The trash can't be searched. cairn-cli list --trash shows it.");
+        bool json = _switches.Contains("--json"), csv = _switches.Contains("--csv");
+        if (json && csv) throw new UsageException("--json or --csv, not both.");
+        await NeedsSearchAsync(server, cancel);
+        var request = new SearchRunsRequest
+        {
+            Query = string.Join(' ', words.Select(Quoted)), Sort = _sort, Ascending = _switches.Contains("--ascending"), PageSize = Math.Min(_limit, 200),
+            UtcOffsetMinutes = (int)TimeZoneInfo.Local.GetUtcOffset(DateTimeOffset.Now).TotalMinutes,
+        };
+        int count = 0;
+        (int Read, int All) runs = default;
+        if (csv) await _output.WriteLineAsync(Table.Head);
+        do
+        {
+            var page = await server.Search.SearchRunsAsync(request, cancellationToken: cancel);
+            runs = (page.RunsRead, page.RunsTotal);
+            foreach (var found in page.Runs.Take(_limit - count))
+            {
+                count++;
+                // One run a line, so that a script can read them as they come.
+                await _output.WriteLineAsync(json ? Google.Protobuf.JsonFormatter.Default.Format(found) : csv ? Table.Line(found) : Line(found.Run) + Floors(found));
+            }
+            request.PageToken = page.NextPageToken;
+        } while (request.PageToken.Length > 0 && count < _limit);
+        if (!json && !csv)
+        {
+            await _output.WriteLineAsync(count == 1 ? "1 run" : $"{count} runs");
+            if (runs.Read < runs.All) await _output.WriteLineAsync($"The server has read {runs.Read} of your {runs.All} runs so far. Search again later for the rest.");
+        }
+        return 0;
+
+        static string Floors(FoundRun found) => found.Floors.Count == 0 ? "" : "  on floor " + string.Join(", ", found.Floors.Select(f => f.Floor));
+    }
+
+    /// <summary>The shell takes the quotation marks away: <c>relic:"burning blood"</c> arrives as one word with a space.</summary>
+    private static string Quoted(string word)
+    {
+        int colon = word.IndexOf(':');
+        return colon < 0 || word.Contains('"') || !word.Any(char.IsWhiteSpace) ? word : $"{word[..(colon + 1)]}\"{word[(colon + 1)..]}\"";
+    }
+
+    private static async Task NeedsSearchAsync(ServerConnection server, CancellationToken cancel)
+    {
+        if (!(await server.Info.GetInfoAsync(new GetInfoRequest(), cancellationToken: cancel)).Features.Contains("search")) throw new UsageException("This server is too old for that. Its host can update it.");
+    }
+
+    private async Task<int> StarAsync(bool star, CancellationToken cancel)
+    {
+        using var server = Connect();
+        await NeedsSearchAsync(server, cancel);
+        foreach (string run in _words[1..].Distinct()) await _output.WriteLineAsync(Line((await server.Runs.AnnotateRunAsync(new AnnotateRunRequest { RunId = run, Starred = star }, cancellationToken: cancel)).Run));
+        return 0;
+    }
+
+    private async Task<int> NoteAsync(string run, string note, CancellationToken cancel)
+    {
+        using var server = Connect();
+        await NeedsSearchAsync(server, cancel);
+        await _output.WriteLineAsync(Line((await server.Runs.AnnotateRunAsync(new AnnotateRunRequest { RunId = run, Note = note }, cancellationToken: cancel)).Run));
+        return 0;
+    }
+
+    /// <summary>Runs as a table for a spreadsheet.</summary>
+    private static class Table
+    {
+        public const string Head = "date,character,characters,players,ascension,mode,result,floor,ended_by,run_time_seconds,score,cards,relics,badges,seed,game_version,starred,note,tapes,floors,run_id";
+
+        public static string Line(FoundRun found)
+        {
+            var (run, facts, details) = (found.Run, found.Run.Facts ?? new RunFacts(), found.Details ?? new RunDetails());
+            return string.Join(',', new object?[]
+            {
+                (run.Branch?.BranchTime ?? facts.StartTime)?.ToDateTime().ToLocalTime().ToString("yyyy-MM-dd HH:mm"), Name(details.Character), string.Join(" + ", facts.Characters.Select(Name)), facts.PlayerCount, facts.Ascension,
+                facts.GameMode + (facts.Custom ? " custom" : ""), Result(facts), facts.HasFloor ? facts.Floor : null, Name(details.EndedBy), facts.HasRunTimeSeconds ? facts.RunTimeSeconds : null, facts.HasScore ? facts.Score : null,
+                details.HasCards ? details.Cards : null, details.HasRelics ? details.Relics : null, details.HasBadges ? details.Badges : null, facts.Seed, facts.GameVersion, run.Starred ? "yes" : "", run.Note, run.Tapes.Count,
+                string.Join(' ', found.Floors.Select(f => f.Floor)), run.RunId,
+            }.Select(Cell));
+        }
+
+        /// <summary>Texts come from files that anybody can make: one that begins like a formula would be run by a spreadsheet.</summary>
+        private static string Cell(object? value)
+        {
+            string text = Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? "";
+            if (value is string && text.Length > 0 && "=+-@\t\r".Contains(text[0])) text = "'" + text;
+            return text.AsSpan().IndexOfAny(",\"\n\r") < 0 ? text : $"\"{text.Replace("\"", "\"\"")}\"";
+        }
+    }
+
+    private static string Result(RunFacts facts) => facts.Result switch { RunResult.Victory => "victory", RunResult.Defeat => "defeat", RunResult.Abandoned => "abandoned", _ => "ended" };
+
     private static string Line(Run run)
     {
         var parts = new List<string>();
@@ -464,13 +598,15 @@ public sealed class Commands
         {
             parts.Add((run.Branch?.BranchTime ?? f.StartTime).ToDateTime().ToLocalTime().ToString("yyyy-MM-dd HH:mm"));
             parts.Add(string.Join(" + ", f.Characters.Select(Name)) + (f.Ascension > 0 ? $" A{f.Ascension}" : ""));
-            parts.Add(f.Result switch { RunResult.Victory => "victory", RunResult.Defeat => "defeat", RunResult.Abandoned => "abandoned", _ => "ended" } + (f.HasFloor ? $", floor {f.Floor}" : ""));
+            parts.Add(Result(f) + (f.HasFloor ? $", floor {f.Floor}" : ""));
             parts.Add(f.Seed);
         }
         else parts.Add("not read yet: the server is older than the Recorder");
         if (run.Tapes.Count > 0) parts.Add(run.Tapes.Count == 1 ? "1 tape" : $"{run.Tapes.Count} tapes");
         if (run.RunFile != null) parts.Add(".run");
         if (run.Tapes.Any(t => t.NotMine) || run.RunFile is { NotMine: true }) parts.Add("not mine");
+        if (run.Starred) parts.Add("starred");
+        if (run.Note.Length > 0) parts.Add($"\"{run.Note.ReplaceLineEndings(" / ")}\"");
         parts.AddRange(run.OtherSeats.Select(s => $"also {s.User.DisplayName}'s seat"));
         return string.Join("  ", parts) + "  " + run.RunId;
     }

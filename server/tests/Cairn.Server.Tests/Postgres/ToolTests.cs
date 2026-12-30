@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Cairn.Cli;
 using Cairn.Client;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Cairn.Server.Tests.Postgres;
 
@@ -24,6 +25,36 @@ public sealed class ToolTests : IDisposable
         var text = new StringWriter();
         int code = await Commands.RunAsync([.. args, "--allow-http"], new Dictionary<string, string> { ["CAIRN_SERVER"] = world.Server.Address, ["CAIRN_TOKEN"] = token, ["CAIRN_CONFIG"] = Path.GetTempPath() }, text, text);
         return (code, text.ToString());
+    }
+
+    [PostgresFact]
+    public async Task Runs_are_searched_starred_and_put_in_a_table()
+    {
+        await using var world = await RunWorld.StartAsync();
+        var alice = await world.PlayerAsync("alice");
+        string won = (await alice.RunFileAsync(new MadeUp { Story = true, Seed = "WON" }.RunFile())).RunId;
+        await alice.RunFileAsync(new MadeUp { Story = true, Seed = "=LOST()", Win = false, Start = MadeUp.Noon + 9000 }.RunFile());
+        await world.Server.App.Services.GetRequiredService<Cairn.Server.Runs.RunDetails>().CatchUpAsync(default);
+        var search = await RunAsync(world, alice.Token, "list", "result:win", "left:left one", "-card:bash");
+        Assert.Equal(0, search.Code);
+        Assert.Matches($@"^.* Ironclad A5  victory, floor 5  WON  \.run  {won}  on floor 2\r?\n1 run\s*$", search.Output);
+
+        Assert.Contains("starred", (await RunAsync(world, alice.Token, "star", won)).Output);
+        Assert.Contains("\"so, close\"", (await RunAsync(world, alice.Token, "note", won, "so,", "close")).Output);
+        string[] table = (await RunAsync(world, alice.Token, "list", "--csv", "--sort", "date", "--ascending")).Output.ReplaceLineEndings("\n").Trim().Split('\n');
+        Assert.Equal(3, table.Length);
+        Assert.Contains(",Ironclad,Ironclad,1,5,standard,victory,5,,2712,,4,1,1,WON,v0.115.0,yes,\"so, close\",0,," + won, table[1]);
+        Assert.Contains(",Big Boss,2712,,4,1,1,'=LOST(),", table[2]); // no spreadsheet runs it
+        Assert.Equal(table[0].Count(c => c == ','), table[2].Count(c => c == ','));
+
+        string json = (await RunAsync(world, alice.Token, "list", "star:yes", "--json", "--limit", "1")).Output;
+        Assert.Equal("WON", System.Text.Json.JsonDocument.Parse(json).RootElement.GetProperty("run").GetProperty("facts").GetProperty("seed").GetString());
+        await RunAsync(world, alice.Token, "note", won);
+        Assert.DoesNotContain("close", (await RunAsync(world, alice.Token, "unstar", won)).Output);
+        Assert.Contains("0 runs", (await RunAsync(world, alice.Token, "list", "star:yes")).Output);
+
+        Assert.Equal((1, "\"bash\" isn't understood. Say what it is, such as card:bash or char:ironclad. (BAD_REQUEST)"), await RunAsync(world, alice.Token, "list", "bash") is var (code, said) ? (code, said.Trim()) : default);
+        foreach (string[] wrong in new[] { new[] { "list", "--sort", "luck" }, ["list", "--limit", "none"], ["list", "asc:1", "--trash"], ["list", "--json", "--csv"] }) Assert.Equal(2, (await RunAsync(world, alice.Token, wrong)).Code);
     }
 
     [PostgresFact]

@@ -52,6 +52,28 @@ public sealed class MeasureTests(ITestOutputHelper output)
         output.WriteLine($"{count} runs in {watch.Elapsed.TotalSeconds:0.0} s, {watch.Elapsed.TotalMilliseconds / count:0.0} ms each; {uploads.Count} uploads meanwhile: median {uploads[uploads.Count / 2]:0} ms, slowest {uploads[^1]:0} ms");
         output.WriteLine($"items {await world.Database.SqlAsync("select count(*) from run_items")}, with indexes {await world.Database.SqlAsync("select pg_size_pretty(pg_total_relation_size('run_items'))")}; rooms {await world.Database.SqlAsync("select pg_size_pretty(pg_total_relation_size('run_rooms'))")}");
         Assert.Equal(0L, await world.Database.SqlAsync("select count(*) from runs where details_by = 0"));
+
+        await world.Database.SqlAsync("update run_items set what = 'CARD.RARE' where kind = 1 and how = 1 and number = 1 and abs(hashtext(run_id::text)) % 50 = 0"); // a card of one run in fifty
+        var search = Cairn.Cli.ServerConnection.Open(world.Server.Address, true, alice.Token).Search;
+        foreach (string query in new[]
+        {
+            "", "char:ironclad", "asc:15-20 result:win", "card:rare", "-card:rare", "card:strike", "card:nothing", "left:left*", "picked:mine_1 -card:rare asc:20 met:slimes", "met:ambush*", "endedby:big_boss", "note:x", "tape:no", "had:mine_1,rare", "seed:m123*",
+        })
+            foreach (var sort in new[] { V1.RunSort.Date, V1.RunSort.Relics })
+            {
+                var request = new V1.SearchRunsRequest { Query = query, Sort = sort, PageSize = 50 };
+                await search.SearchRunsAsync(request);
+                var times = new List<double>();
+                V1.SearchRunsResponse? found = null;
+                for (int i = 0; i < 5; i++)
+                {
+                    var one = Stopwatch.StartNew();
+                    found = await search.SearchRunsAsync(request);
+                    times.Add(one.Elapsed.TotalMilliseconds);
+                }
+                times.Sort();
+                output.WriteLine($"{times[2],6:0} ms  {sort,-6} {query} ({found!.Runs.Count}{(found.NextPageToken.Length > 0 ? "+" : "")})");
+            }
     }
 }
 

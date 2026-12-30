@@ -27,6 +27,8 @@ message SearchRunsRequest {
   int32 page_size = 5;
   // Empty for the first page, else next_page_token of the page before. Only for the same question.
   string page_token = 6;
+  // For dates in the query, such as date:2026-12-24: the caller's time zone, in minutes ahead of UTC.
+  int32 utc_offset_minutes = 7;
 }
 
 message SearchRunsResponse {
@@ -92,7 +94,7 @@ message Condition {
   // Turns it around. A run of which the server doesn't know the cards fits neither "with this card" nor "without".
   bool not = 1;
   oneof what {
-    Results result = 2;
+    RunResults result = 2;
     // The caller's own character.
     Names character = 3;
     // A character of anybody in the run.
@@ -102,7 +104,8 @@ message Condition {
     bool custom = 6;
     NumberRange players = 7;
     NumberRange ascension = 8;
-    TimeRange start_time = 9;
+    // The date lists show: the start of the run, or when it was taken over.
+    TimeRange date = 9;
     // A name that ends in * finds "v0.115.0" by "v0.115*".
     Names game_version = 10;
     Names seed = 11;
@@ -128,7 +131,7 @@ message Condition {
   }
 }
 
-message Results {
+message RunResults {
   repeated RunResult any = 1;
 }
 

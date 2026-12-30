@@ -469,6 +469,11 @@ namespace Cairn.Server.Data.Migrations
                         .HasColumnType("text[]")
                         .HasColumnName("modifiers");
 
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
                     b.Property<int?>("PlayerCount")
                         .HasColumnType("integer")
                         .HasColumnName("player_count");
@@ -488,6 +493,10 @@ namespace Cairn.Server.Data.Migrations
                     b.Property<string>("Seed")
                         .HasColumnType("text")
                         .HasColumnName("seed");
+
+                    b.Property<bool>("Starred")
+                        .HasColumnType("boolean")
+                        .HasColumnName("starred");
 
                     b.Property<DateTime?>("StartTime")
                         .HasColumnType("timestamp with time zone")
@@ -668,6 +677,11 @@ namespace Cairn.Server.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("file_name");
+
+                    b.PrimitiveCollection<int[]>("Floors")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("floors");
 
                     b.Property<bool>("NotMine")
                         .HasColumnType("boolean")

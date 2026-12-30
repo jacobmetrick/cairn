@@ -120,6 +120,10 @@ public sealed class RunRow
 
     /// <summary>The <see cref="Runs.RunEntry.Version"/> its details were worked out by. 0: they have to be, as a file came, went or got another mark.</summary>
     public int DetailsBy { get; set; }
+
+    /// <summary>From the user, and in no file: only the database has them.</summary>
+    public bool Starred { get; set; }
+    public string Note { get; set; } = "";
 }
 
 public sealed class TapeRow
@@ -144,6 +148,8 @@ public sealed class TapeRow
     public int ReadBy { get; set; }
     /// <summary>The recording player's hash, from a tape made before stand-ins, which names them. Null for all others.</summary>
     public byte[]? OwnPlayer { get; set; }
+    /// <summary>The floors Playback can start from.</summary>
+    public int[] Floors { get; set; } = [];
 }
 
 public sealed class RunFileRow

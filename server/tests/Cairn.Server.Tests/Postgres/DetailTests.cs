@@ -2,6 +2,7 @@ using Cairn.Server.Runs;
 using Cairn.V1;
 using Microsoft.Extensions.DependencyInjection;
 using Player = Cairn.Server.Tests.Postgres.RunWorld.Player;
+using RunDetails = Cairn.Server.Runs.RunDetails;
 
 namespace Cairn.Server.Tests.Postgres;
 

@@ -66,6 +66,7 @@ public static class CairnServer
         builder.Services.AddSingleton<RunDetails>();
         if (!withoutDatabase) builder.Services.AddHostedService(s => s.GetRequiredService<RunDetails>());
         builder.Services.AddSingleton<RunReader>();
+        builder.Services.AddSingleton<RunSearch>();
         builder.Services.AddSingleton<Export>();
         builder.Services.AddSingleton<Links>();
         builder.Services.AddSingleton<Administration>();
@@ -95,6 +96,7 @@ public static class CairnServer
         app.MapGrpcService<RunCalls>();
         app.MapGrpcService<AdminCalls>();
         app.MapGrpcService<LinkCalls>();
+        app.MapGrpcService<SearchCalls>();
         FileCalls.Map(app);
         LinkCalls.Map(app);
         Pages.Map(app);

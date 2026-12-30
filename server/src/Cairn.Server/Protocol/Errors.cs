@@ -30,6 +30,7 @@ public sealed class CairnError(string reason, int http, Code code, string messag
     public static CairnError FileTooBig(long limit) => new("FILE_TOO_BIG", 413, Code.ResourceExhausted, $"The file is larger than {limit} bytes.");
     public static CairnError StorageFull() => new("STORAGE_FULL", 507, Code.ResourceExhausted, "Your storage on this server is full.");
     public static CairnError CallTooBig(long limit) => new("CALL_TOO_BIG", 413, Code.ResourceExhausted, $"The call is larger than {limit} bytes.");
+    public static CairnError TooSlow() => new("TOO_SLOW", 503, Code.Unavailable, "This search took too long. Ask for less at once.");
     public static CairnError Internal() => new("INTERNAL", 500, Code.Internal, "Something went wrong on the server. Its log says more.");
 
     /// <summary>The name in the API, such as RIGHT_PURGE.</summary>

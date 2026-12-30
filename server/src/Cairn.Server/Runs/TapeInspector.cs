@@ -8,7 +8,7 @@ namespace Cairn.Server.Runs;
 public static class TapeInspector
 {
     /// <summary>Raised when the server learns to read more from a tape: older ones are then read again. The same number covers <see cref="RunFileInspector"/>.</summary>
-    public const int Version = 1;
+    public const int Version = 2; // 2: the floors a tape can be played from
 
     public static Inspected Inspect(byte[] file)
     {
@@ -62,7 +62,19 @@ public static class TapeInspector
             branch = new BranchFacts(Plain.Text(b.SourceName), b.SourceHash is { Length: 32 } ? b.SourceHash : null, b.Unix);
         }
         string recorder = Plain.Text(branch != null ? BranchInfo.Of(header).RecorderVersion : header.Get(6) is { IsArray: true, Items.Count: > 1 } r ? r.Items[1].Text : "", 40);
-        return new Inspected.ReadTape(facts, hash, repacked, facts.Coop ? Seat(header, facts.PlayerCount) : null, PlayerNumbers.Promised(header), recorder, branch);
+        return new Inspected.ReadTape(facts, hash, repacked, facts.Coop ? Seat(header, facts.PlayerCount) : null, PlayerNumbers.Promised(header), recorder, branch, Floors(index));
+    }
+
+    /// <summary>
+    /// The floors a replay can start from, as Playback finds them (<c>PlaybackTape.Floors</c>): where a room was entered that has a checkpoint, or in a tape
+    /// without room entries, the checkpoints' own. A tape that begins mid-run or was interrupted lacks some.
+    /// </summary>
+    internal static int[] Floors(TapeIndex index)
+    {
+        var points = index.Checkpoints.Where(c => c.Point is 0 or 1).ToList();
+        var records = points.Select(c => c.Record).ToHashSet();
+        var rooms = index.Rooms.Where(r => r.Floor is > 0 and <= 10_000 && records.Contains(r.Checkpoint)).Select(r => (int)r.Floor).Distinct().ToArray();
+        return (rooms.Length > 0 ? rooms : points.Where(c => c.Floor is > 0 and <= 10_000).Select(c => (int)c.Floor).Distinct()).Order().Take(1000).ToArray();
     }
 
     /// <summary>

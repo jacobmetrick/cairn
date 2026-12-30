@@ -60,6 +60,14 @@ public sealed class RunCalls(RunStore store, RunReader reader, OneAtATime turns,
     }
 
     [NeedsRight(Right.Runs)]
+    public override async Task<AnnotateRunResponse> AnnotateRun(AnnotateRunRequest request, ServerCallContext context)
+    {
+        var me = Me(context).UserId;
+        bool there = await store.AnnotateAsync(me, request.RunId, request.HasStarred ? request.Starred : null, request.HasNote ? request.Note : null, context.CancellationToken);
+        return new AnnotateRunResponse { Run = there ? await reader.GetAsync(me, request.RunId, context.CancellationToken) : throw CairnError.NotFound("There is no such run.") };
+    }
+
+    [NeedsRight(Right.Runs)]
     public override async Task<TrashRunsResponse> TrashRuns(TrashRunsRequest request, ServerCallContext context)
     {
         AtMost(request.RunIds.Count, options.Limits.MaxCheckItems);

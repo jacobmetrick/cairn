@@ -1,5 +1,6 @@
 using Cairn.Server.Data;
 using Cairn.Server.Files;
+using Cairn.Server.Protocol;
 using Cairn.V1;
 using Microsoft.EntityFrameworkCore;
 
@@ -123,8 +124,8 @@ public sealed class RunStore(IDbContextFactory<CairnDb> databases, IFileStore fi
     /// <summary>Writes what was read from a tape into its row and its run.</summary>
     private static void Fill(RunRow run, TapeRow row, Inspected.ReadTape tape, bool hasRunFile)
     {
-        (row.State, row.ContentHash, row.Recompressed, row.Seat, row.WithoutAccountIds, row.RecorderVersion) =
-            ((short)TapeState.Read, tape.ContentHash, tape.Recompressed, tape.Seat, tape.WithoutAccountIds, tape.RecorderVersion);
+        (row.State, row.ContentHash, row.Recompressed, row.Seat, row.WithoutAccountIds, row.RecorderVersion, row.Floors) =
+            ((short)TapeState.Read, tape.ContentHash, tape.Recompressed, tape.Seat, tape.WithoutAccountIds, tape.RecorderVersion, tape.Floors);
         if (tape.Branch is { } branch) (run.BranchTime, run.BranchSourceFile, run.BranchSourceHash) = (Time(branch.Time), branch.SourceFile, branch.SourceHash);
         Combine(run, tape.Facts, wins: !hasRunFile && (run.Seed == null || (tape.Facts.Floor ?? 0) > (run.Floor ?? 0)));
     }
@@ -216,14 +217,18 @@ public sealed class RunStore(IDbContextFactory<CairnDb> databases, IFileStore fi
     /// <param name="before">The run as clients know it, when a file was only read again. If it is still the same, nobody hears of it.</param>
     private async Task FinishAsync(RunChange change, RunRow run, TapeRow? tape, RunFacts? added, CancellationToken cancel, Run? before = null)
     {
-        run.DetailsBy = 0;
         bool news = before == null;
-        if (news) await change.TouchAsync(run);
+        if (news)
+        {
+            run.DetailsBy = 0;
+            await change.TouchAsync(run);
+        }
         await change.Db.SaveChangesAsync(cancel);
         // Compared as a whole, not by a list of columns that somebody would have to keep up to date.
         if (!news && !before!.Equals(await reader.ShowAsync(change.Db, run, cancel)))
         {
             news = true;
+            run.DetailsBy = 0;
             await change.TouchAsync(run);
         }
         if (added != null) news |= await JoinAsync(change, run, Time(added.StartTime), cancel);
@@ -270,10 +275,18 @@ public sealed class RunStore(IDbContextFactory<CairnDb> databases, IFileStore fi
         if (from.TrashedAt == null) into.TrashedAt = null; // nothing goes to the trash by itself
         (into.Result, into.Floor, into.Score, into.RunTimeSeconds) = (into.Result ?? from.Result, into.Floor ?? from.Floor, into.Score ?? from.Score, into.RunTimeSeconds ?? from.RunTimeSeconds);
         into.DetailsBy = 0;
+        KeepNotes(from, into);
         await change.TouchAsync(into);
         db.Runs.Remove(from);
         await change.GoneAsync(from, into.RunId);
         await db.SaveChangesAsync(cancel);
+    }
+
+    /// <summary>What the user wrote about either entry stays.</summary>
+    private static void KeepNotes(RunRow from, RunRow into)
+    {
+        into.Starred |= from.Starred;
+        if (from.Note.Length > 0 && from.Note != into.Note) into.Note = into.Note.Length == 0 ? from.Note : Plain.Note(into.Note + "\n\n" + from.Note, 1000);
     }
 
     /// <summary>
@@ -380,6 +393,12 @@ public sealed class RunStore(IDbContextFactory<CairnDb> databases, IFileStore fi
                 await DropFileAsync(change, row.Sha256, cancel);
                 if (!await db.Tapes.AnyAsync(t => t.UserId == change.User && t.RunId == run.RunId, cancel) && !await db.RunFiles.AnyAsync(f => f.UserId == change.User && f.RunId == run.RunId, cancel))
                 {
+                    if (same != null && (run.Starred || run.Note.Length > 0))
+                    {
+                        var stays = await RunAsync(change, same.RunId, cancel);
+                        KeepNotes(run, stays);
+                        await change.TouchAsync(stays);
+                    }
                     db.Runs.Remove(run);
                     await change.GoneAsync(run, same?.RunId);
                 }
@@ -425,6 +444,20 @@ public sealed class RunStore(IDbContextFactory<CairnDb> databases, IFileStore fi
             if (notFound.Count > 0) missing.Add(text);
         }
         return missing;
+    }
+
+    public const int LongestNote = 1000;
+
+    /// <summary>A star, a note or both. Null: stays as it is. False: there is no such run.</summary>
+    public async Task<bool> AnnotateAsync(Guid user, string run, bool? starred, string? note, CancellationToken cancel)
+    {
+        if (note?.Length > LongestNote) throw CairnError.BadRequest($"A note may have {LongestNote} characters.");
+        return (await ForEachAsync(user, [run], async (change, row) =>
+        {
+            var before = (row.Starred, row.Note);
+            (row.Starred, row.Note) = (starred ?? row.Starred, note == null ? row.Note : Plain.Note(note, LongestNote));
+            if ((row.Starred, row.Note) != before) await change.TouchAsync(row);
+        }, cancel)).Count == 0;
     }
 
     public async Task<List<string>> PurgeAsync(Guid user, IEnumerable<string> runs, CancellationToken cancel)

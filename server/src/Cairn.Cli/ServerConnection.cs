@@ -22,6 +22,7 @@ public sealed class ServerConnection : IDisposable
     public AccountService.AccountServiceClient Account { get; }
     public AdminService.AdminServiceClient Admin { get; }
     public LinkService.LinkServiceClient Links { get; }
+    public SearchService.SearchServiceClient Search { get; }
 
     private ServerConnection(Uri address, string token)
     {
@@ -41,6 +42,7 @@ public sealed class ServerConnection : IDisposable
         Account = new AccountService.AccountServiceClient(Channel);
         Admin = new AdminService.AdminServiceClient(Channel);
         Links = new LinkService.LinkServiceClient(Channel);
+        Search = new SearchService.SearchServiceClient(Channel);
     }
 
     private static SocketsHttpHandler NewHandler() => new()
