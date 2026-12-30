@@ -1,9 +1,9 @@
-# Cairn Server: plan for version 2 (draft 3)
+# Cairn Server: plan for version 2 (draft 4)
 
-Written by Claude on 2026-12-30. It covers search, statistics, browsing in the game and sharing with teammates, from section 12.2 of
+Written by Claude on 2026-12-30. It covers search, statistics and browsing in the game, from section 12.2 of
 [`gemini-server-design-3.md`](gemini-server-design-3.md) ("the design"). Version 1 and the public links are in [`claude-server-plan-1.md`](claude-server-plan-1.md), whose phases this plan continues.
 
-No code is written before the user says so. Section 10 lists what the user decided on 2026-12-30, and what is still suggested.
+No code is written before the user says so. Section 9 lists what the user decided on 2026-12-30.
 
 ## 1. How the work is cut
 
@@ -13,8 +13,7 @@ No code is written before the user says so. Section 10 lists what the user decid
 | 7. Search | `cairn-cli list "char:ironclad relic:burning_blood result:win"` | with phase 8 |
 | 8. Statistics | Win rates, card picks, deadliest fights, from `cairn-cli` | Server 1.2 |
 | 9. In the game | A Cairn Sync screen to search the server and play a run from it | Cairn Sync 0.2, a new Playback |
-| 10. Sharing on the server | One tape, or all your co-op tapes, for one user | Server 1.3, Cairn Sync 0.3 |
-| 11. Web pages (optional) | Search and statistics in a browser, also on a phone | Server 1.4 |
+| 10. Web pages | Search and statistics in a browser, also on a phone | Server 1.3 |
 
 - **The version stays 1.x.** Hosts follow the image tag `:1`. A server called 2.0 would stop their updates, and nothing here breaks what exists.
 - **The API stays `v1`.** Things are only added, so Cairn Sync 0.1.0 keeps working with every server below.
@@ -102,7 +101,7 @@ Left out on purpose: saved searches, a seed finder, deck archetypes and a chart 
 
 - **Every rate comes with its number of runs** and the range it could really lie in. Three wins out of three isn't "100 %".
 - **What counts (suggested):** your own finished runs. Left out unless asked for: branches made by Take over, custom games, runs marked "not mine", the trash. Abandoned runs are counted, but apart from wins and losses.
-- **Only your own numbers.** The table of teammates is counted from your own runs too. Nobody sees another user's numbers, unless that user allows it (phase 10).
+- **Only your own numbers.** The table of teammates is counted from your own runs too. Nobody sees another user's numbers.
 
 ## 6. Phase 9: in the game
 
@@ -121,19 +120,54 @@ Left out on purpose: saved searches, a seed finder, deck archetypes and a chart 
 - **Statistics stay out of the game at first.** They need tables and charts, which a browser does better.
 - **Runs with only a `.run`** are listed too. Whether they can be shown as a full page, without a tape, is part of 9.1.
 
-## 7. Phase 10: sharing on the server
+## 7. Phase 10: web pages
+
+| Step | Work | Proof |
+|---|---|---|
+| 10.1 | Sign-in for the browser, with a session of its own that may only read | Ends by itself, on sign-out, and when the user is blocked. A security review, as this is a new way in |
+| 10.2 | Search, one run's page, statistics. Made by the server, without scripts, like the sign-in pages | On a computer and a phone. Texts from tapes can't break the page |
+
+It comes last because it adds a new way in, and nothing else needs it.
+
+## 8. What can run side by side
+
+- **9.1 at any time,** also beside phase 6. It is the riskiest unknown, so the earlier the better.
+- **8.1 and 9.2** once 7.1 is settled.
+
+Everything else builds on the step before it. Steps side by side need separate worktrees and may not touch the same files.
+
+**Checks run where they did:** fast tests in `server/t0.ps1`, Postgres and hosting on GitHub, the game in `sts2-envs` with at most four games at once.
+
+## 9. Decisions
+
+Decided by the user on 2026-12-30:
+
+| Question | Decided |
+|---|---|
+| Web pages for search and statistics? | Yes, but last. Until then statistics come from `cairn-cli` only |
+| Statistics before the game screen, or after it? | Before |
+| What counts in statistics by default (section 5)? | Finished runs of your own, without branches and custom games. Abandoned ones counted apart |
+| Copies on each computer | All by default. "Only the newest" as a setting |
+| Beyond Run History Plus (section 4)? | Cards, what ended the run and fights met, the floor and playing from it, stars and notes, runs from all computers. Saved searches, a seed finder, archetypes and a chart builder can wait |
+| Sharing co-op tapes with teammates? | Later, if it is missed: section 10 |
+
+**Also needs a yes each time,** as before: merging into `main`, a server release, updating solomon, and each Workshop upload.
+
+## 10. Set aside: sharing on the server
+
+The user set this aside on 2026-12-30, as one's own tape shows most of it already, and public links do the rest. What was worked out is kept here.
 
 **A teammate's view needs no sharing.** A co-op tape holds every player's actions, and Playback already plays it from any seat ([`SEAT-CHOICE.md`](../../../playback/docs/SEAT-CHOICE.md)). Whoever recorded the run sees their teammates' views from their own tape.
 A teammate's own tape only adds what their computer alone knew: what they looked at and hovered over, and what they were offered on screens such as shops and rewards.
 
 So sharing is mostly for people who **have no tape of the run:** a teammate who played without the Recorder, or a friend who wasn't in it. A public link does that too, but only if the server can be reached from the internet.
 
-| Step | Work | Proof |
+| Part | Work | Proof |
 |---|---|---|
-| 10.1 | Share one tape with one user of the server, and take it back. A list "shared with me" | The other user can open that tape and nothing else. Taken back: refused at the next call |
-| 10.2 | **Trusted teammate:** "this user may open the tapes of all my co-op runs", old and new ones. Separately: "and see my statistics" | Solo runs stay closed. A new co-op run is open to them without doing anything. Taken back: all of it is refused at once |
-| 10.3 | In `cairn-cli` and in the game's screen | Two users, both directions. Next to a run that a teammate has uploaded too: "Share my tape with them" |
-| 10.4 | A security review, then release | Everything found is fixed first |
+| 1 | Share one tape with one user of the server, and take it back. A list "shared with me" | The other user can open that tape and nothing else. Taken back: refused at the next call |
+| 2 | **Trusted teammate:** "this user may open the tapes of all my co-op runs", old and new ones. Separately: "and see my statistics" | Solo runs stay closed. A new co-op run is open to them without doing anything. Taken back: all of it is refused at once |
+| 3 | In `cairn-cli` and in the game's screen | Two users, both directions. Next to a run that a teammate has uploaded too: "Share my tape with them" |
+| 4 | A security review, then release | Everything found is fixed first |
 
 - **Shared runs aren't yours.** They don't appear among your runs, in your statistics or in your storage.
 - **Only tapes that promise to hold no Steam IDs** (capability 14), like public links. Never a `.run`.
@@ -142,45 +176,6 @@ So sharing is mostly for people who **have no tape of the run:** a teammate who 
 
 **No Steam sign-in.** The design (12.2) let a trusted teammate open only runs that both had played, which needed proof of each user's Steam account. Here the owner picks a user and trusts them with all co-op tapes, so there is nothing to prove, and the server needs no connection to Steam.
 The price: with several groups of friends, each trusted user can also open the runs with the others.
-
-## 8. Phase 11: web pages (optional)
-
-| Step | Work | Proof |
-|---|---|---|
-| 11.1 | Sign-in for the browser, with a session of its own that may only read | Ends by itself, on sign-out, and when the user is blocked. A security review, as this is a new way in |
-| 11.2 | Search, one run's page, statistics. Made by the server, without scripts, like the sign-in pages | On a computer and a phone. Texts from tapes can't break the page |
-
-It comes last because it adds a new way in, and nothing else needs it.
-
-## 9. What can run side by side
-
-- **9.1 at any time,** also beside phase 6. It is the riskiest unknown, so the earlier the better.
-- **8.1 and 9.2** once 7.1 is settled.
-- **10.1** once phase 6 is done. It doesn't need search.
-
-Everything else builds on the step before it. Steps side by side need separate worktrees and may not touch the same files.
-
-**Checks run where they did:** fast tests in `server/t0.ps1`, Postgres and hosting on GitHub, the game in `sts2-envs` with at most four games at once.
-
-## 10. Decisions
-
-Decided by the user on 2026-12-30:
-
-| # | Question | Decided |
-|---|---|---|
-| 1 | Web pages for search and statistics? | Yes, but last. Until then statistics come from `cairn-cli` only |
-| 2 | Statistics before the game screen, or after it? | Before |
-| 3 | What counts in statistics by default (section 5)? | Finished runs of your own, without branches and custom games. Abandoned ones counted apart |
-| 4 | Copies on each computer | All by default. "Only the newest" as a setting |
-| 6 | Beyond Run History Plus: naming the floor and playing from it (7.4, 9.4), stars and notes (7.5) | Yes. Saved searches, a seed finder, archetypes and a chart builder can wait |
-
-Suggested since, and not decided yet:
-
-| # | Question | Suggested |
-|---|---|---|
-| 5 | Trusted teammates (10.2)? | Yes, in this simpler form: all co-op tapes for a chosen user, without a Steam sign-in |
-
-**Also needs a yes each time,** as before: merging into `main`, a server release, updating solomon, and each Workshop upload.
 
 ## 11. Not in this plan
 
