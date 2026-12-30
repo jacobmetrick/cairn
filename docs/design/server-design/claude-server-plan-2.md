@@ -57,7 +57,8 @@ It became a worker beside the calls instead of a part of registering, so none of
 
 ## 4. Phase 7: search
 
-**State, 2026-12-30: begun.** Written so far: the API only (`server/proto/cairn/v1/search.proto`, `AnnotateRun` and two fields in `runs.proto`). Next: `Runs/RunSearch.cs` (filter, sorting, pages, floors), the search text, `tapes.floors`, stars and notes, `features: search`, `cairn-cli list`, then the API document's section 10.
+**State, 2026-12-30: built** (`RunSearch.cs`, `SearchText.cs`; the API document's section 10). STATE7 The floors a tape can be played from are the same as Playback's own on 435 real tapes, 20 branches among them.
+Not tried yet: on the user's own runs, which needs their server to run it.
 
 | Step | Work | Proof |
 |---|---|---|

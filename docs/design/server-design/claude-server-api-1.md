@@ -13,6 +13,7 @@ Written by Claude on 2026-12-28 for version 1 and the public links of 1.1. It fo
 | [`runs.proto`](../../../server/proto/cairn/v1/runs.proto) | Runs, uploading, deleting, syncing |
 | [`admin.proto`](../../../server/proto/cairn/v1/admin.proto) | Users, limits, blocking |
 | [`links.proto`](../../../server/proto/cairn/v1/links.proto) | Public links (1.1) |
+| [`search.proto`](../../../server/proto/cairn/v1/search.proto) | Search (1.2) |
 
 ## 1. All calls
 
@@ -33,6 +34,8 @@ Written by Claude on 2026-12-28 for version 1 and the public links of 1.1. It fo
 | `ListUsers`, `GetUser` | `GET /v1/admin/users`, `GET /v1/admin/users/{id}` | Admin |
 | `SetUserLimit`, `BlockUser`, `UnblockUser`, `RevokeUserTokens`, `RemoveUser` | `POST /v1/admin/users/{id}:setLimit`, `:block`, `:unblock`, `:revokeTokens`, `:remove` | Admin |
 | `ListUploadProblems` | `GET /v1/admin/upload-problems` | Admin |
+| `SearchRuns` (1.2) | `POST /v1/runs:search` | Runs |
+| `AnnotateRun` (1.2) | `POST /v1/runs/{id}:annotate` | Runs |
 | `CreateLink`, `ListLinks`, `WithdrawLink` (1.1) | `POST`, `GET /v1/links`, `DELETE /v1/links/{id}` | Links |
 
 The command-line tool calls the same methods over gRPC-Web. The mod's token has only the "Runs" right.
@@ -131,6 +134,7 @@ A client decides by `reason`, never by `message`. If there is no reason, for exa
 | `NOT_FOUND` | 404 | NotFound | Also for things that belong to others |
 | `FILE_TOO_BIG` | 413 | – | Don't try again |
 | `CALL_TOO_BIG` | 413 | ResourceExhausted | Send fewer items at once |
+| `TOO_SLOW` (1.2) | 503 | Unavailable | A search took too long: ask for less at once |
 | `INTERNAL` | 500 | Internal | Try again later. The server's log says more |
 | `TOO_MANY_REQUESTS` | 429 | ResourceExhausted | Wait as long as `Retry-After` says |
 | `STORAGE_FULL` | 507 | – | Keep the file, tell the player once, try again later |
@@ -139,7 +143,7 @@ A client decides by `reason`, never by `message`. If there is no reason, for exa
 ## 8. Changing the API later
 
 - **Within `v1` things are only added.** Numbers and names are never reused or given another meaning.
-- **Version 2 fits in:** search becomes a filter field in `ListRunsRequest`, statistics a new call, and sharing with teammates a new service.
+- **Version 2 fits in:** search and statistics are a service of their own (section 10), as the address of `ListRuns` can't hold a filter.
 - **Game versions and mods** use the same two steps, with their own `Register…` calls, and get resumable uploads.
 
 ## 9. What was tried
@@ -155,7 +159,42 @@ This gave three points for the implementation:
 - **The gRPC-Web client must ask for HTTP/1.1.** Otherwise it tries HTTP/2 and fails on a plain port.
 - **Limits, tokens and rights** exist since phase 1, the runs since phase 2, and sign-in, admins and the export since phase 3, all with their own tests. Public links exist since phase 5. A client asks for the right `LINKS` only if `features` has `links`.
 
-## 10. To confirm
+## 10. Search (1.2)
+
+A client looks for `search` in `GetInfo`'s `features` first. `SearchRuns` takes a `filter` of conditions, a `query` as people type it, or both; all must fit. The conditions are described in
+[`search.proto`](../../../server/proto/cairn/v1/search.proto).
+
+- **Only the caller's own seat** counts for cards, relics, potions, badges and rest sites. `any_character` looks at everybody's character.
+- **Not known is neither yes nor no.** A run whose cards the server doesn't know fits neither "with this card" nor "without". `runs_read` and `runs_total` say whether the server is still reading.
+- **Names** are the game's model IDs, in capitals or not. Without a dot, the kind is put in front: `bash` is `CARD.BASH`. A star at the end stands for anything. Badges and rest site choices have no kind in front.
+- **Cards and fights that the game renamed** are found by today's name.
+- **`floors`** says where on the way it was, for conditions about items, fights and events, but not for those turned around, and names the tapes that can be played from there.
+- **Limits:** 50 conditions, 50 names in each, 200 characters in a name, 1000 in the query, five seconds (`Cairn__Limits__MostSearchSeconds`), one search at a time for each user.
+- **A page token** only fits the same question in the same order.
+
+### What a query may say
+
+Words with a space between them must all fit. A comma means "or", a minus in front "not", and quotes keep words together: `char:ironclad,silent -card:bash relic:"burning blood"`.
+
+| Word | |
+|---|---|
+| `char:`, `anychar:` | The caller's character, anybody's |
+| `result:` | `win`, `loss`, `abandoned` |
+| `asc:`, `players:`, `floor:`, `score:`, `time:` (minutes) | `15`, `15-20`, `15-`, `-20` |
+| `date:` | `2026`, `2026-12`, `2026-12-24`, or two of them with `..` between, in the time zone of `utc_offset_minutes` |
+| `mode:`, `version:`, `seed:`, `modifier:` | A name |
+| `card:`, `relic:`, `potion:`, `badge:` | There at the end. `card:bash+` is upgraded at least once, `card:bash+4` at least four times |
+| `rest:` | Chosen at a rest site |
+| `picked:`, `left:`, `bought:`, `removed:`, `upgraded:`, `used:`, `had:` | A card, relic or potion on the way. Bought ones are picked too; `had:` is at any time, however it came |
+| `endedby:`, `met:` | The fight or event that ended the run, or one on the way |
+| `custom:`, `tape:`, `branch:`, `mine:`, `star:` | `yes` or `no` |
+| `computer:`, `note:` | The name of a computer, a part of the note |
+
+A word that isn't understood gives `BAD_REQUEST`, and the message names it and says what could stand there. It is written for the person who typed it.
+
+**Stars and notes:** `AnnotateRun` sets them, and `Run` has them everywhere, so that they sync and are in the export. A note has at most 1000 characters; if two entries turn out to be one run, both notes stay, one below the other.
+
+## 11. To confirm
 
 1. The two choices in section 2.
 2. **Numbers,** all changeable by the host: 8 MiB for a file (the format's own limit), 100 files per registration, 1,000 per check, 200 runs per page.

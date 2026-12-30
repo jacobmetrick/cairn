@@ -82,6 +82,7 @@ If a change affects several users, as when a teammate uploads their seat, their 
 - **Search and statistics (2),** phase 6 built on 2026-12-30: `run_details`, `run_items` and `run_rooms` hold the user's own seat only. A worker fills them from the stored files, beside the calls.
   `runs.details_by` says which version of the reader did it; a change to a run's files or marks sets it to 0. None of it is part of what clients sync, so it never raises a change number.
   `run_files.players` holds the players as keyed hashes, sorted by their account IDs, and `server_state.player_key` the key. Which of them a user is isn't stored: it is worked out from the runs with a tape of their own.
+  Phase 7 added `tapes.floors`, and `runs.starred` and `runs.note`. **The last two are in no file,** so only a backup keeps them.
 - **Sharing with teammates (2):** tables for Steam accounts, trust and single permissions.
 - **Game versions and mods (3):** they use `files` and `user_files` as they are.
 

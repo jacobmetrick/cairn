@@ -185,6 +185,19 @@ public sealed class SearchTests
         Assert.Equal(["1 RELIC.MINE_1 1", "2 CARD.MINE_1,ENCOUNTER.SLIMES 2", "3 CARD.SCARE 1", "5 ENCOUNTER.BIG_BOSS 0"], found.Floors.Select(f => $"{f.Floor} {string.Join(',', f.What)} {f.TapeIds.Count}"));
         Assert.Equal(tapes, found.Floors[1].TapeIds); // the fullest first, as the run lists them
         Assert.Empty((await search.SearchRunsAsync(new SearchRunsRequest { Query = "asc:20" })).Runs.Single().Floors); // that is of no floor
+
+        // The same as JSON, as the mod asks.
+        using var http = new HttpClient { BaseAddress = new Uri(world.Server.Address), DefaultRequestHeaders = { Authorization = new("Bearer", alice.Token) } };
+        var json = await PostAsync("/v1/runs:search", """{"query":"met:slimes","filter":{"conditions":[{"not":true,"item":{"kind":"ITEM_KIND_CARD","any":["bash"]}}]},"sort":"RUN_SORT_FLOOR","somethingNew":1}""");
+        Assert.Equal((2, "ENCOUNTER.SLIMES", tapes[0]), (json.GetProperty("runs")[0].GetProperty("floors")[0].GetProperty("floor").GetInt32(), json.GetProperty("runs")[0].GetProperty("floors")[0].GetProperty("what")[0].GetString(), json.GetProperty("runs")[0].GetProperty("floors")[0].GetProperty("tapeIds")[0].GetString()));
+        Assert.Equal("hm", (await PostAsync($"/v1/runs/{run}:annotate", """{"note":"hm"}""")).GetProperty("run").GetProperty("note").GetString());
+
+        async Task<System.Text.Json.JsonElement> PostAsync(string address, string body)
+        {
+            var answer = await http.PostAsync(address, new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+            Assert.True(answer.IsSuccessStatusCode, await answer.Content.ReadAsStringAsync());
+            return System.Text.Json.JsonDocument.Parse(await answer.Content.ReadAsStringAsync()).RootElement;
+        }
     }
 
     [PostgresFact]
