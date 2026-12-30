@@ -1,0 +1,191 @@
+syntax = "proto3";
+package cairn.v1;
+option csharp_namespace = "Cairn.V1";
+
+import "cairn/v1/runs.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+// Finds runs among the caller's own. Since server 1.2: a client looks for "search" in GetInfo's features first. Needs RIGHT_RUNS.
+service SearchService {
+  // Runs that fit a filter, a search text, or both. A POST only because an address can't hold a filter: it changes nothing.
+  rpc SearchRuns(SearchRunsRequest) returns (SearchRunsResponse) {
+    option (google.api.http) = { post: "/v1/runs:search" body: "*" };
+  }
+}
+
+message SearchRunsRequest {
+  RunFilter filter = 1;
+  // As a person types it: words that must all fit, such as
+  //   char:ironclad result:win asc:15-20 relic:burning_blood -card:bash
+  // The API document, section 10, lists them. With a filter too, both must fit.
+  string query = 2;
+  RunSort sort = 3;
+  // Not set: the largest or newest first. Runs without a value come last either way.
+  bool ascending = 4;
+  // 0: the server's default.
+  int32 page_size = 5;
+  // Empty for the first page, else next_page_token of the page before. Only for the same question.
+  string page_token = 6;
+}
+
+message SearchRunsResponse {
+  // A flat list: a run made by Take over is an answer of its own.
+  repeated FoundRun runs = 1;
+  // Empty on the last page.
+  string next_page_token = 2;
+  // How many of the caller's runs have been read for their cards, relics and floors, and how many there are, without the trash. After an update or
+  // many uploads it takes the server a while; until then runs may be missing here.
+  int32 runs_read = 3;
+  int32 runs_total = 4;
+}
+
+message FoundRun {
+  Run run = 1;
+  // Not set while the server hasn't read them.
+  RunDetails details = 2;
+  // Where on the way the question fits: the card was taken there, the fight was met there. Lowest first. Empty if it asks for nothing of the kind.
+  repeated FoundFloor floors = 3;
+}
+
+// The caller's own seat at the end of the run.
+message RunDetails {
+  // The game's model ID. Empty when the server doesn't know which player the caller is, or the run's files don't tell more. Then the numbers aren't set.
+  string character = 1;
+  // The fight or event that ended the run, as a model ID. Empty: none did.
+  string ended_by = 2;
+  optional int32 cards = 3;
+  optional int32 relics = 4;
+  optional int32 badges = 5;
+}
+
+message FoundFloor {
+  // Counted from 1 through all acts, as the game does.
+  int32 floor = 1;
+  // What was found there, as model IDs.
+  repeated string what = 2;
+  // The run's tapes that can be played from here, the fullest first. Empty: none can, as it began later or was interrupted.
+  repeated string tape_ids = 3;
+}
+
+enum RunSort {
+  // By date.
+  RUN_SORT_UNSPECIFIED = 0;
+  RUN_SORT_DATE = 1;
+  RUN_SORT_RUN_TIME = 2;
+  RUN_SORT_FLOOR = 3;
+  RUN_SORT_SCORE = 4;
+  RUN_SORT_CARDS = 5;
+  RUN_SORT_RELICS = 6;
+  RUN_SORT_BADGES = 7;
+}
+
+// ---- The filter ----
+
+// Runs in the trash are never found.
+message RunFilter {
+  // All must fit. At most 50.
+  repeated Condition conditions = 1;
+}
+
+message Condition {
+  // Turns it around. A run of which the server doesn't know the cards fits neither "with this card" nor "without".
+  bool not = 1;
+  oneof what {
+    Results result = 2;
+    // The caller's own character.
+    Names character = 3;
+    // A character of anybody in the run.
+    Names any_character = 4;
+    // "standard", "daily", "dread", "blitz".
+    Names mode = 5;
+    bool custom = 6;
+    NumberRange players = 7;
+    NumberRange ascension = 8;
+    TimeRange start_time = 9;
+    // A name that ends in * finds "v0.115.0" by "v0.115*".
+    Names game_version = 10;
+    Names seed = 11;
+    Names modifier = 12;
+    NumberRange run_time_seconds = 13;
+    NumberRange floor = 14;
+    NumberRange score = 15;
+    ItemMatch item = 16;
+    // The fight or event that ended the run.
+    Names ended_by = 17;
+    // A fight or event on the way.
+    Names met = 18;
+    bool has_tape = 19;
+    // Made by Take over.
+    bool branch = 20;
+    // All its files are marked "not mine".
+    bool not_mine = 21;
+    // The name or the ID of a computer that sent one of its tapes.
+    Names computer = 22;
+    bool starred = 23;
+    // A part of the note, in capitals or not.
+    string note = 24;
+  }
+}
+
+message Results {
+  repeated RunResult any = 1;
+}
+
+// One of these. Written as the game's model IDs, in capitals or not, with or without what stands before the dot: "CARD.BASH", "bash". "strike*" is
+// everything that begins so.
+message Names {
+  repeated string any = 1;
+}
+
+// Both ends count. An end that isn't set is open.
+message NumberRange {
+  optional int64 from = 1;
+  optional int64 to = 2;
+}
+
+// From this moment up to before that one.
+message TimeRange {
+  google.protobuf.Timestamp from = 1;
+  google.protobuf.Timestamp before = 2;
+}
+
+// A card, relic, potion, badge or rest site choice of the caller's own seat.
+message ItemMatch {
+  // Not set: any kind.
+  ItemKind kind = 1;
+  // One of these names, as in Names.
+  repeated string any = 2;
+  // Not set: ITEM_HOW_AT_END.
+  ItemHow how = 3;
+  // Cards only: upgraded at least this often.
+  int32 upgrades = 4;
+}
+
+enum ItemKind {
+  ITEM_KIND_UNSPECIFIED = 0;
+  ITEM_KIND_CARD = 1;
+  ITEM_KIND_RELIC = 2;
+  ITEM_KIND_POTION = 3;
+  ITEM_KIND_BADGE = 4;
+  ITEM_KIND_REST_SITE = 5;
+}
+
+enum ItemHow {
+  ITEM_HOW_UNSPECIFIED = 0;
+  // There when the run ended.
+  ITEM_HOW_AT_END = 1;
+  // Offered and taken, or bought.
+  ITEM_HOW_PICKED = 2;
+  // Offered and left.
+  ITEM_HOW_LEFT = 3;
+  // Paid for. The game says so of cards only; relics and potions from a shop count as picked.
+  ITEM_HOW_BOUGHT = 4;
+  // Removed from the deck, or turned into another card.
+  ITEM_HOW_REMOVED = 5;
+  ITEM_HOW_UPGRADED = 6;
+  // A potion that was drunk or thrown.
+  ITEM_HOW_USED = 7;
+  // Had at any time, however it came.
+  ITEM_HOW_EVER = 8;
+}

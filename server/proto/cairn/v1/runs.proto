@@ -34,6 +34,11 @@ service RunService {
     option (google.api.http) = { post: "/v1/runs:setMine" body: "*" };
   }
 
+  // Puts a star on a run or a note to it, for the user alone. Since server 1.2, with "search" in GetInfo's features.
+  rpc AnnotateRun(AnnotateRunRequest) returns (AnnotateRunResponse) {
+    option (google.api.http) = { post: "/v1/runs/{run_id}:annotate" body: "*" };
+  }
+
   rpc TrashRuns(TrashRunsRequest) returns (TrashRunsResponse) {
     option (google.api.http) = { post: "/v1/runs:trash" body: "*" };
   }
@@ -73,6 +78,9 @@ message Run {
   google.protobuf.Timestamp trash_time = 7;
   // The number of the run's last change, as in ListChanges.
   int64 change_number = 8;
+  // Both from the user, and in no file. Since server 1.2.
+  bool starred = 9;
+  string note = 10;
 }
 
 message RunFacts {
@@ -286,6 +294,17 @@ message SetMineRequest {
 }
 message SetMineResponse {
   repeated string not_found_ids = 1;
+}
+
+message AnnotateRunRequest {
+  string run_id = 1;
+  // Not set: stays as it is.
+  optional bool starred = 2;
+  // At most 1000 characters, new lines allowed. Empty: no note. Not set: stays as it is.
+  optional string note = 3;
+}
+message AnnotateRunResponse {
+  Run run = 1;
 }
 
 message TrashRunsRequest {
