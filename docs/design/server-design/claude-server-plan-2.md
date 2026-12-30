@@ -126,6 +126,16 @@ GitHub's computer counts 20,800 runs in 60 to 80 ms by character, month and the 
 
 ## 6. Phase 9: in the game
 
+**State, 2026-12-30: step 9.1 is done, and the answer is yes.** Tried in the game on v0.111.1, v0.114.0 and v0.115.0, with either mod loading first: Cairn Sync opened a tape's page in Run History, played it from its start and from floor 3, and got a reason where it couldn't. The code of
+the test isn't kept in the repository. What it settles:
+
+- **The way in** is one public class of Playback's, `TapeDoor`, with a version number and calls that take only a location, a floor or a file's bytes. Cairn Sync looks for it when a button is pressed, so the load order doesn't matter. It tells apart a Playback that is missing, too old, or
+  switched off on this game version.
+- **Run History opens on top of the screen that asked,** so the game's Back leads there again. After a replay, the player is on the run's page in Run History, as after any other.
+- **A run with only a `.run`** gets the game's full page, made in memory: nothing is written into the game's history. An older game's file is brought up to date by the game's own steps.
+- **A newer game's `.run`** can fail on an older game (a Blitz run of the Fool on v0.111.1: its mode isn't known there). It needs one plain sentence, as with tapes of newer versions.
+- **Playback can only play tapes from Recorder 1.22.0 on.** Older ones show their page and say why they don't play. The list should know this before the button is pressed.
+
 | Step | Work | Proof |
 |---|---|---|
 | 9.1 | **Throwaway test first:** Cairn Sync hands a tape to Playback, which plays it, from a chosen floor too, or opens its page. Through one public method with a version number, found by name, as the Recorder and Playback already work together | Both load orders, on every supported game version. Without Playback, or with an old one, the button says what is missing |
