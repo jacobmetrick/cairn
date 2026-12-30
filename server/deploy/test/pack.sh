@@ -15,7 +15,8 @@ other=$(grep -oE 'server-v[0-9]+\.[0-9]+\.[0-9]+' deploy/README.md | grep -vx "s
 [ -z "$other" ] || fail "the guide names another version: $other"
 grep -qF "/cairn-server:${version%%.*}}" deploy/compose.yml || fail "compose.yml names another image than cairn-server:${version%%.*}"
 
-git archive --format=tar.gz --prefix=cairn-server/ -o "$out/cairn-server-setup.tar.gz" HEAD:server/deploy
+# From the root: in a subfolder, git archive packs only what is in both.
+git -C .. archive --format=tar.gz --prefix=cairn-server/ -o "$out/cairn-server-setup.tar.gz" HEAD:server/deploy
 files=$(tar -tzf - < "$out/cairn-server-setup.tar.gz")
 for f in README.md compose.yml .env.example setup.sh backup.sh restore.sh caddy/Caddyfile; do
   grep -qx "cairn-server/$f" <<< "$files" || fail "$f is missing in the setup files"
