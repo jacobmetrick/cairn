@@ -1,23 +1,24 @@
 # Hosting a Cairn Server
 
-A Cairn Server keeps the tapes and run files of a few people, and syncs them between their computers. Players use it with the mod [Cairn Sync](https://steamcommunity.com/sharedfiles/filedetails/?id=3866212214). There is no finished image to download yet, so you build it yourself (step 1).
+A Cairn Server keeps the tapes and run files of a few people, and syncs them between their computers. Players use it with the mod [Cairn Sync](https://steamcommunity.com/sharedfiles/filedetails/?id=3866212214). What changed in each version: [CHANGELOG.md](https://github.com/jacobmetrick/cairn/blob/main/server/CHANGELOG.md).
 
 This folder has an example with everything: the server, its database, [Authelia](https://www.authelia.com/) for signing in, and [Caddy](https://caddyserver.com/) for HTTPS.
 
 ## What you need
 
-- A computer that is always on, with Docker and its Compose and Buildx plugins, `openssl` and `bash`. A small one will do. Some Linux systems have Buildx in a package of its own, such as `docker-buildx` on Arch; without it the build stops at its first step.
+- A computer that is always on, with Docker and its Compose plugin, `openssl` and `bash`. A small one will do, also one with an ARM processor (64-bit).
 - Two names below one domain, such as `cairn.my.org` and `auth.my.org`, that lead to it. Signing in needs HTTPS, so IP addresses and `localhost` won't do, not even at home.
 
 ## Setting it up
 
-1. Get the repository and build the server's image, from its main folder:
+1. Get the setup files, this folder:
 
    ```bash
-   docker build -f server/Dockerfile -t cairn-server .
+   curl -fL https://github.com/jacobmetrick/cairn/releases/download/server-v1.1.0/cairn-server-setup.tar.gz | tar -xz
+   cd cairn-server
    ```
 
-2. In `server/deploy`, copy the settings and put in your two names:
+2. Copy the settings and put in your two names:
 
    ```bash
    cp .env.example .env
@@ -30,27 +31,50 @@ This folder has an example with everything: the server, its database, [Authelia]
    ./setup.sh
    ```
 
-4. Start everything:
+4. Start everything. This downloads the server too:
 
    ```bash
    docker compose up -d --wait
    ```
 
-5. On your PC, sign in with `cairn-cli`, the command-line tool. A browser opens and asks whether to connect it:
+5. On your PC, get `cairn-cli`, the command-line tool (below), and sign in. A browser opens and asks whether to connect it:
 
    ```bash
    cairn-cli login cairn.my.org
    ```
 
-   There is no download of the tool yet either. With the [.NET 10 SDK](https://dotnet.microsoft.com/download), build it in the repository's folder `server`, and find it in `server/cairn-cli`:
-
-   ```bash
-   dotnet publish src/Cairn.Cli -c Release -o cairn-cli
-   ```
-
    You don't need it to play: Cairn Sync connects by itself, from its settings on the game's Mods screen.
 
 **Keep `.env` and `authelia/` to yourself.** They hold all the passwords.
+
+## Getting cairn-cli
+
+Download the file for your computer and unpack it. It needs nothing else installed. The program in the folder is `cairn-cli`; run it in a terminal, from that folder or from wherever you put it.
+
+| Computer | Download |
+|---|---|
+| Windows | [cairn-cli-win-x64.zip](https://github.com/jacobmetrick/cairn/releases/download/server-v1.1.0/cairn-cli-win-x64.zip) |
+| Linux | [cairn-cli-linux-x64.tar.gz](https://github.com/jacobmetrick/cairn/releases/download/server-v1.1.0/cairn-cli-linux-x64.tar.gz), or [for ARM](https://github.com/jacobmetrick/cairn/releases/download/server-v1.1.0/cairn-cli-linux-arm64.tar.gz) |
+| Mac | [cairn-cli-osx-arm64.tar.gz](https://github.com/jacobmetrick/cairn/releases/download/server-v1.1.0/cairn-cli-osx-arm64.tar.gz), or [for one with an Intel processor](https://github.com/jacobmetrick/cairn/releases/download/server-v1.1.0/cairn-cli-osx-x64.tar.gz) |
+
+The files aren't signed, so Windows and macOS may warn you the first time. On Windows, choose "More info", then "Run anyway". On a Mac, allow it once, in its folder:
+
+```bash
+xattr -d com.apple.quarantine cairn-cli
+```
+
+To check a download, compare its SHA-256 with `SHA256SUMS` on the [release's page](https://github.com/jacobmetrick/cairn/releases/tag/server-v1.1.0).
+
+## Building it yourself
+
+With the repository, Docker's Buildx plugin and the [.NET 10 SDK](https://dotnet.microsoft.com/download), from the repository's main folder:
+
+```bash
+docker build -f server/Dockerfile -t cairn-server .
+cd server && dotnet publish src/Cairn.Cli -c Release -o cairn-cli
+```
+
+Then put `CAIRN_IMAGE=cairn-server` into `.env`, and find the tool in `server/cairn-cli`.
 
 ## Certificates
 
@@ -99,7 +123,15 @@ It works while the server runs. It leaves out `.env` and `authelia/`, so keep co
 
 Afterwards everybody has to sign in again, as the backup could hold tokens that were ended since, of a stolen computer for example. Public links all end for the same reason. Two things come back with an old backup: runs that players deleted for good since then, and users you blocked since then. **Block those again.**
 
-**Updates:** make a backup, get the repository's new state, build the image again, then `docker compose up -d --wait`. The server changes its database by itself. It can't go back to an older version afterwards, except with the backup.
+**Updates:** make a backup, then get the newest version 1 and start it:
+
+```bash
+./backup.sh
+docker compose pull
+docker compose up -d --wait
+```
+
+The server changes its database by itself. It can't go back to an older version afterwards, except with the backup. If the setup files change too, the [changelog](https://github.com/jacobmetrick/cairn/blob/main/server/CHANGELOG.md) says what to do.
 
 **Something is wrong?** `docker compose logs cairn` never holds tokens, names of players or Steam IDs, so you can show it to others.
 

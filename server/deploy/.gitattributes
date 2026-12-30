@@ -1,0 +1,3 @@
+# What a host doesn't need stays out of the setup files (test/pack.sh).
+/test export-ignore
+/.gitattributes export-ignore

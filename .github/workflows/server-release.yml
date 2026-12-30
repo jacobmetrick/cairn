@@ -1,0 +1,187 @@
+# Makes a release of Cairn Server (docs/RELEASE-CHECKLIST.md, "Cairn Server"). On a branch it builds and tries everything and publishes nothing.
+# Only the last job can publish, and it runs only for a tag server-v* on main: the image to ghcr.io, then a GitHub release with cairn-cli and the setup files.
+name: Server release
+on:
+  push:
+    branches: ['**']
+    tags: ['server-v*']
+    paths: # not looked at for tags
+      - .github/workflows/server*.yml
+      - server/Directory.Build.props
+      - server/CHANGELOG.md
+      - server/THIRD-PARTY-NOTICES.txt
+      - server/Dockerfile*
+      - server/deploy/**
+      - server/src/Cairn.Cli/**
+permissions:
+  contents: read
+concurrency:
+  group: server-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+defaults:
+  run:
+    shell: bash
+jobs:
+  setup:
+    name: Version and setup files
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: version
+        run: server/deploy/test/pack.sh out | tee -a "$GITHUB_OUTPUT"
+      - name: The tag fits
+        if: github.ref_type == 'tag'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          [ "$GITHUB_REF_NAME" = "server-v$VERSION" ] || { echo "The tag is $GITHUB_REF_NAME, the version $VERSION."; exit 1; }
+          git merge-base --is-ancestor HEAD origin/main || { echo "The tag is not on main."; exit 1; }
+      - name: The setup files work by themselves
+        run: |
+          mkdir try && tar -xzf out/cairn-server-setup.tar.gz -C try && cd try/cairn-server
+          cp .env.example .env
+          FIRST_USER=alice FIRST_PASSWORD="$(openssl rand -hex 12)" ./setup.sh
+          docker compose config --quiet
+      - uses: actions/upload-artifact@v4
+        with: { name: files-setup, path: out/, if-no-files-found: error }
+
+  tests:
+    uses: ./.github/workflows/server.yml
+  hosting:
+    uses: ./.github/workflows/server-deploy.yml
+
+  tool:
+    name: cairn-cli ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64, os: windows-latest }
+          - { rid: linux-x64, os: ubuntu-latest }
+          - { rid: linux-arm64, os: ubuntu-24.04-arm }
+          - { rid: osx-arm64, os: macos-latest }
+          - { rid: osx-x64, os: macos-15-intel }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: server/global.json
+      - name: Tests
+        run: dotnet test Cairn.Server.slnx -c Release --nologo --filter 'Needs!=Postgres'
+      - name: Build
+        run: >
+          dotnet publish src/Cairn.Cli -c Release -r ${{ matrix.rid }} --self-contained -o cairn-cli --nologo
+          -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false
+      - name: Does it run?
+        run: |
+          ls -l cairn-cli
+          version=$(sed -n 's/.*<Version>\(.*\)<\/Version>.*/\1/p' Directory.Build.props)
+          ./cairn-cli/cairn-cli version | tr -d '\r' | tee version.txt
+          grep -qF "$version" version.txt
+          if ./cairn-cli/cairn-cli info http://127.0.0.1:9 > no-server.txt 2>&1; then echo "It found a server where there is none."; exit 1; fi
+          cat no-server.txt; grep -q "can't be reached" no-server.txt
+      - name: Pack
+        run: |
+          # The tool carries the .NET runtime inside, so its licence and notices go along.
+          runtime=$(ls -d ~/.nuget/packages/microsoft.netcore.app.runtime.${{ matrix.rid }}/10.* | tail -1)
+          cp ../LICENSE cairn-cli/LICENSE.txt
+          cp THIRD-PARTY-NOTICES.txt cairn-cli/
+          cp "$runtime/LICENSE.TXT" cairn-cli/DOTNET-LICENSE.txt
+          cp "$runtime/THIRD-PARTY-NOTICES.TXT" cairn-cli/DOTNET-THIRD-PARTY-NOTICES.txt
+          mkdir out
+          if [ "$RUNNER_OS" = Windows ]; then 7z a -bso0 out/cairn-cli-${{ matrix.rid }}.zip ./cairn-cli
+          else tar -czf out/cairn-cli-${{ matrix.rid }}.tar.gz cairn-cli; fi
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with: { name: 'files-${{ matrix.rid }}', path: server/out/, if-no-files-found: error }
+
+  image:
+    name: Image
+    needs: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build for both kinds of processor
+        env:
+          VERSION: ${{ needs.setup.outputs.version }}
+        run: |
+          docker buildx create --use
+          docker buildx build -f server/Dockerfile --platform linux/amd64,linux/arm64 --provenance=false --sbom=false \
+            --label org.opencontainers.image.title="Cairn Server" \
+            --label org.opencontainers.image.description="Keeps and syncs Slay the Spire 2 runs for a few people" \
+            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.version="$VERSION" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            --label org.opencontainers.image.licenses=MIT \
+            --output type=oci,dest=image.tar .
+          ls -l image.tar
+      - uses: actions/upload-artifact@v4
+        with: { name: image, path: image.tar, if-no-files-found: error }
+
+  start:
+    name: The image starts on ${{ matrix.os }}
+    needs: image
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: image }
+      - name: Start it with a database
+        run: |
+          command -v skopeo || { sudo apt-get update -qq; sudo apt-get install -y -qq skopeo; }
+          skopeo copy oci-archive:image.tar docker-daemon:cairn-server:try
+          docker network create try
+          docker run -d --name db --network try -e POSTGRES_PASSWORD=test --health-cmd 'pg_isready -h 127.0.0.1' --health-interval 2s --health-retries 30 postgres:18
+          until [ "$(docker inspect -f '{{.State.Health.Status}}' db)" = healthy ]; do sleep 1; done
+          docker run -d --name cairn --network try --read-only --tmpfs /tmp --cap-drop ALL \
+            -e 'Cairn__Database=Host=db;Username=postgres;Password=test;Database=postgres' -e Cairn__PublicUrl=https://cairn.example.com cairn-server:try
+          for _ in $(seq 30); do docker exec cairn dotnet cairn-server.dll healthy | grep -qx ok && { echo "It runs on $(uname -m)."; exit 0; }; sleep 1; done
+          docker logs cairn; exit 1
+
+  publish:
+    name: Publish
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'server-v')
+    needs: [setup, tests, hosting, tool, image, start]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # the release
+      packages: write # the image
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.setup.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: image }
+      - uses: actions/download-artifact@v4
+        with: { pattern: files-*, path: files, merge-multiple: true }
+      - name: The image
+        run: |
+          image="docker://ghcr.io/$GITHUB_REPOSITORY_OWNER/cairn-server"
+          echo "$GH_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for tag in "$VERSION" "${VERSION%.*}" "${VERSION%%.*}"; do skopeo copy --all oci-archive:image.tar "$image:$tag"; done
+          skopeo logout ghcr.io
+      - name: The release
+        run: |
+          mv files/RELEASE-NOTES.md . && cd files && sha256sum * > ../SHA256SUMS && mv ../SHA256SUMS . && cat SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false --title "Cairn Server $VERSION" --notes-file ../RELEASE-NOTES.md *

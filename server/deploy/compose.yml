@@ -9,7 +9,7 @@ x-logs: &logs
 
 services:
   cairn:
-    image: ${CAIRN_IMAGE:-cairn-server}
+    image: ${CAIRN_IMAGE:-ghcr.io/jacobmetrick/cairn-server:1}
     restart: unless-stopped
     logging: *logs
     depends_on:

@@ -1,7 +1,7 @@
 # server/: Cairn Server and cairn-cli
 
 A server people host themselves to keep and sync their runs. Design: `docs/design/server-design/` (`gemini-server-design-3.md` the
-design, `claude-server-plan-1.md` the plan, `claude-server-api-1.md` the API, `claude-server-database-1.md` the database). There is no released image or tool yet: hosts build them (`deploy/README.md`).
+design, `claude-server-plan-1.md` the plan, `claude-server-api-1.md` the API, `claude-server-database-1.md` the database). Hosts follow `deploy/README.md`.
 
 - `proto/`: the API. **It is the contract with released mods:** within `v1` only add; never reuse or change a number or a name.
 - `src/Cairn.Api/`: C# generated from it, nothing else.
@@ -10,6 +10,8 @@ design, `claude-server-plan-1.md` the plan, `claude-server-api-1.md` the API, `c
   `Runs/` reading tapes and run files, grouping, the trash and syncing, `Data/` the tables. After a change to them: `dotnet ef migrations add NAME --project src/Cairn.Server --output-dir Data/Migrations`.
 - `src/Cairn.Cli/`: `cairn-cli`, over gRPC-Web. It must ask for HTTP/1.1.
 - `tests/`: they start the real server on a free port.
+- `CHANGELOG.md`: for hosts, one part per version. `THIRD-PARTY-NOTICES.txt`: the licences of the libraries that ship; a new package reference goes in there too.
+- A release: `docs/RELEASE-CHECKLIST.md`, "Cairn Server". `.github/workflows/server-release.yml` makes it from a tag, and only tries it on branches.
 
 ## Rules
 

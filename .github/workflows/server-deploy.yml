@@ -4,10 +4,11 @@ on:
   push:
     paths: ['server/**', 'src/Cairn.Tape/**', 'src/Cairn.Client/**', '.github/workflows/server-deploy.yml']
   workflow_dispatch:
+  workflow_call: # by server-release.yml
 permissions:
   contents: read
 concurrency:
-  group: server-deploy-${{ github.ref }}
+  group: server-hosting-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   host:

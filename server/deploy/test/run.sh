@@ -5,6 +5,7 @@ set -euo pipefail
 [ "${CI:-}" = true ] || { echo "Only for a throwaway computer."; exit 1; }
 cd "$(dirname "$0")/.."
 export FIRST_USER=alice FIRST_PASSWORD="$(openssl rand -hex 12)" COMPOSE_FILE=compose.yml:test/compose.test.yml CAIRN_CONFIG="$PWD/test/config"
+export CAIRN_IMAGE=cairn-server # the one just built, not the released one
 echo "::add-mask::$FIRST_PASSWORD"
 step() { echo; echo "== $*"; }
 fail() { echo "FAILED: $*"; exit 1; }

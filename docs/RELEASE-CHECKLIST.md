@@ -62,7 +62,28 @@ item pages: `docs/WORKSHOP-READINESS.md`. **Every upload needs the user's yes, e
 A text change alone (`workshop-text.ps1 -Apply`) also sends the item back to "Waiting to be checked" (2026-12-19), so let text
 changes wait for the next upload where they can.
 
+## Cairn Server
+
+The server and `cairn-cli` are released together, on GitHub instead of the Workshop: the image `ghcr.io/jacobmetrick/cairn-server`, and
+a GitHub release with `cairn-cli` for Windows, Linux and Mac and the setup files. `.github/workflows/server-release.yml` does it all when
+a tag is pushed. **Every such tag needs the user's yes, each time.**
+
+- [ ] `<Version>` raised in `server/Directory.Build.props`, a part for it in `server/CHANGELOG.md` (written for hosts; it says so when they must
+      change their setup files), and the download addresses in `server/deploy/README.md` changed to it.
+- [ ] The workflow "Server release" passed on the branch. It builds and tries everything there and publishes nothing.
+- [ ] Merged to `main` and pushed, with the user's yes to the release. From then on the guide names files that aren't there yet, so go on at once.
+- [ ] The tag, on that commit of `main`:
+      ```powershell
+      git tag -a server-v1.1.0 -m "Cairn Server 1.1.0"
+      git push origin server-v1.1.0
+      ```
+- [ ] The workflow passed, its last job too. If that one failed half way, run it again; a release that is there already has to be deleted first
+      (only the release, never the tag).
+- [ ] The first time only: the image's package is private at first. The user makes it public in the package's settings on GitHub.
+- [ ] The guide followed as a stranger: the setup files and a `cairn-cli` download, and `docker pull` without being signed in.
+
 ## The code of a release
+
 
 Each released version is a tag on the commit it was built from, pushed to origin: `recorder-v1.26.0`, `playback-v0.49.0`.
 The tag's message holds the change note, the item, the upload time, the DLL's SHA-256 and the regression behind it.

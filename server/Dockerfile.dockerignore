@@ -5,5 +5,7 @@
 !server/Directory.Build.props
 !server/proto
 !server/src
+!LICENSE
+!server/THIRD-PARTY-NOTICES.txt
 **/bin
 **/obj

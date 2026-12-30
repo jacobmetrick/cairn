@@ -15,6 +15,7 @@ RUN dotnet publish src/Cairn.Server -c Release -a $TARGETARCH --self-contained f
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled
 WORKDIR /app
 COPY --from=build /out .
+COPY LICENSE server/THIRD-PARTY-NOTICES.txt ./
 COPY --from=build --chown=1654:1654 /empty/data /data
 ENV Cairn__DataFolder=/data ASPNETCORE_HTTP_PORTS=8080 DOTNET_EnableDiagnostics=0
 USER 1654
