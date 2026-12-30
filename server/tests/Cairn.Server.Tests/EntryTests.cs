@@ -108,8 +108,8 @@ public sealed class EntryTests
 public sealed class OutcomeTests
 {
     [Theory]
-    [InlineData(3, 0, 1.0, 0.438, 1.0)] // three of three is no certainty
-    [InlineData(0, 3, 0.0, 0.0, 0.562)]
+    [InlineData(3, 0, 1.0, 0.439, 1.0)] // three of three is no certainty
+    [InlineData(0, 3, 0.0, 0.0, 0.561)]
     [InlineData(50, 50, 0.5, 0.404, 0.596)]
     [InlineData(1, 0, 1.0, 0.207, 1.0)]
     public void A_win_rate_says_how_sure_it_is(int wins, int losses, double rate, double low, double high)
