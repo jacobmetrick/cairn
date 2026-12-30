@@ -102,7 +102,7 @@ Left out on purpose: saved searches, a seed finder, deck archetypes and a chart 
 ## 5. Phase 8: statistics
 
 **State, 2026-12-30: built** (`RunStatistics.cs`; the API document's section 11), and released as server 1.2.0 on the same day. All numbers are the same as a slow and simple count over the same files: 40 random made-up runs, and 200 real ones. After the user's first try on their own runs, custom games are a mode of their own, always shown by mode, and "left" is called "skipped".
-GitHub's computer counts 20,800 runs in 60 to 80 ms by character, month and the like, and in 0.4 to 0.7 s by card, relic, potion or fight. Not tried yet: on the user's own runs, on their server.
+GitHub's computer counts 20,800 runs in 60 to 80 ms by character, month and the like, and in 0.4 to 0.7 s by card, relic, potion or fight. The user has tried it on their own 665 runs, on their server.
 
 | Step | Work | Proof |
 |---|---|---|
