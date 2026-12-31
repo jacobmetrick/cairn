@@ -86,8 +86,7 @@ public sealed class RunSearch(IDbContextFactory<CairnDb> databases, RunReader re
         return all;
     }
 
-    /// <summary>To search and statistics, a custom game is a mode of its own, whichever mode it is based on: it says nothing about ordinary runs.</summary>
-    internal const string CustomMode = "custom";
+    internal const string CustomMode = RunCondition.CustomMode;
 
     internal static IQueryable<Row> Where(CairnDb db, Guid user, IEnumerable<Condition> conditions)
     {
@@ -137,8 +136,7 @@ public sealed class RunSearch(IDbContextFactory<CairnDb> databases, RunReader re
                 var (from, before) = (Moment(condition.Date.From, DateTime.MinValue), Moment(condition.Date.Before, DateTime.MaxValue));
                 return r => r.Run.ListTime >= from && r.Run.ListTime < before;
             case Condition.WhatOneofCase.GameVersion:
-                // "0.115.0" is as good as "v0.115.0".
-                return Is(r => r.Run.GameVersion!, new Names { Any = { Some(condition.GameVersion.Any).Select(v => v.Length > 0 && char.IsAsciiDigit(v[0]) ? "v" + v : v) } }, lower: true);
+                return Is(r => r.Run.GameVersion!, new Names { Any = { RunCondition.Versions(Some(condition.GameVersion.Any)) } }, lower: true);
             case Condition.WhatOneofCase.Seed: return Is(r => r.Run.Seed!, condition.Seed);
             case Condition.WhatOneofCase.Modifier: return AnyIs(r => r.Run.Modifiers!, condition.Modifier, "MODIFIER.");
             case Condition.WhatOneofCase.RunTimeSeconds: return Between(r => r.Run.RunTimeSeconds, condition.RunTimeSeconds);
@@ -166,37 +164,24 @@ public sealed class RunSearch(IDbContextFactory<CairnDb> databases, RunReader re
         }
     }
 
-    private static readonly Dictionary<V1.ItemHow, short[]> Hows = new()
-    {
-        [V1.ItemHow.AtEnd] = [(short)ItemHow.AtEnd],
-        [V1.ItemHow.Picked] = [(short)ItemHow.Picked, (short)ItemHow.Bought],
-        [V1.ItemHow.Skipped] = [(short)ItemHow.Skipped],
-        [V1.ItemHow.Bought] = [(short)ItemHow.Bought],
-        [V1.ItemHow.Removed] = [(short)ItemHow.Removed, (short)ItemHow.Transformed],
-        [V1.ItemHow.Upgraded] = [(short)ItemHow.Upgraded],
-        [V1.ItemHow.Used] = [(short)ItemHow.Used],
-        [V1.ItemHow.Ever] = [(short)ItemHow.AtEnd, (short)ItemHow.Picked, (short)ItemHow.Bought, (short)ItemHow.Gained],
-    };
-
     private static IQueryable<RunItemRow> Items(CairnDb db, Guid user, ItemMatch match)
     {
-        var how = match.How != V1.ItemHow.Unspecified ? match.How : match.Kind == V1.ItemKind.RestSite ? V1.ItemHow.Picked : V1.ItemHow.AtEnd;
-        if (!Hows.TryGetValue(how, out short[]? hows)) throw CairnError.BadRequest("item.how is newer than this server.");
-        (ItemKind kind, string[] prefixes) = match.Kind switch
+        ItemKind? kind = match.Kind switch
         {
-            V1.ItemKind.Unspecified => (default(ItemKind), new[] { "CARD.", "RELIC.", "POTION.", "" }),
-            V1.ItemKind.Card => (ItemKind.Card, ["CARD."]),
-            V1.ItemKind.Relic => (ItemKind.Relic, ["RELIC."]),
-            V1.ItemKind.Potion => (ItemKind.Potion, ["POTION."]),
-            V1.ItemKind.Badge => (ItemKind.Badge, [""]),
-            V1.ItemKind.RestSite => (ItemKind.RestSite, [""]),
+            V1.ItemKind.Unspecified => null,
+            V1.ItemKind.Card => ItemKind.Card,
+            V1.ItemKind.Relic => ItemKind.Relic,
+            V1.ItemKind.Potion => ItemKind.Potion,
+            V1.ItemKind.Badge => ItemKind.Badge,
+            V1.ItemKind.RestSite => ItemKind.RestSite,
             _ => throw CairnError.BadRequest("item.kind is newer than this server."),
         };
+        short[] hows = Array.ConvertAll(RunCondition.HowsOf((Had)match.How, kind), h => (short)h);
+        if (hows.Length == 0) throw CairnError.BadRequest("item.how is newer than this server.");
         var items = db.RunItems.Where(i => i.UserId == user && hows.Contains(i.How));
-        short number = (short)kind;
-        if (number != 0) items = items.Where(i => i.Kind == number);
+        if ((short?)kind is short number) items = items.Where(i => i.Kind == number);
         if (match.Upgrades is int upgrades and > 0) items = items.Where(i => i.Upgrade >= upgrades);
-        return items.Where(OneOf<RunItemRow>(i => i.What, new Names { Any = { match.Any } }, false, prefixes));
+        return items.Where(OneOf<RunItemRow>(i => i.What, new Names { Any = { match.Any } }, false, RunCondition.PrefixesOf(kind)));
     }
 
     private static IQueryable<RunRoomRow> Rooms(CairnDb db, Guid user, Names names) => db.RunRooms.Where(m => m.UserId == user).Where(OneOf<RunRoomRow>(m => m.What, names, false, "ENCOUNTER.", "EVENT."));
@@ -217,8 +202,7 @@ public sealed class RunSearch(IDbContextFactory<CairnDb> databases, RunReader re
     private static Expression<Func<Row, bool>> Is(Expression<Func<Row, string>> of, Names names, bool lower) => OneOf(of, names, lower);
 
     /// <summary>
-    /// Whether a text is one of the names. A name without a dot gets each of <paramref name="prefixes"/>, as the game writes <c>RELIC.BURNING_BLOOD</c>; one with a
-    /// dot is taken as it is. Spaces are as good as the game's underscores.
+    /// Whether a text is one of the names, as <see cref="RunCondition.Spell"/> means them.
     /// </summary>
     private static Expression<Func<T, bool>> OneOf<T>(Expression<Func<T, string>> of, Names names, bool lower, params string[] prefixes)
     {
@@ -238,20 +222,9 @@ public sealed class RunSearch(IDbContextFactory<CairnDb> databases, RunReader re
 
     private static (string[] Exact, string[] Begins) Spell(Names names, bool lower, string[] prefixes)
     {
-        var (exact, begins) = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
-        foreach (string typed in Some(names.Any))
-        {
-            string name = Short(typed).Trim();
-            if (name.Length == 0) throw CairnError.BadRequest("A condition names nothing to look for.");
-            string spelled = lower ? name.ToLowerInvariant() : name.ToUpperInvariant();
-            if (prefixes.Length > 0) spelled = spelled.Replace(' ', '_');
-            // As it was typed too: a mod may write its names in small letters.
-            foreach (string way in new[] { spelled, name })
-                foreach (string prefix in prefixes.Length == 0 || way.Contains('.') ? [""] : prefixes)
-                    if (way.EndsWith('*')) begins.Add(Pattern(prefix + way));
-                    else exact.Add(prefix + way);
-        }
-        return ([.. exact], [.. begins]);
+        if (Some(names.Any).Any(n => Short(n).Trim().Length == 0)) throw CairnError.BadRequest("A condition names nothing to look for.");
+        var (exact, begins) = RunCondition.Spell(names.Any, lower, prefixes);
+        return ([.. exact], [.. begins.Select(b => Escape(b) + "%")]);
     }
 
     /// <summary>A value as EF Core wants it to make a parameter of it instead of text in the SQL.</summary>
