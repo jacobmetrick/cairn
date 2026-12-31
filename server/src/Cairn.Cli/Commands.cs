@@ -62,6 +62,7 @@ public sealed class Commands
           version:v0.115*  seed:ABC  modifier:NAME
 
           card:bash             In your deck at the end. card:bash+ is upgraded. Also relic: potion: badge: rest:
+          badge:elite+silver    Silver or better. badge:elite+gold: only gold
           picked:bash           Taken or bought on the way. Also skipped: bought: removed: upgraded: used: had: (at any time)
           endedby:NAME          The fight or event that ended the run
           met:NAME              A fight or event on the way

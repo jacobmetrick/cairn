@@ -2,6 +2,12 @@
 
 For people who host a Cairn Server. The server and `cairn-cli` have the same version. Make a backup before every update: the server can't go back to an older version without one.
 
+## Not released yet
+
+- **Badge levels in searches:** `badge:elite+silver` finds silver or better, `badge:elite+gold` only gold.
+
+**When you update:** the server reads all stored runs once more after its first start, in the background.
+
 ## 1.2.0
 
 Search and statistics over your own runs, with `cairn-cli`. Cairn Sync doesn't show them yet; it goes on working as before.

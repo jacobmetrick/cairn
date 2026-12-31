@@ -297,7 +297,7 @@ internal sealed class HistoryScreen : Page
         Look.Choose(_filterButton, _filters.Root.Visible || _filter.Count > 0);
         Look.Empty(_chips);
         foreach (var (kind, value) in _filter.Chosen) Chip($"{kind}{value}", FilterPanel.NameOf(kind, value, alone: true), () => _filter.Toggle(kind, value));
-        foreach (var pick in _filter.Picks) Chip($"{pick.Kind}{pick.What}{pick.How}{(pick.Without ? "Not" : "")}", PickerScreen.NameOf(pick), () => _filter.Toggle(pick));
+        foreach (var pick in _filter.Picks) Chip($"{pick.Kind}{pick.What}{pick.How}{pick.Least}{(pick.Without ? "Not" : "")}", PickerScreen.NameOf(pick), () => _filter.Toggle(pick));
         if (_filter.Words.Length > 0 && _filter.WordsFault == null) Chip("Words", _filter.Words.Length > 40 ? _filter.Words[..39] + "…" : _filter.Words, () => _filter.Type("", TimeSpan.Zero));
         // They are made anew, also when a run came in and nobody pressed anything.
         if (chip != null) _chips.GetNodeOrNull<Control>(chip)?.GrabFocus();

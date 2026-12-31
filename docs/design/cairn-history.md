@@ -152,6 +152,7 @@ H1 and H2 already make a mod that could be released alone. **Each Workshop uploa
 - **Up or down held** goes on, faster and faster, in the list, the grid and the picker, and stops at the end.
 - **The page opens with the runs already there.** They are read while the main menu appears, and new ones are added while the page is shown. The tapes are looked at in the background: before, that stopped the game for a third of a second at each opening.
 - **"End the link" is called "Revoke the link".**
+- **Badges can be asked for by their level:** any, silver or better, gold. Exactly bronze is "any" together with "without silver or better". In search words: `badge:elite+silver`. The server understands them from the version after 1.2.0 on.
 
 ## 11. H5 as built (2026-12-31)
 

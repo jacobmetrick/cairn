@@ -10,8 +10,8 @@ internal enum PickHow { AtEnd, Taken, Skipped, Ever, Bought, Removed, Upgraded, 
 
 /// <summary>One thing that runs are asked for: "Bash, skipped", or runs without it.</summary>
 /// <param name="What">The game's ID.</param>
-/// <param name="Plus">Cards only: upgraded.</param>
-internal sealed record RunPick(PickKind Kind, string What, PickHow How, bool Plus = false, bool Without = false)
+/// <param name="Least">Cards: 1 is upgraded. Badges: 1 is silver or better, 2 is gold.</param>
+internal sealed record RunPick(PickKind Kind, string What, PickHow How, int Least = 0, bool Without = false)
 {
     public static IReadOnlyList<PickHow> HowsOf(PickKind kind) => kind switch
     {
@@ -33,10 +33,10 @@ internal sealed record RunPick(PickKind Kind, string What, PickHow How, bool Plu
     /// <summary>The same question as in the search words and on the server.</summary>
     public RunCondition Asked => Kind == PickKind.Fight
         ? new(How == PickHow.EndedBy ? Cairn.Runs.Asked.EndedBy : Cairn.Runs.Asked.Met) { Names = [What], Not = Without }
-        : new(Cairn.Runs.Asked.Item) { Names = [What], Kind = KindOf(Kind), How = HadOf(How), Upgrades = Plus ? 1 : 0, Not = Without };
+        : new(Cairn.Runs.Asked.Item) { Names = [What], Kind = KindOf(Kind), How = HadOf(How), Upgrades = Least, Not = Without };
 
     /// <summary>What the runs hold of a kind, and in how many of them.</summary>
-    public static Dictionary<string, int> Count(IReadOnlyList<LocalRun> runs, PickKind kind, PickHow how, bool plus = false)
+    public static Dictionary<string, int> Count(IReadOnlyList<LocalRun> runs, PickKind kind, PickHow how, int least = 0)
     {
         var (counts, last) = (new Dictionary<int, int>(), new Dictionary<int, int>());
         var (item, hows) = (KindOf(kind), RunCondition.HowsOf(HadOf(how), KindOf(kind)));
@@ -46,7 +46,7 @@ internal sealed record RunPick(PickKind Kind, string What, PickHow How, bool Plu
             if (kind != PickKind.Fight)
             {
                 foreach (var i in record.Items)
-                    if (i.Kind == item && (!plus || i.Upgrade > 0) && Array.IndexOf(hows, i.How) >= 0) Once(i.What, at);
+                    if (i.Kind == item && i.Upgrade >= least && Array.IndexOf(hows, i.How) >= 0) Once(i.What, at);
             }
             else if (how == PickHow.EndedBy) { if (record.EndedBy != null) Once(NameTable.IdOf(record.EndedBy), at); }
             else foreach (var room in record.Rooms) Once(room.What, at);

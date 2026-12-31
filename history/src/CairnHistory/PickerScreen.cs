@@ -10,7 +10,7 @@ namespace CairnHistory;
 /// </summary>
 internal sealed class PickerScreen : Page
 {
-    public const string NodeName = "CairnPicker", FieldName = "CairnPickerSearch", FoundName = "CairnPickerFound", DoneName = "CairnPickerDone", WithoutName = "CairnPickerWithout", PlusName = "CairnPickerPlus", AnyName = "CairnPickerAny", ClearName = "CairnPickerClear";
+    public const string NodeName = "CairnPicker", FieldName = "CairnPickerSearch", FoundName = "CairnPickerFound", DoneName = "CairnPickerDone", WithoutName = "CairnPickerWithout", PlusName = "CairnPickerPlus", LevelName = "CairnPickerLevel", AnyName = "CairnPickerAny", ClearName = "CairnPickerClear";
 
     private readonly RunFilter _filter;
     private readonly Dictionary<PickKind, PickTiles> _tiles = [];
@@ -25,7 +25,9 @@ internal sealed class PickerScreen : Page
     private Func<int> _count = () => 0;
     private PickKind _kind;
     private readonly Dictionary<PickKind, PickHow> _how = [];
-    private bool _without, _plus;
+    private bool _without;
+    /// <summary>How far it must be at least (<see cref="RunPick.Least"/>). Asked of cards and badges.</summary>
+    private int _least;
     /// <summary>Only this one is shown. Null: all.</summary>
     private string? _group;
 
@@ -93,7 +95,7 @@ internal sealed class PickerScreen : Page
     /// <param name="count">How many runs fit all that is asked now.</param>
     public void Show(PickKind kind, IReadOnlyList<LocalRun> runs, Func<int> count)
     {
-        (_runs, _count, _without, _plus) = (runs, count, false, false);
+        (_runs, _count, _without, _least) = (runs, count, false, 0);
         _field.Text = "";
         Turn(kind);
     }
@@ -107,7 +109,7 @@ internal sealed class PickerScreen : Page
     private void Turn(PickKind kind)
     {
         (_kind, _group) = (kind, null);
-        if (kind != PickKind.Card) _plus = false;
+        _least = 0;
         foreach (var (its, tiles) in _tiles) { tiles.Root.Visible = its == kind; tiles.Untip(); }
         foreach (var (its, tab) in _tabs) Look.Choose(tab, its == kind);
         Options();
@@ -116,7 +118,7 @@ internal sealed class PickerScreen : Page
     }
 
     private PickHow How => _how.GetValueOrDefault(_kind, RunPick.HowsOf(_kind)[0]);
-    private RunPick PickOf(PickChoice its) => new(its.Kind, its.What, How, _plus && _kind == PickKind.Card, _without);
+    private RunPick PickOf(PickChoice its) => new(its.Kind, its.What, How, _least, _without);
 
     private void Choose(PickChoice its)
     {
@@ -128,9 +130,12 @@ internal sealed class PickerScreen : Page
     private void Options()
     {
         Look.Empty(_hows);
-        foreach (var how in RunPick.HowsOf(_kind))
+        // Badges are always from the end: there is nothing to choose.
+        if (RunPick.HowsOf(_kind) is { Count: > 1 } ways) foreach (var how in ways)
             Add(_hows, Look.Button("CairnPickerHow" + how, Texts.Get(NameOf(_kind, how)), () => { _how[_kind] = how; Options(); Fill(); Focus(_hows, "CairnPickerHow" + how); }, on: how == How, size: 20));
-        if (_kind == PickKind.Card) Add(_hows, Look.Button(PlusName, Texts.Get("picker.plus"), () => { _plus = !_plus; Options(); Fill(); Focus(_hows, PlusName); }, on: _plus, size: 20));
+        if (_kind == PickKind.Card) Add(_hows, Look.Button(PlusName, Texts.Get("picker.plus"), () => { _least = 1 - _least; Options(); Fill(); Focus(_hows, PlusName); }, on: _least > 0, size: 20));
+        // The same badge comes in bronze, silver and gold.
+        if (_kind == PickKind.Badge) foreach (int level in new[] { 0, 1, 2 }) Add(_hows, Look.Button(LevelName + level, Texts.Get(LevelOf(level)), () => { _least = level; Options(); Fill(); Focus(_hows, LevelName + level); }, on: _least == level, size: 20));
         Add(_hows, Look.Button(WithoutName, Texts.Get("picker.without"), () => { _without = !_without; Options(); Tiles.Repaint(); Focus(_hows, WithoutName); }, on: _without, size: 20));
 
         Look.Empty(_groups);
@@ -161,7 +166,7 @@ internal sealed class PickerScreen : Page
         _ => GameNames.Character(group).Name,
     };
 
-    private IEnumerable<PickChoice> Choices() => RunPick.Count(_runs, _kind, How, _plus).Select(c => GameNames.Choice(_kind, c.Key, c.Value));
+    private IEnumerable<PickChoice> Choices() => RunPick.Count(_runs, _kind, How, _least).Select(c => GameNames.Choice(_kind, c.Key, c.Value, _least));
 
     private void Fill()
     {
@@ -214,6 +219,8 @@ internal sealed class PickerScreen : Page
         _ => "picker.badges",
     };
 
+    private static string LevelOf(int least) => least switch { 1 => "badge.silver", 2 => "badge.gold", _ => "badge.any" };
+
     public static string NameOf(PickKind kind, PickHow how) => how switch
     {
         PickHow.Taken => "how.taken",
@@ -231,7 +238,8 @@ internal sealed class PickerScreen : Page
     /// <summary>As a chosen one is written: "Bash+, skipped".</summary>
     public static string NameOf(RunPick pick)
     {
-        string name = GameNames.Choice(pick.Kind, pick.What, 0).Name + (pick.Plus ? "+" : "");
+        string name = GameNames.Choice(pick.Kind, pick.What, 0, pick.Least).Name + (pick.Kind == PickKind.Card && pick.Least > 0 ? "+" : "");
+        if (pick.Kind == PickKind.Badge && pick.Least > 0) name = Texts.Get("picker.how", name, Texts.Get(LevelOf(pick.Least)));
         // The usual one goes without saying.
         if (pick.How != RunPick.HowsOf(pick.Kind)[0]) name = Texts.Get("picker.how", name, Texts.Get(NameOf(pick.Kind, pick.How)));
         return pick.Without ? Texts.Get("picker.not", name) : name;

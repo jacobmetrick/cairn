@@ -34,6 +34,8 @@ internal sealed record MadeUp
     public int RunTime { get; init; } = 2712;
     /// <summary>Another name for CARD.LEFT_ONE of the second floor, and for the fight there.</summary>
     public string Offered { get; init; } = "CARD.LEFT_ONE";
+    /// <summary>How rare its badge is.</summary>
+    public string Badge { get; init; } = "gold";
     public string Fight { get; init; } = "ENCOUNTER.SLIMES";
     public bool TakesOffered { get; init; }
     public bool GivenUp { get; init; }
@@ -113,7 +115,7 @@ internal sealed record MadeUp
             ["players"] = seats.Select(s => new
             {
                 id = ids[s - 1], character = Characters[s - 1], relics = new[] { new { id = $"RELIC.MINE_{s}", floor_added_to_deck = 1 } }, potions = new[] { new { id = "POTION.FIRE_POTION", slot_index = 0 } },
-                deck = new[] { Card("CARD.STRIKE"), Card("CARD.STRIKE"), Card($"CARD.MINE_{s}", 1, 2, "ENCHANTMENT.SHARP"), Card("CARD.SCARE", 0, 3) }, badges = new[] { new { id = "SPEEDY", rarity = "gold" } },
+                deck = new[] { Card("CARD.STRIKE"), Card("CARD.STRIKE"), Card($"CARD.MINE_{s}", 1, 2, "ENCHANTMENT.SHARP"), Card("CARD.SCARE", 0, 3) }, badges = new[] { new { id = "SPEEDY", rarity = Badge } },
             }),
             ["map_point_history"] = Enumerable.Range(0, Repeats).SelectMany(_ => new[]
             {

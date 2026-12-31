@@ -31,8 +31,13 @@ public enum ItemHow : short
     ThrownAway = 10,
 }
 
-/// <summary>One card, relic or whatever of the player whose run it is. <paramref name="Extra"/>: a card's enchantment, a badge's rarity.</summary>
-public sealed record RunItem(ItemKind Kind, ItemHow How, string What, int? Floor = null, int Upgrade = 0, string? Extra = null);
+/// <summary>One card, relic or whatever of the player whose run it is. <paramref name="Extra"/>: a card's enchantment, a badge's rarity.
+/// <paramref name="Upgrade"/>: a card's upgrades, and how far a badge is above bronze (<see cref="LevelOf"/>), so that "this or better" is asked of both alike.</summary>
+public sealed record RunItem(ItemKind Kind, ItemHow How, string What, int? Floor = null, int Upgrade = 0, string? Extra = null)
+{
+    /// <summary>Bronze 0, silver 1, gold 2. The same badge comes in one or more of them.</summary>
+    public static int LevelOf(string rarity) => rarity switch { "silver" => 1, "gold" => 2, _ => 0 };
+}
 
 /// <summary>A room of the run. The player's numbers are those of the whole floor and stand at one room of it only: its first fight, else its first room.</summary>
 public sealed record RunRoom(int Floor, int Act, string Point, string Kind, string What, int Turns, int? DamageTaken = null, int? Hp = null, int? MaxHp = null, int? Gold = null);
@@ -44,7 +49,7 @@ public sealed record RunRoom(int Floor, int Act, string Point, string Kind, stri
 public sealed record RunEntry
 {
     /// <summary>Raised when this learns to read more: every run is then worked out again, in the background.</summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     private const int MaxItems = 3000, MaxFloors = 400, MaxRooms = 800, MaxPlayers = 64;
 
@@ -108,7 +113,7 @@ public sealed record RunEntry
         foreach (var card in ListOf(player, "deck").Take(MaxItems)) Add(items, Card(card, ItemHow.AtEnd, null, names));
         foreach (var relic in ListOf(player, "relics").Take(MaxItems)) Add(items, new(ItemKind.Relic, ItemHow.AtEnd, names.Of(Text(relic, "id")), Floor(relic)));
         foreach (var potion in ListOf(player, "potions").Take(100)) Add(items, new(ItemKind.Potion, ItemHow.AtEnd, names.Of(Text(potion, "id"))));
-        foreach (var badge in ListOf(player, "badges").Take(200)) Add(items, new(ItemKind.Badge, ItemHow.AtEnd, names.Of(Text(badge, "id")), Extra: Plain.Text(Text(badge, "rarity"), 40)));
+        foreach (var badge in ListOf(player, "badges").Take(200)) Add(items, new(ItemKind.Badge, ItemHow.AtEnd, names.Of(Text(badge, "id")), Upgrade: RunItem.LevelOf(Text(badge, "rarity") ?? ""), Extra: Plain.Text(Text(badge, "rarity"), 40)));
     }
 
     /// <summary>Goes through the map's floors, counted from 1 through all acts, as the game and Playback do.</summary>

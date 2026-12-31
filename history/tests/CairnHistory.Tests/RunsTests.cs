@@ -171,6 +171,17 @@ public class RunsTests
     }
 
     [Fact]
+    public void A_badge_is_asked_for_by_its_level_or_better()
+    {
+        LocalRun Won(string seed, string badge) => LocalRun.Of(seed + ".run", new MadeUp { Story = true, Seed = seed, Badge = badge }.RunFile(), [])!;
+        LocalRun[] runs = [Won("A", "bronze"), Won("B", "silver"), Won("C", "gold")];
+        string Found(params RunPick[] picks) => string.Concat(runs.Where(r => new RunQuestion(picks.Select(p => p.Asked)).Fits(r.Record)).Select(r => r.Summary.Seed));
+        RunPick Speedy(int least, bool without = false) => new(PickKind.Badge, "SPEEDY", PickHow.AtEnd, least, without);
+        Assert.Equal(("ABC", "BC", "C", "A"), (Found(Speedy(0)), Found(Speedy(1)), Found(Speedy(2)), Found(Speedy(0), Speedy(1, without: true))));
+        Assert.Equal((3, 2, 1), (RunPick.Count(runs, PickKind.Badge, PickHow.AtEnd)["SPEEDY"], RunPick.Count(runs, PickKind.Badge, PickHow.AtEnd, 1)["SPEEDY"], RunPick.Count(runs, PickKind.Badge, PickHow.AtEnd, 2)["SPEEDY"]));
+    }
+
+    [Fact]
     public void Counts_runs_and_not_copies()
     {
         LocalRun[] runs = [Story("A"), Story("B", offered: "CARD.OTHER"), Story("C", fight: "ENCOUNTER.AXEBOTS")];
@@ -180,9 +191,9 @@ public class RunsTests
         // What is counted is what the pick finds.
         foreach (var kind in Enum.GetValues<PickKind>())
             foreach (var how in RunPick.HowsOf(kind))
-                foreach (bool plus in new[] { false, true })
-                    foreach (var (what, count) in RunPick.Count(runs, kind, how, plus && kind == PickKind.Card))
-                        Assert.Equal(count, runs.Count(r => new RunQuestion([new RunPick(kind, what, how, plus && kind == PickKind.Card).Asked]).Fits(r.Record)));
+                foreach (int least in new[] { 0, 1, 2 })
+                    foreach (var (what, count) in RunPick.Count(runs, kind, how, least))
+                        Assert.Equal(count, runs.Count(r => new RunQuestion([new RunPick(kind, what, how, least).Asked]).Fits(r.Record)));
     }
 
     [Fact]

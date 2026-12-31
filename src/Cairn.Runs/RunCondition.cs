@@ -43,7 +43,7 @@ public sealed record RunCondition(Asked What)
     /// <summary>Null: a card, relic or potion, whichever has the name.</summary>
     public ItemKind? Kind { get; init; }
     public Had How { get; init; }
-    /// <summary>Cards only: upgraded at least this often.</summary>
+    /// <summary>Cards: upgraded at least this often. Badges: 1 is silver or better, 2 is gold.</summary>
     public int Upgrades { get; init; }
     public string Note { get; init; } = "";
 

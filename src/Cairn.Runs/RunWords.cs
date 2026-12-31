@@ -145,7 +145,9 @@ public static class RunWords
         foreach (string value in word.Values)
         {
             int plus = value.LastIndexOf('+'), least = 0;
-            if (plus > 0 && (plus == value.Length - 1 || int.TryParse(value[(plus + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out least))) least = plus == value.Length - 1 ? 1 : least;
+            // badge:elite+silver is silver or gold.
+            if (plus > 0 && kind == ItemKind.Badge && value[(plus + 1)..].ToLowerInvariant() is "bronze" or "silver" or "gold") least = RunItem.LevelOf(value[(plus + 1)..].ToLowerInvariant());
+            else if (plus > 0 && (plus == value.Length - 1 || int.TryParse(value[(plus + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out least))) least = plus == value.Length - 1 ? 1 : least;
             else plus = value.Length;
             if (upgrades != null && upgrades != least) throw word.Wrong(WordsFault.SamePlus);
             upgrades = least;

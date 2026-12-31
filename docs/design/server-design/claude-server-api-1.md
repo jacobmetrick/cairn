@@ -185,7 +185,7 @@ Words with a space between them must all fit. A comma means "or", a minus in fro
 | `date:` | `2026`, `2026-12`, `2026-12-24`, or two of them with `..` between, in the time zone of `utc_offset_minutes` |
 | `mode:` | `standard`, `daily`, `dread`, `blitz` or `custom`. A custom game is only `custom`, whichever mode it is based on |
 | `version:`, `seed:`, `modifier:` | A name |
-| `card:`, `relic:`, `potion:`, `badge:` | There at the end. `card:bash+` is upgraded at least once, `card:bash+4` at least four times |
+| `card:`, `relic:`, `potion:`, `badge:` | There at the end. `card:bash+` is upgraded at least once, `card:bash+4` at least four times. `badge:elite+silver` is silver or better |
 | `rest:` | Chosen at a rest site |
 | `picked:`, `skipped:`, `bought:`, `removed:`, `upgraded:`, `used:`, `had:` | A card, relic or potion on the way. Bought ones are picked too; `had:` is at any time, however it came |
 | `endedby:`, `met:` | The fight or event that ended the run, or one on the way |

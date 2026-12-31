@@ -261,7 +261,7 @@ message ItemMatch {
   repeated string any = 2;
   // Not set: ITEM_HOW_AT_END.
   ItemHow how = 3;
-  // Cards only: upgraded at least this often.
+  // Cards: upgraded at least this often. Badges: 1 is silver or better, 2 is gold.
   int32 upgrades = 4;
 }
 

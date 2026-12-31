@@ -10,7 +10,7 @@ internal static class SearchCases
     [
         new() { Story = true, Seed = "WON", Variant = 1, RunTime = 3000, Ascension = 20, Rooms = [1, 2, 3] },
         new() { Story = true, Seed = "LOST", Variant = 2, Start = MadeUp.Noon + Day, Win = false, Characters = ["CHARACTER.SILENT"], Ascension = 10, RunTime = 1200, Fight = "ENCOUNTER.AXEBOTS" },
-        new() { Story = true, Seed = "OLD", Variant = 3, Start = MadeUp.Noon + 2 * Day, Game = "v0.109.1", Schema = 9, Offered = "CARD.BASH_THEM", Ascension = 0 },
+        new() { Story = true, Seed = "OLD", Variant = 3, Start = MadeUp.Noon + 2 * Day, Game = "v0.109.1", Schema = 9, Offered = "CARD.BASH_THEM", Ascension = 0, Badge = "silver" },
         new() { Story = true, Seed = "MODDED", Variant = 4, Start = MadeUp.Noon + 3 * Day, Offered = "CARD.100%_Pure", Ascension = 15 },
         MadeUp.Coop(2, MadeUp.Noon + 4 * Day) with { Story = true, Seed = "COOP", Ascension = 15 },
     ];
@@ -67,6 +67,10 @@ internal static class SearchCases
         ("relic:mine_2", "COOP", "WON LOST OLD MODDED"),
         ("potion:fire_potion", "WON LOST OLD MODDED COOP", ""),
         ("badge:speedy", "WON LOST OLD MODDED COOP", ""),
+        ("badge:speedy+gold", "WON LOST MODDED COOP", "OLD"),
+        ("badge:Speedy+Silver", "WON LOST OLD MODDED COOP", ""),
+        ("badge:speedy+bronze", "WON LOST OLD MODDED COOP", ""),
+        ("badge:speedy+2", "WON LOST MODDED COOP", "OLD"),
         ("rest:smith", "WON LOST OLD MODDED COOP", ""),
         ("endedby:big_boss", "LOST OPEN", "WON OLD MODDED COOP"),
         ("met:axebots", "LOST", "WON OLD MODDED COOP OPEN"),

@@ -12,19 +12,25 @@ namespace CairnHistory;
 /// <param name="Runs">In how many runs it is, as it is asked now.</param>
 /// <param name="Model">The game's. Null: the game doesn't have it now, such as a card of a mod that is off.</param>
 /// <param name="Group">Cards: the character's ID, or empty. Fights: <c>boss</c>, <c>elite</c>, <c>monster</c> or <c>event</c>.</param>
-internal sealed record PickChoice(PickKind Kind, string What, string Name, int Runs, AbstractModel? Model, string Group, int Order);
+internal sealed record PickChoice(PickKind Kind, string What, string Name, int Runs, AbstractModel? Model, string Group, int Order)
+{
+    /// <summary>As asked now, for badges (<see cref="RunPick.Least"/>).</summary>
+    public int Least { get; init; }
+}
 
 /// <summary>What can be chosen of one kind: the game's own cards, or pictures with names. Below each stands in how many runs it is.</summary>
 internal sealed class PickTiles(PickKind kind, Func<PickChoice, bool> chosen) : TileView<PickChoice>("CairnPicks" + kind, Texts.Get(PickerScreen.TitleOf(kind)))
 {
     private const float CardScale = 0.56f, Gap = 14, Margin = 6;
 
-    private sealed class Tile(Control root, Panel back, Control place, TextureRect picture, Label name, Label runs) : Item
+    private sealed class Tile(Control root, Panel back, Control place, TextureRect medal, TextureRect picture, Label name, Label runs) : Item
     {
         public override Control Root => root;
         public Panel Back => back;
         /// <summary>Where a card is put, by its middle.</summary>
         public Control Place => place;
+        /// <summary>Behind a badge, when silver or gold is asked for.</summary>
+        public TextureRect Medal => medal;
         public TextureRect Picture => picture;
         public Label Name => name;
         public Label Runs => runs;
@@ -54,8 +60,8 @@ internal sealed class PickTiles(PickKind kind, Func<PickChoice, bool> chosen) : 
         root.AddChild(back);
         var place = new Control { Position = new Vector2(Size.X / 2, Margin + 8 + NCard.defaultSize.Y * CardScale / 2), Scale = new Vector2(CardScale, CardScale), MouseFilter = Control.MouseFilterEnum.Ignore };
         root.AddChild(place);
-        var picture = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore };
-        root.AddChild(picture);
+        TextureRect Shown() { var its = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore }; root.AddChild(its); return its; }
+        var (medal, picture) = (Shown(), Shown());
         var (name, runs) = (Look.Label("", Wide ? 21 : 17, Look.Cream), Look.Label("", 17, Look.Muted));
         foreach (var label in new[] { name, runs })
         {
@@ -65,6 +71,7 @@ internal sealed class PickTiles(PickKind kind, Func<PickChoice, bool> chosen) : 
         if (Wide)
         {
             (picture.Position, picture.Size) = (new Vector2(10, Margin + 9), new Vector2(44, 44));
+            (medal.Position, medal.Size) = (new Vector2(5, Margin + 4), new Vector2(54, 54));
             (name.Position, name.Size) = (new Vector2(66, Margin), new Vector2(Size.X - 66 - 62, Size.Y));
             (runs.Position, runs.Size, runs.HorizontalAlignment) = (new Vector2(Size.X - 62, Margin), new Vector2(50, Size.Y), HorizontalAlignment.Right);
         }
@@ -74,7 +81,7 @@ internal sealed class PickTiles(PickKind kind, Func<PickChoice, bool> chosen) : 
             (name.Position, name.Size) = (new Vector2(6, Margin + (kind == PickKind.Card ? Size.Y / 2 - 14 : 86)), new Vector2(Size.X - 12, 28));
             (runs.Position, runs.Size) = (new Vector2(6, Margin + Size.Y - 30), new Vector2(Size.X - 12, 26));
         }
-        return new Tile(root, back, place, picture, name, runs);
+        return new Tile(root, back, place, medal, picture, name, runs);
     }
 
     protected override void Write(Item item, PickChoice its)
@@ -82,6 +89,7 @@ internal sealed class PickTiles(PickKind kind, Func<PickChoice, bool> chosen) : 
         var tile = (Tile)item;
         tile.Runs.Text = its.Runs.ToString(CultureInfo.CurrentCulture);
         tile.Name.Text = its.Name;
+        if (kind == PickKind.Badge) tile.Medal.Texture = GameNames.MedalOf(its.Least);
         if (kind != PickKind.Card) { tile.Picture.Texture = GameNames.PictureOf(its); return; }
         var card = its.Model as CardModel;
         // The card says its name itself. One that isn't in the game now has only that.

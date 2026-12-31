@@ -70,16 +70,18 @@ internal static class GameNames
     private static readonly Dictionary<(PickKind, string), PickChoice> Things = [];
 
     /// <summary>A card, relic, potion, fight or badge, by its ID.</summary>
-    public static PickChoice Choice(PickKind kind, string id, int runs)
+    /// <param name="least">The level a badge is asked for by, as the game has a name for each: Speedy, and in gold Speediest.</param>
+    public static PickChoice Choice(PickKind kind, string id, int runs, int least = 0)
     {
         Fresh();
+        if (kind == PickKind.Badge) return new PickChoice(kind, id, BadgeName(id, least).StripBbCode(), runs, null, "", 0) { Least = least };
         if (Things.TryGetValue((kind, id), out var known)) return known with { Runs = runs };
         AbstractModel? model = null;
         (string name, string group, int order) = (Entry(id), "", 0);
         try
         {
-            var asked = kind == PickKind.Badge ? null : ModelId.Deserialize(id);
-            model = asked == null ? null : kind switch
+            var asked = ModelId.Deserialize(id);
+            model = kind switch
             {
                 PickKind.Card => SaveUtil.CardOrDeprecated(asked),
                 PickKind.Relic => SaveUtil.RelicOrDeprecated(asked),
@@ -94,7 +96,6 @@ internal static class GameNames
                 PotionModel potion => (potion.Title.GetFormattedText(), "", (int)potion.Rarity),
                 EventModel its => (its.Title.GetFormattedText(), "event", 4),
                 EncounterModel fight => (fight.Title.GetFormattedText(), fight.RoomType.ToString().ToLowerInvariant() is "boss" or "elite" ? fight.RoomType.ToString().ToLowerInvariant() : "monster", 1),
-                _ when kind == PickKind.Badge => (BadgeName(id), "", 0),
                 _ => (name, group, 99),
             };
             // To show it, the game needs one that may change.
@@ -119,9 +120,10 @@ internal static class GameNames
     /// <summary>The character whose card it is. Empty: nobody's, such as colorless ones and curses.</summary>
     private static string OwnerOf(CardModel card) => ModelDb.AllCharacters.FirstOrDefault(c => c.CardPool.Id == card.Pool.Id)?.Id.ToString() ?? "";
 
-    private static string BadgeName(string id)
+    private static string BadgeName(string id, int least)
     {
-        foreach (string key in new[] { id + ".title", id + ".goldTitle", id + ".silverTitle", id + ".bronzeTitle" })
+        string[] levels = [".bronzeTitle", ".silverTitle", ".goldTitle"];
+        foreach (string key in levels.Select(l => id + l).Prepend(id + levels[least]).Prepend(id + ".title"))
             if (LocString.Exists("badges", key)) return new LocString("badges", key).GetFormattedText();
         return Entry(id);
     }
@@ -134,6 +136,9 @@ internal static class GameNames
         _ when its.Kind == PickKind.Fight => (its.Group == "boss" ? Loaded("ui/run_history/" + its.What[(its.What.IndexOf('.') + 1)..].ToLowerInvariant() + ".png") : null) ?? Loaded("ui/run_history/" + (its.Group.Length > 0 ? its.Group : "monster") + ".png"),
         _ => null,
     });
+
+    /// <summary>What the game draws a badge of that level on. Null: any level is asked for.</summary>
+    public static Texture2D? MedalOf(int least) => least == 0 ? null : Picture(() => Loaded("ui/game_over_screen/badge_" + (least == 1 ? "silver" : "gold") + ".png"));
 
     private static Texture2D? Loaded(string image) => ImageHelper.GetImagePath(image) is var path && ResourceLoader.Exists(path) ? PreloadManager.Cache.GetTexture2D(path) : null;
 
