@@ -219,8 +219,8 @@ internal sealed class DetailsScreen : Page
             }
         }
         catch (Exception ex) { ModEntry.LogError($"The game could not read a run: {ex.GetType().Name}"); }
-        // The game's page would rename it. A run of another computer is only there with a tape, through Cairn Playback.
-        _open.Visible = !newer && (run.Synced == null || taped != null);
+        // The game's page would rename its own file. One of another computer is listed there by Cairn Sync, which reads it as this page does.
+        _open.Visible = !newer || run.Synced != null;
         // A damaged file, or one of a newer version that this one can't make sense of. What the list knows of the run is shown all the same.
         if (_history == null || _history.Players.Count == 0)
         {
@@ -582,7 +582,7 @@ internal sealed class DetailsScreen : Page
         if (_run is not { } run) return;
         var page = _stack.PushSubmenuType<NRunHistory>();
         // The page opens at the newest run and has no call for another one.
-        int at = ((List<string>)AccessTools.Field(typeof(NRunHistory), "_runNames").GetValue(page)!).FindIndex(n => n == run.File || Path.GetFileName(n) == run.File);
+        int at = ((List<string>)AccessTools.Field(typeof(NRunHistory), "_runNames").GetValue(page)!).FindIndex(n => n == run.File || Path.GetFileName(n) == run.File || run.Synced is { } its && n.StartsWith("cairnsync:", StringComparison.Ordinal) && n.EndsWith("_" + its, StringComparison.Ordinal));
         if (at > 0) _ = (Task)AccessTools.Method(typeof(NRunHistory), "RefreshAndSelectRun").Invoke(page, [at])!;
         else if (at < 0) ModEntry.LogError("Run History doesn't list the run.");
     });

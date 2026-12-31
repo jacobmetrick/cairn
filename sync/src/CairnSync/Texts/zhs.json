@@ -18,7 +18,7 @@
   "connect.was": "存档{0}的连接已断开，原用户：{1}",
   "connect.server": "服务器：{0}",
   "connect.other_profiles": "要连接其他存档，请在主菜单中切换到该存档，然后回到这里。",
-  "connect.copies": "你其他电脑上的所有对局都会显示在 Cairn History 中；安装 Cairn Playback 后，有录像的对局也会显示在游戏自带的“历史记录”页面中。断开连接后，这些同步来的副本会从这台电脑上移除；服务器上的对局不会被删除。",
+  "connect.copies": "你其他电脑上的所有对局都会显示在游戏自带的“历史记录”页面中；如果安装了 Cairn History，也会显示在它的列表中。点击“断开连接”后，这些同步来的副本会从这台电脑上移除；服务器上的对局不会被删除。",
   "connect.disconnect": "断开连接",
   "connect.no_profile": "目前无法确定正在使用哪个存档，因此无法连接。",
   "connect.bad_address": "这不是有效的服务器地址。地址的格式类似 cairn.example.com。",

@@ -21,3 +21,5 @@ Cairn History shows the runs of all of a player's computers, but knows no server
 **Stars and notes.** Each mod writes only its own storage. Cairn History keeps them in `marks.json`, which Cairn Sync reads; Cairn Sync keeps what the server says, and what both sides last agreed on.
 `RunMarks.Merge` (`../../src/Cairn.Mods/RunMarks.cs`), which both mods run, decides from these three: whichever side changed wins, and if both notes changed, both texts are kept. What is new here Cairn Sync sends;
 what is new on the server Cairn History writes to its file and then says so with `Agree`. A missing `marks.json` is a new installation, not a player who took everything back.
+
+**In the game's Run History** Cairn Sync lists a run of another computer as `cairnsync:<start>_<run>`, with the `run` of `Runs()` (`HistoryList`). Cairn History opens the page at a run by the end of that name. A run that is there already isn't added, so it knows the names `<start>.run` (the game) and `cairn:<start>_<seed>` (Cairn Playback).

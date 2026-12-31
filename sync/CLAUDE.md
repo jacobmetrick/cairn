@@ -25,6 +25,8 @@ Sync"; both are final. Design: `../docs/design/server-design/gemini-server-desig
   a thousand files. `s/<user>.json` says what the server has. First it is brought up to date, then what is missing is fetched, so a launch that ends early loses nothing. One `Copies` for each user in a launch, from `Syncer.CopiesOf`.
   "Only the newest" copies the 100 newest tapes; `.run` files always come, and so do tapes of runs that have none. Names are short, as the game's
   storage takes 72 characters. A server's file name is never used unchecked.
+- **The game's Run History** (`InRunHistory`, `HistoryList`): while the page opens, the runs of other computers are added to the names it asks the game for, by when they began, and a page of one of them is read from the copy here. Patched after Cairn
+  Playback, so that a run it draws from a tape isn't there twice. Nothing is written into the game's folder.
 - **Stars, notes, fetching and links** are for Cairn History, through `SyncDoor` (`docs/SYNC-DOOR.md`), found by name. Its file is only read here.
 - **The right to make links** is asked for only when the player presses "Allow links": other mods can read the token.
 - **The notices** (`Notice`, `Dismissals`; the user's rules, 2026-12-29): in the main menu while runs can't be sent without the player: no profile was ever connected, or the

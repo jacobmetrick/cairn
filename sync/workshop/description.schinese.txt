@@ -1,13 +1,13 @@
 [b]注意：本中文说明和模组的中文界面均由机器自动翻译，未经母语者审校，可能存在不准确之处，请以英文版为准。如发现错误，欢迎到 [url=https://discord.gg/7YFtcpJ8Bk]Cairn Discord 服务器[/url]告诉我们。[/b]
 
-将你的对局保存到 Cairn 服务器上，并同步到你的其他电脑。[b]Cairn History[/b] 会在一个列表中显示所有对局；由 [b]Cairn Recorder[/b] 录制的对局可用 [b]Cairn Playback[/b] 回放。
+将你的对局保存到 Cairn 服务器上，并同步到你的其他电脑。它们会显示在游戏自带的“历史记录”页面和 [b]Cairn History[/b] 中；由 [b]Cairn Recorder[/b] 录制的对局可用 [b]Cairn Playback[/b] 回放。
 
 [b]使用此模组需要一台 Cairn 服务器，由你或朋友自行搭建。[/b]没有公共服务器。没有服务器时，此模组不起任何作用。搭建服务器需要一台始终开机的电脑、Docker 以及你自己的域名：[url=https://github.com/jacobmetrick/cairn/blob/main/server/deploy/README.md]如何搭建 Cairn 服务器（英文）[/url]。
 
 [h2]功能[/h2]
 [list]
 [*]每局结束后，自动在后台将对局发送到服务器。如果无法连接到服务器，对局会先保留在你的电脑上，稍后再发送。
-[*][b]在你的所有电脑上查看对局：[/b]安装 Cairn History 后，其他电脑上的每一局都会与这台电脑上的对局显示在同一个列表中，没有录像的对局也不例外。未安装 Cairn History 时，Cairn Playback 仍会把有录像的对局添加到游戏自带的“历史记录”页面中。
+[*][b]在你的所有电脑上查看对局：[/b]其他电脑上的每一局都会显示在游戏自带的“历史记录”页面中，与这台电脑上的对局一起按时间排列，同一局不会重复出现。安装 Cairn History 后，它的列表中也会显示这些对局。
 [*]你在 Cairn History 中为对局添加的[b]星标和备注[/b]在你的所有电脑上都相同。为此服务器需要 1.2 或更新的版本。
 [*][b]公开链接：[/b]在 Cairn History 中为录像创建任何人都能打开的链接，并可随时撤销。
 [*][b]节省空间：[/b]可以设置为只同步最新的 100 份录像。想播放其他录像时，可在 Cairn History 中下载。
@@ -25,7 +25,7 @@
 
 [h2]需求与兼容性[/h2]
 [list]
-[*]需要 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3858283570]Cairn Recorder[/url] 来录制对局。回放录像需要 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3858288988]Cairn Playback[/url]；要查看没有录像的对局，需要 Cairn History。
+[*]需要 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3858283570]Cairn Recorder[/url] 来录制对局。回放录像需要 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3858288988]Cairn Playback[/url]。
 [*]支持《杀戮尖塔 2》v0.111、v0.114 和 v0.115，即 Steam 上的默认版本和 public-beta 分支。
 [*]标记为不影响游戏玩法：队友无需安装。可随时安全地添加或移除。
 [*]未完成的对局不会发送。

@@ -346,7 +346,10 @@ internal sealed class Copies
         }
     }
 
-    // ---- For Cairn History ----
+    // ---- For the game's Run History (InRunHistory) and Cairn History ----
+
+    /// <summary>The runs whose run file is copied here.</summary>
+    public List<HistoryCopy> InHistory() { lock (_lock) return _index.Runs.Where(r => r.Value.Copy.Length > 0).Select(r => new HistoryCopy(r.Key, r.Value.Start, r.Value.Seed)).ToList(); }
 
     /// <summary>All runs of the server, as <see cref="SyncDoor.Runs"/> gives them out.</summary>
     public JsonArray Describe()

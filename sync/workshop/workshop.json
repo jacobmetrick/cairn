@@ -5,5 +5,5 @@
     "Utility",
     "QoL"
   ],
-  "changeNote": "- New: with the Cairn History mod, all runs from your other computers appear in one list, also those without a recording.\n- New: stars and notes from Cairn History are kept the same on all your computers (server version 1.2 or newer).\n- New: make a public link to a tape from Cairn History, after you allow it in this mod's settings.\n- New: a setting to copy only the 100 newest tapes."
+  "changeNote": "- New: all runs from your other computers appear in Run History, also those without a recording, and in the new Cairn History mod.\n- New: stars and notes from Cairn History are kept the same on all your computers (server version 1.2 or newer).\n- New: make a public link to a tape from Cairn History, after you allow it in this mod's settings.\n- New: a setting to copy only the 100 newest tapes."
 }

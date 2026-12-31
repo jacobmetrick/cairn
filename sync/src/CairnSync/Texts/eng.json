@@ -18,7 +18,7 @@
   "connect.was": "Profile {0} was connected as {1}",
   "connect.server": "Server: {0}",
   "connect.other_profiles": "To connect another profile, switch to it in the main menu and come back here.",
-  "connect.copies": "All runs of your other computers appear in Cairn History, and those with a tape also in Run History with Cairn Playback. Disconnecting removes these copies here, never from the server.",
+  "connect.copies": "All runs of your other computers appear in Run History, and in Cairn History if you have it. Disconnecting removes these copies here, never from the server.",
   "connect.disconnect": "Disconnect",
   "connect.no_profile": "The game's profile could not be read, so nothing can be connected now.",
   "connect.bad_address": "This is not a server address. It looks like cairn.example.com.",
