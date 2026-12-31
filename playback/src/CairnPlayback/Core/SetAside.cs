@@ -9,7 +9,8 @@ namespace CairnPlayback.Core
     /// <summary>
     /// Tapes that could not be read or drawn, set aside (docs/SAFE-TO-OPEN.md section 3): Run History doesn't try them again at each
     /// opening. The file stays where it is; a tape is tried again when it changed (a growing tape) or when
-    /// <see cref="Build"/> did (another Playback or game may read it). Game-free; kept as JSON in Playback's storage.
+    /// <see cref="Build"/> did (another Playback or game may read it). Game-free; kept as JSON in Playback's storage. <see cref="Why"/> is
+    /// also asked in the background, while the tapes are listed.
     /// </summary>
     public sealed class SetAside
     {
@@ -39,25 +40,31 @@ namespace CairnPlayback.Core
         public int Count => _why.Count;
 
         /// <summary>Why the tape is set aside, or null.</summary>
-        public string Why(string location, long size) => _why.GetValueOrDefault(Key(location, size));
+        public string Why(string location, long size) { lock (_why) return _why.GetValueOrDefault(Key(location, size)); }
 
         /// <summary>Sets a tape aside; true when it was not yet (the list is to be written).</summary>
         public bool Add(string location, long size, string why)
         {
             string key = Key(location, size);
-            if (_why.ContainsKey(key) || _why.Count >= Most) return false;
-            _why[key] = TapeText.Plain(why);
-            return true;
+            lock (_why)
+            {
+                if (_why.ContainsKey(key) || _why.Count >= Most) return false;
+                _why[key] = TapeText.Plain(why);
+                return true;
+            }
         }
 
         /// <summary>A tape imported again gets another try.</summary>
         public bool Forget(string location)
         {
-            var keys = _why.Keys.Where(k => k.StartsWith(location + "|", StringComparison.Ordinal)).ToList();
-            foreach (string k in keys) _why.Remove(k);
-            return keys.Count > 0;
+            lock (_why)
+            {
+                var keys = _why.Keys.Where(k => k.StartsWith(location + "|", StringComparison.Ordinal)).ToList();
+                foreach (string k in keys) _why.Remove(k);
+                return keys.Count > 0;
+            }
         }
 
-        public string ToJson() => JsonSerializer.Serialize(new { build = Build, tapes = _why });
+        public string ToJson() { lock (_why) return JsonSerializer.Serialize(new { build = Build, tapes = _why }); }
     }
 }

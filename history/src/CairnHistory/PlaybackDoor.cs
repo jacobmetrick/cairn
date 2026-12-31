@@ -31,6 +31,8 @@ internal static class PlaybackDoor
     }
 
     public static IReadOnlyList<TapedRun> Runs() => TapedRun.Read(Of<Func<string>>("Runs")());
+    /// <summary>The same as text, looked at in the background.</summary>
+    public static void RunsLater(Action<string> done) => Of<Action<Action<string>>>("RunsLater")(done);
     public static string? RunFile(string run) => Of<Func<string, string?>>("RunFile")(run);
     public static SeatTape? Seat(string run, ulong[] players, ulong player) => SeatTape.Read(Of<Func<string, ulong[], ulong, string?>>("Seat")(run, players, player));
     public static void Show(string? run, ulong[] players) => Of<Action<string?, ulong[]>>("Show")(run, players);

@@ -397,14 +397,56 @@ internal static class RunHistoryTapes
     /// <summary>The tapes from Playback's sources (headers and indexes only), matched with the game's history.</summary>
     internal static void Rescan()
     {
+        _scans++;
         PlayerNames.RefreshCache();
-        _rows = TapeShelf.List(PlaybackStorage.Sources(), PlaybackStorage.Aside.Why, PlaybackStorage.PutAside);
+        Take(TapeShelf.List(PlaybackStorage.Sources(), PlaybackStorage.Aside.Why, PlaybackStorage.PutAside));
+    }
+
+    private static int _scans;
+
+    private static void Take(List<TapeRow> rows)
+    {
+        _rows = rows;
         var names = SaveManager.Instance.GetAllRunHistoryNames();
         _runs = RunHistoryShelf.Runs(names, _rows, SeedOfRunFile);
         ModEntry.Log($"Run History: {_rows.Count} tape(s), {_runs.Count} run(s), {_runs.Count(r => r.HasRunFile)} with a .run file.");
     }
 
-    private static readonly Dictionary<string, string?> RunFileSeeds = new();
+    /// <summary>The same with the files read in the background. Reading some twenty tapes takes a third of a second, in which the game would stand still.</summary>
+    /// <param name="done">On the game's thread. If it failed, what was known before is still there.</param>
+    internal static void RescanLater(Action done)
+    {
+        int scan = ++_scans;
+        PlayerNames.RefreshCache();
+        var sources = PlaybackStorage.Sources();
+        var aside = PlaybackStorage.Aside;
+        var names = SaveManager.Instance.GetAllRunHistoryNames().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _ = Task.Run(() =>
+        {
+            List<TapeRow>? rows = null;
+            var failed = new List<(string Path, long Size, string Why)>();
+            try
+            {
+                rows = TapeShelf.List(sources, aside.Why, (path, size, why) => failed.Add((path, size, why)));
+                // Known when they are asked for.
+                foreach (string file in rows.Select(r => r.StartTime + RunHistoryShelf.RunExtension).Distinct().Where(names.Contains)) SeedOfRunFile(file);
+            }
+            catch (Exception ex) { ModEntry.LogError($"Run History: listing the tapes failed: {ex.GetType().Name}"); }
+            Callable.From(() =>
+            {
+                try
+                {
+                    foreach (var (path, size, why) in failed) PlaybackStorage.PutAside(path, size, why);
+                    // Unless they were listed again meanwhile.
+                    if (rows != null && scan == _scans) Take(rows);
+                }
+                catch (Exception ex) { ModEntry.LogError($"Run History: listing the tapes failed: {ex}"); }
+                done();
+            }).CallDeferred();
+        });
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string?> RunFileSeeds = new();
 
     /// <summary>The seed of the game's <c>.run</c> of that name, read once. Not by the game's loader: it renames a file it can't read, such as one of a newer game version.</summary>
     private static string? SeedOfRunFile(string name)

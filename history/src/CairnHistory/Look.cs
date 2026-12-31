@@ -149,6 +149,21 @@ internal static class Look
         (from.FocusNeighborRight, from.FocusNeighborBottom) = ((right ?? from).GetPath(), (down ?? from).GetPath());
     }
 
+    /// <summary>The ways from the control that has the focus to those around it in the same part of the page (<see cref="Steps"/>), and out of it where there is none on that side. For parts whose controls come, go and wrap: asked in each frame.</summary>
+    public static void Steer(Control focused, Control part, Control? left, Control? up, Control? right, Control? down)
+    {
+        var others = Pressable(part).Where(c => c != focused).ToList();
+        var places = others.Select(PlaceOf).ToList();
+        var from = PlaceOf(focused);
+        Control? To(Way way, Control? without) => Steps.Next(from, places, way) is { } next ? others[next] : without;
+        Ways(focused, To(Way.Left, left), To(Way.Up, up), To(Way.Right, right), To(Way.Down, down));
+
+        static Place PlaceOf(Control c) { var r = c.GetGlobalRect(); return new Place(r.Position.X, r.Position.Y, r.End.X, r.End.Y); }
+    }
+
+    /// <summary>All that can have the focus now, from the top.</summary>
+    public static IEnumerable<Control> Pressable(Node of) => of.GetChildren().OfType<Control>().Where(c => c.Visible).SelectMany(c => c.FocusMode == Control.FocusModeEnum.All ? Pressable(c).Prepend(c) : Pressable(c));
+
     /// <summary>Takes the children away now, not at the end of the frame, so that new ones can have their names.</summary>
     public static void Empty(Node of)
     {

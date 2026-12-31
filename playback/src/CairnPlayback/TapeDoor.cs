@@ -24,7 +24,14 @@ public static class TapeDoor
     public static string Runs()
     {
         RunHistoryTapes.Rescan();
-        return new JsonArray(RunHistoryTapes.Runs.Select(r => (JsonNode)new JsonObject
+        return RunsNow();
+    }
+
+    /// <summary>The same, with the tapes read in the background. <c>done</c> is called on the game's thread.</summary>
+    public static void RunsLater(Action<string> done) => RunHistoryTapes.RescanLater(() => done(RunsNow()));
+
+    private static string RunsNow() =>
+        new JsonArray(RunHistoryTapes.Runs.Select(r => (JsonNode)new JsonObject
         {
             ["run"] = r.Name, ["start"] = r.StartTime, ["seed"] = r.Seed, ["run_file"] = r.HasRunFile, ["branch"] = r.Branch ? r.SortTime : null, ["in_progress"] = r.Seats.All(s => s.InProgress),
             ["tapes"] = new JsonArray(r.Seats.Select(s => (JsonNode)new JsonObject
@@ -32,7 +39,6 @@ public static class TapeDoor
                 ["tape"] = s.Path, ["player"] = s.LocalNetId?.ToString(System.Globalization.CultureInfo.InvariantCulture), ["size"] = s.Size, ["own"] = s.Own,
             }).ToArray()),
         }).ToArray()).ToJsonString();
-    }
 
     /// <summary>What the game's run file of a run without one would say, from its tape. Null: it can't be made.</summary>
     public static string? RunFile(string run)

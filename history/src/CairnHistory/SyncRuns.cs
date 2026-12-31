@@ -32,7 +32,6 @@ internal static class SyncWay
     public static void LinkOf(string profile, string run, string tape, Action<string?, string?> done) => Of<Action<string, string, string, Action<string?, string?>>>("LinkOf")(profile, run, tape, done);
     public static void EndLinks(string profile, string run, string tape, Action<string?> done) => Of<Action<string, string, string, Action<string?>>>("EndLinks")(profile, run, tape, done);
     public static void Listen(Action changed) => Of<Action<Action>>("Listen")(changed);
-    public static void Unlisten(Action changed) => Of<Action<Action>>("Unlisten")(changed);
 
     private static T Of<T>(string name) where T : Delegate => _door!.GetMethod(name, BindingFlags.Public | BindingFlags.Static)!.CreateDelegate<T>();
 }
@@ -40,7 +39,7 @@ internal static class SyncWay
 /// <summary>What the server has of the open profile's user: runs of other computers, and what is known there of those the game has. Made on a background thread, then only read.</summary>
 internal sealed class SyncRuns
 {
-    public static readonly SyncRuns None = new(null, [], []);
+    public static readonly SyncRuns None = new(null, "", [], []);
 
     /// <summary>What was read in this launch, for each of the game's profiles.</summary>
     private static readonly Dictionary<string, LocalRuns> Known = new(StringComparer.Ordinal);
@@ -55,9 +54,13 @@ internal sealed class SyncRuns
     public IReadOnlyList<string> Computers { get; }
     public bool Connected => _profile != null;
 
-    private SyncRuns(string? profile, IReadOnlyList<SyncedRun> all, Dictionary<string, LocalRun> only)
+    /// <summary>What Cairn Sync said, to know whether it says something else.</summary>
+    private readonly string _said;
+    public bool IsSame(SyncRuns other) => _profile == other._profile && _said == other._said && Only.Keys.SequenceEqual(other.Only.Keys);
+
+    private SyncRuns(string? profile, string said, IReadOnlyList<SyncedRun> all, Dictionary<string, LocalRun> only)
     {
-        (_profile, All, Only) = (profile, all, only);
+        (_profile, _said, All, Only) = (profile, said, all, only);
         foreach (var run in all) _of.TryAdd(run.Key, run);
         Computers = all.SelectMany(r => r.Computers).Distinct().Order(StringComparer.CurrentCultureIgnoreCase).ToList();
     }
@@ -73,7 +76,7 @@ internal sealed class SyncRuns
         if (!Known.TryGetValue(profile, out var known)) Known[profile] = known = new LocalRuns(run => SyncWay.RunFile(profile, run), mine);
         var only = new Dictionary<string, LocalRun>(StringComparer.Ordinal);
         foreach (var run in known.Update(all.Where(r => r.Copy && !here.Contains(r.Key)).Select(r => r.Run).ToList(), (_, _) => { })) only.TryAdd(Marks.KeyOf(run), run with { File = "sync:" + run.File, Synced = run.File });
-        return new SyncRuns(profile, all, only);
+        return new SyncRuns(profile, json, all, only);
     }
 
     /// <summary>The run file of one of <see cref="Only"/>, as the game wrote it. Null: it is none of them, or it is gone.</summary>

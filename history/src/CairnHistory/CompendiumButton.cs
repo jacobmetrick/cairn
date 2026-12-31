@@ -41,6 +41,8 @@ internal static class CompendiumWithoutRuns
     }
 
     internal static bool HasOthers() =>
-        OpenProfile.Now(ModEntry.LogError) is { } profile && SyncWay.IsThere && SyncWay.Runs(profile.Folder) is { } runs && SyncedRun.Read(runs).Count > 0
+        // Read already, most often.
+        AllRuns.List.Count > 0 && AllRuns.Profile?.Folder == OpenProfile.Now(ModEntry.LogError)?.Folder
+        || OpenProfile.Now(ModEntry.LogError) is { } profile && SyncWay.IsThere && SyncWay.Runs(profile.Folder) is { } runs && SyncedRun.Read(runs).Count > 0
         || PlaybackDoor.Look() == PlaybackDoor.State.Ready && PlaybackDoor.Runs().Count > 0;
 }

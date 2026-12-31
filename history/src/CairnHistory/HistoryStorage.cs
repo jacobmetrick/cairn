@@ -24,8 +24,8 @@ internal sealed class HistoryConfig
     /// <summary>English texts whatever the game's language.</summary>
     [JsonPropertyName("keep_english")] public bool KeepEnglish { get; set; }
 
-    /// <summary>The sections of the filters that the player closed (<see cref="FilterKind"/>).</summary>
-    [JsonPropertyName("closed_filters")] public List<string> ClosedFilters { get; set; } = [];
+    /// <summary>The sections of the filters that the player opened (<see cref="FilterKind"/>). All are closed at first.</summary>
+    [JsonPropertyName("open_filters")] public List<string> OpenFilters { get; set; } = [];
 
     /// <summary>The runs as faces side by side, and not as a list.</summary>
     [JsonPropertyName("grid")] public bool Grid { get; set; }

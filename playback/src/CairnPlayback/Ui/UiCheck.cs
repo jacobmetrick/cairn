@@ -529,11 +529,13 @@ internal static partial class UiCheck
                 await Frames(2);
                 return cm.IsUsingDirectionalNavigation ? null : "controller mode not set";
             }
-            case "pad": // pad:BUTTON: a controller's button pressed and let go (Godot's JoyButton: RightStick), through the game's input
+            case "pad": // pad:BUTTON[:SECONDS]: a controller's button pressed, held so long and let go (Godot's JoyButton: RightStick), through the game's input
             {
-                if (!Enum.TryParse<JoyButton>(arg, out var padButton)) return $"no controller button '{arg}'";
+                var pad = arg.Split(':');
+                if (!Enum.TryParse<JoyButton>(pad[0], out var padButton)) return $"no controller button '{arg}'";
                 Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = padButton, Pressed = true });
                 await Frames(3);
+                if (pad.Length > 1) await WaitAsync(() => false, double.Parse(pad[1], CultureInfo.InvariantCulture));
                 Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = padButton, Pressed = false });
                 await Frames(3);
                 return null;

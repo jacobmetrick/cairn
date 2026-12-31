@@ -156,7 +156,7 @@ internal sealed class DetailsScreen : Page
     protected override void OnSubmenuHidden()
     {
         base.OnSubmenuHidden();
-        Part("the players' names", () => { if (HistoryScreen.Tapes.Playback == PlaybackDoor.State.Ready) PlaybackDoor.Show(null, []); });
+        Part("the players' names", () => { if (AllRuns.Tapes.Playback == PlaybackDoor.State.Ready) PlaybackDoor.Show(null, []); });
     }
 
     // ---- What the player says of it ----
@@ -212,7 +212,7 @@ internal sealed class DetailsScreen : Page
         try
         {
             // Not through the game's own LoadRunHistory: it renames a file that it can't read, such as one of a newer game version, and the run is gone from its history.
-            if ((TapeRuns.FileOf(run) ?? HistoryScreen.Synced.FileOf(run) ?? (run.Synced == null && OpenProfile.Now(ModEntry.LogError) is { } profile && new GameRunFiles().Read(profile, run.File) is { } file ? System.Text.Encoding.UTF8.GetString(file) : null)) is { } json)
+            if ((TapeRuns.FileOf(run) ?? AllRuns.Synced.FileOf(run) ?? (run.Synced == null && OpenProfile.Now(ModEntry.LogError) is { } profile && new GameRunFiles().Read(profile, run.File) is { } file ? System.Text.Encoding.UTF8.GetString(file) : null)) is { } json)
             {
                 newer = SaveMigrations.IsNewer<RunHistory>(json);
                 _history = SaveMigrations.Read<RunHistory>(json, out _);
@@ -236,7 +236,7 @@ internal sealed class DetailsScreen : Page
         // In a tape the players have other numbers than their account's.
         if (TapeRuns.FileOf(run) != null) me = taped?.Tapes.Select(t => t.Player).FirstOrDefault(p => p != null) ?? 0;
         else try { me = PlatformUtil.GetLocalPlayerId(_history.PlatformType); } catch (Exception) { } // Steam is off
-        Part("the players' names", () => { if (HistoryScreen.Tapes.Playback == PlaybackDoor.State.Ready) PlaybackDoor.Show(taped?.Run, _history.Players.Select(p => p.Id).ToArray()); });
+        Part("the players' names", () => { if (AllRuns.Tapes.Playback == PlaybackDoor.State.Ready) PlaybackDoor.Show(taped?.Run, _history.Players.Select(p => p.Id).ToArray()); });
         NRunHistoryPlayerIcon? mine = null;
         foreach (var player in _history.Players)
             Part("a seat", () =>
@@ -306,7 +306,7 @@ internal sealed class DetailsScreen : Page
         _lines.AddChild(Look.Label(string.Join("  ·  ", facts), 22, Look.Cream));
 
         var last = Look.Row(0);
-        last.AddChild(Look.Label(string.Join("  ·  ", GameNames.Date(run.Start), GameNames.Clock(run.Start), summary.GameVersion) + "  ·  " + (HistoryScreen.Synced is { Computers.Count: > 1 } synced && synced.Of(run)?.Computers is { Count: > 0 } computers ? string.Join(", ", computers) + "  ·  " : ""), 20, Look.Muted));
+        last.AddChild(Look.Label(string.Join("  ·  ", GameNames.Date(run.Start), GameNames.Clock(run.Start), summary.GameVersion) + "  ·  " + (AllRuns.Synced is { Computers.Count: > 1 } synced && synced.Of(run)?.Computers is { Count: > 0 } computers ? string.Join(", ", computers) + "  ·  " : ""), 20, Look.Muted));
         Button seed = null!;
         seed = Look.Plain(SeedName, Texts.Get("details.seed", summary.Seed), () => { DisplayServer.ClipboardSet(summary.Seed); seed.Text = Texts.Get("details.seed_copied", summary.Seed); }, Look.Muted, 20);
         seed.TooltipText = Texts.Get("details.copy_seed");
@@ -405,9 +405,9 @@ internal sealed class DetailsScreen : Page
             }
             _tape = PlaybackDoor.Seat(_taped.Run, ids, id);
         }
-        var there = _run is { } shown && HistoryScreen.Synced.Of(shown) is { OnServer: true } synced ? synced : null;
+        var there = _run is { } shown && AllRuns.Synced.Of(shown) is { OnServer: true } synced ? synced : null;
         // Playing needs Playback, and so does the point of fetching.
-        (_fetch.Visible, _fetch.Disabled) = (_tape == null && there?.Tapes.Any(t => !t.Here) == true && HistoryScreen.Tapes.Playback == PlaybackDoor.State.Ready, false);
+        (_fetch.Visible, _fetch.Disabled) = (_tape == null && there?.Tapes.Any(t => !t.Here) == true && AllRuns.Tapes.Playback == PlaybackDoor.State.Ready, false);
         _shared = _tape != null ? there?.Tapes.FirstOrDefault(t => t.Name == _tape.Tape[(_tape.Tape.LastIndexOf('/') + 1)..]) : there?.Tapes.FirstOrDefault();
         _link.Visible = _shared?.Shareable == true;
         (_play.Visible, _file.Visible) = (_tape != null, _tape != null);
@@ -415,7 +415,7 @@ internal sealed class DetailsScreen : Page
         _play.Modulate = new Color(1, 1, 1, _play.Disabled ? 0.45f : 1);
         // Without Playback nothing here plays, but a tape is worth telling of.
         _tapeSays.Text = _tapeSays.TooltipText = _tape != null ? _tape.Why ?? Texts.Get(_tape.Watch > 0 ? "tape.watch" : "tape.floors")
-            : _run != null && HistoryScreen.HasTape(_run) ? Texts.Get(HistoryScreen.Tapes.Playback switch { PlaybackDoor.State.Ready => _fetch.Visible ? "tape.on_server" : "tape.not_ready", PlaybackDoor.State.Missing => "tape.needs_playback", PlaybackDoor.State.Old => "tape.old_playback", _ => "tape.playback_off" }) : "";
+            : _run != null && AllRuns.HasTape(_run) ? Texts.Get(AllRuns.Tapes.Playback switch { PlaybackDoor.State.Ready => _fetch.Visible ? "tape.on_server" : "tape.not_ready", PlaybackDoor.State.Missing => "tape.needs_playback", PlaybackDoor.State.Old => "tape.old_playback", _ => "tape.playback_off" }) : "";
     }
 
     /// <summary>The tape a link would lead to.</summary>
@@ -444,7 +444,7 @@ internal sealed class DetailsScreen : Page
     /// <summary>Asks for the link there is, makes one and copies it, or ends all there are.</summary>
     private void Link(LinkWish wish) => HistoryScreen.Safely("a link", () =>
     {
-        if (_run is not { } run || _shared is not { } tape || HistoryScreen.Synced is not { } synced || synced.Of(run) is not { } its) return;
+        if (_run is not { } run || _shared is not { } tape || AllRuns.Synced is not { } synced || synced.Of(run) is not { } its) return;
         (_linkSays.Text, _linkSays.Visible, _makeLink.Disabled, _endLink.Disabled) = (Texts.Get("link.asking"), true, true, true);
         void Answer(string? url, string? why) => HistoryScreen.Safely("a link", () =>
         {
@@ -454,7 +454,8 @@ internal sealed class DetailsScreen : Page
             _linkSays.Text = why ?? (url != null ? Texts.Get(wish == LinkWish.Make ? "link.copied" : "link.there", url) : wish == LinkWish.End ? Texts.Get("link.ended") : "");
             _linkSays.Visible = _linkSays.Text.Length > 0;
             _endLink.Visible = url != null || wish == LinkWish.End && why != null;
-            Popup.Focus(url != null || why != null || wish == LinkWish.See ? _makeLink : _link);
+            // Revoked: its button is gone.
+            if (wish == LinkWish.End && why == null) Popup.Focus(_makeLink);
         });
         if (wish == LinkWish.End) synced.EndLinks(its.Run, tape.Name, why => Answer(null, why));
         else if (wish == LinkWish.Make) synced.Link(its.Run, tape.Name, Answer);

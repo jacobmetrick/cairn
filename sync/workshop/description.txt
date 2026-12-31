@@ -7,7 +7,7 @@ Keeps your runs on a Cairn Server and brings them to your other computers: all o
 [*]Sends each finished run by itself, in the background. If the server can't be reached, runs wait on your computer and are sent later.
 [*][b]Your runs on all your computers:[/b] every run from your other computers appears in Cairn History, and recorded ones also in Run History with Cairn Playback installed.
 [*][b]Stars and notes[/b] that you give runs in Cairn History are the same on all your computers. The server needs version 1.2 or newer for this.
-[*][b]Public links:[/b] from Cairn History, make a link to a tape that anyone can open, and end it whenever you like.
+[*][b]Public links:[/b] from Cairn History, make a link to a tape that anyone can open, and revoke it whenever you like.
 [*][b]Less space:[/b] a setting copies only the 100 newest tapes. The others are fetched from Cairn History when you want to play one.
 [*][b]Several people, one computer:[/b] each of the game's profiles connects to its own user, so everybody's runs stay apart.
 [*][b]Your earlier runs too:[/b] after you connect a profile, the mod asks once whether to send the runs you already have.

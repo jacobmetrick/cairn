@@ -142,7 +142,16 @@ H1 and H2 already make a mod that could be released alone. **Each Workshop uploa
 **From the user's first try (2026-12-31):**
 
 - **A press on a floor's icon did nothing.** The icon isn't one of the game's `NButton`s, as the handler expected. The UI script had pressed only the buttons below the floors. It now clicks the icons. The page also says "Press a floor to play from there", and the game's tip no longer covers the choice.
-- **A link made earlier could only be ended after copying it again.** "Make a link…" now asks the server first and offers "End the link" if there is one.
+- **A link made earlier could only be ended after copying it again.** "Make a link…" now asks the server first and offers "Revoke the link" if there is one.
+
+**From the user's second try (2026-12-31):**
+
+- **A controller fell out of what was opened over a page** ("+", the link, the floor's choices) into the page behind. Everything that opens over a page now keeps the focus until it is closed.
+- **Right from a filter's value led to the section's title.** Now it leads to the next value, and from the last one of a line to the runs.
+- **All sections of the filters are closed at first.** What the player opens stays open from launch to launch.
+- **Up or down held** goes on, faster and faster, in the list, the grid and the picker, and stops at the end.
+- **The page opens with the runs already there.** They are read while the main menu appears, and new ones are added while the page is shown. The tapes are looked at in the background: before, that stopped the game for a third of a second at each opening.
+- **"End the link" is called "Revoke the link".**
 
 ## 11. H5 as built (2026-12-31)
 

@@ -11,6 +11,7 @@ Cairn History shows which runs have a tape and plays them, but knows nothing of 
 | Call | What for |
 |---|---|
 | `Runs()` | All runs with a tape, matched with the game's run files as in Run History. Lists the tapes again |
+| `RunsLater(done)` | The same, with the tapes read in the background, so that the game doesn't stand still |
 | `RunFile(run)` | What the game's run file of a run without one would say |
 | `Seat(run, players, player)` | The tape for one of a run's players, whom to watch it as, and why it can't be played |
 | `Show(run, players)` | A page shows the run: the game's names for its players come from the tape and the Recorder's note of them. `null` when it is closed |

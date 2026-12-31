@@ -20,6 +20,7 @@
     <Compile Include="../../../src/Cairn.Mods/ModFiles.cs" Link="Cairn.Mods/ModFiles.cs" />
     <Compile Include="../../src/CairnHistory/Taped.cs" Link="History/Taped.cs" />
     <Compile Include="../../src/CairnHistory/ListColumns.cs" Link="History/ListColumns.cs" />
+    <Compile Include="../../src/CairnHistory/Steps.cs" Link="History/Steps.cs" />
     <!-- Made-up run files: the server tests' own. -->
     <Compile Include="../../../server/tests/Cairn.Server.Tests/MadeUp.cs" Link="MadeUp.cs" />
   </ItemGroup>

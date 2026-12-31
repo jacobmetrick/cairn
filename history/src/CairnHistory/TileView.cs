@@ -25,6 +25,11 @@ internal abstract class TileView<T> where T : class
     private readonly Label _empty = Look.Label("", 24, Look.Muted, wrap: true);
     private readonly List<Item> _items = [];
     private int _cursor, _hover = -1;
+    /// <summary>The direction that is held, since when it was last looked at, and how far that goes.</summary>
+    private StringName? _held;
+    private ulong _heldAt;
+    private Holding _holding = new(1);
+    private readonly Callable _frame;
 
     protected Control Content { get; } = new() { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Pass };
     protected IReadOnlyList<T> All { get; private set; } = [];
@@ -58,6 +63,7 @@ internal abstract class TileView<T> where T : class
 
     protected TileView(string name, string says, Control? head = null)
     {
+        _frame = Callable.From(() => HistoryScreen.Safely("a held key", Hold));
         Root = Look.Panel(name, 12);
         (Root.FocusMode, Root.SizeFlagsHorizontal, Root.SizeFlagsVertical) = (Control.FocusModeEnum.All, Control.SizeFlags.ExpandFill, Control.SizeFlags.ExpandFill);
         Root.AccessibilityName = says;
@@ -79,6 +85,7 @@ internal abstract class TileView<T> where T : class
         Root.GuiInput += OnKey;
         Root.FocusEntered += Repaint;
         Root.FocusExited += Repaint;
+        Root.TreeExiting += () => Let(null);
     }
 
     /// <param name="empty">Shown when there are none.</param>
@@ -127,7 +134,8 @@ internal abstract class TileView<T> where T : class
     /// <summary>Scrolls to the cursor if it is out of view.</summary>
     private void Reach(bool middle = false)
     {
-        float top = _cursor / PerLine * LineHeight, view = _scroll.Size.Y;
+        // The back button stands over the foot, except where the lines are few.
+        float top = _cursor / PerLine * LineHeight, view = _scroll.Size.Y - (Content.CustomMinimumSize.Y > _scroll.Size.Y && _scroll.Size.Y > Under + LineHeight * 2 ? Under : 0);
         if (top >= _scroll.ScrollVertical && top + LineHeight <= _scroll.ScrollVertical + view) return;
         _scroll.ScrollVertical = (int)Math.Ceiling(middle ? top - (view - LineHeight) / 2 : top < _scroll.ScrollVertical ? top : top + LineHeight - view);
     }
@@ -218,6 +226,9 @@ internal abstract class TileView<T> where T : class
         if (All.Count == 0 || e is InputEventMouse) return;
         if (Look.IsConfirm(e)) { Root.AcceptEvent(); Picked?.Invoke(All[_cursor]); return; }
         int last = All.Count - 1, per = PerLine, page = Math.Max(1, (int)(_scroll.Size.Y / LineHeight) - 1) * per;
+        var way = new[] { MegaInput.down, MegaInput.up, MegaInput.right, MegaInput.left }.FirstOrDefault(a => e.IsActionPressed(a, allowEcho: true));
+        // A held key comes again and again, a controller's button doesn't: both go on by Hold.
+        if (way != null && e.IsEcho()) { Root.AcceptEvent(); return; }
         bool Is(StringName action) => e.IsActionPressed(action, allowEcho: true);
         int to = Is(MegaInput.down) ? (_cursor / per < last / per ? Math.Min(last, _cursor + per) : last + 1) : Is(MegaInput.up) ? _cursor - per
             // Side by side, right goes on in the next line. Left leaves from the first column, as the filters are there.
@@ -228,8 +239,39 @@ internal abstract class TileView<T> where T : class
         // Past an end, the step is Godot's: it leaves for what is beside or above.
         if (to == _cursor || to < 0 || to > last) return;
         Root.AcceptEvent();
+        Go(to);
+        Let(way);
+    }
+
+    private void Go(int to)
+    {
         _cursor = to;
         Reach();
         Fill();
+    }
+
+    /// <summary>A direction is held from now on. Null: none.</summary>
+    private void Let(StringName? held)
+    {
+        (_held, _heldAt, _holding) = (held, Time.GetTicksMsec(), new Holding(Math.Min(1, 80 / LineHeight)));
+        if (Root.GetTree() is not { } tree) return;
+        bool heard = tree.IsConnected(SceneTree.SignalName.ProcessFrame, _frame);
+        if (held != null && !heard) tree.Connect(SceneTree.SignalName.ProcessFrame, _frame);
+        if (held == null && heard) tree.Disconnect(SceneTree.SignalName.ProcessFrame, _frame);
+    }
+
+    /// <summary>Goes on while the direction is held, as far as the last one: out of the view leads only a new press.</summary>
+    private void Hold()
+    {
+        if (_held is not { } way || !Root.HasFocus() || !Root.IsVisibleInTree() || All.Count == 0 || !Input.IsActionPressed(way) || !Root.GetWindow().HasFocus() && DisplayServer.GetName() != "headless") { Let(null); return; }
+        ulong now = Time.GetTicksMsec();
+        // After a frame that took long it doesn't leap.
+        int steps = _holding.After(Math.Min(0.05f, (now - _heldAt) / 1000f)), per = PerLine, last = All.Count - 1;
+        _heldAt = now;
+        if (steps == 0) return;
+        int to = way == MegaInput.down ? Math.Min(_cursor + Math.Min(steps, last / per - _cursor / per) * per, last)
+            : way == MegaInput.up ? _cursor - Math.Min(steps, _cursor / per) * per
+            : way == MegaInput.right ? Math.Min(last, _cursor + steps) : Math.Max(_cursor - _cursor % per, _cursor - steps);
+        if (to != _cursor) Go(to);
     }
 }

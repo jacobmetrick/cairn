@@ -5,7 +5,6 @@ using MegaCrit.Sts2.Core.ControllerInput;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.Screens.MainMenu;
-using MegaCrit.Sts2.Core.Platform;
 
 namespace CairnHistory;
 
@@ -21,7 +20,6 @@ internal sealed class HistoryScreen : Page
     private static RunSort _sort = RunSort.Date;
     private static bool _ascending;
 
-    internal static readonly TapeRuns Tapes = new();
     private readonly RunTable _table = new();
     private readonly RunGrid _grid = new();
     private readonly Button _view;
@@ -42,32 +40,11 @@ internal sealed class HistoryScreen : Page
     /// <summary>The run whose page was open last, since the screen was opened.</summary>
     private LocalRun? _last;
 
-    /// <summary>All runs, and those of them that the game has a file of.</summary>
-    private IReadOnlyList<LocalRun> _runs = [], _files = [];
-    /// <summary>What Cairn Sync tells of the open profile.</summary>
-    internal static SyncRuns Synced { get; private set; } = SyncRuns.None;
-    internal static bool HasTape(LocalRun run) => Tapes.Has(run) || Synced.Of(run) is { OnServer: true, Tapes.Count: > 0 };
-    internal static bool AnyTape => Tapes.Any || Synced.All.Any(r => r.OnServer && r.Tapes.Count > 0);
-    /// <summary>Cairn Sync has told of something new that isn't shown yet.</summary>
-    private bool _syncDue;
-    private bool _loading;
-    private int _tapesHere;
-    private long _lookedAt;
-    private Action? _afterTapes;
-    private readonly Action _told;
-    /// <summary>A run to open once it is known: a replay of its tape ended, or the tape was just brought in.</summary>
-    private string? _wanted;
-    private bool _reading;
-    private GameProfile? _profile;
     private static string? _asked;
-
-    /// <summary>The stars and notes, and how many runs are shown.</summary>
-    internal static readonly Marks Kept = new(() => HistoryStorage.Files.ReadText(Cairn.Mods.RunMarks.FileName), text => { try { HistoryStorage.Files.WriteText(Cairn.Mods.RunMarks.FileName, text); return true; } catch (Exception e) { ModEntry.LogError($"The notes could not be written: {e.GetType().Name}"); return false; } });
+    /// <summary>How many runs are shown.</summary>
     private int _shown;
+    /// <summary>The runs, a star or a note are others than when the list was last shown.</summary>
     private bool _changed;
-
-    /// <summary>What was read in this launch, for each of the game's profiles.</summary>
-    private static readonly Dictionary<string, LocalRuns> Known = new(StringComparer.Ordinal);
 
     protected override Control? InitialFocusedControl => View.Root;
 
@@ -77,6 +54,7 @@ internal sealed class HistoryScreen : Page
     /// <summary>Opens the screen on top of whichever of the game's screens asked. Each stack of screens gets its own: the main menu's and a run's.</summary>
     public static void OpenOn(NSubmenuStack stack)
     {
+        long began = System.Environment.TickCount64;
         var screen = stack.GetNodeOrNull<HistoryScreen>(NodeName);
         // Its fixed texts are of the language it was made in.
         if (screen != null && screen._language != Texts.Language) { foreach (var old in new NSubmenu[] { screen._details, screen._picker, screen }) { stack.RemoveChild(old); old.QueueFree(); } screen = null; }
@@ -88,20 +66,21 @@ internal sealed class HistoryScreen : Page
             stack.AddChild(screen._picker);
         }
         stack.Push(screen);
+        ModEntry.Log($"Opened in {System.Environment.TickCount64 - began} ms, {(AllRuns.Reading ? "the runs are still being read" : AllRuns.List.Count + " runs known")}.");
     }
 
-    private readonly Callable _focusMoved;
+    private readonly Callable _frame;
     private readonly Popup _sorting;
 
     private HistoryScreen() : base(NodeName)
     {
-        _focusMoved = Callable.From<Control>(FocusMoved);
+        _frame = Callable.From(() => Safely("the focus", Steer));
         _language = Texts.Language;
         _filters = new FilterPanel(_filter);
-        _details = new DetailsScreen(Kept);
+        _details = new DetailsScreen(AllRuns.Kept);
         _picker = new PickerScreen(_filter);
         _picker.Changed += Refresh;
-        _filters.PickAsked += kind => Safely("picker", () => { _stack.Push(_picker); _picker.Show(kind, _runs, () => _shown); });
+        _filters.PickAsked += kind => Safely("picker", () => { _stack.Push(_picker); _picker.Show(kind, AllRuns.List, () => _shown); });
         _filterButton = Look.Button(FilterButtonName, "", ToggleFilters, icon: Look.Funnel);
         _filterButton.AccessibilityName = _filterButton.TooltipText = Texts.Get("filters.title");
         _sortButton = Look.Button(SortButtonName, "", ToggleSorts);
@@ -178,15 +157,14 @@ internal sealed class HistoryScreen : Page
         ShowView();
         _table.SortAsked += SortBy;
         _sorting.Turned += open => { if (!open && Visible) Popup.Focus(_sortButton); };
-        Kept.Changed += Changed;
-        TreeExiting += () => Kept.Changed -= Changed;
+        AllRuns.Kept.Changed += Changed;
+        AllRuns.Changed += Reread;
+        TreeExiting += () => { AllRuns.Kept.Changed -= Changed; AllRuns.Changed -= Reread; };
         _details.FetchAsked += Fetch;
-        _told = () => Safely("Cairn Sync", () => { _syncDue = true; if (Visible) LoadSync(); });
-        TreeExiting += () => { if (SyncWay.IsThere) SyncWay.Unlisten(_told); };
-        if (SyncWay.IsThere) SyncWay.Listen(_told);
     }
 
     private void Changed() => _changed = true;
+    private void Reread() { if (Visible) Safely("the runs", Refresh); else _changed = true; }
 
     public override void OnSubmenuOpened()
     {
@@ -201,11 +179,10 @@ internal sealed class HistoryScreen : Page
         Safely("shown", () =>
         {
             Unhear();
-            GetViewport().Connect(Viewport.SignalName.GuiFocusChanged, _focusMoved);
+            GetTree().Connect(SceneTree.SignalName.ProcessFrame, _frame);
+            AllRuns.Watch(this, true);
             if (_last is { } run) View.Select(run);
-            // A star or a note may be another now.
             if (_changed) { _changed = false; Refresh(); }
-            if (_syncDue) LoadSync();
         });
     }
 
@@ -217,13 +194,14 @@ internal sealed class HistoryScreen : Page
 
     private void Unhear()
     {
-        if (GetViewport() is { } view && view.IsConnected(Viewport.SignalName.GuiFocusChanged, _focusMoved)) view.Disconnect(Viewport.SignalName.GuiFocusChanged, _focusMoved);
+        AllRuns.Watch(this, false);
+        if (GetTree() is { } tree && tree.IsConnected(SceneTree.SignalName.ProcessFrame, _frame)) tree.Disconnect(SceneTree.SignalName.ProcessFrame, _frame);
     }
 
-    /// <summary>The sort choices lie over the list, so they go when the focus does.</summary>
-    private void FocusMoved(Control to)
+    /// <summary>The filters' ways, as they fold and wrap.</summary>
+    private void Steer()
     {
-        if (_sorting.IsOpen && to != _sortButton && !_sorts.IsAncestorOf(to)) _sorting.Close();
+        if (_filters.Root.Visible && NControllerManager.Instance?.IsUsingDirectionalNavigation == true && GetViewport()?.GuiGetFocusOwner() is { } focused) _filters.Steer(focused, View.Root);
     }
 
     internal static void Safely(string what, Action action)
@@ -234,167 +212,35 @@ internal sealed class HistoryScreen : Page
 
     // ---- The runs ----
 
-    /// <summary>Reads what isn't known yet, in the background. The screen can be used, and closed, meanwhile.</summary>
+    /// <summary>What is known of the open profile is shown at once, and what is new since comes with <see cref="AllRuns.Changed"/>.</summary>
     private void Read()
     {
-        if (_reading) return;
-        var profile = OpenProfile.Now(ModEntry.LogError);
-        if (_profile?.Folder != profile?.Folder)
-        {
-            // Another profile's runs are asked something else. A new screen for the same one goes on with what was asked.
-            if (profile?.Folder != _asked) _filter.Clear();
-            (_profile, _asked, _runs, _files, Synced) = (profile, profile?.Folder, [], [], SyncRuns.None);
-        }
-        if (profile == null) { Refresh(); return; }
-        if (!Known.TryGetValue(profile.Folder, out var known))
-        {
-            var files = new GameRunFiles();
-            Known[profile.Folder] = known = new LocalRuns(name => files.Read(profile, name), Mine);
-        }
-        (_reading, _syncDue) = (true, false);
-        var mine = Mine;
+        AllRuns.Read();
+        // Another profile's runs are asked something else. A new screen for the same one goes on with what was asked.
+        if (AllRuns.Profile?.Folder is var profile && profile != _asked) { _filter.Clear(); _asked = profile; }
         Refresh();
-        _count.Text = Texts.Get("runs.reading");
-        var names = new GameRunFiles().Names(profile);
-        long began = System.Environment.TickCount64;
-        _ = Task.Run(() =>
-        {
-            IReadOnlyList<LocalRun>? runs = null;
-            var synced = SyncRuns.None;
-            try { runs = known.Update(names, (done, of) => Later(() => { if (_reading) _count.Text = Texts.Get("runs.reading_of", done, of); })); }
-            catch (Exception ex) { ModEntry.LogError($"Reading the runs failed: {ex.GetType().Name}"); }
-            if (runs != null)
-                try { synced = SyncRuns.Load(profile.Folder, Keys(runs), mine); }
-                catch (Exception ex) { ModEntry.LogError($"Cairn Sync's runs could not be read: {ex.GetType().Name}"); }
-            long took = System.Environment.TickCount64 - began;
-            Later(() =>
-            {
-                _reading = false;
-                if (runs != null) { _files = runs; ModEntry.Log($"{runs.Count} runs in {took} ms, {known.Unreadable} files not readable.{(synced.Connected ? $" {synced.Only.Count} more of other computers." : "")}"); }
-                _unreadable = known.Unreadable;
-                Take(synced);
-                Merge();
-                // What can be shown is shown first: looking through many tapes takes a moment.
-                Later(() => LookAtTapes());
-                // What it finds comes a moment later (LoadSync).
-                SyncRuns.Look();
-            });
-        });
+        // What it finds comes a moment later.
+        SyncRuns.Look();
     }
-
-    private static HashSet<string> Keys(IReadOnlyList<LocalRun> runs) => runs.Select(Marks.KeyOf).ToHashSet(StringComparer.Ordinal);
-
-    private static void Take(SyncRuns synced)
-    {
-        Synced = synced;
-        Synced.TakeMarks(Kept);
-    }
-
-    /// <summary>All runs in one list: the game's, those that have only a tape, and those of other computers.</summary>
-    private void Merge()
-    {
-        var taped = Tapes.Only.ToList();
-        var there = Keys(taped);
-        _runs = _files.Concat(taped).Concat(Synced.Only.Where(r => !there.Contains(r.Key)).Select(r => r.Value)).OrderByDescending(r => r.Start).ThenBy(r => r.File, StringComparer.Ordinal).ToList();
-        Refresh();
-    }
-
-    /// <summary>Cairn Sync has something new. While many files arrive it says so every half a second, so the tapes, which take a moment, are looked at less often.</summary>
-    /// <param name="now">The tapes too, whatever is shown.</param>
-    private void LoadSync(bool now = false)
-    {
-        if (_reading || _profile is not { } profile) { _syncDue = true; return; }
-        if (_loading) { _syncDue = true; if (now) GetTree().CreateTimer(0.2).Timeout += () => { if (IsInstanceValid(this)) LoadSync(true); }; return; }
-        (_loading, _syncDue) = (true, false);
-        var (files, mine) = (_files, Mine);
-        _ = Task.Run(() =>
-        {
-            SyncRuns? synced = null;
-            try { synced = SyncRuns.Load(profile.Folder, Keys(files), mine); }
-            catch (Exception ex) { ModEntry.LogError($"Cairn Sync's runs could not be read: {ex.GetType().Name}"); }
-            Later(() =>
-            {
-                _loading = false;
-                if (synced != null && _profile == profile) Take(synced);
-                bool tapes = now || TapesHere() != _tapesHere;
-                if (tapes && (now || System.Environment.TickCount64 - _lookedAt > 5000)) LookAtTapes(now);
-                else
-                {
-                    Merge();
-                    if (tapes) GetTree().CreateTimer(5).Timeout += () => { if (IsInstanceValid(this) && Visible) Safely("Cairn Sync", () => LoadSync()); };
-                }
-                if (_syncDue && Visible) LoadSync();
-            });
-        });
-    }
-
-    private static int TapesHere() => Synced.All.Sum(r => r.Tapes.Count(t => t.Here));
 
     /// <summary>The tape of the run that is shown is only on the server.</summary>
     private void Fetch(LocalRun run) => Safely("fetching", () =>
     {
-        if (Synced.Of(run) is not { } its) return;
-        Synced.Fetch(its.Run, why => Safely("fetching", () =>
+        if (AllRuns.Synced.Of(run) is not { } its) return;
+        AllRuns.Synced.Fetch(its.Run, why => Safely("fetching", () =>
         {
             if (!IsInstanceValid(this)) return;
             if (why != null) { _details.Say(run, why); return; }
-            _afterTapes = () =>
+            AllRuns.LoadSync(now: true, () =>
             {
-                if (_runs.FirstOrDefault(r => Marks.KeyOf(r) == Marks.KeyOf(run)) is not { } found || !_details.IsShown(run)) return;
+                if (!IsInstanceValid(this) || AllRuns.List.FirstOrDefault(r => Marks.KeyOf(r) == Marks.KeyOf(run)) is not { } found || !_details.IsShown(run)) return;
                 _last = found;
-                _details.Show(found, Tapes.Of(found), _filter.Floors(found));
-            };
-            LoadSync(now: true);
+                _details.Show(found, AllRuns.Tapes.Of(found), _filter.Floors(found));
+            });
         }));
     });
 
-    private void Later(Action action) => Callable.From(() => { if (GodotObject.IsInstanceValid(this)) Safely("runs", action); }).CallDeferred();
-
-    /// <summary>The account's IDs, to know the player's own seat in a co-op run. Compared only.</summary>
-    private static HashSet<ulong> Mine => _mine ??= AccountIds();
-    private static HashSet<ulong>? _mine;
-    private static HashSet<ulong> AccountIds()
-    {
-        var mine = new HashSet<ulong>();
-        foreach (var platform in Enum.GetValues<PlatformType>())
-            try { mine.Add(PlatformUtil.GetLocalPlayerId(platform)); }
-            catch (Exception) { } // a platform that isn't there: Steam is off
-        return mine;
-    }
-
-    private int _unreadable;
-
     // ---- The tapes ----
-
-    /// <param name="hidden">Also while a run's page lies over the list.</param>
-    private void LookAtTapes(bool hidden = false)
-    {
-        if (_profile == null || !Visible && !hidden) return;
-        long began = System.Environment.TickCount64;
-        (_lookedAt, _tapesHere) = (began, TapesHere());
-        try { Tapes.Look(_profile, Synced.Only); }
-        catch (Exception ex) { ModEntry.LogError($"The tapes could not be listed: {ex.GetType().Name}"); }
-        ModEntry.Log($"Cairn Playback: {Tapes.Playback}. Tapes looked at in {System.Environment.TickCount64 - began} ms.");
-        MakeRuns();
-    }
-
-    /// <summary>The runs that have only a tape, one in each frame.</summary>
-    private void MakeRuns()
-    {
-        bool more = false;
-        try { more = Tapes.MakeNext(); }
-        catch (Exception ex) { ModEntry.LogError($"No run from a tape: {ex.GetType().Name}"); more = true; }
-        if (more) { GetTree().Connect(SceneTree.SignalName.ProcessFrame, Callable.From(() => { if (IsInstanceValid(this) && IsInsideTree()) Safely("tapes", MakeRuns); }), (uint)ConnectFlags.OneShot); return; }
-        _add.Visible = Tapes.Playback == PlaybackDoor.State.Ready;
-        Merge();
-        (var after, _afterTapes) = (_afterTapes, null);
-        after?.Invoke();
-        if (_wanted is not { } wanted) return;
-        _wanted = null;
-        if (_runs.FirstOrDefault(r => Tapes.Of(r)?.Tapes.Any(t => t.Tape == wanted) == true) is not { } run) { ModEntry.Log("The run of a tape isn't in the list."); return; }
-        View.Select(run);
-        Pick(run);
-    }
 
     /// <summary>A replay ended that was started here: its run's page again, over the list as it was.</summary>
     internal static bool ReturnTo(string tape)
@@ -402,16 +248,29 @@ internal sealed class HistoryScreen : Page
         if (NGame.Instance?.MainMenu?.SubmenuStack is not { } stack) return false;
         OpenOn(stack);
         if (stack.GetNodeOrNull<HistoryScreen>(NodeName) is not { } screen) return false;
-        screen._wanted = tape;
+        Background.Later("the way back", () => screen.OpenRunOf(tape));
         return true;
+    }
+
+    /// <summary>At once if the tape is known, and else when the tapes have been looked at.</summary>
+    private void OpenRunOf(string tape)
+    {
+        if (!Open()) AllRuns.LookAtTapes(() => { if (!Open()) ModEntry.Log("The run of a tape isn't in the list."); });
+
+        bool Open()
+        {
+            if (!IsInstanceValid(this) || !Visible) return true; // left meanwhile
+            if (AllRuns.List.FirstOrDefault(r => AllRuns.Tapes.Of(r)?.Tapes.Any(t => t.Tape == tape) == true) is not { } run) return false;
+            View.Select(run);
+            Pick(run);
+            return true;
+        }
     }
 
     private void BroughtIn(string? tape, string said) => Safely("a tape", () =>
     {
         _said.Text = said;
-        if (tape == null) return;
-        _wanted = tape;
-        LookAtTapes();
+        if (tape != null) OpenRunOf(tape);
     });
 
     private void ToggleAdding()
@@ -425,15 +284,14 @@ internal sealed class HistoryScreen : Page
 
     private void Refresh()
     {
-        var now = DateTimeOffset.Now;
-        var shown = RunFilter.Sorted(_runs.Where(_filter.Ask(now, Beside)), _sort, _ascending);
+        var (now, all) = (DateTimeOffset.Now, AllRuns.List);
+        string? chip = _chips.GetChildren().OfType<Control>().FirstOrDefault(c => c.HasFocus())?.Name;
+        var shown = RunFilter.Sorted(all.Where(_filter.Ask(now, Beside)), _sort, _ascending);
         _shown = shown.Count;
-        View.Show(shown, _sort, _reading && _runs.Count == 0 ? "" : Texts.Get(_runs.Count == 0 ? "runs.none" : "runs.none_fit"));
-        if (!_reading)
-        {
-            string count = shown.Count == _runs.Count ? Texts.Get("runs.count", _runs.Count) : Texts.Get("runs.count_of", shown.Count, _runs.Count);
-            _count.Text = _unreadable == 0 ? count : Texts.Get("runs.with_unreadable", count, _unreadable);
-        }
+        View.Show(shown, _sort, AllRuns.Reading ? "" : Texts.Get(all.Count == 0 ? "runs.none" : "runs.none_fit"));
+        string count = shown.Count == all.Count ? Texts.Get("runs.count", all.Count) : Texts.Get("runs.count_of", shown.Count, all.Count);
+        _count.Text = AllRuns.Reading ? AllRuns.Progress is { } read ? Texts.Get("runs.reading_of", read.Done, read.Of) : Texts.Get("runs.reading") : AllRuns.Unreadable == 0 ? count : Texts.Get("runs.with_unreadable", count, AllRuns.Unreadable);
+        _add.Visible = AllRuns.Tapes.Playback == PlaybackDoor.State.Ready;
         _sortButton.Text = SortText(_sort, _ascending);
         _filterButton.Text = _filter.Count == 0 ? "" : _filter.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Look.Choose(_filterButton, _filters.Root.Visible || _filter.Count > 0);
@@ -441,7 +299,9 @@ internal sealed class HistoryScreen : Page
         foreach (var (kind, value) in _filter.Chosen) Chip($"{kind}{value}", FilterPanel.NameOf(kind, value, alone: true), () => _filter.Toggle(kind, value));
         foreach (var pick in _filter.Picks) Chip($"{pick.Kind}{pick.What}{pick.How}{(pick.Without ? "Not" : "")}", PickerScreen.NameOf(pick), () => _filter.Toggle(pick));
         if (_filter.Words.Length > 0 && _filter.WordsFault == null) Chip("Words", _filter.Words.Length > 40 ? _filter.Words[..39] + "…" : _filter.Words, () => _filter.Type("", TimeSpan.Zero));
-        _filters.Show(_runs);
+        // They are made anew, also when a run came in and nobody pressed anything.
+        if (chip != null) _chips.GetNodeOrNull<Control>(chip)?.GrabFocus();
+        _filters.Show(all);
         Fit();
         Ways();
     }
@@ -459,8 +319,8 @@ internal sealed class HistoryScreen : Page
     /// <summary>What is known of a run beside its file.</summary>
     private static RunExtras Beside(LocalRun run)
     {
-        var mark = Kept.Of(run);
-        return new RunExtras(mark.Star, mark.Note, HasTape: HasTape(run), Computers: Synced.Of(run)?.Computers, Branch: Tapes.Of(run)?.Branch != null);
+        var mark = AllRuns.Kept.Of(run);
+        return new RunExtras(mark.Star, mark.Note, HasTape: AllRuns.HasTape(run), Computers: AllRuns.Synced.Of(run)?.Computers, Branch: AllRuns.Tapes.Of(run)?.Branch != null);
     }
 
     /// <summary>The title goes when the chosen filters need its place.</summary>
@@ -517,7 +377,7 @@ internal sealed class HistoryScreen : Page
         View.Mark(run);
         _stack.Push(_details);
         _said.Text = "";
-        _details.Show(run, Tapes.Of(run), _filter.Floors(run));
+        _details.Show(run, AllRuns.Tapes.Of(run), _filter.Floors(run));
     });
 
     // ---- List or grid ----
@@ -593,10 +453,7 @@ internal sealed class HistoryScreen : Page
     {
         var choices = _sorts.GetChild(0).GetChildren().OfType<Button>().ToList();
         for (int i = 0; i < choices.Count; i++)
-        {
             Look.Choose(choices[i], choices[i].Name == $"CairnSort{_sort}{(_ascending ? "Up" : "Down")}");
-            Look.Ways(choices[i], i % 2 == 1 ? choices[i - 1] : null, i > 1 ? choices[i - 2] : null, i % 2 == 0 ? choices[i + 1] : null, i + 2 < choices.Count ? choices[i + 2] : null);
-        }
         _sorting.Open();
         _sorts.ResetSize();
         var under = _sortButton.GetGlobalRect();
