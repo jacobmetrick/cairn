@@ -124,7 +124,7 @@ internal static class Look
     private static Texture2D? _funnel, _open, _shut, _lines, _tiles, _person, _cross, _smallCross;
 
     public static Texture2D Funnel => _funnel ??= Draw(30, (x, y) => y is > 0.12f and < 0.88f && Math.Abs(x - 0.5f) < (y < 0.52f ? 0.42f - (y - 0.12f) * 0.85f : 0.08f) && (y < 0.76f || y - 0.76f < 0.58f - x));
-    /// <summary>For the list, and for the grid.</summary>
+    /// <summary>For the runs as a list, and as a grid.</summary>
     public static Texture2D Lines => _lines ??= Draw(28, (x, y) => x is > 0.1f and < 0.9f && (Math.Abs(y - 0.22f) < 0.06f || Math.Abs(y - 0.5f) < 0.06f || Math.Abs(y - 0.78f) < 0.06f));
     public static Texture2D Tiles => _tiles ??= Draw(28, (x, y) => Math.Abs(x * 3 % 1 - 0.5f) < 0.33f && Math.Abs(y * 3 % 1 - 0.5f) < 0.33f);
     /// <summary>Head and shoulders, for co-op.</summary>

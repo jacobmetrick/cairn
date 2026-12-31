@@ -36,6 +36,8 @@ internal abstract class RunView
 
     /// <summary>A run was chosen by a click or the confirm button.</summary>
     public event Action<LocalRun>? Picked;
+    /// <summary>A step up from the first line, from this place on the screen.</summary>
+    public event Action<float>? LeftUp;
     /// <summary>The run below the mouse or the cursor. Null: none.</summary>
     public event Action<LocalRun?>? Pointed;
 
@@ -104,6 +106,19 @@ internal abstract class RunView
         if (IndexOf(run) is not (>= 0 and var at)) return;
         _cursor = at;
         Root.GetTree().Connect(SceneTree.SignalName.ProcessFrame, Callable.From(() => { if (GodotObject.IsInstanceValid(Root)) { Reach(middle: true); Fill(); } }), (uint)GodotObject.ConnectFlags.OneShot);
+        PaintAll();
+    }
+
+    /// <summary>The focus comes from above, from this place on the screen: to the run below it, in the first line that is whole in view.</summary>
+    public void Enter(float x)
+    {
+        if (PerLine > 1 && Runs.Count > 0)
+        {
+            float at = x - Content.GetGlobalRect().Position.X - Width / 2;
+            int line = Math.Min((int)Math.Ceiling(_scroll.ScrollVertical / LineHeight), (Runs.Count - 1) / PerLine);
+            _cursor = Math.Min(Runs.Count - 1, line * PerLine + Enumerable.Range(0, PerLine).MinBy(c => Math.Abs(Left(c) - at)));
+        }
+        Root.GrabFocus();
         PaintAll();
     }
 
@@ -210,6 +225,7 @@ internal abstract class RunView
             : per > 1 && Is(MegaInput.right) ? _cursor + 1 : per > 1 && Is(MegaInput.left) && _cursor % per > 0 ? _cursor - 1
             : Is("ui_page_down") ? Math.Min(last, _cursor + page) : Is("ui_page_up") ? Math.Max(0, _cursor - page)
             : e.IsActionPressed("ui_home") ? 0 : e.IsActionPressed("ui_end") ? last : _cursor;
+        if (to < 0 && per > 1 && Is(MegaInput.up)) { Root.AcceptEvent(); LeftUp?.Invoke(Content.GetGlobalRect().Position.X + Left(_cursor % per) + Width / 2); return; }
         // Past an end, the step is Godot's: it leaves for what is beside or above.
         if (to == _cursor || to < 0 || to > last) return;
         Root.AcceptEvent();

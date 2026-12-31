@@ -12,12 +12,12 @@ namespace CairnHistory;
 /// </summary>
 internal sealed class HistoryScreen : Page
 {
-    public const string NodeName = "CairnHistoryScreen", FilterButtonName = "CairnFilterButton", SortButtonName = "CairnSortButton", CountName = "CairnRunCount", AboutName = "CairnRunAbout", ListName = "CairnViewList", GridName = "CairnViewGrid", TitleName = "CairnHistoryTitle";
+    public const string NodeName = "CairnHistoryScreen", FilterButtonName = "CairnFilterButton", SortButtonName = "CairnSortButton", CountName = "CairnRunCount", AboutName = "CairnRunAbout", ViewName = "CairnView", TitleName = "CairnHistoryTitle";
 
     private readonly RunFilter _filter = new();
     private readonly RunTable _table = new();
     private readonly RunGrid _grid = new();
-    private readonly Button _asList, _asGrid;
+    private readonly Button _view;
     private readonly Label _about = Look.Named(Look.Label("", 18, Look.Cream), AboutName);
     private readonly FilterPanel _filters;
     private readonly DetailsScreen _details;
@@ -74,10 +74,7 @@ internal sealed class HistoryScreen : Page
         _filterButton.AccessibilityName = _filterButton.TooltipText = Texts.Get("filters.title");
         _sortButton = Look.Button(SortButtonName, "", ToggleSorts);
 
-        _asList = Look.Button(ListName, "", () => ShowAs(grid: false), icon: Look.Lines);
-        _asList.AccessibilityName = _asList.TooltipText = Texts.Get("view.list");
-        _asGrid = Look.Button(GridName, "", () => ShowAs(grid: true), icon: Look.Tiles);
-        _asGrid.AccessibilityName = _asGrid.TooltipText = Texts.Get("view.grid");
+        _view = Look.Button(ViewName, "", () => ShowAs(!HistoryConfig.Current.Grid), icon: Look.Lines);
 
         var page = Look.Column(10);
         page.SetAnchorsPreset(LayoutPreset.FullRect);
@@ -89,11 +86,8 @@ internal sealed class HistoryScreen : Page
         bar.AddChild(_filterButton);
         (_chips.SizeFlagsHorizontal, _chips.SizeFlagsVertical) = (SizeFlags.ExpandFill, SizeFlags.ShrinkCenter);
         bar.AddChild(_chips);
+        bar.AddChild(_view);
         bar.AddChild(_sortButton);
-        var views = Look.Row(6);
-        views.AddChild(_asList);
-        views.AddChild(_asGrid);
-        bar.AddChild(views);
         // In the middle of the page, whatever is in the bar beside it.
         AddChild(_title);
         _title.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop);
@@ -134,6 +128,8 @@ internal sealed class HistoryScreen : Page
         _filters.Changed += Refresh;
         _table.Picked += Pick;
         _grid.Picked += Pick;
+        _grid.LeftUp += x => Bar().Where(c => c.IsVisibleInTree()).MinBy(c => Math.Abs(c.GetGlobalRect().GetCenter().X - x))?.GrabFocus();
+        foreach (var button in new[] { _filterButton, _view, _sortButton }) Down(button);
         _grid.Pointed += run => _about.Text = run == null || !HistoryConfig.Current.Grid ? "" : About(run);
         ShowView();
         _table.SortAsked += SortBy;
@@ -254,6 +250,7 @@ internal sealed class HistoryScreen : Page
             chip.IconAlignment = HorizontalAlignment.Right;
             chip.TooltipText = Texts.Get("filters.remove");
             _chips.AddChild(chip);
+            Down(chip);
         }
         _filters.Show(_runs);
         Fit();
@@ -275,13 +272,22 @@ internal sealed class HistoryScreen : Page
     {
         if (!IsInsideTree()) return;
         bool open = _filters.Root.Visible;
-        var bar = new List<Control> { _filterButton };
-        bar.AddRange(_chips.GetChildren().OfType<Control>());
-        bar.AddRange([_sortButton, _asList, _asGrid]);
+        var bar = Bar();
         for (int i = 0; i < bar.Count; i++) Look.Ways(bar[i], i > 0 ? bar[i - 1] : null, null, i < bar.Count - 1 ? bar[i + 1] : null, i == 0 && open ? _filters.First : View.Root);
         _filters.Ways(_filterButton, View.Root);
         Look.Ways(View.Root, open ? _filters.First : _filterButton, _filterButton, _sortButton, null);
     }
+
+    /// <summary>What is in the bar at the top, from left to right.</summary>
+    private List<Control> Bar() => [_filterButton, .. _chips.GetChildren().OfType<Control>(), _view, _sortButton];
+
+    /// <summary>Down from the bar into the grid leads to the run below the button, not to the last one.</summary>
+    private void Down(Button button) => button.GuiInput += e =>
+    {
+        if (!e.IsActionPressed(MegaInput.down, allowEcho: true) || button == _filterButton && _filters.Root.Visible) return;
+        button.AcceptEvent();
+        View.Enter(button.GetGlobalRect().GetCenter().X);
+    };
 
     // ---- The panels ----
 
@@ -328,8 +334,9 @@ internal sealed class HistoryScreen : Page
         bool grid = HistoryConfig.Current.Grid;
         (_table.Root.Visible, _grid.Root.Visible) = (!grid, grid);
         _about.Text = "";
-        Look.Choose(_asList, !grid);
-        Look.Choose(_asGrid, grid);
+        // It shows what is, and says what a press does.
+        _view.Icon = grid ? Look.Tiles : Look.Lines;
+        _view.AccessibilityName = _view.TooltipText = Texts.Get(grid ? "view.list" : "view.grid");
     }
 
     private static string About(LocalRun run)

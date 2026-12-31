@@ -21,6 +21,8 @@ internal abstract class Page : NSubmenu
         var shade = new ColorRect { Color = new Color(0.02f, 0.03f, 0.05f, 0.72f), MouseFilter = MouseFilterEnum.Ignore };
         shade.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(shade);
+        // Also when the game drops the page while it is open.
+        TreeExiting += () => { if (Visible) HistoryScreen.Safely("the watermark", Watermark.Show); };
     }
 
     /// <summary>The game's back button. What is added after it stands over it.</summary>
@@ -34,4 +36,16 @@ internal abstract class Page : NSubmenu
     }
 
     public override void _Ready() => ConnectSignals();
+
+    protected override void OnSubmenuShown()
+    {
+        base.OnSubmenuShown();
+        HistoryScreen.Safely("the watermark", Watermark.Hide);
+    }
+
+    protected override void OnSubmenuHidden()
+    {
+        base.OnSubmenuHidden();
+        HistoryScreen.Safely("the watermark", Watermark.Show);
+    }
 }
