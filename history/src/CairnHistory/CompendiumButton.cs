@@ -16,7 +16,8 @@ internal static class CompendiumButton
     {
         try
         {
-            if (SaveManager.Instance.GetRunHistoryCount() == 0 || __instance.GetParent() is not NSubmenuStack stack) return true;
+            // With no finished run there may still be tapes.
+            if (SaveManager.Instance.GetRunHistoryCount() == 0 && PlaybackDoor.Look() != PlaybackDoor.State.Ready || __instance.GetParent() is not NSubmenuStack stack) return true;
             HistoryScreen.OpenOn(stack);
             return false;
         }

@@ -186,6 +186,7 @@
   "history.in_run": "正在进行一局游戏，无法在此开始回放。要观看录像，请先离开本局，再从主菜单打开历史记录。",
   "history.click": "点击可从头回放，或点击下方的楼层从该处开始。",
   "history.refused": "此录像无法在当前游戏中回放。{0}",
+  "door.gone": "该录像已不存在。",
   "history.cannot": "无法回放此录像：{0}",
   "history.import": "导入录像……",
   "history.import_tip": "将 .cairn 录像复制到 Cairn Playback 自己的存储中，以便在此查看",

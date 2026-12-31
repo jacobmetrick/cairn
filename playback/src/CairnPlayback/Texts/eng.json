@@ -186,6 +186,7 @@
   "history.in_run": "You are in a run, so no replay can start here. To watch a tape, leave the run and open Run History from the main menu.",
   "history.click": "Click to replay from the start, or click a floor below to start there.",
   "history.refused": "This tape can't be replayed in this game. {0}",
+  "door.gone": "That tape is no longer there.",
   "history.cannot": "Cannot replay this tape: {0}",
   "history.import": "Import tape…",
   "history.import_tip": "Copy a .cairn tape into Playback's own storage, to see it here",

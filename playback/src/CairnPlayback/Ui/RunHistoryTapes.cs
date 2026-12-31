@@ -99,6 +99,7 @@ internal static class RunHistoryTapes
             _screen = __instance;
             KeepPageLeft(__instance);
             CloseChooser();
+            (BroughtIn, _shownElsewhere) = (null, null);
             Rescan();
             AddImportButton(__instance);
             _opening = true;
@@ -310,12 +311,26 @@ internal static class RunHistoryTapes
     /// </summary>
     public static string? TapePageName(ulong id)
     {
+        if (_shownElsewhere is { } other)
+        {
+            int at = other.Players.ToList().IndexOf(id);
+            return other.Run.HasRunFile || at < 0 ? null : NameOnTape(other.Run, id, other.Players, at + 1);
+        }
         // NSubmenuStack.Push calls OnSubmenuOpened (which synchronously runs DisplayRun on index 0) before setting
         // screen.Visible = true, so Screen (IsVisibleInTree) is still null during that first DisplayRun (0.46.1).
-        if ((Screen == null && !_displaying) || _shown == null || _run is not { HasRunFile: false } run || !run.Seats.Any(s => s.IdFree)) return null;
+        if ((Screen == null && !_displaying) || _shown == null || _run is not { HasRunFile: false } run) return null;
+        return NameOnTape(run, id, PagePlayers.ToList(), PlayerNumber(id));
+    }
+
+    /// <summary>Another mod's page shows this run and these players (<see cref="TapeDoor.Show"/>).</summary>
+    private static (HistoryRun Run, IReadOnlyList<ulong> Players)? _shownElsewhere;
+    internal static void ShownElsewhere(string? run, ulong[] players) => _shownElsewhere = RunHistoryShelf.Named(_runs, run!) is { } its ? (its, players) : null;
+
+    private static string? NameOnTape(HistoryRun run, ulong id, IReadOnlyList<ulong> players, int n)
+    {
+        if (!run.Seats.Any(s => s.IdFree)) return null;
         if (PlayerNames.CachedForRun(run.Seed, run.StartTime, id) is { } cached) return cached;
-        if (PlayerNames.Typed(run.Seats, PagePlayers.ToList(), other => PlayerNames.CachedForRun(run.Seed, run.StartTime, other)).TryGetValue(id, out var typed)) return typed.Shown;
-        int n = PlayerNumber(id);
+        if (PlayerNames.Typed(run.Seats, players.ToList(), other => PlayerNames.CachedForRun(run.Seed, run.StartTime, other)).TryGetValue(id, out var typed)) return typed.Shown;
         return n > 0 ? Texts.Get("player.name", n) : null;
     }
 
@@ -380,7 +395,7 @@ internal static class RunHistoryTapes
     // ---- the list -----------------------------------------------------------------------------------------------------
 
     /// <summary>The tapes from Playback's sources (headers and indexes only), matched with the game's history.</summary>
-    private static void Rescan()
+    internal static void Rescan()
     {
         PlayerNames.RefreshCache();
         _rows = TapeShelf.List(PlaybackStorage.Sources(), PlaybackStorage.Aside.Why, PlaybackStorage.PutAside);
@@ -391,17 +406,21 @@ internal static class RunHistoryTapes
 
     private static readonly Dictionary<string, string?> RunFileSeeds = new();
 
-    /// <summary>The seed of the game's <c>.run</c> of that name (read by the game's own loader, once).</summary>
+    /// <summary>The seed of the game's <c>.run</c> of that name, read once. Not by the game's loader: it renames a file it can't read, such as one of a newer game version.</summary>
     private static string? SeedOfRunFile(string name)
     {
         if (RunFileSeeds.TryGetValue(name, out var seed)) return seed;
-        try { seed = SaveManager.Instance.LoadRunHistory(name) is { Success: true, SaveData: { } h } ? h.Seed : null; }
-        catch (Exception ex) { ModEntry.LogError($"Run History: reading {name}: {ex.Message}"); seed = null; }
+        try
+        {
+            seed = OpenProfile.Now(ModEntry.LogError) is { } profile && new GameRunFiles().Read(profile, name) is { } file
+                && System.Text.Json.Nodes.JsonNode.Parse(file)?["seed"] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue(out string? text) ? text : null;
+        }
+        catch (Exception ex) { ModEntry.LogError($"Run History: reading {name}: {ex.GetType().Name}"); seed = null; }
         return RunFileSeeds[name] = seed;
     }
 
     /// <summary>A tape-only run drawn from its tape, cached by the tape's location and size.</summary>
-    private static (RunHistory History, TapeHistory.Facts Facts) Build(string name)
+    internal static (RunHistory History, TapeHistory.Facts Facts) Build(string name)
     {
         var run = _runs.FirstOrDefault(r => r.Name == name) ?? throw new InvalidDataException("no such tape");
         var seat = run.SeatFor(null)!;
@@ -413,7 +432,7 @@ internal static class RunHistoryTapes
 
     private static string BuiltKey(HistoryRun run) => run.SeatFor(null) is { } seat ? $"{run.Name}|{seat.Path}|{seat.Size}" : run.Name;
 
-    private static IReadOnlyList<RoomGlyph> RoomsOf(TapeRow row)
+    internal static IReadOnlyList<RoomGlyph> RoomsOf(TapeRow row)
     {
         string key = row.Path + "|" + row.Size;
         if (RoomsCache.TryGetValue(key, out var cached)) return cached;
@@ -423,7 +442,7 @@ internal static class RunHistoryTapes
         return RoomsCache[key] = rooms;
     }
 
-    private static IReadOnlyList<FightSpan> FightsOf(TapeRow row)
+    internal static IReadOnlyList<FightSpan> FightsOf(TapeRow row)
     {
         string key = row.Path + "|" + row.Size;
         if (FightsCache.TryGetValue(key, out var cached)) return cached;
@@ -604,9 +623,10 @@ internal static class RunHistoryTapes
     /// start in this game (another game version, other gameplay mods), else null. From the tape's header only, once per
     /// tape and size.
     /// </summary>
-    private static UiText? Refusal() => _seat is { } seat
-        ? ModBuildGate.For(seat.Path + "|" + seat.Size, () => Cairn.Tape.TapeReader.ReadSummary(TapeFiles.Read(seat.Path)).Item1).Why
-        : null;
+    private static UiText? Refusal() => _seat is { } seat ? RefusalOf(seat) : null;
+
+    internal static UiText? RefusalOf(TapeRow seat) => InRun ? Texts.Of("history.in_run")
+        : ModBuildGate.For(seat.Path + "|" + seat.Size, () => Cairn.Tape.TapeReader.ReadSummary(TapeFiles.Read(seat.Path)).Item1).Why;
 
     /// <summary>
     /// A run is up behind Run History (0.58.0, the user's ask): opened from the pause menu, through the Compendium. A replay would
@@ -857,6 +877,13 @@ internal static class RunHistoryTapes
     public static string? ShowTapeFile(bool openInOs = true)
     {
         if (_seat is not { } seat) return null;
+        string msg = ShowFile(seat, openInOs);
+        if (_status != null && GodotObject.IsInstanceValid(_status)) _status.Text = _pageStatus = msg;
+        return msg;
+    }
+
+    internal static string ShowFile(TapeRow seat, bool openInOs)
+    {
         var (modId, folderPath, subPath) = PlaybackStorage.LocationOf(seat);
         string file = TapeText.Plain(seat.FileName, 120);
         string shownFile = seat.InProgress ? Texts.Get("history.file_tail", file, Cairn.Tape.TapeFormat.TailSuffix) : file;
@@ -866,7 +893,6 @@ internal static class RunHistoryTapes
         if (openInOs && !headless) DisplayServer.ClipboardSet(folderPath);
         if (opened || (Cairn.Mods.ModFiles.CanShowFolder && (!openInOs || headless))) msg = Texts.Get("history.file_at", subPath, shownFile);
         else msg = Texts.Get("history.file_copied", subPath, shownFile);
-        if (_status != null && GodotObject.IsInstanceValid(_status)) _status.Text = _pageStatus = msg;
         ModEntry.Log($"Run History: Show tape file ({subPath}/{file}, inProgress={seat.InProgress}, opened={opened}).");
         return msg;
     }
@@ -880,9 +906,12 @@ internal static class RunHistoryTapes
         return boxes[0].GetViewport().GetVisibleRect().Encloses(boxes[0].GetGlobalRect()) ? null : $"the import area is off the screen: {boxes[0].GetGlobalRect()}";
     }
 
-    private static void OpenImportDialog()
+    private static void OpenImportDialog() { BroughtIn = null; if (Screen is { } screen) OpenImportDialog(screen); }
+
+    internal static void OpenImportDialog(Node screen)
     {
-        if (Screen is not { } screen) return;
+        // One for each page that asks.
+        if (_dialog != null && GodotObject.IsInstanceValid(_dialog) && _dialog.GetParent() != screen) { _dialog.QueueFree(); _dialog = null; }
         if (_dialog == null || !GodotObject.IsInstanceValid(_dialog))
         {
             _dialog = new FileDialog
@@ -903,6 +932,9 @@ internal static class RunHistoryTapes
         _dialog.PopupCentered(new Vector2I(900, 600));
     }
 
+    /// <summary>Another mod's page asked for a tape to be brought in: told its location, or null, and what is to be said of it.</summary>
+    internal static Action<string?, string>? BroughtIn { get; set; }
+
     /// <summary>Copies <paramref name="path"/> into Playback's storage, lists Run History again and shows its run.</summary>
     public static string? Import(string path)
     {
@@ -917,7 +949,9 @@ internal static class RunHistoryTapes
             if (ex is not (IOException or UnauthorizedAccessException or InvalidDataException)) ModEntry.LogError("Run History: import: " + ex);
             var why = UiText.Of(ex, m => TapeText.Plain(m));
             ModEntry.Log($"Run History: {TapeText.Plain(Path.GetFileName(path), 80)} not imported: {why.English}{(ex.Data[TapeVet.FlagsKey] is string flags ? $" ({flags})" : "")}");
-            if (_status != null) _status.Text = Texts.Get("history.not_imported", TapeText.Plain(Path.GetFileName(path), 80), why);
+            string said = Texts.Get("history.not_imported", TapeText.Plain(Path.GetFileName(path), 80), why);
+            if (BroughtIn is { } told) { BroughtIn = null; told(null, said); }
+            else if (_status != null && GodotObject.IsInstanceValid(_status)) _status.Text = said;
             return why.Shown;
         }
     }
@@ -925,6 +959,7 @@ internal static class RunHistoryTapes
     /// <summary>A tape just kept (Import, or a link): Run History listed again, its run shown, and <paramref name="said"/> on the status line.</summary>
     internal static void ShowKept(string copy, UiText said)
     {
+        if (BroughtIn is { } told) { BroughtIn = null; told(copy, said.Shown); return; }
         string file = Path.GetFileName(copy);
         if (Screen is { } screen)
         {
@@ -1046,22 +1081,34 @@ internal static class RunHistoryTapes
             ShowSeatState();
             return;
         }
+        CloseChooser();
+        _returnToOther = null;
+        if (Start(seat, floor, point, turn, _watch) is { } why && _status != null && GodotObject.IsInstanceValid(_status)) _status.Text = why;
+    }
+
+    /// <summary>Starts a tape, for the page and for the other mods' way in (<see cref="TapeDoor"/>). Null: it runs. Else why not.</summary>
+    internal static string? Start(TapeRow seat, int? floor, ReplaySession.Point point, int? turn, int? watch)
+    {
         try
         {
             var rooms = RoomsOf(seat);
             // The first room's start is the tape's start (as the browser's default).
             if (floor is int f && point == ReplaySession.Point.Room && (turn ?? 1) <= 1 && rooms.FirstOrDefault(r => r.Seekable)?.Floor == f) floor = null;
-            CloseChooser();
-            ReplaySession.Start(seat.Path, floor, floor == null ? ReplaySession.Point.Room : point, floor == null ? null : turn, _watch);
+            ReplaySession.Start(seat.Path, floor, floor == null ? ReplaySession.Point.Room : point, floor == null ? null : turn, watch);
             _returnTo = seat.Path;
-            _returnWatch = _watch;
+            _returnWatch = watch;
+            return null;
         }
         catch (Exception ex)
         {
             ModEntry.LogError(ex.ToString());
-            if (_status != null && GodotObject.IsInstanceValid(_status)) _status.Text = Texts.Get("history.cannot", UiText.Of(ex, m => TapeText.Plain(m)));
+            return Texts.Get("history.cannot", UiText.Of(ex, m => TapeText.Plain(m)));
         }
     }
+
+    /// <summary>The replay was asked for by another mod: its end leads back there. It says whether it could show the run.</summary>
+    private static Func<string, bool>? _returnToOther;
+    internal static void ReturnTo(Func<string, bool>? other) => _returnToOther = other;
 
     private static string? _returnTo;
     private static int? _returnWatch;
@@ -1102,13 +1149,15 @@ internal static class RunHistoryTapes
 
     /// <summary>
     /// A replay started here has ended at the main menu: open the compendium's Run History again on the run it came
-    /// from, with its seat's player picked (the user, 2026-12-13: leaving a replay went to the main menu). The way in is
-    /// the player's own: the compendium, then its Run History button. Any step that does not fit leaves the main menu.
+    /// from, with its seat's player picked (the user, 2026-12-13: leaving a replay went to the main menu). Under it lies
+    /// the compendium, as on the player's own way in. Any step that does not fit leaves the main menu.
     /// </summary>
     public static async void ReturnAfterReplay(MegaCrit.Sts2.Core.Nodes.Screens.MainMenu.NMainMenu menu)
     {
         string? path = _returnTo;
+        var other = _returnToOther;
         _returnTo = null;
+        _returnToOther = null;
         if (path == null) return;
         Returning = true;
         try
@@ -1116,14 +1165,14 @@ internal static class RunHistoryTapes
             var tree = (SceneTree)Engine.GetMainLoop();
             for (int i = 0; i < 3; i++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
             if (!GodotObject.IsInstanceValid(menu) || !menu.IsInsideTree()) return;
-            var compendium = menu.SubmenuStack.PushSubmenuType<MegaCrit.Sts2.Core.Nodes.Screens.MainMenu.NCompendiumSubmenu>();
+            menu.SubmenuStack.PushSubmenuType<MegaCrit.Sts2.Core.Nodes.Screens.MainMenu.NCompendiumSubmenu>();
             for (int i = 0; i < 3; i++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-            if (compendium.GetNodeOrNull<MegaCrit.Sts2.Core.Nodes.GodotExtensions.NClickableControl>("%RunHistoryButton") is not { Visible: true } button)
-            {
-                ModEntry.Log("Run History: no way back to the replayed run (the compendium has no Run History button shown)");
-                return;
-            }
-            button.EmitSignal(MegaCrit.Sts2.Core.Nodes.GodotExtensions.NClickableControl.SignalName.Released, button);
+            if (other != null)
+                try { if (other(path)) { ModEntry.Log("Run History: back where the replay was asked for"); return; } }
+                catch (Exception ex) { ModEntry.LogError("Run History: the way back to where the replay was asked for: " + ex.GetType().Name); }
+            // The page itself and not the compendium's button: another mod may have put its own page behind that one.
+            if (!NRunHistory.CanBeShown()) { ModEntry.Log("Run History: no way back to the replayed run (the game has nothing to show there)"); return; }
+            menu.SubmenuStack.PushSubmenuType<NRunHistory>();
             for (int i = 0; i < 600 && Screen == null; i++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
             for (int i = 0; i < 3; i++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
             var run = _runs.FirstOrDefault(r => r.Seats.Any(s => s.Path == path));

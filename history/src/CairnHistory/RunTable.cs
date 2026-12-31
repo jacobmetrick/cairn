@@ -9,13 +9,14 @@ internal sealed class RunTable : RunView
     public const string NodeName = "CairnRunList";
     private const float RowHeight = 58, HeadHeight = 46;
 
-    private sealed class Row(Control root, Panel back, TextureRect icon, Dictionary<ColumnKey, Label> cells, TextureRect star, TextureRect note) : Item
+    private sealed class Row(Control root, Panel back, TextureRect icon, Dictionary<ColumnKey, Label> cells, TextureRect star, TextureRect note, TextureRect tape) : Item
     {
         public override Control Root => root;
         public Panel Back => back;
         public TextureRect Icon => icon;
         public TextureRect Star => star;
         public TextureRect Note => note;
+        public TextureRect Tape => tape;
         public Dictionary<ColumnKey, Label> Cells => cells;
     }
 
@@ -41,11 +42,15 @@ internal sealed class RunTable : RunView
         return style;
     }
 
-    protected override void Shown() => Titles();
+    protected override void Shown()
+    {
+        Rearrange();
+        Titles();
+    }
 
     protected override void Arranged(IEnumerable<Item> items)
     {
-        var columns = ListColumns.For(Content.Size.X);
+        var columns = ListColumns.For(Content.Size.X, HistoryScreen.Tapes.Any);
         if (!columns.SequenceEqual(_columns)) { _columns = columns; Titles(); }
         foreach (var row in items.Cast<Row>()) { row.Root.Size = new Vector2(Content.Size.X, RowHeight); Place(row); }
     }
@@ -55,7 +60,7 @@ internal sealed class RunTable : RunView
         Look.Empty(_head);
         foreach (var (key, x, width) in _columns)
         {
-            if (key == ColumnKey.Character) continue;
+            if (key is ColumnKey.Character or ColumnKey.Tape) continue;
             string text = Texts.Get(TitleOf(key));
             RunSort? sort = key switch
             {
@@ -108,7 +113,7 @@ internal sealed class RunTable : RunView
         var icon = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore };
         root.AddChild(icon);
         var cells = new Dictionary<ColumnKey, Label>();
-        foreach (var key in Enum.GetValues<ColumnKey>().Where(k => k != ColumnKey.Character))
+        foreach (var key in Enum.GetValues<ColumnKey>().Where(k => k is not (ColumnKey.Character or ColumnKey.Tape)))
         {
             var label = Look.Label("", 23, Look.Cream);
             (label.VerticalAlignment, label.ClipText, label.TextOverrunBehavior) = (VerticalAlignment.Center, true, TextServer.OverrunBehavior.TrimEllipsis);
@@ -119,7 +124,9 @@ internal sealed class RunTable : RunView
         (star.Position, note.Position) = (new Vector2(0, 2), new Vector2(2, RowHeight - 26));
         root.AddChild(star);
         root.AddChild(note);
-        return new Row(root, back, icon, cells, star, note);
+        var tape = Look.Sign(Look.Tape, Look.Muted);
+        root.AddChild(tape);
+        return new Row(root, back, icon, cells, star, note, tape);
     }
 
     private void Place(Row row)
@@ -127,6 +134,7 @@ internal sealed class RunTable : RunView
         foreach (var cell in row.Cells.Values) cell.Visible = false;
         foreach (var (key, x, width) in _columns)
         {
+            if (key == ColumnKey.Tape) { row.Tape.Position = new Vector2(x + 6, (RowHeight - 24) / 2); continue; }
             Control cell = key == ColumnKey.Character ? row.Icon : row.Cells[key];
             cell.Visible = true;
             (cell.Position, cell.Size) = key == ColumnKey.Character ? (new Vector2(x + 8, 5), new Vector2(RowHeight - 10, RowHeight - 10)) : (new Vector2(x, 0), new Vector2(width - 8, RowHeight));
@@ -138,8 +146,9 @@ internal sealed class RunTable : RunView
         var row = (Row)item;
         var mark = HistoryScreen.Kept.Of(run);
         (row.Star.Visible, row.Note.Visible) = (mark.Star, mark.Note.Length > 0);
+        row.Tape.Visible = HistoryScreen.Tapes.Has(run) && _columns.Any(c => c.Key == ColumnKey.Tape);
         row.Icon.Texture = GameNames.Character(run.Character).Icon;
-        var (result, color) = GameNames.Result(run.Summary.Outcome);
+        var (result, color) = GameNames.Result(run);
         foreach (var (key, cell) in row.Cells)
         {
             string text = key switch

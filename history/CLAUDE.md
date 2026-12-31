@@ -16,6 +16,9 @@ The mod that shows all runs in one list, with filters and a run's details. Mod I
 - **Search** is `../src/Cairn.Runs/`, shared with the server: `RunWords` reads what is typed, `RunCondition` says what names mean, `RunQuestion` answers in memory from each run's `RunRecord`. The server's tests ask both the same table of questions (`SearchCases`).
   A pick is such a condition too. Change the meaning of a search there only.
 - **Stars and notes** (`Marks`): `marks.json` in the mod's storage, by the run's start and seed. A file that can't be read is never written over. An emptied mark stays until Cairn Sync has sent it.
+- **Tapes** (`TapeRuns`, `PlaybackDoor`, `Taped.cs`): this mod reads none. It asks Cairn Playback through `TapeDoor` (`../playback/docs/TAPE-DOOR.md`), found by name. Runs that have only a tape get a run file from Playback, one a frame, once in a launch. Without
+  a Playback that has the door, the Recorder's file names tell which runs have a tape, and the page says who plays it. Runs of another of the game's profiles are left out.
+- **What is asked and the sorting** are static: the same in the menu, in a run and after a replay. Another profile starts afresh.
 - **What lies over a page** is a `Popup`: Escape and a press beside it close it and not the page.
 - **Details** (`DetailsScreen`): shown with the game's own nodes (seats, floors, badges, relics, potions, cards), each part on its own, so that one the game can't show takes only itself away. `Sheet` lays them out and draws them
   as small as it takes for all to be on the screen, for one picture of the whole run.
@@ -26,7 +29,7 @@ The mod that shows all runs in one list, with filters and a run's details. Mod I
 - **What a mod that is off had made** (characters, cards, modifiers) is named after its ID (`GameNames.Entry`), as the game calls all of them "Deprecated".
 - **Never logged:** account IDs, seeds, file paths.
 - **Texts:** English and Chinese in `src/CairnHistory/Texts/`, as in the other mods. Names of characters, fights, cards and modes are the game's.
-- **Game-free parts** have unit tests in `tests/CairnHistory.Tests`: `Marks`, `Picks`, `LocalRuns` with `LocalRun`, `RunFilter`, `ListColumns`.
+- **Game-free parts** have unit tests in `tests/CairnHistory.Tests`: `Taped`, `Marks`, `Picks`, `LocalRuns` with `LocalRun`, `RunFilter`, `ListColumns`.
 
 T0: `powershell -ExecutionPolicy Bypass -File history\t0.ps1` (about 25 s).
 

@@ -3,7 +3,7 @@ using Cairn.Runs;
 
 namespace CairnHistory;
 
-internal enum FilterKind { Character, Result, Mode, Ascension, Players, Date, Modifier, Length, Version, Marked }
+internal enum FilterKind { Character, Result, Mode, Ascension, Players, Date, Modifier, Length, Version, Tape, Marked }
 
 internal enum RunSort { Date, Time, Floor, Ascension, Cards, Relics, Badges }
 
@@ -24,6 +24,10 @@ internal sealed class RunFilter
 
     /// <summary>Of <see cref="FilterKind.Marked"/>.</summary>
     public const string Star = "star", Note = "note";
+    /// <summary>Of <see cref="FilterKind.Tape"/>.</summary>
+    public const string With = "yes", None = "no";
+    /// <summary>Of <see cref="FilterKind.Result"/>, beside those the game knows.</summary>
+    public const string Unfinished = "unfinished";
 
     private readonly List<(FilterKind Kind, string Value)> _chosen = [];
     private readonly List<RunPick> _picks = [];
@@ -82,7 +86,7 @@ internal sealed class RunFilter
         return run =>
         {
             foreach (var (kind, values) in kinds)
-                if (!(kind == FilterKind.Date ? run.Start >= since : kind == FilterKind.Marked ? Marked(beside(run), values) : ValuesOf(run, kind).Any(values.Contains))) return false;
+                if (!(kind == FilterKind.Date ? run.Start >= since : kind == FilterKind.Marked ? Marked(beside(run), values) : kind == FilterKind.Tape ? values.Contains(beside(run).HasTape ? With : None) : ValuesOf(run, kind).Any(values.Contains))) return false;
             if (picks.Count > 0 && !(AnyPick ? picks.Any(p => p.Fits(run.Record)) : picks.All(p => p.Fits(run.Record)))) return false;
             return _words.Count == 0 || words.Fits(run.Record, beside(run));
         };
@@ -105,7 +109,7 @@ internal sealed class RunFilter
     private static string ValueOf(LocalRun run, FilterKind kind) => kind switch
     {
         FilterKind.Character => run.Character,
-        FilterKind.Result => run.Summary.Outcome.ToString().ToLowerInvariant(),
+        FilterKind.Result => run.Unfinished ? Unfinished : run.Summary.Outcome.ToString().ToLowerInvariant(),
         FilterKind.Mode => ModeOf(run),
         FilterKind.Ascension => run.Summary.Ascension.ToString(CultureInfo.InvariantCulture),
         FilterKind.Players => run.Players.ToString(CultureInfo.InvariantCulture),
@@ -119,12 +123,13 @@ internal sealed class RunFilter
     /// <summary>The game's own characters in its order. Those of mods come after them, by name.</summary>
     private static readonly string[] Characters = ["CHARACTER.IRONCLAD", "CHARACTER.SILENT", "CHARACTER.REGENT", "CHARACTER.NECROBINDER", "CHARACTER.DEFECT", "CHARACTER.FOOL"];
     public static int PlaceOf(string character) => Array.IndexOf(Characters, character) is >= 0 and var at ? at : Characters.Length;
-    private static readonly string[] Results = ["victory", "defeat", "abandoned"], Modes = ["standard", "daily", "dread", "blitz", CustomMode];
+    private static readonly string[] Results = ["victory", "defeat", "abandoned", Unfinished], Modes = ["standard", "daily", "dread", "blitz", CustomMode];
 
     /// <summary>The values that can be chosen. None if all runs have the same one, as it would change nothing.</summary>
     public static IReadOnlyList<string> Values(FilterKind kind, IReadOnlyList<LocalRun> runs)
     {
         if (kind == FilterKind.Date) return runs.Count > 0 ? Days : [];
+        if (kind == FilterKind.Tape) return []; // only the screen knows whether there are any
         if (kind == FilterKind.Marked) return runs.Count > 0 ? [Star, Note] : [];
         var there = runs.SelectMany(r => ValuesOf(r, kind)).Where(v => v.Length > 0).Distinct().ToList();
         // Most runs have no modifier, so already one of them tells runs apart.

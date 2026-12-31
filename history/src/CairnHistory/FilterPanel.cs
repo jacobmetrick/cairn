@@ -98,7 +98,7 @@ internal sealed class FilterPanel
     /// <summary>Makes the groups again only when the runs have other values than before, so that the focus stays.</summary>
     public void Show(IReadOnlyList<LocalRun> runs)
     {
-        var values = Enum.GetValues<FilterKind>().Select(k => (Kind: k, Values: RunFilter.Values(k, runs))).Where(g => g.Values.Count > 0).ToList();
+        var values = Enum.GetValues<FilterKind>().Select(k => (Kind: k, Values: k == FilterKind.Tape && HistoryScreen.Tapes.Any ? [RunFilter.With, RunFilter.None] : RunFilter.Values(k, runs))).Where(g => g.Values.Count > 0).ToList();
         string made = string.Join(';', values.Select(g => g.Kind + ":" + string.Join(',', g.Values)));
         if (made != _made)
         {
@@ -166,6 +166,7 @@ internal sealed class FilterPanel
         FilterKind.Length => "filters.length",
         FilterKind.Version => "filters.version",
         FilterKind.Marked => "filters.marked",
+        FilterKind.Tape => "filters.tape",
         _ => "filters.date",
     };
 
@@ -176,6 +177,7 @@ internal sealed class FilterPanel
         FilterKind.Result => Texts.Get("result." + value),
         FilterKind.Modifier => GameNames.Modifier(value).Name,
         FilterKind.Version => value,
+        FilterKind.Tape => Texts.Get(value == RunFilter.With ? "tape.with" : "tape.without"),
         FilterKind.Marked => Texts.Get(value == RunFilter.Star ? "marked.star" : "marked.note"),
         FilterKind.Length => value.StartsWith("0-", StringComparison.Ordinal) ? Texts.Get("length.under", value[2..]) : value.EndsWith('-') ? Texts.Get("length.over", value[..^1]) : Texts.Get("length.between", value.Replace("-", "–")),
         FilterKind.Mode => GameNames.ModeValue(value),

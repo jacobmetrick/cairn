@@ -17,7 +17,7 @@ internal sealed class RunGrid : RunView
     public const string NodeName = "CairnRunGrid";
     private const float Tile = 104, Gap = 12;
 
-    private sealed class Face(Control root, Panel back, Panel ring, NRunHistoryPlayerIcon icon, TextureRect line, Control coop, Label players, TextureRect star, TextureRect note) : Item
+    private sealed class Face(Control root, Panel back, Panel ring, NRunHistoryPlayerIcon icon, TextureRect line, Control coop, Label players, TextureRect star, TextureRect note, TextureRect tape) : Item
     {
         public override Control Root => root;
         public Panel Back => back;
@@ -28,6 +28,7 @@ internal sealed class RunGrid : RunView
         public Label Players => players;
         public TextureRect Star => star;
         public TextureRect Note => note;
+        public TextureRect Tape => tape;
     }
 
     private static readonly StyleBoxFlat Focus = Look.Box(new Color(0, 0, 0, 0), Look.Cream, 0, 0, 3), Hovered = Look.Box(new Color(1, 1, 1, 0.08f), Colors.Transparent, 0, 0, 0),
@@ -77,7 +78,10 @@ internal sealed class RunGrid : RunView
         (star.Position, note.Position) = (new Vector2(4, Margin + 4), new Vector2(Tile - 26, Margin + 4));
         root.AddChild(star);
         root.AddChild(note);
-        return new Face(root, back, ring, icon, line, coop, players, star, note);
+        var tape = Look.Sign(Look.Tape, Look.Cream);
+        tape.Position = new Vector2(Tile - 26, Margin + 30);
+        root.AddChild(tape);
+        return new Face(root, back, ring, icon, line, coop, players, star, note, tape);
     }
 
     public static void Deaf(Node node)
@@ -102,7 +106,7 @@ internal sealed class RunGrid : RunView
         label.SetTextAutoSize(number);
         label.Visible = number.Length > 0;
         string mode = run.Summary.Mode;
-        bool won = run.Summary.Outcome == RunOutcome.Victory || run.Summary.Custom;
+        bool won = run.Summary.Outcome == RunOutcome.Victory && !run.Unfinished || run.Summary.Custom;
         Flame("%AscensionIconStandard", mode is not ("blitz" or "dread") && number.Length > 0);
         Flame("%AscensionIconDread", mode == "dread" && won);
         Flame("%AscensionIconDreadLoss", mode == "dread" && !won);
@@ -114,6 +118,8 @@ internal sealed class RunGrid : RunView
         face.Coop.Visible = run.Players > 1;
         var mark = HistoryScreen.Kept.Of(run);
         (face.Star.Visible, face.Note.Visible) = (mark.Star, mark.Note.Length > 0);
+        // With no note above it, in the corner.
+        (face.Tape.Visible, face.Tape.Position) = (HistoryScreen.Tapes.Has(run), new Vector2(Tile - 26, Margin + (mark.Note.Length > 0 ? 30 : 4)));
         face.Players.Text = run.Players.ToString(CultureInfo.InvariantCulture);
 
         void Flame(string name, bool shown) { if (icon.GetNodeOrNull<Control>(name) is { } flame) flame.Visible = shown; }
@@ -127,7 +133,7 @@ internal sealed class RunGrid : RunView
         // By anchors, as the head fills its place and gets its size only with the next frame.
         (line.Texture, line.AnchorLeft, line.AnchorTop, line.AnchorRight, line.AnchorBottom) = (its.Line, -its.Around.X, -its.Around.Y, 1 + its.Around.X, 1 + its.Around.Y);
         (line.OffsetLeft, line.OffsetTop, line.OffsetRight, line.OffsetBottom) = (0, 0, 0, 0);
-        line.SelfModulate = GameNames.Result(run.Summary.Outcome).Color;
+        line.SelfModulate = GameNames.Result(run).Color;
     }
 
     protected override void Paint(Item item, bool focused, bool hovered, bool open)

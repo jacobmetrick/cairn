@@ -138,6 +138,9 @@ internal abstract class TileView<T> where T : class
         return -1;
     }
 
+    /// <summary>Something else than the width changed how they are laid out.</summary>
+    protected void Rearrange() { if (Content.Size.X >= 1) Arranged(_items); }
+
     private void Arrange()
     {
         if (Content.Size.X < 1) return;

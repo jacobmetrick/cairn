@@ -178,6 +178,12 @@ internal static class Look
         return inside >= 4 && (x - 0.5f) * (x - 0.5f) + (y - 0.53f) * (y - 0.53f) < size * size;
     }
 
+    private static Texture2D? _tape, _play, _plus;
+    /// <summary>There is a tape: a cassette.</summary>
+    public static Texture2D Tape => _tape ??= Draw(28, (x, y) => x is > 0.04f and < 0.96f && y is > 0.2f and < 0.8f && !(Math.Abs(x - 0.32f) is var a && Math.Abs(x - 0.68f) is var b && Math.Abs(y - 0.45f) is var h && (a * a + h * h < 0.012f || b * b + h * h < 0.012f)) && !(y > 0.68f && x is > 0.3f and < 0.7f));
+    public static Texture2D Play => _play ??= Draw(24, (x, y) => x is > 0.18f and < 0.9f && Math.Abs(y - 0.5f) < (0.9f - x) * 0.62f);
+    public static Texture2D Plus => _plus ??= Draw(28, (x, y) => Math.Abs(x - 0.5f) < 0.07f && y is > 0.12f and < 0.88f || Math.Abs(y - 0.5f) < 0.07f && x is > 0.12f and < 0.88f);
+
     /// <summary>For the runs as a list, and as a grid.</summary>
     public static Texture2D Lines => _lines ??= Draw(28, (x, y) => x is > 0.1f and < 0.9f && (Math.Abs(y - 0.22f) < 0.06f || Math.Abs(y - 0.5f) < 0.06f || Math.Abs(y - 0.78f) < 0.06f));
     public static Texture2D Tiles => _tiles ??= Draw(28, (x, y) => Math.Abs(x * 3 % 1 - 0.5f) < 0.33f && Math.Abs(y * 3 % 1 - 0.5f) < 0.33f);

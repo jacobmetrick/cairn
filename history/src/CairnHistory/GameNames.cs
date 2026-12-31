@@ -106,6 +106,16 @@ internal static class GameNames
         return known with { Runs = runs };
     }
 
+    /// <summary>Whatever an ID names.</summary>
+    public static string Of(string id) => id[..Math.Max(0, id.IndexOf('.'))] switch
+    {
+        "CARD" => Choice(PickKind.Card, id, 0).Name,
+        "RELIC" => Choice(PickKind.Relic, id, 0).Name,
+        "POTION" => Choice(PickKind.Potion, id, 0).Name,
+        "ENCOUNTER" or "EVENT" => Choice(PickKind.Fight, id, 0).Name,
+        _ => Entry(id),
+    };
+
     /// <summary>The character whose card it is. Empty: nobody's, such as colorless ones and curses.</summary>
     private static string OwnerOf(CardModel card) => ModelDb.AllCharacters.FirstOrDefault(c => c.CardPool.Id == card.Pool.Id)?.Id.ToString() ?? "";
 
@@ -175,8 +185,9 @@ internal static class GameNames
         _ => Texts.Get("mode.unknown"),
     };
 
-    public static (string Text, Color Color) Result(RunOutcome outcome) => outcome switch
+    public static (string Text, Color Color) Result(LocalRun run) => run.Summary.Outcome switch
     {
+        _ when run.Unfinished => (Texts.Get("result.unfinished"), Look.Gold),
         RunOutcome.Victory => (Texts.Get("result.victory"), Look.Green),
         RunOutcome.Abandoned => (Texts.Get("result.abandoned"), Look.Muted),
         _ => (Texts.Get("result.defeat"), Look.Red),

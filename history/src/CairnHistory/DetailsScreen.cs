@@ -25,19 +25,28 @@ namespace CairnHistory;
 /// </summary>
 internal sealed class DetailsScreen : Page
 {
-    public const string NodeName = "CairnDetailsScreen", CloseName = "CairnDetailsClose", SeedName = "CairnSeed", OpenName = "CairnOpenInRunHistory", SeatsName = "CairnSeats", StarName = "CairnStar", NoteName = "CairnNote", NoteTextName = "CairnNoteText", NoteDoneName = "CairnNoteDone", NoteRemoveName = "CairnNoteRemove",
+    public const string NodeName = "CairnDetailsScreen", CloseName = "CairnDetailsClose", SeedName = "CairnSeed", OpenName = "CairnOpenInRunHistory", SeatsName = "CairnSeats", StarName = "CairnStar", NoteName = "CairnNote", NoteTextName = "CairnNoteText", NoteDoneName = "CairnNoteDone", NoteRemoveName = "CairnNoteRemove", PlayName = "CairnPlay", FileName = "CairnTapeFile", TapeSaysName = "CairnTapeSays", ChooserName = "CairnPlayFrom", FoundName = "CairnFound",
         BadgesName = "CairnBadges", ModifiersName = "CairnModifiers";
 
     private readonly HBoxContainer _seats = Look.Named(Look.Row(4), SeatsName);
     private readonly VBoxContainer _lines = Look.Column(2);
     private readonly Sheet _sheet = new();
-    private readonly Button _close, _open, _star, _note;
+    private readonly Button _close, _open, _star, _note, _play, _file;
+    private readonly Label _tapeSays = Look.Named(Look.Label("", 18, Look.Muted), TapeSaysName);
+    private readonly PanelContainer _chooser = Look.Panel(ChooserName, 14);
+    private readonly Popup _choosing;
+    private Control? _chosenAt;
     private readonly Marks _marks;
     private readonly TextEdit _text;
     private readonly Popup _writing;
     private LocalRun? _run;
     private RunHistory? _history;
     private NRunHistoryPlayerIcon? _seat;
+    private TapedRun? _taped;
+    /// <summary>The tape for the player whose seat is shown.</summary>
+    private SeatTape? _tape;
+    private IReadOnlyDictionary<int, TapeFloor>? _floors;
+    private IReadOnlyList<(int Floor, string What)> _found = [];
 
     protected override Control? InitialFocusedControl => _close;
 
@@ -63,17 +72,31 @@ internal sealed class DetailsScreen : Page
         page.AddChild(_sheet.Root);
 
         // As high as the back button, which so covers nothing of the run.
+        var low = Look.Row(12);
+        low.CustomMinimumSize = new Vector2(0, 94);
+        page.AddChild(low);
+        low.AddChild(new Control { CustomMinimumSize = new Vector2(130, 0) });
+        var both = Look.Column(6);
+        (both.Alignment, both.SizeFlagsHorizontal) = (BoxContainer.AlignmentMode.End, SizeFlags.ExpandFill);
+        low.AddChild(both);
+        // Why a tape can't be played, or who plays it.
+        (_tapeSays.ClipText, _tapeSays.TextOverrunBehavior, _tapeSays.HorizontalAlignment) = (true, TextServer.OverrunBehavior.TrimEllipsis, HorizontalAlignment.Right);
+        _tapeSays.MouseFilter = MouseFilterEnum.Stop;
+        both.AddChild(_tapeSays);
         var foot = Look.Row(12);
-        foot.CustomMinimumSize = new Vector2(0, 94);
-        page.AddChild(foot);
-        foot.AddChild(new Control { CustomMinimumSize = new Vector2(130, 0) });
+        both.AddChild(foot);
         _star = Look.Button(StarName, "", () => Mark(m => m with { Star = !m.Star }), icon: Look.NoStar);
         _note = Look.Plain(NoteName, "", Write, Look.Cream, 20);
         (_note.Alignment, _note.ClipText, _note.TextOverrunBehavior, _note.SizeFlagsHorizontal) = (HorizontalAlignment.Left, true, TextServer.OverrunBehavior.TrimEllipsis, SizeFlags.ExpandFill);
         _note.Icon = Look.Page;
         foreach (var button in new[] { _star, _note }) { button.SizeFlagsVertical = SizeFlags.ShrinkEnd; foot.AddChild(button); }
+        _play = Look.Button(PlayName, Texts.Get("tape.play"), () => Play(0, "Room", 0), on: true, icon: Look.Play);
+        _play.TooltipText = Texts.Get("tape.play_tip");
+        _file = Look.Button(FileName, Texts.Get("tape.file"), () => HistoryScreen.Safely("the file", () => { if (_tape is { } tape) _tapeSays.Text = PlaybackDoor.ShowFile(tape.Tape); }));
+        foot.AddChild(_file);
         foot.AddChild(_open = Look.Button(OpenName, Texts.Get("details.open"), InRunHistory));
-        _open.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+        foot.AddChild(_play);
+        foreach (var button in new[] { _file, _open, _play }) button.SizeFlagsVertical = SizeFlags.ShrinkEnd;
         AddBack(up: 4);
 
         var paper = Look.Panel("CairnNotePanel", 18);
@@ -96,6 +119,16 @@ internal sealed class DetailsScreen : Page
         // However it is closed, what was written is kept.
         _writing.Turned += open => { if (!open) HistoryScreen.Safely("note", () => { Mark(m => m with { Note = Cairn.Runs.Plain.Note(_text.Text, RunMark.LongestNote) }); if (Visible) Popup.Focus(_note); }); };
 
+        _chooser.AddThemeStyleboxOverride("panel", Look.Box(new Color(0.055f, 0.075f, 0.11f), Look.Gold, 14, 12));
+        _choosing = new Popup(this, _chooser);
+        _choosing.Turned += open => { if (!open && Visible && _chosenAt is { } at && IsInstanceValid(at)) Popup.Focus(at); };
+
+    }
+
+    protected override void OnSubmenuHidden()
+    {
+        base.OnSubmenuHidden();
+        Part("the players' names", () => { if (HistoryScreen.Tapes.Playback == PlaybackDoor.State.Ready) PlaybackDoor.Show(null, []); });
     }
 
     // ---- What the player says of it ----
@@ -136,9 +169,11 @@ internal sealed class DetailsScreen : Page
     // ---- The run ----
 
     /// <summary>The screen must be in the tree: the game's nodes are filled as they enter it.</summary>
-    public void Show(LocalRun run)
+    /// <param name="taped">Its tapes. Null: none, or none that Cairn Playback could play.</param>
+    /// <param name="found">Where on the way it has what was searched for.</param>
+    public void Show(LocalRun run, TapedRun? taped, IReadOnlyList<(int Floor, string What)> found)
     {
-        _run = run;
+        (_run, _taped, _found, _tape, _floors) = (run, taped, found, null, null);
         ShowMark();
         (_history, _seat) = (null, null);
         Look.Empty(_seats);
@@ -148,9 +183,8 @@ internal sealed class DetailsScreen : Page
         try
         {
             // Not through the game's own LoadRunHistory: it renames a file that it can't read, such as one of a newer game version, and the run is gone from its history.
-            if (OpenProfile.Now(ModEntry.LogError) is { } profile && new GameRunFiles().Read(profile, run.File) is { } file)
+            if ((TapeRuns.FileOf(run) ?? (OpenProfile.Now(ModEntry.LogError) is { } profile && new GameRunFiles().Read(profile, run.File) is { } file ? System.Text.Encoding.UTF8.GetString(file) : null)) is { } json)
             {
-                string json = System.Text.Encoding.UTF8.GetString(file);
                 newer = SaveMigrations.IsNewer<RunHistory>(json);
                 _history = SaveMigrations.Read<RunHistory>(json, out _);
             }
@@ -162,6 +196,7 @@ internal sealed class DetailsScreen : Page
         if (_history == null || _history.Players.Count == 0)
         {
             _open.Visible = false;
+            ShowTape(null);
             Heading(run, GameNames.Character(run.Character).Name, null);
             _sheet.Row();
             _sheet.Add(null, [Look.Label(Texts.Get("details.not_readable"), 22, Look.Red)]);
@@ -169,7 +204,10 @@ internal sealed class DetailsScreen : Page
             return;
         }
         ulong me = 0;
-        try { me = PlatformUtil.GetLocalPlayerId(_history.PlatformType); } catch (Exception) { } // Steam is off
+        // In a tape the players have other numbers than their account's.
+        if (TapeRuns.FileOf(run) != null) me = taped?.Tapes.Select(t => t.Player).FirstOrDefault(p => p != null) ?? 0;
+        else try { me = PlatformUtil.GetLocalPlayerId(_history.PlatformType); } catch (Exception) { } // Steam is off
+        Part("the players' names", () => { if (HistoryScreen.Tapes.Playback == PlaybackDoor.State.Ready) PlaybackDoor.Show(taped?.Run, _history.Players.Select(p => p.Id).ToArray()); });
         NRunHistoryPlayerIcon? mine = null;
         foreach (var player in _history.Players)
             Part("a seat", () =>
@@ -203,6 +241,9 @@ internal sealed class DetailsScreen : Page
         _sheet.Row();
         Part("floors", () => Floors(history, player));
         _sheet.Row();
+        Part("what was found", Found);
+        Part("the tape", () => ShowTape(player));
+        _sheet.Row();
         Part("relics", () => Relics(player));
         Part("potions", () => Potions(player));
         _sheet.Row();
@@ -219,7 +260,7 @@ internal sealed class DetailsScreen : Page
     private void Heading(LocalRun run, string name, RunHistory? history, RunHistoryPlayer? player = null)
     {
         Look.Empty(_lines);
-        var (result, color) = GameNames.Result(run.Summary.Outcome);
+        var (result, color) = GameNames.Result(run);
         var first = Look.Row(12);
         first.AddChild(Look.Label(name, 32, Look.Cream, bold: true));
         first.AddChild(Look.Label(result, 32, color, bold: true));
@@ -242,7 +283,8 @@ internal sealed class DetailsScreen : Page
         seed.TooltipText = Texts.Get("details.copy_seed");
         last.AddChild(seed);
         // The game's own words, without their colours.
-        if (player != null) Part("quote", () =>
+        // An unfinished one has none: the game's stand-in for it is meant for its makers.
+        if (player != null && !run.Unfinished) Part("quote", () =>
         {
             // With our name for a character that isn't in the game now, not its stand-in's.
             string words = NRunHistory.GetDeathQuote(history!, player.Character, NRunHistory.GetGameOverType(history!)).StripBbCode().Replace(SaveUtil.CharacterOrDeprecated(player.Character).Title.GetFormattedText(), name);
@@ -292,6 +334,91 @@ internal sealed class DetailsScreen : Page
         _sheet.Add(Texts.Get("details.floors_title"), [floors], whole: true);
         floors.LoadHistory(history);
         floors.SetPlayer(player);
+        foreach (var glyph in Glyphs(floors))
+        {
+            glyph.Connect(NClickableControl.SignalName.Released, Callable.From<NButton>(_ => HistoryScreen.Safely("a floor", () => Choose(glyph, glyph.FloorNum))));
+            if (_found.All(f => f.Floor != glyph.FloorNum)) continue;
+            // What was searched for was here.
+            var ring = new Panel { MouseFilter = MouseFilterEnum.Ignore, ShowBehindParent = true };
+            ring.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            ring.AddThemeStyleboxOverride("panel", Look.Box(new Color(Look.Gold, 0.16f), Look.Gold, 0, 0, 2));
+            glyph.AddChild(ring);
+        }
+    }
+
+    private static IEnumerable<NMapPointHistoryEntry> Glyphs(Node of) => of.GetChildren().SelectMany(c => c is NMapPointHistoryEntry glyph ? [glyph] : Glyphs(c));
+
+    /// <summary>What was searched for, floor by floor. A press leads to where it can be played from.</summary>
+    private void Found()
+    {
+        const int Most = 14;
+        if (_found.Count == 0) return;
+        var shown = _found.GroupBy(f => f.Floor).Take(Most).Select(f => (Control)Look.Button("CairnFound" + f.Key, Texts.Get("found.at", f.Key, string.Join(", ", f.Select(w => GameNames.Of(w.What)).Distinct().Take(3))), () => { }, size: 18)).ToList();
+        foreach (var (button, floor) in shown.Cast<Button>().Zip(_found.Select(f => f.Floor).Distinct())) button.Pressed += () => HistoryScreen.Safely("a floor", () => Choose(button, floor));
+        _sheet.Add(Texts.Get("found.title"), shown, 8, name: FoundName);
+    }
+
+    // ---- The tape ----
+
+    private void ShowTape(RunHistoryPlayer? player)
+    {
+        (_tape, _floors) = (null, null);
+        if (player != null && _taped != null && _history != null) _tape = PlaybackDoor.Seat(_taped.Run, _history.Players.Select(p => p.Id).ToArray(), player.Id);
+        (_play.Visible, _file.Visible) = (_tape != null, _tape != null);
+        _play.Disabled = _tape?.Why != null;
+        _play.Modulate = new Color(1, 1, 1, _play.Disabled ? 0.45f : 1);
+        // Without Playback nothing here plays, but a tape is worth telling of.
+        _tapeSays.Text = _tapeSays.TooltipText = _tape != null ? _tape.Why ?? (_tape.Watch > 0 ? Texts.Get("tape.watch") : "")
+            : _run != null && HistoryScreen.Tapes.Has(_run) ? Texts.Get(HistoryScreen.Tapes.Playback switch { PlaybackDoor.State.Missing => "tape.needs_playback", PlaybackDoor.State.Old => "tape.old_playback", _ => "tape.playback_off" }) : "";
+    }
+
+    private void Play(int floor, string point, int turn) => HistoryScreen.Safely("playing", () =>
+    {
+        if (_tape is not { Why: null } tape) return;
+        _choosing.Close();
+        if (PlaybackDoor.Play(tape.Tape, floor, point, turn, tape.Watch, HistoryScreen.ReturnTo) is { } why) _tapeSays.Text = _tapeSays.TooltipText = why;
+    });
+
+    /// <summary>A floor was pressed: from where on it the tape can be played. One place only: at once.</summary>
+    private void Choose(Control at, int floor)
+    {
+        if (_tape is not { } tape) return;
+        var its = (_floors ??= PlaybackDoor.Floors(tape.Tape)).GetValueOrDefault(floor);
+        if (its is { Turns: 0, Points.Count: 1 } && tape.Why == null) { Play(floor, its.Points[0].Point, 0); return; }
+        Look.Empty(_chooser);
+        var box = Look.Column(10);
+        _chooser.AddChild(box);
+        box.AddChild(Look.Label(Texts.Get(its == null ? "play.not_on_tape" : "play.from", floor), 22, Look.Gold, bold: true));
+        if (tape.Why != null)
+        {
+            var why = Look.Label(tape.Why, 18, Look.Red, wrap: true);
+            why.CustomMinimumSize = new Vector2(460, 0);
+            box.AddChild(why);
+        }
+        else if (its != null)
+        {
+            var points = Look.Row(8);
+            box.AddChild(points);
+            // The rewards come after the fight's turns.
+            foreach (var (point, name) in its.Points.Where(p => p.Point != "Rewards")) points.AddChild(Look.Button("CairnPoint" + point, name, () => Play(floor, point, 0), size: 20));
+            if (its.Turns > 0)
+            {
+                var turns = Look.Flow(6);
+                turns.CustomMinimumSize = new Vector2(Math.Min(its.Turns, 10) * 52 + 90, 0);
+                turns.AddChild(Look.Label(Texts.Get("play.turn"), 20, Look.Cream));
+                for (int i = 1; i <= its.Turns; i++) { int turn = i; turns.AddChild(Look.Button("CairnPointTurn" + i, i.ToString(System.Globalization.CultureInfo.InvariantCulture), () => Play(floor, its.TurnsFrom, turn), size: 20)); }
+                box.AddChild(turns);
+            }
+            foreach (var (point, name) in its.Points.Where(p => p.Point == "Rewards")) (its.Turns > 0 ? (Node)box : points).AddChild(Look.Button("CairnPoint" + point, name, () => Play(floor, point, 0), size: 20));
+        }
+        _chosenAt = at;
+        _choosing.Open();
+        _chooser.ResetSize();
+        var under = at.GetGlobalRect();
+        _chooser.GlobalPosition = new Vector2(Math.Clamp(under.GetCenter().X - _chooser.Size.X / 2, 12, Math.Max(12, Size.X - _chooser.Size.X - 12)), Math.Min(under.End.Y + 12, Size.Y - _chooser.Size.Y - 12));
+        if (First(box) is { } first) Popup.Focus(first);
+
+        static Button? First(Node of) => of.GetChildren().Select(c => c as Button ?? First(c)).FirstOrDefault(b => b != null);
     }
 
     private static Player PlayerOf(RunHistoryPlayer player) => Player.CreateForNewRun(SaveUtil.CharacterOrDeprecated(player.Character), SaveManager.Instance.GenerateUnlockStateFromProgress(), player.Id);
@@ -363,7 +490,7 @@ internal sealed class DetailsScreen : Page
         if (_run is not { } run) return;
         var page = _stack.PushSubmenuType<NRunHistory>();
         // The page opens at the newest run and has no call for another one.
-        int at = ((List<string>)AccessTools.Field(typeof(NRunHistory), "_runNames").GetValue(page)!).FindIndex(n => Path.GetFileName(n) == run.File);
+        int at = ((List<string>)AccessTools.Field(typeof(NRunHistory), "_runNames").GetValue(page)!).FindIndex(n => n == run.File || Path.GetFileName(n) == run.File);
         if (at > 0) _ = (Task)AccessTools.Method(typeof(NRunHistory), "RefreshAndSelectRun").Invoke(page, [at])!;
         else if (at < 0) ModEntry.LogError("Run History doesn't list the run.");
     });

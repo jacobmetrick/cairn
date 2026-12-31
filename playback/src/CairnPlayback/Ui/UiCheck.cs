@@ -134,7 +134,8 @@ internal static partial class UiCheck
         {
             case "import": // a path the player wrote into the check script on the game's command line
                 Cairn.Mods.OutsideFiles.Current.Pick(arg);
-                if (RunHistoryTapes.Screen == null) return "Import is on the Run History screen: open it first";
+                // Or another mod's page asked for it (TapeDoor.Import).
+                if (RunHistoryTapes.Screen == null && RunHistoryTapes.BroughtIn == null) return "Import is on the Run History screen: open it first";
                 return RunHistoryTapes.Import(arg);
             case "link": // link:URL (0.55.0): Open from link pressed, the link put in as Paste does, Download pressed; needs the internet
             case "linkagain": // linkagain:URL: a tape already here: its page opens, no second file (0.58.0)

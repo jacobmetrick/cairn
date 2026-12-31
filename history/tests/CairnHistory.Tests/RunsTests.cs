@@ -232,6 +232,41 @@ public class RunsTests
     }
 
     [Fact]
+    public void What_Playback_says_of_tapes()
+    {
+        var runs = TapedRun.Read("""[{"run":"1765400000.run","start":1765400000,"seed":"S","run_file":true,"branch":null,"in_progress":false,"new":{},"tapes":[{"tape":"a/b.cairn","player":"2","size":44000,"own":true},{"player":"1"}]},{"run":"cairn:1_S","seed":"S","branch":1765400099,"in_progress":true,"tapes":[]},{"seed":"no name"},7]""");
+        Assert.Equal(2, runs.Count);
+        Assert.Equal((true, null, false, new TapeOf("a/b.cairn", 2, 44000, true)), (runs[0].HasRunFile, runs[0].Branch, runs[0].InProgress, Assert.Single(runs[0].Tapes)));
+        Assert.Equal((false, 1765400099L, true), (runs[1].HasRunFile, runs[1].Branch, runs[1].InProgress));
+
+        Assert.Equal(new SeatTape("t", 3, null), SeatTape.Read("""{"tape":"t","watch":3,"why":null}"""));
+        Assert.Equal(new SeatTape("t", 0, "Too old."), SeatTape.Read("""{"tape":"t","watch":null,"why":"Too old."}"""));
+        Assert.Null(SeatTape.Read(null));
+
+        var floors = TapeFloor.Read("""[{"floor":7,"points":[{"point":"Room","name":"Fight"},{"point":"Rewards","name":"End"}],"turns":5,"turns_from":"Room"},{"floor":8,"points":[]}]""");
+        Assert.Equal([("Room", "Fight"), ("Rewards", "End")], floors[7].Points);
+        Assert.Equal((5, "Room"), (floors[7].Turns, floors[7].TurnsFrom));
+        Assert.Equal((0, "Room"), (floors[8].Turns, floors[8].TurnsFrom));
+    }
+
+    [Theory]
+    [InlineData("SEED1_CHARACTER_IRONCLAD_1_1765400000.cairn", true), InlineData("SEED1_CHARACTER_IRONCLAD_1_1765400000_2.cairn", true), InlineData("SEED1_CHARACTER_IRONCLAD_1_1765400001.cairn", false), InlineData("SEED12_CHARACTER_IRONCLAD_1_1765400000.cairn", false)]
+    public void The_Recorders_names_tell_whose_tape_it_is(string file, bool its) => Assert.Equal(its, TapeNames.IsOf(file, "SEED1", 1765400000));
+
+    [Fact]
+    public void Unfinished_runs_are_neither_lost_nor_won()
+    {
+        LocalRun open = Run(outcome: RunOutcome.Defeat) with { Unfinished = true }, lost = Run(outcome: RunOutcome.Defeat);
+        Assert.Equal(["defeat", RunFilter.Unfinished], RunFilter.Values(FilterKind.Result, [open, lost]));
+        var filter = new RunFilter();
+        filter.Toggle(FilterKind.Result, "defeat");
+        Assert.Equal([false, true], new[] { open, lost }.Select(r => filter.Fits(r, Now)));
+        filter.Clear();
+        filter.Toggle(FilterKind.Tape, RunFilter.With);
+        Assert.Equal([true, false], new[] { open, lost }.Select(filter.Ask(Now, r => new RunExtras(HasTape: r.Unfinished))));
+    }
+
+    [Fact]
     public void Sorted_with_unknown_ones_last_either_way()
     {
         LocalRun[] runs = [Run("a", 3, cards: 30), Run("b", 2, cards: null), Run("c", 1, cards: 20), Run("d", 0, cards: 30)];

@@ -2,6 +2,7 @@ using Cairn.Mods;
 using Cairn.Runs;
 using Godot;
 using MegaCrit.Sts2.Core.ControllerInput;
+using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.Screens.MainMenu;
 using MegaCrit.Sts2.Core.Platform;
@@ -13,9 +14,14 @@ namespace CairnHistory;
 /// </summary>
 internal sealed class HistoryScreen : Page
 {
-    public const string NodeName = "CairnHistoryScreen", FilterButtonName = "CairnFilterButton", SortButtonName = "CairnSortButton", CountName = "CairnRunCount", AboutName = "CairnRunAbout", ViewName = "CairnView", TitleName = "CairnHistoryTitle";
+    public const string NodeName = "CairnHistoryScreen", FilterButtonName = "CairnFilterButton", SortButtonName = "CairnSortButton", AddName = "CairnAddTape", ImportName = "CairnImportTape", LinkName = "CairnOpenLink", SaidName = "CairnSaid", CountName = "CairnRunCount", AboutName = "CairnRunAbout", ViewName = "CairnView", TitleName = "CairnHistoryTitle";
 
-    private readonly RunFilter _filter = new();
+    /// <summary>What is asked and how it is sorted, the same in the main menu and in a run, and after a replay.</summary>
+    private static readonly RunFilter _filter = new();
+    private static RunSort _sort = RunSort.Date;
+    private static bool _ascending;
+
+    internal static readonly TapeRuns Tapes = new();
     private readonly RunTable _table = new();
     private readonly RunGrid _grid = new();
     private readonly Button _view;
@@ -26,17 +32,23 @@ internal sealed class HistoryScreen : Page
     private readonly HFlowContainer _chips = Look.Flow(10);
     private readonly Label _count = Look.Named(Look.Label("", 16, Look.Muted), CountName);
     private readonly Label _title = Look.Named(Look.Label(Texts.Get("mod.name"), 30, Look.Gold, bold: true), TitleName);
-    private readonly Button _filterButton, _sortButton;
+    private readonly Button _filterButton, _sortButton, _add;
+    private readonly PanelContainer _adding = Look.Panel("CairnAddChoices", 14);
+    private readonly Popup _addition;
+    /// <summary>What came of bringing in a tape, until something else is done.</summary>
+    private readonly Label _said = Look.Named(Look.Label("", 20, Look.Gold), SaidName);
     private readonly PanelContainer _sorts = Look.Panel("CairnSortChoices", 14);
-    private RunSort _sort = RunSort.Date;
-    private bool _ascending;
     private string _language = "";
     /// <summary>The run whose page was open last, since the screen was opened.</summary>
     private LocalRun? _last;
 
-    private IReadOnlyList<LocalRun> _runs = [];
+    /// <summary>All runs, and those of them that the game has a file of.</summary>
+    private IReadOnlyList<LocalRun> _runs = [], _files = [];
+    /// <summary>A run to open once it is known: a replay of its tape ended, or the tape was just brought in.</summary>
+    private string? _wanted;
     private bool _reading;
     private GameProfile? _profile;
+    private static string? _asked;
 
     /// <summary>The stars and notes, and how many runs are shown.</summary>
     internal static readonly Marks Kept = new(() => HistoryStorage.Files.ReadText(Marks.FileName), text => { try { HistoryStorage.Files.WriteText(Marks.FileName, text); return true; } catch (Exception e) { ModEntry.LogError($"The notes could not be written: {e.GetType().Name}"); return false; } });
@@ -95,6 +107,9 @@ internal sealed class HistoryScreen : Page
         bar.AddChild(_filterButton);
         (_chips.SizeFlagsHorizontal, _chips.SizeFlagsVertical) = (SizeFlags.ExpandFill, SizeFlags.ShrinkCenter);
         bar.AddChild(_chips);
+        _add = Look.Button(AddName, "", ToggleAdding, icon: Look.Plus);
+        _add.AccessibilityName = _add.TooltipText = Texts.Get("tape.add");
+        bar.AddChild(_add);
         bar.AddChild(_view);
         bar.AddChild(_sortButton);
         // In the middle of the page, whatever is in the bar beside it.
@@ -118,12 +133,24 @@ internal sealed class HistoryScreen : Page
         var foot = Look.Row(20);
         (_about.SizeFlagsHorizontal, _about.ClipText, _about.TextOverrunBehavior) = (SizeFlags.ExpandFill, true, TextServer.OverrunBehavior.TrimEllipsis);
         foot.AddChild(_about);
+        foot.AddChild(_said);
         foot.AddChild(_count);
         page.AddChild(foot);
 
         _sorts.AddThemeStyleboxOverride("panel", Look.Box(new Color(0.055f, 0.075f, 0.11f), Look.Gold, 14, 14));
         BuildSorts();
         _sorting = new Popup(this, _sorts);
+        _adding.AddThemeStyleboxOverride("panel", Look.Box(new Color(0.055f, 0.075f, 0.11f), Look.Gold, 14, 14));
+        var ways = Look.Column(8);
+        _adding.AddChild(ways);
+        foreach (var (id, says, ask) in new (string, string, Action<Node, Action<string?, string>>)[] { (ImportName, "tape.import", PlaybackDoor.Import), (LinkName, "tape.link", PlaybackDoor.OpenLink) })
+        {
+            var way = Look.Button(id, Texts.Get(says), () => Safely("a tape", () => { _addition!.Close(); ask(this, BroughtIn); }), size: 20);
+            way.Alignment = HorizontalAlignment.Left;
+            ways.AddChild(way);
+        }
+        _addition = new Popup(this, _adding);
+        _addition.Turned += open => { if (!open && Visible) Popup.Focus(_add); };
         _filters.Root.Visible = false;
 
         // Over the list's foot.
@@ -134,8 +161,9 @@ internal sealed class HistoryScreen : Page
         _table.Picked += Pick;
         _grid.Picked += Pick;
         _grid.LeftUp += x => Bar().Where(c => c.IsVisibleInTree()).MinBy(c => Math.Abs(c.GetGlobalRect().GetCenter().X - x))?.GrabFocus();
-        foreach (var button in new[] { _filterButton, _view, _sortButton }) Down(button);
+        foreach (var button in new[] { _filterButton, _add, _view, _sortButton }) Down(button);
         _grid.Pointed += run => _about.Text = run == null || !HistoryConfig.Current.Grid ? "" : About(run);
+        _add.Visible = false;
         ShowView();
         _table.SortAsked += SortBy;
         _sorting.Turned += open => { if (!open && Visible) Popup.Focus(_sortButton); };
@@ -195,7 +223,12 @@ internal sealed class HistoryScreen : Page
     {
         if (_reading) return;
         var profile = OpenProfile.Now(ModEntry.LogError);
-        if (_profile?.Folder != profile?.Folder) { (_profile, _runs) = (profile, []); _filter.Clear(); }
+        if (_profile?.Folder != profile?.Folder)
+        {
+            // Another profile's runs are asked something else. A new screen for the same one goes on with what was asked.
+            if (profile?.Folder != _asked) _filter.Clear();
+            (_profile, _asked, _runs, _files) = (profile, profile?.Folder, [], []);
+        }
         if (profile == null) { Refresh(); return; }
         if (!Known.TryGetValue(profile.Folder, out var known))
         {
@@ -216,8 +249,11 @@ internal sealed class HistoryScreen : Page
             Later(() =>
             {
                 _reading = false;
-                if (runs != null) { _runs = runs; ModEntry.Log($"{runs.Count} runs in {took} ms, {known.Unreadable} files not readable."); }
-                Refresh(known.Unreadable);
+                if (runs != null) { _files = runs; ModEntry.Log($"{runs.Count} runs in {took} ms, {known.Unreadable} files not readable."); }
+                (_unreadable, _runs) = (known.Unreadable, _files);
+                Refresh();
+                // What can be shown is shown first: looking through many tapes takes a moment.
+                Later(LookAtTapes);
             });
         });
     }
@@ -236,10 +272,60 @@ internal sealed class HistoryScreen : Page
 
     private int _unreadable;
 
-    private void Refresh(int unreadable)
+    // ---- The tapes ----
+
+    private void LookAtTapes()
     {
-        _unreadable = unreadable;
+        if (_profile == null || !Visible) return;
+        long began = System.Environment.TickCount64;
+        try { Tapes.Look(_profile); }
+        catch (Exception ex) { ModEntry.LogError($"The tapes could not be listed: {ex.GetType().Name}"); }
+        ModEntry.Log($"Cairn Playback: {Tapes.Playback}. Tapes looked at in {System.Environment.TickCount64 - began} ms.");
+        MakeRuns();
+    }
+
+    /// <summary>The runs that have only a tape, one in each frame.</summary>
+    private void MakeRuns()
+    {
+        bool more = false;
+        try { more = Tapes.MakeNext(); }
+        catch (Exception ex) { ModEntry.LogError($"No run from a tape: {ex.GetType().Name}"); more = true; }
+        if (more) { GetTree().Connect(SceneTree.SignalName.ProcessFrame, Callable.From(() => { if (IsInstanceValid(this) && IsInsideTree()) Safely("tapes", MakeRuns); }), (uint)ConnectFlags.OneShot); return; }
+        _runs = _files.Concat(Tapes.Only).OrderByDescending(r => r.Start).ThenBy(r => r.File, StringComparer.Ordinal).ToList();
+        _add.Visible = Tapes.Playback == PlaybackDoor.State.Ready;
         Refresh();
+        if (_wanted is not { } wanted) return;
+        _wanted = null;
+        if (_runs.FirstOrDefault(r => Tapes.Of(r)?.Tapes.Any(t => t.Tape == wanted) == true) is not { } run) { ModEntry.Log("The run of a tape isn't in the list."); return; }
+        View.Select(run);
+        Pick(run);
+    }
+
+    /// <summary>A replay ended that was started here: its run's page again, over the list as it was.</summary>
+    internal static bool ReturnTo(string tape)
+    {
+        if (NGame.Instance?.MainMenu?.SubmenuStack is not { } stack) return false;
+        OpenOn(stack);
+        if (stack.GetNodeOrNull<HistoryScreen>(NodeName) is not { } screen) return false;
+        screen._wanted = tape;
+        return true;
+    }
+
+    private void BroughtIn(string? tape, string said) => Safely("a tape", () =>
+    {
+        _said.Text = said;
+        if (tape == null) return;
+        _wanted = tape;
+        LookAtTapes();
+    });
+
+    private void ToggleAdding()
+    {
+        _addition.Open();
+        _adding.ResetSize();
+        var under = _add.GetGlobalRect();
+        _adding.GlobalPosition = new Vector2(under.End.X - _adding.Size.X, under.End.Y + 8);
+        Popup.Focus(_adding.GetChild(0).GetChild<Control>(0));
     }
 
     private void Refresh()
@@ -276,7 +362,11 @@ internal sealed class HistoryScreen : Page
     }
 
     /// <summary>What is known of a run beside its file.</summary>
-    private static RunExtras Beside(LocalRun run) => Kept.Of(run) is var mark && mark.IsEmpty ? RunExtras.None : new RunExtras(mark.Star, mark.Note);
+    private static RunExtras Beside(LocalRun run)
+    {
+        var mark = Kept.Of(run);
+        return new RunExtras(mark.Star, mark.Note, HasTape: Tapes.Has(run), Branch: Tapes.Of(run)?.Branch != null);
+    }
 
     /// <summary>The title goes when the chosen filters need its place.</summary>
     private void Fit()
@@ -300,7 +390,7 @@ internal sealed class HistoryScreen : Page
     }
 
     /// <summary>What is in the bar at the top, from left to right.</summary>
-    private List<Control> Bar() => [_filterButton, .. _chips.GetChildren().OfType<Control>(), _view, _sortButton];
+    private List<Control> Bar() => [_filterButton, .. _chips.GetChildren().OfType<Control>(), .. _add.Visible ? new Control[] { _add } : [], _view, _sortButton];
 
     /// <summary>Down from the bar into the grid leads to the run below the button, not to the last one.</summary>
     private void Down(Button button) => button.GuiInput += e =>
@@ -331,7 +421,8 @@ internal sealed class HistoryScreen : Page
         _last = run;
         View.Mark(run);
         _stack.Push(_details);
-        _details.Show(run);
+        _said.Text = "";
+        _details.Show(run, Tapes.Of(run), _filter.Floors(run));
     });
 
     // ---- List or grid ----
@@ -361,7 +452,7 @@ internal sealed class HistoryScreen : Page
 
     private static string About(LocalRun run)
     {
-        var parts = new List<string> { GameNames.Character(run.Character).Name, GameNames.Result(run.Summary.Outcome).Text, run.Players > 1 ? Texts.Get("mode.with_players", GameNames.Mode(run), run.Players) : GameNames.Mode(run), Texts.Get("details.ascension", run.Summary.Ascension), Texts.Get("details.floors", run.Summary.Floor), GameNames.Time(run.Summary.RunTimeSeconds), GameNames.Date(run.Start) };
+        var parts = new List<string> { GameNames.Character(run.Character).Name, GameNames.Result(run).Text, run.Players > 1 ? Texts.Get("mode.with_players", GameNames.Mode(run), run.Players) : GameNames.Mode(run), Texts.Get("details.ascension", run.Summary.Ascension), Texts.Get("details.floors", run.Summary.Floor), GameNames.Time(run.Summary.RunTimeSeconds), GameNames.Date(run.Start) };
         if (run.EndedBy is { } by) parts.Insert(2, GameNames.End(by));
         return string.Join("  ·  ", parts);
     }

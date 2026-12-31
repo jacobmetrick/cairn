@@ -14,6 +14,8 @@ internal sealed record LocalRun(string File, RunSummary Summary, string Characte
 {
     /// <summary>All of its cards, relics, fights and so on, for searching.</summary>
     public required RunRecord Record { get; init; }
+    /// <summary>Known from its tape only, and not at its end.</summary>
+    public bool Unfinished { get; init; }
     public long Start => Summary.StartTime;
     public int Players => Summary.Characters.Length;
 
@@ -22,7 +24,7 @@ internal sealed record LocalRun(string File, RunSummary Summary, string Characte
     {
         get
         {
-            int number = Summary.Mode != "dread" ? Summary.Ascension : Summary.Custom || DreadStreak is not { } before ? 0 : Summary.Outcome == RunOutcome.Victory ? before + 1 : before;
+            int number = Summary.Mode != "dread" ? Summary.Ascension : Summary.Custom || DreadStreak is not { } before ? 0 : Summary.Outcome == RunOutcome.Victory && !Unfinished ? before + 1 : before;
             return number > 0 ? number.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
         }
     }

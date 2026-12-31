@@ -1,6 +1,6 @@
 namespace CairnHistory;
 
-internal enum ColumnKey { Character, Date, Result, Ascension, Floor, Mode, Time, EndedBy, Cards, Relics, Badges, Version }
+internal enum ColumnKey { Character, Date, Result, Ascension, Floor, Mode, Time, EndedBy, Cards, Relics, Badges, Version, Tape }
 
 /// <summary>
 /// Which columns the list shows in a width. The least important go first when it gets narrower, and what is left over goes to the columns that
@@ -12,6 +12,7 @@ internal static class ListColumns
     private static readonly (ColumnKey Key, float Width, int Importance, float Stretch)[] All =
     [
         (ColumnKey.Character, 64, 100, 0),
+        (ColumnKey.Tape, 44, 88, 0),
         (ColumnKey.Date, 215, 90, 0.5f),
         (ColumnKey.Result, 130, 95, 0.5f),
         (ColumnKey.EndedBy, 230, 45, 3),
@@ -25,9 +26,10 @@ internal static class ListColumns
         (ColumnKey.Version, 120, 20, 0.3f),
     ];
 
-    public static IReadOnlyList<(ColumnKey Key, float X, float Width)> For(float width)
+    /// <param name="tapes">There are tapes, so it is told which runs have one.</param>
+    public static IReadOnlyList<(ColumnKey Key, float X, float Width)> For(float width, bool tapes = true)
     {
-        var kept = All.ToList();
+        var kept = All.Where(c => tapes || c.Key != ColumnKey.Tape).ToList();
         while (kept.Count > 1 && kept.Sum(c => c.Width) > width) kept.Remove(kept.MinBy(c => c.Importance));
         float over = Math.Max(0, width - kept.Sum(c => c.Width)), stretch = kept.Sum(c => c.Stretch), x = 0;
         var placed = new List<(ColumnKey, float, float)>();

@@ -32,6 +32,11 @@ public sealed class RunRecord
         Rooms = entry?.Rooms.Where(r => r.What.Length > 0).Select(r => new Room(NameTable.IdOf(r.What), Floor(r.Floor))).ToArray() ?? [];
     }
 
+    private RunRecord(RunSummary summary, RunRecord of) => (Summary, Character, EndedBy, Items, Rooms) = (summary, of.Character, of.EndedBy, of.Items, of.Rooms);
+
+    /// <summary>The same run with another summary.</summary>
+    public RunRecord With(RunSummary summary) => new(summary, this);
+
     private static short Floor(int? floor) => (short)Math.Clamp(floor ?? 0, 0, short.MaxValue);
 }
 
