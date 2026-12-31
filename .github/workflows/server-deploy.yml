@@ -2,7 +2,7 @@
 name: Server hosting
 on:
   push:
-    paths: ['server/**', 'src/Cairn.Tape/**', 'src/Cairn.Client/**', '.github/workflows/server-deploy.yml']
+    paths: ['server/**', 'src/Cairn.Tape/**', 'src/Cairn.Client/**', 'src/Cairn.Runs/**', '.github/workflows/server-deploy.yml']
   workflow_dispatch:
   workflow_call: # by server-release.yml
 permissions:

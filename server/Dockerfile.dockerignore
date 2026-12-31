@@ -1,6 +1,7 @@
 **
 !src/Cairn.Tape
 !src/Cairn.Client
+!src/Cairn.Runs
 !server/global.json
 !server/Directory.Build.props
 !server/proto

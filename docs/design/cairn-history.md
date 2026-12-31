@@ -1,6 +1,7 @@
 # Cairn History: a mod of its own for the run history
 
-**State, 2026-12-30: agreed with the user, step H1 is being built.** The user's idea: the screen planned as part of Cairn Sync (`server-design/claude-server-plan-2.md`, phase 9) becomes a fourth mod, useful without the others.
+**State, 2026-12-30: agreed with the user, and step H1 is built** (`history/`), to be tried by the user. Checked in the game on v0.111.1, v0.114.0 and v0.115.0 with 1,000 real runs, by mouse and keyboard, in English and Chinese. Scrolling takes about 1 ms a step, a filter 10 to 27 ms, opening a run 50 to 100 ms.
+Not tried yet: a real controller, and the screen from the compendium during a run. The user's idea: the screen planned as part of Cairn Sync (`server-design/claude-server-plan-2.md`, phase 9) becomes a fourth mod, useful without the others.
 What the user has asked for is marked (U); the rest is a proposal.
 
 ## 1. Four mods, each useful alone (U)
