@@ -126,6 +126,8 @@ GitHub's computer counts 20,800 runs in 60 to 80 ms by character, month and the 
 
 ## 6. Phase 9: in the game
 
+**Proposed on 2026-12-30: the screen becomes a mod of its own, Cairn History,** which also works without Cairn Sync. [`cairn-history.md`](../cairn-history.md) would then replace steps 9.3 to 9.7 below, and its section 2 the search on the server for this screen.
+
 **State, 2026-12-30: step 9.1 is done, and the answer is yes.** Tried in the game on v0.111.1, v0.114.0 and v0.115.0, with either mod loading first: Cairn Sync opened a tape's page in Run History, played it from its start and from floor 3, and got a reason where it couldn't. The code of
 the test isn't kept in the repository. What it settles:
 
