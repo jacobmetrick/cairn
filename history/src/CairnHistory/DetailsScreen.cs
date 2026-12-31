@@ -111,6 +111,8 @@ internal sealed class DetailsScreen : Page
             {
                 var icon = PreloadManager.Cache.GetScene(NRunHistoryPlayerIcon.scenePath).Instantiate<NRunHistoryPlayerIcon>();
                 icon.Name = "CairnSeat" + (_seats.GetChildCount() + 1);
+                // As high as on the game's page. The head fills the height it gets, and a taller row would stretch it.
+                (icon.CustomMinimumSize, icon.SizeFlagsVertical) = (new Vector2(64, 83), SizeFlags.ShrinkCenter);
                 _seats.AddChild(icon);
                 icon.LoadRun(player, _history);
                 icon.Connect(NClickableControl.SignalName.Released, Callable.From<NButton>(_ => HistoryScreen.Safely("seat", () => { if (icon != _seat) Sit(icon, icon.Player); })));
