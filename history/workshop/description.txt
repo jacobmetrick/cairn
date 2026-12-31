@@ -4,9 +4,9 @@ It opens with the compendium's own Run History button. The game's page is still 
 
 [h2]Features[/h2]
 [list]
-[*][b]A list or a grid:[/b] every run of the profile, with its character, result, ascension, floor, mode, time and what ended it. Or only the faces, outlined in the color of the result. Made for thousands of runs.
 [*][b]Filters:[/b] character, result, mode, ascension, players, date, custom modifiers, length and game version. Only what your own runs have is offered.
 [*][b]Find runs by what was in them:[/b] pick cards, relics, potions, fights, events and badges from their pictures, and say whether they were in the final deck, taken, skipped, bought, removed, upgraded, used or met.
+[*][b]A list or a grid:[/b] every run of the profile, with its character, result, ascension, floor, mode, time and what ended it. Or only the faces, outlined in the color of the result. Made for thousands of runs.
 [*][b]Search words:[/b] type something like [i]skipped:footwork asc:10- result:win[/i].
 [*][b]A run on one page:[/b] floors, relics, potions, cards, badges and custom modifiers, made to fit on one screenshot. In co-op, press a face to see the run as that player had it.
 [*][b]Stars and notes:[/b] mark the runs you want to find again, and write down why.

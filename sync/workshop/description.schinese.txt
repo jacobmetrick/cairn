@@ -1,13 +1,13 @@
 [b]注意：本中文说明和模组的中文界面均由机器自动翻译，未经母语者审校，可能存在不准确之处，请以英文版为准。如发现错误，欢迎到 [url=https://discord.gg/7YFtcpJ8Bk]Cairn Discord 服务器[/url]告诉我们。[/b]
 
-将你的对局保存到 Cairn 服务器上，并同步到你的其他电脑：所有对局都会显示在 [b]Cairn History[/b] 中；由 [b]Cairn Recorder[/b] 录制的对局还会显示在游戏自带的“历史记录”页面中，可用 [b]Cairn Playback[/b] 回放。
+将你的对局保存到 Cairn 服务器上，并同步到你的其他电脑。[b]Cairn History[/b] 会在一个列表中显示所有对局；由 [b]Cairn Recorder[/b] 录制的对局可用 [b]Cairn Playback[/b] 回放。
 
 [b]使用此模组需要一台 Cairn 服务器，由你或朋友自行搭建。[/b]没有公共服务器。没有服务器时，此模组不起任何作用。搭建服务器需要一台始终开机的电脑、Docker 以及你自己的域名：[url=https://github.com/jacobmetrick/cairn/blob/main/server/deploy/README.md]如何搭建 Cairn 服务器（英文）[/url]。
 
 [h2]功能[/h2]
 [list]
-[*]每局游戏结束后，自动在后台将录像发送到服务器。如果无法连接到服务器，对局会先保留在你的电脑上，稍后再发送。
-[*][b]在你的所有电脑上查看对局：[/b]其他电脑上的每一局都会显示在 Cairn History 中；安装 Cairn Playback 后，录制过的对局还会显示在游戏自带的“历史记录”页面中。
+[*]每局结束后，自动在后台将对局发送到服务器。如果无法连接到服务器，对局会先保留在你的电脑上，稍后再发送。
+[*][b]在你的所有电脑上查看对局：[/b]安装 Cairn History 后，其他电脑上的每一局都会与这台电脑上的对局显示在同一个列表中，没有录像的对局也不例外。未安装 Cairn History 时，Cairn Playback 仍会把有录像的对局添加到游戏自带的“历史记录”页面中。
 [*]你在 Cairn History 中为对局添加的[b]星标和备注[/b]在你的所有电脑上都相同。为此服务器需要 1.2 或更新的版本。
 [*][b]公开链接：[/b]在 Cairn History 中为录像创建任何人都能打开的链接，并可随时撤销。
 [*][b]节省空间：[/b]可以设置为只同步最新的 100 份录像。想播放其他录像时，可在 Cairn History 中下载。

@@ -1,11 +1,11 @@
-Keeps your runs on a Cairn Server and brings them to your other computers: all of them into [b]Cairn History[/b], and those recorded by [b]Cairn Recorder[/b] also into Run History, where [b]Cairn Playback[/b] replays them.
+Keeps your runs on a Cairn Server and brings them to your other computers. [b]Cairn History[/b] shows all of them in one list, and [b]Cairn Playback[/b] replays those recorded by [b]Cairn Recorder[/b].
 
 [b]This mod needs a Cairn Server that you or a friend hosts.[/b] There is no public server. Without one, the mod does nothing. Hosting takes a computer that is always on, Docker, and a web address of your own: [url=https://github.com/jacobmetrick/cairn/blob/main/server/deploy/README.md]how to host a Cairn Server[/url].
 
 [h2]Features[/h2]
 [list]
 [*]Sends each finished run by itself, in the background. If the server can't be reached, runs wait on your computer and are sent later.
-[*][b]Your runs on all your computers:[/b] every run from your other computers appears in Cairn History, and recorded ones also in Run History with Cairn Playback installed.
+[*][b]Your runs on all your computers:[/b] with Cairn History installed, every run from your other computers is in one list with the runs from this one, even if it has no recording. Without Cairn History, Cairn Playback still adds the recorded ones to the game's own Run History.
 [*][b]Stars and notes[/b] that you give runs in Cairn History are the same on all your computers. The server needs version 1.2 or newer for this.
 [*][b]Public links:[/b] from Cairn History, make a link to a tape that anyone can open, and revoke it whenever you like.
 [*][b]Less space:[/b] a setting copies only the 100 newest tapes. The others are fetched from Cairn History when you want to play one.
