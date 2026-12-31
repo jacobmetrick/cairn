@@ -8,10 +8,10 @@ public class RunsTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.FromUnixTimeSeconds(MadeUp.Noon);
 
-    private static LocalRun Run(string file = "1.run", int daysAgo = 0, string character = "CHARACTER.IRONCLAD", RunOutcome outcome = RunOutcome.Victory, string mode = "standard", bool custom = false, int ascension = 0, int players = 1, int? cards = 10) =>
+    private static LocalRun Run(string file = "1.run", int daysAgo = 0, string character = "CHARACTER.IRONCLAD", RunOutcome outcome = RunOutcome.Victory, string mode = "standard", bool custom = false, int ascension = 0, int players = 1, int? cards = 10, string[]? modifiers = null) =>
         new(file, new RunSummary
         {
-            Seed = "S", StartTime = MadeUp.Noon - daysAgo * 86400L, Characters = Enumerable.Repeat(character, players).ToArray(), Outcome = outcome, Mode = mode, Custom = custom, Ascension = ascension,
+            Seed = "S", StartTime = MadeUp.Noon - daysAgo * 86400L, Characters = Enumerable.Repeat(character, players).ToArray(), Outcome = outcome, Mode = mode, Custom = custom, Ascension = ascension, Modifiers = modifiers ?? [],
         }, character, null, cards, 1, 0);
 
     [Fact]
@@ -95,6 +95,27 @@ public class RunsTests
         Assert.Equal(["standard", "custom"], RunFilter.Values(FilterKind.Mode, runs));
         Assert.Empty(RunFilter.Values(FilterKind.Character, runs));
         Assert.Empty(RunFilter.Values(FilterKind.Date, []));
+    }
+
+    [Fact]
+    public void Characters_are_in_the_games_order_and_those_of_mods_after_them()
+    {
+        var runs = new[] { "CHARACTER.MOD-HERO", "CHARACTER.FOOL", "CHARACTER.DEFECT", "CHARACTER.A-HERO", "CHARACTER.NECROBINDER", "CHARACTER.IRONCLAD", "CHARACTER.REGENT", "CHARACTER.SILENT" }.Select(c => Run(character: c)).ToArray();
+        Assert.Equal(["CHARACTER.IRONCLAD", "CHARACTER.SILENT", "CHARACTER.REGENT", "CHARACTER.NECROBINDER", "CHARACTER.DEFECT", "CHARACTER.FOOL", "CHARACTER.A-HERO", "CHARACTER.MOD-HERO"], RunFilter.Values(FilterKind.Character, runs));
+    }
+
+    [Fact]
+    public void A_run_fits_by_any_of_its_modifiers()
+    {
+        LocalRun plain = Run(), both = Run(modifiers: ["MODIFIER.B", "MODIFIER.A"]), other = Run(modifiers: ["MODIFIER.B"]);
+        Assert.Equal(["MODIFIER.A", "MODIFIER.B"], RunFilter.Values(FilterKind.Modifier, [plain, both, other]));
+        Assert.Equal(["MODIFIER.B"], RunFilter.Values(FilterKind.Modifier, [other])); // one is enough to tell runs apart
+        Assert.Empty(RunFilter.Values(FilterKind.Modifier, [plain]));
+        var filter = new RunFilter();
+        filter.Toggle(FilterKind.Modifier, "MODIFIER.A");
+        Assert.Equal([false, true, false], new[] { plain, both, other }.Select(r => filter.Fits(r, Now)));
+        filter.Toggle(FilterKind.Modifier, "MODIFIER.B");
+        Assert.Equal([false, true, true], new[] { plain, both, other }.Select(r => filter.Fits(r, Now)));
     }
 
     [Fact]

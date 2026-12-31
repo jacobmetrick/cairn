@@ -52,15 +52,17 @@ internal sealed class FilterPanel
                 var group = Look.Column(6);
                 group.AddChild(Look.Label(Texts.Get(TitleOf(kind)), 20, Look.Muted));
                 var flow = Look.Flow(8);
-                foreach (string value in its)
+                foreach (string value in kind == FilterKind.Modifier ? its.OrderBy(v => NameOf(kind, v), StringComparer.CurrentCulture) : its.AsEnumerable())
                 {
                     var button = Look.Button($"CairnFilter{kind}{value.Replace('.', '_')}", NameOf(kind, value), () => { _filter.Toggle(kind, value); Changed?.Invoke(); }, size: 20);
-                    if (kind == FilterKind.Character && GameNames.Character(value).Icon is { } icon) { button.Icon = icon; button.AddThemeConstantOverride("icon_max_width", 30); }
+                    if ((kind == FilterKind.Character ? GameNames.Character(value).Icon : kind == FilterKind.Modifier ? GameNames.Modifier(value).Icon : null) is { } icon) { button.Icon = icon; button.AddThemeConstantOverride("icon_max_width", 30); }
                     flow.AddChild(_buttons[(kind, value)] = button);
                 }
                 group.AddChild(flow);
                 _groups.AddChild(group);
             }
+            // The back button stands over the panel's foot: scrolled to the end, it covers no filter.
+            _groups.AddChild(new Control { CustomMinimumSize = new Vector2(0, 90) });
         }
         foreach (var ((kind, value), button) in _buttons) Look.Choose(button, _filter.Has(kind, value));
         _reset.Disabled = _filter.Chosen.Count == 0;
@@ -74,6 +76,7 @@ internal sealed class FilterPanel
         FilterKind.Mode => "filters.mode",
         FilterKind.Ascension => "filters.ascension",
         FilterKind.Players => "filters.players",
+        FilterKind.Modifier => "filters.modifiers",
         _ => "filters.date",
     };
 
@@ -82,6 +85,7 @@ internal sealed class FilterPanel
     {
         FilterKind.Character => GameNames.Character(value).Name,
         FilterKind.Result => Texts.Get("result." + value),
+        FilterKind.Modifier => GameNames.Modifier(value).Name,
         FilterKind.Mode => GameNames.ModeValue(value),
         FilterKind.Ascension => alone ? "A" + value : value,
         FilterKind.Players => GameNames.Players(int.Parse(value, System.Globalization.CultureInfo.InvariantCulture)),

@@ -4,6 +4,7 @@ using Godot;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Modifiers;
 using MegaCrit.Sts2.Core.Saves;
 
 namespace CairnHistory;
@@ -11,7 +12,9 @@ namespace CairnHistory;
 /// <summary>What the game calls the things in a run file, in its language, and its pictures of them. A name it doesn't know gives its own stand-in for old ones.</summary>
 internal static class GameNames
 {
-    private static readonly Dictionary<string, (string Name, Texture2D? Icon)> Characters = new(StringComparer.Ordinal);
+    // Names and models, never pictures: the game disposes of those it no longer needs when it goes between the menu and a run, and asked again it loads them again.
+    private static readonly Dictionary<string, (string Name, CharacterModel? Model)> Characters = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, (string Name, ModifierModel? Model)> Modifiers = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, string> Ends = new(StringComparer.Ordinal);
     private static string _language = "";
 
@@ -21,20 +24,54 @@ internal static class GameNames
         if (LocManager.Instance?.Language is not { } now || now == _language) return;
         _language = now;
         Characters.Clear();
+        Modifiers.Clear();
         Ends.Clear();
     }
 
     public static (string Name, Texture2D? Icon) Character(string id)
     {
         Fresh();
-        if (Characters.TryGetValue(id, out var known)) return known;
-        try
+        if (!Characters.TryGetValue(id, out var known))
         {
-            var model = SaveUtil.CharacterOrDeprecated(ModelId.Deserialize(id));
-            known = (model.Title.GetFormattedText(), model.IconTexture);
+            try
+            {
+                var asked = ModelId.Deserialize(id);
+                var model = SaveUtil.CharacterOrDeprecated(asked);
+                known = (model.Id == asked ? model.Title.GetFormattedText() : Entry(id), model);
+            }
+            catch (Exception e) { ModEntry.LogError($"No name for a character: {e.GetType().Name}"); known = (Entry(id), null); }
+            Characters[id] = known;
         }
-        catch (Exception e) { ModEntry.LogError($"No name for a character: {e.GetType().Name}"); known = (Entry(id), null); }
-        return Characters[id] = known;
+        return (known.Name, Picture(() => known.Model?.IconTexture));
+    }
+
+    /// <summary>A custom modifier.</summary>
+    public static (string Name, Texture2D? Icon) Modifier(string id)
+    {
+        Fresh();
+        if (!Modifiers.TryGetValue(id, out var known))
+        {
+            try
+            {
+                var asked = ModelId.Deserialize(id);
+                var model = SaveUtil.ModifierOrDeprecated(asked);
+                // The one that adds another character's cards is named after that character, which only a run says.
+                known = (model is CharacterCards ? Texts.Get("modifiers.character_cards") : model.Id == asked ? model.Title.GetFormattedText().StripBbCode() : Entry(id), model.Id == asked ? model : null);
+            }
+            catch (Exception e) { ModEntry.LogError($"No name for a modifier: {e.GetType().Name}"); known = (Entry(id), null); }
+            Modifiers[id] = known;
+        }
+        return (known.Name, known.Model == null ? null : PictureOf(known.Model));
+    }
+
+    /// <summary>Null: the game has none for it. It would show its stand-in for missing pictures.</summary>
+    public static Texture2D? PictureOf(ModifierModel modifier) => Picture(() => modifier.Icon) is { } icon && !icon.ResourcePath.Contains("missing_", StringComparison.Ordinal) ? icon : null;
+
+    /// <summary>One that can't be had takes nothing else with it.</summary>
+    private static Texture2D? Picture(Func<Texture2D?> of)
+    {
+        try { return of() is { } picture && GodotObject.IsInstanceValid(picture) ? picture : null; }
+        catch (Exception e) { ModEntry.LogError($"No picture: {e.GetType().Name}"); return null; }
     }
 
     /// <summary>The fight or event that ended a run.</summary>
@@ -51,7 +88,8 @@ internal static class GameNames
         return Ends[id] = known;
     }
 
-    private static string Entry(string id) => id[(id.IndexOf('.') + 1)..];
+    /// <summary>From the ID, for what isn't in the game now, such as a character of a mod that is off: <c>CHARACTER.MOD-THE_HERO</c> is "The Hero".</summary>
+    public static string Entry(string id) => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(id[(id.LastIndexOfAny(['.', '-']) + 1)..].Replace('_', ' ').ToLowerInvariant());
 
     public static string Mode(LocalRun run) => run.Summary.Custom && run.Summary.Mode != "standard" ? Texts.Get("mode.custom_of", ModeValue(run.Summary.Mode)) : ModeValue(RunFilter.ModeOf(run));
 

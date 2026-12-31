@@ -1,5 +1,4 @@
 {
-  "mod.name": "Cairn History",
   "mod.description": "将你的所有对局列在一个列表中：可排序和筛选，并查看每局的楼层、遗物、卡牌、徽章和自定义修改器。",
   "settings.keep_english": "此模组保持英文界面",
   "settings.machine_translated": "中文由机器翻译，可能有误。如发现错误，请告诉我们：discord.gg/7YFtcpJ8Bk",
@@ -21,6 +20,8 @@
   "filters.ascension": "进阶",
   "filters.players": "玩家",
   "filters.date": "日期",
+  "filters.modifiers": "自定义修改器",
+  "modifiers.character_cards": "其他角色的卡牌",
   "date.days": "最近{0}天",
   "date.year": "最近一年",
   "result.victory": "胜利",
@@ -64,6 +65,9 @@
   "sort.badges.up": "徽章最少在前",
   "details.ascension": "进阶{0}",
   "details.floors": "{0}层",
+  "details.hp": "生命 {0}/{1}",
+  "details.gold": "{0}金币",
+  "details.list": "显示列表",
   "details.seed": "种子 {0}",
   "details.seed_copied": "种子 {0}（已复制）",
   "details.copy_seed": "复制种子",
@@ -71,6 +75,7 @@
   "details.modifiers": "自定义修改器（{0}）",
   "details.floors_title": "楼层",
   "details.relics": "遗物（{0}）",
+  "details.potions": "药水（{0}）",
   "details.cards": "卡牌（{0}）",
   "details.open": "在历史记录中打开",
   "details.not_readable": "此游戏版本无法读取这局记录，它可能来自更新的版本。"

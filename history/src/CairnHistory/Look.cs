@@ -19,10 +19,11 @@ internal static class Look
         return style;
     }
 
-    public static PanelContainer Panel(string name, int margin = 20)
+    /// <param name="solid">Nothing below it shines through.</param>
+    public static PanelContainer Panel(string name, int margin = 20, bool solid = false)
     {
         var panel = new PanelContainer { Name = name, MouseFilter = Control.MouseFilterEnum.Stop };
-        panel.AddThemeStyleboxOverride("panel", Box(Back, Edge, margin, margin));
+        panel.AddThemeStyleboxOverride("panel", Box(solid ? new Color(Back, 1) : Back, Edge, margin, margin));
         return panel;
     }
 
@@ -112,9 +113,10 @@ internal static class Look
 
     // ---- Drawn here, as the game's fonts need not have such characters ----
 
-    private static Texture2D? _funnel, _cross, _smallCross;
+    private static Texture2D? _funnel, _lines, _cross, _smallCross;
 
     public static Texture2D Funnel => _funnel ??= Draw(30, (x, y) => y is > 0.12f and < 0.88f && Math.Abs(x - 0.5f) < (y < 0.52f ? 0.42f - (y - 0.12f) * 0.85f : 0.08f) && (y < 0.76f || y - 0.76f < 0.58f - x));
+    public static Texture2D Lines => _lines ??= Draw(30, (x, y) => x is > 0.1f and < 0.9f && (Math.Abs(y - 0.24f) < 0.055f || Math.Abs(y - 0.5f) < 0.055f || Math.Abs(y - 0.76f) < 0.055f) && Math.Abs(x - 0.25f) > 0.05f);
     public static Texture2D Cross => _cross ??= Draw(26, X);
     public static Texture2D SmallCross => _smallCross ??= Draw(16, X);
 

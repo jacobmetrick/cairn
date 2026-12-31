@@ -3,7 +3,7 @@ using Cairn.Runs;
 
 namespace CairnHistory;
 
-internal enum FilterKind { Character, Result, Mode, Ascension, Players, Date }
+internal enum FilterKind { Character, Result, Mode, Ascension, Players, Date, Modifier }
 
 internal enum RunSort { Date, Time, Floor, Ascension, Cards, Relics, Badges }
 
@@ -38,9 +38,11 @@ internal sealed class RunFilter
     public bool Fits(LocalRun run, DateTimeOffset now)
     {
         foreach (var kind in _chosen.GroupBy(c => c.Kind))
-            if (!kind.Any(c => kind.Key == FilterKind.Date ? run.Start >= now.AddDays(-int.Parse(c.Value, CultureInfo.InvariantCulture)).ToUnixTimeSeconds() : ValueOf(run, kind.Key) == c.Value)) return false;
+            if (!kind.Any(c => kind.Key == FilterKind.Date ? run.Start >= now.AddDays(-int.Parse(c.Value, CultureInfo.InvariantCulture)).ToUnixTimeSeconds() : ValuesOf(run, kind.Key).Contains(c.Value))) return false;
         return true;
     }
+
+    private static IEnumerable<string> ValuesOf(LocalRun run, FilterKind kind) => kind == FilterKind.Modifier ? run.Summary.Modifiers.Where(m => m.Length > 0) : [ValueOf(run, kind)];
 
     private static string ValueOf(LocalRun run, FilterKind kind) => kind switch
     {
@@ -54,18 +56,22 @@ internal sealed class RunFilter
 
     public static string ModeOf(LocalRun run) => run.Summary.Custom ? CustomMode : run.Summary.Mode;
 
+    /// <summary>The game's own characters in its order. Those of mods come after them, by name.</summary>
+    private static readonly string[] Characters = ["CHARACTER.IRONCLAD", "CHARACTER.SILENT", "CHARACTER.REGENT", "CHARACTER.NECROBINDER", "CHARACTER.DEFECT", "CHARACTER.FOOL"];
     private static readonly string[] Results = ["victory", "defeat", "abandoned"], Modes = ["standard", "daily", "dread", "blitz", CustomMode];
 
     /// <summary>The values that can be chosen. None if all runs have the same one, as it would change nothing.</summary>
     public static IReadOnlyList<string> Values(FilterKind kind, IReadOnlyList<LocalRun> runs)
     {
         if (kind == FilterKind.Date) return runs.Count > 0 ? Days : [];
-        var there = runs.Select(r => ValueOf(r, kind)).Distinct().ToList();
-        if (there.Count < 2) return [];
+        var there = runs.SelectMany(r => ValuesOf(r, kind)).Distinct().ToList();
+        // Most runs have no modifier, so already one of them tells runs apart.
+        if (there.Count < (kind == FilterKind.Modifier ? 1 : 2)) return [];
         int Place(string value) => kind switch
         {
+            FilterKind.Character => Array.IndexOf(Characters, value) is >= 0 and var at ? at : Characters.Length,
             FilterKind.Result => Array.IndexOf(Results, value),
-            FilterKind.Mode => Array.IndexOf(Modes, value) is >= 0 and var at ? at : Modes.Length,
+            FilterKind.Mode => Array.IndexOf(Modes, value) is >= 0 and var place ? place : Modes.Length,
             FilterKind.Ascension or FilterKind.Players => int.Parse(value, CultureInfo.InvariantCulture),
             _ => 0,
         };

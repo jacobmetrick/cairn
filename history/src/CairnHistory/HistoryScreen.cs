@@ -1,27 +1,23 @@
 using Cairn.Mods;
 using Godot;
-using MegaCrit.Sts2.Core.Assets;
-using MegaCrit.Sts2.Core.Helpers;
-using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.Screens.MainMenu;
 using MegaCrit.Sts2.Core.Platform;
 
 namespace CairnHistory;
 
 /// <summary>
-/// All runs in one list. The filters open on its left and a run's details on its right, one of them at a time, and the list makes room.
-/// One of the game's submenus, so its back button, its controller focus and the screens on top work as everywhere.
+/// All runs in one list. The filters open on its left, and the list makes room. A run opens on a page of its own (<see cref="DetailsScreen"/>).
 /// </summary>
-internal sealed class HistoryScreen : NSubmenu
+internal sealed class HistoryScreen : Page
 {
     public const string NodeName = "CairnHistoryScreen", FilterButtonName = "CairnFilterButton", SortButtonName = "CairnSortButton", CountName = "CairnRunCount";
 
     private readonly RunFilter _filter = new();
-    private readonly RunTable _table = new();
+    private readonly RunTable _table = new("CairnRunList", "CairnRow", under: 96);
     private readonly FilterPanel _filters;
-    private readonly DetailsPanel _details;
+    private readonly DetailsScreen _details;
     private readonly HFlowContainer _chips = Look.Flow(10);
-    private readonly Label _count = Look.Named(Look.Label("", 20, Look.Muted), CountName);
+    private readonly Label _count = Look.Named(Look.Label("", 16, Look.Muted), CountName);
     private readonly Button _filterButton, _sortButton;
     private readonly PanelContainer _sorts = Look.Panel("CairnSortChoices", 14);
     private RunSort _sort = RunSort.Date;
@@ -42,34 +38,29 @@ internal sealed class HistoryScreen : NSubmenu
     {
         var screen = stack.GetNodeOrNull<HistoryScreen>(NodeName);
         // Its fixed texts are of the language it was made in.
-        if (screen != null && screen._language != Texts.Language) { stack.RemoveChild(screen); screen.QueueFree(); screen = null; }
-        if (screen == null) stack.AddChild(screen = new HistoryScreen { Visible = false });
+        if (screen != null && screen._language != Texts.Language) { foreach (var old in new NSubmenu[] { screen._details, screen }) { stack.RemoveChild(old); old.QueueFree(); } screen = null; }
+        if (screen == null)
+        {
+            stack.AddChild(screen = new HistoryScreen { Visible = false });
+            screen._details.Visible = false;
+            stack.AddChild(screen._details);
+        }
         stack.Push(screen);
     }
 
-    private HistoryScreen()
+    private HistoryScreen() : base(NodeName)
     {
-        Name = NodeName;
         _language = Texts.Language;
-        Theme = TextsInGame.Theme();
-        SetAnchorsPreset(LayoutPreset.FullRect);
-        var shade = new ColorRect { Color = new Color(0.02f, 0.03f, 0.05f, 0.72f), MouseFilter = MouseFilterEnum.Ignore };
-        shade.SetAnchorsPreset(LayoutPreset.FullRect);
-        AddChild(shade);
-
         _filters = new FilterPanel(_filter);
-        _details = new DetailsPanel();
+        _details = new DetailsScreen();
         _filterButton = Look.Button(FilterButtonName, "", ToggleFilters, icon: Look.Funnel);
         _filterButton.AccessibilityName = _filterButton.TooltipText = Texts.Get("filters.title");
         _sortButton = Look.Button(SortButtonName, "", ToggleSorts);
 
-        var page = Look.Column(16);
+        var page = Look.Column(10);
         page.SetAnchorsPreset(LayoutPreset.FullRect);
-        (page.OffsetLeft, page.OffsetRight, page.OffsetTop, page.OffsetBottom) = (60, -60, 36, -36);
+        (page.OffsetLeft, page.OffsetRight, page.OffsetTop, page.OffsetBottom) = (30, -30, 18, -8);
         AddChild(page);
-        var title = Look.Label(Texts.Get("screen.title"), 46, Look.Gold, bold: true);
-        title.HorizontalAlignment = HorizontalAlignment.Center;
-        page.AddChild(title);
 
         var bar = Look.Row(14);
         page.AddChild(bar);
@@ -83,39 +74,37 @@ internal sealed class HistoryScreen : NSubmenu
         page.AddChild(body);
         body.AddChild(_filters.Root);
         body.AddChild(_table.Root);
-        body.AddChild(_details.Root);
 
-        // Beside the game's back button, which stands over the page's lower left corner.
-        var foot = new MarginContainer { CustomMinimumSize = new Vector2(0, 84) };
-        foot.AddThemeConstantOverride("margin_left", 190);
-        _count.VerticalAlignment = VerticalAlignment.Center;
-        foot.AddChild(_count);
-        page.AddChild(foot);
+        _count.HorizontalAlignment = HorizontalAlignment.Right;
+        page.AddChild(_count);
 
         _sorts.AddThemeStyleboxOverride("panel", Look.Box(new Color(0.055f, 0.075f, 0.11f), Look.Gold, 14, 14));
         BuildSorts();
         AddChild(_sorts);
-        _sorts.Visible = _filters.Root.Visible = _details.Root.Visible = false;
+        _sorts.Visible = _filters.Root.Visible = false;
 
-        // Lower than on the game's screens, where it would stand over the list.
-        var back = Look.Named(PreloadManager.Cache.GetScene(SceneHelper.GetScenePath("ui/back_button")).Instantiate<NBackButton>(), "BackButton");
-        float down = -14 - back.OffsetBottom;
-        (back.OffsetTop, back.OffsetBottom) = (back.OffsetTop + down, back.OffsetBottom + down);
-        AddChild(back);
+        // Over the list's foot.
+        AddBack(up: 40);
 
-        _filters.Closed += () => { Show(_filters.Root, false); _filterButton.GrabFocus(); };
+        _filters.Closed += () => { ShowFilters(false); _filterButton.GrabFocus(); };
         _filters.Changed += Refresh;
-        _details.Closed += () => { Show(_details.Root, false); _table.Mark(null); _table.Root.GrabFocus(); };
         _table.Picked += Pick;
-        _table.SortAsked += by => SortBy(by, by == _sort && !_ascending);
+        _details.List.Picked += run => Safely("details", () => _details.Show(run));
+        _table.SortAsked += SortBy;
+        _details.List.SortAsked += SortBy;
     }
-
-    public override void _Ready() => ConnectSignals();
 
     public override void OnSubmenuOpened()
     {
         base.OnSubmenuOpened();
         Safely("open", () => { _sorts.Visible = false; Read(); });
+    }
+
+    /// <summary>Back from a run, the list is at the one that was looked at last.</summary>
+    protected override void OnSubmenuShown()
+    {
+        base.OnSubmenuShown();
+        if (_details.Run is { } run) Safely("back", () => _table.Select(run));
     }
 
     internal static void Safely(string what, Action action)
@@ -131,7 +120,7 @@ internal sealed class HistoryScreen : NSubmenu
     {
         if (_reading) return;
         var profile = OpenProfile.Now(ModEntry.LogError);
-        if (_profile?.Folder != profile?.Folder) { (_profile, _runs) = (profile, []); _filter.Clear(); CloseDetails(); }
+        if (_profile?.Folder != profile?.Folder) { (_profile, _runs) = (profile, []); _filter.Clear(); }
         if (profile == null) { Refresh(); return; }
         if (!Known.TryGetValue(profile.Folder, out var known))
         {
@@ -182,7 +171,7 @@ internal sealed class HistoryScreen : NSubmenu
     {
         var now = DateTimeOffset.Now;
         var shown = RunFilter.Sorted(_runs.Where(r => _filter.Fits(r, now)), _sort, _ascending);
-        _table.Show(shown, _sort, _ascending, _reading && _runs.Count == 0 ? "" : Texts.Get(_runs.Count == 0 ? "runs.none" : "runs.none_fit"));
+        foreach (var list in new[] { _table, _details.List }) list.Show(shown, _sort, _ascending, _reading && _runs.Count == 0 ? "" : Texts.Get(_runs.Count == 0 ? "runs.none" : "runs.none_fit"));
         if (!_reading)
         {
             string count = shown.Count == _runs.Count ? Texts.Get("runs.count", _runs.Count) : Texts.Get("runs.count_of", shown.Count, _runs.Count);
@@ -204,33 +193,23 @@ internal sealed class HistoryScreen : NSubmenu
 
     // ---- The panels ----
 
-    private void Show(Control panel, bool shown)
+    private void ShowFilters(bool shown)
     {
-        panel.Visible = shown;
-        if (shown && panel != _filters.Root) _filters.Root.Visible = false;
-        if (shown && panel != _details.Root) CloseDetails();
-        Look.Choose(_filterButton, _filters.Root.Visible || _filter.Chosen.Count > 0);
-    }
-
-    private void CloseDetails()
-    {
-        _details.Root.Visible = false;
-        _table.Mark(null);
+        _filters.Root.Visible = shown;
+        Look.Choose(_filterButton, shown || _filter.Chosen.Count > 0);
     }
 
     private void ToggleFilters()
     {
         _sorts.Visible = false;
-        Show(_filters.Root, !_filters.Root.Visible);
+        ShowFilters(!_filters.Root.Visible);
     }
 
     private void Pick(LocalRun run) => Safely("details", () =>
     {
         _sorts.Visible = false;
-        if (_details.Root.Visible && _table.Open?.File == run.File) { CloseDetails(); return; }
-        Show(_details.Root, true);
-        _table.Mark(run);
-        _details.Show(run, _stack);
+        _stack.Push(_details);
+        _details.Show(run);
     });
 
     // ---- Sorting ----
@@ -260,6 +239,9 @@ internal sealed class HistoryScreen : NSubmenu
                 grid.AddChild(button);
             }
     }
+
+    /// <summary>A column's title: once for the most first, again for the least.</summary>
+    private void SortBy(RunSort sort) => SortBy(sort, sort == _sort && !_ascending);
 
     private void SortBy(RunSort sort, bool ascending)
     {

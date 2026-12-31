@@ -66,6 +66,7 @@
   profile's. `SiblingStorage("CairnSync")` is safe for the same reason as the Recorder's: that mod opens its storage as it loads.
 
 - **`GameRunFiles.Game.cs`**: the game's `.run` files as they are, for each profile and on any thread. Used by Cairn Sync and Cairn History.
+- **`SaveMigrations.Game.cs`**: a save or `.run` file of any game version, read as this game's own, with nothing written. Use it instead of the game's `LoadRunHistory`, which renames a file it can't read to `.corrupt`. Used by Cairn Playback and Cairn History.
 
 - **`Game/GameGate.cs`** (game-free; the recorder's unit tests compile it) and **`GameGate.Game.cs`**: whether a mod runs
   on the game it finds itself in (2026-12-18, step 1 of `../docs/design/game-versions.md`). Each mod asks

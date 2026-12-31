@@ -11,7 +11,6 @@ namespace CairnHistory;
 /// </summary>
 internal sealed class RunTable
 {
-    public const string NodeName = "CairnRunList";
     private const float RowHeight = 58, HeadHeight = 46;
 
     private sealed record Row(Control Root, Panel Back, TextureRect Icon, Dictionary<ColumnKey, Label> Cells) { public int At = -1; }
@@ -26,19 +25,23 @@ internal sealed class RunTable
     private RunSort _sort;
     private bool _ascending;
     private int _cursor, _hover = -1;
+    private readonly string _rowName;
+    private readonly float _under;
 
     private static readonly StyleBoxFlat Plain = Line(new Color(0, 0, 0, 0)), Hovered = Line(new Color(1, 1, 1, 0.05f)),
         Chosen = Look.Box(new Color(0.22f, 0.19f, 0.10f, 0.95f), Look.Gold, 0, 0), Focused = Look.Box(new Color(0.17f, 0.20f, 0.27f, 0.9f), new Color(Look.Gold, 0.75f), 0, 0);
 
-    public PanelContainer Root { get; } = Look.Panel(NodeName, 12);
+    public PanelContainer Root { get; }
     public LocalRun? Open { get; private set; }
 
     /// <summary>A run was chosen by a click or the confirm button.</summary>
     public event Action<LocalRun>? Picked;
     public event Action<RunSort>? SortAsked;
 
-    public RunTable()
+    /// <param name="under">Room below the last run, when the list has to be scrolled: what stands over the list's foot then covers no run at its end.</param>
+    public RunTable(string name, string rowName, float under = 0)
     {
+        (Root, _rowName, _under) = (Look.Panel(name, 12), rowName, under);
         (Root.FocusMode, Root.SizeFlagsHorizontal, Root.SizeFlagsVertical) = (Control.FocusModeEnum.All, Control.SizeFlags.ExpandFill, Control.SizeFlags.ExpandFill);
         Root.AccessibilityName = Texts.Get("screen.title");
         Root.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
@@ -77,10 +80,33 @@ internal sealed class RunTable
         if (still < 0) _scroll.ScrollVertical = 0;
         _cursor = Math.Max(0, still);
         (_empty.Text, _empty.Visible) = (empty, runs.Count == 0);
-        _content.CustomMinimumSize = new Vector2(0, Math.Max(1, runs.Count) * RowHeight);
+        Heighten();
         foreach (var row in _rows) row.At = -1;
         Titles();
         Fill();
+    }
+
+    private void Heighten()
+    {
+        float all = Math.Max(1, _runs.Count) * RowHeight;
+        _content.CustomMinimumSize = new Vector2(0, all > _scroll.Size.Y ? all + _under : all);
+    }
+
+    /// <summary>Puts the cursor on a run and brings it into view, in the next frame: a list that was just shown has no size before.</summary>
+    public void Select(LocalRun run)
+    {
+        if (IndexOf(run) is not (>= 0 and var at)) return;
+        _cursor = at;
+        Root.GetTree().Connect(SceneTree.SignalName.ProcessFrame, Callable.From(() => { if (GodotObject.IsInstanceValid(Root)) { Reach(middle: true); Fill(); } }), (uint)GodotObject.ConnectFlags.OneShot);
+        Paint();
+    }
+
+    /// <summary>Scrolls to the cursor if it is out of view.</summary>
+    private void Reach(bool middle = false)
+    {
+        float top = _cursor * RowHeight, view = _scroll.Size.Y;
+        if (top >= _scroll.ScrollVertical && top + RowHeight <= _scroll.ScrollVertical + view) return;
+        _scroll.ScrollVertical = (int)Math.Ceiling(middle ? top - (view - RowHeight) / 2 : top < _scroll.ScrollVertical ? top : top + RowHeight - view);
     }
 
     public void Mark(LocalRun? open)
@@ -99,6 +125,7 @@ internal sealed class RunTable
     {
         if (_content.Size.X < 1) return;
         _columns = ListColumns.For(_content.Size.X);
+        Heighten();
         Titles();
         foreach (var row in _rows) { row.Root.Size = new Vector2(_content.Size.X, RowHeight); Place(row); row.At = -1; }
         Fill();
@@ -177,7 +204,7 @@ internal sealed class RunTable
     private Row New()
     {
         // By its place while the list is at its top, for tests.
-        var root = new Control { Name = "CairnRow" + (_rows.Count + 1), Size = new Vector2(_content.Size.X, RowHeight), MouseFilter = Control.MouseFilterEnum.Ignore };
+        var root = new Control { Name = _rowName + (_rows.Count + 1), Size = new Vector2(_content.Size.X, RowHeight), MouseFilter = Control.MouseFilterEnum.Ignore };
         var back = new Panel { MouseFilter = Control.MouseFilterEnum.Ignore };
         back.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         root.AddChild(back);
@@ -276,9 +303,7 @@ internal sealed class RunTable
         if (to == _cursor || to < 0 || to >= _runs.Count) return;
         Root.AcceptEvent();
         _cursor = to;
-        float top = to * RowHeight, view = _scroll.Size.Y;
-        if (top < _scroll.ScrollVertical) _scroll.ScrollVertical = (int)top;
-        else if (top + RowHeight > _scroll.ScrollVertical + view) _scroll.ScrollVertical = (int)Math.Ceiling(top + RowHeight - view);
+        Reach();
         Fill();
     }
 }

@@ -1,14 +1,17 @@
+#nullable enable
+using System.IO;
+using System.Linq;
 using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Saves.Migrations;
 
-namespace CairnPlayback;
+namespace Cairn.Mods;
 
 /// <summary>
 /// Reads a save the game wrote, possibly on another version, as the game reads its own files: through the viewing game's
 /// registered migrations for that save type (<c>MigrationManager</c>'s chain, as <c>LoadSave</c> runs it for a <c>.run</c>),
 /// but from a string and with nothing written. The game's <c>LoadSave</c> takes only a path in its own save store, and
-/// on a bad file writes <c>.corrupt</c> and <c>.pre-repair</c> copies there; Playback never writes into the game's saves
-/// (rule R5), so it runs the same migrations itself, from a <c>MigrationManager</c> of its own (the constructor only
+/// on a bad file, or one of a newer game version, renames it to <c>.corrupt</c> there; our mods never write into the game's
+/// saves (rule R5), so they run the same migrations themselves, from a <c>MigrationManager</c> of their own (the constructor only
 /// registers the game's migrations; no file is touched).
 /// </summary>
 internal static class SaveMigrations
@@ -16,6 +19,10 @@ internal static class SaveMigrations
     private static MigrationManager? _manager;
 
     private static MigrationManager Manager => _manager ??= new MigrationManager(null!);
+
+    /// <summary>Whether a newer version of the game wrote it, in a form this one doesn't know whole.</summary>
+    public static bool IsNewer<T>(string json) where T : ISaveSchema, new() =>
+        new MigratingData(json) is var data && data.Has("schema_version") && data.GetInt("schema_version") > Manager.GetLatestVersion<T>();
 
     /// <summary>
     /// <paramref name="json"/> as the viewing game's <typeparamref name="T"/>. <paramref name="how"/> says what was done

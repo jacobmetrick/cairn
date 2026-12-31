@@ -1,7 +1,7 @@
 # Cairn History: a mod of its own for the run history
 
-**State, 2026-12-30: agreed with the user, and step H1 is built** (`history/`), to be tried by the user. Checked in the game on v0.111.1, v0.114.0 and v0.115.0 with 1,000 real runs, by mouse and keyboard, in English and Chinese. Scrolling takes about 1 ms a step, a filter 10 to 27 ms, opening a run 50 to 100 ms.
-Not tried yet: a real controller, and the screen from the compendium during a run. The user's idea: the screen planned as part of Cairn Sync (`server-design/claude-server-plan-2.md`, phase 9) becomes a fourth mod, useful without the others.
+**State, 2026-12-30: agreed with the user, and step H1 is built** (`history/`), tried by the user, and changed after that (section 7). Checked in the game on v0.111.1, v0.114.0 and v0.115.0 with 1,000 real runs, by mouse and keyboard, in English and Chinese. Scrolling takes about 1 ms a step, a filter 10 to 27 ms, opening a run 50 to 100 ms.
+Not tried yet: a real controller. The user's idea: the screen planned as part of Cairn Sync (`server-design/claude-server-plan-2.md`, phase 9) becomes a fourth mod, useful without the others.
 What the user has asked for is marked (U); the rest is a proposal.
 
 ## 1. Four mods, each useful alone (U)
@@ -16,7 +16,7 @@ What the user has asked for is marked (U); the rest is a proposal.
 - **Later, the Recorder shows the tape icon itself (U),** and suggests Playback to those who don't have it. Today only Playback draws it.
 - **No mod needs another one to load.** Each looks for the others when it needs them, as in step 9.1 of the plan. A button whose mod is missing isn't shown, with one exception: a run with a tape says in one line that Cairn Playback plays it.
 - **Colours (U):** History is blue, and Sync becomes yellow. The user draws the art.
-- **The way in** is a button beside Run History in the compendium. The game's own page stays as it is, so other mods that change that page don't get in the way.
+- **The way in** is the compendium's Run History button, which opens Cairn History instead (U). The game's own page stays as it is and opens from a run's details, so other mods that change that page don't get in the way.
 - **No network code in History.** Links and copies stay in Sync.
 
 ## 2. One search, on the computer
@@ -37,9 +37,9 @@ What can be done follows from the data that is there (U): most from `.run` files
 
 | Filter | Shown |
 |---|---|
-| Character, result, ascension, mode, players, date | Always |
+| Character, result, ascension, mode, players, date, custom modifiers | Always |
 | Cards, relics, potions, fights: at the end, taken, skipped; all or any | Always |
-| What ended the run, badges, custom modifiers | Always |
+| What ended the run, badges | Always |
 | Starred, words in the note | Always |
 | Has a tape | When there is at least one tape |
 | Computer | When there are runs from more than one |
@@ -90,3 +90,15 @@ These replace 9.3 to 9.7 of the plan.
 | H5 | English and Chinese texts, whole test, pages and art, release of History with new versions of Playback and Sync | The release checklist |
 
 H1 and H2 already make a mod that could be released alone. **Each Workshop upload needs the user's yes,** and so does the new Workshop page.
+
+## 7. After the first try in the real game (U, 2026-12-30)
+
+- **The list:** no title, half the margins, a small count below, and the back arrow stands over the list. Scrolled to its end, the arrow covers no run.
+- **A run has a page of its own.** All of it fits on the screen, drawn smaller if it has to be, so that one picture shows the run. The list can be drawn over its left side, from the top of the screen to its foot, and stays open while going from run to run.
+- **HP, gold and potions** are on the page too, as the game's page has them.
+- **Custom modifiers** are a picture and a name. The description is their tooltip.
+- **Co-op:** the heads of all players, the others' grey. A press shows the run as that player had it. All of it is in the `.run` file, so it needs neither the Recorder nor Playback. Playing from another seat needs a tape and Playback (H3).
+- **Characters** are in the game's order, those of mods after them.
+- **Runs of a mod that is off** are shown with names made from the IDs. With the mod on, everything is as in the game. Tried with a Downfall run, both ways.
+- **Runs of a newer game version** are shown as far as this version knows them, and their files are left alone. The game's own page renames such a file to `.corrupt`, so "Open in Run History" isn't offered for them.
+- **Importing tapes, opening links and playing** come with H3. Until then they are on the game's page, one press from a run's details.
