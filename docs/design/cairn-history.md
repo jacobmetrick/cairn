@@ -1,6 +1,6 @@
 # Cairn History: a mod of its own for the run history
 
-**State, 2026-12-31: agreed with the user. H1 is built** (`history/`), tried by the user, and changed after that (section 7). **H2 to H4 are built** (sections 8 to 10), to be looked at by the user. Checked in the game on v0.111.1, v0.114.0 and v0.115.0 with 1,000 real runs, by mouse and keyboard, in English and Chinese. Scrolling takes about 1 ms a step, a filter 10 to 27 ms, opening a run 50 to 100 ms.
+**State, 2026-12-31: agreed with the user. H1 is built** (`history/`), tried by the user, and changed after that (section 7). **H2 to H5 are built** (sections 8 to 11), to be looked at by the user. Nothing of it is on the Workshop or merged. Checked in the game on v0.111.1, v0.114.0 and v0.115.0 with 1,000 real runs, by mouse and keyboard, in English and Chinese. Scrolling takes about 1 ms a step, a filter 10 to 27 ms, opening a run 50 to 100 ms.
 The user's idea: the screen planned as part of Cairn Sync (`server-design/claude-server-plan-2.md`, phase 9) becomes a fourth mod, useful without the others.
 What the user has asked for is marked (U); the rest is a proposal.
 
@@ -138,3 +138,13 @@ H1 and H2 already make a mod that could be released alone. **Each Workshop uploa
 - **"Make a link"** on a run's page copies a public link to its tape, and ends it again. The first time, the player has to press "Allow links" in Cairn Sync's settings and sign in once more, as agreed for step 9.6.
 - **The computer** a run came from is a filter and is on its page, once tapes came from more than one. The server knows it only for tapes, so a run without one has none.
 - **Tried** with the real server code and two test computers on v0.115.0: 1,003 runs and 14 tapes sent and fetched, a star there and back, a tape fetched and played, a co-op run from both seats, a link made and ended, and the server away.
+
+## 11. H5 as built (2026-12-31)
+
+- **Versions:** Cairn History 0.1.0, Playback 0.61.0, Sync 0.2.0. The Recorder is unchanged.
+- **Workshop texts** of all three, in English and Chinese, are in their `workshop/` folders. The Chinese was translated back by someone who had not seen the English. Nothing was uploaded.
+- **The release scripts** know Cairn History. It takes part once it has a thumbnail (`history/workshop/image.png`), and `visibility` is `private` for the first upload, as with Cairn Sync.
+- **Order:** Playback and Sync before History, or on the same day. An older one only means that History says what is missing.
+- **A new profile** has no compendium until the game unlocks it, and so no way to Cairn History either. That is the game's own order.
+- **Tried** on v0.111.1, v0.114.0 (in Chinese) and v0.115.0 with the real server code. In-memory Postgres mixes up connections when two games send at once; that is the test database's fault, and Cairn Sync kept the files and tried again.
+- **Left:** the user's look at everything, the thumbnails (History blue, Sync yellow), screenshots for the pages, a full run of the regression, and the yes to merge and to each upload.

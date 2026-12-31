@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
-const names = { recorder: 'Cairn Recorder', playback: 'Cairn Playback', sync: 'Cairn Sync' };
+const names = { recorder: 'Cairn Recorder', playback: 'Cairn Playback', sync: 'Cairn Sync', history: 'Cairn History' };
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
 
 /**
@@ -12,7 +12,7 @@ const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
  * tag has no item number: then the item is the one of the checked out commit, and first/MOD.txt says what the mod is, in place of "First version.".
  */
 export function readRelease(tag, show = path => git('show', path.startsWith('HEAD:') ? path : `refs/tags/${path}`)) {
-  const m = /^(recorder|playback|sync)-v(\d+\.\d+\.\d+)$/.exec(tag);
+  const m = /^(recorder|playback|sync|history)-v(\d+\.\d+\.\d+)$/.exec(tag);
   if (!m) throw new Error(`"${tag}" is not a release tag, such as playback-v0.59.0`);
   const [, mod, version] = m;
   let { changeNote, visibility } = JSON.parse(show(`${tag}:${mod}/workshop/workshop.json`));

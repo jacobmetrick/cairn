@@ -1,9 +1,11 @@
 # Release checklist
 
-For every upload of Cairn Recorder, Cairn Playback or Cairn Sync to the Steam Workshop, private or public. A mod's first upload
+For every upload of Cairn Recorder, Cairn Playback, Cairn Sync or Cairn History to the Steam Workshop, private or public. A mod's first upload
 makes its item and is done by hand (`docs/WORKSHOP-READINESS.md`, "A new item"). `tools\release.ps1` does
 the steps that can be scripted; this list is what makes a release complete. Background on the uploader, the review and the
 item pages: `docs/WORKSHOP-READINESS.md`. **Every upload needs the user's yes, each time.**
+
+**Cairn History finds the other two by their doors** (`playback/docs/TAPE-DOOR.md` from Playback 0.61.0, `sync/docs/SYNC-DOOR.md` from Sync 0.2.0). Upload Playback and Sync before it, or on the same day.
 
 ## 1. Prepare (in a worktree, then merged to main)
 

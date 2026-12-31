@@ -43,7 +43,7 @@
   "sync.too_old": "This version of Cairn Sync is too old for the server. Please update the mod.",
   "sync.storage": "Cairn Sync can't use its own files now, or they are from a newer version. Nothing is sent.",
   "copies.only_newest": "Copy only the {0} newest tapes of your other computers",
-  "copies.only_newest_about": "All runs still appear in Cairn History, which fetches a tape when you want to play it.",
+  "copies.only_newest_about": "All runs still appear in Cairn History, where a button fetches the tape of an older one.",
   "now.away": "The server can't be reached now. Please try again later.",
   "now.failed": "The server had a problem. Please try again later.",
   "fetch.gone": "The server doesn't have this tape any more.",

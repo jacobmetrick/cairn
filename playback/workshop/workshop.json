@@ -5,5 +5,5 @@
     "Utility",
     "QoL"
   ],
-  "changeNote": "- New: with the Cairn Sync mod, runs from your other computers appear in Run History and can be replayed.\n- Damaged or made-up tapes can no longer make Playback use far too much memory."
+  "changeNote": "- New: works together with the Cairn History mod, which shows all your runs in one list and plays their tapes from any floor or turn.\n- Looking for tapes no longer makes the game rename run files of a newer game version."
 }

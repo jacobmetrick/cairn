@@ -27,6 +27,7 @@ Bug reports, ideas and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBU
 | [`recorder/`](recorder/) | **Cairn Recorder** — records runs (solo, co-op, modded, resumes, Take over branches) locally with zero network code |
 | [`playback/`](playback/) | **Cairn Playback** — Run History integration, overlay controls, room/turn seeks, Back, Take over, Watch as, and safety checks for opening untrusted tapes |
 | [`sync/`](sync/) | **Cairn Sync** — keeps recorded runs on a Cairn Server and brings them to your other computers |
+| [`history/`](history/) | **Cairn History** — all runs in one list or grid: filters, search, stars and notes, and playing tapes through Cairn Playback |
 | [`server/`](server/) | **Cairn Server** — a server people host themselves to keep and sync their runs ([design](docs/design/server-design/gemini-server-design-3.md)), with the command-line tool `cairn-cli` |
 | [`tools/`](tools/) | `cairn-tool` (`info`, `dump`, `verify`), `tape-fuzz` (coverage-guided reader fuzzer), migration measures, and `check-touched.ps1` |
 | [`docs/`](docs/) | Format design ([`next-format.md`](docs/design/next-format.md)), bug reports & sharing design ([`reports-and-sharing.md`](docs/design/reports-and-sharing.md)), [`FEATURE-PARITY.md`](docs/FEATURE-PARITY.md), [`MIGRATION-MEASURES.md`](docs/MIGRATION-MEASURES.md), and [`WORKSHOP-READINESS.md`](docs/WORKSHOP-READINESS.md) |

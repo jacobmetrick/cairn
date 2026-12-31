@@ -1,7 +1,7 @@
 <#
 Compares the Chinese titles and descriptions on the two Workshop items with the files here, and with -Apply sets them.
 
-  powershell -ExecutionPolicy Bypass -File tools\workshop-text\workshop-text.ps1 [-Mod recorder|playback|sync] [-Apply [-English] | -Verify | -CheckFiles | -Reviewed | -Video ID]
+  powershell -ExecutionPolicy Bypass -File tools\workshop-text\workshop-text.ps1 [-Mod recorder|playback|sync|history] [-Apply [-English] | -Verify | -CheckFiles | -Reviewed | -Video ID]
 
 -Mod: only that item. -Apply: CHANGES the public item pages' Chinese text (ask the user first, each time).
 -English: with -Apply, the English title (workshop.json) and description.txt too.
@@ -9,13 +9,13 @@ Compares the Chinese titles and descriptions on the two Workshop items with the 
 -Video: ADDS the YouTube video with this ID to the item pages' pictures (ask the user first, each time).
 -Reviewed: records that the Chinese was read against today's description.txt and updated; -CheckFiles fails until then. Steam must be running and signed in as the items' owner (README.md).
 #>
-param([ValidateSet('recorder', 'playback', 'sync')][string[]]$Mod, [switch]$Apply, [switch]$English, [switch]$Verify, [switch]$CheckFiles, [switch]$Reviewed, [ValidatePattern('^[\w-]{11}$')][string]$Video)
+param([ValidateSet('recorder', 'playback', 'sync', 'history')][string[]]$Mod, [switch]$Apply, [switch]$English, [switch]$Verify, [switch]$CheckFiles, [switch]$Reviewed, [ValidatePattern('^[\w-]{11}$')][string]$Video)
 $ErrorActionPreference = 'Stop'
 if (@($Apply, $Verify, $CheckFiles, $Reviewed, $Video | Where-Object { $_ }).Count -gt 1) { throw 'one of -Apply, -Verify, -CheckFiles, -Reviewed and -Video' }
 if ($English -and -not $Apply) { throw '-English goes with -Apply' }
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-# An item has its number (mod_id.txt) only after its first upload.
-if (-not $Mod) { $Mod = @('recorder', 'playback', 'sync' | Where-Object { Test-Path (Join-Path $root "$_\workshop\mod_id.txt") }) }
+# An item has its number (mod_id.txt) only after its first upload. Its texts can be checked before.
+if (-not $Mod) { $Mod = @('recorder', 'playback', 'sync', 'history' | Where-Object { Test-Path (Join-Path $root "$_\workshop\$(if ($CheckFiles -or $Reviewed) { 'description.txt' } else { 'mod_id.txt' })") }) }
 . (Join-Path $root 'src\Cairn.Mods\game-copies.ps1')
 $data = Join-Path (Resolve-CompileGame) 'data_sts2_windows_x86_64'
 dotnet build (Join-Path $PSScriptRoot 'workshop-text.csproj') -c Release --nologo -v q "-p:GameData=$data" | Out-Host

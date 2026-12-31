@@ -1,0 +1,45 @@
+All your runs in one place: sort them, filter them, search for a card or a fight, and see a whole run on one page.
+
+It opens with the compendium's own Run History button. The game's page is still there, one press from any run.
+
+[h2]Features[/h2]
+[list]
+[*][b]A list or a grid:[/b] every run of the profile, with its character, result, ascension, floor, mode, time and what ended it. Or only the faces, outlined in the color of the result. Made for thousands of runs.
+[*][b]Filters:[/b] character, result, mode, ascension, players, date, custom modifiers, length and game version. Only what your own runs have is offered.
+[*][b]Find runs by what was in them:[/b] pick cards, relics, potions, fights, events and badges from their pictures, and say whether they were in the final deck, taken, skipped, bought, removed, upgraded, used or met.
+[*][b]Search words:[/b] type something like [i]skipped:footwork asc:10- result:win[/i].
+[*][b]A run on one page:[/b] floors, relics, potions, cards, badges and custom modifiers, made to fit on one screenshot. In co-op, press a face to see the run as that player had it.
+[*][b]Stars and notes:[/b] mark the runs you want to find again, and write down why.
+[*][b]Tapes:[/b] with [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3858288988]Cairn Playback[/url], play a recorded run from its start, from any floor or from any turn of a fight. What you searched for is marked on the floors.
+[*][b]Your other computers:[/b] with [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3866212214]Cairn Sync[/url] and a Cairn Server that you or a friend hosts, their runs are in the same list, and stars and notes are the same everywhere. You can also make a public link to a tape.
+[/list]
+
+[h2]Requirements & Compatibility[/h2]
+[list]
+[*]No other mods needed. All runs the game remembers are there at once, also those from before you installed it.
+[*]To play a run again, it must have been recorded with [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3858283570]Cairn Recorder[/url] while you played it.
+[*]Works with Slay the Spire 2 v0.111, v0.114 and v0.115: the game's default version on Steam and the public-beta branch.
+[*]Mouse, keyboard and controller.
+[*]Marked as not affecting gameplay: co-op teammates don't need it. Safe to add or remove at any time. It only reads the game's run files and never changes them.
+[*]Runs with characters or cards of other mods are listed too. While such a mod is off, the names come from its IDs.
+[*]In English and Simplified Chinese (machine-translated), following the game's language.
+[*]After a game update, the mod switches itself off until a new version of it is uploaded. The game's own Run History then opens as usual.
+[/list]
+
+[h2]Privacy[/h2]
+[list]
+[*]The mod itself never goes online. Only Cairn Sync talks to a server, and only to the one whose address you enter there.
+[*]Your stars and notes are in the mod's own folder on this computer. They are never part of a tape that you share.
+[/list]
+
+[h2]Bug Reports & Community[/h2]
+[list]
+[*]Report problems and share feedback on the [url=https://discord.gg/7YFtcpJ8Bk]Cairn Discord server[/url].
+[*]Source code: [url=https://github.com/jacobmetrick/cairn]Cairn on GitHub[/url]
+[/list]
+
+[h2]Disclaimer[/h2]
+[list]
+[*]Cairn History is an unofficial, free, open-source community mod (MIT license) and is not affiliated with, endorsed by, or sponsored by Mega Crit.
+[*]Made with AI: Cairn's code and documentation were written mostly with Anthropic's Claude (through Claude Code), with some code from Google's Gemini 4. All of it was directed, reviewed and tested by its author.
+[/list]

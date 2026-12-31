@@ -14,7 +14,7 @@ sealed record ItemText(string Name, ulong Id, string EnglishTitle, string Englis
     public static ItemText Read(string root, string mod)
     {
         string At(string file) => Normal(File.ReadAllText(Path.Combine(root, mod, "workshop", file)));
-        return new(mod, ulong.Parse(At("mod_id.txt")), Title(At("workshop.json")), At("description.txt"), At("title.schinese.txt"), At("description.schinese.txt"),
+        return new(mod, File.Exists(Path.Combine(root, mod, "workshop", "mod_id.txt")) ? ulong.Parse(At("mod_id.txt")) : 0, Title(At("workshop.json")), At("description.txt"), At("title.schinese.txt"), At("description.schinese.txt"),
             File.Exists(Path.Combine(root, mod, "workshop", ReviewedFile)) ? At(ReviewedFile) : "");
     }
 

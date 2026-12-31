@@ -47,6 +47,7 @@
 [h2]配套模组[/h2]
 [list]
 [*]要录制你自己的对局，请同时安装 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3858283570]Cairn Recorder[/url]。如果你只想导入并观看朋友分享的录像，则不必安装 Cairn Recorder。
+[*]Cairn History 将你的所有对局显示在一个列表中，可按卡牌、遗物和战斗查找，并通过 Cairn Playback 播放录像。
 [*]要查看你其他电脑上的对局，请同时安装 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3866212214]Cairn Sync[/url]。它需要一台由你或朋友自行搭建的 Cairn 服务器。
 [/list]
 

@@ -98,7 +98,7 @@
   "tape.play": "Play the tape",
   "tape.play_tip": "From its start. Press a floor to play from there.",
   "tape.file": "Show the file",
-  "tape.watch": "This player has no tape here. Another player's is played as they saw it.",
+  "tape.watch": "This player has no tape here. Another player's tape is played, seen from this player's seat.",
   "tape.needs_playback": "This run has a tape. The mod Cairn Playback plays it.",
   "tape.old_playback": "This run has a tape. A newer Cairn Playback can play it from here; until then, open it in Run History.",
   "tape.playback_off": "This run has a tape. Your Cairn Playback doesn't work with this version of the game.",

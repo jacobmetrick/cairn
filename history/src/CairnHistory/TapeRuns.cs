@@ -44,10 +44,12 @@ internal sealed class TapeRuns
         var elsewhere = files.Profiles.Where(p => p.Folder != profile.Folder).SelectMany(p => files.Names(p)).ToHashSet(StringComparer.Ordinal);
         foreach (var run in PlaybackDoor.Runs())
         {
-            if (!run.HasRunFile && (run.Tapes.Any(t => played.TryGetValue(t.Tape[(t.Tape.LastIndexOf('/') + 1)..], out var its) && its.Folder != profile.Folder) || run.Branch == null && elsewhere.Contains(run.Start + ".run"))) continue;
+            var its = run.Branch == null ? synced.GetValueOrDefault(RunMarks.KeyOf(run.Start, run.Seed)) : null;
+            // Unless both profiles are the same user's on the server: then the run is in this list as well.
+            if (!run.HasRunFile && its == null && (run.Tapes.Any(t => played.TryGetValue(t.Tape[(t.Tape.LastIndexOf('/') + 1)..], out var whose) && whose.Folder != profile.Folder) || run.Branch == null && elsewhere.Contains(run.Start + ".run"))) continue;
             _of[run.Run] = run;
             if (run.HasRunFile) continue;
-            if (run.Branch == null && synced.GetValueOrDefault(RunMarks.KeyOf(run.Start, run.Seed)) is { } its) { _only[run.Run] = its with { File = run.Run }; continue; }
+            if (its != null) { _only[run.Run] = its with { File = run.Run }; continue; }
             if (Made.TryGetValue(KeyOf(run), out var known)) { if (known is { } old) _only[run.Run] = old.Run; }
             else _toMake.Enqueue(run);
         }

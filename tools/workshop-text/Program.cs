@@ -18,6 +18,8 @@ foreach (var item in items.Where(item => !item.Reviewed))
     bad = true;
 }
 if (bad) return 1;
+// Before its first upload a mod has texts, but no item.
+if (args[1] != "check" && items.Find(item => item.Id == 0) is { } none) { Console.WriteLine($"PROBLEM: {none.Name}: not on the Workshop yet (no workshop\\mod_id.txt)"); return 1; }
 if (args[1] == "check") { Console.WriteLine("workshop-text: the Chinese texts fit the English ones (Steam not asked)"); return 0; }
 
 try
