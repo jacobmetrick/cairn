@@ -98,3 +98,8 @@ private. They also suit the GitHub README and Discord.
 - [ ] No names, pictures or paths of real people in any image or frame.
 - [ ] Uploaded with "Add/edit images & videos" on each item page, in the order above.
 - [ ] The box in `docs/WORKSHOP-READINESS.md` section 5 ticked.
+
+## Cairn History (2026-12-31)
+
+Six pictures, 1920x1080, taken in the env `cn-sync-115` with the UI script: `tapes\shots\history-0.1.0\` in the main checkout. The grid, a run's page with what was searched for, the filters, the card picker, playing from a turn, the list.
+Wait 3 s after `mousemode`, until the game's "Mouse Detected" is gone, and use `key:Escape`, not `nav:ui_cancel`, to close what lies over a page. Retake them when the look changes.

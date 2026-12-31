@@ -73,7 +73,7 @@ internal sealed class PickerScreen : Page
         {
             var tiles = _tiles[kind] = new PickTiles(kind, its => _filter.Picks.Contains(PickOf(its)));
             tiles.Picked += its => HistoryScreen.Safely("picker", () => Choose(its));
-            tiles.Pointed += its => _about.Text = its == null ? "" : Texts.Get("picker.about", its.Name, its.Runs);
+            tiles.Pointed += its => _about.Text = its == null ? "" : Texts.Get("picker.about", its.Names, its.Runs);
             tiles.LeftUp += Up;
             tiles.Root.Visible = false;
             _body.AddChild(tiles.Root);
@@ -171,7 +171,7 @@ internal sealed class PickerScreen : Page
     private void Fill()
     {
         string typed = _field.Text.Trim();
-        var shown = Choices().Where(c => (_group == null || c.Group == _group) && (typed.Length == 0 || c.Name.Contains(typed, StringComparison.CurrentCultureIgnoreCase)))
+        var shown = Choices().Where(c => (_group == null || c.Group == _group) && (typed.Length == 0 || c.Names.Contains(typed, StringComparison.CurrentCultureIgnoreCase)))
             .OrderBy(c => PlaceOf(c.Group)).ThenBy(c => c.Group, StringComparer.Ordinal).ThenBy(c => c.Order).ThenBy(c => c.Name, StringComparer.CurrentCulture).ToList();
         Tiles.Show(shown, Texts.Get("picker.none"));
     }

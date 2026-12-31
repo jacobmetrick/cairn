@@ -16,6 +16,8 @@ internal sealed record PickChoice(PickKind Kind, string What, string Name, int R
 {
     /// <summary>As asked now, for badges (<see cref="RunPick.Least"/>).</summary>
     public int Least { get; init; }
+    /// <summary>What it is called at each level that is asked for, for badges: Speedy, Speedier, Speediest. Else its name.</summary>
+    public string Names { get; init; } = Name;
 }
 
 /// <summary>What can be chosen of one kind: the game's own cards, or pictures with names. Below each stands in how many runs it is.</summary>

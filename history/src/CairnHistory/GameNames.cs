@@ -74,7 +74,7 @@ internal static class GameNames
     public static PickChoice Choice(PickKind kind, string id, int runs, int least = 0)
     {
         Fresh();
-        if (kind == PickKind.Badge) return new PickChoice(kind, id, BadgeName(id, least).StripBbCode(), runs, null, "", 0) { Least = least };
+        if (kind == PickKind.Badge) return new PickChoice(kind, id, BadgeName(id, least).StripBbCode(), runs, null, "", 0) { Least = least, Names = string.Join(" / ", Enumerable.Range(least, 3 - least).Select(l => BadgeName(id, l).StripBbCode()).Distinct()) };
         if (Things.TryGetValue((kind, id), out var known)) return known with { Runs = runs };
         AbstractModel? model = null;
         (string name, string group, int order) = (Entry(id), "", 0);
