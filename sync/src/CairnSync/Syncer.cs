@@ -99,11 +99,13 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log($"A tape could not be kept: {e.GetType().Name}"); return "sync.storage"; }
     }
 
-    /// <summary>The public link of a tape: the one there is, or a new one.</summary>
+    /// <summary>What is wanted of a tape's public link: the one there is or none, that one or a new one, or none any more.</summary>
+    public enum LinkWish { See, Make, End }
+
+    /// <summary>The public link of a tape.</summary>
     /// <param name="name">As <see cref="Copies.Describe"/> gives it.</param>
-    /// <param name="end">Withdraw all there are instead.</param>
-    /// <returns>The address, or the key of the text that says why there is none.</returns>
-    public async Task<(string? Url, string? Problem)> LinkAsync(Connection connection, string run, string name, bool end, CancellationToken cancel)
+    /// <returns>The address, or the key of the text that says why there is none. Neither: there is none, as was asked or found.</returns>
+    public async Task<(string? Url, string? Problem)> LinkAsync(Connection connection, string run, string name, LinkWish wish, CancellationToken cancel)
     {
         try
         {
@@ -111,12 +113,13 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
             if (!(await servers.Changes(connection).GetLimitsAsync(cancel).ConfigureAwait(false)).Features.Contains("links")) return (null, "link.none_here");
             var links = servers.Links(connection);
             var its = (await links.ListLinksAsync(cancel).ConfigureAwait(false)).Where(l => l.TapeId == tape).ToList();
-            if (end)
+            if (wish == LinkWish.End)
             {
                 foreach (var link in its) await links.WithdrawLinkAsync(link.LinkId, cancel).ConfigureAwait(false);
                 return (null, null);
             }
-            string url = (its.Find(l => l.ForGood) ?? await links.CreateLinkAsync(tape, cancel).ConfigureAwait(false)).Url;
+            if (wish == LinkWish.See && its.Count == 0) return (null, null);
+            string url = ((wish == LinkWish.See ? its[0] : its.Find(l => l.ForGood)) ?? await links.CreateLinkAsync(tape, cancel).ConfigureAwait(false)).Url;
             // It goes into the clipboard and to other people, so it is one of this server's addresses or none.
             return Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || servers.AllowHttp && uri.Scheme == Uri.UriSchemeHttp) ? (uri.AbsoluteUri, null) : (null, "now.failed");
         }

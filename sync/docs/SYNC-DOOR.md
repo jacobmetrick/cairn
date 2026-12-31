@@ -15,7 +15,7 @@ Cairn History shows the runs of all of a player's computers, but knows no server
 | `Look()` | any | Asks the server for what is new, and sends new stars and notes. Returns at once |
 | `Agree(profile, taken)` | any | Cairn History took over these stars and notes |
 | `Fetch(profile, run, done)` | game's | Copies a run's tapes, for those that aren't among the newest |
-| `Link(profile, run, tape, done)`, `EndLinks(…)` | game's | A public link to a tape, and withdrawing it |
+| `Link(profile, run, tape, done)`, `LinkOf(…)`, `EndLinks(…)` | game's | A public link to a tape: made or found, only found, withdrawn |
 | `Listen(changed)`, `Unlisten(changed)` | game's | Told, twice a second at the most, when `Runs` says something new |
 
 **Stars and notes.** Each mod writes only its own storage. Cairn History keeps them in `marks.json`, which Cairn Sync reads; Cairn Sync keeps what the server says, and what both sides last agreed on.

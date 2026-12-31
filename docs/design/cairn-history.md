@@ -139,6 +139,11 @@ H1 and H2 already make a mod that could be released alone. **Each Workshop uploa
 - **The computer** a run came from is a filter and is on its page, once tapes came from more than one. The server knows it only for tapes, so a run without one has none.
 - **Tried** with the real server code and two test computers on v0.115.0: 1,003 runs and 14 tapes sent and fetched, a star there and back, a tape fetched and played, a co-op run from both seats, a link made and ended, and the server away.
 
+**From the user's first try (2026-12-31):**
+
+- **A press on a floor's icon did nothing.** The icon isn't one of the game's `NButton`s, as the handler expected. The UI script had pressed only the buttons below the floors. It now clicks the icons. The page also says "Press a floor to play from there", and the game's tip no longer covers the choice.
+- **A link made earlier could only be ended after copying it again.** "Make a link…" now asks the server first and offers "End the link" if there is one.
+
 ## 11. H5 as built (2026-12-31)
 
 - **Versions:** Cairn History 0.1.0, Playback 0.61.0, Sync 0.2.0. The Recorder is unchanged.

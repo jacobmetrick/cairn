@@ -9,6 +9,7 @@ using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.GodotExtensions;
+using MegaCrit.Sts2.Core.Nodes.HoverTips;
 using MegaCrit.Sts2.Core.Nodes.Potions;
 using MegaCrit.Sts2.Core.Nodes.Relics;
 using MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen;
@@ -25,7 +26,7 @@ namespace CairnHistory;
 /// </summary>
 internal sealed class DetailsScreen : Page
 {
-    public const string NodeName = "CairnDetailsScreen", CloseName = "CairnDetailsClose", SeedName = "CairnSeed", OpenName = "CairnOpenInRunHistory", SeatsName = "CairnSeats", StarName = "CairnStar", NoteName = "CairnNote", NoteTextName = "CairnNoteText", NoteDoneName = "CairnNoteDone", NoteRemoveName = "CairnNoteRemove", PlayName = "CairnPlay", FileName = "CairnTapeFile", TapeSaysName = "CairnTapeSays", ChooserName = "CairnPlayFrom", FoundName = "CairnFound", FetchName = "CairnFetch", LinkName = "CairnLink", MakeLinkName = "CairnMakeLink", EndLinkName = "CairnEndLink", LinkDoneName = "CairnLinkDone", LinkSaysName = "CairnLinkSays",
+    public const string NodeName = "CairnDetailsScreen", FloorName = "CairnFloorIcon", CloseName = "CairnDetailsClose", SeedName = "CairnSeed", OpenName = "CairnOpenInRunHistory", SeatsName = "CairnSeats", StarName = "CairnStar", NoteName = "CairnNote", NoteTextName = "CairnNoteText", NoteDoneName = "CairnNoteDone", NoteRemoveName = "CairnNoteRemove", PlayName = "CairnPlay", FileName = "CairnTapeFile", TapeSaysName = "CairnTapeSays", ChooserName = "CairnPlayFrom", FoundName = "CairnFound", FetchName = "CairnFetch", LinkName = "CairnLink", MakeLinkName = "CairnMakeLink", EndLinkName = "CairnEndLink", LinkDoneName = "CairnLinkDone", LinkSaysName = "CairnLinkSays",
         BadgesName = "CairnBadges", ModifiersName = "CairnModifiers";
 
     private readonly HBoxContainer _seats = Look.Named(Look.Row(4), SeatsName);
@@ -140,9 +141,9 @@ internal sealed class DetailsScreen : Page
         var choices = Look.Row(12);
         choices.Alignment = BoxContainer.AlignmentMode.End;
         about.AddChild(choices);
-        choices.AddChild(_endLink = Look.Button(EndLinkName, Texts.Get("link.end"), () => Link(end: true)));
+        choices.AddChild(_endLink = Look.Button(EndLinkName, Texts.Get("link.end"), () => Link(LinkWish.End)));
         choices.AddChild(Look.Button(LinkDoneName, Texts.Get("screen.close"), () => _linking!.Close()));
-        choices.AddChild(_makeLink = Look.Button(MakeLinkName, Texts.Get("link.copy"), () => Link(end: false), on: true));
+        choices.AddChild(_makeLink = Look.Button(MakeLinkName, Texts.Get("link.copy"), () => Link(LinkWish.Make), on: true));
         _linking = new Popup(this, share, shade: 0.5f);
         _linking.Turned += open => { if (!open && Visible) Popup.Focus(_link); };
 
@@ -246,7 +247,7 @@ internal sealed class DetailsScreen : Page
                 (icon.CustomMinimumSize, icon.SizeFlagsVertical) = (new Vector2(64, 83), SizeFlags.ShrinkCenter);
                 _seats.AddChild(icon);
                 icon.LoadRun(player, _history);
-                icon.Connect(NClickableControl.SignalName.Released, Callable.From<NButton>(_ => HistoryScreen.Safely("seat", () => { if (icon != _seat) Sit(icon, icon.Player); })));
+                icon.Connect(NClickableControl.SignalName.Released, Callable.From<NClickableControl>(_ => HistoryScreen.Safely("seat", () => { if (icon != _seat) Sit(icon, icon.Player); })));
                 if (mine == null || player.Id == me) mine = icon;
             });
         Sit(mine, mine?.Player ?? _history.Players[0]);
@@ -364,7 +365,9 @@ internal sealed class DetailsScreen : Page
         floors.SetPlayer(player);
         foreach (var glyph in Glyphs(floors))
         {
-            glyph.Connect(NClickableControl.SignalName.Released, Callable.From<NButton>(_ => HistoryScreen.Safely("a floor", () => Choose(glyph, glyph.FloorNum))));
+            glyph.Name = FloorName + glyph.FloorNum;
+            // It isn't one of the game's NButtons, and a handler that expects one is never called.
+            glyph.Connect(NClickableControl.SignalName.Released, Callable.From<NClickableControl>(_ => HistoryScreen.Safely("a floor", () => Choose(glyph, glyph.FloorNum))));
             if (_found.All(f => f.Floor != glyph.FloorNum)) continue;
             // What was searched for was here.
             var ring = new Panel { MouseFilter = MouseFilterEnum.Ignore, ShowBehindParent = true };
@@ -411,7 +414,7 @@ internal sealed class DetailsScreen : Page
         _play.Disabled = _tape?.Why != null;
         _play.Modulate = new Color(1, 1, 1, _play.Disabled ? 0.45f : 1);
         // Without Playback nothing here plays, but a tape is worth telling of.
-        _tapeSays.Text = _tapeSays.TooltipText = _tape != null ? _tape.Why ?? (_tape.Watch > 0 ? Texts.Get("tape.watch") : "")
+        _tapeSays.Text = _tapeSays.TooltipText = _tape != null ? _tape.Why ?? Texts.Get(_tape.Watch > 0 ? "tape.watch" : "tape.floors")
             : _run != null && HistoryScreen.HasTape(_run) ? Texts.Get(HistoryScreen.Tapes.Playback switch { PlaybackDoor.State.Ready => _fetch.Visible ? "tape.on_server" : "tape.not_ready", PlaybackDoor.State.Missing => "tape.needs_playback", PlaybackDoor.State.Old => "tape.old_playback", _ => "tape.playback_off" }) : "";
     }
 
@@ -429,13 +432,17 @@ internal sealed class DetailsScreen : Page
 
     private void AskLink()
     {
-        (_linkSays.Text, _linkSays.Visible, _endLink.Visible, _makeLink.Disabled) = ("", false, false, false);
+        _endLink.Visible = false;
         _linking.Open();
         Popup.Focus(_makeLink);
+        // One that was made earlier can be ended without making it again.
+        Link(LinkWish.See);
     }
 
-    /// <summary>Makes a link and copies it, or ends those there are.</summary>
-    private void Link(bool end) => HistoryScreen.Safely("a link", () =>
+    private enum LinkWish { See, Make, End }
+
+    /// <summary>Asks for the link there is, makes one and copies it, or ends all there are.</summary>
+    private void Link(LinkWish wish) => HistoryScreen.Safely("a link", () =>
     {
         if (_run is not { } run || _shared is not { } tape || HistoryScreen.Synced is not { } synced || synced.Of(run) is not { } its) return;
         (_linkSays.Text, _linkSays.Visible, _makeLink.Disabled, _endLink.Disabled) = (Texts.Get("link.asking"), true, true, true);
@@ -443,13 +450,15 @@ internal sealed class DetailsScreen : Page
         {
             if (!IsInstanceValid(this) || !IsShown(run) || !_linking.IsOpen) return;
             (_makeLink.Disabled, _endLink.Disabled) = (false, false);
-            if (url != null) DisplayServer.ClipboardSet(url);
-            _linkSays.Text = why ?? (url != null ? Texts.Get("link.copied", url) : Texts.Get("link.ended"));
-            _endLink.Visible = url != null || end && why != null;
-            Popup.Focus(url != null || why != null ? _makeLink : _link);
+            if (url != null && wish == LinkWish.Make) DisplayServer.ClipboardSet(url);
+            _linkSays.Text = why ?? (url != null ? Texts.Get(wish == LinkWish.Make ? "link.copied" : "link.there", url) : wish == LinkWish.End ? Texts.Get("link.ended") : "");
+            _linkSays.Visible = _linkSays.Text.Length > 0;
+            _endLink.Visible = url != null || wish == LinkWish.End && why != null;
+            Popup.Focus(url != null || why != null || wish == LinkWish.See ? _makeLink : _link);
         });
-        if (end) synced.EndLinks(its.Run, tape.Name, why => Answer(null, why));
-        else synced.Link(its.Run, tape.Name, Answer);
+        if (wish == LinkWish.End) synced.EndLinks(its.Run, tape.Name, why => Answer(null, why));
+        else if (wish == LinkWish.Make) synced.Link(its.Run, tape.Name, Answer);
+        else synced.LinkOf(its.Run, tape.Name, Answer);
     });
 
     private void Play(int floor, string point, int turn) => HistoryScreen.Safely("playing", () =>
@@ -491,6 +500,8 @@ internal sealed class DetailsScreen : Page
             }
             foreach (var (point, name) in its.Points.Where(p => p.Point == "Rewards")) (its.Turns > 0 ? (Node)box : points).AddChild(Look.Button("CairnPoint" + point, name, () => Play(floor, point, 0), size: 20));
         }
+        // The game shows a floor's tip while the pointer is on it, just where this opens.
+        NHoverTipSet.Remove(at);
         _chosenAt = at;
         _choosing.Open();
         _chooser.ResetSize();
@@ -515,7 +526,7 @@ internal sealed class DetailsScreen : Page
             model.Owner = owner;
             if (NRelicBasicHolder.Create(model) is not { } holder) continue;
             holder.MouseDefaultCursorShape = CursorShape.Help;
-            holder.Connect(NClickableControl.SignalName.Released, Callable.From<NButton>(_ => HistoryScreen.Safely("relic", () => NGame.Instance!.GetInspectRelicScreen().Open(models, model))));
+            holder.Connect(NClickableControl.SignalName.Released, Callable.From<NClickableControl>(_ => HistoryScreen.Safely("relic", () => NGame.Instance!.GetInspectRelicScreen().Open(models, model))));
             models.Add(model);
             shown.Add(holder);
         }

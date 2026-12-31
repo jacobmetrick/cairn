@@ -29,6 +29,7 @@ internal static class SyncWay
     public static void Look() => Of<Action>("Look")();
     public static void Fetch(string profile, string run, Action<string?> done) => Of<Action<string, string, Action<string?>>>("Fetch")(profile, run, done);
     public static void Link(string profile, string run, string tape, Action<string?, string?> done) => Of<Action<string, string, string, Action<string?, string?>>>("Link")(profile, run, tape, done);
+    public static void LinkOf(string profile, string run, string tape, Action<string?, string?> done) => Of<Action<string, string, string, Action<string?, string?>>>("LinkOf")(profile, run, tape, done);
     public static void EndLinks(string profile, string run, string tape, Action<string?> done) => Of<Action<string, string, string, Action<string?>>>("EndLinks")(profile, run, tape, done);
     public static void Listen(Action changed) => Of<Action<Action>>("Listen")(changed);
     public static void Unlisten(Action changed) => Of<Action<Action>>("Unlisten")(changed);
@@ -95,5 +96,6 @@ internal sealed class SyncRuns
 
     public void Fetch(string run, Action<string?> done) => SyncWay.Fetch(_profile!, run, done);
     public void Link(string run, string tape, Action<string?, string?> done) => SyncWay.Link(_profile!, run, tape, done);
+    public void LinkOf(string run, string tape, Action<string?, string?> done) => SyncWay.LinkOf(_profile!, run, tape, done);
     public void EndLinks(string run, string tape, Action<string?> done) => SyncWay.EndLinks(_profile!, run, tape, done);
 }

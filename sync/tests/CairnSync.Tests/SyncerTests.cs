@@ -640,16 +640,19 @@ public sealed class SyncerTests
         _servers.OtherRun("alice", "r1", new MadeUp { Seed = "S", Start = Connected }, "S.cairn");
         await Look();
         var me = _connections.Of(One)!;
-        var (url, problem) = await _syncer.LinkAsync(me, "r1", "S.cairn", end: false, default);
+        Assert.Equal((null, null), await _syncer.LinkAsync(me, "r1", "S.cairn", Syncer.LinkWish.See, default));
+        Assert.Empty(_servers.MadeLinks);
+        var (url, problem) = await _syncer.LinkAsync(me, "r1", "S.cairn", Syncer.LinkWish.Make, default);
         Assert.Equal(("https://cairn.my.org/s/0/x.cairn", null), (url, problem));
-        Assert.Equal(url, (await _syncer.LinkAsync(me, "r1", "S.cairn", end: false, default)).Url);
-        Assert.Equal((null, "link.not_there"), await _syncer.LinkAsync(me, "r1", "T.cairn", end: false, default));
-        await _syncer.LinkAsync(me, "r1", "S.cairn", end: true, default);
+        Assert.Equal(url, (await _syncer.LinkAsync(me, "r1", "S.cairn", Syncer.LinkWish.Make, default)).Url);
+        Assert.Equal((url, null), await _syncer.LinkAsync(me, "r1", "S.cairn", Syncer.LinkWish.See, default));
+        Assert.Equal((null, "link.not_there"), await _syncer.LinkAsync(me, "r1", "T.cairn", Syncer.LinkWish.Make, default));
+        await _syncer.LinkAsync(me, "r1", "S.cairn", Syncer.LinkWish.End, default);
         Assert.Empty(_servers.MadeLinks);
         _servers.LinksFail = new ServerException("RIGHT_MISSING", 403, "");
-        Assert.Equal((null, "link.sign_in"), await _syncer.LinkAsync(me, "r1", "S.cairn", end: false, default));
+        Assert.Equal((null, "link.sign_in"), await _syncer.LinkAsync(me, "r1", "S.cairn", Syncer.LinkWish.Make, default));
         _servers.Features = [];
-        Assert.Equal((null, "link.none_here"), await _syncer.LinkAsync(me, "r1", "S.cairn", end: false, default));
+        Assert.Equal((null, "link.none_here"), await _syncer.LinkAsync(me, "r1", "S.cairn", Syncer.LinkWish.Make, default));
     }
 
     /// <summary>The game's run history in memory.</summary>

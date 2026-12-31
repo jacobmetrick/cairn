@@ -51,12 +51,17 @@ public static class SyncDoor
     /// <param name="tape">Its <c>name</c>.</param>
     /// <param name="done">Called on the game's thread with the address, or null and why there is none.</param>
     public static void Link(string profile, string run, string tape, Action<string?, string?> done) =>
-        Start(profile, r => done(r.Url, r.Problem is { } key ? Texts.Get(key, "") : null), c => Syncing.Syncer.LinkAsync(c, run, tape, end: false, CancellationToken.None), why => (null, why));
+        Start(profile, r => done(r.Url, r.Problem is { } key ? Texts.Get(key, "") : null), c => Syncing.Syncer.LinkAsync(c, run, tape, Syncer.LinkWish.Make, CancellationToken.None), why => (null, why));
+
+    /// <summary>The public link that a tape has. Makes none.</summary>
+    /// <param name="done">Called on the game's thread with the address, with null twice if there is no link, or with null and why it isn't known.</param>
+    public static void LinkOf(string profile, string run, string tape, Action<string?, string?> done) =>
+        Start(profile, r => done(r.Url, r.Problem is { } key ? Texts.Get(key, "") : null), c => Syncing.Syncer.LinkAsync(c, run, tape, Syncer.LinkWish.See, CancellationToken.None), why => (null, why));
 
     /// <summary>Withdraws all links to a tape. They stop working at once.</summary>
     /// <param name="done">Called on the game's thread with null when that is done, else with why not.</param>
     public static void EndLinks(string profile, string run, string tape, Action<string?> done) =>
-        Start(profile, r => done(r.Problem is { } key ? Texts.Get(key, "") : null), c => Syncing.Syncer.LinkAsync(c, run, tape, end: true, CancellationToken.None), why => (null, why));
+        Start(profile, r => done(r.Problem is { } key ? Texts.Get(key, "") : null), c => Syncing.Syncer.LinkAsync(c, run, tape, Syncer.LinkWish.End, CancellationToken.None), why => (null, why));
 
     private static event Action? Listeners;
 
