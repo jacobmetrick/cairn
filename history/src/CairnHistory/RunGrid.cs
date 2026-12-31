@@ -9,7 +9,7 @@ using MegaCrit.Sts2.Core.Nodes.Screens.RunHistoryScreen;
 namespace CairnHistory;
 
 /// <summary>
-/// The runs as faces: the character with the flame of the mode and its number, as on a run's page, framed in the colour of the result. Co-op runs say how many
+/// The runs as faces: the character with the flame of the mode and its number, as on a run's page, outlined in the colour of the result (<see cref="Outline"/>). Co-op runs say how many
 /// players there were. The game's own face, filled here, as the game fills it only from a whole run file.
 /// </summary>
 internal sealed class RunGrid : RunView
@@ -17,19 +17,19 @@ internal sealed class RunGrid : RunView
     public const string NodeName = "CairnRunGrid";
     private const float Tile = 104, Gap = 12;
 
-    private sealed class Face(Control root, Panel back, Panel ring, NRunHistoryPlayerIcon icon, Control coop, Label players) : Item
+    private sealed class Face(Control root, Panel back, Panel ring, NRunHistoryPlayerIcon icon, TextureRect line, Control coop, Label players) : Item
     {
         public override Control Root => root;
         public Panel Back => back;
         public Panel Ring => ring;
         public NRunHistoryPlayerIcon Icon => icon;
+        public TextureRect Line => line;
         public Control Coop => coop;
         public Label Players => players;
-        public Color Color;
     }
 
-    /// <summary>Around the tile that has the focus, so that the result's colour stays.</summary>
-    private static readonly StyleBoxFlat Focus = Look.Box(new Color(0, 0, 0, 0), Look.Cream, 0, 0, 3);
+    private static readonly StyleBoxFlat Focus = Look.Box(new Color(0, 0, 0, 0), Look.Cream, 0, 0, 3), Hovered = Look.Box(new Color(1, 1, 1, 0.08f), Colors.Transparent, 0, 0, 0),
+        Chosen = Look.Box(new Color(0.22f, 0.19f, 0.10f), Colors.Transparent, 0, 0, 0), Plain = Look.Box(Colors.Transparent, Colors.Transparent, 0, 0, 0);
 
     public RunGrid() : base(NodeName) { }
 
@@ -51,12 +51,15 @@ internal sealed class RunGrid : RunView
             (panel.Position, panel.Size) = (new Vector2(-around, Margin - around), new Vector2(Tile + around * 2, Tile + around * 2));
             return panel;
         }
-        var (back, ring) = (Full(0), Full(5));
+        var (back, ring) = (Full(0), Full(2));
         ring.AddThemeStyleboxOverride("panel", Focus);
         var icon = PreloadManager.Cache.GetScene(NRunHistoryPlayerIcon.scenePath).Instantiate<NRunHistoryPlayerIcon>();
         root.AddChild(icon);
         // Only looked at: the grid takes the mouse and the focus.
         Deaf(icon);
+        // Behind the head, and moved and scaled with it.
+        var line = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, ShowBehindParent = true, MouseFilter = Control.MouseFilterEnum.Ignore };
+        icon.GetNode<TextureRect>("%Icon").AddChild(line);
         // On a dark ground, as some faces are as light as it is.
         var coop = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         coop.AddThemeStyleboxOverride("panel", Look.Box(new Color(0.03f, 0.04f, 0.06f, 0.88f), Look.Muted, 4, 0, 1));
@@ -68,7 +71,7 @@ internal sealed class RunGrid : RunView
         its.AddChild(players);
         coop.Position = new Vector2(6, Margin + Tile - 32);
         root.AddChild(coop);
-        return new Face(root, back, ring, icon, coop, players);
+        return new Face(root, back, ring, icon, line, coop, players);
     }
 
     private static void Deaf(Node node)
@@ -82,7 +85,9 @@ internal sealed class RunGrid : RunView
         var face = (Face)item;
         var icon = face.Icon;
         icon.Position = new Vector2((Tile - icon.Size.X) / 2, Margin + (Tile - icon.Size.Y) / 2);
-        icon.GetNode<TextureRect>("%Icon").Texture = GameNames.Character(run.Character).Icon;
+        var head = icon.GetNode<TextureRect>("%Icon");
+        head.Texture = GameNames.Character(run.Character).Icon;
+        Draw(face.Line, head, run);
         // In its colours. It would also show the flame, but only of a run it was given itself.
         icon.Select();
         icon.GetNode<Control>("%AchievementLock").Visible = false;
@@ -102,15 +107,25 @@ internal sealed class RunGrid : RunView
         AccessTools.Method(typeof(NRunHistoryPlayerIcon), run.Players > 1 ? "SetFireBlue" : "SetFireRed")?.Invoke(icon, null);
         face.Coop.Visible = run.Players > 1;
         face.Players.Text = run.Players.ToString(CultureInfo.InvariantCulture);
-        face.Color = GameNames.Result(run.Summary.Outcome).Color;
 
         void Flame(string name, bool shown) { if (icon.GetNodeOrNull<Control>(name) is { } flame) flame.Visible = shown; }
+    }
+
+    private static void Draw(TextureRect line, TextureRect head, LocalRun run)
+    {
+        var made = head.Texture is { } picture ? Outline.Of(run.Character, picture) : null;
+        line.Visible = made != null;
+        if (made is not { } its) return;
+        // By anchors, as the head fills its place and gets its size only with the next frame.
+        (line.Texture, line.AnchorLeft, line.AnchorTop, line.AnchorRight, line.AnchorBottom) = (its.Line, -its.Around.X, -its.Around.Y, 1 + its.Around.X, 1 + its.Around.Y);
+        (line.OffsetLeft, line.OffsetTop, line.OffsetRight, line.OffsetBottom) = (0, 0, 0, 0);
+        line.SelfModulate = GameNames.Result(run.Summary.Outcome).Color;
     }
 
     protected override void Paint(Item item, bool focused, bool hovered, bool open)
     {
         var face = (Face)item;
         face.Ring.Visible = focused;
-        face.Back.AddThemeStyleboxOverride("panel", Look.Box(focused || hovered ? new Color(0.20f, 0.24f, 0.32f) : open ? new Color(0.22f, 0.19f, 0.10f) : new Color(0.08f, 0.10f, 0.14f), face.Color, 0, 0, 3));
+        face.Back.AddThemeStyleboxOverride("panel", focused || hovered ? Hovered : open ? Chosen : Plain);
     }
 }

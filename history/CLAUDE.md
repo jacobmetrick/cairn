@@ -10,7 +10,7 @@ The mod that shows all runs in one list, with filters and a run's details. Mod I
 - **The runs** (`LocalRuns`): the game's `.run` files as they are (`../src/Cairn.Mods/GameRunFiles.Game.cs`), read by the reader the server uses (`../src/Cairn.Runs/`), four at a time in the background and once in a
   launch. 1,000 real ones take 1 to 2 s, so there is no index on disk.
 - **The list and the grid** (`RunTable`, `RunGrid`, both a `RunView`): only what is in view exists. Each takes the focus as a whole. Which columns fit is `ListColumns`. The grid fills the game's own face (`NRunHistoryPlayerIcon`)
-  itself, as the game does it only from a whole run file. One line of it takes 4 to 6 ms, making them all 0.2 s, once.
+  itself, as the game does it only from a whole run file, and draws the coloured line around the head (`Outline`), made once from each head's picture, so that characters of mods have one too. One line of it takes 4 to 6 ms, making them all 0.2 s, once.
 - **Filters** (`RunFilter`): any of the values chosen of one kind, and that for every kind. Only values that the runs have are offered. A custom game is the mode `custom`, as on the server.
 - **Details** (`DetailsScreen`): shown with the game's own nodes (seats, floors, badges, relics, potions, cards), each part on its own, so that one the game can't show takes only itself away. `Sheet` lays them out and draws them
   as small as it takes for all to be on the screen, for one picture of the whole run.

@@ -102,7 +102,7 @@ H1 and H2 already make a mod that could be released alone. **Each Workshop uploa
 - **The sections of the filters** can be closed, and stay so. A closed one says how many of its values are chosen.
 - **The modifier that adds a character's cards** is one filter for each character, named as in the game ("Regent Cards").
 - **"Cairn History"** stands in the middle of the bar at the top, and goes when the chosen filters need the place.
-- **A grid** can be shown instead of the list, by the icons at the top right: only the faces, framed in the colour of the result (green, red, or the grey-blue of abandoned runs), with the flame, bolt or crystal of the mode and its number.
+- **A grid** can be shown instead of the list, by the icons at the top right: only the faces, outlined in the colour of the result (green, red, or the grey-blue of abandoned runs), with the flame, bolt or crystal of the mode and its number.
   Co-op runs say how many players there were, and have the game's blue flame. A line below tells about the run that is pointed at.
 - **By keyboard and controller,** left from any run leads to the filters and right to the sorting. Escape closes the sort choices, not the screen.
 - **Runs of a mod that is off** are shown with names made from the IDs. With the mod on, everything is as in the game. Tried with a Downfall run, both ways.
