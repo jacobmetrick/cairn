@@ -26,6 +26,12 @@ public class RunsTests
         Assert.Equal(("CHARACTER.IRONCLAD", null, null), (others.Character, others.Cards, others.Relics));
     }
 
+    [Theory]
+    [InlineData("standard", false, 7, null, RunOutcome.Defeat, "7"), InlineData("standard", false, 0, null, RunOutcome.Victory, ""), InlineData("blitz", true, 3, null, RunOutcome.Defeat, "3")]
+    [InlineData("dread", false, 10, 4, RunOutcome.Victory, "5"), InlineData("dread", false, 10, 4, RunOutcome.Defeat, "4"), InlineData("dread", false, 10, 0, RunOutcome.Abandoned, ""), InlineData("dread", false, 10, null, RunOutcome.Victory, ""), InlineData("dread", true, 10, 4, RunOutcome.Victory, "")]
+    public void The_number_on_a_face(string mode, bool custom, int ascension, int? streak, RunOutcome outcome, string number) =>
+        Assert.Equal(number, (Run(mode: mode, custom: custom, ascension: ascension, outcome: outcome) with { DreadStreak = streak }).FaceNumber);
+
     [Fact]
     public void A_modifier_with_a_characters_cards_says_whose()
     {

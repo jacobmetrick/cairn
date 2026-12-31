@@ -9,10 +9,21 @@ namespace CairnHistory;
 /// <param name="EndedBy">The fight or event that ended the run.</param>
 /// <param name="Cards">At the end, as relics and badges. Null, all three: the player's own seat isn't known.</param>
 /// <param name="Modifiers">Their IDs. The one that adds a character's cards has that character after a bar: <c>MODIFIER.CHARACTER_CARDS|CHARACTER.REGENT</c>.</param>
-internal sealed record LocalRun(string File, RunSummary Summary, string Character, string? EndedBy, int? Cards, int? Relics, int? Badges, IReadOnlyList<string> Modifiers)
+/// <param name="DreadStreak">The player's own, before this run. Null: not in the file, or not known whose it is.</param>
+internal sealed record LocalRun(string File, RunSummary Summary, string Character, string? EndedBy, int? Cards, int? Relics, int? Badges, IReadOnlyList<string> Modifiers, int? DreadStreak = null)
 {
     public long Start => Summary.StartTime;
     public int Players => Summary.Characters.Length;
+
+    /// <summary>The number on the face, as the game's Run History has it: the ascension, and in Dread the streak with this run in it. Empty: none.</summary>
+    public string FaceNumber
+    {
+        get
+        {
+            int number = Summary.Mode != "dread" ? Summary.Ascension : Summary.Custom || DreadStreak is not { } before ? 0 : Summary.Outcome == RunOutcome.Victory ? before + 1 : before;
+            return number > 0 ? number.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+        }
+    }
 
     /// <returns>Null: no run file, or one that can't be read.</returns>
     /// <param name="mine">The account's IDs, one for each platform. Only compared, never kept.</param>
@@ -24,10 +35,13 @@ internal sealed record LocalRun(string File, RunSummary Summary, string Characte
             if (RunSummary.Read(document.RootElement) is not { } summary) return null;
             var entry = RunEntry.Read(document.RootElement, ids => Array.FindIndex(ids, mine.Contains) is >= 0 and var at ? at : null);
             int? At(ItemKind kind) => entry?.Own == null ? null : entry.Items.Count(i => i.Kind == kind && i.How == ItemHow.AtEnd);
-            return new LocalRun(file, summary, entry is { Character.Length: > 0 } ? entry.Character : summary.Characters[0], entry?.EndedBy, At(ItemKind.Card), At(ItemKind.Relic), At(ItemKind.Badge), ModifiersOf(document.RootElement));
+            return new LocalRun(file, summary, entry is { Character.Length: > 0 } ? entry.Character : summary.Characters[0], entry?.EndedBy, At(ItemKind.Card), At(ItemKind.Relic), At(ItemKind.Badge), ModifiersOf(document.RootElement), summary.Characters.Length == 1 || entry?.Own != null ? StreakOf(document.RootElement) : null);
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException) { return null; }
     }
+
+    private static int? StreakOf(JsonElement run) =>
+        run.TryGetProperty("dread_streak", out var streak) && streak.ValueKind == JsonValueKind.Number && streak.TryGetInt32(out int number) && number is >= 0 and < 100_000 ? number : null;
 
     private static List<string> ModifiersOf(JsonElement run)
     {

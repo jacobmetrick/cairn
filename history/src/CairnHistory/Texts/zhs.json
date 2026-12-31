@@ -51,6 +51,8 @@
   "column.relics": "遗物",
   "column.badges": "徽章",
   "column.version": "版本",
+  "view.list": "列表显示",
+  "view.grid": "网格显示",
   "sort.by_this": "按此排序",
   "sort.date.down": "最新在前",
   "sort.date.up": "最旧在前",

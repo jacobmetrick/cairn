@@ -51,6 +51,8 @@
   "column.relics": "Relics",
   "column.badges": "Badges",
   "column.version": "Version",
+  "view.list": "As a list",
+  "view.grid": "As a grid",
   "sort.by_this": "Sort by this",
   "sort.date.down": "Newest first",
   "sort.date.up": "Oldest first",

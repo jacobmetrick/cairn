@@ -9,7 +9,8 @@ The mod that shows all runs in one list, with filters and a run's details. Mod I
   has: Godot calls nothing else on a class without generated code. One pair for each stack of screens (main menu, a run's compendium), and new ones after a change of language.
 - **The runs** (`LocalRuns`): the game's `.run` files as they are (`../src/Cairn.Mods/GameRunFiles.Game.cs`), read by the reader the server uses (`../src/Cairn.Runs/`), four at a time in the background and once in a
   launch. 1,000 real ones take 1 to 2 s, so there is no index on disk.
-- **The list** (`RunTable`): only the rows in view exist. It takes the focus as a whole. Which columns fit is `ListColumns`.
+- **The list and the grid** (`RunTable`, `RunGrid`, both a `RunView`): only what is in view exists. Each takes the focus as a whole. Which columns fit is `ListColumns`. The grid fills the game's own face (`NRunHistoryPlayerIcon`)
+  itself, as the game does it only from a whole run file. One line of it takes 4 to 6 ms, making them all 0.2 s, once.
 - **Filters** (`RunFilter`): any of the values chosen of one kind, and that for every kind. Only values that the runs have are offered. A custom game is the mode `custom`, as on the server.
 - **Details** (`DetailsScreen`): shown with the game's own nodes (seats, floors, badges, relics, potions, cards), each part on its own, so that one the game can't show takes only itself away. `Sheet` lays them out and draws them
   as small as it takes for all to be on the screen, for one picture of the whole run.
@@ -19,7 +20,7 @@ The mod that shows all runs in one list, with filters and a run's details. Mod I
 - **What a mod that is off had made** (characters, cards, modifiers) is named after its ID (`GameNames.Entry`), as the game calls all of them "Deprecated".
 - **Never logged:** account IDs, seeds, file paths.
 - **Texts:** English and Chinese in `src/CairnHistory/Texts/`, as in the other mods. Names of characters, fights, cards and modes are the game's.
-- **Game-free parts** have unit tests in `tests/CairnHistory.Tests`: `LocalRuns`, `RunFilter`, `ListColumns`.
+- **Game-free parts** have unit tests in `tests/CairnHistory.Tests`: `LocalRuns` with `LocalRun`, `RunFilter`, `ListColumns`.
 
 T0: `powershell -ExecutionPolicy Bypass -File history\t0.ps1` (about 25 s).
 

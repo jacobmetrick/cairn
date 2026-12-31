@@ -125,6 +125,8 @@ internal sealed class DetailsScreen : Page
         if (_run is not { } run || _history is not { } history) return;
         if (_seat != null && IsInstanceValid(_seat)) _seat.Deselect();
         (_seat = icon)?.Select();
+        // Without an ascension the game shows no flame for Blitz, though it does for Dread.
+        if (run.Summary.Mode == "blitz" && icon?.GetNodeOrNull<Control>("%AscensionIconBlitz") is { } flame) flame.Visible = true;
         _sheet.Clear();
         Part("heading", () => Heading(run, GameNames.Character(player.Character.ToString()).Name, history, player));
         // Each part on its own: one that the game can't show takes only itself away.

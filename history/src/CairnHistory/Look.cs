@@ -121,9 +121,14 @@ internal static class Look
 
     // ---- Drawn here, as the game's fonts need not have such characters ----
 
-    private static Texture2D? _funnel, _open, _shut, _cross, _smallCross;
+    private static Texture2D? _funnel, _open, _shut, _lines, _tiles, _person, _cross, _smallCross;
 
     public static Texture2D Funnel => _funnel ??= Draw(30, (x, y) => y is > 0.12f and < 0.88f && Math.Abs(x - 0.5f) < (y < 0.52f ? 0.42f - (y - 0.12f) * 0.85f : 0.08f) && (y < 0.76f || y - 0.76f < 0.58f - x));
+    /// <summary>For the list, and for the grid.</summary>
+    public static Texture2D Lines => _lines ??= Draw(28, (x, y) => x is > 0.1f and < 0.9f && (Math.Abs(y - 0.22f) < 0.06f || Math.Abs(y - 0.5f) < 0.06f || Math.Abs(y - 0.78f) < 0.06f));
+    public static Texture2D Tiles => _tiles ??= Draw(28, (x, y) => Math.Abs(x * 3 % 1 - 0.5f) < 0.33f && Math.Abs(y * 3 % 1 - 0.5f) < 0.33f);
+    /// <summary>Head and shoulders, for co-op.</summary>
+    public static Texture2D Person => _person ??= Draw(20, (x, y) => (x - 0.5f) * (x - 0.5f) + (y - 0.3f) * (y - 0.3f) < 0.042f || y is > 0.55f and < 0.92f && (x - 0.5f) * (x - 0.5f) / 0.14f + (y - 0.92f) * (y - 0.92f) / 0.137f < 1);
     /// <summary>Of a section that shows what is in it, and of one that hides it.</summary>
     public static Texture2D Open => _open ??= Draw(18, (x, y) => y is > 0.28f and < 0.78f && Math.Abs(x - 0.5f) < (0.78f - y) * 0.85f);
     public static Texture2D Shut => _shut ??= Draw(18, (x, y) => x is > 0.28f and < 0.78f && Math.Abs(y - 0.5f) < (0.78f - x) * 0.85f);

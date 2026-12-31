@@ -12,10 +12,13 @@ namespace CairnHistory;
 /// </summary>
 internal sealed class HistoryScreen : Page
 {
-    public const string NodeName = "CairnHistoryScreen", FilterButtonName = "CairnFilterButton", SortButtonName = "CairnSortButton", CountName = "CairnRunCount", TitleName = "CairnHistoryTitle";
+    public const string NodeName = "CairnHistoryScreen", FilterButtonName = "CairnFilterButton", SortButtonName = "CairnSortButton", CountName = "CairnRunCount", AboutName = "CairnRunAbout", ListName = "CairnViewList", GridName = "CairnViewGrid", TitleName = "CairnHistoryTitle";
 
     private readonly RunFilter _filter = new();
     private readonly RunTable _table = new();
+    private readonly RunGrid _grid = new();
+    private readonly Button _asList, _asGrid;
+    private readonly Label _about = Look.Named(Look.Label("", 18, Look.Cream), AboutName);
     private readonly FilterPanel _filters;
     private readonly DetailsScreen _details;
     private readonly HFlowContainer _chips = Look.Flow(10);
@@ -36,7 +39,10 @@ internal sealed class HistoryScreen : Page
     /// <summary>What was read in this launch, for each of the game's profiles.</summary>
     private static readonly Dictionary<string, LocalRuns> Known = new(StringComparer.Ordinal);
 
-    protected override Control? InitialFocusedControl => _table.Root;
+    protected override Control? InitialFocusedControl => View.Root;
+
+    /// <summary>The list or the grid, whichever is shown.</summary>
+    private RunView View => HistoryConfig.Current.Grid ? _grid : _table;
 
     /// <summary>Opens the screen on top of whichever of the game's screens asked. Each stack of screens gets its own: the main menu's and a run's.</summary>
     public static void OpenOn(NSubmenuStack stack)
@@ -68,6 +74,11 @@ internal sealed class HistoryScreen : Page
         _filterButton.AccessibilityName = _filterButton.TooltipText = Texts.Get("filters.title");
         _sortButton = Look.Button(SortButtonName, "", ToggleSorts);
 
+        _asList = Look.Button(ListName, "", () => ShowAs(grid: false), icon: Look.Lines);
+        _asList.AccessibilityName = _asList.TooltipText = Texts.Get("view.list");
+        _asGrid = Look.Button(GridName, "", () => ShowAs(grid: true), icon: Look.Tiles);
+        _asGrid.AccessibilityName = _asGrid.TooltipText = Texts.Get("view.grid");
+
         var page = Look.Column(10);
         page.SetAnchorsPreset(LayoutPreset.FullRect);
         (page.OffsetLeft, page.OffsetRight, page.OffsetTop, page.OffsetBottom) = (30, -30, 18, -8);
@@ -79,6 +90,10 @@ internal sealed class HistoryScreen : Page
         (_chips.SizeFlagsHorizontal, _chips.SizeFlagsVertical) = (SizeFlags.ExpandFill, SizeFlags.ShrinkCenter);
         bar.AddChild(_chips);
         bar.AddChild(_sortButton);
+        var views = Look.Row(6);
+        views.AddChild(_asList);
+        views.AddChild(_asGrid);
+        bar.AddChild(views);
         // In the middle of the page, whatever is in the bar beside it.
         AddChild(_title);
         _title.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop);
@@ -93,9 +108,15 @@ internal sealed class HistoryScreen : Page
         page.AddChild(body);
         body.AddChild(_filters.Root);
         body.AddChild(_table.Root);
+        body.AddChild(_grid.Root);
 
         _count.HorizontalAlignment = HorizontalAlignment.Right;
-        page.AddChild(_count);
+        // What a face doesn't say, of the one below the mouse or the cursor.
+        var foot = Look.Row(20);
+        (_about.SizeFlagsHorizontal, _about.ClipText, _about.TextOverrunBehavior) = (SizeFlags.ExpandFill, true, TextServer.OverrunBehavior.TrimEllipsis);
+        foot.AddChild(_about);
+        foot.AddChild(_count);
+        page.AddChild(foot);
 
         _sorts.AddThemeStyleboxOverride("panel", Look.Box(new Color(0.055f, 0.075f, 0.11f), Look.Gold, 14, 14));
         BuildSorts();
@@ -112,13 +133,16 @@ internal sealed class HistoryScreen : Page
         _filters.Closed += () => { ShowFilters(false); _filterButton.GrabFocus(); };
         _filters.Changed += Refresh;
         _table.Picked += Pick;
+        _grid.Picked += Pick;
+        _grid.Pointed += run => _about.Text = run == null || !HistoryConfig.Current.Grid ? "" : About(run);
+        ShowView();
         _table.SortAsked += SortBy;
     }
 
     public override void OnSubmenuOpened()
     {
         base.OnSubmenuOpened();
-        Safely("open", () => { _sorts.Visible = false; _last = null; _table.Mark(null); Read(); });
+        Safely("open", () => { _sorts.Visible = false; _last = null; View.Mark(null); ShowView(); Read(); });
     }
 
     /// <summary>Back from a run, the list is at it.</summary>
@@ -129,7 +153,7 @@ internal sealed class HistoryScreen : Page
         {
             Unhear();
             GetViewport().Connect(Viewport.SignalName.GuiFocusChanged, _focusMoved);
-            if (_last is { } run) _table.Select(run);
+            if (_last is { } run) View.Select(run);
         });
     }
 
@@ -214,7 +238,7 @@ internal sealed class HistoryScreen : Page
     {
         var now = DateTimeOffset.Now;
         var shown = RunFilter.Sorted(_runs.Where(r => _filter.Fits(r, now)), _sort, _ascending);
-        _table.Show(shown, _sort, _ascending, _reading && _runs.Count == 0 ? "" : Texts.Get(_runs.Count == 0 ? "runs.none" : "runs.none_fit"));
+        View.Show(shown, _sort, _reading && _runs.Count == 0 ? "" : Texts.Get(_runs.Count == 0 ? "runs.none" : "runs.none_fit"));
         if (!_reading)
         {
             string count = shown.Count == _runs.Count ? Texts.Get("runs.count", _runs.Count) : Texts.Get("runs.count_of", shown.Count, _runs.Count);
@@ -253,10 +277,10 @@ internal sealed class HistoryScreen : Page
         bool open = _filters.Root.Visible;
         var bar = new List<Control> { _filterButton };
         bar.AddRange(_chips.GetChildren().OfType<Control>());
-        bar.Add(_sortButton);
-        for (int i = 0; i < bar.Count; i++) Look.Ways(bar[i], i > 0 ? bar[i - 1] : null, null, i < bar.Count - 1 ? bar[i + 1] : null, i == 0 && open ? _filters.First : _table.Root);
-        _filters.Ways(_filterButton, _table.Root);
-        Look.Ways(_table.Root, open ? _filters.First : _filterButton, _filterButton, _sortButton, null);
+        bar.AddRange([_sortButton, _asList, _asGrid]);
+        for (int i = 0; i < bar.Count; i++) Look.Ways(bar[i], i > 0 ? bar[i - 1] : null, null, i < bar.Count - 1 ? bar[i + 1] : null, i == 0 && open ? _filters.First : View.Root);
+        _filters.Ways(_filterButton, View.Root);
+        Look.Ways(View.Root, open ? _filters.First : _filterButton, _filterButton, _sortButton, null);
     }
 
     // ---- The panels ----
@@ -279,10 +303,41 @@ internal sealed class HistoryScreen : Page
     private void Pick(LocalRun run) => Safely("details", () =>
     {
         _last = run;
-        _table.Mark(run);
+        View.Mark(run);
         _stack.Push(_details);
         _details.Show(run);
     });
+
+    // ---- List or grid ----
+
+    /// <summary>It stays so from launch to launch. The other view goes on at the same run.</summary>
+    private void ShowAs(bool grid) => Safely("view", () =>
+    {
+        if (HistoryConfig.Current.Grid == grid) return;
+        var at = View.Current;
+        HistoryConfig.Current.Grid = grid;
+        HistoryConfig.Save();
+        ShowView();
+        Refresh();
+        View.Mark(_last);
+        if (at != null) View.Select(at);
+    });
+
+    private void ShowView()
+    {
+        bool grid = HistoryConfig.Current.Grid;
+        (_table.Root.Visible, _grid.Root.Visible) = (!grid, grid);
+        _about.Text = "";
+        Look.Choose(_asList, !grid);
+        Look.Choose(_asGrid, grid);
+    }
+
+    private static string About(LocalRun run)
+    {
+        var parts = new List<string> { GameNames.Character(run.Character).Name, GameNames.Result(run.Summary.Outcome).Text, run.Players > 1 ? Texts.Get("mode.with_players", GameNames.Mode(run), run.Players) : GameNames.Mode(run), Texts.Get("details.ascension", run.Summary.Ascension), Texts.Get("details.floors", run.Summary.Floor), GameNames.Time(run.Summary.RunTimeSeconds), GameNames.Date(run.Start) };
+        if (run.EndedBy is { } by) parts.Insert(2, GameNames.End(by));
+        return string.Join("  ·  ", parts);
+    }
 
     // ---- Sorting ----
 
