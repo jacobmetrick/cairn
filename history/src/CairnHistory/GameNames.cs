@@ -53,15 +53,23 @@ internal static class GameNames
         {
             try
             {
-                var asked = ModelId.Deserialize(id);
+                // The one that adds a character's cards is named after that character.
+                string[] parts = id.Split('|');
+                var asked = ModelId.Deserialize(parts[0]);
                 var model = SaveUtil.ModifierOrDeprecated(asked);
-                // The one that adds another character's cards is named after that character, which only a run says.
-                known = (model is CharacterCards ? Texts.Get("modifiers.character_cards") : model.Id == asked ? model.Title.GetFormattedText().StripBbCode() : Entry(id), model.Id == asked ? model : null);
+                known = (model is CharacterCards ? parts.Length > 1 ? CardsOf(parts[1]) : Texts.Get("modifiers.character_cards") : model.Id == asked ? model.Title.GetFormattedText().StripBbCode() : Entry(id), model.Id == asked ? model : null);
             }
             catch (Exception e) { ModEntry.LogError($"No name for a modifier: {e.GetType().Name}"); known = (Entry(id), null); }
             Modifiers[id] = known;
         }
         return (known.Name, known.Model == null ? null : PictureOf(known.Model));
+    }
+
+    private static string CardsOf(string character)
+    {
+        var asked = ModelId.Deserialize(character);
+        var model = SaveUtil.CharacterOrDeprecated(asked);
+        return model.Id == asked ? model.CardsModifierTitle.GetFormattedText().StripBbCode() : Texts.Get("modifiers.cards_of", Entry(character));
     }
 
     /// <summary>Null: the game has none for it. It would show its stand-in for missing pictures.</summary>

@@ -19,11 +19,10 @@ internal static class Look
         return style;
     }
 
-    /// <param name="solid">Nothing below it shines through.</param>
-    public static PanelContainer Panel(string name, int margin = 20, bool solid = false)
+    public static PanelContainer Panel(string name, int margin = 20)
     {
         var panel = new PanelContainer { Name = name, MouseFilter = Control.MouseFilterEnum.Stop };
-        panel.AddThemeStyleboxOverride("panel", Box(solid ? new Color(Back, 1) : Back, Edge, margin, margin));
+        panel.AddThemeStyleboxOverride("panel", Box(Back, Edge, margin, margin));
         return panel;
     }
 
@@ -76,7 +75,9 @@ internal static class Look
     {
         button.SetMeta("on", on);
         button.AddThemeStyleboxOverride("normal", Box(on ? new Color(0.22f, 0.19f, 0.10f, 0.95f) : new Color(0.08f, 0.10f, 0.14f, 0.95f), on ? Gold : Edge, 14, 6));
-        foreach (string look in new[] { "hover", "pressed", "focus", "hover_pressed" }) button.AddThemeStyleboxOverride(look, Box(new Color(0.17f, 0.20f, 0.27f, 0.98f), Gold, 14, 6));
+        foreach (string look in new[] { "hover", "pressed", "hover_pressed" }) button.AddThemeStyleboxOverride(look, Box(new Color(0.17f, 0.20f, 0.27f, 0.98f), Gold, 14, 6));
+        // Not to be mistaken for one that is chosen.
+        button.AddThemeStyleboxOverride("focus", Box(new Color(0.27f, 0.32f, 0.43f), Cream, 14, 6, 3));
         foreach (string look in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color" }) button.AddThemeColorOverride(look, on || look == "font_hover_color" ? Gold : Cream);
     }
 
@@ -105,6 +106,13 @@ internal static class Look
 
     public static bool IsConfirm(InputEvent e) => e is not InputEventMouse && (e.IsActionPressed(MegaInput.select, allowEcho: false) || e.IsActionPressed("ui_accept", allowEcho: false));
 
+    /// <summary>Where the arrow keys and a controller go from a control. Null: they stay. Without it Godot takes whatever is nearest, such as the list below what lies over it. Both must be in the tree.</summary>
+    public static void Ways(Control from, Control? left, Control? up, Control? right, Control? down)
+    {
+        (from.FocusNeighborLeft, from.FocusNeighborTop) = ((left ?? from).GetPath(), (up ?? from).GetPath());
+        (from.FocusNeighborRight, from.FocusNeighborBottom) = ((right ?? from).GetPath(), (down ?? from).GetPath());
+    }
+
     /// <summary>Takes the children away now, not at the end of the frame, so that new ones can have their names.</summary>
     public static void Empty(Node of)
     {
@@ -113,10 +121,12 @@ internal static class Look
 
     // ---- Drawn here, as the game's fonts need not have such characters ----
 
-    private static Texture2D? _funnel, _lines, _cross, _smallCross;
+    private static Texture2D? _funnel, _open, _shut, _cross, _smallCross;
 
     public static Texture2D Funnel => _funnel ??= Draw(30, (x, y) => y is > 0.12f and < 0.88f && Math.Abs(x - 0.5f) < (y < 0.52f ? 0.42f - (y - 0.12f) * 0.85f : 0.08f) && (y < 0.76f || y - 0.76f < 0.58f - x));
-    public static Texture2D Lines => _lines ??= Draw(30, (x, y) => x is > 0.1f and < 0.9f && (Math.Abs(y - 0.24f) < 0.055f || Math.Abs(y - 0.5f) < 0.055f || Math.Abs(y - 0.76f) < 0.055f) && Math.Abs(x - 0.25f) > 0.05f);
+    /// <summary>Of a section that shows what is in it, and of one that hides it.</summary>
+    public static Texture2D Open => _open ??= Draw(18, (x, y) => y is > 0.28f and < 0.78f && Math.Abs(x - 0.5f) < (0.78f - y) * 0.85f);
+    public static Texture2D Shut => _shut ??= Draw(18, (x, y) => x is > 0.28f and < 0.78f && Math.Abs(y - 0.5f) < (0.78f - x) * 0.85f);
     public static Texture2D Cross => _cross ??= Draw(26, X);
     public static Texture2D SmallCross => _smallCross ??= Draw(16, X);
 

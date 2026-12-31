@@ -8,7 +8,8 @@ namespace CairnHistory;
 /// <param name="Character">The player's own. If it isn't known which seat that is, the first one's, as the game's page has it.</param>
 /// <param name="EndedBy">The fight or event that ended the run.</param>
 /// <param name="Cards">At the end, as relics and badges. Null, all three: the player's own seat isn't known.</param>
-internal sealed record LocalRun(string File, RunSummary Summary, string Character, string? EndedBy, int? Cards, int? Relics, int? Badges)
+/// <param name="Modifiers">Their IDs. The one that adds a character's cards has that character after a bar: <c>MODIFIER.CHARACTER_CARDS|CHARACTER.REGENT</c>.</param>
+internal sealed record LocalRun(string File, RunSummary Summary, string Character, string? EndedBy, int? Cards, int? Relics, int? Badges, IReadOnlyList<string> Modifiers)
 {
     public long Start => Summary.StartTime;
     public int Players => Summary.Characters.Length;
@@ -23,10 +24,25 @@ internal sealed record LocalRun(string File, RunSummary Summary, string Characte
             if (RunSummary.Read(document.RootElement) is not { } summary) return null;
             var entry = RunEntry.Read(document.RootElement, ids => Array.FindIndex(ids, mine.Contains) is >= 0 and var at ? at : null);
             int? At(ItemKind kind) => entry?.Own == null ? null : entry.Items.Count(i => i.Kind == kind && i.How == ItemHow.AtEnd);
-            return new LocalRun(file, summary, entry is { Character.Length: > 0 } ? entry.Character : summary.Characters[0], entry?.EndedBy, At(ItemKind.Card), At(ItemKind.Relic), At(ItemKind.Badge));
+            return new LocalRun(file, summary, entry is { Character.Length: > 0 } ? entry.Character : summary.Characters[0], entry?.EndedBy, At(ItemKind.Card), At(ItemKind.Relic), At(ItemKind.Badge), ModifiersOf(document.RootElement));
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException) { return null; }
     }
+
+    private static List<string> ModifiersOf(JsonElement run)
+    {
+        var found = new List<string>();
+        foreach (var modifier in Items(run, "modifiers").Take(Plain.MaxItems))
+        {
+            if (Text(modifier, "id") is not { Length: > 0 } id) continue;
+            string? character = modifier.TryGetProperty("props", out var props) ? Items(props, "model_ids").Select(m => Text(m, "value")).FirstOrDefault(v => v?.StartsWith("CHARACTER.", StringComparison.Ordinal) == true) : null;
+            found.Add(character == null ? id : id + "|" + character);
+        }
+        return found;
+    }
+
+    private static IEnumerable<JsonElement> Items(JsonElement of, string name) => of.ValueKind == JsonValueKind.Object && of.TryGetProperty(name, out var its) && its.ValueKind == JsonValueKind.Array ? its.EnumerateArray() : [];
+    private static string? Text(JsonElement of, string name) => of.ValueKind == JsonValueKind.Object && of.TryGetProperty(name, out var its) && its.ValueKind == JsonValueKind.String ? Plain.Text(its.GetString()) : null;
 }
 
 /// <summary>

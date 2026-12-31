@@ -21,30 +21,22 @@ namespace CairnHistory;
 
 /// <summary>
 /// One run on a page of its own: read through the game, and shown with the game's own seats, floors, badges, relics and cards, their tooltips included.
-/// Back leads to the list, which can also be drawn over the page's left side to go on to another run.
+/// Back leads to the list.
 /// </summary>
 internal sealed class DetailsScreen : Page
 {
     public const string NodeName = "CairnDetailsScreen", CloseName = "CairnDetailsClose", SeedName = "CairnSeed", OpenName = "CairnOpenInRunHistory", SeatsName = "CairnSeats",
-        BadgesName = "CairnBadges", ModifiersName = "CairnModifiers", ListButtonName = "CairnListButton", DrawerName = "CairnListDrawer", DrawerCloseName = "CairnListDrawerClose";
-    private const float DrawerWidth = 880;
+        BadgesName = "CairnBadges", ModifiersName = "CairnModifiers";
 
     private readonly HBoxContainer _seats = Look.Named(Look.Row(4), SeatsName);
     private readonly VBoxContainer _lines = Look.Column(2);
     private readonly Sheet _sheet = new();
-    private readonly Button _listButton, _open;
-    private readonly Control _outside = new() { Visible = false };
-    private readonly PanelContainer _drawer = Look.Panel(DrawerName, 14, solid: true);
-    private Tween? _slide;
+    private readonly Button _close, _open;
     private LocalRun? _run;
     private RunHistory? _history;
     private NRunHistoryPlayerIcon? _seat;
 
-    /// <summary>The same list as the list's own screen, for the drawer.</summary>
-    public RunTable List { get; } = new("CairnDrawerList", "CairnDrawerRow");
-    public LocalRun? Run => _run;
-
-    protected override Control? InitialFocusedControl => _listButton;
+    protected override Control? InitialFocusedControl => _close;
 
     public DetailsScreen() : base(NodeName)
     {
@@ -55,18 +47,14 @@ internal sealed class DetailsScreen : Page
 
         var head = Look.Row(18);
         page.AddChild(head);
-        _listButton = Look.Button(ListButtonName, "", () => Slide(!_outside.Visible), icon: Look.Lines);
-        _listButton.AccessibilityName = _listButton.TooltipText = Texts.Get("details.list");
-        _listButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        head.AddChild(_listButton);
         _lines.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _lines.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         head.AddChild(_seats);
         head.AddChild(_lines);
-        var close = Look.Button(CloseName, "", () => _stack.Pop(), icon: Look.Cross);
-        close.AccessibilityName = close.TooltipText = Texts.Get("screen.close");
-        close.SizeFlagsVertical = SizeFlags.ShrinkBegin;
-        head.AddChild(close);
+        _close = Look.Button(CloseName, "", () => _stack.Pop(), icon: Look.Cross);
+        _close.AccessibilityName = _close.TooltipText = Texts.Get("screen.close");
+        _close.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+        head.AddChild(_close);
 
         page.AddChild(_sheet.Root);
 
@@ -79,46 +67,6 @@ internal sealed class DetailsScreen : Page
         _open.SizeFlagsVertical = SizeFlags.ShrinkEnd;
         AddBack(up: 4);
 
-        // Over all of the page: a press beside the drawer closes it.
-        _outside.SetAnchorsPreset(LayoutPreset.FullRect);
-        var shade = new ColorRect { Color = new Color(0, 0, 0, 0.3f) };
-        shade.SetAnchorsPreset(LayoutPreset.FullRect);
-        shade.GuiInput += e => { if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) { shade.AcceptEvent(); Slide(false); } };
-        _outside.AddChild(shade);
-        AddChild(_outside);
-        _drawer.SetAnchorsPreset(LayoutPreset.LeftWide);
-        (_drawer.OffsetLeft, _drawer.OffsetRight) = (0, DrawerWidth);
-        _outside.AddChild(_drawer);
-        var box = Look.Column(8);
-        _drawer.AddChild(box);
-        var top = Look.Row(12);
-        top.Alignment = BoxContainer.AlignmentMode.End;
-        box.AddChild(top);
-        var shut = Look.Button(DrawerCloseName, "", () => Slide(false), icon: Look.Cross);
-        shut.AccessibilityName = shut.TooltipText = Texts.Get("screen.close");
-        top.AddChild(shut);
-        List.Root.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
-        box.AddChild(List.Root);
-    }
-
-    public override void OnSubmenuOpened()
-    {
-        base.OnSubmenuOpened();
-        _outside.Visible = false;
-    }
-
-    /// <summary>The list slides in from the left, at the run that is shown, or goes away again.</summary>
-    private void Slide(bool open)
-    {
-        if (open == _outside.Visible) return;
-        _slide?.Kill();
-        _outside.Visible = open;
-        if (!open) { _listButton.GrabFocus(); return; }
-        _drawer.Position = new Vector2(-DrawerWidth, 0);
-        _slide = CreateTween();
-        _slide.TweenProperty(_drawer, "position:x", 0f, 0.18).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-        List.Root.GrabFocus();
-        if (_run != null) List.Select(_run);
     }
 
     // ---- The run ----
@@ -127,7 +75,6 @@ internal sealed class DetailsScreen : Page
     public void Show(LocalRun run)
     {
         _run = run;
-        List.Mark(run);
         (_history, _seat) = (null, null);
         Look.Empty(_seats);
         _sheet.Clear();
@@ -258,7 +205,9 @@ internal sealed class DetailsScreen : Page
             row.MouseFilter = MouseFilterEnum.Stop;
             if (known) Part("a modifier's words", () => row.TooltipText = modifier.Description.GetFormattedText().StripBbCode());
             if (known && GameNames.PictureOf(modifier) is { } icon) row.AddChild(new TextureRect { Texture = icon, CustomMinimumSize = new Vector2(44, 44), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore });
-            var name = Look.Label(known ? modifier.Title.GetFormattedText().StripBbCode() : GameNames.Modifier(its.Id?.ToString() ?? "").Name, 22, Look.Cream);
+            string? title = null;
+            if (known) Part("a modifier's name", () => title = modifier.Title.GetFormattedText().StripBbCode());
+            var name = Look.Label(title ?? GameNames.Modifier(its.Id?.ToString() ?? "").Name, 22, Look.Cream);
             name.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             row.CustomMinimumSize = new Vector2(0, 44);
             row.AddChild(name);

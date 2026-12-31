@@ -1,5 +1,7 @@
 using Cairn.Mods;
 using Godot;
+using MegaCrit.Sts2.Core.ControllerInput;
+using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.Screens.MainMenu;
 using MegaCrit.Sts2.Core.Platform;
 
@@ -10,19 +12,22 @@ namespace CairnHistory;
 /// </summary>
 internal sealed class HistoryScreen : Page
 {
-    public const string NodeName = "CairnHistoryScreen", FilterButtonName = "CairnFilterButton", SortButtonName = "CairnSortButton", CountName = "CairnRunCount";
+    public const string NodeName = "CairnHistoryScreen", FilterButtonName = "CairnFilterButton", SortButtonName = "CairnSortButton", CountName = "CairnRunCount", TitleName = "CairnHistoryTitle";
 
     private readonly RunFilter _filter = new();
-    private readonly RunTable _table = new("CairnRunList", "CairnRow", under: 96);
+    private readonly RunTable _table = new();
     private readonly FilterPanel _filters;
     private readonly DetailsScreen _details;
     private readonly HFlowContainer _chips = Look.Flow(10);
     private readonly Label _count = Look.Named(Look.Label("", 16, Look.Muted), CountName);
+    private readonly Label _title = Look.Named(Look.Label(Texts.Get("mod.name"), 30, Look.Gold, bold: true), TitleName);
     private readonly Button _filterButton, _sortButton;
     private readonly PanelContainer _sorts = Look.Panel("CairnSortChoices", 14);
     private RunSort _sort = RunSort.Date;
     private bool _ascending;
     private string _language = "";
+    /// <summary>The run whose page was open last, since the screen was opened.</summary>
+    private LocalRun? _last;
 
     private IReadOnlyList<LocalRun> _runs = [];
     private bool _reading;
@@ -48,8 +53,14 @@ internal sealed class HistoryScreen : Page
         stack.Push(screen);
     }
 
+    private readonly Callable _focusMoved, _windowInput;
+    /// <summary>All of the page around the sort choices, while they are open.</summary>
+    private readonly Control _beside = new() { Visible = false };
+
     private HistoryScreen() : base(NodeName)
     {
+        _focusMoved = Callable.From<Control>(FocusMoved);
+        _windowInput = Callable.From<InputEvent>(e => { if (e.IsActionReleased(MegaInput.cancel)) Safely("sorting", CloseSorts); });
         _language = Texts.Language;
         _filters = new FilterPanel(_filter);
         _details = new DetailsScreen();
@@ -68,6 +79,14 @@ internal sealed class HistoryScreen : Page
         (_chips.SizeFlagsHorizontal, _chips.SizeFlagsVertical) = (SizeFlags.ExpandFill, SizeFlags.ShrinkCenter);
         bar.AddChild(_chips);
         bar.AddChild(_sortButton);
+        // In the middle of the page, whatever is in the bar beside it.
+        AddChild(_title);
+        _title.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop);
+        _title.GrowHorizontal = GrowDirection.Both;
+        _title.OffsetTop = 19;
+        Resized += Fit;
+        // Also when the game drops the screen while it is open.
+        TreeExiting += () => Safely("leaving", () => { Unhear(); SortsShown(false); });
 
         var body = Look.Row(18);
         body.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -80,6 +99,10 @@ internal sealed class HistoryScreen : Page
 
         _sorts.AddThemeStyleboxOverride("panel", Look.Box(new Color(0.055f, 0.075f, 0.11f), Look.Gold, 14, 14));
         BuildSorts();
+        _sorts.VisibilityChanged += () => Safely("sorting", () => SortsShown(_sorts.IsVisibleInTree()));
+        _beside.SetAnchorsPreset(LayoutPreset.FullRect);
+        _beside.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true }) { _beside.AcceptEvent(); CloseSorts(); } };
+        AddChild(_beside);
         AddChild(_sorts);
         _sorts.Visible = _filters.Root.Visible = false;
 
@@ -89,22 +112,42 @@ internal sealed class HistoryScreen : Page
         _filters.Closed += () => { ShowFilters(false); _filterButton.GrabFocus(); };
         _filters.Changed += Refresh;
         _table.Picked += Pick;
-        _details.List.Picked += run => Safely("details", () => _details.Show(run));
         _table.SortAsked += SortBy;
-        _details.List.SortAsked += SortBy;
     }
 
     public override void OnSubmenuOpened()
     {
         base.OnSubmenuOpened();
-        Safely("open", () => { _sorts.Visible = false; Read(); });
+        Safely("open", () => { _sorts.Visible = false; _last = null; _table.Mark(null); Read(); });
     }
 
-    /// <summary>Back from a run, the list is at the one that was looked at last.</summary>
+    /// <summary>Back from a run, the list is at it.</summary>
     protected override void OnSubmenuShown()
     {
         base.OnSubmenuShown();
-        if (_details.Run is { } run) Safely("back", () => _table.Select(run));
+        Safely("shown", () =>
+        {
+            Unhear();
+            GetViewport().Connect(Viewport.SignalName.GuiFocusChanged, _focusMoved);
+            if (_last is { } run) _table.Select(run);
+        });
+    }
+
+    protected override void OnSubmenuHidden()
+    {
+        base.OnSubmenuHidden();
+        Safely("hidden", () => { _sorts.Visible = false; Unhear(); });
+    }
+
+    private void Unhear()
+    {
+        if (GetViewport() is { } view && view.IsConnected(Viewport.SignalName.GuiFocusChanged, _focusMoved)) view.Disconnect(Viewport.SignalName.GuiFocusChanged, _focusMoved);
+    }
+
+    /// <summary>The sort choices lie over the list, so they go when the focus does.</summary>
+    private void FocusMoved(Control to)
+    {
+        if (_sorts.Visible && to != _sortButton && !_sorts.IsAncestorOf(to)) _sorts.Visible = false;
     }
 
     internal static void Safely(string what, Action action)
@@ -171,7 +214,7 @@ internal sealed class HistoryScreen : Page
     {
         var now = DateTimeOffset.Now;
         var shown = RunFilter.Sorted(_runs.Where(r => _filter.Fits(r, now)), _sort, _ascending);
-        foreach (var list in new[] { _table, _details.List }) list.Show(shown, _sort, _ascending, _reading && _runs.Count == 0 ? "" : Texts.Get(_runs.Count == 0 ? "runs.none" : "runs.none_fit"));
+        _table.Show(shown, _sort, _ascending, _reading && _runs.Count == 0 ? "" : Texts.Get(_runs.Count == 0 ? "runs.none" : "runs.none_fit"));
         if (!_reading)
         {
             string count = shown.Count == _runs.Count ? Texts.Get("runs.count", _runs.Count) : Texts.Get("runs.count_of", shown.Count, _runs.Count);
@@ -189,6 +232,31 @@ internal sealed class HistoryScreen : Page
             _chips.AddChild(chip);
         }
         _filters.Show(_runs);
+        Fit();
+        Ways();
+    }
+
+    /// <summary>The title goes when the chosen filters need its place.</summary>
+    private void Fit()
+    {
+        float used = 30 + _filterButton.GetCombinedMinimumSize().X + 14 + _chips.GetChildren().OfType<Control>().Sum(c => c.GetCombinedMinimumSize().X + 10);
+        _title.Visible = used + 14 < (Size.X - _title.GetCombinedMinimumSize().X) / 2;
+    }
+
+    /// <summary>
+    /// The arrow keys' and a controller's ways: along the bar, down to what is below it, and from any place in the list left to the filters and right to
+    /// the sorting, so that nobody has to go up through all runs.
+    /// </summary>
+    private void Ways()
+    {
+        if (!IsInsideTree()) return;
+        bool open = _filters.Root.Visible;
+        var bar = new List<Control> { _filterButton };
+        bar.AddRange(_chips.GetChildren().OfType<Control>());
+        bar.Add(_sortButton);
+        for (int i = 0; i < bar.Count; i++) Look.Ways(bar[i], i > 0 ? bar[i - 1] : null, null, i < bar.Count - 1 ? bar[i + 1] : null, i == 0 && open ? _filters.First : _table.Root);
+        _filters.Ways(_filterButton, _table.Root);
+        Look.Ways(_table.Root, open ? _filters.First : _filterButton, _filterButton, _sortButton, null);
     }
 
     // ---- The panels ----
@@ -197,6 +265,9 @@ internal sealed class HistoryScreen : Page
     {
         _filters.Root.Visible = shown;
         Look.Choose(_filterButton, shown || _filter.Chosen.Count > 0);
+        Ways();
+        // By mouse nothing has to be marked.
+        if (shown && NControllerManager.Instance?.IsUsingDirectionalNavigation == true) _filters.First.GrabFocus();
     }
 
     private void ToggleFilters()
@@ -207,7 +278,8 @@ internal sealed class HistoryScreen : Page
 
     private void Pick(LocalRun run) => Safely("details", () =>
     {
-        _sorts.Visible = false;
+        _last = run;
+        _table.Mark(run);
         _stack.Push(_details);
         _details.Show(run);
     });
@@ -234,10 +306,33 @@ internal sealed class HistoryScreen : Page
         foreach (var sort in Enum.GetValues<RunSort>())
             foreach (bool up in new[] { false, true })
             {
-                var button = Look.Button($"CairnSort{sort}{(up ? "Up" : "Down")}", SortText(sort, up), () => { SortBy(sort, up); _sorts.Visible = false; _sortButton.GrabFocus(); }, size: 20);
+                var button = Look.Button($"CairnSort{sort}{(up ? "Up" : "Down")}", SortText(sort, up), () => { SortBy(sort, up); CloseSorts(); }, size: 20);
                 (button.Alignment, button.SizeFlagsHorizontal) = (HorizontalAlignment.Left, SizeFlags.ExpandFill);
                 grid.AddChild(button);
             }
+    }
+
+    private void CloseSorts()
+    {
+        _sorts.Visible = false;
+        if (NControllerManager.Instance?.IsUsingDirectionalNavigation == true) _sortButton.GrabFocus();
+    }
+
+    /// <summary>
+    /// While the sort choices are open, Escape and a controller's back close them and not the screen, and so does a press anywhere else. From the window, as by
+    /// mouse nothing has the focus. The back button hears nothing meanwhile.
+    /// </summary>
+    private void SortsShown(bool shown)
+    {
+        _beside.Visible = shown;
+        if (GetWindow() is { } window)
+        {
+            bool heard = window.IsConnected(Window.SignalName.WindowInput, _windowInput);
+            if (shown && !heard) window.Connect(Window.SignalName.WindowInput, _windowInput);
+            if (!shown && heard) window.Disconnect(Window.SignalName.WindowInput, _windowInput);
+        }
+        if (shown) NHotkeyManager.Instance?.AddBlockingScreen(_sorts);
+        else NHotkeyManager.Instance?.RemoveBlockingScreen(_sorts);
     }
 
     /// <summary>A column's title: once for the most first, again for the least.</summary>
@@ -252,7 +347,12 @@ internal sealed class HistoryScreen : Page
     private void ToggleSorts()
     {
         if (_sorts.Visible) { _sorts.Visible = false; return; }
-        foreach (var button in _sorts.GetChild(0).GetChildren().OfType<Button>()) Look.Choose(button, button.Name == $"CairnSort{_sort}{(_ascending ? "Up" : "Down")}");
+        var choices = _sorts.GetChild(0).GetChildren().OfType<Button>().ToList();
+        for (int i = 0; i < choices.Count; i++)
+        {
+            Look.Choose(choices[i], choices[i].Name == $"CairnSort{_sort}{(_ascending ? "Up" : "Down")}");
+            Look.Ways(choices[i], i % 2 == 1 ? choices[i - 1] : null, i > 1 ? choices[i - 2] : null, i % 2 == 0 ? choices[i + 1] : null, i + 2 < choices.Count ? choices[i + 2] : null);
+        }
         _sorts.Visible = true;
         _sorts.ResetSize();
         var under = _sortButton.GetGlobalRect();

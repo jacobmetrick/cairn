@@ -11,7 +11,10 @@ namespace CairnHistory;
 /// </summary>
 internal sealed class RunTable
 {
-    private const float RowHeight = 58, HeadHeight = 46;
+    public const string NodeName = "CairnRunList";
+
+    /// <summary>Room below the last run, when the list has to be scrolled: the back button over the list's foot then covers no run at its end.</summary>
+    private const float RowHeight = 58, HeadHeight = 46, Under = 96;
 
     private sealed record Row(Control Root, Panel Back, TextureRect Icon, Dictionary<ColumnKey, Label> Cells) { public int At = -1; }
 
@@ -25,23 +28,19 @@ internal sealed class RunTable
     private RunSort _sort;
     private bool _ascending;
     private int _cursor, _hover = -1;
-    private readonly string _rowName;
-    private readonly float _under;
 
     private static readonly StyleBoxFlat Plain = Line(new Color(0, 0, 0, 0)), Hovered = Line(new Color(1, 1, 1, 0.05f)),
         Chosen = Look.Box(new Color(0.22f, 0.19f, 0.10f, 0.95f), Look.Gold, 0, 0), Focused = Look.Box(new Color(0.17f, 0.20f, 0.27f, 0.9f), new Color(Look.Gold, 0.75f), 0, 0);
 
-    public PanelContainer Root { get; }
+    public PanelContainer Root { get; } = Look.Panel(NodeName, 12);
     public LocalRun? Open { get; private set; }
 
     /// <summary>A run was chosen by a click or the confirm button.</summary>
     public event Action<LocalRun>? Picked;
     public event Action<RunSort>? SortAsked;
 
-    /// <param name="under">Room below the last run, when the list has to be scrolled: what stands over the list's foot then covers no run at its end.</param>
-    public RunTable(string name, string rowName, float under = 0)
+    public RunTable()
     {
-        (Root, _rowName, _under) = (Look.Panel(name, 12), rowName, under);
         (Root.FocusMode, Root.SizeFlagsHorizontal, Root.SizeFlagsVertical) = (Control.FocusModeEnum.All, Control.SizeFlags.ExpandFill, Control.SizeFlags.ExpandFill);
         Root.AccessibilityName = Texts.Get("screen.title");
         Root.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
@@ -89,7 +88,7 @@ internal sealed class RunTable
     private void Heighten()
     {
         float all = Math.Max(1, _runs.Count) * RowHeight;
-        _content.CustomMinimumSize = new Vector2(0, all > _scroll.Size.Y ? all + _under : all);
+        _content.CustomMinimumSize = new Vector2(0, all > _scroll.Size.Y ? all + Under : all);
     }
 
     /// <summary>Puts the cursor on a run and brings it into view, in the next frame: a list that was just shown has no size before.</summary>
@@ -204,7 +203,7 @@ internal sealed class RunTable
     private Row New()
     {
         // By its place while the list is at its top, for tests.
-        var root = new Control { Name = _rowName + (_rows.Count + 1), Size = new Vector2(_content.Size.X, RowHeight), MouseFilter = Control.MouseFilterEnum.Ignore };
+        var root = new Control { Name = "CairnRow" + (_rows.Count + 1), Size = new Vector2(_content.Size.X, RowHeight), MouseFilter = Control.MouseFilterEnum.Ignore };
         var back = new Panel { MouseFilter = Control.MouseFilterEnum.Ignore };
         back.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         root.AddChild(back);

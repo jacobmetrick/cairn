@@ -94,11 +94,15 @@ H1 and H2 already make a mod that could be released alone. **Each Workshop uploa
 ## 7. After the first try in the real game (U, 2026-12-30)
 
 - **The list:** no title, half the margins, a small count below, and the back arrow stands over the list. Scrolled to its end, the arrow covers no run.
-- **A run has a page of its own.** All of it fits on the screen, drawn smaller if it has to be, so that one picture shows the run. Tried with 80 relics, 150 different cards, 20 potions, 23 modifiers, 17 badges or 192 floors: each fits. Only all of them in one run have to be scrolled. The list can be drawn over its left side, from the top of the screen to its foot, and stays open while going from run to run.
+- **A run has a page of its own.** All of it fits on the screen, drawn smaller if it has to be, so that one picture shows the run. Tried with 80 relics, 150 different cards, 20 potions, 23 modifiers, 17 badges or 192 floors: each fits. Only all of them in one run have to be scrolled. A drawer with the list was tried and taken away again.
 - **HP, gold and potions** are on the page too, as the game's page has them.
 - **Custom modifiers** are a picture and a name. The description is their tooltip.
 - **Co-op:** the heads of all players, the others' grey. A press shows the run as that player had it. All of it is in the `.run` file, so it needs neither the Recorder nor Playback. Playing from another seat needs a tape and Playback (H3).
 - **Characters** are in the game's order, those of mods after them.
+- **The sections of the filters** can be closed, and stay so. A closed one says how many of its values are chosen.
+- **The modifier that adds a character's cards** is one filter for each character, named as in the game ("Regent Cards").
+- **"Cairn History"** stands in the middle of the bar at the top, and goes when the chosen filters need the place.
+- **By keyboard and controller,** left from any run leads to the filters and right to the sorting. Escape closes the sort choices, not the screen.
 - **Runs of a mod that is off** are shown with names made from the IDs. With the mod on, everything is as in the game. Tried with a Downfall run, both ways.
 - **Runs of a newer game version** are shown as far as this version knows them, and their files are left alone. The game's own page renames such a file to `.corrupt`, so "Open in Run History" isn't offered for them.
 - **Importing tapes, opening links and playing** come with H3. Until then they are on the game's page, one press from a run's details.

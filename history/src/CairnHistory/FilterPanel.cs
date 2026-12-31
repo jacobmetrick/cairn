@@ -10,11 +10,16 @@ internal sealed class FilterPanel
     private readonly RunFilter _filter;
     private readonly VBoxContainer _groups = Look.Column(14);
     private readonly Button _reset;
-    private readonly Dictionary<(FilterKind, string), Button> _buttons = [];
+    private readonly Dictionary<(FilterKind Kind, string Value), Button> _buttons = [];
+    private readonly Dictionary<FilterKind, (Button Title, Control Values)> _sections = [];
+    private readonly Button _close;
     private string _made = "";
 
     public PanelContainer Root { get; } = Look.Panel(NodeName);
     public event Action? Closed, Changed;
+
+    /// <summary>Where the focus goes when it comes to the panel.</summary>
+    public Control First => _sections.Count > 0 ? _sections.Values.First().Title : _close;
 
     public FilterPanel(RunFilter filter)
     {
@@ -28,13 +33,20 @@ internal sealed class FilterPanel
         title.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         head.AddChild(title);
         head.AddChild(_reset = Look.Button(ResetName, Texts.Get("filters.reset"), () => { _filter.Clear(); Changed?.Invoke(); }, size: 20));
-        var close = Look.Button(CloseName, "", () => Closed?.Invoke(), icon: Look.Cross);
-        close.AccessibilityName = close.TooltipText = Texts.Get("screen.close");
-        head.AddChild(close);
+        _close = Look.Button(CloseName, "", () => Closed?.Invoke(), icon: Look.Cross);
+        _close.AccessibilityName = _close.TooltipText = Texts.Get("screen.close");
+        head.AddChild(_close);
         var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
         box.AddChild(scroll);
         _groups.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         scroll.AddChild(_groups);
+    }
+
+    /// <summary>The ways of the two buttons at the top (<see cref="Look.Ways"/>).</summary>
+    public void Ways(Control above, Control list)
+    {
+        Look.Ways(_reset, null, above, _close, First);
+        Look.Ways(_close, _reset, above, list, First);
     }
 
     /// <summary>Makes the groups again only when the runs have other values than before, so that the focus stays.</summary>
@@ -47,14 +59,18 @@ internal sealed class FilterPanel
             _made = made;
             Look.Empty(_groups);
             _buttons.Clear();
+            _sections.Clear();
             foreach (var (kind, its) in values)
             {
                 var group = Look.Column(6);
-                group.AddChild(Look.Label(Texts.Get(TitleOf(kind)), 20, Look.Muted));
                 var flow = Look.Flow(8);
+                var title = Look.Plain($"CairnSection{kind}", Texts.Get(TitleOf(kind)), () => Fold(kind), Look.Muted, 20);
+                title.Alignment = HorizontalAlignment.Left;
+                group.AddChild(title);
+                _sections[kind] = (title, flow);
                 foreach (string value in kind == FilterKind.Modifier ? its.OrderBy(v => NameOf(kind, v), StringComparer.CurrentCulture) : its.AsEnumerable())
                 {
-                    var button = Look.Button($"CairnFilter{kind}{value.Replace('.', '_')}", NameOf(kind, value), () => { _filter.Toggle(kind, value); Changed?.Invoke(); }, size: 20);
+                    var button = Look.Button($"CairnFilter{kind}{value.Replace('.', '_').Replace('|', '_')}", NameOf(kind, value), () => { _filter.Toggle(kind, value); Changed?.Invoke(); }, size: 20);
                     if ((kind == FilterKind.Character ? GameNames.Character(value).Icon : kind == FilterKind.Modifier ? GameNames.Modifier(value).Icon : null) is { } icon) { button.Icon = icon; button.AddThemeConstantOverride("icon_max_width", 30); }
                     flow.AddChild(_buttons[(kind, value)] = button);
                 }
@@ -65,8 +81,30 @@ internal sealed class FilterPanel
             _groups.AddChild(new Control { CustomMinimumSize = new Vector2(0, 90) });
         }
         foreach (var ((kind, value), button) in _buttons) Look.Choose(button, _filter.Has(kind, value));
+        foreach (var kind in _sections.Keys) Title(kind);
         _reset.Disabled = _filter.Chosen.Count == 0;
         _reset.Modulate = new Color(1, 1, 1, _reset.Disabled ? 0.4f : 1);
+    }
+
+    /// <summary>Hides what is in a section, or shows it again. It stays so from launch to launch.</summary>
+    private void Fold(FilterKind kind)
+    {
+        var closed = HistoryConfig.Current.ClosedFilters;
+        if (!closed.Remove(kind.ToString())) closed.Add(kind.ToString());
+        HistoryConfig.Save();
+        Title(kind);
+    }
+
+    /// <summary>A closed section says how many of its values are chosen, as they can't be seen.</summary>
+    private void Title(FilterKind kind)
+    {
+        var (title, values) = _sections[kind];
+        bool open = !HistoryConfig.Current.ClosedFilters.Contains(kind.ToString());
+        int chosen = _filter.Chosen.Count(c => c.Kind == kind);
+        (values.Visible, title.Icon) = (open, open ? Look.Open : Look.Shut);
+        // To its first value, and not the one below the middle of this wide button. From a closed one Godot finds the next title.
+        title.FocusNeighborBottom = open && values.IsInsideTree() ? values.GetChild<Control>(0).GetPath() : new NodePath();
+        title.Text = open || chosen == 0 ? Texts.Get(TitleOf(kind)) : Texts.Get("filters.closed_with", Texts.Get(TitleOf(kind)), chosen);
     }
 
     private static string TitleOf(FilterKind kind) => kind switch

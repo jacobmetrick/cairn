@@ -42,7 +42,7 @@ internal sealed class RunFilter
         return true;
     }
 
-    private static IEnumerable<string> ValuesOf(LocalRun run, FilterKind kind) => kind == FilterKind.Modifier ? run.Summary.Modifiers.Where(m => m.Length > 0) : [ValueOf(run, kind)];
+    private static IEnumerable<string> ValuesOf(LocalRun run, FilterKind kind) => kind == FilterKind.Modifier ? run.Modifiers : [ValueOf(run, kind)];
 
     private static string ValueOf(LocalRun run, FilterKind kind) => kind switch
     {

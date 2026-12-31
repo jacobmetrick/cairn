@@ -11,8 +11,8 @@ public class RunsTests
     private static LocalRun Run(string file = "1.run", int daysAgo = 0, string character = "CHARACTER.IRONCLAD", RunOutcome outcome = RunOutcome.Victory, string mode = "standard", bool custom = false, int ascension = 0, int players = 1, int? cards = 10, string[]? modifiers = null) =>
         new(file, new RunSummary
         {
-            Seed = "S", StartTime = MadeUp.Noon - daysAgo * 86400L, Characters = Enumerable.Repeat(character, players).ToArray(), Outcome = outcome, Mode = mode, Custom = custom, Ascension = ascension, Modifiers = modifiers ?? [],
-        }, character, null, cards, 1, 0);
+            Seed = "S", StartTime = MadeUp.Noon - daysAgo * 86400L, Characters = Enumerable.Repeat(character, players).ToArray(), Outcome = outcome, Mode = mode, Custom = custom, Ascension = ascension,
+        }, character, null, cards, 1, 0, modifiers ?? []);
 
     [Fact]
     public void A_run_file_gives_the_players_own_seat()
@@ -24,6 +24,13 @@ public class RunsTests
         // Someone else's file: whose cards they are isn't known, so none are shown.
         var others = LocalRun.Of("a.run", made.RunFile(), [1])!;
         Assert.Equal(("CHARACTER.IRONCLAD", null, null), (others.Character, others.Cards, others.Relics));
+    }
+
+    [Fact]
+    public void A_modifier_with_a_characters_cards_says_whose()
+    {
+        const string Run = """{"seed":"S","start_time":1765454400,"players":[{"character":"CHARACTER.SILENT"}],"modifiers":[{"id":"MODIFIER.CHARACTER_CARDS","props":{"model_ids":[{"name":"CharacterModel","value":"CHARACTER.REGENT"}]}},{"id":"MODIFIER.SEALED_DECK","props":{"ints":[{"name":"CustomValue","value":10}]}},{"id":"MODIFIER.FLIGHT"},{"id":7},null]}""";
+        Assert.Equal(["MODIFIER.CHARACTER_CARDS|CHARACTER.REGENT", "MODIFIER.SEALED_DECK", "MODIFIER.FLIGHT"], LocalRun.Of("a.run", Encoding.UTF8.GetBytes(Run), [])!.Modifiers);
     }
 
     [Theory, InlineData(""), InlineData("null"), InlineData("[]"), InlineData("{}"), InlineData("{\"seed\":\"\\ud800\",\"start_time\":1765454400,\"players\":[{}]}")]

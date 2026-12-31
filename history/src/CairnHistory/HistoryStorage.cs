@@ -24,6 +24,9 @@ internal sealed class HistoryConfig
     /// <summary>English texts whatever the game's language.</summary>
     [JsonPropertyName("keep_english")] public bool KeepEnglish { get; set; }
 
+    /// <summary>The sections of the filters that the player closed (<see cref="FilterKind"/>).</summary>
+    [JsonPropertyName("closed_filters")] public List<string> ClosedFilters { get; set; } = [];
+
     /// <summary>A test setting, off by default and not written: run on a game version this build is not for. <see cref="GameGate"/> reads it; here so
     /// that a save keeps it.</summary>
     [JsonPropertyName(GameGate.OverrideKey), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool AllowUntestedGameVersion { get; set; }

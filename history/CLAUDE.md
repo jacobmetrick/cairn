@@ -12,7 +12,8 @@ The mod that shows all runs in one list, with filters and a run's details. Mod I
 - **The list** (`RunTable`): only the rows in view exist. It takes the focus as a whole. Which columns fit is `ListColumns`.
 - **Filters** (`RunFilter`): any of the values chosen of one kind, and that for every kind. Only values that the runs have are offered. A custom game is the mode `custom`, as on the server.
 - **Details** (`DetailsScreen`): shown with the game's own nodes (seats, floors, badges, relics, potions, cards), each part on its own, so that one the game can't show takes only itself away. `Sheet` lays them out and draws them
-  as small as it takes for all to be on the screen, for one picture of the whole run. The list slides over its left side (`List`, a second `RunTable`).
+  as small as it takes for all to be on the screen, for one picture of the whole run.
+- **Keyboard and controller:** set the ways between controls (`Look.Ways`) wherever something lies over something else or beside the list. Without them Godot goes to whatever is nearest, such as the list below the sort choices.
 - **Never call the game's `LoadRunHistory`:** it renames a file it can't read, such as one of a newer game version, to `.corrupt`. Use `SaveMigrations` (`../src/Cairn.Mods/`), which writes nothing.
 - **Never keep the game's pictures** in a field or a dictionary: the game disposes of them when it goes between the menu and a run, and every later use throws. Ask the model each time (`GameNames`).
 - **What a mod that is off had made** (characters, cards, modifiers) is named after its ID (`GameNames.Entry`), as the game calls all of them "Deprecated".
@@ -23,5 +24,5 @@ The mod that shows all runs in one list, with filters and a run's details. Mod I
 T0: `powershell -ExecutionPolicy Bypass -File history\t0.ps1` (about 25 s).
 
 **In a test copy of the game:** `history\build.ps1 -GamePath … -OutDir DIR`, then the folder into the env's `game\mods`, beside Playback, whose UI script drives the screen:
-`--cairn-ui=profile:1,open,wait:3,click:CairnFilterButton,click:CairnFilterModecustom,click:CairnRow1,…` (`CairnRow1` is the first row while the list is at its top; `open` reports a failure, as it waits for the game's own page). Also try it during a run and in the menu after one: `…,import:TAPE,replay,step,pause,pausepress:Compendium,click:RunHistoryButton,…,nav:ui_cancel,…,quit,menu,click:RunHistoryButton`.
+`--cairn-ui=profile:1,open,wait:3,click:CairnFilterButton,click:CairnFilterModecustom,click:CairnRow1,…` (`CairnRow1` is the first row while the list is at its top; `open` reports a failure, as it waits for the game's own page). Test keys with `kbmode` and `key:Space` (the game's select in that mode, not Enter), `overlayfocus` (it fails but writes what has the focus), and one game window at a time: only the one in front takes keys. Also try it during a run and in the menu after one: `…,import:TAPE,replay,step,pause,pausepress:Compendium,click:RunHistoryButton,…,nav:ui_cancel,…,quit,menu,click:RunHistoryButton`.
 Run files of a Steam account can't be opened there, as Steam is off: set `platform_type` to `none` and the player's ID to 1 in the copies.
