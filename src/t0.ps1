@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $tapeCsproj = [xml](Get-Content (Join-Path $root 'src\Cairn.Tape\Cairn.Tape.csproj') -Raw)
 if (($tapeCsproj.Project.PropertyGroup.AllowUnsafeBlocks | Where-Object { $_ -match 'true' })) { Write-Host 'src t0: Cairn.Tape AllowUnsafeBlocks must be false'; exit 1 }
-$sharedCs = Get-ChildItem (Join-Path $root 'src\Cairn.Tape'), (Join-Path $root 'src\Cairn.Mods') -Recurse -Filter *.cs |
+$sharedCs = Get-ChildItem (Join-Path $root 'src\Cairn.Tape'), (Join-Path $root 'src\Cairn.Mods'), (Join-Path $root 'src\Cairn.Runs') -Recurse -Filter *.cs |
     Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }
 $forbidden = 'DllImport|LibraryImport|NativeLibrary|\bProcess\.|ShellOpen|Assembly\.Load|Reflection\.Emit|\bDynamicMethod\b|\bAssemblyBuilder\b|\bTypeBuilder\b|\bDynamicMethodDefinition\b|\bHttpClient\b|\bWebClient\b|\bTcpClient\b|\bUdpClient\b|\bSocket\b|(?-i:\bUnsafe\.|\bMemoryMarshal\.)|\bunsafe[\s{]'
 $badRule = $sharedCs | Select-String -Pattern $forbidden

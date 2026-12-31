@@ -1,0 +1,7 @@
+<Project>
+  <!-- Import this from a mod's or tool's .csproj to compile Cairn.Runs in as source, after Cairn.Tape.Sources.props:
+         <Import Project="$(CairnRoot)src\Cairn.Runs\Cairn.Runs.Sources.props" /> -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)*.cs" LinkBase="Cairn.Runs" />
+  </ItemGroup>
+</Project>

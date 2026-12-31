@@ -1,4 +1,3 @@
-using System.Globalization;
 using Cairn.Tape;
 using Cairn.V1;
 
@@ -38,7 +37,7 @@ public static class TapeInspector
         if (index.Sha256 is not { Length: 32 } hash) return new Inspected.Broken("The tape has no records.");
 
         string game = Plain.Text(header.GetText(2), 40);
-        var (mode, custom) = Mode(run.GetInt(3) ?? 0, run.Get(7) is { IsTrue: true }, game);
+        var (mode, custom) = RunSummary.ModeOf(run.GetInt(3) ?? 0, run.Get(7) is { IsTrue: true }, game);
         var facts = new RunFacts
         {
             Seed = Plain.Text(header.GetText(1), 100),
@@ -88,19 +87,6 @@ public static class TapeInspector
         int place = ids.IndexOf(own);
         return place < 0 || place >= Math.Min(players, 64) ? null : place + 1;
     }
-
-    /// <summary>The game renumbered its modes in v0.113: 3 was custom before, and is Dread since (spec 5.15).</summary>
-    internal static (string Mode, bool Custom) Mode(long number, bool custom, string gameVersion) => number switch
-    {
-        1 => ("standard", custom),
-        2 => ("daily", custom),
-        3 when Before113(gameVersion) => ("standard", true),
-        3 => ("dread", custom),
-        4 => ("blitz", custom),
-        _ => ($"mode-{Plain.Number(number, 0, 999).ToString(CultureInfo.InvariantCulture)}", custom),
-    };
-
-    private static bool Before113(string version) => System.Version.TryParse(version.TrimStart('v').Split('-')[0], out var v) && v < new System.Version(0, 113);
 
     private static string[] Texts(CborValue? list) => list is { IsArray: true } ? list.Items.Take(Plain.MaxItems).Select(i => Plain.Text(i.Text)).ToArray() : [];
 

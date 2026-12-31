@@ -1,7 +1,11 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using Cairn.Tape;
 
-namespace Cairn.Server.Runs;
+namespace Cairn.Runs;
 
 /// <summary>What an item of a run is.</summary>
 public enum ItemKind : short { Card = 1, Relic = 2, Potion = 3, Badge = 4, Choice = 5, RestSite = 6 }
@@ -71,7 +75,9 @@ public sealed record RunEntry
         catch (InvalidOperationException) { return null; } // text that is no text, such as half a surrogate
     }
 
-    private static RunEntry? Read(JsonElement run, Func<ulong[], int?> own)
+    /// <summary>The same for a file that is parsed already.</summary>
+    /// <exception cref="InvalidOperationException">Text that is no text, such as half a surrogate.</exception>
+    public static RunEntry? Read(JsonElement run, Func<ulong[], int?> own)
     {
         var players = ListOf(run, "players").Take(MaxPlayers + 1).ToList();
         if (players.Count is 0 or > MaxPlayers) return null;

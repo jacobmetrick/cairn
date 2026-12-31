@@ -1,6 +1,6 @@
 # Cairn History: a mod of its own for the run history
 
-**State, 2026-12-30: proposed, nothing is built.** The user's idea: the screen planned as part of Cairn Sync (`server-design/claude-server-plan-2.md`, phase 9) becomes a fourth mod, useful without the others.
+**State, 2026-12-30: agreed with the user, step H1 is being built.** The user's idea: the screen planned as part of Cairn Sync (`server-design/claude-server-plan-2.md`, phase 9) becomes a fourth mod, useful without the others.
 What the user has asked for is marked (U); the rest is a proposal.
 
 ## 1. Four mods, each useful alone (U)
@@ -12,6 +12,7 @@ What the user has asked for is marked (U); the rest is a proposal.
 | **Sync** | Keeps tapes and `.run` files on a server, and brings the tapes to other computers | Runs from all computers, the same stars and notes everywhere, public links |
 | **History** | List, filters, details, stars and notes for the runs on this computer | – |
 
+- **Later, the Recorder shows the tape icon itself (U),** and suggests Playback to those who don't have it. Today only Playback draws it.
 - **No mod needs another one to load.** Each looks for the others when it needs them, as in step 9.1 of the plan. A button whose mod is missing isn't shown, with one exception: a run with a tape says in one line that Cairn Playback plays it.
 - **Colours (U):** History is blue, and Sync becomes yellow. The user draws the art.
 - **The way in** is a button beside Run History in the compendium. The game's own page stays as it is, so other mods that change that page don't get in the way.
@@ -24,12 +25,14 @@ History reads the files itself and searches them itself, with or without Sync. S
 - **Everything a filter needs is in the `.run` file:** cards offered, taken and skipped, relics, potions, fights, floors, badges and modifiers. So History alone loses no filter that is about the run itself.
 - **It works offline,** and there is no "server is away" or "server is too old" on this screen.
 - **The reading code is shared.** `RunEntry` and the search words move from the server to `src/`, so that `skipped:footwork` means the same in the game and in `cairn-cli`. A test asks both the same questions about the same runs.
-- **A small index** in History's storage, so that files are read once. 400 real `.run` files are 29 MB.
+- **No index on disk.** 1,000 real `.run` files (74 MB) are read in 1 to 2 s, in the background and once in a launch.
 
 **What Sync has to learn:** today it brings only tapes to other computers, so a run without one is missing there. It should bring the `.run` files too. Compressed they are about 5 KB each, against about 44 KB for a tape. With the setting "only the newest", all `.run` files still come,
 so the list is always complete, and a tape is fetched when it is played.
 
 ## 3. Filters
+
+What can be done follows from the data that is there (U): most from `.run` files, more with tapes, more again with Sync. Nothing has to be switched on.
 
 | Filter | Shown |
 |---|---|
@@ -49,6 +52,7 @@ so the list is always complete, and a tape is fetched when it is played.
 - **Columns** leave from the least important when the list gets narrower. Widths and order are settled in the game (U). Letting players choose the columns is for later (U).
 - **Badges and custom modifiers (U).** Both are in the `.run` file. The game's page shows the badges but not the modifiers. The game has a name, description and picture for each modifier.
 - **Playing:** the floors are the game's own icons. Choosing a floor offers what Playback's chooser in Run History offers: the room's start, each turn of the fight, the rewards (U). After a search, the floor that was found is chosen already. The way into Playback therefore takes a turn as well as a floor.
+- **The buttons below the note** will change as we try them (U). All of what they do is wanted.
 - **"Open in Run History"** (was "Whole page") opens the game's page for the run.
 - **"Make a link"** needs Sync and a server that can be reached from the internet.
 - **Choosing cards** shows the game's real cards, as its card library does (U). Relics and potions are their icons.

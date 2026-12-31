@@ -16,6 +16,8 @@ tapes/
 recorder/content/*/CairnRecorder.dll
 recorder/content/*/LICENSE.txt
 sync/content/*/CairnSync.dll
+history/content/*/CairnHistory.dll
+history/content/*/LICENSE.txt
 sync/content/*/LICENSE.txt
 
 # Built Playback packages (playback\build.ps1 default -OutDir)

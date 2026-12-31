@@ -5,6 +5,7 @@ ARG TARGETARCH
 WORKDIR /cairn
 COPY src/Cairn.Tape src/Cairn.Tape
 COPY src/Cairn.Client src/Cairn.Client
+COPY src/Cairn.Runs src/Cairn.Runs
 COPY server/global.json server/Directory.Build.props server/
 COPY server/proto server/proto
 COPY server/src server/src

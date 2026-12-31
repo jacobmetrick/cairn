@@ -21,5 +21,9 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Cairn.Server.Tests" />
+    <!-- Cairn.V1 has kinds of the same names for the API: these win. -->
+    <Using Include="Cairn.Runs" />
+    <Using Include="Cairn.Runs.ItemKind" Alias="ItemKind" />
+    <Using Include="Cairn.Runs.ItemHow" Alias="ItemHow" />
   </ItemGroup>
 </Project>

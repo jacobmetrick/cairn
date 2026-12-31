@@ -1,0 +1,126 @@
+using System.Text;
+using Cairn.Runs;
+using Cairn.Server.Tests;
+
+namespace CairnHistory.Tests;
+
+public class RunsTests
+{
+    private static readonly DateTimeOffset Now = DateTimeOffset.FromUnixTimeSeconds(MadeUp.Noon);
+
+    private static LocalRun Run(string file = "1.run", int daysAgo = 0, string character = "CHARACTER.IRONCLAD", RunOutcome outcome = RunOutcome.Victory, string mode = "standard", bool custom = false, int ascension = 0, int players = 1, int? cards = 10) =>
+        new(file, new RunSummary
+        {
+            Seed = "S", StartTime = MadeUp.Noon - daysAgo * 86400L, Characters = Enumerable.Repeat(character, players).ToArray(), Outcome = outcome, Mode = mode, Custom = custom, Ascension = ascension,
+        }, character, null, cards, 1, 0);
+
+    [Fact]
+    public void A_run_file_gives_the_players_own_seat()
+    {
+        var made = new MadeUp { Story = true, Characters = ["CHARACTER.IRONCLAD", "CHARACTER.SILENT"], Players = [1, 2], Accounts = [70, 50] };
+        var second = LocalRun.Of("a.run", made.RunFile(), [1, 50])!;
+        Assert.Equal(("CHARACTER.SILENT", 2), (second.Character, second.Players));
+        Assert.True(second.Cards > 0 && second.Relics > 0);
+        // Someone else's file: whose cards they are isn't known, so none are shown.
+        var others = LocalRun.Of("a.run", made.RunFile(), [1])!;
+        Assert.Equal(("CHARACTER.IRONCLAD", null, null), (others.Character, others.Cards, others.Relics));
+    }
+
+    [Theory, InlineData(""), InlineData("null"), InlineData("[]"), InlineData("{}"), InlineData("{\"seed\":\"\\ud800\",\"start_time\":1765454400,\"players\":[{}]}")]
+    public void Junk_is_no_run(string text) => Assert.Null(LocalRun.Of("a.run", Encoding.UTF8.GetBytes(text), []));
+
+    [Fact]
+    public void Each_file_is_read_once_and_one_that_failed_again()
+    {
+        var files = new Dictionary<string, byte[]?> { ["1.run"] = new MadeUp { Seed = "A", Start = MadeUp.Noon }.RunFile(), ["2.run"] = new MadeUp { Seed = "B", Start = MadeUp.Noon + 60 }.RunFile(), ["3.run"] = null, ["4.run"] = [1, 2, 3] };
+        var asked = new System.Collections.Concurrent.ConcurrentBag<string>();
+        var runs = new LocalRuns(name => { asked.Add(name); return files[name]; }, []);
+        Assert.Equal(["B", "A"], runs.Update([.. files.Keys], (_, _) => { }).Select(r => r.Summary.Seed)); // the newest first
+        Assert.Equal((4, 2), (asked.Count, runs.Unreadable));
+
+        asked.Clear();
+        files["3.run"] = new MadeUp { Seed = "C", Start = MadeUp.Noon + 120 }.RunFile();
+        files.Remove("1.run");
+        Assert.Equal(["C", "B"], runs.Update([.. files.Keys], (_, _) => { }).Select(r => r.Summary.Seed));
+        Assert.Equal(["3.run"], asked);
+        Assert.Equal(1, runs.Unreadable);
+    }
+
+    [Fact]
+    public void Any_value_of_a_kind_and_every_kind()
+    {
+        var filter = new RunFilter();
+        var silent = Run(character: "CHARACTER.SILENT");
+        Assert.True(filter.Fits(silent, Now));
+        filter.Toggle(FilterKind.Character, "CHARACTER.IRONCLAD");
+        Assert.False(filter.Fits(silent, Now));
+        filter.Toggle(FilterKind.Character, "CHARACTER.SILENT");
+        Assert.True(filter.Fits(silent, Now));
+        filter.Toggle(FilterKind.Result, "defeat");
+        Assert.False(filter.Fits(silent, Now));
+        filter.Toggle(FilterKind.Result, "defeat");
+        Assert.True(filter.Fits(silent, Now));
+        Assert.Equal(2, filter.Chosen.Count);
+    }
+
+    [Fact]
+    public void Custom_games_are_a_mode_of_their_own()
+    {
+        var filter = new RunFilter();
+        filter.Toggle(FilterKind.Mode, "blitz");
+        Assert.True(filter.Fits(Run(mode: "blitz"), Now));
+        Assert.False(filter.Fits(Run(mode: "blitz", custom: true), Now));
+        filter.Toggle(FilterKind.Mode, RunFilter.CustomMode);
+        Assert.True(filter.Fits(Run(mode: "blitz", custom: true), Now));
+    }
+
+    [Fact]
+    public void Only_one_span_of_days()
+    {
+        var filter = new RunFilter();
+        filter.Toggle(FilterKind.Date, "7");
+        Assert.True(filter.Fits(Run(daysAgo: 6), Now));
+        Assert.False(filter.Fits(Run(daysAgo: 8), Now));
+        filter.Toggle(FilterKind.Date, "30");
+        Assert.Equal([(FilterKind.Date, "30")], filter.Chosen);
+        Assert.True(filter.Fits(Run(daysAgo: 8), Now));
+    }
+
+    [Fact]
+    public void Only_values_that_the_runs_have_and_that_tell_them_apart()
+    {
+        LocalRun[] runs = [Run(ascension: 10), Run(ascension: 2, outcome: RunOutcome.Abandoned), Run(ascension: 2, custom: true)];
+        Assert.Equal(["2", "10"], RunFilter.Values(FilterKind.Ascension, runs));
+        Assert.Equal(["victory", "abandoned"], RunFilter.Values(FilterKind.Result, runs));
+        Assert.Equal(["standard", "custom"], RunFilter.Values(FilterKind.Mode, runs));
+        Assert.Empty(RunFilter.Values(FilterKind.Character, runs));
+        Assert.Empty(RunFilter.Values(FilterKind.Date, []));
+    }
+
+    [Fact]
+    public void Sorted_with_unknown_ones_last_either_way()
+    {
+        LocalRun[] runs = [Run("a", 3, cards: 30), Run("b", 2, cards: null), Run("c", 1, cards: 20), Run("d", 0, cards: 30)];
+        string Order(RunSort sort, bool up) => string.Concat(RunFilter.Sorted(runs, sort, up).Select(r => r.File));
+        Assert.Equal("dacb", Order(RunSort.Cards, false));
+        Assert.Equal("cdab", Order(RunSort.Cards, true));
+        Assert.Equal("dcba", Order(RunSort.Date, false));
+        Assert.Equal("abcd", Order(RunSort.Date, true));
+    }
+
+    [Fact]
+    public void Columns_fill_any_width_and_the_least_important_go_first()
+    {
+        int before = 0;
+        for (float width = 100; width < 2000; width += 7)
+        {
+            var columns = ListColumns.For(width);
+            Assert.True(columns.Count >= before);
+            before = columns.Count;
+            if (columns.Count > 1) Assert.Equal(width, columns[^1].X + columns[^1].Width, 1f);
+            Assert.All(columns.Zip(columns.Skip(1)), pair => Assert.Equal(pair.First.X + pair.First.Width, pair.Second.X, 1f));
+        }
+        Assert.Equal(Enum.GetValues<ColumnKey>().Length, before);
+        Assert.Contains(ListColumns.For(400), c => c.Key == ColumnKey.Result);
+    }
+}

@@ -1,0 +1,64 @@
+using System.Text.Json;
+using Cairn.Runs;
+
+namespace CairnHistory;
+
+/// <summary>A run as the list and the filters need it. The details panel reads the whole file again, through the game.</summary>
+/// <param name="File">The game's name of it, such as <c>1765400000.run</c>.</param>
+/// <param name="Character">The player's own. If it isn't known which seat that is, the first one's, as the game's page has it.</param>
+/// <param name="EndedBy">The fight or event that ended the run.</param>
+/// <param name="Cards">At the end, as relics and badges. Null, all three: the player's own seat isn't known.</param>
+internal sealed record LocalRun(string File, RunSummary Summary, string Character, string? EndedBy, int? Cards, int? Relics, int? Badges)
+{
+    public long Start => Summary.StartTime;
+    public int Players => Summary.Characters.Length;
+
+    /// <returns>Null: no run file, or one that can't be read.</returns>
+    /// <param name="mine">The account's IDs, one for each platform. Only compared, never kept.</param>
+    public static LocalRun? Of(string file, byte[] json, IReadOnlyCollection<ulong> mine)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 64 });
+            if (RunSummary.Read(document.RootElement) is not { } summary) return null;
+            var entry = RunEntry.Read(document.RootElement, ids => Array.FindIndex(ids, mine.Contains) is >= 0 and var at ? at : null);
+            int? At(ItemKind kind) => entry?.Own == null ? null : entry.Items.Count(i => i.Kind == kind && i.How == ItemHow.AtEnd);
+            return new LocalRun(file, summary, entry is { Character.Length: > 0 } ? entry.Character : summary.Characters[0], entry?.EndedBy, At(ItemKind.Card), At(ItemKind.Relic), At(ItemKind.Badge));
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException) { return null; }
+    }
+}
+
+/// <summary>
+/// The runs of one profile on this computer. Each file is read once in a launch, as the game never changes one it has written. On a background
+/// thread, one <see cref="Update"/> at a time. Game-free.
+/// </summary>
+internal sealed class LocalRuns(Func<string, byte[]?> read, IReadOnlyCollection<ulong> mine)
+{
+    private const int AtOnce = 4;
+    private readonly Dictionary<string, LocalRun?> _known = new(StringComparer.Ordinal);
+
+    /// <summary>How many files say nothing. They aren't in the list, and it says so.</summary>
+    public int Unreadable { get; private set; }
+
+    /// <param name="progress">How many of the new files are read, and of how many.</param>
+    /// <returns>All runs there are now, the newest first.</returns>
+    public IReadOnlyList<LocalRun> Update(IReadOnlyList<string> names, Action<int, int> progress)
+    {
+        lock (_known)
+        {
+            foreach (string gone in _known.Keys.Except(names).ToList()) _known.Remove(gone);
+            var fresh = names.Where(n => !_known.ContainsKey(n)).ToList();
+            int done = 0;
+            // A few at once: a thousand files are 75 MB.
+            Parallel.ForEach(fresh, new ParallelOptions { MaxDegreeOfParallelism = AtOnce }, name =>
+            {
+                // Not read is not the same as unreadable: it is tried again the next time.
+                if (read(name) is { } json) { var run = LocalRun.Of(name, json, mine); lock (fresh) _known[name] = run; }
+                if (Interlocked.Increment(ref done) is var now && now % 50 == 0) progress(now, fresh.Count);
+            });
+            Unreadable = names.Count(n => _known.GetValueOrDefault(n) == null);
+            return _known.Values.OfType<LocalRun>().OrderByDescending(r => r.Start).ThenBy(r => r.File, StringComparer.Ordinal).ToList();
+        }
+    }
+}

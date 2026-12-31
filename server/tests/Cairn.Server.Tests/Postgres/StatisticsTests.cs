@@ -2,8 +2,8 @@ using Cairn.Server.Runs;
 using Cairn.V1;
 using Microsoft.Extensions.DependencyInjection;
 using Player = Cairn.Server.Tests.Postgres.RunWorld.Player;
-using ItemHow = Cairn.Server.Runs.ItemHow;
-using ItemKind = Cairn.Server.Runs.ItemKind;
+using ItemHow = Cairn.Runs.ItemHow;
+using ItemKind = Cairn.Runs.ItemKind;
 using RunDetails = Cairn.Server.Runs.RunDetails;
 using RunFacts = Cairn.Server.Runs.RunFacts;
 

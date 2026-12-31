@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The repository's shared sources, compiled once for the server, cairn-cli and the tests: the one tape reader (src/Cairn.Tape) and the client (src/Cairn.Client). -->
+  <!-- The repository's shared sources, compiled once for the server, cairn-cli and the tests: the one tape reader (src/Cairn.Tape), the client (src/Cairn.Client) and the reader of .run files (src/Cairn.Runs). -->
   <PropertyGroup>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
   <Import Project="../../../src/Cairn.Tape/Cairn.Tape.Sources.props" />
   <Import Project="../../../src/Cairn.Client/Cairn.Client.Sources.props" />
+  <Import Project="../../../src/Cairn.Runs/Cairn.Runs.Sources.props" />
 </Project>

@@ -1,5 +1,7 @@
 # src/: Cairn.Tape, the one `.cairn` reader and writer, and Cairn.Mods
 
+- `Cairn.Runs/`: what the game's `.run` file says (`RunSummary` the run as a whole, `RunEntry` the player's cards, relics and floors), compiled in as source by the server and Cairn History, so that both
+  say the same. `RunEntry.Version` is the server's: raise it when the reader learns more. Its tests are in `../server/tests`.
 - `Cairn.Mods/`: the mods' shared storage and game-build symbols (below).
 - `Cairn.Client/`: sending files to a Cairn Server (`Uploader`, over `IServerApi`), compiled in as source by the sync mod and cairn-cli, never by the
   Recorder. Network code only in `JsonServerApi.cs`. The same rules as Cairn.Tape's; its tests are in `../server/tests`.
@@ -62,6 +64,8 @@
 
 - **`SyncedTapes.cs`** (game-free) and **`OpenProfile.Game.cs`**: where Cairn Sync keeps other computers' tapes and which profile sees whose; Playback lists only the open
   profile's. `SiblingStorage("CairnSync")` is safe for the same reason as the Recorder's: that mod opens its storage as it loads.
+
+- **`GameRunFiles.Game.cs`**: the game's `.run` files as they are, for each profile and on any thread. Used by Cairn Sync and Cairn History.
 
 - **`Game/GameGate.cs`** (game-free; the recorder's unit tests compile it) and **`GameGate.Game.cs`**: whether a mod runs
   on the game it finds itself in (2026-12-18, step 1 of `../docs/design/game-versions.md`). Each mod asks
