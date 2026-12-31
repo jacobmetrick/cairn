@@ -12,6 +12,8 @@ namespace CairnHistory;
 /// <param name="DreadStreak">The player's own, before this run. Null: not in the file, or not known whose it is.</param>
 internal sealed record LocalRun(string File, RunSummary Summary, string Character, string? EndedBy, int? Cards, int? Relics, int? Badges, IReadOnlyList<string> Modifiers, int? DreadStreak = null)
 {
+    /// <summary>All of its cards, relics, fights and so on, for searching.</summary>
+    public required RunRecord Record { get; init; }
     public long Start => Summary.StartTime;
     public int Players => Summary.Characters.Length;
 
@@ -35,7 +37,7 @@ internal sealed record LocalRun(string File, RunSummary Summary, string Characte
             if (RunSummary.Read(document.RootElement) is not { } summary) return null;
             var entry = RunEntry.Read(document.RootElement, ids => Array.FindIndex(ids, mine.Contains) is >= 0 and var at ? at : null);
             int? At(ItemKind kind) => entry?.Own == null ? null : entry.Items.Count(i => i.Kind == kind && i.How == ItemHow.AtEnd);
-            return new LocalRun(file, summary, entry is { Character.Length: > 0 } ? entry.Character : summary.Characters[0], entry?.EndedBy, At(ItemKind.Card), At(ItemKind.Relic), At(ItemKind.Badge), ModifiersOf(document.RootElement), summary.Characters.Length == 1 || entry?.Own != null ? StreakOf(document.RootElement) : null);
+            return new LocalRun(file, summary, entry is { Character.Length: > 0 } ? entry.Character : summary.Characters[0], entry?.EndedBy, At(ItemKind.Card), At(ItemKind.Relic), At(ItemKind.Badge), ModifiersOf(document.RootElement), summary.Characters.Length == 1 || entry?.Own != null ? StreakOf(document.RootElement) : null) { Record = new RunRecord(summary, entry) };
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException) { return null; }
     }

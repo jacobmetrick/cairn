@@ -17,7 +17,7 @@ internal sealed class RunGrid : RunView
     public const string NodeName = "CairnRunGrid";
     private const float Tile = 104, Gap = 12;
 
-    private sealed class Face(Control root, Panel back, Panel ring, NRunHistoryPlayerIcon icon, TextureRect line, Control coop, Label players) : Item
+    private sealed class Face(Control root, Panel back, Panel ring, NRunHistoryPlayerIcon icon, TextureRect line, Control coop, Label players, TextureRect star, TextureRect note) : Item
     {
         public override Control Root => root;
         public Panel Back => back;
@@ -26,6 +26,8 @@ internal sealed class RunGrid : RunView
         public TextureRect Line => line;
         public Control Coop => coop;
         public Label Players => players;
+        public TextureRect Star => star;
+        public TextureRect Note => note;
     }
 
     private static readonly StyleBoxFlat Focus = Look.Box(new Color(0, 0, 0, 0), Look.Cream, 0, 0, 3), Hovered = Look.Box(new Color(1, 1, 1, 0.08f), Colors.Transparent, 0, 0, 0),
@@ -71,10 +73,14 @@ internal sealed class RunGrid : RunView
         its.AddChild(players);
         coop.Position = new Vector2(6, Margin + Tile - 32);
         root.AddChild(coop);
-        return new Face(root, back, ring, icon, line, coop, players);
+        var (star, note) = (Look.Sign(Look.Star, Look.Gold), Look.Sign(Look.Page, Look.Cream));
+        (star.Position, note.Position) = (new Vector2(4, Margin + 4), new Vector2(Tile - 26, Margin + 4));
+        root.AddChild(star);
+        root.AddChild(note);
+        return new Face(root, back, ring, icon, line, coop, players, star, note);
     }
 
-    private static void Deaf(Node node)
+    public static void Deaf(Node node)
     {
         if (node is Control control) (control.MouseFilter, control.FocusMode) = (Control.MouseFilterEnum.Ignore, Control.FocusModeEnum.None);
         foreach (var child in node.GetChildren()) Deaf(child);
@@ -106,6 +112,8 @@ internal sealed class RunGrid : RunView
         // Blue in co-op, as the game has it.
         AccessTools.Method(typeof(NRunHistoryPlayerIcon), run.Players > 1 ? "SetFireBlue" : "SetFireRed")?.Invoke(icon, null);
         face.Coop.Visible = run.Players > 1;
+        var mark = HistoryScreen.Kept.Of(run);
+        (face.Star.Visible, face.Note.Visible) = (mark.Star, mark.Note.Length > 0);
         face.Players.Text = run.Players.ToString(CultureInfo.InvariantCulture);
 
         void Flame(string name, bool shown) { if (icon.GetNodeOrNull<Control>(name) is { } flame) flame.Visible = shown; }

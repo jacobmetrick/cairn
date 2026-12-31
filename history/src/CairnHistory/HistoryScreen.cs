@@ -1,4 +1,5 @@
 using Cairn.Mods;
+using Cairn.Runs;
 using Godot;
 using MegaCrit.Sts2.Core.ControllerInput;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
@@ -21,6 +22,7 @@ internal sealed class HistoryScreen : Page
     private readonly Label _about = Look.Named(Look.Label("", 18, Look.Cream), AboutName);
     private readonly FilterPanel _filters;
     private readonly DetailsScreen _details;
+    private readonly PickerScreen _picker;
     private readonly HFlowContainer _chips = Look.Flow(10);
     private readonly Label _count = Look.Named(Look.Label("", 16, Look.Muted), CountName);
     private readonly Label _title = Look.Named(Look.Label(Texts.Get("mod.name"), 30, Look.Gold, bold: true), TitleName);
@@ -36,6 +38,11 @@ internal sealed class HistoryScreen : Page
     private bool _reading;
     private GameProfile? _profile;
 
+    /// <summary>The stars and notes, and how many runs are shown.</summary>
+    internal static readonly Marks Kept = new(() => HistoryStorage.Files.ReadText(Marks.FileName), text => { try { HistoryStorage.Files.WriteText(Marks.FileName, text); return true; } catch (Exception e) { ModEntry.LogError($"The notes could not be written: {e.GetType().Name}"); return false; } });
+    private int _shown;
+    private bool _changed;
+
     /// <summary>What was read in this launch, for each of the game's profiles.</summary>
     private static readonly Dictionary<string, LocalRuns> Known = new(StringComparer.Ordinal);
 
@@ -49,27 +56,29 @@ internal sealed class HistoryScreen : Page
     {
         var screen = stack.GetNodeOrNull<HistoryScreen>(NodeName);
         // Its fixed texts are of the language it was made in.
-        if (screen != null && screen._language != Texts.Language) { foreach (var old in new NSubmenu[] { screen._details, screen }) { stack.RemoveChild(old); old.QueueFree(); } screen = null; }
+        if (screen != null && screen._language != Texts.Language) { foreach (var old in new NSubmenu[] { screen._details, screen._picker, screen }) { stack.RemoveChild(old); old.QueueFree(); } screen = null; }
         if (screen == null)
         {
             stack.AddChild(screen = new HistoryScreen { Visible = false });
-            screen._details.Visible = false;
+            screen._details.Visible = screen._picker.Visible = false;
             stack.AddChild(screen._details);
+            stack.AddChild(screen._picker);
         }
         stack.Push(screen);
     }
 
-    private readonly Callable _focusMoved, _windowInput;
-    /// <summary>All of the page around the sort choices, while they are open.</summary>
-    private readonly Control _beside = new() { Visible = false };
+    private readonly Callable _focusMoved;
+    private readonly Popup _sorting;
 
     private HistoryScreen() : base(NodeName)
     {
         _focusMoved = Callable.From<Control>(FocusMoved);
-        _windowInput = Callable.From<InputEvent>(e => { if (e.IsActionReleased(MegaInput.cancel)) Safely("sorting", CloseSorts); });
         _language = Texts.Language;
         _filters = new FilterPanel(_filter);
-        _details = new DetailsScreen();
+        _details = new DetailsScreen(Kept);
+        _picker = new PickerScreen(_filter);
+        _picker.Changed += Refresh;
+        _filters.PickAsked += kind => Safely("picker", () => { _stack.Push(_picker); _picker.Show(kind, _runs, () => _shown); });
         _filterButton = Look.Button(FilterButtonName, "", ToggleFilters, icon: Look.Funnel);
         _filterButton.AccessibilityName = _filterButton.TooltipText = Texts.Get("filters.title");
         _sortButton = Look.Button(SortButtonName, "", ToggleSorts);
@@ -95,7 +104,7 @@ internal sealed class HistoryScreen : Page
         _title.OffsetTop = 19;
         Resized += Fit;
         // Also when the game drops the screen while it is open.
-        TreeExiting += () => Safely("leaving", () => { Unhear(); SortsShown(false); });
+        TreeExiting += () => Safely("leaving", Unhear);
 
         var body = Look.Row(18);
         body.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -114,12 +123,8 @@ internal sealed class HistoryScreen : Page
 
         _sorts.AddThemeStyleboxOverride("panel", Look.Box(new Color(0.055f, 0.075f, 0.11f), Look.Gold, 14, 14));
         BuildSorts();
-        _sorts.VisibilityChanged += () => Safely("sorting", () => SortsShown(_sorts.IsVisibleInTree()));
-        _beside.SetAnchorsPreset(LayoutPreset.FullRect);
-        _beside.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true }) { _beside.AcceptEvent(); CloseSorts(); } };
-        AddChild(_beside);
-        AddChild(_sorts);
-        _sorts.Visible = _filters.Root.Visible = false;
+        _sorting = new Popup(this, _sorts);
+        _filters.Root.Visible = false;
 
         // Over the list's foot.
         AddBack(up: 40);
@@ -133,12 +138,17 @@ internal sealed class HistoryScreen : Page
         _grid.Pointed += run => _about.Text = run == null || !HistoryConfig.Current.Grid ? "" : About(run);
         ShowView();
         _table.SortAsked += SortBy;
+        _sorting.Turned += open => { if (!open && Visible) Popup.Focus(_sortButton); };
+        Kept.Changed += Changed;
+        TreeExiting += () => Kept.Changed -= Changed;
     }
+
+    private void Changed() => _changed = true;
 
     public override void OnSubmenuOpened()
     {
         base.OnSubmenuOpened();
-        Safely("open", () => { _sorts.Visible = false; _last = null; View.Mark(null); ShowView(); Read(); });
+        Safely("open", () => { _last = null; View.Mark(null); ShowView(); Read(); });
     }
 
     /// <summary>Back from a run, the list is at it.</summary>
@@ -150,13 +160,15 @@ internal sealed class HistoryScreen : Page
             Unhear();
             GetViewport().Connect(Viewport.SignalName.GuiFocusChanged, _focusMoved);
             if (_last is { } run) View.Select(run);
+            // A star or a note may be another now.
+            if (_changed) { _changed = false; Refresh(); }
         });
     }
 
     protected override void OnSubmenuHidden()
     {
         base.OnSubmenuHidden();
-        Safely("hidden", () => { _sorts.Visible = false; Unhear(); });
+        Safely("hidden", Unhear);
     }
 
     private void Unhear()
@@ -167,7 +179,7 @@ internal sealed class HistoryScreen : Page
     /// <summary>The sort choices lie over the list, so they go when the focus does.</summary>
     private void FocusMoved(Control to)
     {
-        if (_sorts.Visible && to != _sortButton && !_sorts.IsAncestorOf(to)) _sorts.Visible = false;
+        if (_sorting.IsOpen && to != _sortButton && !_sorts.IsAncestorOf(to)) _sorting.Close();
     }
 
     internal static void Safely(string what, Action action)
@@ -233,7 +245,8 @@ internal sealed class HistoryScreen : Page
     private void Refresh()
     {
         var now = DateTimeOffset.Now;
-        var shown = RunFilter.Sorted(_runs.Where(r => _filter.Fits(r, now)), _sort, _ascending);
+        var shown = RunFilter.Sorted(_runs.Where(_filter.Ask(now, Beside)), _sort, _ascending);
+        _shown = shown.Count;
         View.Show(shown, _sort, _reading && _runs.Count == 0 ? "" : Texts.Get(_runs.Count == 0 ? "runs.none" : "runs.none_fit"));
         if (!_reading)
         {
@@ -241,21 +254,29 @@ internal sealed class HistoryScreen : Page
             _count.Text = _unreadable == 0 ? count : Texts.Get("runs.with_unreadable", count, _unreadable);
         }
         _sortButton.Text = SortText(_sort, _ascending);
-        _filterButton.Text = _filter.Chosen.Count == 0 ? "" : _filter.Chosen.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        Look.Choose(_filterButton, _filters.Root.Visible || _filter.Chosen.Count > 0);
+        _filterButton.Text = _filter.Count == 0 ? "" : _filter.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Look.Choose(_filterButton, _filters.Root.Visible || _filter.Count > 0);
         Look.Empty(_chips);
-        foreach (var (kind, value) in _filter.Chosen)
-        {
-            var chip = Look.Button($"CairnChip{kind}{value.Replace('.', '_')}", FilterPanel.NameOf(kind, value, alone: true), () => { _filter.Toggle(kind, value); Refresh(); _filterButton.GrabFocus(); }, on: true, icon: Look.SmallCross, size: 20);
-            chip.IconAlignment = HorizontalAlignment.Right;
-            chip.TooltipText = Texts.Get("filters.remove");
-            _chips.AddChild(chip);
-            Down(chip);
-        }
+        foreach (var (kind, value) in _filter.Chosen) Chip($"{kind}{value}", FilterPanel.NameOf(kind, value, alone: true), () => _filter.Toggle(kind, value));
+        foreach (var pick in _filter.Picks) Chip($"{pick.Kind}{pick.What}{pick.How}{(pick.Without ? "Not" : "")}", PickerScreen.NameOf(pick), () => _filter.Toggle(pick));
+        if (_filter.Words.Length > 0 && _filter.WordsFault == null) Chip("Words", _filter.Words.Length > 40 ? _filter.Words[..39] + "…" : _filter.Words, () => _filter.Type("", TimeSpan.Zero));
         _filters.Show(_runs);
         Fit();
         Ways();
     }
+
+    /// <summary>One thing that is asked, in the bar. A press takes it back.</summary>
+    private void Chip(string id, string says, Action drop)
+    {
+        var chip = Look.Button("CairnChip" + id.Replace('.', '_').Replace('|', '_').Replace('-', '_'), says, () => { drop(); Refresh(); _filterButton.GrabFocus(); }, on: true, icon: Look.SmallCross, size: 20);
+        chip.IconAlignment = HorizontalAlignment.Right;
+        chip.TooltipText = Texts.Get("filters.remove");
+        _chips.AddChild(chip);
+        Down(chip);
+    }
+
+    /// <summary>What is known of a run beside its file.</summary>
+    private static RunExtras Beside(LocalRun run) => Kept.Of(run) is var mark && mark.IsEmpty ? RunExtras.None : new RunExtras(mark.Star, mark.Note);
 
     /// <summary>The title goes when the chosen filters need its place.</summary>
     private void Fit()
@@ -294,7 +315,7 @@ internal sealed class HistoryScreen : Page
     private void ShowFilters(bool shown)
     {
         _filters.Root.Visible = shown;
-        Look.Choose(_filterButton, shown || _filter.Chosen.Count > 0);
+        Look.Choose(_filterButton, shown || _filter.Count > 0);
         Ways();
         // By mouse nothing has to be marked.
         if (shown && NControllerManager.Instance?.IsUsingDirectionalNavigation == true) _filters.First.GrabFocus();
@@ -302,7 +323,6 @@ internal sealed class HistoryScreen : Page
 
     private void ToggleFilters()
     {
-        _sorts.Visible = false;
         ShowFilters(!_filters.Root.Visible);
     }
 
@@ -368,33 +388,10 @@ internal sealed class HistoryScreen : Page
         foreach (var sort in Enum.GetValues<RunSort>())
             foreach (bool up in new[] { false, true })
             {
-                var button = Look.Button($"CairnSort{sort}{(up ? "Up" : "Down")}", SortText(sort, up), () => { SortBy(sort, up); CloseSorts(); }, size: 20);
+                var button = Look.Button($"CairnSort{sort}{(up ? "Up" : "Down")}", SortText(sort, up), () => { SortBy(sort, up); _sorting.Close(); Popup.Focus(_sortButton); }, size: 20);
                 (button.Alignment, button.SizeFlagsHorizontal) = (HorizontalAlignment.Left, SizeFlags.ExpandFill);
                 grid.AddChild(button);
             }
-    }
-
-    private void CloseSorts()
-    {
-        _sorts.Visible = false;
-        if (NControllerManager.Instance?.IsUsingDirectionalNavigation == true) _sortButton.GrabFocus();
-    }
-
-    /// <summary>
-    /// While the sort choices are open, Escape and a controller's back close them and not the screen, and so does a press anywhere else. From the window, as by
-    /// mouse nothing has the focus. The back button hears nothing meanwhile.
-    /// </summary>
-    private void SortsShown(bool shown)
-    {
-        _beside.Visible = shown;
-        if (GetWindow() is { } window)
-        {
-            bool heard = window.IsConnected(Window.SignalName.WindowInput, _windowInput);
-            if (shown && !heard) window.Connect(Window.SignalName.WindowInput, _windowInput);
-            if (!shown && heard) window.Disconnect(Window.SignalName.WindowInput, _windowInput);
-        }
-        if (shown) NHotkeyManager.Instance?.AddBlockingScreen(_sorts);
-        else NHotkeyManager.Instance?.RemoveBlockingScreen(_sorts);
     }
 
     /// <summary>A column's title: once for the most first, again for the least.</summary>
@@ -408,14 +405,13 @@ internal sealed class HistoryScreen : Page
 
     private void ToggleSorts()
     {
-        if (_sorts.Visible) { _sorts.Visible = false; return; }
         var choices = _sorts.GetChild(0).GetChildren().OfType<Button>().ToList();
         for (int i = 0; i < choices.Count; i++)
         {
             Look.Choose(choices[i], choices[i].Name == $"CairnSort{_sort}{(_ascending ? "Up" : "Down")}");
             Look.Ways(choices[i], i % 2 == 1 ? choices[i - 1] : null, i > 1 ? choices[i - 2] : null, i % 2 == 0 ? choices[i + 1] : null, i + 2 < choices.Count ? choices[i + 2] : null);
         }
-        _sorts.Visible = true;
+        _sorting.Open();
         _sorts.ResetSize();
         var under = _sortButton.GetGlobalRect();
         _sorts.GlobalPosition = new Vector2(under.End.X - _sorts.Size.X, under.End.Y + 8);

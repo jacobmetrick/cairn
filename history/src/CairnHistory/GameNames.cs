@@ -1,6 +1,7 @@
 using System.Globalization;
 using Cairn.Runs;
 using Godot;
+using MegaCrit.Sts2.Core.Assets;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
@@ -25,6 +26,7 @@ internal static class GameNames
         _language = now;
         Characters.Clear();
         Modifiers.Clear();
+        Things.Clear();
         Ends.Clear();
     }
 
@@ -64,6 +66,66 @@ internal static class GameNames
         }
         return (known.Name, known.Model == null ? null : PictureOf(known.Model));
     }
+
+    private static readonly Dictionary<(PickKind, string), PickChoice> Things = [];
+
+    /// <summary>A card, relic, potion, fight or badge, by its ID.</summary>
+    public static PickChoice Choice(PickKind kind, string id, int runs)
+    {
+        Fresh();
+        if (Things.TryGetValue((kind, id), out var known)) return known with { Runs = runs };
+        AbstractModel? model = null;
+        (string name, string group, int order) = (Entry(id), "", 0);
+        try
+        {
+            var asked = kind == PickKind.Badge ? null : ModelId.Deserialize(id);
+            model = asked == null ? null : kind switch
+            {
+                PickKind.Card => SaveUtil.CardOrDeprecated(asked),
+                PickKind.Relic => SaveUtil.RelicOrDeprecated(asked),
+                PickKind.Potion => SaveUtil.PotionOrDeprecated(asked),
+                _ => id.StartsWith("EVENT.", StringComparison.Ordinal) ? SaveUtil.EventOrDeprecated(asked) : SaveUtil.EncounterOrDeprecated(asked),
+            };
+            if (model?.Id != asked) model = null;
+            (name, group, order) = model switch
+            {
+                CardModel card => (card.TitleLocString.GetFormattedText(), OwnerOf(card), (int)card.Rarity),
+                RelicModel relic => (relic.Title.GetFormattedText(), "", (int)relic.Rarity),
+                PotionModel potion => (potion.Title.GetFormattedText(), "", (int)potion.Rarity),
+                EventModel its => (its.Title.GetFormattedText(), "event", 4),
+                EncounterModel fight => (fight.Title.GetFormattedText(), fight.RoomType.ToString().ToLowerInvariant() is "boss" or "elite" ? fight.RoomType.ToString().ToLowerInvariant() : "monster", 1),
+                _ when kind == PickKind.Badge => (BadgeName(id), "", 0),
+                _ => (name, group, 99),
+            };
+            // To show it, the game needs one that may change.
+            if (model is CardModel or RelicModel or PotionModel) model = model switch { CardModel c => c.ToMutable(), RelicModel r => r.ToMutable(), _ => ((PotionModel)model).ToMutable() };
+        }
+        catch (Exception e) { ModEntry.LogError($"No name for a {kind}: {e.GetType().Name}"); model = null; }
+        known = new PickChoice(kind, id, name.StripBbCode(), 0, model, group, order);
+        Things[(kind, id)] = known;
+        return known with { Runs = runs };
+    }
+
+    /// <summary>The character whose card it is. Empty: nobody's, such as colorless ones and curses.</summary>
+    private static string OwnerOf(CardModel card) => ModelDb.AllCharacters.FirstOrDefault(c => c.CardPool.Id == card.Pool.Id)?.Id.ToString() ?? "";
+
+    private static string BadgeName(string id)
+    {
+        foreach (string key in new[] { id + ".title", id + ".goldTitle", id + ".silverTitle", id + ".bronzeTitle" })
+            if (LocString.Exists("badges", key)) return new LocString("badges", key).GetFormattedText();
+        return Entry(id);
+    }
+
+    public static Texture2D? PictureOf(PickChoice its) => Picture(() => its.Model switch
+    {
+        RelicModel relic => relic.Icon,
+        PotionModel potion => potion.Image,
+        _ when its.Kind == PickKind.Badge => Loaded("ui/game_over_screen/badge_" + its.What.ToLowerInvariant() + ".png"),
+        _ when its.Kind == PickKind.Fight => (its.Group == "boss" ? Loaded("ui/run_history/" + its.What[(its.What.IndexOf('.') + 1)..].ToLowerInvariant() + ".png") : null) ?? Loaded("ui/run_history/" + (its.Group.Length > 0 ? its.Group : "monster") + ".png"),
+        _ => null,
+    });
+
+    private static Texture2D? Loaded(string image) => ImageHelper.GetImagePath(image) is var path && ResourceLoader.Exists(path) ? PreloadManager.Cache.GetTexture2D(path) : null;
 
     private static string CardsOf(string character)
     {

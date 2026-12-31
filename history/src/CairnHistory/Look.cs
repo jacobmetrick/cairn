@@ -81,6 +81,42 @@ internal static class Look
         foreach (string look in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color" }) button.AddThemeColorOverride(look, on || look == "font_hover_color" ? Gold : Cream);
     }
 
+    /// <summary>A small sign on something else, with a dark edge so that it is seen on any ground.</summary>
+    public static TextureRect Sign(Texture2D picture, Color color)
+    {
+        var sign = new TextureRect { Texture = picture, Modulate = color, Size = new Vector2(24, 24), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        var dark = new TextureRect { Texture = picture, SelfModulate = new Color(0, 0, 0, 0.85f), Position = new Vector2(-3, -3), Size = new Vector2(30, 30), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore, ShowBehindParent = true };
+        sign.AddChild(dark);
+        return sign;
+    }
+
+    /// <summary>A line to type in.</summary>
+    public static LineEdit Field(string name, string says, float width)
+    {
+        var field = new LineEdit { Name = name, PlaceholderText = says, AccessibilityName = says, CustomMinimumSize = new Vector2(width, 0), ClearButtonEnabled = true, MaxLength = 1000 };
+        if (ModsScreenPanel.Regular is { } font) field.AddThemeFontOverride("font", font);
+        field.AddThemeFontSizeOverride("font_size", 20);
+        field.AddThemeColorOverride("font_color", Cream);
+        field.AddThemeColorOverride("font_placeholder_color", new Color(Muted, 0.7f));
+        field.AddThemeStyleboxOverride("normal", Box(new Color(0.03f, 0.04f, 0.06f, 0.95f), Edge, 12, 6));
+        field.AddThemeStyleboxOverride("focus", Box(new Color(0, 0, 0, 0), Cream, 12, 6, 3));
+        // The arrows only pass over it. The game's confirm starts the typing, and Enter ends it.
+        field.GuiInput += e => { if (!field.IsEditing() && IsConfirm(e)) { field.AcceptEvent(); field.Edit(); } };
+        return field;
+    }
+
+    /// <summary>To write several lines on.</summary>
+    public static TextEdit Paper(string name, string says)
+    {
+        var paper = new TextEdit { Name = name, PlaceholderText = says, AccessibilityName = says, WrapMode = TextEdit.LineWrappingMode.Boundary };
+        if (ModsScreenPanel.Regular is { } font) paper.AddThemeFontOverride("font", font);
+        paper.AddThemeFontSizeOverride("font_size", 22);
+        paper.AddThemeColorOverride("font_color", Cream);
+        paper.AddThemeStyleboxOverride("normal", Box(new Color(0.03f, 0.04f, 0.06f, 0.95f), Edge, 12, 10));
+        paper.AddThemeStyleboxOverride("focus", Box(new Color(0, 0, 0, 0), Cream, 12, 10));
+        return paper;
+    }
+
     /// <summary>Text that can be pressed, without a frame until it is pointed at: a column's title, the seed.</summary>
     public static Button Plain(string name, string text, Action pressed, Color color, int size)
     {
@@ -124,6 +160,24 @@ internal static class Look
     private static Texture2D? _funnel, _open, _shut, _lines, _tiles, _person, _cross, _smallCross;
 
     public static Texture2D Funnel => _funnel ??= Draw(30, (x, y) => y is > 0.12f and < 0.88f && Math.Abs(x - 0.5f) < (y < 0.52f ? 0.42f - (y - 0.12f) * 0.85f : 0.08f) && (y < 0.76f || y - 0.76f < 0.58f - x));
+    private static Texture2D? _star, _noStar, _page;
+    public static Texture2D Star => _star ??= Draw(26, (x, y) => InStar(x, y, 0.47f));
+    public static Texture2D NoStar => _noStar ??= Draw(26, (x, y) => InStar(x, y, 0.47f) && !InStar(x, y, 0.31f));
+    /// <summary>There is a note.</summary>
+    public static Texture2D Page => _page ??= Draw(24, (x, y) => x is > 0.16f and < 0.84f && y is > 0.06f and < 0.94f && !(x is > 0.27f and < 0.73f && (Math.Abs(y - 0.28f) < 0.045f || Math.Abs(y - 0.5f) < 0.045f || Math.Abs(y - 0.72f) < 0.045f)));
+
+    private static bool InStar(float x, float y, float size)
+    {
+        // Five lines, and inside of at least four.
+        int inside = 0;
+        for (int i = 0; i < 5; i++)
+        {
+            float turn = MathF.Tau * i / 5 + MathF.PI / 2;
+            if ((x - 0.5f) * MathF.Cos(turn) + (y - 0.53f) * MathF.Sin(turn) < size * 0.382f) inside++;
+        }
+        return inside >= 4 && (x - 0.5f) * (x - 0.5f) + (y - 0.53f) * (y - 0.53f) < size * size;
+    }
+
     /// <summary>For the runs as a list, and as a grid.</summary>
     public static Texture2D Lines => _lines ??= Draw(28, (x, y) => x is > 0.1f and < 0.9f && (Math.Abs(y - 0.22f) < 0.06f || Math.Abs(y - 0.5f) < 0.06f || Math.Abs(y - 0.78f) < 0.06f));
     public static Texture2D Tiles => _tiles ??= Draw(28, (x, y) => Math.Abs(x * 3 % 1 - 0.5f) < 0.33f && Math.Abs(y * 3 % 1 - 0.5f) < 0.33f);

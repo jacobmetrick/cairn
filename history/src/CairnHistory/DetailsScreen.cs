@@ -25,21 +25,25 @@ namespace CairnHistory;
 /// </summary>
 internal sealed class DetailsScreen : Page
 {
-    public const string NodeName = "CairnDetailsScreen", CloseName = "CairnDetailsClose", SeedName = "CairnSeed", OpenName = "CairnOpenInRunHistory", SeatsName = "CairnSeats",
+    public const string NodeName = "CairnDetailsScreen", CloseName = "CairnDetailsClose", SeedName = "CairnSeed", OpenName = "CairnOpenInRunHistory", SeatsName = "CairnSeats", StarName = "CairnStar", NoteName = "CairnNote", NoteTextName = "CairnNoteText", NoteDoneName = "CairnNoteDone", NoteRemoveName = "CairnNoteRemove",
         BadgesName = "CairnBadges", ModifiersName = "CairnModifiers";
 
     private readonly HBoxContainer _seats = Look.Named(Look.Row(4), SeatsName);
     private readonly VBoxContainer _lines = Look.Column(2);
     private readonly Sheet _sheet = new();
-    private readonly Button _close, _open;
+    private readonly Button _close, _open, _star, _note;
+    private readonly Marks _marks;
+    private readonly TextEdit _text;
+    private readonly Popup _writing;
     private LocalRun? _run;
     private RunHistory? _history;
     private NRunHistoryPlayerIcon? _seat;
 
     protected override Control? InitialFocusedControl => _close;
 
-    public DetailsScreen() : base(NodeName)
+    public DetailsScreen(Marks marks) : base(NodeName)
     {
+        _marks = marks;
         var page = Look.Column(14);
         page.SetAnchorsPreset(LayoutPreset.FullRect);
         (page.OffsetLeft, page.OffsetRight, page.OffsetTop, page.OffsetBottom) = (40, -40, 20, -16);
@@ -61,12 +65,72 @@ internal sealed class DetailsScreen : Page
         // As high as the back button, which so covers nothing of the run.
         var foot = Look.Row(12);
         foot.CustomMinimumSize = new Vector2(0, 94);
-        foot.Alignment = BoxContainer.AlignmentMode.End;
         page.AddChild(foot);
+        foot.AddChild(new Control { CustomMinimumSize = new Vector2(130, 0) });
+        _star = Look.Button(StarName, "", () => Mark(m => m with { Star = !m.Star }), icon: Look.NoStar);
+        _note = Look.Plain(NoteName, "", Write, Look.Cream, 20);
+        (_note.Alignment, _note.ClipText, _note.TextOverrunBehavior, _note.SizeFlagsHorizontal) = (HorizontalAlignment.Left, true, TextServer.OverrunBehavior.TrimEllipsis, SizeFlags.ExpandFill);
+        _note.Icon = Look.Page;
+        foreach (var button in new[] { _star, _note }) { button.SizeFlagsVertical = SizeFlags.ShrinkEnd; foot.AddChild(button); }
         foot.AddChild(_open = Look.Button(OpenName, Texts.Get("details.open"), InRunHistory));
         _open.SizeFlagsVertical = SizeFlags.ShrinkEnd;
         AddBack(up: 4);
 
+        var paper = Look.Panel("CairnNotePanel", 18);
+        paper.AddThemeStyleboxOverride("panel", Look.Box(new Color(0.055f, 0.075f, 0.11f), Look.Gold, 18, 18));
+        paper.SetAnchorsAndOffsetsPreset(LayoutPreset.Center);
+        (paper.GrowHorizontal, paper.GrowVertical, paper.CustomMinimumSize) = (GrowDirection.Both, GrowDirection.Both, new Vector2(900, 420));
+        var sheet = Look.Column(12);
+        paper.AddChild(sheet);
+        sheet.AddChild(Look.Label(Texts.Get("note.title"), 26, Look.Gold, bold: true));
+        _text = Look.Paper(NoteTextName, Texts.Get("note.hint"));
+        _text.SizeFlagsVertical = SizeFlags.ExpandFill;
+        sheet.AddChild(_text);
+        sheet.AddChild(Look.Label(Texts.Get("note.private"), 17, Look.Muted, wrap: true));
+        var ends = Look.Row(12);
+        ends.Alignment = BoxContainer.AlignmentMode.End;
+        sheet.AddChild(ends);
+        ends.AddChild(Look.Button(NoteRemoveName, Texts.Get("note.remove"), () => { _text.Text = ""; _writing!.Close(); }));
+        ends.AddChild(Look.Button(NoteDoneName, Texts.Get("note.done"), () => _writing!.Close()));
+        _writing = new Popup(this, paper, shade: 0.5f);
+        // However it is closed, what was written is kept.
+        _writing.Turned += open => { if (!open) HistoryScreen.Safely("note", () => { Mark(m => m with { Note = Cairn.Runs.Plain.Note(_text.Text, RunMark.LongestNote) }); if (Visible) Popup.Focus(_note); }); };
+
+    }
+
+    // ---- What the player says of it ----
+
+    private void Mark(Func<RunMark, RunMark> change)
+    {
+        if (_run is not { } run) return;
+        var before = _marks.Of(run);
+        var after = change(before);
+        if (after.Note.Length > RunMark.LongestNote) after = after with { Note = after.Note[..RunMark.LongestNote] };
+        bool kept = after == before || _marks.Set(Marks.KeyOf(run), after with { Changed = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), Sent = false });
+        ShowMark();
+        if (!kept) _note.Text = Texts.Get("note.not_kept");
+    }
+
+    private void ShowMark()
+    {
+        if (_run is not { } run) return;
+        var mark = _marks.Of(run);
+        _star.Icon = mark.Star ? Look.Star : Look.NoStar;
+        Look.Choose(_star, mark.Star);
+        foreach (string look in new[] { "icon_normal_color", "icon_focus_color", "icon_hover_color", "icon_pressed_color" }) _star.AddThemeColorOverride(look, mark.Star ? Look.Gold : Colors.White);
+        _star.AccessibilityName = _star.TooltipText = Texts.Get(mark.Star ? "marked.unstar" : "marked.star_it");
+        _note.Text = mark.Note.Length > 0 ? mark.Note.ReplaceLineEndings("  ") : Texts.Get("note.add");
+        _note.TooltipText = mark.Note;
+    }
+
+    private void Write()
+    {
+        if (_run is not { } run) return;
+        _text.Text = _marks.Of(run).Note;
+        _writing.Open();
+        _text.GrabFocus();
+        _text.SetCaretLine(_text.GetLineCount() - 1);
+        _text.SetCaretColumn(_text.GetLine(_text.GetLineCount() - 1).Length);
     }
 
     // ---- The run ----
@@ -75,6 +139,7 @@ internal sealed class DetailsScreen : Page
     public void Show(LocalRun run)
     {
         _run = run;
+        ShowMark();
         (_history, _seat) = (null, null);
         Look.Empty(_seats);
         _sheet.Clear();

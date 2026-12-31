@@ -1,7 +1,7 @@
 # Cairn History: a mod of its own for the run history
 
-**State, 2026-12-30: agreed with the user, and step H1 is built** (`history/`), tried by the user, and changed after that (section 7). Checked in the game on v0.111.1, v0.114.0 and v0.115.0 with 1,000 real runs, by mouse and keyboard, in English and Chinese. Scrolling takes about 1 ms a step, a filter 10 to 27 ms, opening a run 50 to 100 ms.
-Not tried yet: a real controller. The user's idea: the screen planned as part of Cairn Sync (`server-design/claude-server-plan-2.md`, phase 9) becomes a fourth mod, useful without the others.
+**State, 2026-12-31: agreed with the user. H1 is built** (`history/`), tried by the user, and changed after that (section 7). **H2 is built** (section 8), to be looked at by the user. Checked in the game on v0.111.1, v0.114.0 and v0.115.0 with 1,000 real runs, by mouse and keyboard, in English and Chinese. Scrolling takes about 1 ms a step, a filter 10 to 27 ms, opening a run 50 to 100 ms.
+The user's idea: the screen planned as part of Cairn Sync (`server-design/claude-server-plan-2.md`, phase 9) becomes a fourth mod, useful without the others.
 What the user has asked for is marked (U); the rest is a proposal.
 
 ## 1. Four mods, each useful alone (U)
@@ -109,3 +109,12 @@ H1 and H2 already make a mod that could be released alone. **Each Workshop uploa
 - **Runs of a mod that is off** are shown with names made from the IDs. With the mod on, everything is as in the game. Tried with a Downfall run, both ways.
 - **Runs of a newer game version** are shown as far as this version knows them, and their files are left alone. The game's own page renames such a file to `.corrupt`, so "Open in Run History" isn't offered for them.
 - **Importing tapes, opening links and playing** come with H3. Until then they are on the game's page, one press from a run's details.
+
+## 8. H2 as built (2026-12-31)
+
+- **The picker** is a page of its own, with a tab each for cards, relics, potions, fights and events, and badges. Above the tiles stands what became of them: in the final deck, taken, skipped, had at any time, bought, removed, upgraded; used for potions; met or ended the run for fights. "Runs without it" turns a choice around.
+  Below each tile stands in how many runs it is, and at the foot how many runs fit. Several choices must all fit, or any of them.
+- **Only what the player's own runs hold can be chosen,** which also spoils nothing.
+- **Search words** are typed at the top of the filters and work at once. They are read by the code the server uses (`src/Cairn.Runs/RunWords.cs`). Names are the game's English IDs, as in cairn-cli.
+- **More filters:** length, game version, starred, with a note. "Has a tape" comes with H3, "Computer" with H4.
+- **Stars and notes** are on a run's page beside the back button, and as small signs in the list and the grid. Notes hold 2,000 characters, as on the server.

@@ -10,13 +10,29 @@ namespace CairnPlayback;
 /// </summary>
 internal static partial class UiCheck
 {
+    /// <summary>The same for a box of several lines, which the keys reach as soon as it has the focus. What it held stays.</summary>
+    private static async Task<string?> WriteAsync(TextEdit paper, string text)
+    {
+        paper.GrabFocus();
+        await Frames(2);
+        foreach (var rune in text.EnumerateRunes())
+        {
+            foreach (bool down in new[] { true, false }) paper.GetViewport().PushInput(new InputEventKey { Unicode = down ? rune.Value : 0, Pressed = down });
+            await Frames(1);
+        }
+        if (!paper.IsVisibleInTree()) return $"{paper.Name} is gone after the typing";
+        Write($"  {paper.Name} holds \"{paper.Text}\"");
+        return null;
+    }
+
     private static async Task<string?> TypeInAsync(string arg)
     {
         // TEXT may hold colons (an address with a port), so only the first one and a last ":cancel" count.
         bool cancel = arg.EndsWith(":cancel", StringComparison.Ordinal);
         var a = (cancel ? arg[..^7] : arg).Split(':', 2);
-        if (Find<LineEdit>(a[0]) is not { } field) return $"no text box {a[0]}";
         string text = (a.ElementAtOrDefault(1) ?? "").Replace('+', ' ');
+        if (Find<TextEdit>(a[0]) is { } paper) return await WriteAsync(paper, text);
+        if (Find<LineEdit>(a[0]) is not { } field) return $"no text box {a[0]}";
         field.GrabFocus();
         await Frames(2);
         if (field.GetViewport().GuiGetFocusOwner() != field) return $"{a[0]} did not take the focus";

@@ -8,11 +8,15 @@ public class RunsTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.FromUnixTimeSeconds(MadeUp.Noon);
 
-    private static LocalRun Run(string file = "1.run", int daysAgo = 0, string character = "CHARACTER.IRONCLAD", RunOutcome outcome = RunOutcome.Victory, string mode = "standard", bool custom = false, int ascension = 0, int players = 1, int? cards = 10, string[]? modifiers = null) =>
-        new(file, new RunSummary
+    private static LocalRun Run(string file = "1.run", int daysAgo = 0, string character = "CHARACTER.IRONCLAD", RunOutcome outcome = RunOutcome.Victory, string mode = "standard", bool custom = false, int ascension = 0, int players = 1, int? cards = 10, string[]? modifiers = null, int seconds = 0, string version = "") =>
+        Of(file, new RunSummary
         {
-            Seed = "S", StartTime = MadeUp.Noon - daysAgo * 86400L, Characters = Enumerable.Repeat(character, players).ToArray(), Outcome = outcome, Mode = mode, Custom = custom, Ascension = ascension,
-        }, character, null, cards, 1, 0, modifiers ?? []);
+            Seed = "S", StartTime = MadeUp.Noon - daysAgo * 86400L, Characters = Enumerable.Repeat(character, players).ToArray(), Outcome = outcome, Mode = mode, Custom = custom, Ascension = ascension, RunTimeSeconds = seconds, GameVersion = version,
+        }, character, cards, modifiers ?? []);
+
+    private static LocalRun Of(string file, RunSummary summary, string character, int? cards, string[] modifiers) => new(file, summary, character, null, cards, 1, 0, modifiers) { Record = new RunRecord(summary, null) };
+
+    private static LocalRun Story(string seed, string offered = "CARD.LEFT_ONE", string fight = "ENCOUNTER.AMBUSH") => LocalRun.Of(seed + ".run", new MadeUp { Story = true, Seed = seed, Offered = offered, Fight = fight }.RunFile(), [])!;
 
     [Fact]
     public void A_run_file_gives_the_players_own_seat()
@@ -129,6 +133,102 @@ public class RunsTests
         Assert.Equal([false, true, false], new[] { plain, both, other }.Select(r => filter.Fits(r, Now)));
         filter.Toggle(FilterKind.Modifier, "MODIFIER.B");
         Assert.Equal([false, true, true], new[] { plain, both, other }.Select(r => filter.Fits(r, Now)));
+    }
+
+    [Fact]
+    public void Length_and_game_version()
+    {
+        LocalRun[] runs = [Run(seconds: 19 * 60 + 59, version: "v0.111.0"), Run(seconds: 20 * 60, version: "v0.111.1"), Run(seconds: 5 * 3600, version: "v0.99.2"), Run(seconds: 5 * 3600)];
+        Assert.Equal(["0-20", "20-40", "90-"], RunFilter.Values(FilterKind.Length, runs));
+        Assert.Equal(["v0.111", "v0.99"], RunFilter.Values(FilterKind.Version, runs));
+        var filter = new RunFilter();
+        filter.Toggle(FilterKind.Version, "v0.111");
+        filter.Toggle(FilterKind.Length, "20-40");
+        Assert.Equal([false, true, false, false], runs.Select(r => filter.Fits(r, Now)));
+    }
+
+    [Fact]
+    public void Picks_all_or_any_with_or_without()
+    {
+        LocalRun[] runs = [Story("A"), Story("B", offered: "CARD.OTHER"), Story("C", fight: "ENCOUNTER.AXEBOTS")];
+        RunPick left = new(PickKind.Card, "CARD.LEFT_ONE", PickHow.Skipped), axes = new(PickKind.Fight, "ENCOUNTER.AXEBOTS", PickHow.Met);
+        var filter = new RunFilter();
+        string Found() => string.Concat(runs.Where(filter.Ask(Now, _ => RunExtras.None)).Select(r => r.Summary.Seed));
+        filter.Toggle(left);
+        Assert.Equal("AC", Found());
+        filter.Toggle(axes);
+        Assert.Equal("C", Found());
+        filter.AnyPick = true;
+        Assert.Equal("AC", Found());
+        filter.Toggle(left);
+        filter.Toggle(axes);
+        filter.Toggle(left with { Without = true });
+        Assert.Equal("B", Found());
+        Assert.Equal(1, filter.Count);
+        filter.Clear();
+        Assert.Equal(("ABC", 0, false), (Found(), filter.Count, filter.AnyPick));
+    }
+
+    [Fact]
+    public void Counts_runs_and_not_copies()
+    {
+        LocalRun[] runs = [Story("A"), Story("B", offered: "CARD.OTHER"), Story("C", fight: "ENCOUNTER.AXEBOTS")];
+        Assert.Equal(3, RunPick.Count(runs, PickKind.Card, PickHow.AtEnd)["CARD.STRIKE"]);
+        Assert.Equal((2, 1), (RunPick.Count(runs, PickKind.Card, PickHow.Skipped)["CARD.LEFT_ONE"], RunPick.Count(runs, PickKind.Card, PickHow.Skipped)["CARD.OTHER"]));
+        Assert.Equal(1, RunPick.Count(runs, PickKind.Fight, PickHow.Met)["ENCOUNTER.AXEBOTS"]);
+        // What is counted is what the pick finds.
+        foreach (var kind in Enum.GetValues<PickKind>())
+            foreach (var how in RunPick.HowsOf(kind))
+                foreach (bool plus in new[] { false, true })
+                    foreach (var (what, count) in RunPick.Count(runs, kind, how, plus && kind == PickKind.Card))
+                        Assert.Equal(count, runs.Count(r => new RunQuestion([new RunPick(kind, what, how, plus && kind == PickKind.Card).Asked]).Fits(r.Record)));
+    }
+
+    [Fact]
+    public void Words_change_nothing_until_they_are_understood()
+    {
+        LocalRun[] runs = [Run(ascension: 10), Run(ascension: 2)];
+        var filter = new RunFilter();
+        filter.Type("asc:5-", TimeSpan.Zero);
+        Assert.Equal((1, 1), (filter.Count, runs.Count(r => filter.Fits(r, Now))));
+        filter.Type("asc:hi", TimeSpan.Zero);
+        Assert.Equal((0, 2, WordsFault.Number), (filter.Count, runs.Count(r => filter.Fits(r, Now)), filter.WordsFault!.Fault));
+    }
+
+    [Fact]
+    public void Stars_and_notes_are_kept_and_found()
+    {
+        string? file = null;
+        var marks = new Marks(() => file, text => { file = text; return true; });
+        LocalRun one = Run("1.run"), two = Run("2.run", daysAgo: 1);
+        Assert.True(marks.Of(one).IsEmpty);
+        Assert.True(marks.Set(Marks.KeyOf(one), new RunMark(Star: true, Note: "So \"close\"\n很近", Changed: 5)));
+        var again = new Marks(() => file, _ => false);
+        Assert.Equal(new RunMark(true, "So \"close\"\n很近", 5), again.Of(one));
+        Assert.False(again.Set(Marks.KeyOf(two), new RunMark(Star: true))); // could not be written
+        Assert.True(again.Of(two).IsEmpty);
+
+        var filter = new RunFilter();
+        filter.Toggle(FilterKind.Marked, RunFilter.Note);
+        RunExtras Beside(LocalRun run) => marks.Of(run) is var mark ? new RunExtras(mark.Star, mark.Note) : RunExtras.None;
+        Assert.Equal([true, false], new[] { one, two }.Select(filter.Ask(Now, Beside)));
+        filter.Clear();
+        filter.Type("-star:yes", TimeSpan.Zero);
+        Assert.Equal([false, true], new[] { one, two }.Select(filter.Ask(Now, Beside)));
+
+        // An emptied one stays until the server knows of it.
+        marks.Set(Marks.KeyOf(one), new RunMark(Changed: 6));
+        Assert.Single(marks.All);
+        marks.Set(Marks.KeyOf(one), new RunMark(Changed: 6, Sent: true));
+        Assert.Empty(marks.All);
+    }
+
+    [Fact]
+    public void A_broken_file_of_notes_is_never_written_over()
+    {
+        var marks = new Marks(() => "{ \"1|S\": { \"star\": tr", _ => throw new InvalidOperationException("written"));
+        Assert.True(marks.Broken);
+        Assert.False(marks.Set("1|S", new RunMark(Star: true)));
     }
 
     [Fact]

@@ -13,6 +13,8 @@
   <ItemGroup>
     <Compile Include="../../src/CairnHistory/LocalRuns.cs" Link="History/LocalRuns.cs" />
     <Compile Include="../../src/CairnHistory/RunFilter.cs" Link="History/RunFilter.cs" />
+    <Compile Include="../../src/CairnHistory/Picks.cs" Link="History/Picks.cs" />
+    <Compile Include="../../src/CairnHistory/Marks.cs" Link="History/Marks.cs" />
     <Compile Include="../../src/CairnHistory/ListColumns.cs" Link="History/ListColumns.cs" />
     <!-- Made-up run files: the server tests' own. -->
     <Compile Include="../../../server/tests/Cairn.Server.Tests/MadeUp.cs" Link="MadeUp.cs" />

@@ -9,9 +9,14 @@ The mod that shows all runs in one list, with filters and a run's details. Mod I
   has: Godot calls nothing else on a class without generated code. One pair for each stack of screens (main menu, a run's compendium), and new ones after a change of language.
 - **The runs** (`LocalRuns`): the game's `.run` files as they are (`../src/Cairn.Mods/GameRunFiles.Game.cs`), read by the reader the server uses (`../src/Cairn.Runs/`), four at a time in the background and once in a
   launch. 1,000 real ones take 1 to 2 s, so there is no index on disk.
-- **The list and the grid** (`RunTable`, `RunGrid`, both a `RunView`): only what is in view exists. Each takes the focus as a whole. Which columns fit is `ListColumns`. The grid fills the game's own face (`NRunHistoryPlayerIcon`)
+- **The list and the grid** (`RunTable`, `RunGrid`, both a `RunView`, which is a `TileView<T>`): only what is in view exists. Each takes the focus as a whole. Which columns fit is `ListColumns`. The grid fills the game's own face (`NRunHistoryPlayerIcon`)
   itself, as the game does it only from a whole run file, and draws the coloured line around the head (`Outline`), made once from each head's picture, so that characters of mods have one too. One line of it takes 4 to 6 ms, making them all 0.2 s, once.
 - **Filters** (`RunFilter`): any of the values chosen of one kind, and that for every kind. Only values that the runs have are offered. A custom game is the mode `custom`, as on the server.
+- **The picker** (`PickerScreen`, `PickTiles`): cards, relics, potions, fights and badges to find runs by, from what the profile's own runs hold, with what became of them (`Picks.cs`). Real cards are the game's `NCard`, moved and never pressed.
+- **Search** is `../src/Cairn.Runs/`, shared with the server: `RunWords` reads what is typed, `RunCondition` says what names mean, `RunQuestion` answers in memory from each run's `RunRecord`. The server's tests ask both the same table of questions (`SearchCases`).
+  A pick is such a condition too. Change the meaning of a search there only.
+- **Stars and notes** (`Marks`): `marks.json` in the mod's storage, by the run's start and seed. A file that can't be read is never written over. An emptied mark stays until Cairn Sync has sent it.
+- **What lies over a page** is a `Popup`: Escape and a press beside it close it and not the page.
 - **Details** (`DetailsScreen`): shown with the game's own nodes (seats, floors, badges, relics, potions, cards), each part on its own, so that one the game can't show takes only itself away. `Sheet` lays them out and draws them
   as small as it takes for all to be on the screen, for one picture of the whole run.
 - **The watermark** (`Watermark`): the game's version label, hidden while a page is shown and put back after it.
@@ -21,10 +26,10 @@ The mod that shows all runs in one list, with filters and a run's details. Mod I
 - **What a mod that is off had made** (characters, cards, modifiers) is named after its ID (`GameNames.Entry`), as the game calls all of them "Deprecated".
 - **Never logged:** account IDs, seeds, file paths.
 - **Texts:** English and Chinese in `src/CairnHistory/Texts/`, as in the other mods. Names of characters, fights, cards and modes are the game's.
-- **Game-free parts** have unit tests in `tests/CairnHistory.Tests`: `LocalRuns` with `LocalRun`, `RunFilter`, `ListColumns`.
+- **Game-free parts** have unit tests in `tests/CairnHistory.Tests`: `Marks`, `Picks`, `LocalRuns` with `LocalRun`, `RunFilter`, `ListColumns`.
 
 T0: `powershell -ExecutionPolicy Bypass -File history\t0.ps1` (about 25 s).
 
 **In a test copy of the game:** `history\build.ps1 -GamePath … -OutDir DIR`, then the folder into the env's `game\mods`, beside Playback, whose UI script drives the screen:
-`--cairn-ui=profile:1,open,wait:3,click:CairnFilterButton,click:CairnFilterModecustom,click:CairnRow1,…` (`click:CairnView` goes between list and grid, and the copy keeps what was on; `CairnFace1` is the grid's first; `CairnRow1` is the first row while the list is at its top; `open` reports a failure, as it waits for the game's own page). Test keys with `kbmode` and `key:Space` (the game's select in that mode, not Enter), `overlayfocus` (it fails but writes what has the focus), and one game window at a time: only the one in front takes keys. Also try it during a run and in the menu after one: `…,import:TAPE,replay,step,pause,pausepress:Compendium,click:RunHistoryButton,…,nav:ui_cancel,…,quit,menu,click:RunHistoryButton`.
+`--cairn-ui=profile:1,open,wait:3,click:CairnFilterButton,click:CairnFilterModecustom,click:CairnRow1,…` (`click:CairnView` goes between list and grid, and the copy keeps what was on; `CairnFace1` is the grid's first; `CairnRow1` is the first row while the list is at its top; `open` reports a failure, as it waits for the game's own page). `typein:NODE:TEXT` types into the search words (`CairnSearchWords`) and the note (`CairnNoteText`). Test keys with `kbmode` and `key:Space` (the game's select in that mode, not Enter), `overlayfocus` (it fails but writes what has the focus), and one game window at a time: only the one in front takes keys. Also try it during a run and in the menu after one: `…,import:TAPE,replay,step,pause,pausepress:Compendium,click:RunHistoryButton,…,nav:ui_cancel,…,quit,menu,click:RunHistoryButton`.
 Run files of a Steam account can't be opened there, as Steam is off: set `platform_type` to `none` and the player's ID to 1 in the copies.

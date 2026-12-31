@@ -9,11 +9,13 @@ internal sealed class RunTable : RunView
     public const string NodeName = "CairnRunList";
     private const float RowHeight = 58, HeadHeight = 46;
 
-    private sealed class Row(Control root, Panel back, TextureRect icon, Dictionary<ColumnKey, Label> cells) : Item
+    private sealed class Row(Control root, Panel back, TextureRect icon, Dictionary<ColumnKey, Label> cells, TextureRect star, TextureRect note) : Item
     {
         public override Control Root => root;
         public Panel Back => back;
         public TextureRect Icon => icon;
+        public TextureRect Star => star;
+        public TextureRect Note => note;
         public Dictionary<ColumnKey, Label> Cells => cells;
     }
 
@@ -113,7 +115,11 @@ internal sealed class RunTable : RunView
             root.AddChild(label);
             cells[key] = label;
         }
-        return new Row(root, back, icon, cells);
+        var (star, note) = (Look.Sign(Look.Star, Look.Gold), Look.Sign(Look.Page, Look.Cream));
+        (star.Position, note.Position) = (new Vector2(0, 2), new Vector2(2, RowHeight - 26));
+        root.AddChild(star);
+        root.AddChild(note);
+        return new Row(root, back, icon, cells, star, note);
     }
 
     private void Place(Row row)
@@ -130,6 +136,8 @@ internal sealed class RunTable : RunView
     protected override void Write(Item item, LocalRun run)
     {
         var row = (Row)item;
+        var mark = HistoryScreen.Kept.Of(run);
+        (row.Star.Visible, row.Note.Visible) = (mark.Star, mark.Note.Length > 0);
         row.Icon.Texture = GameNames.Character(run.Character).Icon;
         var (result, color) = GameNames.Result(run.Summary.Outcome);
         foreach (var (key, cell) in row.Cells)
