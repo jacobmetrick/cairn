@@ -25,7 +25,7 @@ internal abstract class Page : NSubmenu
 
     /// <summary>The game's back button. What is added after it stands over it.</summary>
     /// <param name="up">How far its foot is from the screen's, less than on the game's screens.</param>
-    protected void AddBack(float up = 14)
+    protected void AddBack(float up)
     {
         var back = Look.Named(PreloadManager.Cache.GetScene(SceneHelper.GetScenePath("ui/back_button")).Instantiate<NBackButton>(), "BackButton");
         float down = -up - back.OffsetBottom;

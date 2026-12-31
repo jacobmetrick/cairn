@@ -8,7 +8,7 @@ namespace CairnHistory;
 /// </summary>
 internal sealed class Sheet
 {
-    private const float Smallest = 0.62f, Step = 0.02f, RowGap = 18, BlockGap = 56;
+    private const float Smallest = 0.62f, Step = 0.02f, RowGap = 18, BlockGap = 56, LineGap = 6;
 
     /// <param name="Whole">One wide thing, drawn smaller if it doesn't fit, instead of things that go on in the next line.</param>
     private sealed record Block(Control? Title, IReadOnlyList<Control> Items, float Gap, bool Whole);
@@ -118,7 +118,7 @@ internal sealed class Sheet
         foreach (var item in block.Items)
         {
             var size = SizeOf(item);
-            if (at > 0 && at + size.X > width) { at = 0; y += line + block.Gap; line = 0; }
+            if (at > 0 && at + size.X > width) { at = 0; y += line + Math.Min(block.Gap, LineGap); line = 0; }
             (item.Position, item.Size) = (new Vector2(x + at, y), size);
             at += size.X + block.Gap;
             line = Math.Max(line, size.Y);

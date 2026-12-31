@@ -70,14 +70,14 @@ internal sealed class DetailsScreen : Page
 
         page.AddChild(_sheet.Root);
 
-        // Beside the back button, which so covers nothing of the run.
+        // As high as the back button, which so covers nothing of the run.
         var foot = Look.Row(12);
-        foot.CustomMinimumSize = new Vector2(0, 76);
+        foot.CustomMinimumSize = new Vector2(0, 94);
         foot.Alignment = BoxContainer.AlignmentMode.End;
         page.AddChild(foot);
         foot.AddChild(_open = Look.Button(OpenName, Texts.Get("details.open"), InRunHistory));
         _open.SizeFlagsVertical = SizeFlags.ShrinkEnd;
-        AddBack();
+        AddBack(up: 4);
 
         // Over all of the page: a press beside the drawer closes it.
         _outside.SetAnchorsPreset(LayoutPreset.FullRect);
