@@ -84,6 +84,25 @@ public sealed class ConnectionTests
         Assert.DoesNotContain(_log, l => l.Contains("token") || l.Contains("my.org") || l.Contains("Alice"));
     }
 
+    [Fact]
+    public async Task Only_who_wants_links_asks_for_that_right()
+    {
+        _servers.Features = ["links", "search"];
+        var c = Open();
+        var connector = Connector(c);
+        await connector.ConnectAsync(One, "cairn.my.org");
+        Assert.Equal((false, null), (_servers.Asked!.Links, c.Of(One)!.Links));
+        await connector.ConnectAsync(One, "cairn.my.org", links: true);
+        Assert.Equal((true, true), (_servers.Asked.Links, Open().Of(One)!.Links));
+        Assert.Equal(["new-token"], _servers.SignedOut); // the first one isn't needed any more
+        c.MarkEnded(One, "new-token");
+        await connector.ConnectAsync(One, "cairn.my.org");
+        Assert.True(c.Of(One)!.Links); // who had it keeps it
+        _servers.Features = [];
+        await connector.ConnectAsync(Two, "cairn.my.org", links: true);
+        Assert.Equal((false, false), (_servers.Asked.Links, c.Of(Two)!.Links));
+    }
+
     [Theory]
     [InlineData("", "connect.bad_address")]
     [InlineData("a b", "connect.bad_address")]
@@ -207,7 +226,9 @@ public sealed class ConnectionTests
         public IServerApi Files(Connection connection) => throw new NotSupportedException();
         public IChangesApi Changes(Connection connection) => throw new NotSupportedException();
         public ISignInApi SignIn(string server) => this;
-        public Task<string> ServerIdAsync(string server, CancellationToken cancel) { Calls++; return Fails != null ? throw Fails : Task.FromResult("server-id"); }
+        public string[] Features = [];
+        public ILinksApi Links(Connection connection) => throw new NotSupportedException();
+        public Task<ServerLimits> InfoAsync(string server, CancellationToken cancel) { Calls++; return Fails != null ? throw Fails : Task.FromResult(new ServerLimits { ServerId = "server-id", Features = Features }); }
         public Task SignOutAsync(Connection c, CancellationToken cancel) { if (SignOutFails) throw new ServerException("", 0, ""); SignedOut.Add(c.Token); return Task.CompletedTask; }
 
         public Task<SignInStarted> StartSignInAsync(SignInRequest request, CancellationToken cancel)

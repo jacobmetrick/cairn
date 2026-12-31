@@ -21,7 +21,9 @@ internal sealed record SyncState(int Waiting, string? Problem, int Earlier = 0, 
 /// </summary>
 /// <param name="own">This mod's storage.</param>
 /// <param name="recorder">The Recorder's, read only; null when it isn't installed.</param>
-internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, IRunHistory history, Connections connections, IServers servers, Action<string> log)
+/// <param name="cairnHistory">Cairn History's, for its stars and notes; read only as well.</param>
+/// <param name="newest">How many tapes of other computers to copy, or null: all.</param>
+internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, IRunHistory history, Connections connections, IServers servers, Action<string> log, Func<IModFiles?>? cairnHistory = null, Func<int?>? newest = null)
 {
     private const string Tapes = "tapes";
     /// <summary>The Recorder compresses a finished tape once more, a moment later. Until then the tape waits this long, once.</summary>
@@ -40,8 +42,11 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
     private readonly HashSet<(GameProfile, string)> _justEnded = new();
     private readonly Dictionary<GameProfile, bool> _answers = new();
     private readonly HashSet<string> _gone = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Copies> _copies = new(StringComparer.Ordinal);
 
     public event Action? Changed;
+    /// <summary>What <see cref="CopiesOf"/> has is another now. On any thread.</summary>
+    public event Action? CopiesChanged;
 
     public SyncState StateOf(GameProfile profile) { lock (_states) return _states.GetValueOrDefault(profile) ?? new SyncState(0, null); }
 
@@ -67,6 +72,71 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
         lock (_gone) _gone.Add(userId);
         Look();
     }
+
+    /// <summary>The copies of a user, the same ones for everybody who asks. Null: they can't be used now.</summary>
+    public Copies? CopiesOf(string userId)
+    {
+        lock (_copies)
+        {
+            if (_copies.TryGetValue(userId, out var its)) return its;
+            if (Copies.Open(own, userId) is { } opened) return _copies[userId] = opened;
+            return null;
+        }
+    }
+
+    /// <summary>The player wants a run's tapes here now, though they aren't among the newest.</summary>
+    /// <returns>The key of the text that says why not, or null: they are here.</returns>
+    public async Task<string?> FetchAsync(Connection connection, string run, CancellationToken cancel)
+    {
+        try
+        {
+            if (CopiesOf(connection.UserId) is not { } copies) return "sync.storage";
+            bool all = await copies.FetchTapesOfAsync(servers.Changes(connection), run, cancel).ConfigureAwait(false);
+            CopiesChanged?.Invoke();
+            return all ? null : "fetch.gone";
+        }
+        catch (ServerException e) { log($"A tape could not be fetched: {(e.Reason.Length > 0 ? e.Reason : "status " + e.Status)}"); return Now(ProblemOf(e)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log($"A tape could not be kept: {e.GetType().Name}"); return "sync.storage"; }
+    }
+
+    /// <summary>The public link of a tape: the one there is, or a new one.</summary>
+    /// <param name="name">As <see cref="Copies.Describe"/> gives it.</param>
+    /// <param name="end">Withdraw all there are instead.</param>
+    /// <returns>The address, or the key of the text that says why there is none.</returns>
+    public async Task<(string? Url, string? Problem)> LinkAsync(Connection connection, string run, string name, bool end, CancellationToken cancel)
+    {
+        try
+        {
+            if (CopiesOf(connection.UserId)?.TapeNamed(run, name) is not { } tape) return (null, "link.not_there");
+            if (!(await servers.Changes(connection).GetLimitsAsync(cancel).ConfigureAwait(false)).Features.Contains("links")) return (null, "link.none_here");
+            var links = servers.Links(connection);
+            var its = (await links.ListLinksAsync(cancel).ConfigureAwait(false)).Where(l => l.TapeId == tape).ToList();
+            if (end)
+            {
+                foreach (var link in its) await links.WithdrawLinkAsync(link.LinkId, cancel).ConfigureAwait(false);
+                return (null, null);
+            }
+            string url = (its.Find(l => l.ForGood) ?? await links.CreateLinkAsync(tape, cancel).ConfigureAwait(false)).Url;
+            // It goes into the clipboard and to other people, so it is one of this server's addresses or none.
+            return Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || servers.AllowHttp && uri.Scheme == Uri.UriSchemeHttp) ? (uri.AbsoluteUri, null) : (null, "now.failed");
+        }
+        catch (ServerException e)
+        {
+            log($"No link: {(e.Reason.Length > 0 ? e.Reason : "status " + e.Status)}");
+            return (null, e.Reason switch { "RIGHT_MISSING" => "link.sign_in", "NOT_SHAREABLE" => "link.not_shareable", "NOT_FOUND" => "link.not_there", _ => Now(ProblemOf(e)) });
+        }
+    }
+
+    /// <summary>What the player asked for just now isn't tried again by itself.</summary>
+    private static string Now(string problem) => problem switch { "sync.away" => "now.away", "sync.failed" => "now.failed", _ => problem };
+
+    private static string ProblemOf(ServerException e) => e switch
+    {
+        { Status: 401 } => "sync.ended",
+        { Reason: "CLIENT_TOO_OLD" } => "sync.too_old",
+        { Status: 0 } => "sync.away",
+        _ => "sync.failed",
+    };
 
     /// <summary>A run has just ended: the Recorder closes its tape, and compresses it once more, in the moments after.</summary>
     /// <param name="runFile">The game's name of its <c>.run</c>. It is new even if the run began before the profile was connected.</param>
@@ -112,7 +182,12 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
         SyncedTapes.Map(own, connected.Select(c => (c.Profile, c.Connection.UserId)));
         List<string> gone;
         lock (_gone) { gone = _gone.Except(connected.Select(c => c.Connection.UserId)).ToList(); _gone.Clear(); }
-        foreach (string user in gone) Copies.Clear(own, user);
+        foreach (string user in gone)
+        {
+            lock (_copies) if (_copies.Remove(user, out var its)) its.Close();
+            Copies.Clear(own, user);
+        }
+        if (gone.Count > 0) CopiesChanged?.Invoke();
         if (connected.Count == 0) return Next.Nothing;
         bool all = _all;
         _all = false;
@@ -124,7 +199,9 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
         foreach (var (profile, connection) in connected)
         {
             if (connection.Ended) { Say(profile, StateOf(profile) with { Problem = "sync.ended" }); continue; }
-            var its = await SyncAsync(profile, connection, tapes, names.Where(n => profile.Equals(owners.GetValueOrDefault(n))).ToList(), unmatched, all, cancel).ConfigureAwait(false);
+            // A user who has several of this computer's profiles has the runs of all of them here.
+            var runs = connected.Where(c => c.Connection.UserId == connection.UserId).SelectMany(c => history.Names(c.Profile)).ToHashSet(StringComparer.Ordinal);
+            var its = await SyncAsync(profile, connection, tapes, names.Where(n => profile.Equals(owners.GetValueOrDefault(n))).ToList(), unmatched, runs, all, cancel).ConfigureAwait(false);
             if (its > next) next = its;
         }
         // Those that failed are looked at again as they were.
@@ -132,7 +209,7 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
         return next;
     }
 
-    private async Task<Next> SyncAsync(GameProfile profile, Connection connection, IModFiles? tapes, List<string> names, int unmatched, bool all, CancellationToken cancel)
+    private async Task<Next> SyncAsync(GameProfile profile, Connection connection, IModFiles? tapes, List<string> names, int unmatched, HashSet<string> here, bool all, CancellationToken cancel)
     {
         if (Ledger.Open(own, connection.UserId) is not { } ledger)
         {
@@ -190,9 +267,16 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
             // What could not be read, or has no room there, may work later.
             if (left > 0) next = Next.Retry;
             // Also for a second profile of the same user, where nothing is left to do: a token ends after 90 days without use.
-            if (Copies.Open(own, connection.UserId) is not { } copies) problem ??= "sync.storage";
-            else if (await copies.UpdateAsync(servers.Changes(connection), tapes, Tapes, cancel).ConfigureAwait(false) is var (came, went) && came + went > 0)
-                log($"{came} tape(s) of other computers came, {went} went, for {Connections.KeyOf(profile)}.");
+            if (CopiesOf(connection.UserId) is not { } copies) problem ??= "sync.storage";
+            else
+            {
+                var server = servers.Changes(connection);
+                var (came, went, news) = await copies.UpdateAsync(server, tapes, Tapes, here.Contains, newest?.Invoke(), () => CopiesChanged?.Invoke(), cancel).ConfigureAwait(false);
+                if (came + went > 0) log($"{came} file(s) of other computers came, {went} went, for {Connections.KeyOf(profile)}.");
+                int marks = await copies.SendMarksAsync(server, cairnHistory?.Invoke(), cancel).ConfigureAwait(false);
+                if (marks > 0) log($"Sent the stars and notes of {marks} run(s) of {Connections.KeyOf(profile)}.");
+                if (came + went + marks > 0 || news) CopiesChanged?.Invoke();
+            }
         }
         catch (ServerException e) when (e.Status == 401)
         {
@@ -201,7 +285,7 @@ internal sealed partial class Syncer(IModFiles own, Func<IModFiles?> recorder, I
         }
         catch (ServerException e)
         {
-            problem = e.Reason == "CLIENT_TOO_OLD" ? "sync.too_old" : e.Status == 0 ? "sync.away" : "sync.failed";
+            problem = ProblemOf(e);
             // A newer version comes with the next launch at the earliest.
             if (e.Reason != "CLIENT_TOO_OLD") next = Next.Retry;
             log($"Sending stopped: {(e.Reason.Length > 0 ? e.Reason : "status " + e.Status)}");

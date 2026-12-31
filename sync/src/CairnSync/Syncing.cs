@@ -22,9 +22,11 @@ internal static class Syncing
         if (Connections.All().Count > 0) Dismissals.Connected();
         // The PC's name is what the server's page and its list of computers show, so that the player knows which is which.
         Connector = new Connector(Connections, servers, version, System.Environment.MachineName, ModEntry.Log);
-        Syncer = new Syncer(SyncStorage.Files, () => ModFiles.SiblingStorage("CairnRecorder"), new GameHistory(), Connections, servers, ModEntry.Log);
+        Syncer = new Syncer(SyncStorage.Files, () => ModFiles.SiblingStorage("CairnRecorder"), new GameHistory(), Connections, servers, ModEntry.Log,
+            () => ModFiles.SiblingStorage(RunMarks.ModId), () => SyncConfig.Current.OnlyNewest ? Copies.Newest : null);
         Connector.Changed += ModsScreenSettings.Later;
         Syncer.Changed += ModsScreenSettings.Later;
+        Syncer.CopiesChanged += SyncDoor.Tell;
         Connector.Connected += Dismissals.Connected;
         Connector.Connected += () => Syncer.Look(all: true);
         Connector.Disconnected += old => Syncer.Forget(old.UserId);

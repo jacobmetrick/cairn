@@ -11,11 +11,13 @@ internal interface IServers
     /// <summary>Without HTTPS too: a test setting.</summary>
     bool AllowHttp { get; }
     ISignInApi SignIn(string server);
-    Task<string> ServerIdAsync(string server, CancellationToken cancel);
+    /// <summary>What the server says of itself. Throws when it is none.</summary>
+    Task<ServerLimits> InfoAsync(string server, CancellationToken cancel);
     Task SignOutAsync(Connection connection, CancellationToken cancel);
     /// <summary>The calls for sending, with the connection's token.</summary>
     IServerApi Files(Connection connection);
     IChangesApi Changes(Connection connection);
+    ILinksApi Links(Connection connection);
 }
 
 /// <summary>
@@ -43,7 +45,8 @@ internal sealed class Connector(Connections connections, IServers servers, strin
     public event Action<Connection>? Disconnected;
 
     /// <summary>Starts signing in. The task ends when that is over, and never fails.</summary>
-    public async Task ConnectAsync(GameProfile profile, string typed)
+    /// <param name="links">Also asks for the right to make public links. Only for a player who wants that: other mods can read the token.</param>
+    public async Task ConnectAsync(GameProfile profile, string typed, bool links = false)
     {
         string? server = ServerAddress.Parse(typed, servers.AllowHttp);
         CancellationTokenSource mine;
@@ -62,7 +65,7 @@ internal sealed class Connector(Connections connections, IServers servers, strin
         Tell();
         string? problem;
         string detail = "";
-        try { problem = await SignInAsync(profile, server, mine.Token).ConfigureAwait(false); }
+        try { problem = await SignInAsync(profile, server, links, mine.Token).ConfigureAwait(false); }
         catch (OperationCanceledException) { problem = null; }
         catch (ServerException e)
         {
@@ -83,14 +86,17 @@ internal sealed class Connector(Connections connections, IServers servers, strin
         Tell();
     }
 
-    private async Task<string?> SignInAsync(GameProfile profile, string server, CancellationToken cancel)
+    private async Task<string?> SignInAsync(GameProfile profile, string server, bool links, CancellationToken cancel)
     {
         // First, as it also says whether there is a Cairn Server at all.
-        string serverId = await servers.ServerIdAsync(server, cancel).ConfigureAwait(false);
+        var info = await servers.InfoAsync(server, cancel).ConfigureAwait(false);
+        // A server without links doesn't know the right and would refuse. Who had it keeps it.
+        bool asked = links || connections.Of(profile) is { Links: true };
+        links = asked && info.Features.Contains("links");
         var request = new SignInRequest
         {
             ClientName = "cairn-sync", ClientVersion = version, ComputerId = connections.ComputerId, ComputerName = computerName,
-            ProfileLabel = "Profile " + profile.Number, ProfileKey = Connections.KeyOf(profile),
+            ProfileLabel = "Profile " + profile.Number, ProfileKey = Connections.KeyOf(profile), Links = links,
         };
         var answer = await new SignIn(servers.SignIn(server), servers.AllowHttp, serverAddress: server).RunAsync(request, started =>
         {
@@ -102,7 +108,7 @@ internal sealed class Connector(Connections connections, IServers servers, strin
         // Signing in again as the same user goes on where it stopped: runs played meanwhile are new too.
         var before = connections.Of(profile);
         long since = before != null && before.Server == server && before.UserId == answer.UserId ? before.Since : _now();
-        var made = new Connection(server, serverId, answer.Token, answer.UserId, answer.UserName) { Since = since };
+        var made = new Connection(server, info.ServerId, answer.Token, answer.UserId, answer.UserName) { Since = since, Links = asked ? links : null };
         // Cancelled in the last moment, or no place to keep it: the token must not stay behind on the server.
         if (cancel.IsCancellationRequested || !connections.Set(profile, made))
         {
@@ -111,6 +117,9 @@ internal sealed class Connector(Connections connections, IServers servers, strin
             return "connect.not_saved";
         }
         log($"{Connections.KeyOf(profile)} is connected.");
+        // Signed in again while the old token still worked: it isn't needed any more.
+        if (before is { Ended: false } && before.Server == server) await TrySignOutAsync(before).ConfigureAwait(false);
+        if (before != null && before.UserId != answer.UserId) Disconnected?.Invoke(before);
         Connected?.Invoke();
         return null;
     }

@@ -50,7 +50,7 @@ internal sealed class RunTable : RunView
 
     protected override void Arranged(IEnumerable<Item> items)
     {
-        var columns = ListColumns.For(Content.Size.X, HistoryScreen.Tapes.Any);
+        var columns = ListColumns.For(Content.Size.X, HistoryScreen.AnyTape);
         if (!columns.SequenceEqual(_columns)) { _columns = columns; Titles(); }
         foreach (var row in items.Cast<Row>()) { row.Root.Size = new Vector2(Content.Size.X, RowHeight); Place(row); }
     }
@@ -146,7 +146,7 @@ internal sealed class RunTable : RunView
         var row = (Row)item;
         var mark = HistoryScreen.Kept.Of(run);
         (row.Star.Visible, row.Note.Visible) = (mark.Star, mark.Note.Length > 0);
-        row.Tape.Visible = HistoryScreen.Tapes.Has(run) && _columns.Any(c => c.Key == ColumnKey.Tape);
+        row.Tape.Visible = HistoryScreen.HasTape(run) && _columns.Any(c => c.Key == ColumnKey.Tape);
         row.Icon.Texture = GameNames.Character(run.Character).Icon;
         var (result, color) = GameNames.Result(run);
         foreach (var (key, cell) in row.Cells)

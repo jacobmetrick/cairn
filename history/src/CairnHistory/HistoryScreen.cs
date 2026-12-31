@@ -44,6 +44,17 @@ internal sealed class HistoryScreen : Page
 
     /// <summary>All runs, and those of them that the game has a file of.</summary>
     private IReadOnlyList<LocalRun> _runs = [], _files = [];
+    /// <summary>What Cairn Sync tells of the open profile.</summary>
+    internal static SyncRuns Synced { get; private set; } = SyncRuns.None;
+    internal static bool HasTape(LocalRun run) => Tapes.Has(run) || Synced.Of(run) is { OnServer: true, Tapes.Count: > 0 };
+    internal static bool AnyTape => Tapes.Any || Synced.All.Any(r => r.OnServer && r.Tapes.Count > 0);
+    /// <summary>Cairn Sync has told of something new that isn't shown yet.</summary>
+    private bool _syncDue;
+    private bool _loading;
+    private int _tapesHere;
+    private long _lookedAt;
+    private Action? _afterTapes;
+    private readonly Action _told;
     /// <summary>A run to open once it is known: a replay of its tape ended, or the tape was just brought in.</summary>
     private string? _wanted;
     private bool _reading;
@@ -51,7 +62,7 @@ internal sealed class HistoryScreen : Page
     private static string? _asked;
 
     /// <summary>The stars and notes, and how many runs are shown.</summary>
-    internal static readonly Marks Kept = new(() => HistoryStorage.Files.ReadText(Marks.FileName), text => { try { HistoryStorage.Files.WriteText(Marks.FileName, text); return true; } catch (Exception e) { ModEntry.LogError($"The notes could not be written: {e.GetType().Name}"); return false; } });
+    internal static readonly Marks Kept = new(() => HistoryStorage.Files.ReadText(Cairn.Mods.RunMarks.FileName), text => { try { HistoryStorage.Files.WriteText(Cairn.Mods.RunMarks.FileName, text); return true; } catch (Exception e) { ModEntry.LogError($"The notes could not be written: {e.GetType().Name}"); return false; } });
     private int _shown;
     private bool _changed;
 
@@ -169,6 +180,10 @@ internal sealed class HistoryScreen : Page
         _sorting.Turned += open => { if (!open && Visible) Popup.Focus(_sortButton); };
         Kept.Changed += Changed;
         TreeExiting += () => Kept.Changed -= Changed;
+        _details.FetchAsked += Fetch;
+        _told = () => Safely("Cairn Sync", () => { _syncDue = true; if (Visible) LoadSync(); });
+        TreeExiting += () => { if (SyncWay.IsThere) SyncWay.Unlisten(_told); };
+        if (SyncWay.IsThere) SyncWay.Listen(_told);
     }
 
     private void Changed() => _changed = true;
@@ -190,6 +205,7 @@ internal sealed class HistoryScreen : Page
             if (_last is { } run) View.Select(run);
             // A star or a note may be another now.
             if (_changed) { _changed = false; Refresh(); }
+            if (_syncDue) LoadSync();
         });
     }
 
@@ -227,15 +243,16 @@ internal sealed class HistoryScreen : Page
         {
             // Another profile's runs are asked something else. A new screen for the same one goes on with what was asked.
             if (profile?.Folder != _asked) _filter.Clear();
-            (_profile, _asked, _runs, _files) = (profile, profile?.Folder, [], []);
+            (_profile, _asked, _runs, _files, Synced) = (profile, profile?.Folder, [], [], SyncRuns.None);
         }
         if (profile == null) { Refresh(); return; }
         if (!Known.TryGetValue(profile.Folder, out var known))
         {
             var files = new GameRunFiles();
-            Known[profile.Folder] = known = new LocalRuns(name => files.Read(profile, name), Mine());
+            Known[profile.Folder] = known = new LocalRuns(name => files.Read(profile, name), Mine);
         }
-        _reading = true;
+        (_reading, _syncDue) = (true, false);
+        var mine = Mine;
         Refresh();
         _count.Text = Texts.Get("runs.reading");
         var names = new GameRunFiles().Names(profile);
@@ -243,25 +260,100 @@ internal sealed class HistoryScreen : Page
         _ = Task.Run(() =>
         {
             IReadOnlyList<LocalRun>? runs = null;
+            var synced = SyncRuns.None;
             try { runs = known.Update(names, (done, of) => Later(() => { if (_reading) _count.Text = Texts.Get("runs.reading_of", done, of); })); }
             catch (Exception ex) { ModEntry.LogError($"Reading the runs failed: {ex.GetType().Name}"); }
+            if (runs != null)
+                try { synced = SyncRuns.Load(profile.Folder, Keys(runs), mine); }
+                catch (Exception ex) { ModEntry.LogError($"Cairn Sync's runs could not be read: {ex.GetType().Name}"); }
             long took = System.Environment.TickCount64 - began;
             Later(() =>
             {
                 _reading = false;
-                if (runs != null) { _files = runs; ModEntry.Log($"{runs.Count} runs in {took} ms, {known.Unreadable} files not readable."); }
-                (_unreadable, _runs) = (known.Unreadable, _files);
-                Refresh();
+                if (runs != null) { _files = runs; ModEntry.Log($"{runs.Count} runs in {took} ms, {known.Unreadable} files not readable.{(synced.Connected ? $" {synced.Only.Count} more of other computers." : "")}"); }
+                _unreadable = known.Unreadable;
+                Take(synced);
+                Merge();
                 // What can be shown is shown first: looking through many tapes takes a moment.
-                Later(LookAtTapes);
+                Later(() => LookAtTapes());
+                // What it finds comes a moment later (LoadSync).
+                SyncRuns.Look();
             });
         });
     }
 
+    private static HashSet<string> Keys(IReadOnlyList<LocalRun> runs) => runs.Select(Marks.KeyOf).ToHashSet(StringComparer.Ordinal);
+
+    private static void Take(SyncRuns synced)
+    {
+        Synced = synced;
+        Synced.TakeMarks(Kept);
+    }
+
+    /// <summary>All runs in one list: the game's, those that have only a tape, and those of other computers.</summary>
+    private void Merge()
+    {
+        var taped = Tapes.Only.ToList();
+        var there = Keys(taped);
+        _runs = _files.Concat(taped).Concat(Synced.Only.Where(r => !there.Contains(r.Key)).Select(r => r.Value)).OrderByDescending(r => r.Start).ThenBy(r => r.File, StringComparer.Ordinal).ToList();
+        Refresh();
+    }
+
+    /// <summary>Cairn Sync has something new. While many files arrive it says so every half a second, so the tapes, which take a moment, are looked at less often.</summary>
+    /// <param name="now">The tapes too, whatever is shown.</param>
+    private void LoadSync(bool now = false)
+    {
+        if (_reading || _profile is not { } profile) { _syncDue = true; return; }
+        if (_loading) { _syncDue = true; if (now) GetTree().CreateTimer(0.2).Timeout += () => { if (IsInstanceValid(this)) LoadSync(true); }; return; }
+        (_loading, _syncDue) = (true, false);
+        var (files, mine) = (_files, Mine);
+        _ = Task.Run(() =>
+        {
+            SyncRuns? synced = null;
+            try { synced = SyncRuns.Load(profile.Folder, Keys(files), mine); }
+            catch (Exception ex) { ModEntry.LogError($"Cairn Sync's runs could not be read: {ex.GetType().Name}"); }
+            Later(() =>
+            {
+                _loading = false;
+                if (synced != null && _profile == profile) Take(synced);
+                bool tapes = now || TapesHere() != _tapesHere;
+                if (tapes && (now || System.Environment.TickCount64 - _lookedAt > 5000)) LookAtTapes(now);
+                else
+                {
+                    Merge();
+                    if (tapes) GetTree().CreateTimer(5).Timeout += () => { if (IsInstanceValid(this) && Visible) Safely("Cairn Sync", () => LoadSync()); };
+                }
+                if (_syncDue && Visible) LoadSync();
+            });
+        });
+    }
+
+    private static int TapesHere() => Synced.All.Sum(r => r.Tapes.Count(t => t.Here));
+
+    /// <summary>The tape of the run that is shown is only on the server.</summary>
+    private void Fetch(LocalRun run) => Safely("fetching", () =>
+    {
+        if (Synced.Of(run) is not { } its) return;
+        Synced.Fetch(its.Run, why => Safely("fetching", () =>
+        {
+            if (!IsInstanceValid(this)) return;
+            if (why != null) { _details.Say(run, why); return; }
+            _afterTapes = () =>
+            {
+                if (_runs.FirstOrDefault(r => Marks.KeyOf(r) == Marks.KeyOf(run)) is not { } found || !_details.IsShown(run)) return;
+                _last = found;
+                _details.Show(found, Tapes.Of(found), _filter.Floors(found));
+            };
+            LoadSync(now: true);
+        }));
+    });
+
     private void Later(Action action) => Callable.From(() => { if (GodotObject.IsInstanceValid(this)) Safely("runs", action); }).CallDeferred();
 
     /// <summary>The account's IDs, to know the player's own seat in a co-op run. Compared only.</summary>
-    private static HashSet<ulong> Mine()
+    private static HashSet<ulong> Mine => _mine ??= AccountIds();
+    private static HashSet<ulong>? _mine;
+    private static HashSet<ulong> AccountIds()
     {
         var mine = new HashSet<ulong>();
         foreach (var platform in Enum.GetValues<PlatformType>())
@@ -274,11 +366,13 @@ internal sealed class HistoryScreen : Page
 
     // ---- The tapes ----
 
-    private void LookAtTapes()
+    /// <param name="hidden">Also while a run's page lies over the list.</param>
+    private void LookAtTapes(bool hidden = false)
     {
-        if (_profile == null || !Visible) return;
+        if (_profile == null || !Visible && !hidden) return;
         long began = System.Environment.TickCount64;
-        try { Tapes.Look(_profile); }
+        (_lookedAt, _tapesHere) = (began, TapesHere());
+        try { Tapes.Look(_profile, Synced.Only); }
         catch (Exception ex) { ModEntry.LogError($"The tapes could not be listed: {ex.GetType().Name}"); }
         ModEntry.Log($"Cairn Playback: {Tapes.Playback}. Tapes looked at in {System.Environment.TickCount64 - began} ms.");
         MakeRuns();
@@ -291,9 +385,10 @@ internal sealed class HistoryScreen : Page
         try { more = Tapes.MakeNext(); }
         catch (Exception ex) { ModEntry.LogError($"No run from a tape: {ex.GetType().Name}"); more = true; }
         if (more) { GetTree().Connect(SceneTree.SignalName.ProcessFrame, Callable.From(() => { if (IsInstanceValid(this) && IsInsideTree()) Safely("tapes", MakeRuns); }), (uint)ConnectFlags.OneShot); return; }
-        _runs = _files.Concat(Tapes.Only).OrderByDescending(r => r.Start).ThenBy(r => r.File, StringComparer.Ordinal).ToList();
         _add.Visible = Tapes.Playback == PlaybackDoor.State.Ready;
-        Refresh();
+        Merge();
+        (var after, _afterTapes) = (_afterTapes, null);
+        after?.Invoke();
         if (_wanted is not { } wanted) return;
         _wanted = null;
         if (_runs.FirstOrDefault(r => Tapes.Of(r)?.Tapes.Any(t => t.Tape == wanted) == true) is not { } run) { ModEntry.Log("The run of a tape isn't in the list."); return; }
@@ -365,7 +460,7 @@ internal sealed class HistoryScreen : Page
     private static RunExtras Beside(LocalRun run)
     {
         var mark = Kept.Of(run);
-        return new RunExtras(mark.Star, mark.Note, HasTape: Tapes.Has(run), Branch: Tapes.Of(run)?.Branch != null);
+        return new RunExtras(mark.Star, mark.Note, HasTape: HasTape(run), Computers: Synced.Of(run)?.Computers, Branch: Tapes.Of(run)?.Branch != null);
     }
 
     /// <summary>The title goes when the chosen filters need its place.</summary>

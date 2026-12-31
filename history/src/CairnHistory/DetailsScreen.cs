@@ -25,13 +25,15 @@ namespace CairnHistory;
 /// </summary>
 internal sealed class DetailsScreen : Page
 {
-    public const string NodeName = "CairnDetailsScreen", CloseName = "CairnDetailsClose", SeedName = "CairnSeed", OpenName = "CairnOpenInRunHistory", SeatsName = "CairnSeats", StarName = "CairnStar", NoteName = "CairnNote", NoteTextName = "CairnNoteText", NoteDoneName = "CairnNoteDone", NoteRemoveName = "CairnNoteRemove", PlayName = "CairnPlay", FileName = "CairnTapeFile", TapeSaysName = "CairnTapeSays", ChooserName = "CairnPlayFrom", FoundName = "CairnFound",
+    public const string NodeName = "CairnDetailsScreen", CloseName = "CairnDetailsClose", SeedName = "CairnSeed", OpenName = "CairnOpenInRunHistory", SeatsName = "CairnSeats", StarName = "CairnStar", NoteName = "CairnNote", NoteTextName = "CairnNoteText", NoteDoneName = "CairnNoteDone", NoteRemoveName = "CairnNoteRemove", PlayName = "CairnPlay", FileName = "CairnTapeFile", TapeSaysName = "CairnTapeSays", ChooserName = "CairnPlayFrom", FoundName = "CairnFound", FetchName = "CairnFetch", LinkName = "CairnLink", MakeLinkName = "CairnMakeLink", EndLinkName = "CairnEndLink", LinkDoneName = "CairnLinkDone", LinkSaysName = "CairnLinkSays",
         BadgesName = "CairnBadges", ModifiersName = "CairnModifiers";
 
     private readonly HBoxContainer _seats = Look.Named(Look.Row(4), SeatsName);
     private readonly VBoxContainer _lines = Look.Column(2);
     private readonly Sheet _sheet = new();
-    private readonly Button _close, _open, _star, _note, _play, _file;
+    private readonly Button _close, _open, _star, _note, _play, _file, _fetch, _link, _makeLink, _endLink;
+    private readonly Label _linkSays = Look.Named(Look.Label("", 20, Look.Gold, wrap: true), LinkSaysName);
+    private readonly Popup _linking;
     private readonly Label _tapeSays = Look.Named(Look.Label("", 18, Look.Muted), TapeSaysName);
     private readonly PanelContainer _chooser = Look.Panel(ChooserName, 14);
     private readonly Popup _choosing;
@@ -49,6 +51,9 @@ internal sealed class DetailsScreen : Page
     private IReadOnlyList<(int Floor, string What)> _found = [];
 
     protected override Control? InitialFocusedControl => _close;
+
+    /// <summary>The run's tape is only on the server, and the player wants it here.</summary>
+    public event Action<LocalRun>? FetchAsked;
 
     public DetailsScreen(Marks marks) : base(NodeName)
     {
@@ -93,10 +98,14 @@ internal sealed class DetailsScreen : Page
         _play = Look.Button(PlayName, Texts.Get("tape.play"), () => Play(0, "Room", 0), on: true, icon: Look.Play);
         _play.TooltipText = Texts.Get("tape.play_tip");
         _file = Look.Button(FileName, Texts.Get("tape.file"), () => HistoryScreen.Safely("the file", () => { if (_tape is { } tape) _tapeSays.Text = PlaybackDoor.ShowFile(tape.Tape); }));
+        _fetch = Look.Button(FetchName, Texts.Get("tape.fetch"), () => { if (_run is { } run) { _fetch!.Disabled = true; _tapeSays.Text = _tapeSays.TooltipText = Texts.Get("tape.fetching"); FetchAsked?.Invoke(run); } }, on: true);
+        _link = Look.Button(LinkName, Texts.Get("link.make"), AskLink, icon: Look.Chain);
         foot.AddChild(_file);
+        foot.AddChild(_link);
         foot.AddChild(_open = Look.Button(OpenName, Texts.Get("details.open"), InRunHistory));
         foot.AddChild(_play);
-        foreach (var button in new[] { _file, _open, _play }) button.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+        foot.AddChild(_fetch);
+        foreach (var button in new[] { _file, _link, _open, _play, _fetch }) button.SizeFlagsVertical = SizeFlags.ShrinkEnd;
         AddBack(up: 4);
 
         var paper = Look.Panel("CairnNotePanel", 18);
@@ -117,7 +126,25 @@ internal sealed class DetailsScreen : Page
         ends.AddChild(Look.Button(NoteDoneName, Texts.Get("note.done"), () => _writing!.Close()));
         _writing = new Popup(this, paper, shade: 0.5f);
         // However it is closed, what was written is kept.
-        _writing.Turned += open => { if (!open) HistoryScreen.Safely("note", () => { Mark(m => m with { Note = Cairn.Runs.Plain.Note(_text.Text, RunMark.LongestNote) }); if (Visible) Popup.Focus(_note); }); };
+        _writing.Turned += open => { if (!open) HistoryScreen.Safely("note", () => { Mark(m => m with { Note = Cairn.Runs.Plain.Note(_text.Text, RunMarks.LongestNote) }); if (Visible) Popup.Focus(_note); }); };
+
+        var share = Look.Panel("CairnLinkPanel", 18);
+        share.AddThemeStyleboxOverride("panel", Look.Box(new Color(0.055f, 0.075f, 0.11f), Look.Gold, 18, 18));
+        share.SetAnchorsAndOffsetsPreset(LayoutPreset.Center);
+        (share.GrowHorizontal, share.GrowVertical, share.CustomMinimumSize) = (GrowDirection.Both, GrowDirection.Both, new Vector2(820, 0));
+        var about = Look.Column(14);
+        share.AddChild(about);
+        about.AddChild(Look.Label(Texts.Get("link.title"), 26, Look.Gold, bold: true));
+        about.AddChild(Look.Label(Texts.Get("link.about"), 20, Look.Cream, wrap: true));
+        about.AddChild(_linkSays);
+        var choices = Look.Row(12);
+        choices.Alignment = BoxContainer.AlignmentMode.End;
+        about.AddChild(choices);
+        choices.AddChild(_endLink = Look.Button(EndLinkName, Texts.Get("link.end"), () => Link(end: true)));
+        choices.AddChild(Look.Button(LinkDoneName, Texts.Get("screen.close"), () => _linking!.Close()));
+        choices.AddChild(_makeLink = Look.Button(MakeLinkName, Texts.Get("link.copy"), () => Link(end: false), on: true));
+        _linking = new Popup(this, share, shade: 0.5f);
+        _linking.Turned += open => { if (!open && Visible) Popup.Focus(_link); };
 
         _chooser.AddThemeStyleboxOverride("panel", Look.Box(new Color(0.055f, 0.075f, 0.11f), Look.Gold, 14, 12));
         _choosing = new Popup(this, _chooser);
@@ -138,8 +165,9 @@ internal sealed class DetailsScreen : Page
         if (_run is not { } run) return;
         var before = _marks.Of(run);
         var after = change(before);
-        if (after.Note.Length > RunMark.LongestNote) after = after with { Note = after.Note[..RunMark.LongestNote] };
-        bool kept = after == before || _marks.Set(Marks.KeyOf(run), after with { Changed = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), Sent = false });
+        if (after.Note.Length > RunMarks.LongestNote) after = after with { Note = after.Note[..RunMarks.LongestNote] };
+        bool kept = after == before || _marks.Set(Marks.KeyOf(run), after);
+        if (after != before && kept) SyncRuns.Look();
         ShowMark();
         if (!kept) _note.Text = Texts.Get("note.not_kept");
     }
@@ -183,15 +211,15 @@ internal sealed class DetailsScreen : Page
         try
         {
             // Not through the game's own LoadRunHistory: it renames a file that it can't read, such as one of a newer game version, and the run is gone from its history.
-            if ((TapeRuns.FileOf(run) ?? (OpenProfile.Now(ModEntry.LogError) is { } profile && new GameRunFiles().Read(profile, run.File) is { } file ? System.Text.Encoding.UTF8.GetString(file) : null)) is { } json)
+            if ((TapeRuns.FileOf(run) ?? HistoryScreen.Synced.FileOf(run) ?? (run.Synced == null && OpenProfile.Now(ModEntry.LogError) is { } profile && new GameRunFiles().Read(profile, run.File) is { } file ? System.Text.Encoding.UTF8.GetString(file) : null)) is { } json)
             {
                 newer = SaveMigrations.IsNewer<RunHistory>(json);
                 _history = SaveMigrations.Read<RunHistory>(json, out _);
             }
         }
         catch (Exception ex) { ModEntry.LogError($"The game could not read a run: {ex.GetType().Name}"); }
-        // The game's page would rename it.
-        _open.Visible = !newer;
+        // The game's page would rename it. A run of another computer is only there with a tape, through Cairn Playback.
+        _open.Visible = !newer && (run.Synced == null || taped != null);
         // A damaged file, or one of a newer version that this one can't make sense of. What the list knows of the run is shown all the same.
         if (_history == null || _history.Players.Count == 0)
         {
@@ -277,7 +305,7 @@ internal sealed class DetailsScreen : Page
         _lines.AddChild(Look.Label(string.Join("  ·  ", facts), 22, Look.Cream));
 
         var last = Look.Row(0);
-        last.AddChild(Look.Label(string.Join("  ·  ", GameNames.Date(run.Start), GameNames.Clock(run.Start), summary.GameVersion) + "  ·  ", 20, Look.Muted));
+        last.AddChild(Look.Label(string.Join("  ·  ", GameNames.Date(run.Start), GameNames.Clock(run.Start), summary.GameVersion) + "  ·  " + (HistoryScreen.Synced is { Computers.Count: > 1 } synced && synced.Of(run)?.Computers is { Count: > 0 } computers ? string.Join(", ", computers) + "  ·  " : ""), 20, Look.Muted));
         Button seed = null!;
         seed = Look.Plain(SeedName, Texts.Get("details.seed", summary.Seed), () => { DisplayServer.ClipboardSet(summary.Seed); seed.Text = Texts.Get("details.seed_copied", summary.Seed); }, Look.Muted, 20);
         seed.TooltipText = Texts.Get("details.copy_seed");
@@ -363,14 +391,66 @@ internal sealed class DetailsScreen : Page
     private void ShowTape(RunHistoryPlayer? player)
     {
         (_tape, _floors) = (null, null);
-        if (player != null && _taped != null && _history != null) _tape = PlaybackDoor.Seat(_taped.Run, _history.Players.Select(p => p.Id).ToArray(), player.Id);
+        if (player != null && _taped != null && _history != null)
+        {
+            var (ids, id) = (_history.Players.Select(p => p.Id).ToArray(), player.Id);
+            // The game's file of another computer has the accounts' numbers, and a tape 1, 2, 3… Playback knows how they go together only for files that the game has here.
+            if (_run?.Synced != null && ids.Length > 1 && !_taped.Tapes.Any(t => t.Player is ulong its && ids.Contains(its)))
+            {
+                var numbers = Cairn.Tape.PlayerNumbers.Assign(ids);
+                (ids, id) = (ids.Select(i => numbers.GetValueOrDefault(i, i)).ToArray(), numbers.GetValueOrDefault(id, id));
+            }
+            _tape = PlaybackDoor.Seat(_taped.Run, ids, id);
+        }
+        var there = _run is { } shown && HistoryScreen.Synced.Of(shown) is { OnServer: true } synced ? synced : null;
+        // Playing needs Playback, and so does the point of fetching.
+        (_fetch.Visible, _fetch.Disabled) = (_tape == null && there?.Tapes.Any(t => !t.Here) == true && HistoryScreen.Tapes.Playback == PlaybackDoor.State.Ready, false);
+        _shared = _tape != null ? there?.Tapes.FirstOrDefault(t => t.Name == _tape.Tape[(_tape.Tape.LastIndexOf('/') + 1)..]) : there?.Tapes.FirstOrDefault();
+        _link.Visible = _shared?.Shareable == true;
         (_play.Visible, _file.Visible) = (_tape != null, _tape != null);
         _play.Disabled = _tape?.Why != null;
         _play.Modulate = new Color(1, 1, 1, _play.Disabled ? 0.45f : 1);
         // Without Playback nothing here plays, but a tape is worth telling of.
         _tapeSays.Text = _tapeSays.TooltipText = _tape != null ? _tape.Why ?? (_tape.Watch > 0 ? Texts.Get("tape.watch") : "")
-            : _run != null && HistoryScreen.Tapes.Has(_run) ? Texts.Get(HistoryScreen.Tapes.Playback switch { PlaybackDoor.State.Missing => "tape.needs_playback", PlaybackDoor.State.Old => "tape.old_playback", _ => "tape.playback_off" }) : "";
+            : _run != null && HistoryScreen.HasTape(_run) ? Texts.Get(HistoryScreen.Tapes.Playback switch { PlaybackDoor.State.Ready => _fetch.Visible ? "tape.on_server" : "tape.not_ready", PlaybackDoor.State.Missing => "tape.needs_playback", PlaybackDoor.State.Old => "tape.old_playback", _ => "tape.playback_off" }) : "";
     }
+
+    /// <summary>The tape a link would lead to.</summary>
+    private SyncedTape? _shared;
+
+    /// <summary>What came of fetching, if this run is still shown.</summary>
+    public void Say(LocalRun run, string what)
+    {
+        if (!IsShown(run)) return;
+        (_tapeSays.Text, _tapeSays.TooltipText, _fetch.Disabled) = (what, what, false);
+    }
+
+    public bool IsShown(LocalRun run) => Visible && _run is { } shown && Marks.KeyOf(shown) == Marks.KeyOf(run);
+
+    private void AskLink()
+    {
+        (_linkSays.Text, _linkSays.Visible, _endLink.Visible, _makeLink.Disabled) = ("", false, false, false);
+        _linking.Open();
+        Popup.Focus(_makeLink);
+    }
+
+    /// <summary>Makes a link and copies it, or ends those there are.</summary>
+    private void Link(bool end) => HistoryScreen.Safely("a link", () =>
+    {
+        if (_run is not { } run || _shared is not { } tape || HistoryScreen.Synced is not { } synced || synced.Of(run) is not { } its) return;
+        (_linkSays.Text, _linkSays.Visible, _makeLink.Disabled, _endLink.Disabled) = (Texts.Get("link.asking"), true, true, true);
+        void Answer(string? url, string? why) => HistoryScreen.Safely("a link", () =>
+        {
+            if (!IsInstanceValid(this) || !IsShown(run) || !_linking.IsOpen) return;
+            (_makeLink.Disabled, _endLink.Disabled) = (false, false);
+            if (url != null) DisplayServer.ClipboardSet(url);
+            _linkSays.Text = why ?? (url != null ? Texts.Get("link.copied", url) : Texts.Get("link.ended"));
+            _endLink.Visible = url != null || end && why != null;
+            Popup.Focus(url != null || why != null ? _makeLink : _link);
+        });
+        if (end) synced.EndLinks(its.Run, tape.Name, why => Answer(null, why));
+        else synced.Link(its.Run, tape.Name, Answer);
+    });
 
     private void Play(int floor, string point, int turn) => HistoryScreen.Safely("playing", () =>
     {

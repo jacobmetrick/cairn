@@ -98,7 +98,7 @@ internal sealed class FilterPanel
     /// <summary>Makes the groups again only when the runs have other values than before, so that the focus stays.</summary>
     public void Show(IReadOnlyList<LocalRun> runs)
     {
-        var values = Enum.GetValues<FilterKind>().Select(k => (Kind: k, Values: k == FilterKind.Tape && HistoryScreen.Tapes.Any ? [RunFilter.With, RunFilter.None] : RunFilter.Values(k, runs))).Where(g => g.Values.Count > 0).ToList();
+        var values = Enum.GetValues<FilterKind>().Select(k => (Kind: k, Values: k == FilterKind.Tape && HistoryScreen.AnyTape ? [RunFilter.With, RunFilter.None] : k == FilterKind.Computer && HistoryScreen.Synced.Computers.Count > 1 ? HistoryScreen.Synced.Computers : RunFilter.Values(k, runs))).Where(g => g.Values.Count > 0).ToList();
         string made = string.Join(';', values.Select(g => g.Kind + ":" + string.Join(',', g.Values)));
         if (made != _made)
         {
@@ -116,7 +116,7 @@ internal sealed class FilterPanel
                 _sections[kind] = (title, flow);
                 foreach (string value in kind == FilterKind.Modifier ? its.OrderBy(v => NameOf(kind, v), StringComparer.CurrentCulture) : its.AsEnumerable())
                 {
-                    var button = Look.Button($"CairnFilter{kind}{value.Replace('.', '_').Replace('|', '_').Replace('-', '_')}", NameOf(kind, value), () => { _filter.Toggle(kind, value); Changed?.Invoke(); }, size: 20);
+                    var button = Look.Button($"CairnFilter{kind}{(kind == FilterKind.Computer ? HistoryScreen.Synced.Computers.ToList().IndexOf(value) + 1 : value.Replace('.', '_').Replace('|', '_').Replace('-', '_'))}", NameOf(kind, value), () => { _filter.Toggle(kind, value); Changed?.Invoke(); }, size: 20);
                     if ((kind == FilterKind.Character ? GameNames.Character(value).Icon : kind == FilterKind.Modifier ? GameNames.Modifier(value).Icon : null) is { } icon) { button.Icon = icon; button.AddThemeConstantOverride("icon_max_width", 30); }
                     flow.AddChild(_buttons[(kind, value)] = button);
                 }
@@ -167,6 +167,7 @@ internal sealed class FilterPanel
         FilterKind.Version => "filters.version",
         FilterKind.Marked => "filters.marked",
         FilterKind.Tape => "filters.tape",
+        FilterKind.Computer => "filters.computer",
         _ => "filters.date",
     };
 
@@ -176,7 +177,7 @@ internal sealed class FilterPanel
         FilterKind.Character => GameNames.Character(value).Name,
         FilterKind.Result => Texts.Get("result." + value),
         FilterKind.Modifier => GameNames.Modifier(value).Name,
-        FilterKind.Version => value,
+        FilterKind.Version or FilterKind.Computer => value,
         FilterKind.Tape => Texts.Get(value == RunFilter.With ? "tape.with" : "tape.without"),
         FilterKind.Marked => Texts.Get(value == RunFilter.Star ? "marked.star" : "marked.note"),
         FilterKind.Length => value.StartsWith("0-", StringComparison.Ordinal) ? Texts.Get("length.under", value[2..]) : value.EndsWith('-') ? Texts.Get("length.over", value[..^1]) : Texts.Get("length.between", value.Replace("-", "–")),

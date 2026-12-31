@@ -16,6 +16,8 @@ internal sealed record LocalRun(string File, RunSummary Summary, string Characte
     public required RunRecord Record { get; init; }
     /// <summary>Known from its tape only, and not at its end.</summary>
     public bool Unfinished { get; init; }
+    /// <summary>Of another computer: Cairn Sync has its run file, under this name.</summary>
+    public string? Synced { get; init; }
     public long Start => Summary.StartTime;
     public int Players => Summary.Characters.Length;
 

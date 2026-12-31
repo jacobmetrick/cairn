@@ -15,6 +15,7 @@ namespace CairnSync;
 internal static class ModsScreenSettings
 {
     public const string PanelName = "CairnSyncSettings", AddressName = "CairnServerAddress", CodeName = "CairnSignInCode", StateName = "CairnSyncState", WaitingName = "CairnSyncWaiting", EarlierName = "CairnEarlierRuns", SendEarlierName = "CairnSendEarlier", NotNowName = "CairnNotNow", UnmatchedName = "CairnUnmatched";
+    public const string NewestName = "CairnOnlyNewest", AllowLinksName = "CairnAllowLinks";
     public const string ConnectName = "CairnConnect", CancelName = "CairnCancel", DisconnectName = "CairnDisconnect", OpenName = "CairnOpenPage", CopyName = "CairnCopyAddress";
 
     private static readonly Color Warning = new(1f, 0.62f, 0.45f);
@@ -140,10 +141,18 @@ internal static class ModsScreenSettings
             if (state.Waiting > 0) box.AddChild(Named(TextsInGame.Label(Texts.Get("sync.waiting", state.Waiting), ModsScreenPanel.Regular, 16, ModsScreenPanel.Cream, wrap: true), WaitingName));
             if (state.Earlier > 0) Earlier(box, profile, state);
             if (state.Unmatched > 0) box.AddChild(Named(TextsInGame.Label(Texts.Get("earlier.unmatched", state.Unmatched), ModsScreenPanel.Regular, 14, ModsScreenPanel.Muted, wrap: true), UnmatchedName));
+            box.AddChild(ModsScreenPanel.Check(NewestName, Texts.Get("copies.only_newest", Copies.Newest), SyncConfig.Current.OnlyNewest, on =>
+            {
+                SyncConfig.Current.OnlyNewest = on;
+                SyncConfig.Save();
+                Syncing.Syncer.Look();
+            }));
+            Line(box, "copies.only_newest_about", ModsScreenPanel.Muted);
             Line(box, "connect.copies", ModsScreenPanel.Muted);
             Line(box, "connect.other_profiles", ModsScreenPanel.Muted);
             var row = Row(box);
             if (connection.Ended) row.AddChild(Button(ConnectName, "connect.sign_in", () => { (_opened, _didOpen, _copied) = (null, false, false); _ = connector.ConnectAsync(profile, connection.Server); }));
+            else if (connection.Links == null) row.AddChild(Button(AllowLinksName, "links.allow", () => { (_opened, _didOpen, _copied) = (null, false, false); _ = connector.ConnectAsync(profile, connection.Server, links: true); }));
             row.AddChild(Button(DisconnectName, "connect.disconnect", () => _ = connector.DisconnectAsync(profile)));
         }
         else

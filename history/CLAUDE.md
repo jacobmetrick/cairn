@@ -15,9 +15,11 @@ The mod that shows all runs in one list, with filters and a run's details. Mod I
 - **The picker** (`PickerScreen`, `PickTiles`): cards, relics, potions, fights and badges to find runs by, from what the profile's own runs hold, with what became of them (`Picks.cs`). Real cards are the game's `NCard`, moved and never pressed.
 - **Search** is `../src/Cairn.Runs/`, shared with the server: `RunWords` reads what is typed, `RunCondition` says what names mean, `RunQuestion` answers in memory from each run's `RunRecord`. The server's tests ask both the same table of questions (`SearchCases`).
   A pick is such a condition too. Change the meaning of a search there only.
-- **Stars and notes** (`Marks`): `marks.json` in the mod's storage, by the run's start and seed. A file that can't be read is never written over. An emptied mark stays until Cairn Sync has sent it.
+- **Stars and notes** (`Marks`): `marks.json` in the mod's storage, by the run's start and seed. A file that can't be read is never written over. Cairn Sync reads the file and sends what is new; what is newer on the server this mod takes over itself (`SyncRuns.TakeMarks`), as each mod writes only its own storage.
 - **Tapes** (`TapeRuns`, `PlaybackDoor`, `Taped.cs`): this mod reads none. It asks Cairn Playback through `TapeDoor` (`../playback/docs/TAPE-DOOR.md`), found by name. Runs that have only a tape get a run file from Playback, one a frame, once in a launch. Without
   a Playback that has the door, the Recorder's file names tell which runs have a tape, and the page says who plays it. Runs of another of the game's profiles are left out.
+- **Runs of other computers** (`SyncRuns`, `Synced.cs`): from Cairn Sync through `SyncDoor` (`../sync/docs/SYNC-DOOR.md`), found by name, with the game's own run file. No network code here. A run's `Synced` is the server's name of it. The compendium's button, which the game hides until
+  a run is finished in the profile, is shown for them. While Cairn Sync brings something in, the list follows (`LoadSync`).
 - **What is asked and the sorting** are static: the same in the menu, in a run and after a replay. Another profile starts afresh.
 - **What lies over a page** is a `Popup`: Escape and a press beside it close it and not the page.
 - **Details** (`DetailsScreen`): shown with the game's own nodes (seats, floors, badges, relics, potions, cards), each part on its own, so that one the game can't show takes only itself away. `Sheet` lays them out and draws them
@@ -29,7 +31,7 @@ The mod that shows all runs in one list, with filters and a run's details. Mod I
 - **What a mod that is off had made** (characters, cards, modifiers) is named after its ID (`GameNames.Entry`), as the game calls all of them "Deprecated".
 - **Never logged:** account IDs, seeds, file paths.
 - **Texts:** English and Chinese in `src/CairnHistory/Texts/`, as in the other mods. Names of characters, fights, cards and modes are the game's.
-- **Game-free parts** have unit tests in `tests/CairnHistory.Tests`: `Taped`, `Marks`, `Picks`, `LocalRuns` with `LocalRun`, `RunFilter`, `ListColumns`.
+- **Game-free parts** have unit tests in `tests/CairnHistory.Tests`: `Taped`, `Synced`, `Marks`, `Picks`, `LocalRuns` with `LocalRun`, `RunFilter`, `ListColumns`.
 
 T0: `powershell -ExecutionPolicy Bypass -File history\t0.ps1` (about 25 s).
 

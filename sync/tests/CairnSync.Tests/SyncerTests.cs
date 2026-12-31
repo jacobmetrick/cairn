@@ -441,7 +441,7 @@ public sealed class SyncerTests
     [Fact]
     public async Task Disconnecting_clears_the_copies_of_a_user_nobody_is_connected_to()
     {
-        _servers.Other("alice", "r1", "A_CHARACTER_SILENT_1_1765450000.cairn", new MadeUp());
+        _servers.OtherRun("alice", "r1", new MadeUp(), "A_CHARACTER_SILENT_1_1765450000.cairn");
         var three = GameProfile.Create(3, true);
         Connect(three, "alice");
         await Look();
@@ -451,13 +451,205 @@ public sealed class SyncerTests
         await Look();
         Assert.Empty(Copied(One));
         Assert.Single(Copied(three));
+        Assert.Single(_own.List("r"));
         _connections.Set(three, null);
         _syncer.Forget("u-alice");
         await Look();
-        Assert.DoesNotContain(_own.All.Keys, k => k.StartsWith("s/" + SyncedTapes.FolderOf("u-alice")));
+        Assert.DoesNotContain(_own.All.Keys, k => k[1..].StartsWith("/" + SyncedTapes.FolderOf("u-alice")));
         Connect(One, "alice");
         await Look();
         Assert.Single(Copied(One)); // it was only a copy
+    }
+
+    // ---- Runs of other computers, their stars and notes ----
+
+    private readonly MemoryFiles _marks = new();
+    private int? _newest;
+    private Syncer StartWithHistory() => new(_own, () => _recorder, _history, _connections, _servers, _log.Add, () => _marks, () => _newest);
+    private void Say(long start, string seed, bool star, string note) =>
+        _marks.All[RunMarks.FileName] = Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object> { [RunMarks.KeyOf(start, seed)] = new { star, note } }));
+    private Copies Copies(string user = "alice", Syncer? of = null) => (of ?? _syncer).CopiesOf("u-" + user)!;
+    private static System.Text.Json.Nodes.JsonNode Told(Copies copies, string run) => copies.Describe().Single(r => (string)r!["run"]! == run)!;
+
+    [Fact]
+    public async Task Run_files_of_other_computers_come_for_all_runs_but_those_the_game_has()
+    {
+        var made = new MadeUp { Seed = "FAR", Start = Connected + 50 };
+        _servers.OtherRun("alice", "r1", made);
+        _history.Add(One, Connected + 60, "BOTH");
+        _servers.OtherRun("alice", "r2", new MadeUp { Seed = "BOTH", Start = Connected + 60 });
+        _servers.OtherRun("bob", "r3", new MadeUp { Seed = "BOBS", Start = Connected + 70 });
+        await Look();
+        Assert.Equal(made.RunFile(), Copies().RunFile("r1"));
+        Assert.Null(Copies().RunFile("r2"));
+        Assert.Null(Copies().RunFile("r3"));
+        Assert.Equal((Connected + 50, "FAR", true), ((long)Told(Copies(), "r1")["start"]!, (string)Told(Copies(), "r1")["seed"]!, (bool)Told(Copies(), "r1")["copy"]!));
+        // It is small, and still there after a launch. Nothing is fetched twice.
+        Assert.All(_own.List("r"), n => Assert.True(_own.All[n].Length < made.RunFile().Length));
+        int fetched = _servers.Fetched;
+        var later = Start();
+        await Look(later);
+        Assert.Equal((fetched, true), (_servers.Fetched, Copies(of: later).RunFile("r1") != null));
+
+        // The game has it by now, such as through Steam's cloud.
+        _history.Add(One, Connected + 50, "FAR");
+        await Look();
+        Assert.Null(Copies().RunFile("r1"));
+        _servers.Change("bob", new ServerChange { RunId = "r3", Purged = true });
+        await Look();
+        Assert.Empty(_own.List("r"));
+        Assert.DoesNotContain(_log, l => l.Contains("FAR") || l.Contains("r1"));
+    }
+
+    [Fact]
+    public async Task Only_the_newest_tapes_and_any_other_when_it_is_asked_for()
+    {
+        const int All = CairnSync.Copies.Newest + 3;
+        for (int i = 0; i < All; i++) _servers.OtherRun("alice", "r" + i, new MadeUp { Seed = "S" + i, Start = Connected + i }, $"S{i}_CHARACTER_SILENT_1_{Connected + i}.cairn");
+        var sync = StartWithHistory();
+        _newest = CairnSync.Copies.Newest;
+        _servers.Other("bob", "b0", "TAKENOVER.cairn", new MadeUp { Seed = "B" });
+        for (int i = 0; i <= CairnSync.Copies.Newest; i++) _servers.OtherRun("bob", "b" + (i + 1), new MadeUp { Seed = "B", Start = Connected + i }, $"B{i}.cairn");
+        await Look(sync);
+        Assert.Equal((true, CairnSync.Copies.Newest + 1), (Copied(Two).Contains("TAKENOVER.cairn"), Copied(Two).Count)); // it has no run file to show it by
+        Assert.Equal(CairnSync.Copies.Newest, Copied(One).Count);
+        Assert.DoesNotContain(Copied(One), n => n.StartsWith("S2_"));
+        Assert.All(Enumerable.Range(0, All), i => Assert.NotNull(Copies(of: sync).RunFile("r" + i)));
+        Assert.False((bool)Told(Copies(of: sync), "r2")["tapes"]![0]!["here"]!);
+
+        Assert.Null(await sync.FetchAsync(_connections.Of(One)!, "r2", default));
+        Assert.True((bool)Told(Copies(of: sync), "r2")["tapes"]![0]!["here"]!);
+        await Look(StartWithHistory());
+        Assert.Equal(CairnSync.Copies.Newest + 1, Copied(One).Count); // it stays
+
+        _newest = null;
+        await Look(sync = StartWithHistory());
+        Assert.Equal(All, Copied(One).Count);
+        _newest = CairnSync.Copies.Newest;
+        await Look(sync);
+        Assert.Equal(CairnSync.Copies.Newest + 1, Copied(One).Count);
+        _servers.Fails = new ServerException("", 0, "");
+        _servers.Bytes.Clear();
+        Assert.Equal("fetch.gone", await sync.FetchAsync(_connections.Of(One)!, "r1", default));
+    }
+
+    [Fact]
+    public async Task Stars_and_notes_go_to_the_server_and_come_back_to_Cairn_History()
+    {
+        var run = _servers.OtherRun("alice", "r1", new MadeUp { Seed = "S", Start = Connected });
+        Say(Connected, "S", true, "mine");
+        var sync = StartWithHistory();
+        await Look(sync);
+        Assert.Equal((true, "mine", 1), (run.Starred, run.Note, _servers.Annotated));
+        await Look(sync);
+        await Look(StartWithHistory());
+        Assert.Equal(1, _servers.Annotated);
+
+        // Another computer changes the note. It is Cairn History that takes it, so nothing is sent back until it has.
+        (run.Starred, run.Note) = (true, "theirs");
+        _servers.Change("alice", run);
+        await Look(sync);
+        await Look(sync);
+        Assert.Equal(("theirs", 1), (run.Note, _servers.Annotated));
+        var told = Told(Copies(of: sync), "r1");
+        Assert.Equal(("theirs", "mine"), ((string)told["note"]!, (string)told["agreed_note"]!));
+        Assert.Equal(new RunMark(true, "theirs"), RunMarks.Merge(new(true, "mine"), new(true, "mine"), new(true, "theirs")));
+        Say(Connected, "S", true, "theirs");
+        Copies(of: sync).Agree([("r1", new RunMark(true, "theirs"))]);
+
+        Say(Connected, "S", false, ""); // taken back here
+        await Look(sync);
+        Assert.Equal((false, ""), (run.Starred, run.Note));
+    }
+
+    [Fact]
+    public async Task Two_new_notes_of_one_run_are_both_kept()
+    {
+        var run = _servers.OtherRun("alice", "r1", new MadeUp { Seed = "S", Start = Connected });
+        run.Note = "written there";
+        Say(Connected, "S", true, "written here");
+        var sync = StartWithHistory();
+        await Look(sync);
+        Assert.Equal((true, "written here\n\nwritten there"), (run.Starred, run.Note));
+        await Look(sync);
+        Assert.Equal(1, _servers.Annotated);
+        var told = Told(Copies(of: sync), "r1");
+        // What Cairn History makes of it: the server's.
+        Assert.Equal(new RunMark(true, run.Note), RunMarks.Merge(new(true, "written here"), new((bool)told["agreed_starred"]!, (string)told["agreed_note"]!), new(true, (string)told["note"]!)));
+    }
+
+    [Fact]
+    public async Task Without_its_file_or_with_a_broken_one_no_star_is_taken_back()
+    {
+        var run = _servers.OtherRun("alice", "r1", new MadeUp { Seed = "S", Start = Connected });
+        Say(Connected, "S", true, "kept");
+        var sync = StartWithHistory();
+        await Look(sync);
+        _marks.All[RunMarks.FileName] = "{ broken"u8.ToArray();
+        await Look(sync);
+        _marks.All.Clear(); // installed anew
+        await Look(sync);
+        Assert.Equal((true, "kept", 1), (run.Starred, run.Note, _servers.Annotated));
+        var told = Told(Copies(of: sync), "r1");
+        Assert.Equal((false, ""), ((bool)told["agreed_starred"]!, (string)told["agreed_note"]!));
+    }
+
+    [Fact]
+    public async Task A_server_from_before_stars_is_left_alone_until_it_knows_them()
+    {
+        var run = _servers.OtherRun("alice", "r1", new MadeUp { Seed = "S", Start = Connected });
+        Say(Connected, "S", true, "");
+        _servers.Features = [];
+        var sync = StartWithHistory();
+        Assert.Equal(Nothing, await Look(sync));
+        Assert.Equal((0, null), (_servers.Annotated, sync.StateOf(One).Problem));
+        _servers.Features = ["search"];
+        await Look(sync);
+        Assert.True(run.Starred);
+    }
+
+    [Fact]
+    public async Task A_server_put_back_from_a_backup_gets_newer_stars_again()
+    {
+        var run = _servers.OtherRun("alice", "r1", new MadeUp { Seed = "S", Start = Connected });
+        Say(Connected, "S", true, "new");
+        var sync = StartWithHistory();
+        await Look(sync);
+        (_servers.ServerId, run.Starred, run.Note) = ("s2", false, "");
+        _servers.Changed["alice"] = [run];
+        await Look(sync);
+        Assert.Equal((true, "new"), (run.Starred, run.Note));
+    }
+
+    [Fact]
+    public async Task What_version_0_1_had_copied_is_kept_and_the_run_files_come_too()
+    {
+        var made = new MadeUp { Seed = "S", Start = Connected };
+        var run = _servers.OtherRun("alice", "r1", made, "S.cairn");
+        string folder = "s/" + SyncedTapes.FolderOf("u-alice");
+        _own.All[folder + "/S.cairn"] = _servers.Bytes[run.Tapes[0].Sha256];
+        _own.All[folder + ".json"] = Encoding.UTF8.GetBytes("""{"version":1,"server_id":"s1","after":2,"tapes":{"tape-r1":{"run":"r1","name":"S.cairn"}}}""");
+        await Look();
+        Assert.Equal((1, true), (_servers.Fetched, Copies().RunFile("r1") != null));
+        Assert.Equal(["S.cairn"], Copied(One));
+    }
+
+    [Fact]
+    public async Task A_tape_has_one_link_which_can_be_ended()
+    {
+        _servers.OtherRun("alice", "r1", new MadeUp { Seed = "S", Start = Connected }, "S.cairn");
+        await Look();
+        var me = _connections.Of(One)!;
+        var (url, problem) = await _syncer.LinkAsync(me, "r1", "S.cairn", end: false, default);
+        Assert.Equal(("https://cairn.my.org/s/0/x.cairn", null), (url, problem));
+        Assert.Equal(url, (await _syncer.LinkAsync(me, "r1", "S.cairn", end: false, default)).Url);
+        Assert.Equal((null, "link.not_there"), await _syncer.LinkAsync(me, "r1", "T.cairn", end: false, default));
+        await _syncer.LinkAsync(me, "r1", "S.cairn", end: true, default);
+        Assert.Empty(_servers.MadeLinks);
+        _servers.LinksFail = new ServerException("RIGHT_MISSING", 403, "");
+        Assert.Equal((null, "link.sign_in"), await _syncer.LinkAsync(me, "r1", "S.cairn", end: false, default));
+        _servers.Features = [];
+        Assert.Equal((null, "link.none_here"), await _syncer.LinkAsync(me, "r1", "S.cairn", end: false, default));
     }
 
     /// <summary>The game's run history in memory.</summary>
@@ -493,7 +685,8 @@ public sealed class SyncerTests
 
         public bool AllowHttp => false;
         public ISignInApi SignIn(string server) => throw new NotSupportedException();
-        public Task<string> ServerIdAsync(string server, CancellationToken cancel) => throw new NotSupportedException();
+        public Task<ServerLimits> InfoAsync(string server, CancellationToken cancel) => throw new NotSupportedException();
+        public ILinksApi Links(Connection connection) => ChangesOf(connection);
         public Task SignOutAsync(Connection connection, CancellationToken cancel) => throw new NotSupportedException();
         public IServerApi Files(Connection connection) => new Api(this, connection.Token["token-".Length..]);
         public IChangesApi Changes(Connection connection) { Asked.Add(connection.Token); return ChangesOf(connection); }
@@ -523,8 +716,45 @@ public sealed class SyncerTests
             all.Add(change);
         }
 
-        private sealed class List(Servers all, string user) : IChangesApi
+        public string[] Features = ["links", "search"];
+        public readonly List<ServerLink> MadeLinks = [];
+        public ServerException? LinksFail;
+        public int Annotated;
+
+        /// <summary>Another computer's run with a run file, and with a tape if there is a name for one.</summary>
+        public ServerChange OtherRun(string user, string run, MadeUp made, string? tape = null)
         {
+            var its = tape != null ? new List<ServerTape> { Other(user, run, tape, made) } : [];
+            byte[] json = made.RunFile();
+            string sha256 = Convert.ToHexString(SHA256.HashData(json)).ToLowerInvariant();
+            Bytes[sha256] = json;
+            var change = new ServerChange { RunId = run, Tapes = its, Start = made.Start, Seed = made.Seed, RunFileSha256 = sha256, RunFileName = made.Start + ".run" };
+            Change(user, change);
+            return change;
+        }
+
+        private sealed class List(Servers all, string user) : IChangesApi, ILinksApi
+        {
+            public Task<ServerLimits> GetLimitsAsync(CancellationToken cancel) => Task.FromResult(new ServerLimits { ServerId = all.ServerId, Features = all.Features });
+
+            public Task<(bool Starred, string Note)> AnnotateAsync(string runId, bool starred, string note, CancellationToken cancel)
+            {
+                all.Annotated++;
+                var its = all.Changed[user].Last(c => c.RunId == runId);
+                (its.Starred, its.Note) = (starred, note.Trim());
+                all.Change(user, its); // it has a new number
+                return Task.FromResult((its.Starred, its.Note));
+            }
+
+            public Task<IReadOnlyList<ServerLink>> ListLinksAsync(CancellationToken cancel) => all.LinksFail != null ? throw all.LinksFail : Task.FromResult<IReadOnlyList<ServerLink>>(all.MadeLinks.ToList());
+            public Task<ServerLink> CreateLinkAsync(string tapeId, CancellationToken cancel)
+            {
+                var link = new ServerLink { LinkId = "l" + all.MadeLinks.Count, TapeId = tapeId, Url = "https://cairn.my.org/s/" + all.MadeLinks.Count + "/x.cairn", ForGood = true };
+                all.MadeLinks.Add(link);
+                return Task.FromResult(link);
+            }
+            public Task WithdrawLinkAsync(string linkId, CancellationToken cancel) { all.MadeLinks.RemoveAll(l => l.LinkId == linkId); return Task.CompletedTask; }
+
             public Task<ServerChanges> ListChangesAsync(long after, CancellationToken cancel)
             {
                 if (all.Fails != null) throw all.Fails;

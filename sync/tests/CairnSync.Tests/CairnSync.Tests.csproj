@@ -16,6 +16,7 @@
     <Compile Include="../../../server/tests/Cairn.Server.Tests/MadeUp.cs" Link="MadeUp.cs" />
     <Compile Include="../../src/CairnSync/Copies.cs" Link="Sync/Copies.cs" />
     <Compile Include="../../../src/Cairn.Mods/SyncedTapes.cs" Link="Cairn.Mods/SyncedTapes.cs" />
+    <Compile Include="../../../src/Cairn.Mods/RunMarks.cs" Link="Cairn.Mods/RunMarks.cs" />
     <Compile Include="../../src/CairnSync/Dismissals.cs" Link="Sync/Dismissals.cs" />
     <Compile Include="../../src/CairnSync/Ledger.cs" Link="Sync/Ledger.cs" />
     <Compile Include="../../src/CairnSync/Owners.cs" Link="Sync/Owners.cs" />

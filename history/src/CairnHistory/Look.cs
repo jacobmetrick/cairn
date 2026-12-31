@@ -182,6 +182,14 @@ internal static class Look
     /// <summary>There is a tape: a cassette.</summary>
     public static Texture2D Tape => _tape ??= Draw(28, (x, y) => x is > 0.04f and < 0.96f && y is > 0.2f and < 0.8f && !(Math.Abs(x - 0.32f) is var a && Math.Abs(x - 0.68f) is var b && Math.Abs(y - 0.45f) is var h && (a * a + h * h < 0.012f || b * b + h * h < 0.012f)) && !(y > 0.68f && x is > 0.3f and < 0.7f));
     public static Texture2D Play => _play ??= Draw(24, (x, y) => x is > 0.18f and < 0.9f && Math.Abs(y - 0.5f) < (0.9f - x) * 0.62f);
+    public static Texture2D Chain => _chain ??= Draw(26, (x, y) => InRing(x + 0.17f, y - 0.17f) || InRing(x - 0.17f, y + 0.17f) || Math.Abs(x + y - 1) < 0.1f && Math.Abs(x - y) < 0.34f);
+    private static Texture2D? _chain;
+    /// <summary>A link of a chain, from its middle, lying from the lower left to the upper right.</summary>
+    private static bool InRing(float x, float y)
+    {
+        float along = Math.Max(Math.Abs(x - y) / 1.414f - 0.09f, 0), across = (x + y - 1) / 1.414f, far = MathF.Sqrt(along * along + across * across);
+        return far is > 0.1f and < 0.2f;
+    }
     public static Texture2D Plus => _plus ??= Draw(28, (x, y) => Math.Abs(x - 0.5f) < 0.07f && y is > 0.12f and < 0.88f || Math.Abs(y - 0.5f) < 0.07f && x is > 0.12f and < 0.88f);
 
     /// <summary>For the runs as a list, and as a grid.</summary>

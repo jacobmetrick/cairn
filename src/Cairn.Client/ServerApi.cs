@@ -26,6 +26,8 @@ namespace Cairn.Client
         public string ServerId = "";
         public long MaxFileBytes;
         public int MaxRegisterItems, MaxCheckItems;
+        /// <summary>What a newer server can do beside the first version, such as <c>links</c> and <c>search</c>.</summary>
+        public IReadOnlyList<string> Features = Array.Empty<string>();
     }
 
     public enum FileKind { Tape, RunFile }
@@ -75,6 +77,25 @@ namespace Cairn.Client
         Task<ServerChanges> ListChangesAsync(long after, CancellationToken cancel);
         /// <summary>One file, checked against its hash.</summary>
         Task<byte[]> GetFileAsync(string sha256, CancellationToken cancel);
+        Task<ServerLimits> GetLimitsAsync(CancellationToken cancel);
+        /// <summary>Puts a star on a run, or takes it away, and writes its note. Needs the feature <c>search</c> (server 1.2).</summary>
+        /// <returns>What the server keeps now.</returns>
+        Task<(bool Starred, string Note)> AnnotateAsync(string runId, bool starred, string note, CancellationToken cancel);
+    }
+
+    /// <summary>Public links to tapes. Needs the feature <c>links</c> (server 1.1), and a token that may make them.</summary>
+    public interface ILinksApi
+    {
+        Task<IReadOnlyList<ServerLink>> ListLinksAsync(CancellationToken cancel);
+        Task<ServerLink> CreateLinkAsync(string tapeId, CancellationToken cancel);
+        Task WithdrawLinkAsync(string linkId, CancellationToken cancel);
+    }
+
+    public sealed class ServerLink
+    {
+        public string LinkId = "", TapeId = "", Url = "";
+        /// <summary>It works until it is withdrawn.</summary>
+        public bool ForGood;
     }
 
     public sealed class ServerChanges
@@ -94,11 +115,25 @@ namespace Cairn.Client
         /// <summary>With <see cref="Purged"/>: the run that has its files now. Empty when it was deleted.</summary>
         public string MergedInto = "";
         public List<ServerTape> Tapes = new List<ServerTape>();
+        /// <summary>The run's start in Unix seconds, and 0 while the server can't read it. One that was taken over from a tape: when that was.</summary>
+        public long Start;
+        public string Seed = "";
+        /// <summary>The game's run file. Empty when the server has none.</summary>
+        public string RunFileSha256 = "", RunFileName = "";
+        /// <summary>What the player says of it (server 1.2).</summary>
+        public bool Starred;
+        public string Note = "";
     }
 
     public sealed class ServerTape
     {
         public string TapeId = "", Sha256 = "", ContentHash = "", FileName = "";
+        /// <summary>The name of the computer it was sent from.</summary>
+        public string Computer = "";
+        /// <summary>The recording player's seat in a co-op run, from 1. Else 0.</summary>
+        public int Seat;
+        /// <summary>It holds no account IDs, so it can have a public link.</summary>
+        public bool Shareable;
     }
 
     /// <summary>The server refused, or couldn't be reached. Decide by <see cref="Reason"/> (API document, section 7), never by the message.</summary>

@@ -57,6 +57,8 @@ namespace Cairn.Client
         public string ProfileLabel = "";
         /// <summary>The client's own key for it, such as <c>modded/profile2</c>.</summary>
         public string ProfileKey = "";
+        /// <summary>Also ask for the right to make public links. Only a server that has them knows it.</summary>
+        public bool Links;
     }
 
     /// <summary>A sign-in that has started: what the player needs for the browser.</summary>

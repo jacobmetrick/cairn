@@ -21,8 +21,12 @@ Sync"; both are final. Design: `../docs/design/server-design/gemini-server-desig
 - **Whose tape** (`Owners`): the Recorder's `tape-profiles.json`, else the one profile with a `.run` of the same start and seed (kept in `matched.json`), else nobody's.
 - **The game's `.run` files** (`GameHistory`): through the game's own store by a private field, as the game's call for mods gives only the open profile's, not the bytes.
 - **`sent/<user>.json`** (`Ledger`): what was sent. Only a shortcut, as the server takes nothing twice.
-- **Copies** (`Copies`): other computers' tapes in `s/<user>/`, with `synced.json` for Playback (`../src/Cairn.Mods/SyncedTapes.cs`). Names are short, as the game's
+- **Copies** (`Copies`): other computers' tapes in `s/<user>/`, with `synced.json` for Playback (`../src/Cairn.Mods/SyncedTapes.cs`), and their `.run` files, compressed, in `r/<user>/`: not beside the tapes, as the game's storage takes seconds to list
+  a thousand files. `s/<user>.json` says what the server has. First it is brought up to date, then what is missing is fetched, so a launch that ends early loses nothing. One `Copies` for each user in a launch, from `Syncer.CopiesOf`.
+  "Only the newest" copies the 100 newest tapes; `.run` files always come, and so do tapes of runs that have none. Names are short, as the game's
   storage takes 72 characters. A server's file name is never used unchecked.
+- **Stars, notes, fetching and links** are for Cairn History, through `SyncDoor` (`docs/SYNC-DOOR.md`), found by name. Its file is only read here.
+- **The right to make links** is asked for only when the player presses "Allow links": other mods can read the token.
 - **The notices** (`Notice`, `Dismissals`; the user's rules, 2026-12-29): in the main menu while runs can't be sent without the player: no profile was ever connected, or the
   open one is signed out, its storage full or the mod too old. A server that is away is only on the panel, as that passes by itself. "Open Cairn Sync" settles nothing: the
   notice is there again until its cause is gone. "Not now" hides that one notice (per profile) for four days. Only the first-time one has "Don't show again", for good.

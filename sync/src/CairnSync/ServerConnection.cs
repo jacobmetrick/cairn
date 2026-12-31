@@ -36,10 +36,12 @@ internal sealed class ServerConnection(string version) : IServers
 
     public ISignInApi SignIn(string server) => Open(server, "");
 
-    public async Task<string> ServerIdAsync(string server, CancellationToken cancel)
+    public ILinksApi Links(Connection connection) => Open(connection.Server, connection.Token);
+
+    public async Task<ServerLimits> InfoAsync(string server, CancellationToken cancel)
     {
         var limits = await Open(server, "").GetLimitsAsync(cancel).ConfigureAwait(false);
-        return limits.ServerId.Length > 0 ? limits.ServerId : throw new ServerException(ServerException.NotCairn, 0, "The address answers, but not like a Cairn Server.");
+        return limits.ServerId.Length > 0 ? limits : throw new ServerException(ServerException.NotCairn, 0, "The address answers, but not like a Cairn Server.");
     }
 
     public Task SignOutAsync(Connection connection, CancellationToken cancel) => Open(connection.Server, connection.Token).SignOutAsync(cancel);

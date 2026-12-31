@@ -184,6 +184,18 @@ public sealed class ToolTests : IDisposable
         Assert.Equal(tape, await mod.GetFileAsync(one.Sha256, default));
         Assert.Empty((await mod.ListChangesAsync(first.NextAfter, default)).Changes);
 
+        // The run file, the star and the note come the same way.
+        byte[] json = new MadeUp().RunFile();
+        await alice.RunFileAsync(json);
+        Assert.Contains("search", (await mod.GetLimitsAsync(default)).Features);
+        Assert.Equal((true, "好 \"one\"\nline"), await mod.AnnotateAsync(run, true, "好 \"one\"\nline", default));
+        var said = await mod.ListChangesAsync(first.NextAfter, default);
+        var now = Assert.Single(said.Changes);
+        Assert.Equal((run, new MadeUp().Start, new MadeUp().Seed, "1.run", true, "好 \"one\"\nline"), (now.RunId, now.Start, now.Seed, now.RunFileName, now.Starred, now.Note));
+        Assert.Equal(json, await mod.GetFileAsync(now.RunFileSha256, default));
+        Assert.Equal((false, ""), await mod.AnnotateAsync(run, false, "", default));
+        first = await mod.ListChangesAsync(first.NextAfter, default);
+
         await alice.TrashAsync(run);
         var second = await mod.ListChangesAsync(first.NextAfter, default);
         Assert.True(Assert.Single(second.Changes).InTrash);

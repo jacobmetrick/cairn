@@ -12,6 +12,8 @@ internal sealed record Connection(string Server, string ServerId, string Token, 
     public long Since { get; init; }
     /// <summary>The server no longer takes the token: the player has to sign in again, and nothing is sent until then.</summary>
     public bool Ended { get; init; }
+    /// <summary>The player may make public links. False: they wanted to, and the server had none. Null: not asked for.</summary>
+    public bool? Links { get; init; }
 
     /// <summary>Never the token, should a connection end up in a message.</summary>
     public override string ToString() => "a connection";
@@ -69,6 +71,7 @@ internal sealed class Connections
             {
                 Since = p["since"] is JsonValue s && s.TryGetValue(out long since) ? since : long.MaxValue,
                 Ended = p["ended"] is JsonValue e && e.TryGetValue(out bool ended) && ended,
+                Links = p["links"] is JsonValue l && l.TryGetValue(out bool links) ? links : null,
             };
             return c.Server.Length > 0 && c.Token.Length > 0 && c.UserId.Length > 0 ? c : null;
         }
@@ -103,6 +106,7 @@ internal sealed class Connections
                     ["server"] = to.Server, ["server_id"] = to.ServerId, ["token"] = to.Token, ["user_id"] = to.UserId, ["user_name"] = to.UserName,
                     ["since"] = to.Since, ["ended"] = to.Ended,
                 };
+            if (to?.Links is bool links) profiles[KeyOf(profile)]!["links"] = links;
             try { _files.Write(FileName, Encoding.UTF8.GetBytes(next.ToJsonString())); }
             catch (Exception e) when (IsStorage(e))
             {

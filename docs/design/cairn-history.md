@@ -1,6 +1,6 @@
 # Cairn History: a mod of its own for the run history
 
-**State, 2026-12-31: agreed with the user. H1 is built** (`history/`), tried by the user, and changed after that (section 7). **H2 and H3 are built** (sections 8 and 9), to be looked at by the user. Checked in the game on v0.111.1, v0.114.0 and v0.115.0 with 1,000 real runs, by mouse and keyboard, in English and Chinese. Scrolling takes about 1 ms a step, a filter 10 to 27 ms, opening a run 50 to 100 ms.
+**State, 2026-12-31: agreed with the user. H1 is built** (`history/`), tried by the user, and changed after that (section 7). **H2 to H4 are built** (sections 8 to 10), to be looked at by the user. Checked in the game on v0.111.1, v0.114.0 and v0.115.0 with 1,000 real runs, by mouse and keyboard, in English and Chinese. Scrolling takes about 1 ms a step, a filter 10 to 27 ms, opening a run 50 to 100 ms.
 The user's idea: the screen planned as part of Cairn Sync (`server-design/claude-server-plan-2.md`, phase 9) becomes a fourth mod, useful without the others.
 What the user has asked for is marked (U); the rest is a proposal.
 
@@ -128,3 +128,13 @@ H1 and H2 already make a mod that could be released alone. **Each Workshop uploa
 - **After a replay** the run's page is open again, over the list with the same filters.
 - **"+" at the top** imports a tape or opens one from a link.
 - **Not used by the user yet,** and looked at only by the UI script: v0.111.1 with an older Playback, v0.114.0 and v0.115.0.
+
+## 10. H4 as built (2026-12-31)
+
+- **Runs of other computers** are in the list with everything a run played here has, as Cairn Sync now brings the game's run files too. 1,009 of them came to an empty test profile within the first half minute. They are compressed, and none is fetched that the game here has.
+- **A new computer** has no finished run, and the game then hides its Run History button. It is shown as soon as there are runs of other computers, or tapes.
+- **Stars and notes** go both ways. Whichever side changed wins; if a note was changed on two computers, both texts are kept. A server from before 1.2 is left alone.
+- **"Copy only the 100 newest tapes"** is a setting of Cairn Sync, off at first. All runs are still in the list. A run whose tape is only on the server has "Fetch the tape", which then stays here. (Step 9.5 of the plan also had a fixed size for opened tapes. Left out: 100 tapes are 5 MB.)
+- **"Make a link"** on a run's page copies a public link to its tape, and ends it again. The first time, the player has to press "Allow links" in Cairn Sync's settings and sign in once more, as agreed for step 9.6.
+- **The computer** a run came from is a filter and is on its page, once tapes came from more than one. The server knows it only for tapes, so a run without one has none.
+- **Tried** with the real server code and two test computers on v0.115.0: 1,003 runs and 14 tapes sent and fetched, a star there and back, a tape fetched and played, a co-op run from both seats, a link made and ended, and the server away.

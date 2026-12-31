@@ -119,7 +119,7 @@ internal sealed class RunGrid : RunView
         var mark = HistoryScreen.Kept.Of(run);
         (face.Star.Visible, face.Note.Visible) = (mark.Star, mark.Note.Length > 0);
         // With no note above it, in the corner.
-        (face.Tape.Visible, face.Tape.Position) = (HistoryScreen.Tapes.Has(run), new Vector2(Tile - 26, Margin + (mark.Note.Length > 0 ? 30 : 4)));
+        (face.Tape.Visible, face.Tape.Position) = (HistoryScreen.HasTape(run), new Vector2(Tile - 26, Margin + (mark.Note.Length > 0 ? 30 : 4)));
         face.Players.Text = run.Players.ToString(CultureInfo.InvariantCulture);
 
         void Flame(string name, bool shown) { if (icon.GetNodeOrNull<Control>(name) is { } flame) flame.Visible = shown; }

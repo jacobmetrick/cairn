@@ -3,7 +3,7 @@ using Cairn.Runs;
 
 namespace CairnHistory;
 
-internal enum FilterKind { Character, Result, Mode, Ascension, Players, Date, Modifier, Length, Version, Tape, Marked }
+internal enum FilterKind { Character, Result, Mode, Ascension, Players, Date, Modifier, Length, Version, Tape, Computer, Marked }
 
 internal enum RunSort { Date, Time, Floor, Ascension, Cards, Relics, Badges }
 
@@ -86,7 +86,7 @@ internal sealed class RunFilter
         return run =>
         {
             foreach (var (kind, values) in kinds)
-                if (!(kind == FilterKind.Date ? run.Start >= since : kind == FilterKind.Marked ? Marked(beside(run), values) : kind == FilterKind.Tape ? values.Contains(beside(run).HasTape ? With : None) : ValuesOf(run, kind).Any(values.Contains))) return false;
+                if (!(kind == FilterKind.Date ? run.Start >= since : kind == FilterKind.Marked ? Marked(beside(run), values) : kind == FilterKind.Tape ? values.Contains(beside(run).HasTape ? With : None) : kind == FilterKind.Computer ? beside(run).Computers?.Any(values.Contains) == true : ValuesOf(run, kind).Any(values.Contains))) return false;
             if (picks.Count > 0 && !(AnyPick ? picks.Any(p => p.Fits(run.Record)) : picks.All(p => p.Fits(run.Record)))) return false;
             return _words.Count == 0 || words.Fits(run.Record, beside(run));
         };
@@ -129,7 +129,7 @@ internal sealed class RunFilter
     public static IReadOnlyList<string> Values(FilterKind kind, IReadOnlyList<LocalRun> runs)
     {
         if (kind == FilterKind.Date) return runs.Count > 0 ? Days : [];
-        if (kind == FilterKind.Tape) return []; // only the screen knows whether there are any
+        if (kind is FilterKind.Tape or FilterKind.Computer) return []; // only the screen knows them
         if (kind == FilterKind.Marked) return runs.Count > 0 ? [Star, Note] : [];
         var there = runs.SelectMany(r => ValuesOf(r, kind)).Where(v => v.Length > 0).Distinct().ToList();
         // Most runs have no modifier, so already one of them tells runs apart.

@@ -1,3 +1,4 @@
+using Cairn.Mods;
 using System.Text;
 using Cairn.Runs;
 using Cairn.Server.Tests;
@@ -202,10 +203,10 @@ public class RunsTests
         var marks = new Marks(() => file, text => { file = text; return true; });
         LocalRun one = Run("1.run"), two = Run("2.run", daysAgo: 1);
         Assert.True(marks.Of(one).IsEmpty);
-        Assert.True(marks.Set(Marks.KeyOf(one), new RunMark(Star: true, Note: "So \"close\"\n很近", Changed: 5)));
+        Assert.True(marks.Set(Marks.KeyOf(one), new RunMark(true, "So \"close\"\n很近")));
         var again = new Marks(() => file, _ => false);
-        Assert.Equal(new RunMark(true, "So \"close\"\n很近", 5), again.Of(one));
-        Assert.False(again.Set(Marks.KeyOf(two), new RunMark(Star: true))); // could not be written
+        Assert.Equal(new RunMark(true, "So \"close\"\n很近"), again.Of(one));
+        Assert.False(again.Set(Marks.KeyOf(two), new RunMark(true, ""))); // could not be written
         Assert.True(again.Of(two).IsEmpty);
 
         var filter = new RunFilter();
@@ -216,11 +217,9 @@ public class RunsTests
         filter.Type("-star:yes", TimeSpan.Zero);
         Assert.Equal([false, true], new[] { one, two }.Select(filter.Ask(Now, Beside)));
 
-        // An emptied one stays until the server knows of it.
-        marks.Set(Marks.KeyOf(one), new RunMark(Changed: 6));
-        Assert.Single(marks.All);
-        marks.Set(Marks.KeyOf(one), new RunMark(Changed: 6, Sent: true));
-        Assert.Empty(marks.All);
+        Assert.Equal(1, marks.Count);
+        marks.Set(Marks.KeyOf(one), RunMark.None);
+        Assert.Equal(0, marks.Count);
     }
 
     [Fact]
@@ -228,7 +227,29 @@ public class RunsTests
     {
         var marks = new Marks(() => "{ \"1|S\": { \"star\": tr", _ => throw new InvalidOperationException("written"));
         Assert.True(marks.Broken);
-        Assert.False(marks.Set("1|S", new RunMark(Star: true)));
+        Assert.False(marks.Set("1|S", new RunMark(true, "")));
+    }
+
+    [Fact]
+    public void What_Cairn_Sync_says_of_the_servers_runs()
+    {
+        var runs = SyncedRun.Read("""[{"run":"r1","start":5,"seed":"S","copy":true,"starred":true,"note":"n","agreed_starred":false,"agreed_note":"","on_server":true,"new":1,"tapes":[{"name":"a.cairn","here":false,"computer":"PC","seat":2,"shareable":true},{"computer":"LAPTOP"},{"computer":"PC"}]},{"run":"r2","seed":""},{"seed":"S"},7]""");
+        var run = Assert.Single(runs);
+        Assert.Equal(("5|S", true, new RunMark(true, "n"), new SyncedTape("a.cairn", false, "PC", 2, true)), (run.Key, run.Copy, run.There, run.Tapes[0]));
+        Assert.Equal(["PC", "LAPTOP"], run.Computers);
+
+        // Taken over only when nothing here is newer.
+        Assert.Single(SyncedRun.ToTake(runs, _ => RunMark.None));
+        Assert.Empty(SyncedRun.ToTake(runs, _ => run.There));
+        Assert.Empty(SyncedRun.ToTake(runs, _ => new RunMark(false, "written here")));
+        Assert.Empty(SyncedRun.ToTake([run with { OnServer = false }], _ => RunMark.None));
+        var agreed = run with { Agreed = new RunMark(false, "old") };
+        Assert.Single(SyncedRun.ToTake([agreed], _ => new RunMark(false, "old")));
+
+        LocalRun[] both = [Run(), Run("2.run")];
+        var filter = new RunFilter();
+        filter.Toggle(FilterKind.Computer, "PC");
+        Assert.Equal([true, false], both.Select(filter.Ask(Now, r => new RunExtras(Computers: r.File == "2.run" ? ["LAPTOP"] : ["LAPTOP", "PC"]))));
     }
 
     [Fact]

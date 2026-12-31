@@ -24,6 +24,9 @@ internal sealed class SyncConfig
     /// <summary>English texts whatever the game's language.</summary>
     [JsonPropertyName("keep_english")] public bool KeepEnglish { get; set; }
 
+    /// <summary>Copies only the newest tapes of other computers (<see cref="Copies.Newest"/>). The others are fetched when they are played.</summary>
+    [JsonPropertyName("only_newest")] public bool OnlyNewest { get; set; }
+
     /// <summary>A test setting, off by default and not written: also use a server without HTTPS, where everything can be read on the way.</summary>
     [JsonPropertyName("allow_http"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool AllowHttp { get; set; }
 

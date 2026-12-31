@@ -19,7 +19,7 @@ namespace Cairn.Client
     /// The server's calls as JSON, with nothing but the game's own .NET: the mod's way. The one file here with network code (src/t0.ps1). The caller
     /// makes the <see cref="HttpClient"/>, with the server's address, and decides whether it may go without HTTPS.
     /// </summary>
-    public sealed class JsonServerApi : IServerApi, ISignInApi, IChangesApi
+    public sealed class JsonServerApi : IServerApi, ISignInApi, IChangesApi, ILinksApi
     {
         /// <summary>Only so that a server can't fill the memory: far above what a server takes in (8 MiB unless its host raised it).</summary>
         public const long DefaultMaxFileBytes = 64 * 1024 * 1024;
@@ -49,6 +49,7 @@ namespace Cairn.Client
                 MaxFileBytes = Number(limits?["maxFileBytes"]),
                 MaxRegisterItems = (int)Number(limits?["maxRegisterItems"]),
                 MaxCheckItems = (int)Number(limits?["maxCheckItems"]),
+                Features = Items(info["features"]).Select(Text).ToList(),
             };
         }
 
@@ -79,20 +80,40 @@ namespace Cairn.Client
             var answer = await CallAsync(HttpMethod.Get, "v1/changes?after=" + after.ToString(CultureInfo.InvariantCulture), null, cancel).ConfigureAwait(false);
             return new ServerChanges
             {
-                ServerId = Text(answer["serverId"]), NextAfter = Number(answer["nextAfter"]), More = answer["more"] is JsonValue more && more.TryGetValue(out bool b) && b,
+                ServerId = Text(answer["serverId"]), NextAfter = Number(answer["nextAfter"]), More = True(answer["more"]),
                 // A kind of change this version doesn't know is left out.
                 Changes = Items(answer["changes"]).Where(c => c?["run"] != null || c?["purged"] != null).Select(c => c["run"] is JsonNode run
                     ? new ServerChange
                     {
                         RunId = Text(run["runId"]), InTrash = Text(run["trashTime"]).Length > 0,
+                        Start = Time(run["branch"]?["branchTime"]) is long taken && taken > 0 ? taken : Time(run["facts"]?["startTime"]), Seed = Text(run["facts"]?["seed"]),
+                        RunFileSha256 = Text(run["runFile"]?["file"]?["sha256"]), RunFileName = Text(run["runFile"]?["fileName"]), Starred = True(run["starred"]), Note = Text(run["note"]),
                         Tapes = Items(run["tapes"]).Select(t => new ServerTape
                         {
                             TapeId = Text(t?["tapeId"]), Sha256 = Text(t?["file"]?["sha256"]), ContentHash = Text(t?["contentHash"]), FileName = Text(t?["fileName"]),
+                            Computer = Text(t?["computer"]?["name"]), Seat = (int)Number(t?["seat"]), Shareable = True(t?["withoutAccountIds"]) && Text(t?["state"]) == "TAPE_STATE_READ",
                         }).ToList(),
                     }
                     : new ServerChange { RunId = Text(c["purged"]["runId"]), Purged = true, MergedInto = Text(c["purged"]["mergedIntoRunId"]) }).ToList(),
             };
         }
+
+        public async Task<(bool Starred, string Note)> AnnotateAsync(string runId, bool starred, string note, CancellationToken cancel)
+        {
+            var answer = await CallAsync(HttpMethod.Post, "v1/runs/" + Uri.EscapeDataString(runId) + ":annotate", new JsonObject { ["starred"] = starred, ["note"] = note }, cancel).ConfigureAwait(false);
+            return (True(answer["run"]?["starred"]), Text(answer["run"]?["note"]));
+        }
+
+        public async Task<IReadOnlyList<ServerLink>> ListLinksAsync(CancellationToken cancel) =>
+            Items((await CallAsync(HttpMethod.Get, "v1/links", null, cancel).ConfigureAwait(false))["links"]).Select(LinkOf).ToList();
+
+        public async Task<ServerLink> CreateLinkAsync(string tapeId, CancellationToken cancel) =>
+            LinkOf((await CallAsync(HttpMethod.Post, "v1/links", new JsonObject { ["tapeId"] = tapeId }, cancel).ConfigureAwait(false))["link"]);
+
+        public async Task WithdrawLinkAsync(string linkId, CancellationToken cancel) => await CallAsync(HttpMethod.Delete, "v1/links/" + Uri.EscapeDataString(linkId), null, cancel).ConfigureAwait(false);
+
+        private static ServerLink LinkOf(JsonNode link) =>
+            new ServerLink { LinkId = Text(link?["linkId"]), TapeId = Text(link?["tapeId"]), Url = Text(link?["url"]), ForGood = Text(link?["expireTime"]).Length == 0 };
 
         /// <summary>Everything the user stores, as a zip written to <paramref name="output"/> while it arrives.</summary>
         public Task ExportAsync(Stream output, CancellationToken cancel) =>
@@ -122,8 +143,8 @@ namespace Cairn.Client
                 ["computer"] = new JsonObject { ["id"] = request.ComputerId, ["name"] = request.ComputerName },
                 ["profileLabel"] = request.ProfileLabel,
                 ["profileKey"] = request.ProfileKey,
-                // No more than syncing needs: other mods can read this mod's files.
-                ["rights"] = new JsonArray("RIGHT_RUNS"),
+                // No more than the mod needs: other mods can read its files.
+                ["rights"] = request.Links ? new JsonArray("RIGHT_RUNS", "RIGHT_LINKS") : new JsonArray("RIGHT_RUNS"),
             };
             var answer = await CallAsync(HttpMethod.Post, "v1/sign-ins", body, cancel).ConfigureAwait(false);
             return new SignInStarted
@@ -209,6 +230,9 @@ namespace Cairn.Client
         }
 
         private static IEnumerable<JsonNode> Items(JsonNode list) => list is JsonArray a ? a : Enumerable.Empty<JsonNode>();
+        private static bool True(JsonNode value) => value is JsonValue v && v.TryGetValue(out bool b) && b;
+        /// <summary>Unix seconds, or 0.</summary>
+        private static long Time(JsonNode value) => DateTimeOffset.TryParse(Text(value), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time) ? time.ToUnixTimeSeconds() : 0;
         private static string Text(JsonNode value) => value is JsonValue v && v.TryGetValue(out string s) ? s : "";
 
         /// <summary>int64 travels as text, int32 as a number.</summary>

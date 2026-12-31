@@ -29,7 +29,8 @@ internal sealed class TapeRuns
     public bool Has(LocalRun run) => _of.ContainsKey(run.File) || _names.Count > 0 && _names.Any(n => TapeNames.IsOf(n, run.Summary.Seed, run.Start));
 
     /// <summary>Looks at all tapes again.</summary>
-    public void Look(GameProfile profile)
+    /// <param name="synced">The runs whose run file Cairn Sync has, by their keys. It is the game's own, so none is made from the tape.</param>
+    public void Look(GameProfile profile, IReadOnlyDictionary<string, LocalRun> synced)
     {
         _of.Clear();
         _only.Clear();
@@ -46,7 +47,8 @@ internal sealed class TapeRuns
             if (!run.HasRunFile && (run.Tapes.Any(t => played.TryGetValue(t.Tape[(t.Tape.LastIndexOf('/') + 1)..], out var its) && its.Folder != profile.Folder) || run.Branch == null && elsewhere.Contains(run.Start + ".run"))) continue;
             _of[run.Run] = run;
             if (run.HasRunFile) continue;
-            if (Made.TryGetValue(KeyOf(run), out var known)) { if (known is { } its) _only[run.Run] = its.Run; }
+            if (run.Branch == null && synced.GetValueOrDefault(RunMarks.KeyOf(run.Start, run.Seed)) is { } its) { _only[run.Run] = its with { File = run.Run }; continue; }
+            if (Made.TryGetValue(KeyOf(run), out var known)) { if (known is { } old) _only[run.Run] = old.Run; }
             else _toMake.Enqueue(run);
         }
     }
@@ -73,7 +75,7 @@ internal sealed class TapeRuns
     }
 
     /// <summary>The run file that was made for it. Null: it has one of the game's.</summary>
-    public static string? FileOf(LocalRun run) => Made.Values.FirstOrDefault(m => m?.Run.File == run.File)?.Json;
+    public static string? FileOf(LocalRun run) => run.Synced != null ? null : Made.Values.FirstOrDefault(m => m?.Run.File == run.File)?.Json;
 
     private static string KeyOf(TapedRun run) => run.Run + "|" + string.Join(',', run.Tapes.Select(t => t.Size));
 }

@@ -1,3 +1,5 @@
+using Cairn.Mods;
+using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Nodes.Screens.MainMenu;
 using MegaCrit.Sts2.Core.Saves;
@@ -16,8 +18,7 @@ internal static class CompendiumButton
     {
         try
         {
-            // With no finished run there may still be tapes.
-            if (SaveManager.Instance.GetRunHistoryCount() == 0 && PlaybackDoor.Look() != PlaybackDoor.State.Ready || __instance.GetParent() is not NSubmenuStack stack) return true;
+            if (SaveManager.Instance.GetRunHistoryCount() == 0 && !CompendiumWithoutRuns.HasOthers() || __instance.GetParent() is not NSubmenuStack stack) return true;
             HistoryScreen.OpenOn(stack);
             return false;
         }
@@ -27,4 +28,19 @@ internal static class CompendiumButton
             return true;
         }
     }
+}
+
+/// <summary>The game hides the button until a run of the profile is finished on this computer. There may be runs of other computers before that, or tapes.</summary>
+[HarmonyPatch(typeof(NCompendiumSubmenu), nameof(NCompendiumSubmenu.OnSubmenuOpened))]
+internal static class CompendiumWithoutRuns
+{
+    private static void Postfix(NCompendiumSubmenu __instance)
+    {
+        try { if (__instance.GetNodeOrNull<Control>("%RunHistoryButton") is { Visible: false } button && HasOthers()) button.Visible = true; }
+        catch (Exception ex) { ModEntry.LogError($"The compendium's button stays hidden: {ex.GetType().Name}"); }
+    }
+
+    internal static bool HasOthers() =>
+        OpenProfile.Now(ModEntry.LogError) is { } profile && SyncWay.IsThere && SyncWay.Runs(profile.Folder) is { } runs && SyncedRun.Read(runs).Count > 0
+        || PlaybackDoor.Look() == PlaybackDoor.State.Ready && PlaybackDoor.Runs().Count > 0;
 }
