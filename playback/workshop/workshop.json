@@ -5,5 +5,5 @@
     "Utility",
     "QoL"
   ],
-  "changeNote": "- New: works together with the Cairn History mod, which shows all your runs in one list and plays their tapes from any floor or turn.\n- Looking for tapes no longer makes the game rename run files of a newer game version."
+  "changeNote": "- Fixed: the replay of a co-op run could stop, or show a difference that was none, where one player's game had been slower than the others'."
 }

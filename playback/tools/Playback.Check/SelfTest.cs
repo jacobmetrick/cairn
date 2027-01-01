@@ -634,6 +634,27 @@ static class SelfTest
             "room entry: after a load the next one is the loaded room's, not the tape's first");
         Check(PaidAt(3) == null && PaidAt(8) == null, $"shop: no price from another room or of another item ({PaidAt(3)}, {PaidAt(8)})");
 
+        // Two players in the shop before the recording one (1): its game held their purchases until its own entry. Watched as one of
+        // them, that player's come after the entry, the other's stay before it, and only the watched one's state there is the later one.
+        CborValue Held(string name, ulong sender) => Msg(name, sender).Set(6, CborValue.Bool(true));
+        var heldTape = new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Bnd(2, 3, "")), Rec(1, Held("GoldLostMessage", 3)), Rec(2, Held("RewardObtainedMessage", 3)), Rec(3, Held("GoldLostMessage", 2)),
+            Rec(4, Held("RewardObtainedMessage", 2)), Rec(5, Bnd(1, 4, "MerchantRoom")), Rec(6, Msg("GoldLostMessage", 3)), Rec(7, Bnd(2, 4, "")), Rec(8, Bnd(1, 5, "MerchantRoom")),
+        };
+        ReplayScript HeldAs(ulong seat) => ReplayScript.Build(heldTape, new ulong[] { 1, 2, 3 }, 1, seat);
+        string Order(ulong seat) => string.Join(",", HeldAs(seat).Steps.Select(s => s.Record.Index));
+        string Ahead(int entry) => string.Join(",", HeldAs(1).AheadAt(HeldAs(1).Steps.First(s => s.Record.Index == entry)).Order());
+        Check(Order(1) == "0,1,2,3,4,5,6,7,8" && Order(3) == "0,3,4,5,1,2,6,7,8" && Order(2) == "0,1,2,5,3,4,6,7,8",
+            $"shop: a watched player's purchases the recording game held come behind the room's entry ({Order(3)}; {Order(2)})");
+        // An event's option and the card it asked for: the pick is not held, so it is on the tape first.
+        var option = new List<CairnPlayback.Core.TapeRecord> { Rec(0, Bnd(2, 2, "")), Rec(1, Pick(2, 0)), Rec(2, Held("OptionIndexChosenMessage", 2)), Rec(3, Bnd(1, 3, "EventRoom")), Rec(4, Pick(2, 1)) };
+        string AsTwo = string.Join(",", ReplayScript.Build(option, new ulong[] { 1, 2 }, 1, 2).Steps.Select(s => s.Record.Index));
+        var asOne = ReplayScript.Build(option, new ulong[] { 1, 2 }, 1);
+        Check(asOne.IsForHeldOption(asOne.Steps[1]) && !asOne.IsForHeldOption(asOne.Steps[4]), "event: the pick for an option still held is not waited for");
+        Check(AsTwo == "0,3,2,1,4", "event: a watched player's option before the recording game was there comes behind the entry, then its pick: " + AsTwo);
+        Check(Ahead(5) == "2,3" && Ahead(8) == "", $"shop: whose state at the entry may have more in it than the replay's ({Ahead(5)}; {Ahead(8)})");
+
         // What the game itself bought as a shop was entered (Lord's Parasol): by player, up to the entry and since the room before.
         CborValue Buys(ulong owner) => CborValue.NewMap().Set(0, (ulong)Kind.ShopBuy).Set(2, 0).Set(3, 0).Set(4, "CARD.Y").Set(5, 0).Set(8, owner);
         CborValue Claims(ulong owner) => CborValue.NewMap().Set(0, (ulong)Kind.RewardClaim).Set(2, 0).Set(3, 3).Set(4, "RELIC.R").Set(9, owner);
@@ -1072,6 +1093,14 @@ static class SelfTest
         }, new[] { 1ul, 1000ul }, 1);
         Check(hooks.HookActionId(5, 3, 1000, 0) == 6 && hooks.HookActionId(5, 4, 1000, 0) == 6, "a hook action that ran before the card clicked behind the choice gets its recorded ID");
         Check(hooks.ResumeId(7, 4, 1, 6) == 7, "and the resume the ID after it");
+        // The teammate's hook action (6) came after the card (4) had asked and gone on (as 5).
+        var late = ReplayScript.Build(new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Cp(1, 0, Save("SEEDX", 99, 10))), Rec(1, Bnd(4, 1, "CombatRoom")), Rec(2, Card(1, 4)), Rec(3, Pick(1, 0)), Rec(4, Resumed(1, 4)), Rec(5, Hook(6, 0)),
+        }, new[] { 1ul, 1000ul }, 1);
+        Check(late.ResumeBeforeHook(5, 3, 1000, 0, id => id == 4) == 4 && late.ResumeBeforeHook(6, 5, 1000, 0, _ => false) == null
+            && late.ResumeBeforeHook(5, 3, 1000, 0, _ => false) == null && late.ResumeBeforeHook(4, 2, 1000, 0, _ => true) == null && late.ResumeBeforeHook(5, 3, 1, 0, _ => true) == null,
+            "a hook action waits for a resume that took its ID before it, until that is over");
         Check(hooks.HookActionId(5, 3, 1000, 1) == 5 && hooks.HookActionId(8, 7, 1000, 1) == 8 && hooks.HookActionId(5, 3, 1, 0) == 5 && hooks.HookActionId(5, 3, 1000, 7) == 5,
             "a hook action that ran after the card, or whose gap or record the tape does not explain, keeps the game's ID");
     }
@@ -1112,6 +1141,16 @@ static class SelfTest
         Check(Order(mate) == "0 1 2 3 6 7 4 8 5 9 10 11 12 14 15 16 17 13 18 19 20 21",
             "watched as the teammate: an early choice goes right behind the action that asks for it: " + Order(mate));
         Check(Order(me) == string.Join(" ", Enumerable.Range(0, 22)), "the recording seat's order is the tape's: the game keeps a teammate's early choice");
+
+        CborValue Sum(string context) => CborValue.NewMap().Set(0, (ulong)Kind.Checksum).Set(2, 1).Set(3, 1).Set(4, context);
+        // An enemy's move asks every player (no resume takes that choice), and in the next turn a card's choice comes early.
+        records = new List<CairnPlayback.Core.TapeRecord>
+        {
+            Rec(0, Bnd(4, 1, "CombatRoom")), Rec(1, Pick(mate, 1)), Rec(2, Sum("After enemy turn start")), Rec(3, Pick(me, 1)), Rec(4, Pick(mate, 2)),
+            Rec(5, Sum("After enemy turn end")), Rec(6, Pick(mate, 3)), Rec(7, Card(mate, 6)), Rec(8, Resumed(mate, 6)), Rec(9, Card(mate, 8)), Rec(10, Resumed(mate, 8)),
+            Rec(11, Card(mate, 10)), Rec(12, Resumed(mate, 10)),      // settled by the game, and the tape does not say so
+        };
+        Check(Order(mate) == "0 1 2 3 5 7 4 8 9 6 10 11 12", "watched as the teammate: what an enemy's move asked for stays where it is: " + Order(mate));
     }
 
     /// <summary>Sessions (format spec 5.6): a reload's room entry is an echo, a Session in place echoes nothing.</summary>

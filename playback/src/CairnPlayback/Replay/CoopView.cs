@@ -432,6 +432,8 @@ internal static class CoopView
             c.Diverge(step, record.TypeName, $"payload does not decode in this build: {decoded?.Error}");
             return false;
         }
+        // Done before the recording game was in the shop: it stands right behind the entry, the shop may open a moment later.
+        if (record.Deferred && !Cairn.Mods.GameHas.ShopSync && BuyersMessages.Is(message)) await c.WaitUntilAsync(() => UiDriver.Inventory() != null, 15);
         switch (message)
         {
             case var _ when GameBuild.IsLeavingRoom(message):

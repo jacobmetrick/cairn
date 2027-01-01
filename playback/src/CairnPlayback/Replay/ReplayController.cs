@@ -743,6 +743,13 @@ internal sealed partial class ReplayController
                     Log.Line($"#{boundary.Index}: {Describe(boundary)} matches {note}.");
                     return true;
                 }
+        // Done here by others before the recording player came: in the recorded state already, maybe not yet in this one.
+        if (diffs.Count > 0 && type == BoundaryType.RoomEnter && Script.AheadAt(step) is { Count: > 0 } ahead
+            && StateCheck.Compare(boundary, snapshot, label, abandonedEnd, ahead).Count == 0)
+        {
+            Log.Line($"#{boundary.Index}: {Describe(boundary)} matches but for what was done here before the recording player came ({string.Join("; ", diffs)}); the next boundary compares it.");
+            return true;
+        }
         // A shop the game itself buys from as it is entered: how much each player had by then is the tape's.
         if (diffs.Count > 0 && type == BoundaryType.RoomEnter && Cairn.Mods.GameHas.ShopSync && Me is { } shopper
             && await AutomaticPurchases.EntryAsRecordedAsync(this, snapshot, Script.BoughtBeforeEntry(step, shopper.NetId), boundary.RunRng) is { } asRecorded
@@ -1357,7 +1364,9 @@ internal sealed partial class ReplayController
                 }
                 // Messages arrive between actions in the live game; let a running action finish first.
                 // Not the skip of a rest site or the leaving of a shop: the action that leaves the room runs until every player's has come.
-                if (!GameBuild.IsLeavingRoom(decoded.Message))
+                // Nor what the recording game held until it was in the message's room: that is the move still running, and this game
+                // holds the message the same way, until just before its own room entry.
+                if (!message.Deferred && !GameBuild.IsLeavingRoom(decoded.Message))
                     // Rewards a player left open are skipped by their game as it leaves the room, and the room change here can wait for
                     // that word (0.50.5: BACKTAPE1, the console's `room` with an event's rewards open).
                     await WaitUntilAsync(() => !RunManager.Instance.ActionExecutor.IsRunning
@@ -1517,7 +1526,7 @@ internal sealed partial class ReplayController
         uint id;
         if (record.ChoiceId >= next)
         {
-            await WaitUntilAsync(() => Reserved() > record.ChoiceId, 1);
+            if (!Script.IsForHeldOption(step)) await WaitUntilAsync(() => Reserved() > record.ChoiceId, 1);
             id = record.ChoiceId;
         }
         else

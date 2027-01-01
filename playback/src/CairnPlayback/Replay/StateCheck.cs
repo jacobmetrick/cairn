@@ -138,9 +138,9 @@ internal static class StateCheck
     /// <summary>
     /// Compares the run-wide state and the local player's state (boundary key 9), as for a single-player tape. When
     /// <paramref name="playerLabel"/> is given and the boundary has per-player states (key 12, Cairn co-op tapes), every
-    /// player's state is compared instead, each difference prefixed with the player's label.
+    /// player's state is compared instead, each difference prefixed with the player's label; those of <paramref name="leftOut"/> are not.
     /// </summary>
-    public static List<string> Compare(BoundaryRecord boundary, StateSnapshot actual, Func<ulong, string>? playerLabel = null, bool abandonedEnd = false)
+    public static List<string> Compare(BoundaryRecord boundary, StateSnapshot actual, Func<ulong, string>? playerLabel = null, bool abandonedEnd = false, IReadOnlySet<ulong>? leftOut = null)
     {
         var diffs = new List<string>();
         if (boundary.RunRng is { } runRng)
@@ -159,6 +159,7 @@ internal static class StateCheck
         {
             foreach (var (id, state) in states)
             {
+                if (leftOut?.Contains(id) == true) continue;
                 string prefix = playerLabel(id) + ": ";
                 if (!actual.Players.TryGetValue(id, out var player))
                 {

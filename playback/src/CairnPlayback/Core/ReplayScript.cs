@@ -253,6 +253,37 @@ public sealed class ReplayScript
     /// </summary>
     public uint HookActionId(uint given, int cursor, ulong owner, long hookId)
     {
+        if (HookAt(cursor, owner, hookId) is not (>= 0 and var at, var recorded) || recorded <= given || recorded - given > LaterActionReach) return given;
+        for (uint id = given; id < recorded; id++)
+            if (SkipCancelledIds(id, cursor) == id && !(LaterAction(id, cursor) is { } later && Position(later.Index) > at)) return given;
+        return (uint)recorded;
+    }
+
+    /// <summary>
+    /// The resume that has to come before a hook action of <paramref name="owner"/>'s, when the game's next action ID is
+    /// <paramref name="next"/>: the hook's own on the tape is higher, no action still to come has the next one, and the tape has the
+    /// resume of an action before the hook that the game has not resumed yet (<paramref name="waiting"/>), which took it. A teammate
+    /// whose game was slow at a turn's start asked for their hook only after a card of the other player's had asked and gone on
+    /// (COOPACTS01 on solomon, 2026-12-29: Armaments 23, its resume 24, the hook 25; the replay had the last two the other way
+    /// round, and the checksum between them differed). Null when there is none.
+    /// </summary>
+    public int? ResumeBeforeHook(uint next, int cursor, ulong owner, long hookId, Func<uint, bool> waiting)
+    {
+        if (HookAt(cursor, owner, hookId) is not (>= 0 and var at, var recorded) || recorded <= next || recorded - next > LaterActionReach
+            || LaterAction(next, cursor) != null) return null;
+        for (int i = at - 1; i >= 0 && i >= at - LaterActionReach; i--)
+        {
+            var s = Steps[i];
+            if (s.Role is StepRole.Discarded or StepRole.ResumeEcho) continue;
+            if (s.Record is SessionRecord or BoundaryRecord { Type: BoundaryType.CombatEnd or BoundaryType.RoomExit }) break;
+            if (s.Record is AuxRecord { AuxType: AuxRecord.ActionResumed, GameActionId: { } of } && of >= 0 && of < recorded && waiting((uint)of)) return s.Record.Index;
+        }
+        return null;
+    }
+
+    /// <summary>Where the tape has a player's hook action, around the step <paramref name="cursor"/>, and its action ID; -1 when it does not.</summary>
+    private (int At, long Id) HookAt(int cursor, ulong owner, long hookId)
+    {
         int at = -1;
         for (int i = Math.Max(0, cursor - LaterActionReach); i < Steps.Count && i < cursor + LaterActionReach; i++)
         {
@@ -265,10 +296,7 @@ public sealed class ReplayScript
             }
             if (s.Record is AuxRecord { AuxType: AuxRecord.HookAction } x && x.Owner == owner && x.HookId == hookId) at = i;
         }
-        if (at < 0 || Steps[at].Record is not AuxRecord { GameActionId: { } recorded } || recorded <= given || recorded - given > LaterActionReach) return given;
-        for (uint id = given; id < recorded; id++)
-            if (SkipCancelledIds(id, cursor) == id && !(LaterAction(id, cursor) is { } later && Position(later.Index) > at)) return given;
-        return (uint)recorded;
+        return at >= 0 && Steps[at].Record is AuxRecord { GameActionId: { } id } ? (at, id) : (-1, 0);
     }
 
     /// <summary>
@@ -376,7 +404,8 @@ public sealed class ReplayScript
         MarkPurchasesOfTheGame(records, roles);
         MarkMessagesBeforeTheirOpened(records, roles, local);
         var order = MoveOpenedBeforeEarlyChoices(records, local != recording ? local : null);
-        MoveEarlyChoicesBehindTheirActions(records, order, local != recording ? local : null);
+        MoveEarlyChoicesBehindTheirActions(records, order, local != recording ? local : null, recording);
+        MoveHeldBehindTheEntry(records, order, local != recording ? local : null);
         var openers = FindOpeners(records, order, roles, local);
         var steps = new List<ReplayStep>(records.Count);
         int decision = 0;
@@ -717,11 +746,15 @@ public sealed class ReplayScript
     /// teammate's it can be sent early, the game keeps it; watched as that teammate the game has to ask first, so the choice
     /// goes right behind its action. The action is the one the player's next resume names (or, for its second choice,
     /// the resume before that one). A resume whose choice stands between the two, or was settled by the game itself
-    /// (ChoiceReserved), has no early one; a choice without a resume stays where it is.
+    /// (ChoiceReserved), has no early one; a choice without a resume stays where it is. That is what an enemy's move asks of every
+    /// player: the recording game comes to the end of the enemies' turn only with all the answers, so as many of the player's open
+    /// choices as the recording player (<paramref name="recording"/>) made in that turn are such ones (0.61.1: COOPACTS01's Knowledge
+    /// Demon waited for ever, its choice moved behind an Armaments of the next turn).
     /// </summary>
-    private static void MoveEarlyChoicesBehindTheirActions(IReadOnlyList<TapeRecord> records, List<int> order, ulong? teammate)
+    private static void MoveEarlyChoicesBehindTheirActions(IReadOnlyList<TapeRecord> records, List<int> order, ulong? teammate, ulong? recording)
     {
         if (teammate == null) return;
+        int askedByEnemies = 0;
         var open = new List<int>();               // the player's choices of this fight that no resume took yet
         var began = new Dictionary<long, int>();  // the player's actions of this fight by ID: their records
         var settled = new HashSet<long>();
@@ -743,6 +776,9 @@ public sealed class ReplayScript
                 if ((ulong)(record.Raw.Long(1) ?? 0) == teammate && record.Raw.Long(3) is { } by) settled.Add(by);
                 continue;
             }
+            if (record is ChecksumRecord { Context: "After enemy turn start" }) askedByEnemies = 0;
+            else if (record is ChecksumRecord { Context: "After enemy turn end" }) open.RemoveRange(0, Math.Min(askedByEnemies, open.Count));
+            else if (record is ChoiceRecord && OwnerOf(record) == recording) askedByEnemies++;
             if (OwnerOf(record) != teammate) continue;
             switch (record)
             {
@@ -764,6 +800,79 @@ public sealed class ReplayScript
                     break;
             }
         }
+    }
+
+    /// <summary>A message whose sender can be asked for a pick by what they did.</summary>
+    private static readonly IReadOnlySet<string> AskingMessages = new HashSet<string> { "OptionIndexChosenMessage", "MerchantCardRemovalMessage" };
+
+    /// <summary>
+    /// A teammate who was in the room first bought or chose there before the recording machine was in it: that game held their
+    /// messages and took them as it arrived, before its own room entry (FOURTAPE01 on v0.111.1, the recorder 1.4 s behind). Watched
+    /// as that teammate, they can do it only once they are there, so it goes right behind the room's entry. A pick of theirs is not
+    /// held and so stands before the message of the option that asked for it: it goes behind that.
+    /// </summary>
+    private static void MoveHeldBehindTheEntry(IReadOnlyList<TapeRecord> records, List<int> order, ulong? teammate)
+    {
+        if (teammate == null) return;
+        List<int> done = new(), picks = new();
+        bool held = false;
+        for (int p = 0; p < order.Count; p++)
+        {
+            var record = records[order[p]];
+            if (record is SessionRecord or BoundaryRecord)
+            {
+                if (held && record is BoundaryRecord { Type: BoundaryType.RoomEnter })
+                {
+                    var behind = new List<int>();
+                    var left = new Queue<int>(picks);
+                    foreach (int i in done)
+                    {
+                        behind.Add(i);
+                        if (left.Count > 0 && (records[i] is OpenedRecord || records[i] is NetMessageRecord m && AskingMessages.Contains(m.TypeName))) behind.Add(left.Dequeue());
+                    }
+                    behind.AddRange(left);
+                    order.RemoveAll(behind.Contains);      // all stood before the entry, which moves up by as many
+                    order.InsertRange(p - behind.Count + 1, behind);
+                }
+                done.Clear();
+                picks.Clear();
+                held = false;
+            }
+            else if (OwnerOf(record) != teammate) continue;
+            else if (record is ChoiceRecord) picks.Add(order[p]);
+            else if (held || record is NetMessageRecord { Deferred: true, Mod: null })
+            {
+                held = true;
+                done.Add(order[p]);
+            }
+        }
+    }
+
+    /// <summary>A player's pick for an option the recording game still held (it stands before that message): nothing asks for it until
+    /// the message is sent, so nothing is waited for, or the message would come after the room's entry.</summary>
+    public bool IsForHeldOption(ReplayStep pick)
+    {
+        if (OwnerOf(pick.Record) is not { } owner) return false;
+        for (int i = Position(pick.Record.Index) + 1; i > 0 && i < Steps.Count && Steps[i].Record is not (BoundaryRecord or SessionRecord); i++)
+            if (Steps[i].Record is NetMessageRecord { Deferred: true, Mod: null } m && m.Sender == owner) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// The players who did something in the room before the recording machine was in it (its game held their messages, as above), so
+    /// their state at the room entry <paramref name="entry"/> has that in it already. The replay may not by then: watched as
+    /// that player it can't, and a replay that pauses at one of these messages, or steps back to it, is in the room before it is sent.
+    /// </summary>
+    public IReadOnlySet<ulong> AheadAt(ReplayStep entry)
+    {
+        var ahead = new HashSet<ulong>();
+        foreach (var r in Records)
+        {
+            if (ReferenceEquals(r, entry.Record)) return ahead;
+            if (r is BoundaryRecord or SessionRecord) ahead.Clear();
+            else if (r is NetMessageRecord { Deferred: true, Mod: null } m) ahead.Add(m.Sender);
+        }
+        return new HashSet<ulong>();
     }
 
     /// <summary>The opening that asked for each of the watched player's choices (<see cref="Openers"/>): the latest one

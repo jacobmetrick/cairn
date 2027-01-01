@@ -79,7 +79,12 @@ internal static class ResumeOrder
 
     /// <summary>The record <paramref name="item"/> has to wait for, or null when it can go now.</summary>
     private static int? WaitsFor(ReplayController c, Item item) =>
-        LaterOwner(c, item) ?? (item.IsResume ? FinishedFirst(c, item) ?? EarlierResume(c, item) : null);
+        LaterOwner(c, item) ?? (item.IsResume ? FinishedFirst(c, item) ?? EarlierResume(c, item) : ResumeBeforeHook(c, item));
+
+    /// <summary>Another action's resume that took its ID before this hook action did (<see cref="ReplayScript.ResumeBeforeHook"/>).
+    /// An action gets a new ID as it resumes, so one the game still has under its first ID has not.</summary>
+    private static int? ResumeBeforeHook(ReplayController c, Item item) => item.Argument is GenericHookGameAction hook
+        ? c.Script.ResumeBeforeHook(RunManager.Instance.ActionQueueSet.NextActionId, c.Cursor, item.Owner, hook.HookId, id => RecordedIds.Live(id) != null) : null;
 
     private static void Passed(ReplayController c, Item item)
     {
@@ -156,7 +161,7 @@ internal static class ResumeOrder
             var item = Held.FirstOrDefault(h => WaitsFor(c, h) == null) ?? Held[0];
             int? later = WaitsFor(c, item);
             // Not while the replay waits for the viewer: only once it performs that action.
-            if (later == null || c.Cursor >= c.Script.Steps.Count || c.Script.Steps[c.Cursor].Record.Index != later || c.PausedAt != null) _since = 0;
+            if (later == null || c.Cursor >= c.Script.Steps.Count || c.Script.Steps[c.Cursor].Record.Index != later && (item.IsResume || c.Script.Position(later.Value) > c.Cursor) || c.PausedAt != null) _since = 0;
             else if (_since == 0) _since = Godot.Time.GetTicksMsec();
             bool late = _since != 0 && Godot.Time.GetTicksMsec() - _since > GiveUpSeconds * 1000;
             if (!late && later != null) return;
