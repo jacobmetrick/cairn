@@ -49,6 +49,7 @@ with rule numbers). The sources are in `recorder/workshop/` and `playback/worksh
 | Cairn Recorder | [3858283570](https://steamcommunity.com/sharedfiles/filedetails/?id=3858283570) |
 | Cairn Playback | [3858288988](https://steamcommunity.com/sharedfiles/filedetails/?id=3858288988) |
 | Cairn Sync | [3866212214](https://steamcommunity.com/sharedfiles/filedetails/?id=3866212214) |
+| Cairn History | [3867595097](https://steamcommunity.com/sharedfiles/filedetails/?id=3867595097) |
 
 **The steps of a release are in `docs/RELEASE-CHECKLIST.md`** (`tools\release.ps1` does the scripted ones). An upload needs the
 user's yes each time. What is particular to this stage:
@@ -170,3 +171,7 @@ The descriptions (`recorder/workshop/description.txt`, `playback/workshop/descri
   Tried by the user in the real game against their own server the same day: it works. **Public** since 2026-12-30, after Playback 0.60.0 was approved.
 - **Playback 0.60.0, uploaded 2026-12-30** (UTC; tag `playback-v0.60.0` on `5b2bd38`; solomon passed on `0b6a87a`, the same mod code): runs Cairn Sync brought are listed in Run History, and a made-up tape can no longer take up memory.
   The page names Cairn Sync, in both languages. **Approved** within half an hour, no rules named. Left: seen in the real game with a run from another computer.
+- **Playback 0.61.0 and Cairn Sync 0.2.0, uploaded 2027-01-01** (UTC; tags `playback-v0.61.0` and `sync-v0.2.0` on `16e8490`; solomon passed on that commit): the doors that Cairn History uses, and all runs of the player's other
+  computers in the game's own Run History. Both texts are new, in both languages. The Recorder stayed at 1.30.0.
+- **Cairn History 0.1.0, uploaded 2027-01-01** (UTC; tag `history-v0.1.0` on `16e8490`): the first version, a new **private** item, uploaded and tagged by hand. Its GitHub release is a draft until the item is public.
+  Left: the review, its six pictures (`docs/WORKSHOP-SHOTS.md`), the user's look at the page, then public.

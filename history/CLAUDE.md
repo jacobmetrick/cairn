@@ -1,7 +1,7 @@
 # history/: Cairn History
 
 The mod that shows all runs in one list, with filters and a run's details. Mod ID `CairnHistory`, name "Cairn History". Design, decisions and state: `../docs/design/cairn-history.md`.
-**Not on the Workshop yet.** It works without the other Cairn mods, and has no network code.
+**On the Workshop as a private item** (3867595097) since 2027-01-01. It works without the other Cairn mods, and has no network code.
 
 - **One build for every supported game version,** built, checked and packaged as the Recorder (`../src/CLAUDE.md`, "What differs between game versions").
 - **The way in** (`CompendiumButton`): the compendium's own Run History button opens this screen instead. The game's page is still there, from a run's details, and opens as ever when there is no finished run or the screen fails.
