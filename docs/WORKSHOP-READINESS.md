@@ -175,3 +175,5 @@ The descriptions (`recorder/workshop/description.txt`, `playback/workshop/descri
   computers in the game's own Run History. Both texts are new, in both languages. The Recorder stayed at 1.30.0. **Both approved** within 40 minutes, no rules named.
 - **Cairn History 0.1.0, uploaded 2027-01-01** (UTC; tag `history-v0.1.0` on `16e8490`): the first version, a new item, private at first, uploaded and tagged by hand. Its six pictures went onto the page the same evening
   (`docs/WORKSHOP-SHOTS.md`). **Approved** within an hour and a half, no rules named, and **public** since then, with the user's yes. A change of visibility sends the page to the review again; visitors see the approved version meanwhile.
+- **Cairn History 0.1.1, uploaded 2027-01-01** (UTC; tag `history-v0.1.1` on `64bfbb8`; solomon passed on that commit): the author's own tape icon, a search by `score:` says that run files have none, and "1 floor" and "1 run" in place of their
+  plurals. The texts are unchanged. Pictures 1, 2 and 4 on the page still show the old icon.
