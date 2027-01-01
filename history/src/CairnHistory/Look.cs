@@ -82,10 +82,12 @@ internal static class Look
     }
 
     /// <summary>A small sign on something else, with a dark edge so that it is seen on any ground.</summary>
-    public static TextureRect Sign(Texture2D picture, Color color)
+    /// <param name="ground">The dark edge, where the picture itself, made larger, is none: one that is hollow.</param>
+    public static TextureRect Sign(Texture2D picture, Color color, Texture2D? ground = null)
     {
-        var sign = new TextureRect { Texture = picture, Modulate = color, Size = new Vector2(24, 24), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
-        var dark = new TextureRect { Texture = picture, SelfModulate = new Color(0, 0, 0, 0.85f), Position = new Vector2(-3, -3), Size = new Vector2(30, 30), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore, ShowBehindParent = true };
+        // ExpandMode before Position and Size: Godot keeps the least size it finds at the first of them, which is the picture's own without it.
+        var sign = new TextureRect { Texture = picture, Modulate = color, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Size = new Vector2(24, 24), StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        var dark = new TextureRect { Texture = ground ?? picture, SelfModulate = new Color(0, 0, 0, 0.85f), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Position = new Vector2(-3, -3), Size = new Vector2(30, 30), StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore, ShowBehindParent = true };
         sign.AddChild(dark);
         return sign;
     }
@@ -193,9 +195,21 @@ internal static class Look
         return inside >= 4 && (x - 0.5f) * (x - 0.5f) + (y - 0.53f) * (y - 0.53f) < size * size;
     }
 
-    private static Texture2D? _tape, _play, _plus;
-    /// <summary>There is a tape: a cassette.</summary>
-    public static Texture2D Tape => _tape ??= Draw(28, (x, y) => x is > 0.04f and < 0.96f && y is > 0.2f and < 0.8f && !(Math.Abs(x - 0.32f) is var a && Math.Abs(x - 0.68f) is var b && Math.Abs(y - 0.45f) is var h && (a * a + h * h < 0.012f || b * b + h * h < 0.012f)) && !(y > 0.68f && x is > 0.3f and < 0.7f));
+    private static Texture2D? _tape, _tapeGround, _play, _plus;
+    /// <summary>
+    /// There is a tape: a frame and two dots. The author's own drawing, a simpler one than Playback's full tape (TapeArt) for small sizes. On 154 x 94: the frame's line 11 thick,
+    /// its corners rounded 12.5 outside and 1.5 inside; the dots' radius 16, their centres 29.36 to the left and right of the middle. For the Recorder's icon too, when it gets one.
+    /// </summary>
+    public static Texture2D Tape => _tape ??= Draw(48, (x, y) => InTape((x - 0.5f) * 168, (y - 0.5f) * 168)); // 22 wide on a sign of 24; twice as fine, for large screens
+    /// <summary>The dark ground of <see cref="Tape"/>, 1.5 wider on each side: without it, what lies below shows through the frame.</summary>
+    public static Texture2D TapeGround => _tapeGround ??= Draw(60, (x, y) => InBox((x - 0.5f) * 210, (y - 0.5f) * 210, 175, 115, 23));
+    private static bool InTape(float x, float y) => InBox(x, y, 154, 94, 12.5f) && !InBox(x, y, 132, 72, 1.5f) || (Math.Abs(x) - 29.36f) * (Math.Abs(x) - 29.36f) + y * y < 16 * 16;
+    /// <summary>In a box with round corners, from its middle.</summary>
+    private static bool InBox(float x, float y, float width, float height, float round)
+    {
+        float a = Math.Max(Math.Abs(x) - width / 2 + round, 0), b = Math.Max(Math.Abs(y) - height / 2 + round, 0);
+        return a * a + b * b < round * round;
+    }
     public static Texture2D Play => _play ??= Draw(24, (x, y) => x is > 0.18f and < 0.9f && Math.Abs(y - 0.5f) < (0.9f - x) * 0.62f);
     public static Texture2D Chain => _chain ??= Draw(26, (x, y) => InRing(x + 0.17f, y - 0.17f) || InRing(x - 0.17f, y + 0.17f) || Math.Abs(x + y - 1) < 0.1f && Math.Abs(x - y) < 0.34f);
     private static Texture2D? _chain;

@@ -78,7 +78,7 @@ internal sealed class RunGrid : RunView
         (star.Position, note.Position) = (new Vector2(4, Margin + 4), new Vector2(Tile - 26, Margin + 4));
         root.AddChild(star);
         root.AddChild(note);
-        var tape = Look.Sign(Look.Tape, Look.Cream);
+        var tape = Look.Sign(Look.Tape, Look.Cream, Look.TapeGround);
         tape.Position = new Vector2(Tile - 26, Margin + 30);
         root.AddChild(tape);
         return new Face(root, back, ring, icon, line, coop, players, star, note, tape);

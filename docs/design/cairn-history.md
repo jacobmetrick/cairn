@@ -13,7 +13,7 @@ What the user has asked for is marked (U); the rest is a proposal.
 | **Sync** | Keeps tapes and `.run` files on a server, and brings the tapes to other computers | Runs from all computers, the same stars and notes everywhere, public links |
 | **History** | List, filters, details, stars and notes for the runs on this computer | – |
 
-- **Later, the Recorder shows the tape icon itself (U),** and suggests Playback to those who don't have it. Today only Playback draws it.
+- **Later, the Recorder shows the tape icon itself (U),** and suggests Playback to those who don't have it. Today only Playback draws it. Its icon will be the small one that Cairn History has (`Look.Tape`, with the measurements).
 - **No mod needs another one to load.** Each looks for the others when it needs them, as in step 9.1 of the plan. A button whose mod is missing isn't shown, with one exception: a run with a tape says in one line that Cairn Playback plays it.
 - **Colours (U):** History is blue, and Sync becomes yellow. The user draws the art.
 - **The way in** is the compendium's Run History button, which opens Cairn History instead (U). The game's own page stays as it is and opens from a run's details, so other mods that change that page don't get in the way.
@@ -104,6 +104,7 @@ H1 and H2 already make a mod that could be released alone. **Each Workshop uploa
 - **"Cairn History"** stands in the middle of the bar at the top, and goes when the chosen filters need the place.
 - **A grid** can be shown instead of the list, by the icon at the top right, which shows what is on: only the faces, outlined in the colour of the result (green, red, or the grey-blue of abandoned runs), with the flame, bolt or crystal of the mode and its number.
   Co-op runs say how many players there were, and have the game's blue flame. A line below tells about the run that is pointed at.
+- **The tape icon** is the user's own drawing (2026-12-31): a frame with two dots, a simpler one than Playback's full tape, which blurs at the list's 22 px. Code draws it from the measurements, so the mod has no picture file.
 - **The game's version, date and mod count** at the top right are away while one of the pages is shown, as they lay under the buttons.
 - **By keyboard and controller,** down from the top bar leads to the run below the button in the grid, and up to the button above. Left from any run leads to the filters and right to the sorting. Escape closes the sort choices, not the screen.
 - **Runs of a mod that is off** are shown with names made from the IDs. With the mod on, everything is as in the game. Tried with a Downfall run, both ways.

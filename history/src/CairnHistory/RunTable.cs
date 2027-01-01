@@ -124,7 +124,7 @@ internal sealed class RunTable : RunView
         (star.Position, note.Position) = (new Vector2(0, 2), new Vector2(2, RowHeight - 26));
         root.AddChild(star);
         root.AddChild(note);
-        var tape = Look.Sign(Look.Tape, Look.Muted);
+        var tape = Look.Sign(Look.Tape, Look.Muted, Look.TapeGround);
         root.AddChild(tape);
         return new Row(root, back, icon, cells, star, note, tape);
     }
