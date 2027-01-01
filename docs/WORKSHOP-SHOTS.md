@@ -101,5 +101,5 @@ private. They also suit the GitHub README and Discord.
 
 ## Cairn History (2026-12-31)
 
-Six pictures, 1920x1080, taken in the env `cn-sync-115` with the UI script: `tapes\shots\history-0.1.0\` in the main checkout. In this order (the user: the list first): the list, the grid, a run's page with what was searched for, the filters, the card picker, playing from a turn.
+Six pictures, 1920x1080, taken in the env `cn-sync-115` with the UI script: `tapes\shots\history-0.1.0\` in the main checkout. In this order (the user: the list first): the list, the grid, a run's page with what was searched for, the filters, the card picker (two picked cards that belong together, not a starter card: Afterlife and Flatten), playing from a turn.
 Wait 3 s after `mousemode`, until the game's "Mouse Detected" is gone, and use `key:Escape`, not `nav:ui_cancel`, to close what lies over a page. Retake them when the look changes.

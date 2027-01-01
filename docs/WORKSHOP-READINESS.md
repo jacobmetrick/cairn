@@ -172,6 +172,6 @@ The descriptions (`recorder/workshop/description.txt`, `playback/workshop/descri
 - **Playback 0.60.0, uploaded 2026-12-30** (UTC; tag `playback-v0.60.0` on `5b2bd38`; solomon passed on `0b6a87a`, the same mod code): runs Cairn Sync brought are listed in Run History, and a made-up tape can no longer take up memory.
   The page names Cairn Sync, in both languages. **Approved** within half an hour, no rules named. Left: seen in the real game with a run from another computer.
 - **Playback 0.61.0 and Cairn Sync 0.2.0, uploaded 2027-01-01** (UTC; tags `playback-v0.61.0` and `sync-v0.2.0` on `16e8490`; solomon passed on that commit): the doors that Cairn History uses, and all runs of the player's other
-  computers in the game's own Run History. Both texts are new, in both languages. The Recorder stayed at 1.30.0.
-- **Cairn History 0.1.0, uploaded 2027-01-01** (UTC; tag `history-v0.1.0` on `16e8490`): the first version, a new **private** item, uploaded and tagged by hand. Its GitHub release is a draft until the item is public.
-  Left: the review, its six pictures (`docs/WORKSHOP-SHOTS.md`), the user's look at the page, then public.
+  computers in the game's own Run History. Both texts are new, in both languages. The Recorder stayed at 1.30.0. **Both approved** within 40 minutes, no rules named.
+- **Cairn History 0.1.0, uploaded 2027-01-01** (UTC; tag `history-v0.1.0` on `16e8490`): the first version, a new item, private at first, uploaded and tagged by hand. Its six pictures went onto the page the same evening
+  (`docs/WORKSHOP-SHOTS.md`). **Approved** within an hour and a half, no rules named, and **public** since then, with the user's yes. A change of visibility sends the page to the review again; visitors see the approved version meanwhile.
