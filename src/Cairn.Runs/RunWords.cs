@@ -8,7 +8,7 @@ using System.Text;
 namespace Cairn.Runs;
 
 /// <summary>Why a search text isn't understood.</summary>
-public enum WordsFault { TooLong, NoClosingQuote, NoKey, NoValue, UnknownKey, OneValue, YesOrNo, Result, SamePlus, Number, Date }
+public enum WordsFault { TooLong, NoClosingQuote, NoKey, NoValue, UnknownKey, OneValue, YesOrNo, Result, SamePlus, Number, Date, NoScore }
 
 /// <param name="word">What was typed, made harmless and short.</param>
 public sealed class WordsException(WordsFault fault, string word) : Exception(Say(fault, word))
@@ -27,6 +27,7 @@ public sealed class WordsException(WordsFault fault, string word) : Exception(Sa
         WordsFault.Result => "It is win, loss or abandoned.",
         WordsFault.SamePlus => "With several cards, all need the same + behind them.",
         WordsFault.Number => "It is a number such as 15, or a range such as 15-20 or 15-.",
+        WordsFault.NoScore => "These runs have no score.",
         _ => "It is a date such as 2026, 2026-12 or 2026-12-24, or a range such as 2026-12-01..2026-12-24.",
     };
 }

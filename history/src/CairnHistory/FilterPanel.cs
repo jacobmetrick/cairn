@@ -86,6 +86,7 @@ internal sealed class FilterPanel
         WordsFault.Result => "words.result",
         WordsFault.SamePlus => "words.same_plus",
         WordsFault.Number => "words.number",
+        WordsFault.NoScore => "words.score",
         _ => "words.date",
     };
 

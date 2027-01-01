@@ -207,6 +207,19 @@ public class RunsTests
         Assert.Equal((0, 2, WordsFault.Number), (filter.Count, runs.Count(r => filter.Fits(r, Now)), filter.WordsFault!.Fault));
     }
 
+    [Theory]
+    [InlineData("score:100-")]
+    [InlineData("asc:5- -score:100")]
+    public void A_score_is_said_to_be_unknown_as_no_run_file_has_one(string words)
+    {
+        LocalRun[] runs = [Run(ascension: 10), Run(ascension: 2)];
+        var filter = new RunFilter();
+        filter.Type(words, TimeSpan.Zero);
+        Assert.Equal((0, 2, WordsFault.NoScore), (filter.Count, runs.Count(r => filter.Fits(r, Now)), filter.WordsFault!.Fault));
+        filter.Type("asc:5-", TimeSpan.Zero);
+        Assert.Equal((1, null), (filter.Count, filter.WordsFault));
+    }
+
     [Fact]
     public void Stars_and_notes_are_kept_and_found()
     {

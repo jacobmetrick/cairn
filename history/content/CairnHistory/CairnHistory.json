@@ -3,7 +3,7 @@
   "name": "Cairn History",
   "author": "Nidre",
   "description": "All your runs in one list: sort and filter them, and see each run's floors, relics, cards, badges and custom modifiers.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "has_pck": false,
   "has_dll": true,
   "min_game_version": "0.111.0",

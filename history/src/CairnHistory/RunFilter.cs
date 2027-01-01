@@ -61,7 +61,13 @@ internal sealed class RunFilter
     public void Type(string words, TimeSpan offset)
     {
         (Words, WordsFault, _words) = (words, null, []);
-        try { _words = RunWords.Read(words, offset); }
+        try
+        {
+            var read = RunWords.Read(words, offset);
+            // The server knows a score from a tape. Here it would fit no run, and nobody would know why.
+            if (read.Any(w => w.What == Asked.Score)) throw new WordsException(Cairn.Runs.WordsFault.NoScore, "score");
+            _words = read;
+        }
         catch (WordsException e) { WordsFault = e; }
     }
 

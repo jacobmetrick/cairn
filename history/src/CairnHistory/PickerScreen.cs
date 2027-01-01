@@ -73,7 +73,7 @@ internal sealed class PickerScreen : Page
         {
             var tiles = _tiles[kind] = new PickTiles(kind, its => _filter.Picks.Contains(PickOf(its)));
             tiles.Picked += its => HistoryScreen.Safely("picker", () => Choose(its));
-            tiles.Pointed += its => _about.Text = its == null ? "" : Texts.Get("picker.about", its.Names, its.Runs);
+            tiles.Pointed += its => _about.Text = its == null ? "" : Texts.Get(its.Runs == 1 ? "picker.about_one" : "picker.about", its.Names, its.Runs);
             tiles.LeftUp += Up;
             tiles.Root.Visible = false;
             _body.AddChild(tiles.Root);

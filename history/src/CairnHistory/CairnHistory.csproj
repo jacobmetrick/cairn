@@ -8,7 +8,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>CairnHistory</AssemblyName>
     <RootNamespace>CairnHistory</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>

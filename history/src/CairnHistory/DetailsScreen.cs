@@ -296,7 +296,7 @@ internal sealed class DetailsScreen : Page
         _lines.AddChild(first);
 
         var summary = run.Summary;
-        var facts = new List<string> { GameNames.Mode(run), GameNames.Players(run.Players), Texts.Get("details.ascension", summary.Ascension), Texts.Get("details.floors", summary.Floor), GameNames.Time(summary.RunTimeSeconds) };
+        var facts = new List<string> { GameNames.Mode(run), GameNames.Players(run.Players), Texts.Get("details.ascension", summary.Ascension), Texts.Get(summary.Floor == 1 ? "details.floors_one" : "details.floors", summary.Floor), GameNames.Time(summary.RunTimeSeconds) };
         // As it was on the last floor.
         if (player != null && history!.MapPointHistory.LastOrDefault(a => a.Count > 0)?[^1].PlayerStats.FirstOrDefault(s => s.PlayerId == player.Id) is { } end)
         {

@@ -289,8 +289,8 @@ internal sealed class HistoryScreen : Page
         var shown = RunFilter.Sorted(all.Where(_filter.Ask(now, Beside)), _sort, _ascending);
         _shown = shown.Count;
         View.Show(shown, _sort, AllRuns.Reading ? "" : Texts.Get(all.Count == 0 ? "runs.none" : "runs.none_fit"));
-        string count = shown.Count == all.Count ? Texts.Get("runs.count", all.Count) : Texts.Get("runs.count_of", shown.Count, all.Count);
-        _count.Text = AllRuns.Reading ? AllRuns.Progress is { } read ? Texts.Get("runs.reading_of", read.Done, read.Of) : Texts.Get("runs.reading") : AllRuns.Unreadable == 0 ? count : Texts.Get("runs.with_unreadable", count, AllRuns.Unreadable);
+        string count = shown.Count == all.Count ? Texts.Get(all.Count == 1 ? "runs.count_one" : "runs.count", all.Count) : Texts.Get("runs.count_of", shown.Count, all.Count);
+        _count.Text = AllRuns.Reading ? AllRuns.Progress is { } read ? Texts.Get("runs.reading_of", read.Done, read.Of) : Texts.Get("runs.reading") : AllRuns.Unreadable == 0 ? count : Texts.Get(AllRuns.Unreadable == 1 ? "runs.with_unreadable_one" : "runs.with_unreadable", count, AllRuns.Unreadable);
         _add.Visible = AllRuns.Tapes.Playback == PlaybackDoor.State.Ready;
         _sortButton.Text = SortText(_sort, _ascending);
         _filterButton.Text = _filter.Count == 0 ? "" : _filter.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);

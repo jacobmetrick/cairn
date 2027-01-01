@@ -5,5 +5,5 @@
     "Utility",
     "QoL"
   ],
-  "changeNote": "First version."
+  "changeNote": "- New tape icon in the list and the grid.\n- Searching with score: now says that the game's run files have no score, instead of finding nothing.\n- Fixed: \"1 floors\" and \"1 runs\"."
 }
